@@ -417,7 +417,12 @@ fgth_tick:
     ; events, are done every frame.
     lda z:US_SUB
     and #FGT_SUB_CATCH
-    beq :+
+    bne :+
+    lda a:US_SHOLD                      ; ...and so are the frames in which
+    ora a:US_SEASE                      ; the map is catching up with a rescue
+    beq :++
+:   .a16
+    .i16
     jsr fgth_badge
     jmp fgth_call
 :   .a16

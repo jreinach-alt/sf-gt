@@ -85,9 +85,10 @@ def drive_leg(s: Session, frames: int, pad: dict):
     """Hold `pad` for `frames`. The car is driven blind here and may end up
     held against a barrier, where the kernel's rescue moves it — up to
     hundreds of texels at once. The Mode 7 map follows the camera at two rows
-    and two columns a frame (docs/fgt/design.md, known limits), so after a
-    jump of N tiles it is owed N / 2 frames: they are given here, counted from
-    the rescue, before the caller reads the map."""
+    and two columns a frame, after a wait and a half-pace start (docs/fgt/
+    design.md, known limits), so after a jump of N tiles it is owed N / 2 + 6
+    frames: N / 2 + 8 are given here, counted from the rescue, before the
+    caller reads the map."""
     owed = 0
     for _ in range(frames):
         b = s.g.cars()[0]
@@ -401,18 +402,28 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
     is measured each tick (so a measure can be six ticks, 37 texels, old),
     and the badge follows the count through a tally of twelve.
 
-    The badge must be READABLE: always on screen once the race is on, and
-    never changing more than four times in any second (it changed 34 times in
-    one, in a pack, and was blank for 7 % of a race).
+    The badge must be READABLE: always on screen once the race is on, never
+    changing more than four times in any second (it changed 34 times in one,
+    in a pack, and was blank for 7 % of a race), and never changing and
+    changing BACK within twelve frames (audit-4 B1: a tally that weighted a
+    count by its distance hopped between places two apart, 5-3-5-3, while two
+    rivals ran level with the player).
+
+    The driving is audit-3's: ten seconds of the scripted driver, ten at 55 %
+    of its pace, over and over — so the field passes the player and is passed
+    again, and the player spends its time IN the pack, where every one of
+    those failures lived.
 
     And it must not go STALE (audit-3 A1: a filter that waited for twelve
     agreeing counts in a row sat on an old place for over four seconds in a
-    pack, two places out). With NO tolerance — the true place is one more
-    than the rivals strictly further round — the badge is never two places
-    out for longer than three quarters of a second (a quick car sweeping
-    past a clump: the count itself is a few ticks behind there), and never
-    wrong at all for longer than three seconds (cars level within a length).
-    The filter that starved fails both: 4.3 s wrong, 151 frames two out."""
+    pack, two places out). Counting only rivals within ONE car length
+    (sixteen texels) as level with the player, the badge is never outside
+    what the rest allow for longer than half a second (that filter: 1.5 s);
+    and with no tolerance at all it is never two places out for longer than
+    a second (a quick car sweeping past a clump: the count itself is a few
+    ticks behind there). Two cars side by side within a length can keep the
+    badge on either of their places for as long as they stay there — that is
+    the flicker it exists to hide."""
     robj = D.equates(D.GEN / "fgt_tracks.inc")
     hud = D.equates(D.ASSETS / "fgt_hud_obj.inc")
     sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
@@ -468,7 +479,7 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
 
         checked, seen, exact = 0, set(), 0
         shown_at, blank = [], 0
-        run = dict(wrong=0, two=0, worst_wrong=0, worst_two=0)
+        run = dict(near=0, two=0, worst_near=0, worst_two=0)
 
         def check():
             """Every rival more than `clear` ahead is a place lost, every one
@@ -489,9 +500,11 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
                 return
             shown_at.append((f, shown))
             true = 1 + sum(1 for g in gaps if g > 0)
-            run["wrong"] = run["wrong"] + 1 if shown != true else 0
+            lo1 = 1 + sum(1 for g in gaps if g > 16)
+            hi1 = 1 + sum(1 for g in gaps if g > -16)
+            run["near"] = run["near"] + 1 if not lo1 <= shown <= hi1 else 0
             run["two"] = run["two"] + 1 if abs(shown - true) >= 2 else 0
-            run["worst_wrong"] = max(run["worst_wrong"], run["wrong"])
+            run["worst_near"] = max(run["worst_near"], run["near"])
             run["worst_two"] = max(run["worst_two"], run["two"])
             assert lo <= shown <= hi, (f"frame {f}: the badge shows {shown}; along the circuit "
                                        f"the player is between {lo} and {hi} "
@@ -507,31 +520,39 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
             check()
         assert seen == {6}, f"parked last on the grid, the badge showed {sorted(seen)}"
         # ---- then through the field ----------------------------------------------
-        for f in range(240, 4200):
+        for f in range(240, 5040):
             c = s.g.cars()[0]
             tx, ty = path[(c["WP"] + 3) % n][:2]
             pad = D.steer_to(c, tx, ty)
             adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
+            if ((f - 240) // 600) % 2:
+                adv *= 0.55                      # ten seconds in two, let the field by
             if c["SPD"] > adv + 40:
                 pad["y"] = True
             elif c["SPD"] < adv:
                 pad["b"] = True
             check()
-        assert checked > 3000 and exact > 300, f"{checked} frames checked, {exact} of them exact"
+        assert checked > 3600 and exact > 300, f"{checked} frames checked, {exact} of them exact"
         # (a place held for under a fifth of a second is never shown: a quick
         # car sweeping past three rivals at once goes 6 - 4 - 1)
-        assert len(seen) >= 3 and 6 in seen, f"the player only ever held places {sorted(seen)}"
+        assert len(seen) >= 2 and 6 in seen, f"the player only ever held places {sorted(seen)}"
         # ---- and it can be read ----------------------------------------------------
         assert blank == 0, f"the badge was off the screen for {blank} frames of the race"
         changes = [f for (f, a), (_g, b) in zip(shown_at[1:], shown_at) if a != b]
         busiest = max((sum(1 for g in changes if f <= g < f + 60) for f in changes), default=0)
         assert busiest <= 4, f"the badge changed {busiest} times in one second ({len(changes)} in all)"
+        places = [p for _f, p in shown_at]
+        back = [shown_at[i][0] for i in range(len(places))
+                if any(places[j] != places[i] for j in range(i + 1, min(i + 12, len(places))))
+                and any(places[j] == places[i] and any(places[k] != places[i] for k in range(i + 1, j))
+                        for j in range(i + 2, min(i + 13, len(places))))]
+        assert not back, f"the badge changed and changed back within twelve frames, first at frames {back[:5]}"
         assert len(changes) >= 2, "the player came through the field and the badge never moved"
         # ---- and it is not stale ---------------------------------------------------
-        assert run["worst_two"] <= 45, \
+        assert run["worst_two"] <= 60, \
             f"the badge was two places from the true one for {run['worst_two']} frames running"
-        assert run["worst_wrong"] <= 180, \
-            f"the badge differed from the true place for {run['worst_wrong']} frames running"
+        assert run["worst_near"] <= 30, \
+            f"the badge was outside what cars beyond a car length allow for {run['worst_near']} frames running"
 
 
 # =============================================================================

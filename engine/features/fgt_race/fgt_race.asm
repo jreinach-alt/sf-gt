@@ -1759,10 +1759,14 @@ fgtr_rules:
     ; tally, a count that agrees takes one off, and at FGT_PLACE_HOLD the
     ; badge takes the count. A steady new order shows in FGT_PLACE_HOLD
     ; counts; one that is right three counts in four, in twice that; an even
-    ; flicker never. A count TWO places from the badge adds two, and so on:
-    ; the further out the badge is, the sooner it moves. (A run of agreeing
-    ; counts was tried first, and starved: in a pack twelve in a row never
-    ; came and the badge sat seconds out of date — audit-3 A1.)
+    ; flicker never — and a count flickering between two places that are
+    ; BOTH not the badge's moves it once, to one of them, and then is such a
+    ; flicker. Every differing count adds ONE, however far off it is. (Two
+    ; other shapes were tried and are here so nobody tries them again: a run
+    ; of twelve agreeing counts starved in a pack and sat seconds out of date
+    ; — audit-3 A1; a tally that added the DISTANCE of the count made the
+    ; badge hop between places two apart for as long as two rivals ran level
+    ; with the player — audit-4 B1.)
     cpy z:US_PLACE
     bne :+
     lda a:US_PLN
@@ -1772,16 +1776,8 @@ fgtr_rules:
     bra @hold
 :   .a16
     .i16
-    tya
-    sec
-    sbc z:US_PLACE
-    bcs :+
-    eor #$FFFF
-    inc a                               ; |count - place shown|, 1..5
-:   .a16
-    .i16
-    clc
-    adc a:US_PLN
+    lda a:US_PLN
+    inc a
     sta a:US_PLN
     cmp #FGT_PLACE_HOLD
     bcc @hold

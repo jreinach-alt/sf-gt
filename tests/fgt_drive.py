@@ -215,14 +215,20 @@ def dropped_sprite_pixels(s: "Session", chr_words: int) -> tuple:
     whole on that line, and its pixels there are read from the OBJ tiles in
     VRAM: a dropped sliver only matters if something was drawn in it."""
     spr = s.shown()
+    # (asked of ALL of OAM, not of the sprites on the picture: one that wraps
+    # past line 255 comes back in at the top — audit-4 B2)
+    for o in s.oam():
+        n = 32 if o["large"] else 16
+        on_picture = any(-8 < o["x"] + k * 8 < 256 for k in range(n // 8))
+        assert not (on_picture and o["y"] < 240 and o["y"] + 1 + n > 256), \
+            f"sprite {o['i']} (y {o['y']}) wraps past the bottom of the frame onto its top"
     lines = {}
     for o in spr:
         n = 32 if o["large"] else 16
         # three things this model leaves out, so they must not be there (audit-3
         # A4): a vertically flipped sprite (its rows would be read unmirrored),
-        # one that wraps from the bottom of the frame to its top...
+        # one that wraps from the bottom of the frame to its top (above)...
         assert not o["vflip"], f"sprite {o['i']} is flipped vertically: this model does not mirror its rows"
-        assert o["y"] + 1 + n <= 256, f"sprite {o['i']} wraps past the bottom of the frame"
         cols = sum(1 for k in range(n // 8) if -8 < o["x"] + k * 8 < 256)
         for y in range(o["y"] + 1, min(o["y"] + 1 + n, 240)):
             lines.setdefault(y, []).append((o, n, cols))

@@ -151,6 +151,16 @@ The tightest song (`race_b`) leaves 16.9 KiB.
   stepwise; about 11 ms or less gets the whole ramp. Neither `race_c`'s nor
   `race_d`'s tick can be shortened without moving its tempo (their timer
   values, 125 and 119, are odd and not a multiple of three).
+
+  **Those figures are the game's as it was when they were measured, and
+  they are why it changed.** The game now holds the level at nought for two
+  frames after the driver has been given it, and only then loads the waiting
+  song: on the shipping ROM every one of the six race songs is at 0 % when
+  the driver stops it, on either console
+  (`tests/test_forge_gt_audio.py::test_every_circuits_song_fades_right_down_before_another_loads`
+  asks for under a tenth; audit-4 measured nought, at the real flag and with
+  the song change forced). The rule above still matters for how many STEPS a
+  song's fade is heard in, not for where it ends.
 - **One song per circuit.** `race_e` and `race_f` are at the END of the song
   list (ids 10 and 11), so every earlier id is unchanged. They were written
   for this assignment, which the game implements as a per-circuit table

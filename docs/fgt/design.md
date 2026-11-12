@@ -273,19 +273,24 @@ their own; the first build chose by circuit number modulo four.
 past the waypoint along the line (measured for one car a tick), and a rival
 level with the player counts as ahead. Two cars level would swap that count
 on every round of the measure, so the badge follows it through a leaky
-tally: a count that differs from the place shown adds its distance from it
-(one for one place, two for two), a count that agrees takes one off, and at
-twelve the badge takes the count. A steady new order shows in a fifth of a
-second, a contested one later, an even flicker never; and the badge stays on
-screen while its new tiles upload. Measured against the true order with no
-tolerance over 4,800 frames of driving in and out of the pack on each
-console (`tools/fgt/badge_late.py`, audit-3's instrument): a clean pass shows in a
-quarter of a second (median); the badge differs from the true place only
-while cars are level within a car length, for 1.7 s (NTSC) and 2.3 s (PAL) at
-the longest; it is two places out on 4 frames and 0. (A first version waited
-for twelve agreeing counts in a row and starved in a pack: 4.3 and 5.3 s
-stale, two places out — audit-3 A1.) The corner arrow stays up through a
-change of grade the same way.
+tally: a count that differs from the place shown adds one, a count that
+agrees takes one off, and at twelve the badge takes the count. A steady new
+order shows in a fifth of a second, a contested one later, an even flicker
+between the badge's place and another never; and the badge stays on screen
+while its new tiles upload. Measured against the true order over 4,800
+frames of driving in and out of the pack on each console
+(`tools/fgt/badge_late.py`, audit-3's instrument): on NTSC a clean pass shows
+in 0.28 s (median of five; the PAL run's passes are too tangled for a median
+to mean anything); with no tolerance the badge differs from the true place
+for 1.75 s (NTSC) and 2.3 s (PAL) at the longest, and only while cars are
+level within a car length — counting those as level it is wrong on 0 and 5
+frames; it is never two places out. It changes 7 and 9 times, at most twice
+in a second, and never changes and changes back within twelve frames. Two
+earlier shapes are recorded in the code so they are not tried again: twelve
+agreeing counts IN A ROW starved in a pack (4.3 and 5.3 s stale, two places
+out — audit-3 A1); a tally weighted by the count's distance hopped between
+places two apart while two rivals ran level with the player (audit-4 B1).
+The corner arrow stays up through a change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
@@ -345,10 +350,12 @@ profiling build is named. The tests cited re-measure them.
 
 The frame budget is the tightest thing in the game. The binding case found
 is a full grid at point blank range on a PAL two-tick frame: 17 lines to
-spare. On NTSC it is a frame after a rescue: 22. The race kernel is about 79
-lines a tick with six cars, which is why a PAL two-tick frame does its
-picture-only work once (§4): the running order, the rev model and the camera
-pose in the kernel, and the HUD sprites that only follow the picture.
+spare. On NTSC it is a frame after a rescue: 22. The race kernel is 66 to 75
+lines a tick with six cars by the profiling build's stamps (a PAL two-tick
+frame costs about 79 lines more than a one-tick one), which is why a PAL
+two-tick frame does its picture-only work once (§4): the running order, the
+rev model and the camera pose in the kernel, and the HUD sprites that only
+follow the picture.
 
 A rescue was the worst frame by far, twice. First the frame of the rescue
 itself — 252 of 262 lines on NTSC, 297 of 312 on PAL — because the map
@@ -357,8 +364,12 @@ landed on the cars' dearest redraw; the streamer now waits two frames
 (audit-2 N2). Then the frame it came back on — 259 and 301 for a SELECT in
 the pack, where the cars' redraw has not settled two frames on; it now comes
 back at half pace, one row and one column a frame for eight frames (audit-3
-A2). These are searched cases, not a proof: the rows above say what was
-tried.
+A2). Then PINE RIDGE, where the cars' redraw is dearer: 298 of 312 on a PAL
+two-tick frame with the streamer already at half pace — so while it eases, a
+two-tick frame does no streaming at all, and the particles and the HUD
+sprites that only follow the picture hold still for those frames (audit-4
+B4). These are searched cases, not a proof: the rows above say what was
+tried, and three audits each found a dearer frame than the record had.
 
 **VBlank.** The allocator's model for the race scene: 3,104 B of DMA in up
 to twelve transfers, 4,512 B-equivalents with the per-transfer arm charge,
@@ -436,9 +447,18 @@ melody is taken from an existing game.
 
 ## 8. Known limits
 
-- **Scanline sprite limit.** Exceeded in dense packs: 38 slivers on a line
-  on 0.13 % of the frames of the scripted podium race (§2.4). Effects are
-  dropped first by construction; then the top rows of the nearest car.
+- **Scanline sprite limit.** Exceeded in dense packs, and how often depends
+  on the car. In the scripted podium race with the HALCYON C (the car the
+  whole-race tests drive): 38 slivers on a line on 0.1 % of the frames, and
+  not one opaque pixel in a dropped sliver — which is what those tests
+  assert. With the MERIDIAN GT, which spends longer threading the pack, the
+  same race is over the limit on 3.3 % of its frames (40 at most) and the
+  tests' own count — which treats a partly covered sprite as wholly dropped,
+  so it is an upper bound — gives 1,390 opaque pixels over 6,137 frames on
+  NTSC and 17,266 on PAL (audit-4 B7). Effects are dropped first by
+  construction; what is left comes off the top rows of the player's own car
+  for a frame or two. In a captured frame of that race the car looks whole
+  to the eye; nobody has yet looked for the flicker in play.
 - **Frame budget.** 17 lines spare on PAL (the start, on a two-tick frame)
   and 22 on NTSC (a frame after a rescue) in the worst cases found (§5).
   PAL's margin is thin, and the test that guards it sits a line and a half

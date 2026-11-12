@@ -781,7 +781,8 @@ def test_past_34_slivers_a_line_the_ppu_drops_the_lowest_numbered_sprite(art, tm
             tile = 200
             for t in (tile, tile + 1, tile + 16, tile + 17):     # one solid tile, colour 1
                 s.m.write_bytes(D.V, (base + t * 16) * 2, bytes([0xFF, 0] * 8 + [0, 0] * 8))
-            s.m.write_bytes(D.C, (128 + 1) * 2, struct.pack("<H", 0x7FFF))
+            obj_pal0 = s.at("ES_C_FGT_SH_PAL", "menu")           # the turntable's: OBJ palette 0
+            s.m.write_bytes(D.C, (obj_pal0 + 1) * 2, struct.pack("<H", 0x7FFF))
             first = 8                             # (the turntable owns 0..7 and parks them)
             for k in range(count):
                 s.m.write_bytes(W, shadow + (first + k) * 4, bytes([4 + k * 14, 100, tile, 0x30]))

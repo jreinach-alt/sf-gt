@@ -200,9 +200,18 @@ tick:
     ; for FGT_STREAM_EASE frames instead of two: in a pack the cars' redraw
     ; has not settled two frames on, and the streamer's full first fetch on
     ; top of it was still within three lines of a dropped frame (audit-3 A2).
+    ; The wait and the ease are armed only when neither is counting: SELECT
+    ; pressed again and again on a car already back on the line used to
+    ; re-arm them every time and the map never caught up (audit-4 B5).
+    ; And on a frame that ran two race ticks (PAL) an easing streamer stands
+    ; aside altogether: on PINE RIDGE that frame, in the pack, was still over
+    ; 95 % of a PAL frame with the streamer at half pace (audit-4 B4).
     lda z:US_EV
     and #EV_RESCUE
     beq :+
+    lda a:US_SHOLD
+    ora a:US_SEASE
+    bne :+
     lda #FGT_STREAM_HOLD
     sta a:US_SHOLD
     lda #FGT_STREAM_EASE
@@ -219,6 +228,10 @@ tick:
     ldx #FGTS_SLOTS
     lda a:US_SEASE
     beq :+
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    bne @streamed                       ; (easing, and a two-tick frame: next frame)
+    lda a:US_SEASE
     dec a
     sta a:US_SEASE
     ldx #1
@@ -237,7 +250,14 @@ tick:
     jsr fgtk_scroll
     jsr fgth_tick
     FGT_PROF 4
+    ; (the particles hold still for the few frames the map is catching up
+    ; with a rescue: those frames are the dearest the game has)
+    lda a:US_SHOLD
+    ora a:US_SEASE
+    bne :+
     jsr fgtx_tick
+:   .a16
+    .i16
     FGT_PROF 5
     ; ---- the race is over and its result shown: back to the front end ------
     lda z:US_PHASE

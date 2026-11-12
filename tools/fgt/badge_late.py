@@ -93,7 +93,7 @@ with Session() as s:
             pad["b"] = True
         s.m.advance(1, pad1=pad)
         shown = V.badge_shown(s, robj, hud, sheet)
-        rows.append((f, true, s.g.race("US_PLACE"), shown, min(abs(g) for g in gaps), [round(g) for g in gaps], s.g.race("US_PLN")))
+        rows.append((f, true, s.g.race("US_PLACE"), shown, min(abs(g) for g in gaps), list(gaps), s.g.race("US_PLN")))
 
     print(f"{region} event {event} model {model}: {len(rows)} race frames; places the player truly held: {sorted(set(r[1] for r in rows))}; "
           f"badge shown: {sorted(set(r[3] for r in rows if r[3]))}; frames with no badge: {sum(1 for r in rows if r[3] is None)}")
@@ -144,5 +144,5 @@ with Session() as s:
               f"frames out by two places or more: {off2}")
         if clear == 16 and worst[1] is not None:
             seg = [r for r in rows if worst[1] - worst[0] < r[0] <= worst[1]]
-            print(f"      that run, every 20th frame (frame, true, badge, raw count, gaps): {[(r[0], r[1], r[3], r[6], r[5]) for r in seg[::20]]}")
+            print(f"      that run, every 20th frame (frame, true, badge, tally, gaps): {[(r[0], r[1], r[3], r[6], [round(g) for g in r[5]]) for r in seg[::20]]}")
             print(f"      raw count changes inside it: {sum(1 for a, b in zip(seg[1:], seg) if a[6] != b[6])}")

@@ -148,9 +148,9 @@ FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the l
 FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
                                 ; the car is this near it
 ; TICK: ok — a debounce for the place badge, counted in measurements of the running order (one a frame)
-FGT_PLACE_HOLD  = 12            ; the badge's tally (counts that differ from the
-                                ; place shown, less counts that agree) at which
-                                ; the badge takes the count
+FGT_PLACE_HOLD  = 12            ; the badge's tally (one for each count that differs
+                                ; from the place shown, less one for each that
+                                ; agrees) at which the badge takes the count
 ; TICK: ok — frames of picture work after a rescue, on either console; not a game rate
 FGT_STREAM_EASE = 8             ; frames the map streamer runs at half pace once
                                 ; it starts again after a rescue

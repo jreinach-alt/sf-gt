@@ -30,9 +30,12 @@ from fgt_drive import Session, W  # noqa: E402
 FPS = {"ntsc": 21_477_270 / (1364 * 262 - 2), "pal": 21_281_370 / (1364 * 312)}
 
 
-# frames after the green at which SELECT is pressed (the pack is round the car
-# for the first five seconds or so; audit-3's worst press was at 192)
-RESCUE_PRESSES = (120, 150, 176, 192, 200, 216, 240, 280)
+# (event, frames after the green) at which SELECT is pressed. The pack is round
+# the car for the first five seconds or so. The first event's are spread
+# across them (audit-3's worst press was at 192); PINE RIDGE's are the presses
+# audit-4 found dearest there, where the cars' redraw costs more.
+RESCUE_PRESSES = ((0, 120), (0, 176), (0, 192), (0, 216), (0, 280),
+                  (1, 190), (1, 210), (1, 216), (1, 325), (1, 375))
 
 
 def main() -> int:
@@ -87,17 +90,17 @@ def main() -> int:
         out["real_s"] = (n_straight + n_turn) / fps
         out["ticks"] = s.g.race("US_TICKS")
     # ---- the frames after a rescue (audits 2 and 3: the costliest the game has) --
-    # The first event, the full grid, the throttle held from the green, SELECT
-    # once: the camera jumps and the map streamer and the cars' redraw both
-    # peak in the frames after it. The press is tried at several moments while
+    # The full grid, the throttle held from the green, SELECT once: the camera
+    # jumps and the map streamer and the cars' redraw both peak in the frames
+    # after it. The press is tried at several moments on two circuits while
     # the pack is still round the car, and the forty frames after each are
     # measured.
     worst, dropped, per = 0, 0, {}
-    for after_green in RESCUE_PRESSES:
+    for event, after_green in RESCUE_PRESSES:
         with Session() as s:
             s.g.boot_to_home()
             s.g.poke_career(credits=0, model=2, prog=11)
-            s.g.enter_event(0, settle=1)
+            s.g.enter_event(event, settle=1)
             fr = s.at("US_FRAMES", "race")
             while s.g.race("US_PHASE") == 0:
                 s.m.advance(1)
@@ -111,8 +114,8 @@ def main() -> int:
                 seen = seen or bool(s.g.race("US_EV") & (1 << 9))
                 v = s.m.read_u16(W, s.at("US_LOAD_V"))
                 costs.append(v - 225 if v >= 225 else v + lines - 225)
-            assert seen, f"SELECT {after_green} frames after the green rescued nobody"
-            per[after_green] = max(costs)
+            assert seen, f"event {event}: SELECT {after_green} frames after the green rescued nobody"
+            per[f"{event}:{after_green}"] = max(costs)
             worst = max(worst, max(costs))
     out["rescue_worst_lines"] = worst
     out["rescue_dropped"] = dropped

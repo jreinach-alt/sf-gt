@@ -1,6 +1,6 @@
 """forge_gt (SUPERFORGE GT) — the same race on a 50 Hz console.
 
-runtime: ~40 s (two forked probes, one per region).
+runtime: about four minutes (two forked probes, one per region, each booting the game eleven times).
 
 A PAL machine shows 50 frames a second. Left alone, a game that advances once
 a frame runs at five sixths speed there. This rail's race tick is 1/60 s on
@@ -85,9 +85,9 @@ def test_no_frame_overruns_on_either_console(probes):
 def test_the_frames_after_a_rescue_fit_too(probes):
     """Audits 2 and 3: a rescue moves the camera at once, and the frames after
     it were the costliest the game had — within three scanlines of a dropped
-    frame — with no test looking. SELECT pressed in the pack at eight moments
-    after the green, on each console: no frame dropped, and the busiest of
-    the forty after each press under 95 % of the frame."""
+    frame — with no test looking. SELECT pressed in the pack at ten moments
+    after the green on two circuits, on each console: no frame dropped, and
+    the busiest of the forty after each press under 95 % of the frame."""
     for region in ("ntsc", "pal"):
         pr = probes[region]
         assert pr["rescue_dropped"] == 0, f"{region}: {pr['rescue_dropped']} frame(s) dropped after a rescue"
