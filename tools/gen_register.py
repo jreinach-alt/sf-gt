@@ -164,7 +164,11 @@ def load_tree(repo: Path | None = None
     everything: dict[str, FeatureDecl] = {}
     seen: dict[str, Path] = {}
     for p in sorted(repo.glob("**/feature.toml")):
-        if "build/" in p.as_posix():
+        # (relative parts, not a substring of the absolute path: a checkout
+        # that itself lives under a directory named `...build/` — a worktree
+        # called `showcase-build`, say — matched every file and emptied the
+        # census)
+        if "build" in p.relative_to(repo).parts:
             continue
         d = load_feature(p, sub)
         # A repeated `name` used to overwrite silently: a probe

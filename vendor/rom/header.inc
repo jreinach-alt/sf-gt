@@ -76,6 +76,11 @@ SF_HDR_DEST = $01           ; default: $01 = North America.
 .word $0000                 ; $FFDE checksum (placeholder)
 
 .segment "VECTORS"          ; $00FFE0-$00FFFF
+; Every vector is written `.loword(label)`: a vector IS sixteen bits (the CPU
+; always fetches it from bank $00 and jumps there), and saying so lets a rail
+; link its code bank at the FastROM mirror ($80:8000) — where a bare
+; `.word label` is a link-time range error — without touching one byte of a
+; rail linked at $00:8000.
 
 ; Native-mode IRQ vector opt-in: define SF_IRQ_VECTOR = <handler> BEFORE this
 ; include (a forward label reference is fine) to take the $FFEE vector. The
@@ -90,17 +95,17 @@ SF_IRQ_VECTOR = NMI_STUB
 
 ; native mode
 .word $0000, $0000          ; $FFE0/$FFE2 reserved
-.word NMI_STUB              ; $FFE4 COP
-.word NMI_STUB              ; $FFE6 BRK
-.word NMI_STUB              ; $FFE8 ABORT
-.word NMI                   ; $FFEA NMI (VBlank)
+.word .loword(NMI_STUB)              ; $FFE4 COP
+.word .loword(NMI_STUB)              ; $FFE6 BRK
+.word .loword(NMI_STUB)              ; $FFE8 ABORT
+.word .loword(NMI)                   ; $FFEA NMI (VBlank)
 .word $0000                 ; $FFEC reserved
-.word SF_IRQ_VECTOR         ; $FFEE IRQ (opt-in; default = the stub)
+.word .loword(SF_IRQ_VECTOR)         ; $FFEE IRQ (opt-in; default = the stub)
 ; emulation mode
 .word $0000, $0000          ; $FFF0/$FFF2 reserved
-.word NMI_STUB              ; $FFF4 COP
+.word .loword(NMI_STUB)              ; $FFF4 COP
 .word $0000                 ; $FFF6 reserved
-.word NMI_STUB              ; $FFF8 ABORT
-.word NMI_STUB              ; $FFFA NMI
-.word RESET                 ; $FFFC RESET (power-on entry)
-.word NMI_STUB              ; $FFFE IRQ/BRK
+.word .loword(NMI_STUB)              ; $FFF8 ABORT
+.word .loword(NMI_STUB)              ; $FFFA NMI
+.word .loword(RESET)                 ; $FFFC RESET (power-on entry)
+.word .loword(NMI_STUB)              ; $FFFE IRQ/BRK

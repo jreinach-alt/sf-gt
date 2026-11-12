@@ -670,8 +670,11 @@ def test_every_feature_toml_in_the_tree_declares_a_role():
     while nothing was wrong. The count was never the property under test —
     "no declaration is missed" is, and that is expressed by globbing the
     tree and checking coverage of the place a miss would hide."""
+    # (relative parts, as tools/gen_register.py does: a checkout living under
+    # a directory named `...build/` matched the old absolute-path substring
+    # on every file and this test found nothing at all)
     tomls = [p for p in SUPERFORGE.glob("**/feature.toml")
-             if "build/" not in p.as_posix()]
+             if "build" not in p.relative_to(SUPERFORGE).parts]
     assert tomls, "no feature.toml found at all — the glob is wrong"
     outside = [p for p in tomls if "engine/" not in p.as_posix()]
     assert outside, (

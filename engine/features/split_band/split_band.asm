@@ -90,9 +90,9 @@ sb_bgmode_tab:                      ; direct: [count, value] ... [0]
     .byte 0
 sb_tm_tab:                          ; indirect: [count, ptr] ... [0]
     .byte SB_LINES
-    .word sb_tm_hud
+    .word .loword(sb_tm_hud)
     .byte 1
-    .word sb_tm_m7
+    .word .loword(sb_tm_m7)
     .byte 0
 sb_tm_hud: .byte SB_TM_TOP          ; TM: the top band's enabled layers
 sb_tm_m7:  .byte SB_TM_BOT          ; TM: the bottom band's enabled layers
