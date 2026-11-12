@@ -332,13 +332,24 @@ def test_the_garage_fills_says_so_sells_and_the_choice_is_saved():
         price = CAT.CARS[1][5] * CAT.SELL_PERCENT // 100 // 10 * 10
         assert str(price) in s.text()
         c0 = g.credits()
+        before = g.sav()
+        # a sale asks twice (audit-2 N14): the first Y only arms it, and any
+        # other press takes it back
+        g.tap("y", settle=20)
+        assert g.sav() == before and "SURE? Y:" in s.text() and str(price) in s.text()
+        g.tap("up", settle=20)
+        assert "SURE?" not in s.text() and "Y: SELL" in s.text()
+        g.tap("down", settle=20)
+        g.tap("y", settle=20)                    # (armed again, for this slot)
+        assert g.sav() == before and "SURE? Y:" in s.text()
         g.tap("y", settle=20)
         assert g.credits() == c0 + price
         assert owned(s) == [0, 255, 2, 3] and g.sav()[SV_CAR] == 0
         assert "- EMPTY -" in s.text_rows()[8]
         assert s.battery_bytes()[at:at + 64] == g.sav()
-        g.tap("y", settle=20)                    # an empty slot sells nothing
-        assert g.credits() == c0 + price
+        g.tap("y", settle=20)                    # an empty slot sells nothing,
+        g.tap("y", settle=20)                    # however often it is asked
+        assert g.credits() == c0 + price and owned(s) == [0, 255, 2, 3]
         g.tap("b", settle=70)
         # ---- and the dealer sells into the free slot ---------------------------
         g.home_pick(2)
@@ -349,20 +360,52 @@ def test_the_garage_fills_says_so_sells_and_the_choice_is_saved():
         assert owned(s) == [0, 5, 2, 3]
 
 
-def test_selling_the_only_car_leaves_a_career_that_still_works():
+def test_the_only_car_is_not_for_sale():
+    """Audit-2 N1, with the pad and nothing else: a new career buys the
+    cheapest car and two cheap parts, and then tries to sell the car. Sixty
+    per cent of its price would leave 6,100 credits, no car, and a cheapest car
+    at 6,500 — nothing to race, nothing to buy, saved. The only car is not for
+    sale: the garage says so, Y does nothing however often it is pressed, the
+    battery is untouched, and the career races on."""
     with Session() as s:
         g = s.g
         g.boot_to_home()
         g.buy_car(0)
+        g.buy_part(9)
+        g.buy_part(12)
+        left = g.credits()
+        cheapest = min(c[5] for c in CAT.CARS)
+        would = left + CAT.CARS[0][5] * CAT.SELL_PERCENT // 100 // 10 * 10
+        assert would < cheapest, "this is not the case the rule exists for any more"
         g.home_pick(1)
-        g.tap("y", settle=20)
-        assert owned(s) == [255] * 4 and g.sav()[SV_CAR] == 255
+        before = g.sav()
+        at = s.at("ES_S_FGT_SAVE_RAM")
+        assert "YOUR ONLY CAR" in s.text() and "Y: SELL" not in s.text()
+        for _ in range(3):
+            g.tap("y", settle=20)
+        assert g.sav() == before and owned(s)[0] == 0 and g.credits() == left
+        assert s.battery_bytes()[at:at + 64] == before
+        assert "SURE?" not in s.text()
         g.tap("b", settle=70)
-        assert "NO CAR" in s.text()
-        g.tap("a", settle=80)                    # RACE: refused, no car
-        assert "HOME" in s.text_rows()[2]
+        g.enter_event(0)                         # and the career goes on
+        assert g.scene() == D.SCENE_RACE
+    # with a second car in the garage the first is for sale again
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=900000)
         g.buy_car(0)
-        assert owned(s)[0] == 0 and g.sav()[SV_CAR] == 0
+        g.home_pick(1)
+        assert "YOUR ONLY CAR" in s.text()
+        g.tap("b", settle=70)
+        g.buy_car(1)
+        g.home_pick(1)
+        assert "Y: SELL" in s.text() and "YOUR ONLY CAR" not in s.text()
+        g.tap("y", settle=20)
+        g.tap("y", settle=20)
+        assert owned(s) == [255, 1, 255, 255] and g.sav()[SV_CAR] == 1
+        g.tap("down", settle=20)
+        assert "YOUR ONLY CAR" in s.text()
 
 
 def test_save_reports_on_its_own_line():

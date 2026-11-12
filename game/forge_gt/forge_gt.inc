@@ -147,6 +147,7 @@ FGT_STUCK_SPD  = 1 << 6         ; a quarter texel a tick: slower than this on
 FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the line
 FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
                                 ; the car is this near it
+FGT_STREAM_HOLD = 2             ; frames the map streamer waits after a rescue
 FGT_SUB_CATCH   = 1 << 0        ; US_SUB: this is a frame's SECOND tick (PAL) — a
                                 ; press was taken by the first
 FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the

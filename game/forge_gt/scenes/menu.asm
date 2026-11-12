@@ -133,6 +133,7 @@ menu_page_enter:
     .a16
     .i16
     stz z:US_MCUR
+    stz z:US_MARM
     stz z:US_MTOP
     stz z:US_MTICK
     sep #$20
@@ -200,6 +201,16 @@ tick:
     rts
 @input:
     .a16
+    .i16
+    ; a sale waits for a SECOND press of Y: any other press takes it back
+    lda z:ES_INP_PRESS
+    and #(JOY_UP | JOY_DOWN | JOY_LEFT | JOY_RIGHT | JOY_A | JOY_B | JOY_X | JOY_START | JOY_SELECT | JOY_L | JOY_R)
+    beq :+
+    lda z:US_MARM
+    beq :+
+    stz z:US_MARM
+    jsr menu_draw                       ; (the detail row goes back to "Y: SELL")
+:   .a16
     .i16
     lda z:ES_INP_PRESS
     and #JOY_DOWN
@@ -324,6 +335,7 @@ ml_count:
 menu_goto:
     .a16
     .i16
+    stz z:US_MARM
     sep #$20
     .a8
     sta f:US_PAGE_LONG
@@ -926,7 +938,28 @@ garage_detail:
     lda #MT_GOLD
     sta z:FGTT_ATTR
     MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_ause
+    ; ---- the sale line: the only car is not for sale (a career with no car
+    ; and too little money for one cannot go on); a sale asks twice ----------
+    jsr mn_car_count
+    cmp #2
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_onlycar
+    bra @sold
+:   .a16
+    .i16
+    lda z:US_MCUR
+    inc a
+    cmp z:US_MARM
+    bne :+
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_sure
+    bra :++
+:   .a16
+    .i16
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_ysell
+:   .a16
+    .i16
     lda z:US_MCUR
     jsr mn_slot_x
     lda a:US_SAV + SVC_MODEL, x
@@ -938,6 +971,9 @@ garage_detail:
     tay
     ldx #((MD_ROW + 4) * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
+@sold:
+    .a16
+    .i16
     lda z:US_MCUR
     jsr mn_slot_x
     lda a:US_SAV + SVC_PAINT, x
@@ -971,8 +1007,33 @@ garage_ok:
     lda #MP_HOME
     jmp menu_goto
 
+; mn_car_count: A = the cars in the garage (0..FGT_GARAGE). In/out A16 I16.
+; Clobbers X, Y, US_MT1, US_MT2.
+mn_car_count:
+    .a16
+    .i16
+    stz z:US_MT2
+    ldy #0
+:   tya
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcs :+
+    inc z:US_MT2
+:   .a16
+    .i16
+    iny
+    cpy #FGT_GARAGE
+    bcc :--
+    lda z:US_MT2
+    rts
+
 ; garage_sell (Y): the dealer takes the selected car back for a share of its
-; price. Its parts go with it. In/out A16 I16.
+; price. Its parts go with it — so the sale asks twice (the first Y arms it,
+; the detail row asks, a second Y sells, anything else takes it back), and
+; the ONLY car is never for sale: with no car and less than the cheapest
+; car's price a career could not go on (audit-2 N1). In/out A16 I16.
 garage_sell:
     .a16
     .i16
@@ -981,11 +1042,33 @@ garage_sell:
     lda a:US_SAV + SVC_MODEL, x
     and #255
     cmp #FGT_N_CAR_MODELS
-    bcc :+
+    bcs @deny
+    jsr mn_car_count
+    cmp #2
+    bcs :+
+@deny:
+    .a16
+    .i16
+    stz z:US_MARM
     lda #SFX::menu_deny
     jmp menu_sfx
 :   .a16
     .i16
+    lda z:US_MCUR
+    inc a
+    cmp z:US_MARM
+    beq :+
+    sta z:US_MARM                       ; the first press: ask
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+:   .a16
+    .i16
+    stz z:US_MARM
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
     phx
     asl
     asl                                 ; four BCD bytes a model

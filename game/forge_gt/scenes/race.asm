@@ -31,6 +31,7 @@ enter:
     and #255
     jsr fgtf_select
     stz z:US_FRAMES
+    stz a:US_SHOLD
     stz z:US_SUB
     stz z:US_PALF
     jsr fgtr_arm                        ; the cars on the grid; origin shadows
@@ -185,7 +186,30 @@ tick:
     jsr fgtr_tick
     jsr fgsn_tick
     FGT_PROF 1
+    ; ---- a rescue moved the player's car, and with it the camera, by up to
+    ; hundreds of texels: the streamer's first fetch after a jump is its
+    ; dearest (52 scanlines, measured) and the cars' redraw is dear for the
+    ; same two frames (83, then 75), and together on the frame of the rescue
+    ; they came within ten lines of a dropped frame (audit-2 N2). The map
+    ; waits FGT_STREAM_HOLD frames, until the cars have settled: the picture
+    ; is behind the camera for a while after a rescue either way.
+    lda z:US_EV
+    and #EV_RESCUE
+    beq :+
+    lda #FGT_STREAM_HOLD
+    sta a:US_SHOLD
+:   .a16
+    .i16
+    lda a:US_SHOLD
+    beq :+
+    dec a
+    sta a:US_SHOLD
+    bra :++
+:   .a16
+    .i16
     jsr fgts_tick
+:   .a16
+    .i16
     FGT_PROF 2
     jsr fgth_stage                      ; a HUD patch takes this frame's upload
     jsr fgtc_tick

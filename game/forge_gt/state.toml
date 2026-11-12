@@ -70,6 +70,8 @@ wrong   = "u16@dp"       # frames the player has faced against the lap
 cam_h   = "u16@dp"       # the camera's heading: 65536 = a full turn, 0 =
                          # north, clockwise positive
 
+shold   = "u16"          # frames the map streamer still waits after a rescue
+                         # TICK: ok — a wait counted in frames of picture work, not a game rate
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
@@ -102,6 +104,8 @@ mbcd    = "u16[2]@dp"    # a BCD number being printed
 mplace  = "u16@dp"       # results: the place being shown
 mprize  = "u16@dp"       # results: the address of its prize
 munlock = "u16@dp"       # results: an event was unlocked
+marm    = "u16@dp"       # the garage slot + 1 whose sale is waiting for a
+                         # second press of Y (0: none)
 mlv     = "u16[5]"       # the stat levels a purchase would give (the bars'
                          # preview); equal to `lv` when nothing is on offer
 mhp     = "u16"          # ...and the power
