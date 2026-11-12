@@ -371,8 +371,9 @@ holds every instrument, song and sound effect; all samples are synthesised by
 a committed script — no sampled or ripped material.
 
 - **Songs**: a title theme; a front-end theme (laid-back, harmonically rich —
-  the garage is where the player spends their time); four race themes with
-  different energy (one per pair of tracks, plus a finale); a win sting and a
+  the garage is where the player spends their time); six race themes with
+  different energy, one a circuit (the first build had four, shared by
+  circuit number; the owner asked for each track's own); a win sting and a
   lose sting; a results tally loop. Original compositions.
 - **Sound effects**: an engine note as a ladder of 24 pitch steps
   (`engine_00`..`engine_23`, each a short loopable drone the game retriggers

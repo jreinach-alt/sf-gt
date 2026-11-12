@@ -237,6 +237,45 @@
       "last_octave": 5,
       "envelope": "adsr 8 1 6 4",
       "comment": "two saws 64 and 65 cycles in a 2048-sample loop (27 cents apart): freq = 32000 * 64.5 / 2048"
+    },
+    {
+      "name": "lead_saw_round",
+      "source": "samples/lead_saw_round.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 12 2 6 8",
+      "comment": "front-end lead: single-cycle saw with a 1/h^1.5 slope and 12 partials (clean up to E6)"
+    },
+    {
+      "name": "lead_pulse_round",
+      "source": "samples/lead_pulse_round.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 13 2 5 10",
+      "comment": "front-end lead: single-cycle 25% pulse with the same extra tilt and 12 partials"
+    },
+    {
+      "name": "brass_round",
+      "source": "samples/brass_round.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1536,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 5,
+      "envelope": "adsr 12 2 6 6",
+      "comment": "front-end brass: the brass attack with the filter settling at 6 harmonics, 16 partials, attack + 2-period loop"
     }
   ],
   "samples": [
@@ -460,6 +499,14 @@
     {
       "name": "results",
       "source": "mml/results.mml"
+    },
+    {
+      "name": "race_e",
+      "source": "mml/race_e.mml"
+    },
+    {
+      "name": "race_f",
+      "source": "mml/race_f.mml"
     }
   ]
 }

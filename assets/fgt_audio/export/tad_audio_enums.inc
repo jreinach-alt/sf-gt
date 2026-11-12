@@ -6,7 +6,7 @@
 ;;
 
 
-LAST_SONG_ID = 9
+LAST_SONG_ID = 11
 N_SOUND_EFFECTS = 40
 
 ;; Song enum.
@@ -22,6 +22,8 @@ N_SOUND_EFFECTS = 40
   win = 7
   lose = 8
   results = 9
+  race_e = 10
+  race_f = 11
 .endenum
 
 

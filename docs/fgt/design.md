@@ -25,7 +25,7 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Parts | twenty, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), with prerequisites |
 | Money | prize money by finishing place; a car sells back for 60 % of its price; credits, garage and progress on battery RAM |
 | Rivals | five a race, chosen per event (model, tune step, paint) |
-| Music | nine original songs, forty sound effects (Terrific Audio Driver) |
+| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty sound effects (Terrific Audio Driver) |
 
 **Controls.** Race: B throttle, Y brake, d-pad steers, START pauses, SELECT
 puts the car back on the racing line. Menus: d-pad, A / START accepts, B goes
@@ -346,14 +346,14 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_race_view.py` (24) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the palette FILE and the haze** on three circuits; the floor palette in CGRAM against the files; the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text, badge against an independent running order, digits, rev bar, lights sequence, corner arrow, minimap and dots |
 | `test_forge_gt_tuning.py` (16) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, cornering grip, nose response, sector time |
 | `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, the sliver count, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
-| `test_forge_gt_audio.py` (4) | music sounding in every scene; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race |
+| `test_forge_gt_audio.py` (5) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race |
 | `test_forge_gt_region.py` (6) | NTSC and PAL probes compared in real seconds, full grid |
 | `test_fgt_tools.py` (11) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
 Not covered, in the order it would be worth adding: whole races beyond the
-first event, car-to-car contact, sand, which song plays where, most of the
-forty effects, sprites at the screen's left edge.
+first event, car-to-car contact, sand, the results and sting songs, most of
+the forty effects, sprites at the screen's left edge.
 
 Two findings from writing them are worth keeping:
 
@@ -383,7 +383,7 @@ Five roles worked from the art bible, each with its own converter and tests:
 | circuits | `art/fgt/tracks/` — track definitions built as Blender scenes and rendered top-down | `tools/fgt/tracks_convert.py` → 512 × 512 tile map, ≤ 256 tiles, 80 colours, surface flags, racing line with advised speeds, minimap |
 | skies | `art/fgt/sky/` — Blender skies composed into 512-px panoramas | `tools/fgt/sky_convert.py` → tiles, map, palette, three gradient planes |
 | interface | `art/fgt/ui/` — title and backdrops rendered in Blender, font, panels, HUD and effect sheets drawn in code | `tools/fgt/ui_convert.py` |
-| audio | `assets/fgt_audio/` — synthesised samples, nine songs in MML, the effect list | `tad-compiler` export, checked in |
+| audio | `assets/fgt_audio/` — synthesised samples, eleven songs in MML, the effect list | `tad-compiler` export, checked in |
 
 `tools/fgt/stage_assets.py` runs each converter (or a placeholder generator
 in the same format if a role's art is absent), and `tools/fgt/pack.py` lays

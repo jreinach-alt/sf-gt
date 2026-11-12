@@ -1,0 +1,131 @@
+#Title Race E - Switchback
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Tempo 140
+
+; PINE RIDGE, the mountain road: 141 BPM in 12/8 (a rolling shuffle -- every
+; beat is three), D mixolydian.  The only race song in compound time.
+; 2-bar intro (the band riff), then a 32-bar loop (54.5 s):
+;   A   8 bars  a horn-call theme on the round brass over D - D - C - G
+;   A'  8 bars  the theme with a harmony line; its last phrase climbs to A
+;   B   8 bars  the lift: long notes on the round saw over G - A - Bm
+;   C   8 bars  B minor: a three-note rising call on the round pulse, half
+;               of every bar left empty, then up the A chord into a fill
+;
+; A lead  B finger bass  C kick/snare/toms  D hats  E power guitar
+; F muted guitar (triplets)  G lead harmony  H tambourine
+; (G and H are ducked by sound effects -- the engine note lives on H for the
+; whole race -- so nothing structural is on them.)
+;
+; ZenLen 192: an 8.9 ms tick, under one video frame (the game's music fades
+; are applied on song ticks).  In l12 a triplet eighth is 16 ticks; "6" is
+; two of them, "4" a beat, "1" a bar.
+
+#EchoLength 96
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@brs brass_round adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@pls lead_pulse_round adsr 14 7 7 0
+@bass bass_finger adsr 15 7 7 14
+@pw gtr_power adsr 15 7 6 18
+@gtr guitar_mute
+@k kick
+@s snare gain F116
+@t tom
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+; ---- the band riff (one bar on D), bass and power guitar in unison ----
+!rf o2 l12 d6 d a6 >c d6 <a >c6 <a
+; ---- bass: the shuffle, one bar on D2, moved with the driver transpose ----
+!bs o2 l12 d6 d d6 d d6 d >d6 <a
+!bp o2 l12 d d d d d d d d d >d <a d
+; ---- power guitar: beat 1, a push into beat 3, beat 4 ----
+!pa o2 l12 d4 r6 d ^4 d4
+; ---- muted guitar triplets on D3: major shape, minor shape ----
+!gj o3 l12 d a f+ a d a f+ a >d <a f+ a
+!gn o3 l12 d a f a d a f a >d <a f a
+; ---- drums ----
+!da @k s0,4 @s s0,6 @k s0,12 @k s0,6 s0,12 @s s0,4
+!db @k s0,6 s0,12 @s s0,4 @k s0,6 s0,12 @s s0,6 @k s0,12
+!dx @k s0,4 @s s0,6 s0,12 @t s0,12 s0,12 s1,12 s1,12 s2,12 s2,12
+!dr @k s0,6 @s s0,12 s0,6 s0,12 @t s0,12 s0,12 s0,12 s1,12 s1,12 @s s1,12
+!hh l12 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 @oh s0
+!hc l12 @cr s1,4 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 @oh s0
+
+; ================= A: lead =================
+A @brs V58 p58 E1 l12 MP16,6,16
+A r1 r1
+A L
+A @brs V58 MP16,6,16
+A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
+A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 e g6 e c4 | d2 r2
+A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
+A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c6 e g6 a ^4 g4 | a2 r2
+A @saw V58 MP18,4,10
+A o5 g2 ^6 a b4 | a2 ^6 b >c+4 | d2. <b4 | f+2 r2
+A g2 ^6 a b4 | a2 ^6 b >c+4 | d2. r4 | c+2 r2
+A @pls V84 MP16,4,12
+A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >d f+ ^4 r4 | e2 r2
+A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >c+ e ^4 a4 | ^2 r2
+
+; ================= B: bass =================
+B @bass V125 p64
+B _0 !rf !rf
+B L
+B [_0 !bs !bs _-2 !bs _-7 !bs ]3 _0 !bs !bs _-2 !bs _-5 !bs
+B _-7 !bp _-5 !bp _-3 !bp !bs _-7 !bp _-5 !bp _0 !bp _-5 !bs
+B _-3 !bs _-7 !bs _0 !bs _-5 !bs _-3 !bs _-7 !bs _-5 !bp !bs
+
+; ================= C: kick / snare / toms =================
+C V110 p64
+C !da !dx
+C L
+C [!da !db !da !db !da !db !da !dx ]2
+C [!da !db ]3 !da !dx
+C [!da !db ]3 !da !dr
+
+; ================= D: hats / cymbals =================
+D V165 p76
+D !hc !hh
+D L
+D [!hc [!hh ]7]4
+
+; ================= E: power guitar =================
+E @pw V72 p40
+E _0 !rf !rf
+E L
+E [_0 !pa !pa _-2 !pa _+5 !pa ]3 _0 !pa !pa _-2 !pa _+7 !pa
+E _0 o2 g1 a1 b1 b1 g1 a1 >d1 <a1
+E _+9 !pa _+5 !pa _0 !pa _+7 !pa _+9 !pa _+5 !pa _+7 !pa _0 o2 a4 r2.
+
+; ================= F: muted guitar triplets =================
+F @gtr V120 p88 E1
+F r1 r1
+F L
+F [_0 !gj !gj _-2 !gj _-7 !gj ]3 _0 !gj !gj _-2 !gj _-5 !gj
+F _-7 !gj _-5 !gj _-3 !gn !gn _-7 !gj _-5 !gj _0 !gj _-5 !gj
+F _-3 !gn _-7 !gj _0 !gj _-5 !gj _-3 !gn _-7 !gj _-5 !gj !gj
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @brs V36 p76 E1 l12
+G r1 r1
+G L
+G [r1]8
+G @brs V36 o4 f+4 ^6 f+ f+6 g a4 | >f+4 ^6 d c6 <a r4 | g4 ^6 e g6 g >c4 | <b4 ^6 g d4 r4
+G f+4 ^6 f+ f+6 g a4 | >f+4 ^6 d c6 <a r4 | g6 >c e6 e ^4 e4 | e2 r2
+G @saw V36 o5 d2 ^6 f+ g4 | e2 ^6 g a4 | b2. f+4 | d2 r2
+G d2 ^6 f+ g4 | e2 ^6 g a4 | a1 | a2 r2
+G [r1]8
+
+; ================= H: tambourine (ducked by sound effects) =================
+H V80 p30
+H r1 r1
+H L
+H @g l12 [[s1,6 s1]4]32

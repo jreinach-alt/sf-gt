@@ -112,3 +112,76 @@ the baseline export reproduced byte-for-byte before I changed anything,
 which made "the six other songs are untouched" a `cmp` instead of a claim;
 `fgt-render --mask` made per-channel measurement trivial; MML compile errors
 name the line and column.
+
+
+## SUPERFORGE GT audio, second pass — round leads, `race_e`, `race_f` (2026-11-12)
+
+### Nothing in the review tooling could have predicted "shrill" — clunky, MEDIUM
+
+`audio_review.py` reports one spectral number per channel, the centroid. The
+lead the owner called shrill had the SAME centroid and the same share of
+energy above 3 kHz as the brass lead of the song it replaced, which nobody
+had objected to (3.7 kHz / -10.3 dB against 4.0 kHz / -9.5 dB). What differed
+was register: a single-cycle sample has no fixed filter, so its spectrum
+climbs with the note, and the new hooks sit a fifth to an octave higher. The
+figure that does move is the energy share above 3 kHz measured per held note
+(-9.9 dB at G5, -7.3 dB at D6 for the old saw). `scripts/bright.py` (level,
+A-weighted level, centroid, energy above 3 / 5 / 8 kHz, lead against rhythm
+section and harmony) and `scripts/alias.py` (per-note harmonic against
+inharmonic energy) now exist; the per-channel ">3 kHz" column would be a
+five-line addition to `audio_review.py` and would have put a number on the
+owner's note before he had to make it. The same measurement says the four
+older race songs have the profile he objected to; he has not been asked.
+
+### `finish()` normalises every sample to the same PEAK, so swapping an instrument moves its loudness — surprise, LOW
+
+`gen_audio_samples.py` scales each wave to 0.72 of full scale. A rounder wave
+has a lower crest factor, so at the same MML volume the round saw came out
+2.8 dB LOUDER than the saw it replaced and the round brass 4 dB louder,
+while the round pulse came out level in RMS and 0.5 dB quieter A-weighted. An instrument swap is
+therefore never level-neutral; volumes have to be re-measured (lead V90 ->
+V58 for a 2 dB cut). Cheap once known, but a "drop-in" replacement sample is
+not a drop-in. A note next to `finish()` or an equal-RMS option would do.
+
+### README numbers are hand-copied from tool output in four places — clunky, LOW
+
+Adding three small samples moved the audio-RAM end and free bytes of all
+eleven songs, the export size, the bank split and the common-data size:
+twenty-odd numbers retyped from `fgt-render info` and `metrics.txt` into
+README tables, in a file that also quotes them in prose. Both passes had to
+do it and both needed a second sweep for stragglers. A generated numbers
+block (or a test that compares the README table against `fgt-render info`)
+would remove the class.
+
+### The effects review hard-codes `race_a` for the "what a race sounds like" mix — clunky, LOW
+
+`audio_review_sfx.py` builds its engine sweep, event list and queue protocol
+inline in `main()` and renders them over `race_a` only. To give the owner the
+same mix for the new songs I imported the module and replayed its recipe
+from a wrapper (`scripts/review_sfx.py --race-ef`). With six race songs, a
+loop over them (or a song argument) belongs in the tool.
+
+### Review wavs sit 5 % under the 2 MiB committed-file tripwire — surprise, LOW
+
+`audio_review.py` splits a render at 62 s, which is 1,984,044 B of 16 kHz
+mono; the name tripwire fails any file over 2,097,152 B. `race_e.wav`
+(61.9 s) is 1,982,460 B. It passes, but the two limits were clearly not
+chosen together, and a 16-bit header change away from failing a gate that
+reads like a licensing check.
+
+### Stale text this pass leaves in the frozen tree — easy, LOW
+
+`engine/features/fgt_tad_rom/feature.toml:5-6` ("nine songs, forty effects
+and twenty-eight samples export to 36 KB": now eleven, forty, thirty-one,
+41,739 B), `docs/fgt/art_bible.md` section 6 ("four race themes ... one per
+pair of tracks"), `tests/test_forge_gt_audio.py:71` (still), and the engine's
+modulo-four song rule itself.
+
+### What was easy — easy
+
+Appending instruments and songs at the END of their lists changed no id and
+not one sample of any untouched render: all twelve unedited review wavs and
+`metrics_sfx.txt` came out byte-identical, so "the rest is untouched" was a
+`cmp` again. An out-of-range brass note was a compile error with line and
+column. `SF_MESEN_HOME` plus a tar snapshot made the private ROM check a
+five-minute job the second time.

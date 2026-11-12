@@ -1,38 +1,38 @@
-common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch table 246 B)
+common audio data 25184 B at ARAM 4328 (BRR 24012 B, sound effects 653 B, pitch table 246 B)
 == title: 47.33 s, tick 14.500 ms, loop 44.54 s, all channels same length: True
-   ARAM: song 1760 B + echo 10240 B, end 40408, free 25128 B
-   stereo: peak   -3.6 dBFS, clipped samples 0, RMS  -19.2 dBFS; mono mode: peak   -3.6, RMS  -19.1
-   first sound at 0.020 s; per-second RMS  -20.7 ..  -17.2 dBFS; longest silence 0 ms
-   A: RMS  -24.8 dBFS, peak  -15.7, centroid  4084 Hz, sounding  84% of the time
+   ARAM: song 1760 B + echo 10240 B, end 41512, free 24024 B
+   stereo: peak   -4.4 dBFS, clipped samples 0, RMS  -19.7 dBFS; mono mode: peak   -4.4, RMS  -19.7
+   first sound at 0.020 s; per-second RMS  -21.0 ..  -17.8 dBFS; longest silence 0 ms
+   A: RMS  -26.4 dBFS, peak  -19.7, centroid  2622 Hz, sounding  83% of the time
    B: RMS  -25.9 dBFS, peak  -14.7, centroid   990 Hz, sounding  99% of the time
    C: RMS  -26.7 dBFS, peak  -15.6, centroid  1527 Hz, sounding  70% of the time
    D: RMS  -42.3 dBFS, peak  -21.1, centroid  7825 Hz, sounding  45% of the time
    E: RMS  -30.9 dBFS, peak  -20.1, centroid   695 Hz, sounding  87% of the time
    F: RMS  -36.7 dBFS, peak  -18.3, centroid  1657 Hz, sounding  94% of the time
-   G: RMS  -32.0 dBFS, peak  -21.0, centroid  2819 Hz, sounding  40% of the time
+   G: RMS  -33.4 dBFS, peak  -24.1, centroid  1851 Hz, sounding  40% of the time
    H: RMS  -39.2 dBFS, peak  -20.3, centroid  3176 Hz, sounding  37% of the time
-   without G+H (sound effects playing): RMS  -19.5 dBFS (-0.3 dB)
+   without G+H (sound effects playing): RMS  -19.9 dBFS (-0.3 dB)
    loop: pass 2 vs pass 1 envelope correlation 1.0000, level -0.00 dB
-   loop seam +-0.5 s: RMS  -19.7 dBFS, peak   -4.9
+   loop seam +-0.5 s: RMS  -20.1 dBFS, peak   -6.2
    review: title.wav (1643184 B)
 == garage: 80.26 s, tick 9.500 ms, loop 72.96 s, all channels same length: True
-   ARAM: song 2420 B + echo 14336 B, end 45164, free 20372 B
-   stereo: peak   -3.4 dBFS, clipped samples 0, RMS  -19.5 dBFS; mono mode: peak   -3.6, RMS  -19.8
-   first sound at 0.015 s; per-second RMS  -24.5 ..  -17.8 dBFS; longest silence 90 ms
-   A: RMS  -25.3 dBFS, peak  -15.8, centroid  3601 Hz, sounding  73% of the time
+   ARAM: song 2420 B + echo 14336 B, end 46268, free 19268 B
+   stereo: peak   -3.3 dBFS, clipped samples 0, RMS  -19.9 dBFS; mono mode: peak   -3.9, RMS  -20.0
+   first sound at 0.015 s; per-second RMS  -24.5 ..  -18.1 dBFS; longest silence 90 ms
+   A: RMS  -26.8 dBFS, peak  -16.4, centroid  2374 Hz, sounding  73% of the time
    B: RMS  -23.7 dBFS, peak  -16.0, centroid   655 Hz, sounding  93% of the time
    C: RMS  -28.3 dBFS, peak  -15.6, centroid  1349 Hz, sounding  41% of the time
    D: RMS  -39.6 dBFS, peak  -18.5, centroid  6786 Hz, sounding  47% of the time
    E: RMS  -35.9 dBFS, peak  -17.6, centroid  1577 Hz, sounding  50% of the time
    F: RMS  -35.4 dBFS, peak  -20.9, centroid  1821 Hz, sounding  91% of the time
-   G: RMS  -32.0 dBFS, peak  -21.2, centroid  2653 Hz, sounding  52% of the time
+   G: RMS  -33.3 dBFS, peak  -21.8, centroid  1732 Hz, sounding  52% of the time
    H: RMS  -41.2 dBFS, peak  -24.2, centroid  3853 Hz, sounding  25% of the time
-   without G+H (sound effects playing): RMS  -19.9 dBFS (-0.3 dB)
+   without G+H (sound effects playing): RMS  -20.2 dBFS (-0.3 dB)
    loop: pass 2 vs pass 1 envelope correlation 0.9999, level -0.00 dB
-   loop seam +-0.5 s: RMS  -19.3 dBFS, peak   -6.0
+   loop seam +-0.5 s: RMS  -19.5 dBFS, peak   -5.9
    review: garage_part1.wav (1348382 B), garage_part2.wav (1348382 B)
 == race_a: 58.32 s, tick 16.875 ms, loop 51.84 s, all channels same length: True
-   ARAM: song 1512 B + echo 10240 B, end 40160, free 25376 B
+   ARAM: song 1512 B + echo 10240 B, end 41264, free 24272 B
    stereo: peak   -5.3 dBFS, clipped samples 0, RMS  -20.8 dBFS; mono mode: peak   -5.5, RMS  -21.2
    first sound at 0.022 s; per-second RMS  -24.9 ..  -19.8 dBFS; longest silence 0 ms
    A: RMS  -24.9 dBFS, peak  -16.0, centroid  3281 Hz, sounding  87% of the time
@@ -48,7 +48,7 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    loop seam +-0.5 s: RMS  -22.3 dBFS, peak   -7.5
    review: race_a_part1.wav (997524 B), race_a_part2.wav (997524 B)
 == race_b: 74.30 s, tick 21.500 ms, loop 66.05 s, all channels same length: True
-   ARAM: song 1186 B + echo 16384 B, end 45978, free 19558 B
+   ARAM: song 1186 B + echo 16384 B, end 47082, free 18454 B
    stereo: peak   -4.3 dBFS, clipped samples 0, RMS  -21.2 dBFS; mono mode: peak   -4.9, RMS  -21.4
    first sound at 0.027 s; per-second RMS  -24.4 ..  -20.0 dBFS; longest silence 110 ms
    A: RMS  -25.9 dBFS, peak  -16.5, centroid  3882 Hz, sounding  84% of the time
@@ -64,7 +64,7 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    loop seam +-0.5 s: RMS  -23.4 dBFS, peak   -8.2
    review: race_b_part1.wav (1253342 B), race_b_part2.wav (1253342 B)
 == race_c: 54.00 s, tick 15.625 ms, loop 48.00 s, all channels same length: True
-   ARAM: song 1366 B + echo 10240 B, end 40014, free 25522 B
+   ARAM: song 1366 B + echo 10240 B, end 41118, free 24418 B
    stereo: peak   -3.5 dBFS, clipped samples 0, RMS  -19.2 dBFS; mono mode: peak   -4.2, RMS  -19.1
    first sound at 0.021 s; per-second RMS  -21.8 ..  -17.1 dBFS; longest silence 10 ms
    A: RMS  -24.7 dBFS, peak  -16.5, centroid  3729 Hz, sounding  88% of the time
@@ -80,7 +80,7 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    loop seam +-0.5 s: RMS  -18.9 dBFS, peak   -5.5
    review: race_c.wav (1856724 B)
 == race_d: 51.41 s, tick 14.875 ms, loop 45.70 s, all channels same length: True
-   ARAM: song 1022 B + echo 10240 B, end 39670, free 25866 B
+   ARAM: song 1022 B + echo 10240 B, end 40774, free 24762 B
    stereo: peak   -3.5 dBFS, clipped samples 0, RMS  -19.5 dBFS; mono mode: peak   -4.6, RMS  -19.7
    first sound at 0.021 s; per-second RMS  -22.9 ..  -18.6 dBFS; longest silence 0 ms
    A: RMS  -24.4 dBFS, peak  -15.7, centroid  4117 Hz, sounding  88% of the time
@@ -96,7 +96,7 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    loop seam +-0.5 s: RMS  -20.0 dBFS, peak   -5.6
    review: race_d.wav (1773756 B)
 == win: 6.38 s, tick 16.625 ms, one-shot, all channels same length: True
-   ARAM: song 276 B + echo 12288 B, end 40972, free 24564 B
+   ARAM: song 276 B + echo 12288 B, end 42076, free 23460 B
    stereo: peak   -4.3 dBFS, clipped samples 0, RMS  -20.5 dBFS; mono mode: peak   -4.6, RMS  -20.5
    first sound at 0.022 s; per-second RMS  -19.8 ..  -17.8 dBFS; longest silence 430 ms
    A: RMS  -21.9 dBFS, peak  -13.6, centroid  4058 Hz, sounding  93% of the time
@@ -111,7 +111,7 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    after the last note: RMS  -84.3 dBFS at the end of the render
    review: win.wav (284332 B)
 == lose: 4.44 s, tick 23.125 ms, one-shot, all channels same length: True
-   ARAM: song 126 B + echo 16384 B, end 44918, free 20618 B
+   ARAM: song 126 B + echo 16384 B, end 46022, free 19514 B
    stereo: peak   -6.9 dBFS, clipped samples 0, RMS  -20.8 dBFS; mono mode: peak   -7.6, RMS  -20.7
    first sound at 0.029 s; per-second RMS  -18.2 ..  -17.9 dBFS; longest silence 30 ms
    A: RMS  -20.3 dBFS, peak  -12.9, centroid  2039 Hz, sounding  99% of the time
@@ -126,10 +126,10 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    after the last note: RMS  -84.3 dBFS at the end of the render
    review: lose.wav (222124 B)
 == results: 19.87 s, tick 8.625 ms, loop 19.87 s, all channels same length: True
-   ARAM: song 646 B + echo 12288 B, end 41342, free 24194 B
-   stereo: peak   -4.1 dBFS, clipped samples 0, RMS  -20.0 dBFS; mono mode: peak   -4.4, RMS  -20.0
-   first sound at 0.014 s; per-second RMS  -20.9 ..  -18.8 dBFS; longest silence 0 ms
-   A: RMS  -24.7 dBFS, peak  -16.1, centroid  4030 Hz, sounding  84% of the time
+   ARAM: song 646 B + echo 12288 B, end 42446, free 23090 B
+   stereo: peak   -5.0 dBFS, clipped samples 0, RMS  -20.6 dBFS; mono mode: peak   -5.0, RMS  -20.5
+   first sound at 0.014 s; per-second RMS  -21.4 ..  -19.4 dBFS; longest silence 0 ms
+   A: RMS  -26.4 dBFS, peak  -19.2, centroid  2739 Hz, sounding  84% of the time
    B: RMS  -26.3 dBFS, peak  -14.7, centroid  1112 Hz, sounding 100% of the time
    C: RMS  -27.9 dBFS, peak  -15.6, centroid  1667 Hz, sounding  55% of the time
    D: RMS  -44.0 dBFS, peak  -21.1, centroid  7728 Hz, sounding  28% of the time
@@ -137,7 +137,39 @@ common audio data 24080 B at ARAM 4328 (BRR 22932 B, sound effects 653 B, pitch 
    F: RMS  -38.8 dBFS, peak  -17.5, centroid  2037 Hz, sounding 100% of the time
    G: silent
    H: silent
-   without G+H (sound effects playing): RMS  -20.1 dBFS (-0.0 dB)
+   without G+H (sound effects playing): RMS  -20.6 dBFS (-0.0 dB)
    loop: pass 2 vs pass 1 envelope correlation 0.9999, level -0.01 dB
-   loop seam +-0.5 s: RMS  -21.2 dBFS, peak   -4.7
+   loop seam +-0.5 s: RMS  -21.7 dBFS, peak   -6.1
    review: results.wav (764400 B)
+== race_e: 57.94 s, tick 8.875 ms, loop 54.53 s, all channels same length: True
+   ARAM: song 1388 B + echo 12288 B, end 43188, free 22348 B
+   stereo: peak   -4.4 dBFS, clipped samples 0, RMS  -19.5 dBFS; mono mode: peak   -5.4, RMS  -19.4
+   first sound at 0.015 s; per-second RMS  -20.8 ..  -18.3 dBFS; longest silence 0 ms
+   A: RMS  -27.1 dBFS, peak  -16.7, centroid  2802 Hz, sounding  79% of the time
+   B: RMS  -23.1 dBFS, peak  -15.0, centroid   381 Hz, sounding 100% of the time
+   C: RMS  -28.5 dBFS, peak  -16.5, centroid  1604 Hz, sounding  59% of the time
+   D: RMS  -44.3 dBFS, peak  -21.1, centroid  7873 Hz, sounding  26% of the time
+   E: RMS  -32.6 dBFS, peak  -20.1, centroid   703 Hz, sounding  75% of the time
+   F: RMS  -38.8 dBFS, peak  -16.1, centroid  2122 Hz, sounding  94% of the time
+   G: RMS  -34.4 dBFS, peak  -24.1, centroid  1871 Hz, sounding  42% of the time
+   H: RMS  -59.1 dBFS, peak  -35.9, centroid  7699 Hz, sounding  13% of the time
+   without G+H (sound effects playing): RMS  -19.7 dBFS (-0.2 dB)
+   loop: pass 2 vs pass 1 envelope correlation 1.0000, level +0.00 dB
+   loop seam +-0.5 s: RMS  -20.2 dBFS, peak   -6.0
+   review: race_e.wav (1982460 B)
+== race_f: 57.46 s, tick 14.250 ms, loop 54.72 s, all channels same length: True
+   ARAM: song 1488 B + echo 10240 B, end 41240, free 24296 B
+   stereo: peak   -5.5 dBFS, clipped samples 0, RMS  -20.2 dBFS; mono mode: peak   -6.6, RMS  -20.2
+   first sound at 0.020 s; per-second RMS  -23.7 ..  -19.1 dBFS; longest silence 0 ms
+   A: RMS  -26.5 dBFS, peak  -16.5, centroid  2921 Hz, sounding  70% of the time
+   B: RMS  -23.8 dBFS, peak  -16.4, centroid   705 Hz, sounding  98% of the time
+   C: RMS  -28.9 dBFS, peak  -16.5, centroid  1825 Hz, sounding  60% of the time
+   D: RMS  -43.2 dBFS, peak  -21.9, centroid  8111 Hz, sounding  49% of the time
+   E: RMS  -34.1 dBFS, peak  -22.0, centroid   667 Hz, sounding  88% of the time
+   F: RMS  -33.7 dBFS, peak  -22.5, centroid  2267 Hz, sounding 100% of the time
+   G: RMS  -33.6 dBFS, peak  -22.0, centroid  2021 Hz, sounding  40% of the time
+   H: RMS  -50.1 dBFS, peak  -19.7, centroid  3452 Hz, sounding   6% of the time
+   without G+H (sound effects playing): RMS  -20.5 dBFS (-0.2 dB)
+   loop: pass 2 vs pass 1 envelope correlation 0.9998, level -0.00 dB
+   loop seam +-0.5 s: RMS  -20.4 dBFS, peak   -7.6
+   review: race_f.wav (1967272 B)

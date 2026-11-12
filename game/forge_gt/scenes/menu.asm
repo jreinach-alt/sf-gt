@@ -1698,10 +1698,15 @@ events_ok:
     ; fgt_music_tick starts it once the menu's song has faded out): the audio
     ; driver takes its data a slice a frame, and the fade's frames have the
     ; time for it — the race's first frames do not ---------------------------
+    rep #$20
+    .a16
     lda f:US_TRACK_LONG
-    and #3
-    clc
-    adc #(Song::race_a + 1)
+    and #255                            ; (the track is a byte: its neighbour is masked off)
+    tax
+    sep #$20
+    .a8
+    lda a:::fgt_track_song, x
+    inc a                               ; US_SONG_NEXT holds the id + 1
     sta f:US_SONG_NEXT_LONG
     SM_SWITCH "MENU", "RACE"
     rep #$20

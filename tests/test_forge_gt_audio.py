@@ -30,6 +30,8 @@ SUPERFORGE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+import gen_game_data as CAT  # noqa: E402
 from fgt_drive import Session  # noqa: E402
 from machine import MemoryType  # noqa: E402
 
@@ -199,3 +201,65 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
         s.m.advance(150)
         assert music_level(s) > 60 and sum(1 for v in voices(s)[:6] if v["env"] > 0) >= 2, \
             "the race's music never came up"
+
+
+# --- which song is playing ---------------------------------------------------
+AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
+# the design's assignment (assets/fgt_audio/README.md, docs/fgt/art_bible.md):
+# every circuit has its own song
+CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+
+
+def export_songs() -> dict:
+    """name -> that song's data, cut out of the audio export by the export's
+    own table: N_DATA_ITEMS 24-bit ROM offsets from the start of the audio
+    segment (which begins with the 51-byte LoadAudioData routine), then a
+    16-bit end. Item 0 is the common data; item n is Song id n."""
+    import re
+    asm = (AUDIO / "tad_audio_data.asm").read_text()
+    blob = (AUDIO / "tad_audio_data.bin").read_bytes()
+    table = int(re.search(r"Tad_DataTable := __Tad_AudioData_0 \+ (\d+)", asm).group(1))
+    n = int(re.search(r"N_DATA_ITEMS = (\d+)", asm).group(1))
+    routine = int(re.search(r"\.sizeof\(LoadAudioData\) = (\d+)", asm).group(1))
+    off = [int.from_bytes(blob[table + i * 3:table + i * 3 + 3], "little") - routine for i in range(n)]
+    off.append(len(blob))
+    ids = dict(re.findall(r"^\s+(\w+) = (\d+)$",
+                          re.search(r"\.enum Song(.*?)\.endenum", (AUDIO / "tad_audio_enums.inc").read_text(),
+                                    re.S).group(1), re.M))
+    out = {name: blob[off[int(i)]:off[int(i) + 1]] for name, i in ids.items() if 0 < int(i) < n}
+    assert all(len(b) > 64 for b in out.values()) and len(set(out.values())) == len(out)
+    return out
+
+
+def loaded_songs(s: Session, songs: dict) -> set:
+    """The songs whose data is in the audio CPU's memory right now."""
+    ram = bytes(s.m.read_bytes(MemoryType.SpcRam, 0, 65536))
+    return {name for name, data in songs.items() if data in ram}
+
+
+def test_every_screen_and_every_circuit_plays_its_own_song():
+    """Read where the music lives: the audio CPU's memory holds exactly one
+    song's data, and it is the one the screen is meant to have — the title's on
+    the title, the menu's in the menu, and on each of the six circuits that
+    circuit's own (the game used to pick by circuit number modulo four: two
+    pairs of circuits shared a song, and the mountain road had the city's)."""
+    songs = export_songs()
+    assert set(CIRCUIT_SONG.values()) <= set(songs) and len(set(CIRCUIT_SONG.values())) == 6
+    with Session() as s:
+        s.m.advance(240)
+        assert loaded_songs(s, songs) == {"title"}
+        s.g.boot_to_home()
+        s.m.advance(120)
+        assert loaded_songs(s, songs) == {"garage"}
+    seen = {}
+    for event, (_name, track, *_rest) in enumerate(CAT.EVENTS):
+        if track in seen:
+            continue
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=0, model=2, prog=11)
+            s.g.enter_event(event, settle=120)
+            assert s.u8("US_TRACK") == track
+            seen[track] = loaded_songs(s, songs)
+            assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
+    assert seen == {t: {name} for t, name in CIRCUIT_SONG.items()}, f"songs in memory by circuit: {seen}"

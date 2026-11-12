@@ -421,6 +421,14 @@ fgt_music_tick:
     rep #$20
     .a16
     rts
+; each circuit's own song (assets/fgt_audio/README.md has the reasons): the
+; coast, the mountain road, the city at night, the desert, the short ring,
+; and the big circuit that hosts the final. Read by the menu (which asks for
+; the song before the race) and by the race (which makes sure of it).
+fgt_track_song:
+    .byte Song::race_a, Song::race_e, Song::race_b
+    .byte Song::race_c, Song::race_f, Song::race_d
+.assert FGT_N_TRACKS = 6, error, "fgt_track_song: one song a circuit"
 ; brightness level -> music volume. The first row is the whole fade (nothing
 ; is waiting to load: the next scene asks for its own song when it starts);
 ; the second is silent below FGT_MUSIC_SILENT, so a waiting song has the rest

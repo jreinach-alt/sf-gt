@@ -40,9 +40,9 @@
 ;; [u24 ; N_DATA_ITEMS] - table of PRG ROM offsets (from the start of the first Audio Data segment)
 ;; u16 footer - 16 bit clipped `bin_data_offset + bin_file.len()` (used to determine the size of the last item)
 Tad_DataTable := __Tad_AudioData_0 + 3334
-Tad_DataTable_SIZE = 32
+Tad_DataTable_SIZE = 38
 
-N_DATA_ITEMS = 10
+N_DATA_ITEMS = 12
 AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
 
 .import TAD_IO_VERSION
@@ -123,7 +123,7 @@ AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
   .assert .loword(*) = $8000, lderror, "AUDIO_DATA1 does not start at the beginning of a LoRom bank ($8000)"
   .assert .bankbyte(*) = .bankbyte(__Tad_AudioData_0) + 1, lderror, "AUDIO_DATA1 segment must point to the bank immediatly after AUDIO_DATA0"
   __Tad_AudioData_1: .incbin "tad_audio_data.bin", $7fcd
-  .assert .sizeof(__Tad_AudioData_1) = $13ad, error, "tad_audio_data.bin file size does not match binary size in the assembly file"
+  .assert .sizeof(__Tad_AudioData_1) = $233e, error, "tad_audio_data.bin file size does not match binary size in the assembly file"
 
 .assert .bankbyte(Tad_DataTable) = .bankbyte(Tad_DataTable + Tad_DataTable_SIZE), lderror, "Tad_DataTable does not fit in a single bank"
 

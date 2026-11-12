@@ -22,8 +22,8 @@
 #EchoFeedback 34
 #FirFilter 96 24 8 0 0 0 0 0
 
-@saw lead_saw adsr 15 7 7 0
-@brs brass adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@brs brass_round adsr 14 7 7 0
 @bass bass_slap adsr 15 7 7 16
 @pw gtr_power adsr 15 7 6 18
 @gtr guitar_mute
@@ -69,17 +69,17 @@
 !hd l8 @cr s1,4 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0
 
 ; ================= A: lead =================
-A @saw V90 p58 E1 l8
+A @saw V58 p58 E1 l8
 A _+24 !rx !ry _0 MP18,2,5
 A L
 A o5 c d e- g4. r4 | e- f g b-4. r4 | r b- a g f4 d4 | c2 r4 <g b-
 A >c d e- g4. r4 | e- f g >c4. r4 | r c <b- a- e-4 c4 | d2 r2
 A o5 c d e- g4. r4 | e- f g b-4. r4 | r b- a g f4 d4 | c2 r4 <g b-
 A >c d e- g4. r4 | e- f g >c4. r4 | r c <b- a- >c4 e-4 | d2 r <<g b >d
-A @brs V104 MP16,3,8
+A @brs V55 MP16,3,8
 A o5 e-2 ^ c4. | d2 ^ f4. | g2 f e- d <b- | >c2 r2
 A e-2 ^ a-4. | f2 ^ d4. | e2. g4 | g2 r2
-A @saw V90 MP0
+A @saw V58 MP0
 A r1 r1 _+24 !rx !ry _0 MP18,2,5
 A o4 a- b- >c e-4. r4 | <b- >c d f4. r4 | <b >d g b >d2 | ^4 r2.
 
@@ -126,7 +126,7 @@ F @str V66 _0 o4 c1 d1 d1 e-1 c1 d1 e1 d2 <b4. r8
 F @gtr V88 _0 !gn !gn !gn !gn _-4 !gj _-2 !gj _-5 !gj !gj
 
 ; ================= G: lead harmony (ducked by sound effects) =================
-G @saw V54 p76 E1 l8
+G @saw V36 p76 E1 l8
 G r1 r1
 G L
 G [r1]8

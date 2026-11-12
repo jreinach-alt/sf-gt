@@ -1,0 +1,140 @@
+#Title Race F - Petal Storm
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 88
+
+; SAKURA RING, the short fast ring: 175 BPM, B flat major, light and quick --
+; the fastest race song and the brightest.  Sixteenth-note hats, off-beat
+; chord stabs, a bell figure in threes over the top, and a hook on the five
+; notes Bb C D F G.
+; 2-bar intro, then a 40-bar loop (54.7 s):
+;   A   8 bars  the hook on the round pulse over Bb - Bb - Eb - F; every
+;               second bar is half rest
+;   A'  8 bars  the hook with a harmony line, turning through Gm - Eb - Cm - F
+;   B   8 bars  the lift: long notes on the round saw over Gm - Eb - Bb - F
+;   C   8 bars  bass, drums and bells alone for four bars, then rising
+;               three-note calls over Cm and F
+;   A   8 bars  the hook again
+;
+; A lead  B synth bass  C kick/snare/toms  D hats (sixteenths)
+; E chord stabs  F bell figure  G lead harmony  H rim clicks
+; (G and H are ducked by sound effects -- the engine note lives on H for the
+; whole race -- so nothing structural is on them.)
+;
+; Tick 14.25 ms, under one video frame (the game's music fades are applied
+; on song ticks).
+
+#EchoLength 80
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@pls lead_pulse_round adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@bass bass_synth adsr 15 7 7 16
+@q chord_quartal adsr 15 7 5 18
+@bel bell
+@k kick
+@s snare gain F116
+@t tom
+@r rim gain F90
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+; ---- bass: one bar on Bb1 (root root fifth root | root octave root fifth) ----
+!bs o1 l8 b- b- >f <b- b- >b- <b- >f
+!bp o1 l8 b- b- b- b- b- b- b- >b-
+!br o1 l8 b-4 r b- r b- >f <b-
+; ---- chord stabs: every one off the beat; on C3, moved with the transpose ----
+!st o3 l8 r c4 c r c4 c
+; ---- the bell figure: three falling notes, twice, and two more ----
+!fb o5 l8 b- f d b- f d b- f
+!fe o5 l8 b- g e- b- g e- b- g
+!ff o6 l8 c <a f >c <a f >c <a
+!fg o5 l8 b- g d b- g d b- g
+!fc o6 l8 c <g e- >c <g e- >c <g
+; ---- drums ----
+!da @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4
+!db @k s0,4 @s s0,8 @k s0,8 r8 @k s0,8 @s s0,4
+!dc @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,8 s0,16 s0,16
+!dx @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s1,8
+!hh l16 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @oh s0,8
+!hc l16 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @oh s0,8
+
+; ================= A: lead =================
+A @pls V84 p58 E1 l8 MP16,3,8
+A r1 r1
+A L
+A @pls V84 MP16,3,8
+A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2
+A f4 d f ^ g b-4 | g4. f r2 | >c4 <b- g ^ e- g4 | f2 r2
+A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2
+A d4 <b- >d ^ f g4 | b-4. g r2 | e-4 c e- ^ g >c4 | <a2 r2
+A @saw V58 MP18,3,6
+A o5 d2. f4 | g2. b-4 | f2 ^ d f b- | a2 r2
+A >d2. <b-4 | g2. b-4 | >c1 | ^2 r2
+A @pls V84 MP16,3,8
+A [r1]4
+A o5 r4 c e- g4 r4 | r4 e- g >c4 r4 | r4 <c f a4 r4 | r4 f a >c4 r4
+A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2
+A f4 d f ^ g b-4 | g4. f r2 | >c4 <b- g ^ e- g4 | f2 r2
+
+; ================= B: bass =================
+B @bass V125 p64
+B _0 !bs !bs
+B L
+B [_0 !bs !bs _+5 !bs _+7 !bs ]3 _-3 !bs _+5 !bs _+2 !bs _+7 !bs
+B _-3 !bp _+5 !bp _0 !bp _+7 !bs _-3 !bp _+5 !bp _+7 !bp !bs
+B _0 !br !br _+5 !br !br _+2 !bs !bs _+7 !bs !bp
+B [_0 !bs !bs _+5 !bs _+7 !bs ]2
+
+; ================= C: kick / snare / toms =================
+C V110 p64
+C !da !dx
+C L
+C [!da !db !da !dc !da !db !da !dx ]5
+
+; ================= D: hats / cymbals =================
+D V150 p76
+D !hc !hh
+D L
+D [!hc [!hh ]7]5
+
+; ================= E: chord stabs =================
+E @q V84 p40 E1
+E _0 !st !st
+E L
+E [_0 !st !st _+5 !st _+7 !st ]3 _0 !st _+5 !st !st _+7 !st
+E _0 !st _+5 !st _0 !st _+7 !st _0 !st _+5 !st _+7 !st !st
+E [r1]4 _+5 !st !st _+7 !st !st
+E [_0 !st !st _+5 !st _+7 !st ]2
+
+; ================= F: bell figure =================
+F @bel V52 p88 E1
+F !fb !fb
+F L
+F [!fb !fb !fe !ff ]3 !fg !fe !fc !ff
+F !fg !fe !fb !ff !fg !fe !ff !ff
+F !fb !fb !fe !fe !fc !fc !ff !ff
+F [!fb !fb !fe !ff ]2
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @pls V47 p76 E1 l8
+G r1 r1
+G L
+G [r1]8
+G @pls V47 o5 d4 <b- >d ^ d g4 | d4. d r2 | e-4 c e- ^ g g4 | a4. f r2
+G [r1]4
+G @saw V36 o4 b-2. >d4 | e-2. g4 | d2 ^ <b- >d f | f2 r2
+G b-2. g4 | e-2. g4 | a1 | ^2 r2
+G [r1]8
+G @pls V47 o5 d4 <b- >d ^ d g4 | d4. d r2 | e-4 c e- ^ g g4 | a4. f r2
+G d4 <b- >d ^ d g4 | d4. d r2 | g4 g e- ^ c e-4 | c2 r2
+
+; ================= H: rim clicks (ducked by sound effects) =================
+H @r V110 p30 l8
+H r1 r1
+H L
+H [r4 s0 r r4 s0 s0]40
