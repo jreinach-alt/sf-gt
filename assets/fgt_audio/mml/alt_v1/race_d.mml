@@ -1,0 +1,104 @@
+#Title Race D - Final Lap
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 84
+
+; The finale: 168 BPM, D minor turning to F major.
+; 4-bar intro, then a 32-bar loop (46 s): an urgent minor theme over a
+; string ostinato, played twice, then a broad major-key anthem on brass,
+; played twice, the second time with a harmony line.
+;
+; A lead  B bass  C kick/snare  D hats  E chord hits (3+3+2)  F string ostinato
+; G lead harmony  H tom accents      (G and H are ducked by sound effects)
+
+#EchoLength 80
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@saw lead_saw adsr 15 7 7 0
+@brs brass adsr 14 7 7 0
+@bass bass_synth adsr 15 7 7 14
+@M chord_maj7 adsr 15 7 5 18
+@m chord_m7 adsr 15 7 5 18
+@o chord_m7b5 adsr 15 7 5 18
+@q chord_quartal adsr 15 7 5 18
+@str strings adsr 13 7 7 0
+@k kick
+@s snare gain F112
+@t tom
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+!bd o2 l8 d d >d <d d d >d <d
+!hit o3 l4 c4. c4. c4
+!sd o4 l8 d a f a d a f a
+!sb o4 l8 d b- f b- d b- f b-
+!sc o4 l8 e >c <g >c <e >c <g >c
+!sa o4 l8 c+ a e a c+ a e a
+!sf o4 l8 c a f a c a f a
+!da @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4
+!db @k s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 @k s0,8
+!dx @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,8
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+
+; ================= A: lead =================
+A @saw V90 p58 E1 l8 MP18,2,5
+A [r1]4
+A L
+A [o5 d d a4 g f e4 | f4. e d2 | d d b-4 a g f4 | g4. f e2
+A d d a4 g f e4 | f4. g a2 | b-4. a g4 f4 | e2. r4]2
+A @brs V104 MP16,3,8
+A [o4 a4. >c f2 | e4. d c2 | d4. f a2 | g4. f d2
+A <a4. >c f4 a4 | g2. e4 | f4. e d4 f4 | e2. r4]2
+A @saw V90 MP18,2,5
+
+; ================= B: bass =================
+B @bass V112 p64
+B _0 [!bd ]4
+B L
+B [_0 !bd !bd _-4 !bd _-2 !bd _0 !bd !bd _-4 !bd _-5 !bd ]2
+B [_+3 !bd _-2 !bd _0 !bd _-4 !bd _+3 !bd _-2 !bd _-4 !bd _-2 !bd ]2
+
+; ================= C: kick / snare / toms =================
+C V105 p64
+C @t [s2,4 r4 s2,8 s2,8 r4]3 @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,8
+C L
+C [!da !db !da !db !da !db !da !dx ]4
+
+; ================= D: hats / cymbals =================
+D V165 p76
+D [!hh ]4
+D L
+D [!hc [!hh ]7]4
+
+; ================= E: chord hits =================
+E V78 p40 E1
+E @M _+5 [!hit ]4
+E L
+E [@M _+5 !hit !hit _+10 !hit @q _+2 !hit @M _+5 !hit !hit _+10 !hit @o _+1 !hit ]2
+E [@m _+9 !hit @q _+2 !hit @M _+5 !hit _+10 !hit @m _+9 !hit @q _+2 !hit @M _+10 !hit @o _+4 !hit ]2
+
+; ================= F: string ostinato =================
+F @str V70 p90 E1 q3
+F [!sd ]4
+F L
+F [!sd !sd !sb !sc !sd !sd !sb !sa ]2
+F [!sf !sc !sd !sb !sf !sc !sb !sc ]2
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @brs V60 p76 E1 l8
+G [r1]4
+G L
+G [r1]24
+G o4 f4. a >c2 | c4. <b- g2 | a4. >d f2 | d4. d <b-2
+G f4. a >c4 f4 | e2. c4 | d4. c <b-4 >d4 | c2. r4
+
+; ================= H: tom accents (ducked by sound effects) =================
+H @t V100 p30
+H [r1]4
+H L
+H [[s2,4. s2,4. s1,4]8]4

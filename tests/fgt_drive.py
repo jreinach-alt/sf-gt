@@ -164,7 +164,7 @@ class Session:
                 x -= 512
             out.append(dict(i=i, x=x, y=y, tile=t | ((a & 1) << 8),
                             pal=(a >> 1) & 7, prio=(a >> 4) & 3,
-                            hflip=bool(a & 0x40), large=bool(hi & 2),
+                            hflip=bool(a & 0x40), vflip=bool(a & 0x80), large=bool(hi & 2),
                             shown=y < 224 or y >= 240 + 16))
         return out
 
@@ -218,9 +218,17 @@ def dropped_sprite_pixels(s: "Session", chr_words: int) -> tuple:
     lines = {}
     for o in spr:
         n = 32 if o["large"] else 16
+        # three things this model leaves out, so they must not be there (audit-3
+        # A4): a vertically flipped sprite (its rows would be read unmirrored),
+        # one that wraps from the bottom of the frame to its top...
+        assert not o["vflip"], f"sprite {o['i']} is flipped vertically: this model does not mirror its rows"
+        assert o["y"] + 1 + n <= 256, f"sprite {o['i']} wraps past the bottom of the frame"
         cols = sum(1 for k in range(n // 8) if -8 < o["x"] + k * 8 < 256)
         for y in range(o["y"] + 1, min(o["y"] + 1 + n, 240)):
             lines.setdefault(y, []).append((o, n, cols))
+    # ...and more than 32 sprites on a line (there the PPU drops from the
+    # OTHER end, the highest-numbered)
+    assert max((len(v) for v in lines.values()), default=0) <= 32, "over 32 sprites on a scanline"
     worst = max((sum(c for _o, _n, c in v) for v in lines.values()), default=0)
     if worst <= 34:
         return worst, 0

@@ -80,3 +80,17 @@ def test_no_frame_overruns_on_either_console(probes):
         assert pr["dropped"] == 0, f"{region}: {pr['dropped']} frame(s) overran"
         assert pr["worst_lines"] < 0.95 * pr["lines"], \
             f"{region}: the busiest frame took {pr['worst_lines']} of {pr['lines']} lines"
+
+
+def test_the_frames_after_a_rescue_fit_too(probes):
+    """Audits 2 and 3: a rescue moves the camera at once, and the frames after
+    it were the costliest the game had — within three scanlines of a dropped
+    frame — with no test looking. SELECT pressed in the pack at eight moments
+    after the green, on each console: no frame dropped, and the busiest of
+    the forty after each press under 95 % of the frame."""
+    for region in ("ntsc", "pal"):
+        pr = probes[region]
+        assert pr["rescue_dropped"] == 0, f"{region}: {pr['rescue_dropped']} frame(s) dropped after a rescue"
+        assert pr["rescue_worst_lines"] < 0.95 * pr["lines"], \
+            f"{region}: after a rescue a frame took {pr['rescue_worst_lines']} of {pr['lines']} lines " \
+            f"(by press: {pr['rescue_by_press']})"

@@ -818,7 +818,16 @@ fgth_arrow:
     adc #HD_P_ARROW
     sta z:HD_WANT + HD_C_ARROW
     cmp z:HD_HAVE + HD_C_ARROW
-    bne @hide                           ; its tiles land next VBlank
+    beq :+
+    ; its new tiles land next VBlank. An arrow that is UP stays up on its old
+    ; tiles until they do (it used to blink off for the frame between —
+    ; audit-3 A3); one that is off comes on only with its own.
+    lda a:HD_OAM + 17 * 4
+    cmp #HD_PARK
+    beq @hide
+    rts
+:   .a16
+    .i16
     lda #(HD_ARROW_X | (HD_ARROW_Y << 8))
     sta a:HD_OAM + 17 * 4
     lda #(FGT_ROBJ_ARROW | HD_ATTR)

@@ -55,5 +55,5 @@
    wall_hit     at frame 215: >1.5 kHz energy +15.2 dB over the engine alone
    review: sfx_race_contention.wav (166444 B)
 == race_a with the engine sweeping and events (what a race sounds like)
-   with effects: peak   -3.8 dBFS, clipped samples 0, RMS  -18.8; music alone: peak   -5.3, RMS  -21.6
+   with effects: peak   -4.3 dBFS, clipped samples 0, RMS  -19.0; music alone: peak   -6.2, RMS  -22.1
    review: race_a_with_engine.wav (800044 B)

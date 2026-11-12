@@ -246,6 +246,13 @@ def export_songs() -> dict:
     return out
 
 
+def song_ids() -> dict:
+    import re
+    return dict(re.findall(r"^\s+(\w+) = (\d+)$",
+                           re.search(r"\.enum Song(.*?)\.endenum",
+                                     (AUDIO / "tad_audio_enums.inc").read_text(), re.S).group(1), re.M))
+
+
 def loaded_songs(s: Session, songs: dict) -> set:
     """The songs whose data is in the audio CPU's memory right now."""
     ram = bytes(s.m.read_bytes(MemoryType.SpcRam, 0, 65536))
@@ -278,3 +285,42 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
             seen[track] = loaded_songs(s, songs)
             assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
     assert seen == {t: {name} for t, name in CIRCUIT_SONG.items()}, f"songs in memory by circuit: {seen}"
+
+
+def test_every_circuits_song_fades_right_down_before_another_loads():
+    """The audio driver applies a volume at its next SONG tick, and songs differ
+    in tick length: asked to fade and load in the same breath, one race song
+    was cut at 46 % of its level and three at 32 % (the composer's finding,
+    after audit-2). The game now holds the silence for two frames before it
+    loads. On every circuit, mid-race, a change of song is asked for the way
+    the flag asks for the sting, and the old song is followed down: stepwise,
+    and to under a tenth of its level before the driver stops it."""
+    songs = export_songs()
+    seen = set()
+    for event, (_name, track, *_rest) in enumerate(CAT.EVENTS):
+        if track in seen:
+            continue
+        seen.add(track)
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=0, model=2, prog=11)
+            s.g.enter_event(event, settle=120)
+            s.m.advance(240)
+            start = music_level(s)
+            assert start > 60, f"circuit {track}: no music to fade"
+            nxt = s.at("US_SONG_NEXT")
+            s.m.write_bytes(D.W, nxt, bytes([int(song_ids()["win"]) + 1]))
+            levels = []
+            for _ in range(30):
+                s.m.advance(1)
+                levels.append((music_level(s), sum(1 for v in voices(s)[:6] if v["env"] > 0)))
+            stop = next((i for i, (_l, v) in enumerate(levels)
+                         if v == 0 and all(x[1] == 0 for x in levels[i:i + 3])), None)
+            assert stop is not None and stop >= 6, f"circuit {track}: the song was stopped at frame {stop}: {levels}"
+            down = [l for l, _v in levels[:stop]]
+            assert all(b <= a for a, b in zip(down, down[1:])), f"circuit {track}: the level rose: {down}"
+            assert len(set(down)) >= 5, f"circuit {track}: too few steps: {down}"
+            assert down[-1] * 10 <= start, \
+                f"circuit {track}: stopped at {down[-1]} of {start} ({down})"
+            s.m.advance(120)
+            assert loaded_songs(s, songs) == {"win"}, "the song asked for did not load"

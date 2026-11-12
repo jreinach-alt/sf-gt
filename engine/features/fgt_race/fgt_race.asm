@@ -492,8 +492,7 @@ fgtr_arm:
                                         ; make it: the fade-in shows the HUD)
     lda #FGT_N_CARS
     sta z:US_PLACE
-    sta a:US_PLC                        ; (the badge's candidate: the grid place)
-    stz a:US_PLN
+    stz a:US_PLN                        ; (the badge's tally)
     jsr fgtr_camera
     rts
 
@@ -1753,28 +1752,42 @@ fgtr_rules:
     inx
     cpx #FGT_CAR_STRIDE
     bcc @rank
-    ; ---- a place is shown once it has HELD. Two cars level swap on every
-    ; round of the one-car-a-tick measure (and on every waypoint they reach a
-    ; tick apart): the order just counted becomes the place on the badge only
-    ; after FGT_PLACE_HOLD counts in a row agree (audit-2 N3: 34 changes of
-    ; the badge in one second, in a pack) ---------------------------------------
-    cpy a:US_PLC
-    beq :+
-    sty a:US_PLC
+    ; ---- the place on the badge follows the count through a leaky tally.
+    ; Two cars level swap the count on every round of the one-car-a-tick
+    ; measure, so the count itself cannot be shown (audit-2 N3: 34 changes in
+    ; a second). A count that DIFFERS from the place shown adds one to the
+    ; tally, a count that agrees takes one off, and at FGT_PLACE_HOLD the
+    ; badge takes the count. A steady new order shows in FGT_PLACE_HOLD
+    ; counts; one that is right three counts in four, in twice that; an even
+    ; flicker never. A count TWO places from the badge adds two, and so on:
+    ; the further out the badge is, the sooner it moves. (A run of agreeing
+    ; counts was tried first, and starved: in a pack twelve in a row never
+    ; came and the badge sat seconds out of date — audit-3 A1.)
+    cpy z:US_PLACE
+    bne :+
+    lda a:US_PLN
+    beq @hold
+    dec a
+    sta a:US_PLN
+    bra @hold
+:   .a16
+    .i16
+    tya
+    sec
+    sbc z:US_PLACE
+    bcs :+
+    eor #$FFFF
+    inc a                               ; |count - place shown|, 1..5
+:   .a16
+    .i16
+    clc
+    adc a:US_PLN
+    sta a:US_PLN
+    cmp #FGT_PLACE_HOLD
+    bcc @hold
+    sty z:US_PLACE
     lda #0
     sta a:US_PLN
-    bra @hold
-:   .a16
-    .i16
-    lda a:US_PLN
-    cmp #FGT_PLACE_HOLD
-    bcs :+
-    inc a
-    sta a:US_PLN
-    bra @hold
-:   .a16
-    .i16
-    sty z:US_PLACE
     bra @hold
 @placed:
     .a16

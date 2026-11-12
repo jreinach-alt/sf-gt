@@ -1,7 +1,8 @@
 #Title Race B - Neon Shift
 #Game SUPERFORGE GT
 #Composer SuperForge (original; every sample synthesised)
-#Tempo 58
+#ZenLen 192
+#Tempo 116
 
 ; Night-city circuits: 116 BPM, E dorian, electro-funk.
 ; 4-bar intro (bass and drums), then a 32-bar loop (66 s): the riff with a
@@ -10,14 +11,22 @@
 ;
 ; A lead  B synth bass  C kick/clap  D hats  E chord stabs  F muted guitar
 ; G lead harmony  H rim offbeats      (G and H are ducked by sound effects)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_b.mml.
+;
+; ZenLen 192 is the same 116 BPM on a 10.75 ms tick (it was 21.5 ms, longer
+; than a video frame: at the flag the song was stopped for the sting at 46 %
+; of its level, in four steps; it is now taken down the whole way).
 
 #EchoLength 128
 #EchoVolume 26
 #EchoFeedback 40
 #FirFilter 96 24 8 0 0 0 0 0
 
-@pls lead_pulse adsr 15 7 7 0
-@saw lead_saw adsr 14 7 7 0
+@pls lead_pulse_round adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
 @bass bass_synth adsr 15 7 7 16
 @M chord_maj7 adsr 15 7 4 22
 @m chord_m7 adsr 15 7 4 22
@@ -57,13 +66,13 @@
 !ld o4 l16 r4 b8 >d8 e8. g r8 b8 | a8. g e8 d8 e4. r8 | g8 e8 r8 g8 ^8 e8 d8 <b8 | >d+4. f+8 ^4 r4
 
 ; ================= A: lead =================
-A @pls V88 p58 E1 ~26,2,8
+A @pls V79 p58 E1 ~9,6,22
 A [r1]4
 A L
 A !ld !ld
-A @saw V84 o5 l8
+A @saw V54 o5 l8
 A g2. e4 | f+2. a4 | g2. ^ f+ | e2 r4 d e | g2. b4 | a2. f+4 | e2. d+4 | f+2. r4
-A @pls V88 !ld
+A @pls V79 !ld
 
 ; ================= B: bass =================
 B @bass V135 p64
@@ -102,7 +111,7 @@ F _0 !gc _+2 !gc _0 !gm !gm !gc _+2 !gc _0 !gb !gb
 F _0 !gm !gm _+5 !gm !gm _0 !gm !gm !gc !gb
 
 ; ================= G: lead harmony (ducked by sound effects) =================
-G @pls V52 p76 E1 l16
+G @pls V46 p76 E1 l16
 G [r1]4
 G L
 G [r1]8

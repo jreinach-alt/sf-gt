@@ -257,7 +257,10 @@ once the next scene's song is in. A change of song that cannot wait for a
 scene's first frame is left "waiting" instead — the race's (the menu asks for
 it as it leaves, because the race's first, busiest frames have no time for
 the load), the flag's sting, the menu's song after RESULTS: the level then
-falls in eight frames and the load starts the moment the old song is silent.
+falls in eight frames, is held at nought for two more, and then the load
+starts. The hold is for the driver, which applies a volume only at its next
+song tick: without it a song with a long tick was stopped at a third or a
+half of its level (`test_every_circuits_song_fades_right_down_before_another_loads`).
 A menu page that reloads its backdrop fades the screen without a scene
 change, and the music is not touched. (A pause is the driver's own: it holds
 everything, and resumes.)
@@ -268,11 +271,21 @@ their own; the first build chose by circuit number modulo four.
 
 **The place badge** ranks the player by lap, then waypoint, then distance
 past the waypoint along the line (measured for one car a tick), and a rival
-level with the player counts as ahead. Two cars level would swap on every
-round of that measure, so a new order becomes the place on the badge only
-when twelve counts running have agreed on it, and the badge stays on screen
-while its new tiles upload. It follows a pass by a fifth to a third of a
-second, and a place held for less than that is never shown.
+level with the player counts as ahead. Two cars level would swap that count
+on every round of the measure, so the badge follows it through a leaky
+tally: a count that differs from the place shown adds its distance from it
+(one for one place, two for two), a count that agrees takes one off, and at
+twelve the badge takes the count. A steady new order shows in a fifth of a
+second, a contested one later, an even flicker never; and the badge stays on
+screen while its new tiles upload. Measured against the true order with no
+tolerance over 4,800 frames of driving in and out of the pack on each
+console (`tools/fgt/badge_late.py`, audit-3's instrument): a clean pass shows in a
+quarter of a second (median); the badge differs from the true place only
+while cars are level within a car length, for 1.7 s (NTSC) and 2.3 s (PAL) at
+the longest; it is two places out on 4 frames and 0. (A first version waited
+for twelve agreeing counts in a row and starved in a pack: 4.3 and 5.3 s
+stale, two places out — audit-3 A1.) The corner arrow stays up through a
+change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
@@ -320,7 +333,7 @@ profiling build is named. The tests cited re-measure them.
 |---|---|---|
 | Frames that overran in a whole race (NTSC), lights to flag | 0 | `test_forge_gt_race_rules.py` (both whole-race tests) |
 | Busiest frame at the start (a full grid leaving the line) | NTSC 232 of 262 lines (88.5 %); PAL, a two-tick frame, 295 of 312 (94.6 %); both asserted under 95 % | `test_forge_gt_region.py`, `tests/fgt_region_probe.py` |
-| Busiest frame anywhere found: the frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | NTSC 239 of 262 (91.2 %); PAL 289 of 312 (92.6 %); none dropped. The rescue moved onto every tick phase | `tools/fgt/rescue_load.py` (audit-2's scenario: the throttle held from the lights, the car held against a barrier) |
+| Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack on the first event, the throttle held, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 240 of 262 lines (91.6 %) and 287 of 312 (92.0 %), none over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; eight of those presses are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -330,16 +343,22 @@ profiling build is named. The tests cited re-measure them.
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
-The frame budget is the tightest thing in the game. Two cases bound it: a
-full grid at point blank range on a PAL two-tick frame (17 lines to spare),
-and the frames after a rescue (23 on either console). The race kernel is
-about 79 lines a tick with six cars, which is why a PAL two-tick frame does
-its picture-only work once (§4): the running order, the rev model and the
-camera pose in the kernel, and the HUD sprites that only follow the picture.
-A rescue used to be the worst frame by far — 252 of 262 lines on NTSC, 297 of
-312 on PAL — because the map streamer's first fetch after the camera jumps
-(52 lines, against 0 or 1) landed on the cars' dearest redraw (83, against
-55); the streamer now waits two frames (audit-2 N2).
+The frame budget is the tightest thing in the game. The binding case found
+is a full grid at point blank range on a PAL two-tick frame: 17 lines to
+spare. On NTSC it is a frame after a rescue: 22. The race kernel is about 79
+lines a tick with six cars, which is why a PAL two-tick frame does its
+picture-only work once (§4): the running order, the rev model and the camera
+pose in the kernel, and the HUD sprites that only follow the picture.
+
+A rescue was the worst frame by far, twice. First the frame of the rescue
+itself — 252 of 262 lines on NTSC, 297 of 312 on PAL — because the map
+streamer's first fetch after the camera jumps (52 lines, against 0 or 1)
+landed on the cars' dearest redraw; the streamer now waits two frames
+(audit-2 N2). Then the frame it came back on — 259 and 301 for a SELECT in
+the pack, where the cars' redraw has not settled two frames on; it now comes
+back at half pace, one row and one column a frame for eight frames (audit-3
+A2). These are searched cases, not a proof: the rows above say what was
+tried.
 
 **VBlank.** The allocator's model for the race scene: 3,104 B of DMA in up
 to twelve transfers, 4,512 B-equivalents with the per-transfer arm charge,
@@ -366,11 +385,11 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | module | what it pins |
 |---|---|
 | `test_forge_gt_frontend.py` (24) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; no uninitialised read on the paths walked |
-| `test_forge_gt_race_view.py` (24) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text, badge against an independent running order, digits, rev bar, lights sequence, corner arrow, minimap and dots |
+| `test_forge_gt_race_view.py` (25) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the corner arrow staying up through a change of grade; minimap and dots |
 | `test_forge_gt_tuning.py` (16) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, cornering grip, nose response, sector time |
 | `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
-| `test_forge_gt_audio.py` (5) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop |
-| `test_forge_gt_region.py` (6) | NTSC and PAL probes compared in real seconds, full grid |
+| `test_forge_gt_audio.py` (6) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads |
+| `test_forge_gt_region.py` (7) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console |
 | `test_fgt_tools.py` (11) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
@@ -420,11 +439,13 @@ melody is taken from an existing game.
 - **Scanline sprite limit.** Exceeded in dense packs: 38 slivers on a line
   on 0.13 % of the frames of the scripted podium race (§2.4). Effects are
   dropped first by construction; then the top rows of the nearest car.
-- **Frame budget.** 17 lines spare on PAL and 23 on NTSC in the worst cases
-  found (§5): the start on a PAL two-tick frame, and the frames after a
-  rescue. PAL's margin is thin, and the test that guards it sits a line and a
-  half under its own bar. No frame has been seen dropped in any run; if one
-  is, the cost is a dropped frame, not a fault.
+- **Frame budget.** 17 lines spare on PAL (the start, on a two-tick frame)
+  and 22 on NTSC (a frame after a rescue) in the worst cases found (§5).
+  PAL's margin is thin, and the test that guards it sits a line and a half
+  under its own bar. Two audits each found a costlier frame than the record
+  had; the cases tried are listed in §5, and a worse one may exist. No frame
+  has been seen dropped in any run on this build; if one is, the cost is a
+  dropped frame, not a fault.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
   sprite, so the map is the racing line only, thin enough for a car's dot to
   show around it. Over GRAND CIRCUIT's grandstand it is hard to read.
@@ -437,16 +458,19 @@ melody is taken from an existing game.
   frames.
 - **After a rescue the floor catches up.** The Mode 7 map follows the camera
   at two rows and two columns a frame — enough for any speed in the game,
-  not for a teleport — and it starts two frames late, so that its dearest
-  fetch does not land on the cars' dearest redraw (§5). A rescue that moves
-  the car N tiles leaves the floor behind the camera for up to N / 2 + 2
-  frames. For a short rescue (a few tiles: most are) nothing is seen. For a
-  long one — a car lost for ten seconds can be put back a thousand texels
-  away — about half the visible floor is wrong for most of a second (audit-2
-  measured 47 frames for a 143-tile jump). The floor tests wait exactly the
-  bound after a rescue, and no longer.
-- **The place badge follows a pass late**, by a fifth to a third of a second
-  (§3).
+  not for a teleport — and after a rescue it starts two frames late and runs
+  at half that pace for eight more, so that its dearest fetch does not land
+  on the cars' dearest redraw (§5). A rescue that moves the car N tiles
+  leaves the floor behind the camera for up to N / 2 + 6 frames. For a short
+  rescue (a few tiles: most are) nothing is seen. For a long one — a car lost
+  for ten seconds can be put back a thousand texels away — about half the
+  visible floor is wrong for most of a second (audit-2 measured 47 frames for
+  a 143-tile jump, before the half-pace start added four). The map test
+  waits the bound after a rescue (`drive_leg`); the rescue test waits a
+  fixed forty frames for its short jump.
+- **The place badge trails the true order** while cars are level within a
+  car length, for up to about two seconds; a clean pass shows in a quarter of
+  a second (§3).
 - **One save copy.** A battery write torn by a power cut loses the career.
 - **The showroom car is small for its room**: 0.59 of the backdrop's own
   scale (the list panel leaves 42 px beside the turntable's centre). A

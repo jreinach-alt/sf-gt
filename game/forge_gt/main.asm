@@ -395,7 +395,26 @@ fgt_music_tick:
 :   .a8
     .i16
     sta f:US_MLEV_LONG
-    bne @send
+    beq :+
+    lda #FGT_MUSIC_HOLD
+    sta f:US_MWAIT_LONG
+    bra @send
+:   .a8
+    .i16
+    ; level nought. The driver applies a volume at its next song tick, which
+    ; for some songs is longer than a frame: loading the moment nought was
+    ; ASKED for cut those songs at a third of their level. So the load waits
+    ; until the driver has been given the nought, and FGT_MUSIC_HOLD frames
+    ; more.
+    lda f:US_MVOL_LONG
+    bne @send                           ; (not accepted yet: it is sent below)
+    lda f:US_MWAIT_LONG
+    beq :+
+    dec a
+    sta f:US_MWAIT_LONG
+    bra @out
+:   .a8
+    .i16
     lda f:US_SONG_NEXT_LONG             ; silent: the waiting song
     dec a
     pha
@@ -403,7 +422,7 @@ fgt_music_tick:
     sta f:US_SONG_NEXT_LONG
     pla
     jsr Tad_LoadSong
-    bra @send
+    bra @out
 @nowait:
     .a8
     .i16
@@ -490,6 +509,7 @@ MAIN:
     lda #0
     sta f:US_SONG_NEXT_LONG
     sta f:US_MLEV_LONG
+    sta f:US_MWAIT_LONG
     sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
     ldx #0
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME

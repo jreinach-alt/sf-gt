@@ -1,7 +1,8 @@
 #Title Race A - Open Road
 #Game SUPERFORGE GT
 #Composer SuperForge (original; every sample synthesised)
-#Tempo 74
+#ZenLen 144
+#Timer 90
 
 ; Coast and alpine circuits: 148 BPM, A major, bright and driving.
 ; 4-bar intro, then a 32-bar loop (52 s): theme, theme with a harmony line,
@@ -11,14 +12,22 @@
 ; G lead harmony  H tambourine + pad      (G and H are ducked by sound
 ; effects -- the engine note lives on H for the whole race -- so nothing
 ; structural is on them.)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_a.mml.
+;
+; ZenLen 144 with timer 90 is the same 148 BPM as before on an 11.25 ms tick
+; (it was 16.875 ms, a quarter of a millisecond over a video frame): the
+; game's music-volume fades are applied on song ticks.
 
 #EchoLength 80
 #EchoVolume 28
 #EchoFeedback 34
 #FirFilter 96 24 8 0 0 0 0 0
 
-@saw lead_saw adsr 15 7 7 0
-@brs brass adsr 13 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@brs brass_round adsr 14 7 7 0
 @bass bass_slap adsr 15 7 7 14
 @M chord_maj7 adsr 15 7 5 20
 @m chord_m7 adsr 15 7 5 20
@@ -48,17 +57,17 @@
 !hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
 
 ; ================= A: lead =================
-A @saw V90 p58 E1 l8 MP18,2,5
+A @saw V65 p58 E1 l8 MP16,6,21
 A [r1]3 r2. r o4 e
 A L
 A o4 r e a b >c+4. <b | a4 e4 ^ f+ a4 | r f+ a b >c+4. e | c+2 ^ <b a f+
 A >f+4. e d4 <a4 | b4. a f+2 | g+4 b4 >e4. d | c+ <b ^2 r e
 A o4 r e a b >c+4. <b | a4 e4 ^ f+ a4 | r f+ a b >c+4. e | c+2 ^ <b a f+
 A >f+4. e d4 <a4 | b4. a f+2 | g+4 b4 >e4. f+ | g+2. r4
-A @brs V100 MP16,3,8 o4
+A @brs V60 MP16,6,21 o4
 A a2. >c+4 | <b2 g+4 e4 | f+2. a4 | g+4. b ^2
 A >d2. f+4 | e2 c+4 <b4 | a4. >d ^4 f+4 | e2. r4
-A @saw V90 MP18,2,5 o5
+A @saw V65 MP16,6,21 o5
 A f+ f+ a4 f+ d4. | g+ g+ b4 g+ e4. | e4. g+ ^4 b4 | a2 ^ g+ f+ e
 A d d f+4 d <b4. | >e e g+4 e <b4. | >c+4. e ^4 a4 | g+2 r4 r <e
 
@@ -103,7 +112,7 @@ F @str V66 _0 o4 a1 g+1 a1 b1 | b1 >c+1 <a1 b1
 F @gtr V76 _+5 !gm _+7 !gm _+4 !gm _-3 !gm _+2 !gm _+7 !gm _0 !gm _+7 !gm
 
 ; ================= G: lead harmony (ducked by sound effects) =================
-G @saw V56 p74 E1 l8
+G @saw V41 p74 E1 l8
 G [r1]4
 G L
 G [r1]8

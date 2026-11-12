@@ -116,8 +116,8 @@ fgts_tick:
     tax                                 ; the wrapped delta
     lda z:ST_ROW_CNT
     and #255
-    cmp #FGTS_SLOTS
-    bcs @ty_done                        ; slots full — rest next frame, no snap
+    cmp a:US_SMAX                       ; (the scene's pace: FGTS_SLOTS, or one
+    bcs @ty_done                        ; after a rescue) — rest next frame, no snap
     cpx #256
     bcs @ty_up
     lda z:ST_LAST_TY                    ; step +1: the entering edge is the
@@ -156,7 +156,7 @@ fgts_tick:
     tax
     lda z:ST_COL_CNT
     and #255
-    cmp #FGTS_SLOTS
+    cmp a:US_SMAX
     bcs @tx_done
     cpx #256
     bcs @tx_left

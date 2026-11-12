@@ -335,6 +335,44 @@ def test_the_race_fades_in_on_the_grid_it_will_start_from(tmp_path):
                 f"event {event}: the faded picture is not the picture it fades in to ({cov / (va * vb):.3f})"
 
 
+def test_the_corner_arrow_stays_up_through_a_change_of_grade():
+    """Audit-3 A3: when the corner ahead changed grade the arrow blinked off
+    for the frame its new tiles were on their way (the same hide the badge
+    had). Over a lap and a half of the scripted driver on PINE RIDGE the
+    arrow comes and goes with the corners many times, and is never off the
+    screen for a gap shorter than six frames."""
+    with Session() as s:
+        race(s, event=1, model=2)
+        path = s.g.load_path(s.u8("US_TRACK"))
+        n = len(path)
+        to_green(s)
+        up = []
+        for f in range(3600):
+            c = s.g.cars()[0]
+            tx, ty = path[(c["WP"] + 3) % n][:2]
+            pad = D.steer_to(c, tx, ty)
+            adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
+            if c["SPD"] > adv + 40:
+                pad["y"] = True
+            elif c["SPD"] < adv:
+                pad["b"] = True
+            s.m.advance(1, pad1=pad)
+            up.append(s.oam()[17]["y"] < 224)
+        gaps, i = [], 0
+        while i < len(up):
+            if not up[i]:
+                j = i
+                while j < len(up) and not up[j]:
+                    j += 1
+                if 0 < i and j < len(up):
+                    gaps.append(j - i)
+                i = j
+            else:
+                i += 1
+        assert len(gaps) >= 6, f"the arrow only went off {len(gaps)} times in a lap and a half"
+        assert min(gaps) >= 6, f"the arrow blinked: off for {sorted(gaps)[:5]} frames"
+
+
 def badge_shown(s: Session, robj, hud, sheet):
     """The place the badge shows (from the tiles in its cell), or None."""
     if not [o for o in s.oam()[6:8] if o["y"] < 224]:
@@ -359,17 +397,26 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
 
     Whenever the player is clear of every rival the badge must be that order
     — parked on the grid, through the start, and in the pack. "Clear" is
-    sixty-four texels, about four car lengths: one car's place along its
-    stretch is measured each tick (so a measure can be six ticks, 37 texels,
-    old), and a new order is shown once it has held for twelve counts.
+    forty texels, under three car lengths: one car's place along its stretch
+    is measured each tick (so a measure can be six ticks, 37 texels, old),
+    and the badge follows the count through a tally of twelve.
 
-    And the badge must be READABLE: always on screen once the race is on, and
+    The badge must be READABLE: always on screen once the race is on, and
     never changing more than four times in any second (it changed 34 times in
-    one, in a pack, and was blank for 7 % of a race)."""
+    one, in a pack, and was blank for 7 % of a race).
+
+    And it must not go STALE (audit-3 A1: a filter that waited for twelve
+    agreeing counts in a row sat on an old place for over four seconds in a
+    pack, two places out). With NO tolerance — the true place is one more
+    than the rivals strictly further round — the badge is never two places
+    out for longer than three quarters of a second (a quick car sweeping
+    past a clump: the count itself is a few ticks behind there), and never
+    wrong at all for longer than three seconds (cars level within a length).
+    The filter that starved fails both: 4.3 s wrong, 151 frames two out."""
     robj = D.equates(D.GEN / "fgt_tracks.inc")
     hud = D.equates(D.ASSETS / "fgt_hud_obj.inc")
     sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
-    clear = 64
+    clear = 40
     with Session() as s:
         race(s, event=event, model=5)            # quick enough to come through the field
         path = s.g.load_path(s.u8("US_TRACK"))
@@ -421,6 +468,7 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
 
         checked, seen, exact = 0, set(), 0
         shown_at, blank = [], 0
+        run = dict(wrong=0, two=0, worst_wrong=0, worst_two=0)
 
         def check():
             """Every rival more than `clear` ahead is a place lost, every one
@@ -440,6 +488,11 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
                 blank += 1
                 return
             shown_at.append((f, shown))
+            true = 1 + sum(1 for g in gaps if g > 0)
+            run["wrong"] = run["wrong"] + 1 if shown != true else 0
+            run["two"] = run["two"] + 1 if abs(shown - true) >= 2 else 0
+            run["worst_wrong"] = max(run["worst_wrong"], run["wrong"])
+            run["worst_two"] = max(run["worst_two"], run["two"])
             assert lo <= shown <= hi, (f"frame {f}: the badge shows {shown}; along the circuit "
                                        f"the player is between {lo} and {hi} "
                                        f"(gaps to the rivals {[round(g) for g in gaps]})")
@@ -474,6 +527,11 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
         busiest = max((sum(1 for g in changes if f <= g < f + 60) for f in changes), default=0)
         assert busiest <= 4, f"the badge changed {busiest} times in one second ({len(changes)} in all)"
         assert len(changes) >= 2, "the player came through the field and the badge never moved"
+        # ---- and it is not stale ---------------------------------------------------
+        assert run["worst_two"] <= 45, \
+            f"the badge was two places from the true one for {run['worst_two']} frames running"
+        assert run["worst_wrong"] <= 180, \
+            f"the badge differed from the true place for {run['worst_wrong']} frames running"
 
 
 # =============================================================================

@@ -248,3 +248,61 @@ longer data) and appending one instrument left the enums byte-identical and
 all twelve untouched review renders and `metrics_sfx.txt` byte-identical
 again. The README's numbers still had to be retyped by hand (see the second
 pass).
+
+
+## SUPERFORGE GT audio, fourth pass — the round lead on `race_a`–`race_d` (2026-11-12)
+
+### A shipped race song was being cut at 46 % at the flag, and no test looks there — surprise, HIGH
+
+`race_b` has had a 21.5 ms tick since the first composer wrote it. Since the
+game began fading every change of song through the driver's volume command,
+the flag's sting takes the race song down two steps a frame and stops it at
+nought — but the driver applies a step only on a song tick, so `race_b` was
+being stopped at 46 % of its level after four steps, where `race_e` (8.9 ms)
+goes down to 19 % in seven. `tests/test_forge_gt_audio.py` measures this
+fade for title -> menu and menu -> race only; nothing drives a race song
+into a song change. I found it with a probe that writes the sting's id into
+`US_SONG_NEXT` during a race on each circuit (`scripts/flag_fade_probe.py`,
+in a private tree). Rewritten on `#ZenLen 192`, `race_b` now goes
+to 19 % in seven steps. The probe is ten lines from being a sixth test.
+
+### "Tick under one video frame" is the wrong bound — surprise, MEDIUM
+
+The rule I wrote two passes ago, and the brief repeated, was "keep the song
+tick under a frame". The probe says that is only enough to keep the fade
+stepwise: songs at 14–16 ms (`race_c`, `race_d`, `race_f`, and by the same
+arithmetic `title`) are stopped at 32 %, one step short of the ramp; songs
+at 11.25 ms or less get all of it (19 %). The honest rule is "about 11 ms or
+less", and three songs cannot meet it without a tempo change: the tick is
+an integer number of eighths of a millisecond, the beat an integer number
+of ticks, and 125 and 119 are divisible by neither 2 nor 3 (`race_f` could:
+114 * 2/3 = 76). If the full ramp matters, the cheaper fix is on the game
+side — hold the last volume step one frame longer before stopping the song
+— and it would fix every song at once. README corrected.
+
+### `#Tempo` cannot express every re-timing — easy, LOW
+
+`race_a`'s tick was 16.875 ms (timer 135). Halving it needs timer 67.5.
+`#ZenLen 144` with `#Timer 90` gives 11.25 ms and the identical tempo, with
+every note length in the file still a whole number of ticks (it uses
+nothing shorter than a sixteenth, and no dotted sixteenths). Worth a line
+in the README's craft notes: check the timer's factors before choosing a
+tempo, or the song cannot be re-timed later.
+
+### Promoting an "alternate" is not a copy — clunky, LOW
+
+The alternates rendered last pass carried an "ALTERNATE" header, the old
+ticks and vibrato settings counted in those ticks. Promotion meant
+re-deriving the four files from the originals with the same edits plus the
+re-timing, re-measuring levels (they moved by up to 0.2 dB with the tick),
+and re-rendering — the owner has heard the alternates, not exactly these.
+Rendering alternates from the files that would ship, with a header that can
+be dropped, would have made the promotion a rename.
+
+### What was easy — easy
+
+The project file, the samples and the generator did not change at all this
+pass: four MML files, the export and the README. Thirteen untouched review
+renders were byte-identical again, and the fifth audio test (which song is
+in audio memory on each circuit, compared against the export) passed with
+four of the six race songs replaced.

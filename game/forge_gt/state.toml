@@ -21,6 +21,8 @@ lvhp = "u16"             # ...its power, hp
 lvkg = "u16"             # ...its weight, kg
 grid = "u16[42]"         # the race's orders: per car, model, paint and five
                          # stat levels (forge_gt.inc GR_*)
+mwait = "u8"             # frames of silence still owed before a waiting song loads
+                         # TICK: ok — frames of a fade, like the screen's own
 mlev = "u8"              # the music's level, 0..15 (main.asm fgt_music_tick)
 mvol = "u8"              # the music volume the audio driver was last sent
                          # (main.asm fgt_music_tick)
@@ -71,11 +73,16 @@ wrong   = "u16@dp"       # frames the player has faced against the lap
 cam_h   = "u16@dp"       # the camera's heading: 65536 = a full turn, 0 =
                          # north, clockwise positive
 
-plc     = "u16"          # the running order last counted for the player...
-pln     = "u16"          # ...and how many counts in a row have agreed with it
-                         # TICK: ok — a count of agreeing measurements (one a frame), a debounce for the badge, not a rate
+pln     = "u16"          # the badge's tally: counts of the running order that
+                         # differed from the place shown, less those that agreed
+                         # TICK: ok — a tally of measurements (one a frame), a debounce for the badge, not a rate
 shold   = "u16"          # frames the map streamer still waits after a rescue
                          # TICK: ok — a wait counted in frames of picture work, not a game rate
+sease   = "u16"          # ...and then frames it runs at half pace
+                         # TICK: ok — the same: frames of picture work
+smax    = "u16"          # how many slices an axis the streamer may stage in
+                         # one call (two, or one while it eases back in)
+                         # TICK: ok — a count of rows and columns, not a time
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

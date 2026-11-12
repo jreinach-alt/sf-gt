@@ -285,3 +285,46 @@ The owner asked for a softer front on the lead; I briefed "slower attack".
 The reference the owner pointed at speaks FASTER than ours and is soft
 because of the dip and bloom after it. Measure the thing admired before
 naming the remedy.
+
+## Audit-3 remediation, the lead on every race song (2026-11-12, last)
+
+Audit trail: [`docs/audit/forge_gt-audit-3.md`](../audit/forge_gt-audit-3.md),
+[`docs/audit/forge_gt-remediation-3.md`](../audit/forge_gt-remediation-3.md);
+the auditor's cuts are in `dx_paper_cuts_audit3.md`.
+
+### A debounce that starves — surprise, MEDIUM
+
+To stop the place badge flickering I showed a new order only after twelve
+counts in a row agreed. In a pack twelve in a row never come, and the badge
+sat on a place for over four seconds. My test had a 64-texel "clear" band I
+had widened to make it pass, so it was green. "Wait for N in a row" is the
+wrong shape for a signal that is noisy exactly when it matters; a leaky tally
+(differing counts add, agreeing counts subtract) cannot starve. And a
+tolerance widened to get a test green is a finding, not a fix — the auditor
+measured with none.
+
+### The same frame, moved — surprise, MEDIUM
+
+Audit-2 found the rescue frame at 252 of 262 lines; I delayed the streamer
+two frames, measured the scenario I had been given, wrote "239", and called
+it the busiest frame found. Audit-3 pressed SELECT in the pack and found 259
+two frames later: the spike had moved to where the streamer came back. I had
+measured one rescue on one circuit and no test held the fix (the auditor
+removed it and nothing went red). A fix for a load spike needs the sweep,
+not the sample, and a test that fails without it — both now exist.
+
+### The driver's clock is the song's — surprise, MEDIUM (from the composer)
+
+A volume command is applied at the driver's next SONG tick. A song with a
+21 ms tick was two frames behind the game's fade and got cut at 46 %. Nothing
+on the game side could see it: the fade test walked two songs with short
+ticks. Fixed where it covers every song (hold the silence before the load)
+and tested on every circuit's song.
+
+### Four audits, each finding something real — easy, HIGH
+
+Audit-1: 29 findings. Audit-2: a regression my fix introduced, and the
+frame I had not looked at. Audit-3: a debounce that starved, and that frame
+again. Each was an independent agent with the previous report and a brief to
+re-derive rather than re-read; each planted faults and restored them. The
+cost is real (one to two hours each) and none of it was redundant.

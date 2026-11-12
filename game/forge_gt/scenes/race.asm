@@ -32,6 +32,9 @@ enter:
     jsr fgtf_select
     stz z:US_FRAMES
     stz a:US_SHOLD
+    stz a:US_SEASE
+    lda #FGTS_SLOTS
+    sta a:US_SMAX
     stz z:US_SUB
     stz z:US_PALF
     jsr fgtr_arm                        ; the cars on the grid; origin shadows
@@ -193,22 +196,38 @@ tick:
     ; they came within ten lines of a dropped frame (audit-2 N2). The map
     ; waits FGT_STREAM_HOLD frames, until the cars have settled: the picture
     ; is behind the camera for a while after a rescue either way.
+    ; ...and when it starts again it stages ONE row and one column a frame
+    ; for FGT_STREAM_EASE frames instead of two: in a pack the cars' redraw
+    ; has not settled two frames on, and the streamer's full first fetch on
+    ; top of it was still within three lines of a dropped frame (audit-3 A2).
     lda z:US_EV
     and #EV_RESCUE
     beq :+
     lda #FGT_STREAM_HOLD
     sta a:US_SHOLD
+    lda #FGT_STREAM_EASE
+    sta a:US_SEASE
 :   .a16
     .i16
     lda a:US_SHOLD
     beq :+
     dec a
     sta a:US_SHOLD
-    bra :++
+    bra @streamed
 :   .a16
     .i16
-    jsr fgts_tick
+    ldx #FGTS_SLOTS
+    lda a:US_SEASE
+    beq :+
+    dec a
+    sta a:US_SEASE
+    ldx #1
 :   .a16
+    .i16
+    stx a:US_SMAX
+    jsr fgts_tick
+@streamed:
+    .a16
     .i16
     FGT_PROF 2
     jsr fgth_stage                      ; a HUD patch takes this frame's upload

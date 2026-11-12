@@ -10,13 +10,17 @@
 ;
 ; A lead  B pick bass  C kick/snare  D hats  E power guitar  F organ
 ; G lead harmony  H octave guitar      (G and H are ducked by sound effects)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_c.mml.
 
 #EchoLength 80
 #EchoVolume 26
 #EchoFeedback 32
 #FirFilter 96 24 8 0 0 0 0 0
 
-@saw lead_saw adsr 15 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
 @bass bass_slap adsr 15 7 7 16
 @pw gtr_power adsr 15 7 6 18
 @org organ
@@ -40,7 +44,7 @@
 !hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
 
 ; ================= A: lead =================
-A @saw V90 p58 E1 l8 MP18,2,5
+A @saw V66 p58 E1 l8 MP16,4,15
 A [r1]3 r2. r o4 a
 A L
 A [o4 b4. >e ^2 | d e g4 f+ e d4 | <b4. >d ^2 | c+ d e4 d c+ <a4
@@ -90,7 +94,7 @@ F o4 g1 a1 b1 b1 g1 a1 f+1 f+1
 F o4 b1 b1 b1 >c+1 <b1 b1 a1 b1
 
 ; ================= G: lead harmony (ducked by sound effects) =================
-G @saw V54 p76 E1 l8
+G @saw V41 p76 E1 l8
 G [r1]4
 G L
 G [r1]8

@@ -10,14 +10,18 @@
 ;
 ; A lead  B bass  C kick/snare  D hats  E chord hits (3+3+2)  F string ostinato
 ; G lead harmony  H tom accents      (G and H are ducked by sound effects)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_d.mml.
 
 #EchoLength 80
 #EchoVolume 28
 #EchoFeedback 34
 #FirFilter 96 24 8 0 0 0 0 0
 
-@saw lead_saw adsr 15 7 7 0
-@brs brass adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@brs brass_round adsr 14 7 7 0
 @bass bass_synth adsr 15 7 7 14
 @M chord_maj7 adsr 15 7 5 18
 @m chord_m7 adsr 15 7 5 18
@@ -46,15 +50,15 @@
 !hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
 
 ; ================= A: lead =================
-A @saw V90 p58 E1 l8 MP18,2,5
+A @saw V58 p58 E1 l8 MP16,5,16
 A [r1]4
 A L
 A [o5 d d a4 g f e4 | f4. e d2 | d d b-4 a g f4 | g4. f e2
 A d d a4 g f e4 | f4. g a2 | b-4. a g4 f4 | e2. r4]2
-A @brs V104 MP16,3,8
+A @brs V55 MP16,5,16
 A [o4 a4. >c f2 | e4. d c2 | d4. f a2 | g4. f d2
 A <a4. >c f4 a4 | g2. e4 | f4. e d4 f4 | e2. r4]2
-A @saw V90 MP18,2,5
+A @saw V58 MP16,5,16
 
 ; ================= B: bass =================
 B @bass V112 p64
@@ -90,7 +94,7 @@ F [!sd !sd !sb !sc !sd !sd !sb !sa ]2
 F [!sf !sc !sd !sb !sf !sc !sb !sc ]2
 
 ; ================= G: lead harmony (ducked by sound effects) =================
-G @brs V60 p76 E1 l8
+G @brs V32 p76 E1 l8
 G [r1]4
 G L
 G [r1]24
