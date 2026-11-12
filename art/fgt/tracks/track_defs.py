@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""track_defs.py — SUPERFORGE GT: the six circuits, as data.
+
+Each circuit is a closed polygon of control points in DRIVING ORDER,
+`(x, y, fillet_radius)` in world texels (+x east, +y south, 4096 x 4096).
+tools/fgt/trackgeom.py rounds every control point with a circular arc of that
+radius; the result is the centre line. `start` is `(edge, distance)`: the
+start line sits `distance` texels along the straight that leaves control
+point `edge` (nudged < 8 texels onto the tile grid). trackgeom.from_def turns
+every edge to the nearest of 24 lattice directions before rounding, so the
+coordinates here are the DRAWING; `plot_layouts.py` shows the result.
+`fields` (optional) are scene_core.Fields arguments: how far the run-off
+reaches before the barrier. All six are original layouts — none traces a real
+circuit.
+"""
+
+TRACKS = [
+    dict(
+        id=0, name="SUNSET BAY", theme="coast",
+        blurb="coast road, palms, evening sea — fast, flowing, forgiving",
+        pts=[
+            (520, 600, 260),      # 0 Harbour Gate: the last corner, onto the straight
+            (2560, 600, 560),     # 1 Breakwater: flat-out right kink
+            (3440, 1240, 420),    # 2 Cliff Sweep
+            (3560, 2280, 640),    # 3 the long right over the bluff
+            (3160, 3160, 300),    # 4 Shell Corner, onto the beach front
+            (2480, 3240, 360),    # 5 beach esses, left
+            (1960, 2800, 300),    # 6 beach esses, right
+            (1320, 3400, 300),    # 7 beach esses, left again
+            (760, 3440, 210),     # 8 Lighthouse hook, part one
+            (480, 2840, 210),     # 9 Lighthouse hook, part two
+            (800, 1800, 520),     # 10 Palm Row kink
+        ],
+        start=(0, 640),
+    ),
+    dict(
+        id=1, name="PINE RIDGE", theme="alpine",
+        blurb="alpine forest — medium speed, linked esses, one hairpin",
+        pts=[
+            (640, 3500, 190),     # 0 Sawmill: last corner, onto the straight
+            (2800, 3500, 230),    # 1 Lakeside
+            (3440, 2960, 180),    # 2 the Ladder: five linked esses up the hill
+            (3040, 2480, 170),    # 3
+            (3480, 2040, 170),    # 4
+            (3040, 1600, 170),    # 5
+            (3480, 1120, 190),    # 6
+            (3200, 720, 190),     # 7 Summit
+            (1920, 400, 420),     # 8 ridge kink
+            (640, 720, 90),       # 9 Switchback hairpin, in
+            (640, 900, 90),       # 10 Switchback hairpin, out
+            (1480, 900, 150),     # 11 the return loop, in
+            (1480, 1200, 150),    # 12 the return loop, out
+            (560, 1200, 210),     # 13 Timber Drop
+            (800, 2200, 380),     # 14 valley kink
+        ],
+        start=(0, 560),
+    ),
+    dict(
+        id=2, name="NEON HARBOR", theme="city",
+        blurb="night city docks — 90-degree street corners between walls",
+        pts=[
+            (3400, 3440, 90),     # 0 Pier Head: last corner, onto the waterfront
+            (760, 3440, 100),     # 1 Customs House
+            (760, 2560, 80),      # 2
+            (1360, 2560, 80),     # 3 Fish Market
+            (1360, 1840, 80),     # 4
+            (680, 1840, 80),      # 5
+            (680, 720, 100),      # 6 Signal Tower
+            (2200, 720, 90),      # 7 the Dog-Leg chicane, in
+            (2200, 1040, 72),     # 8 the Dog-Leg chicane, out
+            (3400, 1040, 100),    # 9 Crane Row
+            (3400, 2000, 80),     # 10
+            (2720, 2000, 80),     # 11 Container Square
+            (2720, 2640, 80),     # 12
+            (3400, 2640, 80),     # 13
+        ],
+        start=(0, 800),
+    ),
+    dict(
+        id=3, name="RED MESA", theme="desert",
+        blurb="desert canyon — long sweepers, sand run-off, one tight chicane",
+        pts=[
+            (3520, 3400, 440),    # 0 Rattlesnake: the last sweeper, onto the straight
+            (3520, 880, 600),     # 1 Sun Bowl
+            (2200, 480, 760),     # 2 the Rim
+            (880, 1160, 520),     # 3 Coyote
+            (640, 2000, 70),      # 4 the Narrows chicane, in
+            (800, 2200, 70),      # 5 the Narrows chicane, out
+            (560, 3200, 460),     # 6 Dry Wash
+            (1800, 3640, 700),    # 7 Mesa esses, right
+            (2640, 3080, 560),    # 8 Mesa esses, left
+        ],
+        start=(0, 900),
+    ),
+    dict(
+        id=4, name="SAKURA RING", theme="park",
+        fields=dict(runoff_in=28.0, runoff_out=(28.0, 64.0)),   # a speedway: the wall is close
+        blurb="blossom park speedway — very fast: two long arcs and a bus-stop",
+        pts=[
+            (3776, 2980, 940),    # 0 East Arc, out (onto the front straight)
+            (316, 2980, 940),     # 1 West Arc, in
+            (316, 1100, 940),     # 2 West Arc, out
+            (1500, 1100, 60),     # 3 bus-stop, in
+            (1564, 1164, 60),     # 4
+            (1700, 1164, 60),     # 5
+            (1764, 1100, 60),     # 6 bus-stop, out
+            (3776, 1100, 940),    # 7 East Arc, in
+        ],
+        start=(0, 520),
+    ),
+    dict(
+        id=5, name="GRAND CIRCUIT", theme="gp",
+        blurb="purpose-built grand prix track — technical: hairpins, chicane, gravel",
+        pts=[
+            (560, 2920, 150),     # 0 Paddock Bend: last corner, onto the straight
+            (560, 600, 110),      # 1 Turn One: heavy braking
+            (1160, 600, 130),     # 2 the Esses, right
+            (1560, 1000, 130),    # 3 the Esses, left
+            (1960, 600, 140),     # 4 the Esses, right
+            (3240, 600, 200),     # 5 Flat Right
+            (3240, 1880, 88),     # 6 East Hairpin, in
+            (3064, 1880, 88),     # 7 East Hairpin, out
+            (3064, 1320, 120),    # 8 Stadium left
+            (1240, 1320, 88),     # 9 West Hairpin, in
+            (1240, 1496, 88),     # 10 West Hairpin, out
+            (1800, 1496, 110),    # 11 Infield right
+            (1800, 1960, 64),     # 12 chicane, in
+            (1896, 2056, 64),     # 13 chicane, out
+            (1896, 2440, 110),    # 14 Clubhouse left
+            (2600, 2440, 130),    # 15 Lake right
+            (2600, 2920, 140),    # 16 Back Stretch right
+        ],
+        start=(0, 900),
+    ),
+]

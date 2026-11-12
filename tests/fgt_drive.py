@@ -1,0 +1,384 @@
+"""fgt_drive.py — shared helpers for the SUPERFORGE GT (forge_gt) test modules.
+
+Not a test module. It wraps `tools/fgt/play.py`'s scripted career (the game
+played through its pad on the lockstep Machine) and adds READERS for the
+output regions the tests assert on: the BG3 text surface as it sits in VRAM,
+OAM as the PPU will draw it, CGRAM, and the ROM image as the independent
+source for every "was this uploaded" comparison.
+
+Addresses come from the build's own symbol map (`build/fgt/symbol_map.json`),
+read inside fixtures after `make forge_gt` — never at collection time and
+never as a literal.
+"""
+from __future__ import annotations
+
+import math
+import os
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "vendor"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+
+from machine import Machine, MemoryType  # noqa: E402
+import geometry as G  # noqa: E402
+import play  # noqa: E402
+
+ROM = SUPERFORGE / "build" / "forge_gt.sfc"
+ASSETS = SUPERFORGE / "build" / "assets" / "fgt"
+GEN = SUPERFORGE / "build" / "fgt"
+W = MemoryType.SnesWorkRam
+V = MemoryType.SnesVideoRam
+O = MemoryType.SnesSpriteRam
+C = MemoryType.SnesCgRam
+SR = MemoryType.SnesSaveRam
+
+SCENE_TITLE, SCENE_MENU, SCENE_RACE = 0, 1, 2
+
+
+def build() -> None:
+    """`make forge_gt`, asserted. Every module's session fixture calls this."""
+    r = subprocess.run(["make", "forge_gt"], cwd=SUPERFORGE,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, f"make forge_gt failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
+
+
+def equates(path: Path) -> dict:
+    """NAME = integer lines of a generated .inc (decimal or $hex)."""
+    out = {}
+    for m in re.finditer(r"^(\w+)\s*=\s*(\$[0-9A-Fa-f]+|\d+)\b", path.read_text(), re.M):
+        v = m.group(2)
+        out[m.group(1)] = int(v[1:], 16) if v.startswith("$") else int(v)
+    return out
+
+
+class Session:
+    """One powered-on console.
+
+        with Session() as s:
+            s.g.boot_to_home()
+            ...
+
+    THE BATTERY. The emulator keeps cartridge RAM across an in-process reload
+    of the same image (as a real battery does), and its home directory is
+    fixed for the life of the process — so two sessions in one test run share
+    one battery unless something empties it. `battery` says what this
+    power-on finds in cartridge RAM:
+
+        "virgin"  (default) noise, as an unformatted battery holds — the game
+                  must start a new career
+        "keep"    whatever the previous session left: a power cycle
+        bytes     exactly these bytes (a save the test has tampered with)
+    """
+
+    def __init__(self, battery="virgin", uninit: bool = False):
+        self.battery = battery
+        self.uninit = uninit
+
+    def __enter__(self):
+        self.m = Machine(str(ROM), uninit_detection=self.uninit)
+        size = self.m.get_memory_size(SR)
+        if isinstance(self.battery, (bytes, bytearray)):
+            self.m.write_bytes(SR, 0, bytes(self.battery) + bytes(size - len(self.battery)))
+        elif self.battery == "virgin":
+            self.m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(size)))
+        else:
+            assert self.battery == "keep", self.battery
+        self.g = play.Career(self.m)
+        self.rom = ROM.read_bytes()
+        return self
+
+    def __exit__(self, *exc):
+        self.m.close()
+
+    def battery_bytes(self) -> bytes:
+        """All of cartridge RAM, as it is now."""
+        return self.m.read_bytes(SR, 0, self.m.get_memory_size(SR))
+
+    # ---- symbols -----------------------------------------------------------
+    def sym(self, name, scene=None):
+        return self.g.sym(name, scene)
+
+    def at(self, name, scene=None) -> int:
+        return self.sym(name, scene)["start"]
+
+    def scene_name(self) -> str:
+        return ("title", "menu", "race")[self.g.scene()]
+
+    # ---- work RAM ----------------------------------------------------------
+    def u8(self, name, scene=None, off=0) -> int:
+        return self.m.read_bytes(W, self.at(name, scene) + off, 1)[0]
+
+    def u16(self, name, scene=None, off=0) -> int:
+        return self.m.read_u16(W, self.at(name, scene) + off)
+
+    # ---- the ROM image: the independent source for upload comparisons -------
+    def rom_blob(self, name, off=0, n=None) -> bytes:
+        p = self.sym(name)
+        assert p["class"] == "rom", name
+        n = p["size"] - off if n is None else n
+        return self.rom[p["start"] + off:p["start"] + off + n]
+
+    # ---- VRAM --------------------------------------------------------------
+    def vram(self, word_addr: int, nbytes: int) -> bytes:
+        return self.m.read_bytes(V, word_addr * 2, nbytes)
+
+    def vram_words(self, word_addr: int, nwords: int) -> tuple:
+        return struct.unpack(f"<{nwords}H", self.vram(word_addr, nwords * 2))
+
+    def text_rows(self) -> list[str]:
+        """The BG3 text surface AS UPLOADED: 28 strings of 32 characters read
+        from the scene's tilemap in VRAM ('#' = a tile that is not a glyph)."""
+        base = self.at("ES_V_FGT_TXT_MAP", self.scene_name())
+        words = self.vram_words(base, 32 * 28)
+        rows = []
+        for r in range(28):
+            s = ""
+            for w in words[r * 32:(r + 1) * 32]:
+                t = w & 0x3FF
+                s += chr(t + 32) if t < 95 else ("@" if t == 95 else "#")
+            rows.append(s)
+        return rows
+
+    def text(self) -> str:
+        return "\n".join(self.text_rows())
+
+    def text_attr(self, row: int, col: int) -> int:
+        """The palette field (0..7) of one text cell in VRAM."""
+        base = self.at("ES_V_FGT_TXT_MAP", self.scene_name())
+        return (self.vram_words(base + row * 32 + col, 1)[0] >> 10) & 7
+
+    # ---- OAM, as the PPU holds it ------------------------------------------
+    def oam(self) -> list[dict]:
+        raw = self.m.read_bytes(O, 0, 544)
+        out = []
+        for i in range(128):
+            x, y, t, a = raw[i * 4:i * 4 + 4]
+            hi = (raw[512 + i // 4] >> ((i % 4) * 2)) & 3
+            x |= (hi & 1) << 8
+            if x >= 256:
+                x -= 512
+            out.append(dict(i=i, x=x, y=y, tile=t | ((a & 1) << 8),
+                            pal=(a >> 1) & 7, prio=(a >> 4) & 3,
+                            hflip=bool(a & 0x40), large=bool(hi & 2),
+                            shown=y < 224 or y >= 240 + 16))
+        return out
+
+    def shown(self, lo=0, hi=128) -> list[dict]:
+        """Sprites of OAM[lo:hi] that are on the picture (not parked)."""
+        return [s for s in self.oam()[lo:hi] if s["y"] < 224]
+
+    # ---- CGRAM --------------------------------------------------------------
+    def cgram(self, first=0, n=256) -> tuple:
+        return struct.unpack(f"<{n}H", self.m.read_bytes(C, first * 2, n * 2))
+
+    # ---- the picture --------------------------------------------------------
+    def screenshot(self, path: Path):
+        """The frame as rendered -> a 256 x 224 PIL RGB image of the active
+        picture (the uncropped PNG is left at `path`)."""
+        from PIL import Image
+        import frame_geometry as FG
+        self.m.screenshot(str(path))
+        img = Image.open(path).convert("RGB")
+        # the emulator hands back 256 x 239; the 224 lines the PPU draws start
+        # FG.PICTURE_TOP rows down (tests/frame_geometry.py)
+        assert img.size == (256, FG.FRAME_H), img.size
+        return img.crop((0, FG.PICTURE_TOP, 256, FG.PICTURE_TOP + 224))
+
+
+def rgb555(word: int) -> tuple:
+    """A CGRAM word -> 8-bit RGB the way the emulator's video filter shows it."""
+    r, g, b = word & 31, (word >> 5) & 31, (word >> 10) & 31
+    return tuple((c << 3) | (c >> 2) for c in (r, g, b))
+
+
+def bcd4(n: int) -> bytes:
+    d = f"{n:08d}"
+    return bytes(int(d[i:i + 2], 16) for i in (6, 4, 2, 0))
+
+
+def car_frame_rom(s: Session, model: int, tier: int, angle: int) -> bytes:
+    """One car frame's tile bytes, straight from the ROM image through the
+    directory blob — the source side of every car-upload comparison."""
+    d = s.rom_blob("ES_R_FGT_CAR_DIR", ((model * 7 + tier) * 33 + angle) * 4, 4)
+    off, chunk = struct.unpack("<HB", d[:3])
+    tiles = (48, 48, 24, 16, 8, 4, 4)[tier]
+    base = s.sym("ES_R_FGT_CARS_T0")["start"] + chunk * 32768 + off
+    return s.rom[base:base + tiles * 32]
+
+
+SHOW_ART = SUPERFORGE / "art" / "fgt" / "cars" / "showroom"
+SHOW_TOP = 16            # the art box's empty top rows, not stored (tools/fgt/pack.py)
+
+
+def show_frame_art(model: int, angle: int) -> bytes:
+    """The showroom frame for (model, angle) as the OBJ slot must hold it: 8 x 4
+    4bpp tiles, row-major — encoded HERE from the artist's indexed strip
+    (art/fgt/cars/showroom/frames), not read back from any converter output."""
+    from PIL import Image
+    im = Image.open(SHOW_ART / "frames" / f"show_car{model}.png")
+    assert im.mode == "P" and im.size == (33 * 64, 48), (im.mode, im.size)
+    px = im.load()
+    out = bytearray()
+    for ty in range(4):
+        for tx in range(8):
+            rows = [[px[angle * 64 + tx * 8 + x, SHOW_TOP + ty * 8 + y] for x in range(8)]
+                    for y in range(8)]
+            for planes in ((0, 1), (2, 3)):
+                for r in rows:
+                    for p in planes:
+                        out.append(sum(((v >> p) & 1) << (7 - x) for x, v in enumerate(r)))
+    return bytes(out)
+
+
+def show_meta() -> dict:
+    import json
+    return json.loads((SHOW_ART / "show_meta.json").read_text())
+
+
+def show_opaque_box(s: Session) -> tuple:
+    """(x0, y0, x1, y1), inclusive: the picture pixels the turntable's car
+    really covers — the opaque pixels of the tiles in its OBJ slot, placed by
+    its two sprites (and mirrored when they are)."""
+    car = s.shown(0, 8)
+    assert len(car) == 2 and all(c["large"] for c in car), car
+    chr_words = s.at("ES_V_FGT_SH_CHR", "menu")
+    xs, ys = [], []
+    for c in car:
+        tiles = slot_tiles_vram(s, chr_words, c["tile"], 4, 4)
+        for ty in range(4):
+            for tx in range(4):
+                t = tiles[(ty * 4 + tx) * 32:(ty * 4 + tx + 1) * 32]
+                for y in range(8):
+                    bits = t[y * 2] | t[y * 2 + 1] | t[16 + y * 2] | t[17 + y * 2]
+                    for x in range(8):
+                        if bits & (0x80 >> x):
+                            col = tx * 8 + x
+                            xs.append(c["x"] + (31 - col if c["hflip"] else col))
+                            ys.append(c["y"] + 1 + ty * 8 + y)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def slot_tiles_vram(s: Session, chr_words: int, first_tile: int, tw: int, th: int) -> bytes:
+    """A tw x th tile block of a 16-tile-wide OBJ name table, row by row."""
+    out = b""
+    for r in range(th):
+        out += s.vram(chr_words + (first_tile + r * 16) * 16, tw * 32)
+    return out
+
+
+# --- getting to a race -------------------------------------------------------
+def on_grid(s: Session, event=0, model=0, parts=0, credits=50000, prog=11, settle=40):
+    """New career -> this car (with this parts mask) in the garage -> on the
+    grid of `event`."""
+    s.g.boot_to_home()
+    s.g.poke_career(credits=credits, model=model, parts=parts, prog=prog)
+    s.g.enter_event(event, settle=settle)
+    assert s.g.scene() == SCENE_RACE
+
+
+def to_green(s: Session, pad=None):
+    """Sit through the countdown."""
+    while s.g.race("US_PHASE") == 0:
+        s.m.advance(1, pad1=pad or {})
+
+
+def rivals_away(s: Session):
+    """A test aid: move the five rivals half a world away and park them, so
+    nothing bumps the car under test. Parked, not just moved: a rival left
+    driving where there is no road presses into a barrier, and the kernel's
+    rescue then puts it back on the racing line — beside the car under test.
+    A parked car (no target speed, so never on the throttle) is never rescued."""
+    cars = s.at("US_CARS", "race")
+    f = {name: i * 12 for i, name in enumerate(play.FIELDS)}
+    for n in range(1, 6):
+        x = (s.m.read_u16(W, cars + f["X"] + n * 2) + 2048) & 4095
+        for name, v in (("X", x), ("OX", x), ("SPD", 0), ("SPF", 0), ("AISPD", 0)):
+            s.m.write_bytes(W, cars + f[name] + n * 2, struct.pack("<H", v))
+
+
+def steer_to(c: dict, tx: float, ty: float, dead=2.0) -> dict:
+    """The left / right press that turns car `c` toward world point (tx, ty)."""
+    import math
+    dx = ((tx - c["X"] + 2048) % 4096) - 2048
+    dy = ((ty - c["Y"] + 2048) % 4096) - 2048
+    err = ((math.degrees(math.atan2(dx, -dy)) - c["H"] / 65536.0 * 360.0 + 180) % 360) - 180
+    return {"right": True} if err > dead else {"left": True} if err < -dead else {}
+
+
+class Track:
+    """A circuit's files, as the oracle for what is under a world point."""
+
+    def __init__(self, track: int):
+        self.world = (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        self.surf = (ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
+
+    def surface(self, x, y) -> int:
+        return self.surf[self.world[((int(y) % 4096) >> 3) * 512 + ((int(x) % 4096) >> 3)]]
+
+    def nearest(self, x, y, code: int, radius=700):
+        """The nearest tile centre of surface `code` to (x, y), or None."""
+        best = None
+        tx0, ty0 = int(x) >> 3, int(y) >> 3
+        r = radius >> 3
+        for ty in range(ty0 - r, ty0 + r + 1):
+            for tx in range(tx0 - r, tx0 + r + 1):
+                if self.surf[self.world[(ty % 512) * 512 + tx % 512]] == code:
+                    d = (tx - tx0) ** 2 + (ty - ty0) ** 2
+                    if best is None or d < best[0]:
+                        best = (d, tx * 8 + 4, ty * 8 + 4)
+        return None if best is None else (best[1] % 4096, best[2] % 4096)
+
+
+# --- the camera, from state --------------------------------------------------
+def camera(s: Session):
+    """(camera ground point x, y, forward unit, right unit) from the race's
+    state: the Mode 7 origin shadows and the camera heading."""
+    org = s.at("ES_FGT_M7ORG", "race")
+    px, py = struct.unpack("<2H", s.m.read_bytes(W, org, 4))
+    # the floor is drawn with one of POSES baked headings: the camera
+    # heading rounded down to a pose (tools/fgt/gen_tables.py)
+    pose = s.g.race("US_CAM_H") * G.POSES // 65536
+    h = pose / G.POSES * 2 * math.pi
+    f = (math.sin(h), -math.cos(h))
+    r = (math.cos(h), math.sin(h))
+    return px - G.PIVOT_FWD * f[0], py - G.PIVOT_FWD * f[1], f, r
+
+
+def ground(cam, sx, sy):
+    """The world texel shown at screen (sx, sy), sy below the seam."""
+    cx, cy, f, r = cam
+    v = G.fwd_at(sy + 0.5)
+    u = (sx + 0.5 - 128) * G.scale_at(sy + 0.5)
+    return cx + v * f[0] + u * r[0], cy + v * f[1] + u * r[1]
+
+
+def world_map(track: int) -> bytes:
+    return (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+
+
+def visible_tiles(cam) -> set:
+    tiles = set()
+    for sy in range(G.SEAM, 224, 2):
+        for sx in range(0, 257, 4):
+            wx, wy = ground(cam, min(sx, 255), sy)
+            tx, ty = int(wx // 8) % 512, int(wy // 8) % 512
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    tiles.add(((tx + dx) % 512, (ty + dy) % 512))
+    return tiles
+
+
+def assert_floor_matches_world(s: Session, track: int, where: str):
+    world = world_map(track)
+    m7 = s.vram(s.at("ES_V_FGT_M7", "race"), 128 * 128 * 2)
+    tiles = visible_tiles(camera(s))
+    bad = [(tx, ty) for tx, ty in tiles
+           if m7[((ty % 128) * 128 + tx % 128) * 2] != world[ty * 512 + tx]]
+    assert not bad, (f"{where}: {len(bad)} of {len(tiles)} visible tiles in the Mode 7 "
+                     f"map are not the world's, e.g. {bad[:6]}")
+    return len(tiles)

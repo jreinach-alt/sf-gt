@@ -35,7 +35,7 @@ LD65    := ld65
 	split_h_irq_grad_demo shg-nograd shg-origin \
 	m7c-assets mode7_chamber railshooter rs-assets rs-probe m7_oshoot mo-assets \
 	rpg rpg-assets boss bs-assets boss_saucer sau-assets \
-	meteor_event met-assets mode7_flight m7f-assets
+	meteor_event met-assets mode7_flight m7f-assets forge_gt
 
 all: toy
 
@@ -2017,6 +2017,86 @@ $(BUILD)/racer.sfc: $(RC_ASM) $(RC)/world.inc \
 
 racer: $(BUILD)/racer.sfc
 
+# ---- forge_gt: SUPERFORGE GT — the career racing game ----------------------
+# A 4 MB LoROM image (vendor/rom/lorom_4m.cfg). Assets come from tools/fgt/:
+# camera tables from the one geometry module, six tracks packed at fixed
+# strides. A track the art pipeline has not delivered is a placeholder in the
+# same format, so a missing art drop never blocks the build.
+FGT        := game/forge_gt
+FGT_MAP    := $(BUILD)/fgt
+FGT_A      := $(BUILD)/assets/fgt
+# FGT_KIT: the kit features this rail includes; FGT_FEATS: its own. FGT_ASM is
+# exactly the rail's translation unit. (The older rails hand no_literals every
+# feature .asm in the tree; a file this ROM never includes is then judged
+# against THIS composition's address map, where an innocent constant of
+# another rail can coincide with one of this rail's allocations.)
+FGT_KIT    := scene_mgr input fade oam_sprites split_band region
+FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
+              fgt_text_bg fgt_text_pal fgt_cars fgt_hud fgt_fx fgt_screen \
+              fgt_save fgt_show
+FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
+              $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
+FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
+FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
+FGT_TRACKS := $(FGT_A)/fgt_world.bin $(FGT_MAP)/fgt_tracks.inc
+
+$(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
+	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
+
+$(FGT_GAME) &: tools/fgt/gen_game_data.py | $(BUILD)
+	$(PY) tools/fgt/gen_game_data.py $(FGT_A) $(FGT_MAP)
+
+$(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
+		tools/fgt/placeholder_sky.py tools/fgt/placeholder_cars.py \
+		tools/fgt/stage_assets.py tools/gen_font.py \
+		$(wildcard tools/fgt/*_convert.py) \
+		$(wildcard art/fgt/sky/*.png art/fgt/sky/*.json) \
+		$(wildcard art/fgt/tracks/*.png art/fgt/tracks/*.py art/fgt/tracks/*.json) \
+		$(wildcard art/fgt/cars/frames/*.png art/fgt/cars/*.json) \
+		$(wildcard art/fgt/cars/showroom/frames/*.png art/fgt/cars/showroom/*.json) \
+		$(wildcard art/fgt/ui/src/*.png) | $(BUILD)
+	mkdir -p $(FGT_A) $(FGT_MAP)
+	$(PY) tools/fgt/stage_assets.py $(FGT_A)
+	$(PY) tools/fgt/pack.py $(FGT_A) $(FGT_MAP)
+
+$(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		$(wildcard engine/features/*/feature.toml) $(FGT)/game.toml \
+		$(FGT)/state.toml | $(BUILD)
+	$(PY) allocator/allocate.py --game $(FGT) --features-dir engine/features \
+		--out $(FGT_MAP)
+
+FGT_INC := -I $(FGT_MAP) -I $(VROM) -I $(FGT) \
+           $(foreach f,$(FGT_KIT) $(FGT_FEATS),-I engine/features/$(f)) \
+           -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A)
+
+# TAD audio objects: separate compilation units (tad-audio.s owns its own
+# .bss/.zeropage layout; the generated export owns AUDIO_DATA0/1). Neither is
+# in FGT_ASM: no_literals covers hand-authored engine ASM, and these are
+# vendored + generated.
+$(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
+		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
+		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
+	$(CA65) -I $(FGT_MAP) -I vendor/tad -o $@ $<
+
+$(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
+		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)
+	$(CA65) --bin-include-dir assets/fgt_audio/export -o $@ $<
+
+$(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
+		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
+		$(FGT_GAME) $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
+		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
+		$(VROM)/sf_asm.inc $(VROM)/lorom_4m.cfg | $(BUILD)
+	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
+	$(CA65) $(FGT_INC) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ $(BUILD)/forge_gt.o \
+		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
+	$(PY) tools/fix_checksum.py $@
+
+forge_gt: $(BUILD)/forge_gt.sfc
+
 # ---- mode7_chamber assets: the four-effect rail ----------------------------
 # The rail's art and its two matrix columns. The floor is AUTHORED from the
 # design rule (a two-tone ashlar checker with mortar relief and full-width
@@ -3136,7 +3216,7 @@ gates: | $(BUILD)
 	run split_h_persp_demo; run shp-autodemo; run racer; \
 	run mode7_chamber; run railshooter; run rs-probe; \
 	run m7_oshoot; run rpg; run boss; run boss_saucer; run meteor_event; \
-	run mode7_flight; \
+	run mode7_flight; run forge_gt; \
 	run seam_irq_trial; run sit-origin; run sit-mistime; \
 	run split_h_irq_grad_demo; run shg-nograd; run shg-origin; \
 	run probe-objview; \
@@ -3152,7 +3232,7 @@ gates: | $(BUILD)
 	           split_h_matrix_demo split_h_persp3_demo split_v_demo \
 	           split_v_seamtrial split_h_demo split_h_persp_demo \
 	           racer mode7_chamber railshooter m7_oshoot mode7_flight rpg boss \
-	           boss_saucer meteor_event seam_irq_trial \
+	           boss_saucer meteor_event forge_gt seam_irq_trial \
 	           split_h_irq_grad_demo; do \
 	  if [ -f $(BUILD)/$$rom.sfc ]; then \
 	    m=$$(md5sum $(BUILD)/$$rom.sfc); \
@@ -3327,8 +3407,8 @@ test: toy microzero room probes breaker shmup platformer split_v_fight \
 	scroll_run brawler split_h_matrix_demo split_h_persp3_demo \
 	split_v_demo svd-nowin split_v_seamtrial split_h_demo shd-autodemo \
 	split_h_persp_demo shp-autodemo racer mode7_chamber railshooter rs-probe \
-	m7_oshoot rpg boss boss_saucer meteor_event mode7_flight seam_irq_trial \
-	sit-origin sit-mistime \
+	m7_oshoot rpg boss boss_saucer meteor_event mode7_flight forge_gt \
+	seam_irq_trial sit-origin sit-mistime \
 	split_h_irq_grad_demo shg-nograd shg-origin | $(BUILD)
 	@$(PY) -m pytest tests/ -q -rsfE $(PYTEST_DIST) > $(BUILD)/pytest.log 2>&1; rc=$$?; \
 	  tail -n 20 $(BUILD)/pytest.log; \
@@ -3572,8 +3652,8 @@ determinism: split_h_2p_demo sh2-variants microzero hud_game scroller \
 	brawler split_v_fight split_h_matrix_demo split_h_persp3_demo \
 	split_v_demo svd-nowin split_v_seamtrial split_h_demo shd-autodemo \
 	split_h_persp_demo shp-autodemo racer mode7_chamber railshooter rs-probe \
-	m7_oshoot rpg boss boss_saucer meteor_event mode7_flight seam_irq_trial \
-	sit-origin sit-mistime \
+	m7_oshoot rpg boss boss_saucer meteor_event mode7_flight forge_gt \
+	seam_irq_trial sit-origin sit-mistime \
 	split_h_irq_grad_demo shg-nograd shg-origin
 	@$(PY) tools/determinism_gate.py --module $(MODULE) $(if $(FALSIFY),--falsify)
 

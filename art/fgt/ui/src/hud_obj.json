@@ -1,0 +1,194 @@
+{
+ "sprites": {
+  "ARROW_L1": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 172,
+   "w": 16
+  },
+  "ARROW_L2": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 174,
+   "w": 16
+  },
+  "ARROW_L3": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 202,
+   "w": 16
+  },
+  "ARROW_R1": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 204,
+   "w": 16
+  },
+  "ARROW_R2": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 206,
+   "w": 16
+  },
+  "ARROW_R3": {
+   "group": "arrow",
+   "h": 16,
+   "tile": 224,
+   "w": 16
+  },
+  "BANNER_FINAL_LAP": {
+   "group": "banner",
+   "h": 16,
+   "tile": 128,
+   "w": 96
+  },
+  "BANNER_FINISH": {
+   "group": "banner",
+   "h": 16,
+   "tile": 192,
+   "w": 80
+  },
+  "BANNER_LAP": {
+   "alias": "right half of BANNER_FINAL_LAP",
+   "group": "banner",
+   "h": 16,
+   "tile": 134,
+   "w": 48
+  },
+  "BANNER_PAUSE": {
+   "group": "banner",
+   "h": 16,
+   "tile": 104,
+   "w": 64
+  },
+  "BANNER_WRONG_WAY": {
+   "group": "banner",
+   "h": 16,
+   "tile": 160,
+   "w": 96
+  },
+  "DOT_PLAYER": {
+   "group": "dot",
+   "h": 16,
+   "note": "8x8 art at the top-left of the cell",
+   "tile": 140,
+   "w": 16
+  },
+  "DOT_RIVAL": {
+   "group": "dot",
+   "h": 16,
+   "note": "8x8 art at the top-left of the cell",
+   "tile": 142,
+   "w": 16
+  },
+  "LIGHTS_GREEN": {
+   "group": "lights",
+   "h": 32,
+   "tile": 12,
+   "w": 32
+  },
+  "LIGHTS_OFF": {
+   "group": "lights",
+   "h": 32,
+   "tile": 0,
+   "w": 32
+  },
+  "LIGHTS_RED1": {
+   "group": "lights",
+   "h": 32,
+   "tile": 4,
+   "w": 32
+  },
+  "LIGHTS_RED2": {
+   "group": "lights",
+   "h": 32,
+   "tile": 8,
+   "w": 32
+  },
+  "POS_1": {
+   "group": "badge",
+   "h": 16,
+   "tile": 64,
+   "w": 32
+  },
+  "POS_2": {
+   "group": "badge",
+   "h": 16,
+   "tile": 68,
+   "w": 32
+  },
+  "POS_3": {
+   "group": "badge",
+   "h": 16,
+   "tile": 72,
+   "w": 32
+  },
+  "POS_4": {
+   "group": "badge",
+   "h": 16,
+   "tile": 76,
+   "w": 32
+  },
+  "POS_5": {
+   "group": "badge",
+   "h": 16,
+   "tile": 96,
+   "w": 32
+  },
+  "POS_6": {
+   "group": "badge",
+   "h": 16,
+   "tile": 100,
+   "w": 32
+  },
+  "REV_G1": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 228,
+   "w": 16
+  },
+  "REV_G2": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 230,
+   "w": 16
+  },
+  "REV_OFF": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 226,
+   "w": 16
+  },
+  "REV_R1": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 236,
+   "w": 16
+  },
+  "REV_R2": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 238,
+   "w": 16
+  },
+  "REV_Y1": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 232,
+   "w": 16
+  },
+  "REV_Y2": {
+   "group": "rev",
+   "h": 16,
+   "note": "16x8 art at the top of the cell",
+   "tile": 234,
+   "w": 16
+  }
+ }
+}

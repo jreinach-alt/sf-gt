@@ -1,0 +1,13 @@
+# fgt_game_rom — SUPERFORGE GT's driving-model tables (global blob feature).
+#
+# tools/fgt/gen_game_data.py writes them from one readable model: per stat
+# level and speed band, the acceleration, the steering rate and the grip-
+# limited turn rate; per level, the top speed, the braking and a rival's pace
+# scale. A car's five stat levels select rows; nothing is computed per frame.
+name = "fgt_game_rom"
+role = "blob"
+
+[[claims.rom]]
+name = "fgt_stats"
+bytes = 9312
+dma_source = false

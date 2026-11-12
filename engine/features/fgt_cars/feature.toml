@@ -1,0 +1,96 @@
+# fgt_cars — SUPERFORGE GT's cars on screen (scene-scoped): six pre-rendered
+# cars projected onto the Mode 7 floor, depth-sorted, each streamed into its
+# own VRAM slot as it turns and recedes.
+#
+# THE IDEA. A car is drawn from one of 33 view angles x 7 size tiers (the
+# other half-circle is an H-flip). Holding every frame of even one model in
+# VRAM is impossible (160 KB against 16 KB of OBJ CHR), so each car owns a
+# 64x48 px slot and the frame it currently shows is copied there from ROM by
+# VBlank GP-DMA whenever its (tier, angle) changes — ONE car frame per VBlank,
+# the player's car first, then the nearest car that is out of date. A car
+# waiting its turn keeps drawing the frame its slot holds, at its new
+# position, so nothing blinks.
+#
+# THE PALETTE MOVES. Every car frame paints its wheel faces in two colours
+# (palette entries 10 and 11, alternating wedges) and its tail lamps in entry
+# 13. In VBlank the hook swaps the two wheel colours every fourth race tick
+# while the car is moving — the wheels turn — and writes a bright red to the
+# lamp entry while its driver is on the brakes. A car's three colour words are
+# written only when its state CHANGES, and the cars' wheel phases are a tick
+# apart, so at most two cars' wheels turn in one VBlank.
+#
+# THE VBLANK IS SHARED WITH THE FLOOR. A frame in which fgt_stream has three
+# or four rows / columns to write (a fast diagonal, the frames after a
+# rescue) stages no car frame: the car keeps the frame its slot holds one
+# frame longer. Measured (profiling build, VBlank witness): the race's VBlank
+# work ends on line 253 at the latest, of 225..261.
+#
+# THE PER-SCANLINE LIMIT is not modelled by the allocator (docs/01): 34
+# 8-px slivers a line. A tier-0/1 car is 8 slivers wide, tier 2 is 6, tier 3/4
+# is 4, tier 5/6 is 2. Tier-0 boxes are 48 lines tall and a car one tier back
+# already stands 20+ lines higher, so the binding case is cars ABREAST: three
+# abreast at tier 0 is 24 slivers, a fourth takes it to 32. Four abreast at
+# point-blank range is the stated limit of this feature.
+name = "fgt_cars"
+role = "feature"
+depends = ["oam_sprites", "fgt_cars_rom", "fgt_rom", "fgt_persp", "fgt_race"]
+
+[[claims.vram]]
+name = "fgt_obj_chr"
+kind = "chr"
+obj = true
+tiles = 512              # both OBJ name tables: six 8x6-tile car slots, plus
+tile_bytes = 32          # HUD / effect / trackside tiles
+
+[[claims.cgram]]
+name = "fgt_car_pals"
+words = 96
+at = 128                 # OBJ palettes 0..5: one per car
+
+[[claims.oam]]
+name = "fgt_car_oam"
+sprites = 36             # six sprites per car, written nearest-first — OAM
+at = 28                  # index IS sprite priority. The HUD's sprites take
+                         # entries 0..23 and the effects' 24..27
+
+[[claims.hdma]]
+name = "fgt_cq"
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 1536        # one tier-0 frame: 6 tile rows x 256 B
+vblank_transfers_per_frame = 6
+
+[[claims.wram]]
+name = "fgt_cs"
+bytes = 72               # per car, six u16 each: frame held, frame wanted,
+                         # screen x, screen y, depth key, draw order
+
+[[claims.wram]]
+name = "fgt_cpx"
+bytes = 24               # per car: its model's offset in the palette blob
+                         # (the VBlank hook's index for the wheel and lamp
+                         # colours), then the wheel / lamp state its palette
+                         # was last written for; both written by fgtc_arm
+
+[[claims.wram]]
+name = "fgt_chi"
+bytes = 36               # one byte per OAM entry of the block: size << 1 | x
+                         # bit 8, packed into the hi table once per frame
+
+[[claims.dp]]
+name = "fgt_cd"
+bytes = 44               # the pending upload (+0..+11), the VBlank hook's
+                         # row counter (+12), and the projection / draw
+                         # scratch (+14..) — all written before read per frame
+
+[[claims.reg]]
+name = "fgt_obsel"
+registers = ["OBSEL"]
+
+[init]
+zero = ["fgt_cd"]        # the slot state is written by fgtc_arm at enter

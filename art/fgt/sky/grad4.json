@@ -1,0 +1,21 @@
+{
+  "theme": "SAKURA RING",
+  "note": "dusk: indigo above, lavender mid-sky, peach-pink afterglow; rosy haze over the far floor",
+  "backdrop": [5, 4, 13],
+  "ground": [6, 11, 7],
+  "stops": [
+    [0, 0, 0, 0],
+    [24, 3, 1, 4],
+    [42, 8, 4, 6],
+    [58, 16, 8, 6],
+    [70, 22, 13, 6],
+    [81, 26, 17, 8],
+    [88, 10, 6, 7],
+    [96, 10, 6, 7],
+    [104, 6, 4, 4],
+    [112, 4, 2, 3],
+    [124, 1, 1, 1],
+    [136, 0, 0, 0],
+    [223, 0, 0, 0]
+  ]
+}

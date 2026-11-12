@@ -1,0 +1,138 @@
+{
+ "order": [
+  "ENGINE",
+  "TURBO",
+  "EXHAUST",
+  "GEARBOX",
+  "TYRES",
+  "SUSPENSION",
+  "BRAKES",
+  "WEIGHT",
+  "AERO",
+  "PAINT",
+  "TUNE",
+  "CREDITS",
+  "TROPHY_GOLD",
+  "TROPHY_SILVER",
+  "TROPHY_BRONZE",
+  "LOCK",
+  "TICK",
+  "CURSOR_0",
+  "CURSOR_1",
+  "FLAG",
+  "CAR",
+  "STAR"
+ ],
+ "sprites": {
+  "AERO": {
+   "h": 16,
+   "tile": 32,
+   "w": 16
+  },
+  "BRAKES": {
+   "h": 16,
+   "tile": 12,
+   "w": 16
+  },
+  "CAR": {
+   "h": 16,
+   "tile": 72,
+   "w": 16
+  },
+  "CREDITS": {
+   "h": 16,
+   "tile": 38,
+   "w": 16
+  },
+  "CURSOR_0": {
+   "h": 16,
+   "tile": 66,
+   "w": 16
+  },
+  "CURSOR_1": {
+   "h": 16,
+   "tile": 68,
+   "w": 16
+  },
+  "ENGINE": {
+   "h": 16,
+   "tile": 0,
+   "w": 16
+  },
+  "EXHAUST": {
+   "h": 16,
+   "tile": 4,
+   "w": 16
+  },
+  "FLAG": {
+   "h": 16,
+   "tile": 70,
+   "w": 16
+  },
+  "GEARBOX": {
+   "h": 16,
+   "tile": 6,
+   "w": 16
+  },
+  "LOCK": {
+   "h": 16,
+   "tile": 46,
+   "w": 16
+  },
+  "PAINT": {
+   "h": 16,
+   "tile": 34,
+   "w": 16
+  },
+  "STAR": {
+   "h": 16,
+   "tile": 74,
+   "w": 16
+  },
+  "SUSPENSION": {
+   "h": 16,
+   "tile": 10,
+   "w": 16
+  },
+  "TICK": {
+   "h": 16,
+   "tile": 64,
+   "w": 16
+  },
+  "TROPHY_BRONZE": {
+   "h": 16,
+   "tile": 44,
+   "w": 16
+  },
+  "TROPHY_GOLD": {
+   "h": 16,
+   "tile": 40,
+   "w": 16
+  },
+  "TROPHY_SILVER": {
+   "h": 16,
+   "tile": 42,
+   "w": 16
+  },
+  "TUNE": {
+   "h": 16,
+   "tile": 36,
+   "w": 16
+  },
+  "TURBO": {
+   "h": 16,
+   "tile": 2,
+   "w": 16
+  },
+  "TYRES": {
+   "h": 16,
+   "tile": 8,
+   "w": 16
+  },
+  "WEIGHT": {
+   "h": 16,
+   "tile": 14,
+   "w": 16
+  }
+ }
+}

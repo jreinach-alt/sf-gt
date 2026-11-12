@@ -1,0 +1,282 @@
+"""forge_gt (SUPERFORGE GT) — the build's own numbers, without a console.
+
+runtime: ~15 s. Pure Python over the generators' output and the ROM image.
+
+  the image   every generated blob is in the ROM at the offset the allocator
+              gave it, byte for byte (the art converters' files -> pack.py ->
+              the .incbin claim sites): what the engine indexes is what the
+              tools wrote
+  the model   what the stat tables MEAN, asked through the driving model
+              (tests/fgt_model.py): every TOP level has its own top speed and
+              the car reaches it; every ACC level is quicker than the last;
+              grip, braking and steering rise with their levels
+  the camera  the baked pose rows are the rotation they claim, at the
+              pinhole's scale, and the projection tables agree with
+              tools/fgt/geometry.py at every index
+  the career  the catalogue is playable: every part does something, needs
+              only an earlier part of its own kind, fits the save's 24-bit
+              mask; events name real circuits and cars and pay less down the
+              order; the first car is affordable from a new career
+  the packs   the minimap survives packing into 32 tiles; the race's OBJ
+              sheet is laid out where the engine's equates say
+"""
+import json
+import math
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+
+import fgt_drive as D  # noqa: E402
+import fgt_model as M  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
+import gen_tables as TAB  # noqa: E402
+import geometry as G  # noqa: E402
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+
+
+@pytest.fixture(scope="module")
+def image():
+    jmap = json.loads((D.GEN / "symbol_map.json").read_text())
+    return D.ROM.read_bytes(), {p["sym"]: p for p in jmap["globals"] if p["class"] == "rom"}
+
+
+# =============================================================================
+# the image
+# =============================================================================
+def test_every_generated_blob_is_in_the_rom_where_the_allocator_put_it(image):
+    rom, syms = image
+    checked = 0
+    for sym, p in sorted(syms.items()):
+        if not sym.startswith("ES_R_FGT_") or sym == "ES_R_FGT_TAD_SPILL":
+            continue
+        name = sym[len("ES_R_"):].lower()
+        chunk = None
+        if p.get("kind") == "chunk":
+            name, t = name.rsplit("_t", 1)
+            chunk = int(t)
+        f = D.ASSETS / f"{name}.bin"
+        assert f.exists(), f"{sym}: no generated file {f.name}"
+        data = f.read_bytes()
+        if chunk is not None:
+            data = data[chunk * 32768:(chunk + 1) * 32768]
+        assert len(data) <= p["size"], f"{sym}: {f.name} is larger than its claim"
+        got = rom[p["start"]:p["start"] + len(data)]
+        assert got == data, f"{sym}: the ROM at ${p['start']:06X} is not {f.name}"
+        pad = rom[p["start"] + len(data):p["start"] + p["size"]]
+        assert not any(pad), f"{sym}: the padding after {f.name} is not zero"
+        checked += 1
+    assert checked > 120, f"only {checked} blobs were checked"
+
+
+def test_the_build_is_reproducible_from_its_sources(tmp_path):
+    """The generators are deterministic: run again into a scratch directory,
+    the tables and the catalogue come out byte-identical."""
+    out, inc = tmp_path / "a", tmp_path / "i"
+    for tool in ("gen_tables.py", "gen_game_data.py"):
+        r = subprocess.run([sys.executable, str(SUPERFORGE / "tools" / "fgt" / tool),
+                            str(out), str(inc)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+    for f in ("fgt_poses.bin", "fgt_sin.bin", "fgt_proj_y.bin", "fgt_proj_k.bin",
+              "fgt_proj_t.bin", "fgt_bear.bin", "fgt_stats.bin"):
+        assert (out / f).read_bytes() == (D.ASSETS / f).read_bytes(), f
+    for f in ("fgt_camera.inc", "fgt_game.inc", "fgt_game_strings.inc"):
+        assert (inc / f).read_text() == (D.GEN / f).read_text(), f
+
+
+# =============================================================================
+# the model
+# =============================================================================
+def flat_out(lv, ticks=9000):
+    T = M.Rows(lv)
+    st = dict(SPD=0, SPF=0, H=0, VD=0, SURF=0)
+    to_two = None
+    for i in range(ticks):
+        st.update(M.mirror(st, M.JOY_B, T))
+        if to_two is None and st["SPD"] >= 512:
+            to_two = i
+    return st["SPD"], to_two, T
+
+
+def test_every_top_level_has_its_own_top_speed_and_the_car_reaches_it():
+    """The bug this pins: a top speed that fell in the upper half of a speed
+    band was never reached (the band's acceleration was sampled at its centre,
+    past the top speed), so two neighbouring TOP levels drove alike and a
+    gearing part could do nothing."""
+    for acc in (0, 5, 15):
+        tops = []
+        for top in range(CAT.LEVELS):
+            v, _t, T = flat_out([acc, top, 5, 5, 5])
+            assert v == T.vmax, f"acc {acc} top {top}: flat out settles at {v}, the row says {T.vmax}"
+            assert abs(v / 256.0 - CAT.vmax(top)) < 0.01
+            tops.append(v)
+        assert all(b > a for a, b in zip(tops, tops[1:])), f"acc {acc}: top speeds {tops}"
+
+
+def test_every_acc_level_is_quicker_than_the_one_below():
+    times = [flat_out([acc, 8, 5, 5, 5], ticks=2000)[1] for acc in range(CAT.LEVELS)]
+    assert all(t is not None for t in times)
+    assert all(b < a for a, b in zip(times, times[1:])), f"ticks to 2 texels/tick by ACC: {times}"
+    assert times[0] > times[-1] * 2, "sixteen levels of engine barely matter"
+
+
+def test_grip_braking_and_steering_rise_with_their_levels():
+    rows = [M.Rows([5, 5, k, k, k]) for k in range(CAT.LEVELS)]
+    for band in range(1, CAT.BANDS):
+        assert all(b.grip[band] > a.grip[band] for a, b in zip(rows, rows[1:])), f"grip, band {band}"
+        assert all(b.steer[band] >= a.steer[band] for a, b in zip(rows, rows[1:])), f"steer, band {band}"
+    assert all(b.steer[4] > a.steer[4] for a, b in zip(rows, rows[1:]))
+    assert all(b.brake >= a.brake for a, b in zip(rows, rows[1:]))
+    assert rows[-1].brake > rows[0].brake * 1.5
+    # the slide exists: at speed, the nose can turn faster than the tyres on every car
+    for model in range(len(CAT.CARS)):
+        T = M.Rows(M.levels(model))
+        assert any(T.steer[b] > T.grip[b] for b in range(4, CAT.BANDS)), \
+            f"{CAT.CARS[model][0]} can never slide"
+
+
+# =============================================================================
+# the camera
+# =============================================================================
+def test_pose_rows_are_the_cameras_rotation_at_the_pinholes_scale():
+    blob = (D.ASSETS / "fgt_poses.bin").read_bytes()
+    assert len(blob) == G.POSES * G.POSE_STRIDE
+    for p in range(0, G.POSES, 7):
+        th = 2 * math.pi * p / G.POSES
+        q = (p - G.POSES // 4) % G.POSES         # the C/D channel reads this row
+        for k in (0, 1, 17, 64, 127):
+            a, b = struct.unpack_from("<2h", blob, p * G.POSE_STRIDE + k * 4)
+            c, d = struct.unpack_from("<2h", blob, q * G.POSE_STRIDE + k * 4)
+            s = G.scale_at(G.SEAM + k) * 256.0
+            for got, want in ((a, s * math.cos(th)), (b, -s * math.sin(th)),
+                              (c, s * math.sin(th)), (d, s * math.cos(th))):
+                assert abs(got - want) <= 1.0, f"pose {p} line {k}: {got} vs {want:.2f}"
+
+
+def test_projection_tables_are_the_geometry_at_every_index():
+    ys = (D.ASSETS / "fgt_proj_y.bin").read_bytes()
+    ks = struct.unpack(f"<{TAB.PROJ_N}H", (D.ASSETS / "fgt_proj_k.bin").read_bytes())
+    ts = (D.ASSETS / "fgt_proj_t.bin").read_bytes()
+    seen_tiers = set()
+    for i in range(TAB.PROJ_N):
+        v = i / 4.0 if i < TAB.PROJ_NEAR else float(TAB.PROJ_SPLIT + i - TAB.PROJ_NEAR)
+        if v < 1.0:
+            assert ys[i] == 0
+            continue
+        line = G.line_of(v)
+        if G.SEAM <= line <= 250:
+            assert abs(ys[i] - line) <= 0.5
+            assert ts[i] == G.tier_for(v)
+            seen_tiers.add(ts[i])
+            assert abs(ks[i] / 256.0 - G.FOCAL / v) <= 1 / 256.0
+        else:
+            assert ys[i] == 0
+    assert seen_tiers == set(range(G.N_TIERS))
+    # the player's own car is the nearest tier, at the car line
+    i = round(G.CAR_FWD * 4)
+    assert ts[i] == 0 and abs(ys[i] - G.CAR_LINE) <= 1
+
+
+# =============================================================================
+# the career
+# =============================================================================
+def test_the_catalogue_is_playable():
+    assert len(CAT.PARTS) <= 24, "the save's parts mask is 24 bits"
+    assert len(CAT.CARS) == 8 and len(CAT.EVENTS) == 12
+    for i, (name, cat, price, st, hp, kg, needs) in enumerate(CAT.PARTS):
+        assert any(st) or hp or kg, f"{name} changes nothing"
+        assert cat in CAT.CATEGORIES and 0 < price < 100_000_000
+        if needs >= 0:
+            assert needs < i and CAT.PARTS[needs][1] == cat, f"{name} needs a part of another kind"
+            assert CAT.PARTS[needs][2] < price, f"{name} is cheaper than what it needs"
+    for model, (name, _cls, hp, kg, _drv, price, st) in enumerate(CAT.CARS):
+        assert all(0 <= v < CAT.LEVELS for v in st)
+        best = M.levels(model, range(len(CAT.PARTS)))
+        assert sum(best) > sum(st) + 10, f"{name}: every part fitted adds too little"
+    prices = [c[5] for c in CAT.CARS]
+    assert prices == sorted(prices) and prices[0] <= CAT.START_CREDITS
+    for name, track, laps, _cls, prizes, rivals in CAT.EVENTS:
+        assert 0 <= track < 6 and 1 <= laps <= 9 and len(rivals) == 5
+        assert list(prizes) == sorted(prizes, reverse=True) and len(prizes) == 6
+        for model, tune, paint in rivals:
+            assert 0 <= model < len(CAT.CARS) and 0 <= tune <= 3 and 0 <= paint < 8
+    firsts = [e[4][0] for e in CAT.EVENTS]
+    assert firsts == sorted(firsts), "a later event pays its winner less than an earlier one"
+    assert {e[1] for e in CAT.EVENTS} == set(range(6)), "a circuit is never raced"
+
+
+def test_prices_are_stored_as_the_bcd_the_engine_adds():
+    inc = (D.GEN / "fgt_game.inc").read_text()
+    for n in (0, 5, 900, 6500, 10000, 250000, 99999999):
+        b = CAT.bcd4(n)
+        digits = "".join(x.strip()[1:] for x in reversed(b.split(",")))
+        assert int(digits) == n
+    assert f".byte {CAT.bcd4(CAT.START_CREDITS)}" in inc
+
+
+# =============================================================================
+# the packs
+# =============================================================================
+def test_the_minimap_survives_packing_into_the_text_layers_spare_tiles():
+    eq = D.equates(D.GEN / "fgt_tracks.inc")
+    slot, ntiles = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"]
+    packed = (D.ASSETS / "fgt_minis.bin").read_bytes()
+    assert len(packed) == 6 * slot and ntiles == 32
+    for track in range(6):
+        art = (D.ASSETS / f"fgt_track{track}_mini.bin").read_bytes()
+        blob = packed[track * slot:(track + 1) * slot]
+        tiles, cells = blob[:ntiles * 16], blob[ntiles * 16:]
+        road = 0
+        for cell in range(64):
+            for y in range(8):
+                p0, p1 = art[cell * 16 + y * 2], art[cell * 16 + y * 2 + 1]
+                want = (p0 ^ p1) & 0xFF          # road (1) or start line (2)
+                k = cells[cell]
+                got = 0 if k == 0 else tiles[(k - 1) * 16 + y * 2]
+                assert got == want, f"track {track} cell {cell} row {y}"
+                if k:
+                    assert tiles[(k - 1) * 16 + y * 2 + 1] == got, "not colour 3"
+                road += bin(want).count("1")
+        assert road > 150, f"track {track}'s minimap has only {road} road pixels"
+
+
+def test_the_race_obj_sheet_is_laid_out_where_the_engine_looks():
+    eq = D.equates(D.GEN / "fgt_tracks.inc")
+    hud_eq = D.equates(D.ASSETS / "fgt_hud_obj.inc")
+    hud = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
+    dig = (D.ASSETS / "fgt_digits.bin").read_bytes()
+    fx = (D.ASSETS / "fgt_fx.bin").read_bytes()
+    blob = (D.ASSETS / "fgt_race_obj.bin").read_bytes()
+    dyn, fix = blob[:eq["FGT_ROBJ_DYN_BYTES"]], blob[eq["FGT_ROBJ_DYN_BYTES"]:]
+    assert len(fix) == eq["FGT_ROBJ_FIX_BYTES"]
+
+    def at(part, base, tile, w, h):
+        return b"".join(part[(tile - base + r * 16) * 32:(tile - base + r * 16 + w) * 32]
+                        for r in range(h))
+
+    def sheet(data, tile, w, h):
+        return b"".join(data[(tile + r * 16) * 32:(tile + r * 16 + w) * 32] for r in range(h))
+
+    d0, f0 = eq["FGT_ROBJ_DYN_TILE"], eq["FGT_ROBJ_FIX_TILE"]
+    assert at(dyn, d0, eq["FGT_ROBJ_LIGHTS_A"], 4, 4) == sheet(hud, hud_eq["FGT_HUD_LIGHTS_OFF"], 4, 4)
+    assert at(dyn, d0, eq["FGT_ROBJ_LIGHTS_B"], 4, 4) == sheet(hud, hud_eq["FGT_HUD_LIGHTS_RED2"], 4, 4)
+    assert not any(at(dyn, d0, eq["FGT_ROBJ_BADGE"], 4, 2)), "the badge cell must start blank"
+    assert at(fix, f0, eq["FGT_ROBJ_DIGITS"], 16, 2) == sheet(dig, 0, 16, 2)
+    assert at(fix, f0, eq["FGT_ROBJ_DIGITS_89"], 4, 2) == sheet(dig, 32, 4, 2)
+    assert at(fix, f0, eq["FGT_ROBJ_DOT_PLAYER"], 2, 2) == sheet(hud, hud_eq["FGT_HUD_DOT_PLAYER"], 2, 2)
+    assert at(fix, f0, eq["FGT_ROBJ_DOT_RIVAL"], 2, 2) == sheet(hud, hud_eq["FGT_HUD_DOT_RIVAL"], 2, 2)
+    assert at(fix, f0, eq["FGT_ROBJ_FX"], 16, 4) == fx
+    assert at(fix, f0, eq["FGT_ROBJ_HUD14"], 16, 2) == sheet(hud, 224, 16, 2)
+    # the car slots own the rest of both name tables: nothing here overlaps them
+    assert d0 >= 12 * 16 and f0 >= 256 + 6 * 16
+    assert d0 + len(dyn) // 32 == 256 and f0 + len(fix) // 32 == 512

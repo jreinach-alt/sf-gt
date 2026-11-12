@@ -1204,6 +1204,9 @@ MAPS = {
     "build/m7f/symbol_map.json": (
         "mode7_flight",
         ["--game", "game/mode7_flight", "--features-dir", "engine/features"]),
+    "build/fgt/symbol_map.json": (
+        "forge_gt",
+        ["--game", "game/forge_gt", "--features-dir", "engine/features"]),
     "build/probe_map/symbol_map.json": (
         "probes", ["--game", "vendor/probes/probe_vblank"]),
     "build/colmap_map/symbol_map.json": (
@@ -1233,6 +1236,7 @@ _SUBDIR_MAP = {"aur": "build/aur/symbol_map.json",
                "rs": "build/rs/symbol_map.json",
                "mo": "build/mo/symbol_map.json",
                "m7f": "build/m7f/symbol_map.json",
+               "fgt": "build/fgt/symbol_map.json",
                "rpg": "build/rpg/symbol_map.json",
                "pfs": "build/pfs/symbol_map.json",
                "scr": "build/scr/symbol_map.json",

@@ -1,0 +1,82 @@
+{
+ "about": "SUPERFORGE GT car sprites: where the ground point under the car's centre sits in each tier's box. anchor_x is the box centre line (the car is symmetric about the seam left of that pixel column); anchor_y is the pixel row holding the ground point. Draw a frame at (ground_x - anchor_x, ground_y - anchor_y). Written by sheets.py from rig_const.py.",
+ "tiers": [
+  {
+   "tier": 0,
+   "box_w": 64,
+   "box_h": 48,
+   "body_px": 30.0,
+   "anchor_x": 32,
+   "anchor_y": 31,
+   "depression_deg": 31.75,
+   "distance_texels": 49.3,
+   "px_per_texel": 3.8961
+  },
+  {
+   "tier": 1,
+   "box_w": 64,
+   "box_h": 48,
+   "body_px": 24.0,
+   "anchor_x": 32,
+   "anchor_y": 35,
+   "depression_deg": 26.34,
+   "distance_texels": 61.6,
+   "px_per_texel": 3.1169
+  },
+  {
+   "tier": 2,
+   "box_w": 48,
+   "box_h": 32,
+   "body_px": 19.0,
+   "anchor_x": 24,
+   "anchor_y": 23,
+   "depression_deg": 21.4,
+   "distance_texels": 77.8,
+   "px_per_texel": 2.4675
+  },
+  {
+   "tier": 3,
+   "box_w": 32,
+   "box_h": 32,
+   "body_px": 15.0,
+   "anchor_x": 16,
+   "anchor_y": 25,
+   "depression_deg": 17.2,
+   "distance_texels": 98.6,
+   "px_per_texel": 1.9481
+  },
+  {
+   "tier": 4,
+   "box_w": 32,
+   "box_h": 16,
+   "body_px": 11.0,
+   "anchor_x": 16,
+   "anchor_y": 12,
+   "depression_deg": 12.79,
+   "distance_texels": 134.4,
+   "px_per_texel": 1.4286
+  },
+  {
+   "tier": 5,
+   "box_w": 16,
+   "box_h": 16,
+   "body_px": 7.5,
+   "anchor_x": 8,
+   "anchor_y": 12,
+   "depression_deg": 8.8,
+   "distance_texels": 197.1,
+   "px_per_texel": 0.974
+  },
+  {
+   "tier": 6,
+   "box_w": 16,
+   "box_h": 16,
+   "body_px": 5.0,
+   "anchor_x": 8,
+   "anchor_y": 12,
+   "depression_deg": 5.89,
+   "distance_texels": 295.7,
+   "px_per_texel": 0.6494
+  }
+ ]
+}

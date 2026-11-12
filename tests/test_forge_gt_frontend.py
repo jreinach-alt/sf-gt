@@ -1,0 +1,552 @@
+"""forge_gt (SUPERFORGE GT) — the image, the title, and the career's front end.
+
+runtime: ~1 min (a dozen short powered-on sessions; no race is driven here).
+
+What each test READS (CLAUDE.md "a test name is a contract"):
+
+  * uploads are compared at their DESTINATION against an independent source:
+    BG1 tiles / map and CGRAM against the art converter's output files, the
+    turntable's OBJ slot against the car frame in the ROM image, the battery
+    against the block in work RAM;
+  * text is read from the BG3 TILEMAP IN VRAM (what the PPU will draw), never
+    from the WRAM shadow the menu writes;
+  * stat bars are read from the BG2 PANEL MAP in VRAM and decoded tile by
+    tile;
+  * money and the garage are read from the save block — they are the career,
+    and the text read above shows the same numbers on screen.
+
+State cycles driven: the title's prompt through two whole blinks; a purchase
+refused, made, and refused again (already fitted); a battery kept across a
+power cycle and a battery corrupted before one.
+"""
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+
+import fgt_drive as D  # noqa: E402
+from fgt_drive import Session, W  # noqa: E402
+
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+import gen_game_data as CAT  # noqa: E402  (the catalogue's own source)
+
+SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+
+
+def levels(model: int, parts=()) -> list:
+    """A car's five stat levels with parts fitted, from the catalogue source
+    (not from the ROM): the expectation side of every bar and price check."""
+    lv = list(CAT.CARS[model][6])
+    for p in parts:
+        lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
+    return [min(15, max(0, v)) for v in lv]
+
+
+def bar_segments(s: Session, bar: int) -> list:
+    """One stat bar as drawn: 16 segment states read from the panel map in
+    VRAM. 'F' lit, 'G' gained, 'L' lost, 'E' empty."""
+    pan = D.equates(D.ASSETS / "fgt_ui_panels.inc")
+    names = {pan[f"FGT_PANEL_STAT_{k}"]: k for k in
+             ("EE", "FE", "FF", "FG", "GE", "GG", "FL", "LE", "LL")}
+    base = s.at("ES_V_FGT_PAN_MAP", "menu")
+    words = s.vram_words(base + (22 + bar) * 32 + 22, 8)
+    out = []
+    for w in words:
+        tile = w & 0x3FF
+        assert tile in names, f"bar {bar}: panel tile {tile} is not a STAT tile"
+        out += list(names[tile])
+    return out
+
+
+# =============================================================================
+# the image and the title
+# =============================================================================
+def test_the_image_is_a_4mb_fastrom_cartridge_with_battery_ram():
+    rom = D.ROM.read_bytes()
+    assert len(rom) == 4 * 1024 * 1024
+    assert rom[0x7FC0:0x7FC0 + 13] == b"SUPERFORGE GT"
+    assert rom[0x7FD5] == 0x30, "map mode: LoROM, FastROM"
+    assert rom[0x7FD7] == 0x0C, "ROM size byte: 4 MB"
+    assert rom[0x7FD6] == 0x02 and rom[0x7FD8] >= 0x01, "cartridge type: ROM + RAM + battery"
+    csum = struct.unpack_from("<H", rom, 0x7FDE)[0]
+    comp = struct.unpack_from("<H", rom, 0x7FDC)[0]
+    assert csum ^ comp == 0xFFFF
+    assert csum == sum(rom) - sum(rom[0x7FDC:0x7FE0]) + 0xFF * 2 & 0xFFFF, \
+        "the header checksum is not the sum of the image"
+
+
+def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
+    """Asset upload, destination against source: the title's BG1 CHR and map
+    in VRAM and all eight BG palettes in CGRAM equal the interface converter's
+    files; and the frame really shows the picture."""
+    with Session() as s:
+        s.m.advance(150)                     # past the fade-in
+        assert s.g.scene() == D.SCENE_TITLE
+        chr_src = (D.ASSETS / "fgt_ui_title_chr.bin").read_bytes()
+        got = s.vram(s.at("ES_V_FGT_SCR_CHR", "title"), len(chr_src))
+        assert got == chr_src, "title CHR in VRAM differs from fgt_ui_title_chr.bin"
+        map_src = (D.ASSETS / "fgt_ui_title_map.bin").read_bytes()
+        assert s.vram(s.at("ES_V_FGT_SCR_MAP", "title"), len(map_src)) == map_src
+        pal_src = struct.unpack("<128H", (D.ASSETS / "fgt_ui_title_pal.bin").read_bytes())
+        assert s.cgram(0, 128) == pal_src
+        img = s.screenshot(tmp_path / "title.png")
+        colours = img.getcolors(maxcolors=4096)
+        assert colours is not None and len(colours) >= 32, \
+            f"the title frame shows {len(colours or [])} colours — not a picture"
+        # the logo is bright on a dark sky: both ends of the range are on screen
+        lum = sorted(sum(c) for _n, c in colours)
+        assert lum[0] < 120 and lum[-1] > 600
+
+
+def test_press_start_blinks_in_vram_and_start_opens_the_career():
+    with Session() as s:
+        s.m.advance(70)
+        seen = []
+        for _ in range(140):                 # more than two whole blinks
+            s.m.advance(1)
+            seen.append("PRESS START" in s.text())
+        flips = sum(1 for a, b in zip(seen, seen[1:]) if a != b)
+        assert flips >= 4, f"the prompt changed state {flips} time(s) in 140 frames"
+        assert 0.4 < sum(seen) / len(seen) < 0.8, "on for 40 frames in every 64"
+        s.g.tap("start")
+        s.g.wait_scene(D.SCENE_MENU)
+        rows = s.text_rows()
+        assert "HOME" in rows[2]
+        assert str(CAT.START_CREDITS) in rows[2], "a new career starts with its purse"
+        body = "\n".join(rows[5:21])
+        for item in ("RACE", "GARAGE", "DEALER", "TUNE SHOP", "SAVE"):
+            assert item in body
+        assert "NO CAR" in "\n".join(rows[21:27])
+
+
+def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
+    """The kit's power-on rule, along ONE path (it is a path test, not a
+    proof): title; every menu page BEFORE a car is owned — the tune shop with
+    no car read uninitialised work RAM (audit-1 finding 8) —; dealer, garage,
+    tune shop and SAVE with one; the events page; race enter, the lights and
+    seven seconds of racing with all six cars."""
+    with Session(uninit=True) as s:
+        g = s.g
+        g.boot_to_home()
+        for row in (3, 1, 2):                    # TUNE SHOP, GARAGE, DEALER: no car
+            g.home_pick(row)
+            g.tap("down")
+            g.tap("b", settle=70)
+        g.buy_car(0)
+        g.buy_part(5)
+        g.home_pick(1)                           # GARAGE, with a car
+        g.tap("b", settle=70)
+        g.home_pick(4)                           # SAVE (the cursor stays on it)
+        g.tap("down")                            # ...and wraps back to RACE
+        g.enter_event(0)
+        s.m.advance(600, pad1={"b": True})
+        bad = {k: sorted(v)[:8] for k, v in s.m.get_uninitialized_reads().items() if v}
+        assert not bad, f"uninitialised reads: {bad}"
+
+
+def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
+    """Audit-1 finding 3. For its first second and a half the title is still
+    loading its song, and the audio loader runs with the direct page on its
+    I/O ports. An NMI landing there wrote the frame flags onto PPU registers
+    and the menu's text layer came up four pixels high. START at any moment
+    must give the picture a late START gives — pixel for pixel."""
+    def home_after_start_at(frame, name):
+        with Session() as s:
+            s.m.advance(frame)
+            s.g.tap("start")
+            s.g.wait_scene(D.SCENE_MENU)
+            s.m.advance(30)
+            # the turntable is empty and nothing animates on a new career's HOME
+            return s.screenshot(tmp_path / f"{name}.png"), s.text_rows()
+    ref_img, ref_text = home_after_start_at(200, "late")
+    assert "HOME" in ref_text[2]
+    for frame in (6, 20, 45, 70):
+        img, text = home_after_start_at(frame, f"start_{frame}")
+        assert text == ref_text, f"START at frame {frame}: the text surface differs"
+        a, b = img.tobytes(), ref_img.tobytes()
+        diff = sum(1 for i in range(0, len(a), 3) if a[i:i + 3] != b[i:i + 3])
+        assert diff == 0, f"START at frame {frame}: {diff} pixels differ from a late START"
+
+
+def test_the_tune_shop_without_a_car_shows_nothing_fitted():
+    """Audit-1 finding 8: with no car the list drew parts in the fitted
+    colour from whatever was in memory."""
+    green = D.equates(D.ASSETS / "fgt_ui_pal.inc")["FGT_TEXT_GREEN"]
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.home_pick(3)
+        for _ in range(3):
+            rows = s.text_rows()
+            assert "TUNE SHOP" in rows[2] and "NO CAR" in "\n".join(rows[21:27])
+            for r in range(6, 20):
+                for c in range(15, 30):
+                    if rows[r][c] != " ":
+                        assert s.text_attr(r, c) != green, f"row {r} is drawn as fitted: {rows[r]!r}"
+            before_sav = s.g.sav()
+            s.g.tap("a", settle=20)              # buying needs a car
+            assert s.g.sav() == before_sav
+            for _ in range(7):
+                s.g.tap("down")
+
+
+# =============================================================================
+# the dealer and the garage
+# =============================================================================
+def test_a_new_career_cannot_race_without_a_car():
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.tap("a", settle=80)              # RACE, with an empty garage
+        assert s.g.scene() == D.SCENE_MENU
+        assert "HOME" in s.text_rows()[2], "RACE opened the events page without a car"
+
+
+def test_buying_a_car_takes_its_price_and_puts_it_on_the_turntable():
+    name, _cls, hp, kg, _drv, price, _st = CAT.CARS[0]
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)
+        sav = s.g.sav()
+        assert s.g.credits() == CAT.START_CREDITS - price
+        assert sav[SV_CAR] == 0 and sav[SV_CARS] == 0, "garage slot 0 holds model 0"
+        rows = s.text_rows()
+        assert str(CAT.START_CREDITS - price) in rows[2]
+        detail = "\n".join(rows[21:27])
+        assert name in detail and f"{hp}HP" in detail.replace(" ", "") \
+            and f"{kg}KG" in detail.replace(" ", "")
+        # ---- the turntable: two sprites, one SHOWROOM frame, its own palette ---
+        s.m.advance(12)
+        car = s.shown(0, 8)
+        assert len(car) == 2 and all(c["large"] for c in car), f"turntable sprites: {car}"
+        meta = D.show_meta()
+        gx, gy = meta["screen"]["home"]                  # the turntable's centre (the art's)
+        assert sorted(c["x"] for c in car) == [gx - meta["anchor_x"], gx - meta["anchor_x"] + 32]
+        assert {c["y"] + 1 for c in car} == {gy - (meta["anchor_y"] - D.SHOW_TOP)}, \
+            "the car's ground point is not on the turntable's centre"
+        have = s.u16("ES_FGT_SH", "menu", 6)             # the frame the slot holds
+        angle = have & 0x7F
+        vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_SH_CHR", "menu"), 0, 8, 4)
+        assert vram == D.show_frame_art(0, angle), \
+            f"the OBJ slot does not hold model 0's showroom frame for angle {angle}"
+        pal_src = struct.unpack("<16H", s.rom_blob("ES_R_FGT_CAR_PAINTS", 0, 32))
+        assert s.cgram(128, 16)[1:] == pal_src[1:], "OBJ palette 0 is not the model's own"
+
+
+@pytest.mark.parametrize("model", [0, 6])
+def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(model):
+    """State cycle: a full turn, for the smallest car and the longest. Every
+    one of the 33 stored frames is seen in the slot (each compared against the
+    artist's strip), the sprites are drawn both plain and mirrored — the other
+    half of the circle — and at EVERY position the car's own pixels stay on
+    the turntable's side of the picture: left of the list panel and above the
+    detail panel. (The owner's report: the cars, drawn from the race's
+    from-above frames, hung over the bottom of the frame as they turned.)"""
+    panel_left, panel_top = 14 * 8, 21 * 8       # MENU_BOX 14,5,.. and MENU_BOX 1,21,..
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=0, model=model, prog=0)
+        s.g.home_pick(1)                         # GARAGE: the car is on the turntable
+        seen, flips = set(), set()
+        box = [255, 255, 0, 0]
+        for _ in range(64 * 4 + 16):
+            s.m.advance(1)
+            have = s.u16("ES_FGT_SH", "menu", 6)
+            if have == 0xFFFF or not s.shown(0, 8):
+                continue
+            car = s.shown(0, 8)
+            flips |= {c["hflip"] for c in car}
+            vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_SH_CHR", "menu"), 0, 8, 4)
+            if vram != D.show_frame_art(model, have & 0x7F):
+                continue                         # (mid-upload: the next frame has it)
+            seen.add(have & 0x7F)
+            x0, y0, x1, y1 = D.show_opaque_box(s)
+            box = [min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)]
+        assert seen == set(range(33)), f"frames never shown intact: {sorted(set(range(33)) - seen)}"
+        assert flips == {False, True}, "the car was never drawn mirrored"
+        assert box[0] >= 8 and box[2] < panel_left - 4 and box[3] < panel_top - 4, \
+            f"the car's pixels cover x {box[0]}..{box[2]}, y {box[1]}..{box[3]}: over a panel"
+
+
+def test_a_car_the_player_cannot_afford_is_refused():
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.home_pick(2)                     # DEALER
+        for _ in range(7):
+            s.g.tap("down")                  # AEGIR LM, 250,000
+        assert CAT.CARS[7][0] in s.text() and "250000" in s.text()
+        before = s.g.sav()
+        s.g.tap("a", settle=40)
+        assert s.g.sav() == before, "a refused purchase changed the career"
+        assert "DEALER" in s.text_rows()[2]
+
+
+def owned(s: Session) -> list:
+    sav = s.g.sav()
+    return [sav[SV_CARS + i * 6] for i in range(4)]
+
+
+def test_the_garage_fills_says_so_sells_and_the_choice_is_saved():
+    """Audit-1 findings 9 and 24. Four slots: a fifth car is refused WITH A
+    REASON; the garage page picks the car in use (and that is written to the
+    battery at once); Y sells a car for the dealer's share of its price, its
+    slot is free again, and the dealer sells into it."""
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=900000)
+        for model in (0, 1, 2, 3):
+            g.buy_car(model)
+        assert owned(s) == [0, 1, 2, 3] and g.sav()[SV_CAR] == 3
+        # ---- a fifth: refused, and the page says why -------------------------
+        g.home_pick(2)
+        for _ in range(5):
+            g.tap("down")
+        assert "GARAGE FULL" in s.text()
+        full = g.sav()
+        g.tap("a", settle=40)
+        assert g.sav() == full and "DEALER" in s.text_rows()[2]
+        g.tap("b", settle=70)
+        # ---- the garage: use slot 1; the battery knows at once ----------------
+        g.home_pick(1)
+        rows = "\n".join(s.text_rows())
+        for model in (0, 1, 2, 3):
+            assert CAT.CARS[model][0] in rows
+        g.tap("down")
+        assert "A: USE" in s.text() and "Y: SELL" in s.text()
+        g.tap("a", settle=30)
+        assert g.sav()[SV_CAR] == 1
+        at = s.at("ES_S_FGT_SAVE_RAM")
+        assert s.battery_bytes()[at:at + 64] == g.sav(), "the choice was not saved"
+        assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
+        # ---- sell the car in use: money back, slot free, another car in use ---
+        g.home_pick(1)
+        g.tap("down")
+        price = CAT.CARS[1][5] * CAT.SELL_PERCENT // 100 // 10 * 10
+        assert str(price) in s.text()
+        c0 = g.credits()
+        g.tap("y", settle=20)
+        assert g.credits() == c0 + price
+        assert owned(s) == [0, 255, 2, 3] and g.sav()[SV_CAR] == 0
+        assert "- EMPTY -" in s.text_rows()[8]
+        assert s.battery_bytes()[at:at + 64] == g.sav()
+        g.tap("y", settle=20)                    # an empty slot sells nothing
+        assert g.credits() == c0 + price
+        g.tap("b", settle=70)
+        # ---- and the dealer sells into the free slot ---------------------------
+        g.home_pick(2)
+        for _ in range(5):
+            g.tap("down")
+        assert "A: BUY" in s.text()
+        g.tap("a", settle=30)
+        assert owned(s) == [0, 5, 2, 3]
+
+
+def test_selling_the_only_car_leaves_a_career_that_still_works():
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.buy_car(0)
+        g.home_pick(1)
+        g.tap("y", settle=20)
+        assert owned(s) == [255] * 4 and g.sav()[SV_CAR] == 255
+        g.tap("b", settle=70)
+        assert "NO CAR" in s.text()
+        g.tap("a", settle=80)                    # RACE: refused, no car
+        assert "HOME" in s.text_rows()[2]
+        g.buy_car(0)
+        assert owned(s)[0] == 0 and g.sav()[SV_CAR] == 0
+
+
+def test_save_reports_on_its_own_line():
+    """Audit-1 finding 18: SAVED used to be printed over the detail line."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.home_pick(4)
+        rows = s.text_rows()
+        assert "NO CAR - VISIT THE DEALER" in rows[22], rows[22]
+        assert "SAVED" in rows[26] and "SAVED" not in rows[22]
+
+
+def test_menu_text_stays_inside_its_panels():
+    """Audit-1 finding 18. Every page, every item scrolled into view: no
+    glyph outside the four panels' insides, and none run on into the next
+    row (a 16-character part name used to wrap to the left edge)."""
+    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
+
+    def check(s, what):
+        for r, row in enumerate(s.text_rows()):
+            for c, ch in enumerate(row):
+                if ch != " ":
+                    assert any(c0 <= c <= c1 and r0 <= r <= r1 for c0, c1, r0, r1 in panels), \
+                        f"{what}: {ch!r} at row {r} col {c} is outside every panel: {row!r}"
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        check(s, "HOME, no car")
+        g.poke_career(credits=40000, model=4, prog=11)
+        check(s, "HOME")
+        for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.PARTS))):
+            g.home_pick(page)
+            for i in range(items):
+                check(s, f"page {page} item {i}")
+                g.tap("down")
+            g.tap("b", settle=70)
+        g.home_pick(0)                           # EVENTS
+        for i in range(len(CAT.EVENTS)):
+            check(s, f"EVENTS item {i}")
+            g.tap("down")
+    longest = max(len(n) for n in [c[0] for c in CAT.CARS] + [p[0] for p in CAT.PARTS]
+                  + [e[0] for e in CAT.EVENTS])
+    assert longest <= 14, "a catalogue name is wider than the list panel"
+
+
+# =============================================================================
+# the tune shop
+# =============================================================================
+def test_a_part_costs_its_price_sets_its_bit_and_is_marked_fitted():
+    part = 5                                  # SPORT EXHAUST, 900
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)
+        c0 = s.g.credits()
+        s.g.home_pick(3)                     # TUNE SHOP
+        for _ in range(part):
+            s.g.tap("down")
+        assert "PRICE" in s.text() and str(CAT.PARTS[part][2]) in s.text()
+        s.g.tap("a", settle=20)
+        assert s.g.credits() == c0 - CAT.PARTS[part][2]
+        mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
+        assert mask == 1 << part
+        assert "FITTED" in s.text()
+        # a second press buys nothing
+        s.g.tap("a", settle=20)
+        assert s.g.credits() == c0 - CAT.PARTS[part][2]
+
+
+def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
+    """The bars are the panel map in VRAM. Before buying: the car's levels
+    lit, the part's gain as GAINED segments. After: the new levels lit and
+    nothing pending. A part that lowers a stat shows LOST segments."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)
+        s.g.poke_career(credits=90000)
+        s.g.home_pick(3)
+        base = levels(0)
+        # ---- cursor on SPORT ECU (part 0): +1 ACC, not yet bought ----------
+        s.m.advance(6)
+        want = levels(0, [0])
+        for bar in range(5):
+            seg = bar_segments(s, bar)
+            assert seg.count("F") == base[bar] + 1, f"bar {bar}: {seg}"
+            assert seg.count("G") == want[bar] - base[bar], f"bar {bar}: {seg}"
+            assert "L" not in seg
+        # ---- bought: the gain is now simply lit ------------------------------
+        s.g.tap("a", settle=20)
+        for bar in range(5):
+            seg = bar_segments(s, bar)
+            assert seg.count("F") == want[bar] + 1 and "G" not in seg, f"bar {bar}: {seg}"
+        # ---- AERO KIT (part 19): -1 TOP, +2 GRP, +1 HND ----------------------
+        for _ in range(19):
+            s.g.tap("down")
+        s.m.advance(6)
+        have, aero = levels(0, [0]), levels(0, [0, 19])
+        top = bar_segments(s, 1)
+        assert top.count("L") == have[1] - aero[1] == 1, top
+        assert top.count("F") == aero[1] + 1
+        grp = bar_segments(s, 2)
+        assert grp.count("G") == aero[2] - have[2] == 2, grp
+        # power and weight preview in the text layer
+        hp0 = CAT.CARS[0][2] + CAT.PARTS[0][4]
+        kg0 = CAT.CARS[0][3] + CAT.PARTS[0][5]
+        flat = s.text().replace(" ", "")
+        assert f"WT{kg0}KG>{kg0 + CAT.PARTS[19][5]}" in flat
+        assert f"PWR{hp0}HP" in flat
+
+
+def test_a_part_needs_the_part_before_it():
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)
+        s.g.poke_career(credits=90000)
+        s.g.home_pick(3)
+        s.g.tap("down")                      # PORT + POLISH needs SPORT ECU
+        assert "NEEDS" in s.text() and CAT.PARTS[0][0] in "\n".join(s.text_rows()[21:27])
+        before = s.g.sav()
+        s.g.tap("a", settle=20)
+        assert s.g.sav() == before, "a part was fitted without its prerequisite"
+        s.g.tap("up")
+        s.g.tap("a", settle=20)              # SPORT ECU
+        s.g.tap("down")
+        s.g.tap("a", settle=20)              # now PORT + POLISH fits
+        mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
+        assert mask == 0b11
+        assert s.g.credits() == 90000 - CAT.PARTS[0][2] - CAT.PARTS[1][2]
+
+
+def test_an_unaffordable_part_is_refused_and_says_so():
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)                       # 3,500 left
+        s.g.home_pick(3)
+        for _ in range(4):
+            s.g.tap("down")                  # BIG TURBO needs TURBO KIT first
+        for _ in range(1):
+            s.g.tap("up")                    # TURBO KIT, 6,400
+        assert "NOT ENOUGH" in s.text()
+        before = s.g.sav()
+        s.g.tap("a", settle=20)
+        assert s.g.sav() == before
+
+
+# =============================================================================
+# the battery
+# =============================================================================
+def test_the_career_survives_a_power_cycle():
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(1)
+        block = s.g.sav()
+        assert block[:2] == b"FG"
+        battery = s.m.read_bytes(D.SR, s.at("ES_S_FGT_SAVE_RAM"), 64)
+        assert battery == block, "the battery copy is not the career block"
+    with Session(battery="keep") as s:
+        s.g.boot_to_home()
+        assert s.g.sav() == block, "the career read back differs from the one saved"
+        rows = s.text_rows()
+        assert str(CAT.START_CREDITS - CAT.CARS[1][5]) in rows[2]
+        assert CAT.CARS[1][0] in "\n".join(rows[21:27])
+
+
+def test_a_tampered_battery_starts_a_new_career():
+    """A save whose numbers were changed without its checksum is not believed
+    — not even partly: the whole career is replaced."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.buy_car(0)
+        raw = bytearray(s.battery_bytes())
+        at = s.at("ES_S_FGT_SAVE_RAM")
+    assert raw[at:at + 2] == b"FG"
+    raw[at + SV_CREDITS + 1] ^= 0x40         # richer, and the sum no longer holds
+    with Session(battery=bytes(raw)) as s:
+        s.g.boot_to_home()
+        assert s.g.credits() == CAT.START_CREDITS
+        assert s.g.sav()[SV_CAR] == 255, "a tampered save kept its garage"
+        assert "NO CAR" in s.text()
+
+
+def test_a_virgin_battery_starts_a_new_career():
+    with Session(battery="virgin") as s:
+        s.g.boot_to_home()
+        assert s.g.credits() == CAT.START_CREDITS and s.g.sav()[SV_CAR] == 255
+        assert s.g.sav()[:2] == b"FG", "the new career was not written to the block"
+        at = s.at("ES_S_FGT_SAVE_RAM")
+        assert s.battery_bytes()[at:at + 64] == s.g.sav(), "...nor to the battery"

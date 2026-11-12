@@ -1,0 +1,114 @@
+#Title Title - Green Flag
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 56
+
+; Title screen: 112 BPM, G major, a broad brass statement.
+; 2-bar intro, then a 24-bar loop (51 s): the theme, the theme again with
+; strings and a harmony line and a full cadence, then a quieter middle on
+; vibes that climbs back to the pickup.
+;
+; A lead  B bass  C kick/snare  D hats  E chords  F strings
+; G brass harmony  H tambourine      (G and H are ducked by sound effects)
+
+#EchoLength 96
+#EchoVolume 30
+#EchoFeedback 44
+#FirFilter 80 32 12 4 0 0 0 0
+
+@brs brass adsr 13 7 7 0
+@vib bell
+@bass bass_finger adsr 15 7 7 12
+@M chord_maj7
+@m chord_m7
+@o chord_m7b5
+@q chord_quartal
+@str strings
+@k kick
+@s snare gain F105
+@r rim gain F100
+@t tom
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 24
+@cr cymbal adsr 15 7 7 14
+
+!da @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4
+!db @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,8 @k s0,8
+!dx @k s0,4 @s s0,4 @t s0,16 s0,16 s1,8 s1,16 s1,16 s2,16 s2,16
+!dl @k s0,4 @r s0,4 @k s0,4 @r s0,4
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+
+; ================= A: lead =================
+A @brs V170 p60 E1 l8 MP15,3,10
+A r1 r2. r o4 d
+A L
+A o4 g4. b >d2 | e4. d <a2 | b4. >e g2 | e4 c4 d4. <a
+A >g4. f+ d2 | e4. d <b2 | >c4 e4 g4. e | a2. r <d
+A o4 g4. b >d2 | e4. d <a2 | b4. >e g2 | e4 c4 d4. <a
+A >g4. f+ d2 | e4. d <b2 | >c4 e4 f+4. a | g2. r4
+A @vib V175 MP0 o4
+A r4 b >d e4. g | e2 r4 d c | r4 <a >c e4. d | d2 r4 <a b
+A >e4. d <b4 g4 | a4. g e2 | r a >c e a4. g | f+2. r @brs V170 MP15,3,10 <d
+
+; ================= B: bass =================
+B @bass V150 p64 l8
+B o2 g1 g4. g >d4 <g g
+B L
+B [o2 g4. g >d4 <g g | f+4. f+ a4 >d <a | e4. e b4 e e | c4. c d4. d
+B o2 g4. g >d4 <g g | <b4. b >f+4 <b b : >c4. c g4 c c | d4. d a4 d f+]2
+B o2 c4. c d4. d | g4. g >d4 <g4
+B o2 e4. e b4 e e | c4. c g4 c c | <a4. a >e4 <a a | >d4. d a4 d d
+B o2 e4. e b4 e e | c4. c g4 c c | <a4. a >e4 <a a | >d4. d a4 d f+
+
+; ================= C: kick / snare / toms =================
+C V140 p64
+C @cr s1,1 !dx
+C L
+C [!da !db ]3 !da !dx
+C [!da !db ]3 !da !dx
+C [!dl ]7 !dx
+
+; ================= D: hats / cymbals =================
+D v13 p76
+D r1 !hh
+D L
+D !hc [!hh ]7
+D !hc [!hh ]7
+D !hc [!hh ]7
+
+; ================= E: chords =================
+E V110 p42 E1 l8
+E o3 @m b1 @q e4. e ^2
+E L
+E [o3 @m b4. b ^2 | @q e4. e ^2 | @m e4. e ^2 | @M >c4. c @o <f+4. f+
+E o3 @m b4. b ^2 | @m b4. b ^2 : @M >c4. c ^2 | @M c4. c @o <f+4. f+]2
+E o4 @M c4. c @o <f+4. f+ | @m b4. b ^2
+E o3 @m e4. e ^2 | @M >c4. c ^2 | @m <a4. a ^2 | @o f+4. f+ ^2
+E o3 @m e4. e ^2 | @M >c4. c ^2 | @m <a4. a ^2 | @o f+4. f+ ^2
+
+; ================= F: strings =================
+F @str v6 p88 E1
+F r1 r1
+F L
+F [r1]8
+F o4 b1 a1 g1 g2 f+2 g1 f+1 e2 f+2 g1
+F o4 g1 g1 e1 f+1 g1 e1 e1 f+1
+
+; ================= G: brass harmony (ducked by sound effects) =================
+G @brs V80 p76 E1 l8
+G r1 r1
+G L
+G [r1]8
+G o4 d4. g b2 | >c4. <a f+2 | g4. b >e2 | c4 <g4 a4. f+
+G >d4. d <b2 | b4. b f+2 | g4 >c4 d4. f+ | d2. r4
+G [r1]8
+
+; ================= H: tambourine (ducked by sound effects) =================
+H @h V150 p30 l16
+H r1 r1
+H L
+H [r1]8
+H [[s1 s1 s1,8]4]8
+H [r1]8

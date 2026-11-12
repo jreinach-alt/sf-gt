@@ -1,0 +1,82 @@
+"""forge_gt (SUPERFORGE GT) — the same race on a 50 Hz console.
+
+runtime: ~40 s (two forked probes, one per region).
+
+A PAL machine shows 50 frames a second. Left alone, a game that advances once
+a frame runs at five sixths speed there. This rail's race tick is 1/60 s on
+either console: on PAL every fifth frame runs a sixth tick (scenes/race.asm).
+
+`tests/fgt_region_probe.py` runs the same script — written in SECONDS — under
+each region and reports, in real time: how long the start lights take, how
+far the car travels in five seconds of throttle, how far its nose turns in
+two seconds of lock, what the race clock says, and whether any frame overran.
+The two consoles must agree to within a frame's worth of rounding.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+
+import fgt_drive as D  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def probes():
+    D.build()
+    out = {}
+    for region in ("ntsc", "pal"):
+        env = dict(os.environ, SF_REGION=region)
+        r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_region_probe.py")],
+                           cwd=SUPERFORGE, env=env, capture_output=True, text=True)
+        line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTRGN ")]
+        assert r.returncode == 0 and line, f"{region} probe failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+        out[region] = json.loads(line[-1][7:])
+    return out
+
+
+def test_each_console_knows_what_it_is(probes):
+    assert probes["ntsc"]["pal_flag"] == 0 and probes["pal"]["pal_flag"] == 1
+    assert probes["ntsc"]["lines"] == 262 and probes["pal"]["lines"] == 312
+
+
+def test_the_start_lights_take_the_same_time(probes):
+    n, p = probes["ntsc"]["countdown_s"], probes["pal"]["countdown_s"]
+    assert abs(n - 200 / 60.0) < 0.05, f"NTSC countdown {n:.3f} s"
+    assert abs(p - n) < 0.05, f"countdown: {n:.3f} s on NTSC, {p:.3f} s on PAL"
+
+
+def test_the_car_covers_the_same_ground_in_the_same_time(probes):
+    n, p = probes["ntsc"], probes["pal"]
+    ratio = p["dist_5s"] / n["dist_5s"]
+    assert 0.985 < ratio < 1.015, \
+        f"five seconds of throttle: {n['dist_5s']:.1f} texels NTSC, {p['dist_5s']:.1f} PAL ({ratio:.4f})"
+    assert abs(p["speed_5s"] - n["speed_5s"]) <= 12, "the two cars were at different speeds"
+    # uncorrected, PAL would cover five sixths of the ground
+    assert ratio > 0.95
+
+
+def test_the_nose_turns_at_the_same_rate(probes):
+    n, p = probes["ntsc"]["turned_2s"], probes["pal"]["turned_2s"]
+    assert n > 3000
+    assert abs(p - n) < 0.03 * n, f"two seconds of lock: {n} heading units NTSC, {p} PAL"
+
+
+def test_the_race_clock_keeps_real_time_on_both(probes):
+    for region in ("ntsc", "pal"):
+        pr = probes[region]
+        assert abs(pr["clock_s"] - pr["real_s"]) < 0.06, \
+            f"{region}: {pr['real_s']:.3f} s of racing reads {pr['clock_s']:.3f} on the clock"
+
+
+def test_no_frame_overruns_on_either_console(probes):
+    for region in ("ntsc", "pal"):
+        pr = probes[region]
+        assert pr["dropped"] == 0, f"{region}: {pr['dropped']} frame(s) overran"
+        assert pr["worst_lines"] < 0.95 * pr["lines"], \
+            f"{region}: the busiest frame took {pr['worst_lines']} of {pr['lines']} lines"

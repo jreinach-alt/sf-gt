@@ -1,0 +1,104 @@
+{
+ "sprites": {
+  "DUST_0": {
+   "group": "dust",
+   "h": 16,
+   "tile": 8,
+   "w": 16
+  },
+  "DUST_1": {
+   "group": "dust",
+   "h": 16,
+   "tile": 10,
+   "w": 16
+  },
+  "DUST_2": {
+   "group": "dust",
+   "h": 16,
+   "tile": 12,
+   "w": 16
+  },
+  "DUST_3": {
+   "group": "dust",
+   "h": 16,
+   "tile": 14,
+   "w": 16
+  },
+  "FLAME_0": {
+   "group": "flame",
+   "h": 16,
+   "note": "jet to the right; H-flip for the other pipe",
+   "tile": 40,
+   "w": 16
+  },
+  "FLAME_1": {
+   "group": "flame",
+   "h": 16,
+   "note": "jet to the right; H-flip for the other pipe",
+   "tile": 42,
+   "w": 16
+  },
+  "FLAME_2": {
+   "group": "flame",
+   "h": 16,
+   "note": "jet to the right; H-flip for the other pipe",
+   "tile": 44,
+   "w": 16
+  },
+  "FLAME_3": {
+   "group": "flame",
+   "h": 16,
+   "note": "jet to the right; H-flip for the other pipe",
+   "tile": 46,
+   "w": 16
+  },
+  "SMOKE_0": {
+   "group": "smoke",
+   "h": 16,
+   "tile": 0,
+   "w": 16
+  },
+  "SMOKE_1": {
+   "group": "smoke",
+   "h": 16,
+   "tile": 2,
+   "w": 16
+  },
+  "SMOKE_2": {
+   "group": "smoke",
+   "h": 16,
+   "tile": 4,
+   "w": 16
+  },
+  "SMOKE_3": {
+   "group": "smoke",
+   "h": 16,
+   "tile": 6,
+   "w": 16
+  },
+  "SPARKS_0": {
+   "group": "sparks",
+   "h": 16,
+   "tile": 32,
+   "w": 16
+  },
+  "SPARKS_1": {
+   "group": "sparks",
+   "h": 16,
+   "tile": 34,
+   "w": 16
+  },
+  "SPARKS_2": {
+   "group": "sparks",
+   "h": 16,
+   "tile": 36,
+   "w": 16
+  },
+  "SPARKS_3": {
+   "group": "sparks",
+   "h": 16,
+   "tile": 38,
+   "w": 16
+  }
+ }
+}

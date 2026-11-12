@@ -1,0 +1,117 @@
+#Title Race B - Neon Shift
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 58
+
+; Night-city circuits: 116 BPM, E dorian, electro-funk.
+; 4-bar intro (bass and drums), then a 32-bar loop (66 s): the riff with a
+; syncopated pulse lead, the same again with a harmony line, a held-note
+; middle over C - D - Em and a suspended B chord, and the riff once more.
+;
+; A lead  B synth bass  C kick/clap  D hats  E chord stabs  F muted guitar
+; G lead harmony  H rim offbeats      (G and H are ducked by sound effects)
+
+#EchoLength 128
+#EchoVolume 26
+#EchoFeedback 40
+#FirFilter 96 24 8 0 0 0 0 0
+
+@pls lead_pulse adsr 15 7 7 0
+@saw lead_saw adsr 14 7 7 0
+@bass bass_synth adsr 15 7 7 16
+@M chord_maj7 adsr 15 7 4 22
+@m chord_m7 adsr 15 7 4 22
+@o chord_m7b5 adsr 15 7 4 22
+@q chord_quartal adsr 15 7 4 22
+@gtr guitar_mute
+@k kick
+@c clap
+@t tom
+@r rim gain F90
+@h hat_closed gain F127
+@g hat_closed gain F56
+@oh cymbal adsr 15 7 7 26
+@cr cymbal adsr 15 7 7 16
+
+; bass riff: two bars on E (moved up a fourth for the A chord), then C, D, B
+!b1 o2 l16 e8 r e >e r <e r g r a8 r <b >d8
+!b2 o2 l16 e8 r e >e r <e r >d r e8 r <b a8
+!bc o2 l16 c8 r c >c r <c r e r g8 r a >c8
+!bd o2 l16 d8 r d >d r <d r f+ r a8 r b >d8
+!bb o1 l16 b8 r b >b r <b r >d+ r f+8 r a b8
+; chord stab rhythm on C3
+!st o3 l16 r8 c8 r8 c r r c r8 c8 r8
+; guitar scratch: E, C and B shapes
+!gm o3 l16 b r b >e r <b r >d r <b r >e r d <b r
+!gc o3 l16 g r g >c r <g r >e r <g r >c r e <g r
+!gb o3 l16 f+ r f+ b r f+ r >d+ r <f+ r b r >d+ <a r
+; drums
+!da @k s0,4 @c s0,8 @k s0,8 s0,8. s0,16 @c s0,4
+!db @k s0,4 @c s0,8. @k s0,8. s0,8 @c s0,8. @k s0,16
+!dx @k s0,4 @c s0,8 @k s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @c s0,16 s0,16
+!hh l16 [@h s0 @g s0 @h s0 @g s0]3 @h s0 @g s0 @oh s0,8
+!hc l16 @cr s1,4 [@h s0 @g s0 @h s0 @g s0]2 @h s0 @g s0 @oh s0,8
+
+; the lead's eight-bar phrase (manual vibrato: it survives the call)
+!ld o4 l16 r4 b8 >d8 e8. d r8 <b8 | >g8. f+ e8 d8 e2 | r4 c+8 e8 f+8. e r8 c+8 | b8. a g8 e8 f+2
+!ld o4 l16 r4 b8 >d8 e8. g r8 b8 | a8. g e8 d8 e4. r8 | g8 e8 r8 g8 ^8 e8 d8 <b8 | >d+4. f+8 ^4 r4
+
+; ================= A: lead =================
+A @pls V88 p58 E1 ~26,2,8
+A [r1]4
+A L
+A !ld !ld
+A @saw V84 o5 l8
+A g2. e4 | f+2. a4 | g2. ^ f+ | e2 r4 d e | g2. b4 | a2. f+4 | e2. d+4 | f+2. r4
+A @pls V88 !ld
+
+; ================= B: bass =================
+B @bass V135 p64
+B _0 !b1 !b2 !b1 !b2
+B L
+B [_0 !b1 !b2 _+5 !b1 !b2 _0 !b1 !b2 !bc !bb ]2
+B _0 !bc !bd !b1 !b2 !bc !bd !bb !bb
+B _0 !b1 !b2 _+5 !b1 !b2 _0 !b1 !b2 !bc !bb
+
+; ================= C: kick / clap / toms =================
+C V105 p64
+C !da !db !da !dx
+C L
+C [!da !db !da !db !da !db !da !dx ]4
+
+; ================= D: hats / cymbals =================
+D V160 p76
+D [!hh ]4
+D L
+D [!hc [!hh ]7]4
+
+; ================= E: chord stabs =================
+E V110 p40 E1
+E [r1]4
+E L
+E [@M _+7 !st !st @o _+13 !st !st @M _+7 !st !st @m _+4 !st @o _+3 !st ]2
+E @m _+4 !st @q !st @M _+7 !st !st @m _+4 !st @q !st @m _+6 !st @o _+3 !st
+E @M _+7 !st !st @o _+13 !st !st @M _+7 !st !st @m _+4 !st @o _+3 !st
+
+; ================= F: muted guitar =================
+F @gtr V120 p90 E1
+F [r1]2 _0 !gm !gm
+F L
+F [_0 !gm !gm _+5 !gm !gm _0 !gm !gm !gc !gb ]2
+F _0 !gc _+2 !gc _0 !gm !gm !gc _+2 !gc _0 !gb !gb
+F _0 !gm !gm _+5 !gm !gm _0 !gm !gm !gc !gb
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @pls V52 p76 E1 l16
+G [r1]4
+G L
+G [r1]8
+G o4 r4 g8 b8 >c+8. <b r8 g8 | >e8. d c+8 <b8 >c+2 | r4 <a8 >c+8 d8. c+ r8 <a8 | >g8. f+ e8 c+8 d2
+G o4 r4 g8 b8 >c+8. e r8 g8 | f+8. e c+8 <b8 >c+4. r8 | e8 c8 r8 e8 ^8 c8 <b8 g8 | b4. >d+8 ^4 r4
+G [r1]16
+
+; ================= H: rim offbeats (ducked by sound effects) =================
+H @r V140 p30 l8
+H [r1]4
+H L
+H [[r s0 r s0 r s0 r16 s0,16 s0]8]4

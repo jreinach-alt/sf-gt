@@ -669,7 +669,7 @@ with — a timing contract is not a resource claim.
 > are outside it. See `tools/gen_register.py`'s KNOWN LIMIT.
 
 <!-- BEGIN GENERATED: census -->
-**All 186 dirs under `engine/features/` accounted for.** 96 feature &middot; 49 blob &middot; 3 companion &middot; 28 consumer &middot; 10 game_logic.
+**All 207 dirs under `engine/features/` accounted for.** 105 feature &middot; 55 blob &middot; 5 companion &middot; 31 consumer &middot; 11 game_logic.
 
 Generated from the tree by `tools/gen_register.py`; `make register` fails when this block and the tree disagree. Every column here is a fact a `feature.toml` states -- including `role`, which is declared rather than inferred because nothing in the claims distinguishes a blob from a feature. The judgement columns live in §3.1, which is hand-owned.
 
@@ -706,6 +706,27 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `dlg_rom` | **blob** | unused | `rom`&times;2 | &mdash; |
 | `enter_scr` | **companion** | global | `dp`, `dma_init`&times;2 | &mdash; |
 | `fade` | **feature** | global | `dp` | &mdash; |
+| `fgt_cars` | **feature** | unused | `vram`, `cgram`, `oam`, `dp`, `wram`&times;3, `hdma`, `reg`, `dma` | `oam_sprites`, `fgt_cars_rom`, `fgt_rom`, `fgt_persp`, `fgt_race` |
+| `fgt_cars_rom` | **blob** | unused | `rom`&times;4 | &mdash; |
+| `fgt_floor` | **feature** | unused | `vram`, `cgram`, `dp`&times;2, `dma_init`&times;2, `reg` | `fgt_tracks` |
+| `fgt_fx` | **consumer** | unused | `oam`, `wram`&times;2 | `fgt_race`, `fgt_snd`, `fgt_cars`, `fgt_hud`, `oam_sprites` |
+| `fgt_game_rom` | **blob** | unused | `rom` | &mdash; |
+| `fgt_hud` | **consumer** | unused | `cgram`, `oam`, `dp`, `dma_init` | `fgt_text`, `fgt_text_bg`, `fgt_race`, `fgt_cars`, `oam_sprites`, `fgt_ui_rom`, `fgt_tracks` |
+| `fgt_persp` | **feature** | unused | `dp`&times;2, `wram`, `hdma`&times;2, `reg` | `fgt_rom` |
+| `fgt_race` | **game_logic** | unused | `dp`, `reg` | `fgt_persp`, `fgt_stream`, `fgt_floor`, `fgt_rom`, `fgt_game_rom` |
+| `fgt_rom` | **blob** | unused | `rom`&times;6 | &mdash; |
+| `fgt_save` | **feature** | unused | `sram` | &mdash; |
+| `fgt_screen` | **feature** | unused | `vram`&times;4, `cgram`, `dp`, `wram`, `dma_init`, `reg` | `fgt_ui_rom` |
+| `fgt_show` | **feature** | unused | `vram`, `cgram`, `oam`, `dp`, `hdma`, `reg`, `dma` | `oam_sprites`, `fgt_cars_rom` |
+| `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;2 | `fgt_tracks`, `fgt_floor` |
+| `fgt_snd` | **consumer** | unused | `dp` | `audio`, `fgt_race`, `region` |
+| `fgt_stream` | **feature** | unused | `dp`&times;2, `wram`&times;3, `hdma`, `dma` | `fgt_tracks`, `fgt_floor`, `fgt_persp` |
+| `fgt_tad_rom` | **blob** | unused | `rom` | `tad_rom` |
+| `fgt_text` | **feature** | unused | `dp`, `wram`&times;2, `hdma`, `dma_init`, `dma` | `fgt_ui_rom` |
+| `fgt_text_bg` | **companion** | unused | `vram`&times;2, `reg` | `fgt_text` |
+| `fgt_text_pal` | **companion** | unused | `cgram` | `fgt_ui_rom` |
+| `fgt_tracks` | **blob** | unused | `rom`&times;11 | &mdash; |
+| `fgt_ui_rom` | **blob** | unused | `rom`&times;20 | &mdash; |
 | `font_rom` | **blob** | global | `rom` | &mdash; |
 | `haze` | **feature** | unused | `dp`&times;2, `hdma`&times;2, `reg` | `hz_rom` |
 | `hero_rom` | **blob** | unused | `rom`&times;2 | &mdash; |
@@ -918,6 +939,27 @@ machine-written.
 | `dlg_rom` | `dialog`'s nine nine-patch tiles + its 4-colour panel sub-palette |
 | `enter_scr` | **global companion** — enter-time scratch + `mode7_floor`'s two upload shapes |
 | `fade` | fades (§1.2) |
+| `fgt_cars` | **Six pre-rendered cars on a Mode 7 floor, one streamed frame a VBlank** — `forge_gt`'s cars. A car is drawn from 33 view angles &times; 7 size tiers of Blender-rendered frames (the other half-circle is an H-flip): 1.3 MB of frames against 16 KB of OBJ CHR, so each car owns an 8&times;6-tile VRAM slot and the frame it shows is copied there from ROM by GP-DMA when its (tier, angle) changes — the player's car first, then the nearest stale one; a car waiting its turn keeps the frame its slot holds at its new position, so nothing blinks. Per frame: project every car in the PLAYER's frame (12.4 fixed, two-range reciprocal tables), depth-sort, rebuild 36 OAM entries nearest-first (OAM index is priority), pack the hi table once. The upload stage (`UP_*`) is shared: `fgt_hud` hands it a HUD patch on the frames it needs one. The palettes MOVE: in VBlank the two wheel-spoke colours of each moving car trade places every fourth tick, and the tail-lamp colour goes bright while that car's driver brakes. The 34-sliver scanline limit is stated in the manifest, not modelled |
+| `fgt_cars_rom` | `fgt_cars`, `fgt_show` — the car frames (44 bank-tiled 32 KB windows, a frame never straddles a window because the VBlank DMA's source cannot cross a bank), the 4-byte-per-frame directory `((model&middot;7+tier)&middot;33+angle)&middot;4`, and the per-model palettes + eight alternative body ramps. Converted from Blender renders by `tools/fgt/cars_convert.py`; `tools/fgt/pack.py` lays the windows out |
+| `fgt_floor` | **M7 plane for a 4096&sup2; world** — `forge_gt`'s floor: the pinned Mode 7 region, the track's 256-tile CHR and 80-colour palette uploaded from fixed-stride blobs by track number, and the 128&times;128 map seeded around the camera at enter (the world is 512&times;512 tiles; `fgt_stream` keeps the window fed). A sibling of `m7dg_floor`, not a parameterisation: the tile source is a ROM world indexed by a runtime track, six of them |
+| `fgt_fx` | **Screen-space particles** — tyre smoke on a slide or a wheelspin start, dust off the road, sparks on contact: eight 16&times;16 sprites born at the player's rear wheels and carried down the screen at road speed. A consumer: tiles and palette are `fgt_hud`'s uploads, the events are `fgt_race`'s |
+| `fgt_game_rom` | `fgt_race` — the driving model as tables (`tools/fgt/gen_game_data.py`): acceleration by (acc level, top level, speed band), grip and steering rate by (level, speed band), top speed, braking and rival pace by level. Sixteen levels a stat; a tuning part moves a car between rows, which is the whole mechanism by which a purchase changes how the car drives |
+| `fgt_hud` | **The race readout, text and sprites** — lap and time on the BG3 surface plus the circuit's minimap in the text CHR's 32 spare tiles; in OAM 0..23 (in front of the cars) the start lights, the position badge, the speed in large digits, a twelve-segment rev bar, the banners, a corner arrow read off the racing line ahead (direction and three strengths) and a dot per car on the map. Its dynamic tiles (lights, badge, banner) are PATCHED into a strip of `fgt_cars`' OBJ claim through that feature's own one-upload-a-VBlank stage, so the VBlank budget has one owner |
+| `fgt_persp` | **512-pose perspective from one ROM table** — `forge_gt`'s per-scanline Mode 7 matrix: two indirect HDMA channels walk a 512-byte row of a 256 KB pose blob (row p's C/D pair is row p&minus;128's A/B, so the table is half the naive size), retargeted in VBlank when the camera heading crosses a pose. Not `mode7_persp`: 128 floor lines under a 96-line sky band, 512 poses, and the origin shadows are written by the race kernel |
+| `fgt_race` | **The race kernel** — six cars' physics, the rivals, the lap machine and the chase camera. Position in texels + 8-bit fraction on a 4096&sup2; torus; a slide model (the direction of travel chases the heading at the grip row's rate, excess is slip and scrubs speed); surfaces read from the world's own tile under the car, so collision cannot disagree with the picture; walls slide along the free axis, and a car pinned on the throttle for a second and a half is rescued to the racing line; waypoint-tracked laps; rivals aim two waypoints ahead by a cross product and hold the line's advised speed scaled to their grip; car-to-car push-apart. Publishes the frame's EVENTS, the player's slip, gear and rev step for the sound, the HUD and the effects. Owns the `ALU` claim (multiply for the unit-vector scaling and the cars' projection, divide for the gear model). A race tick is 1/60 s on either console — the scene runs a sixth in every fifth PAL frame |
+| `fgt_rom` | `fgt_persp`, `fgt_race`, `fgt_cars` — the camera's tables from `tools/fgt/gen_tables.py` (single source `tools/fgt/geometry.py`): the 256 KB pose blob, a 1024-entry sine, the two-range projection tables (screen line, reciprocal, size tier by forward distance) and the per-column bearing table |
+| `fgt_save` | **The career on battery RAM** — a 64-byte block (credits in BCD, four garage slots with a 24-bit fitted-parts mask each, event progress, best places) mirrored to SRAM with a two-byte magic and a checksum; a block that fails either starts a new career. Global: every scene reads the career |
+| `fgt_screen` | **A front-end screen: image, panels, stat bars** — a full-screen 4bpp BG1 image with eight palettes (title or a menu backdrop, by image id), a BG2 layer of nine-slice panels drawn at load, and five stat bars built into a buffer during the frame and written to the panel map in VBlank — a level 0..15 as 1..16 segments, with what a purchase would change shown in green or red. Owns the scene's mode and layer enables |
+| `fgt_show` | **The showroom turntable** — `fgt_cars`' streaming idea with one slot and no camera: the menu's car, tier 0, turning through its 64 view angles, its palette swapped in VBlank when the model or paint changes |
+| `fgt_sky` | **Sky band: a parallax panorama over a gradient that is also the haze** — a 512-px horizon on BG2 scrolled from the heading in two bands (BG2HOFS by HDMA, the far rows at half rate) over three indirect COLDATA planes straight out of ROM: above the seam the gradient is the sky behind the panorama, below it the same register fogs the far rows of the Mode 7 floor. Four channels |
+| `fgt_snd` | **The race's sound scheduler** — the driver takes one queued effect a frame and plays two at once, so the engine note is a ladder of 24 one-grain effects re-queued on a cadence (a tenth of a second on either console), surface loops behind it, cues ahead of it; the flag loads a sting, pause holds the driver. The protocol is the sound designer's (`assets/fgt_audio/README.md`) |
+| `fgt_stream` | **Tile streaming for a torus world into the 128&times;128 Mode 7 map** — as the camera origin moves, the rows and columns entering the window are read from the ROM world (bank-tiled, six worlds) into WRAM and written at their wrapped map position in VBlank, two per axis a frame. The `mode7_stream` idea with a multi-bank, runtime-selected source |
+| `fgt_tad_rom` | `audio` — the second ROM window of `forge_gt`'s audio export (the driver, 28 samples, nine songs and 40 effects run 3.5 KB past one bank; the exporter's loader requires the two banks adjacent) |
+| `fgt_text` | **A whole text surface** — a 32&times;32 WRAM shadow of BG3 every scene writes with plain stores, uploaded by dirty row, round-robin, eight rows a VBlank, so a full menu repaint lands over four frames and a HUD row rewritten every frame cannot starve the rows behind it. `bg_text`'s one-cell queue is the right tool for a counter; a front end that repaints lists and prices on every cursor move wants this. Global code; the scene hands it its own map base |
+| `fgt_text_bg` | `fgt_text` — the scene-scoped half: the BG3 CHR and map regions and the BG3 registers (global code cannot name a scene-scoped claim) |
+| `fgt_text_pal` | `fgt_text` — the text colours (CGRAM 1..15) for a scene with no front-end image to bring them: the race |
+| `fgt_tracks` | `fgt_floor`, `fgt_stream`, `fgt_race`, `fgt_sky`, `fgt_hud` — six circuits at fixed strides (`tools/fgt/pack.py`): 256 KB world maps, tile sets, floor palettes, surface tables, racing lines with advised speeds, minimaps; and six sky themes (panorama CHR + map, palette, three gradient planes, backdrop). Tracks are built in Blender, rendered top-down and converted by `tools/fgt/tracks_convert.py`; skies by `sky_convert.py` |
+| `fgt_ui_rom` | `fgt_text`, `fgt_screen`, `fgt_hud`, `fgt_fx` — the interface art (`tools/fgt/ui_convert.py`): the font, the title and three backdrops, the panel tiles, and the race's OBJ sheets (HUD pieces as a patch source, plus the non-car OBJ tiles laid out as they sit in VRAM) |
 | `font_rom` | `bg_text` |
 | `hero_rom` | `room_hero` |
 | `hud_obj` | `hud_game`'s player (one 8x8 OBJ); SPR consumer — the smallest OBJ feature in the tree, and the one that shows the hi-table-byte rule at its floor: it claims FOUR sprites for ONE player so the draw can rebuild the byte from the player's own X rather than read-modify-write around three slots it does not own (`breaker_obj`'s and `split_v_obj`'s argument, minimum size) |

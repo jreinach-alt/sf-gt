@@ -1,0 +1,62 @@
+# fgt_screen — a SUPERFORGE GT front-end screen (scene-scoped): a full-screen
+# 4bpp image on BG1 with eight palettes, a layer of 9-slice panels on BG2, and
+# the whole BG palette half of CGRAM (the image's palette blob carries the
+# text sets in palette 0 and the panel palette in palette 1, so one load sets
+# a screen up). The title and the menu both compose it; the text layer over
+# it is fgt_text_bg's.
+#
+# It owns the scene's video mode and layer enables: Mode 1 with BG3 priority,
+# BG1 + BG2 + BG3 + OBJ on the main screen.
+name = "fgt_screen"
+role = "feature"
+depends = ["fgt_ui_rom"]
+
+[[claims.vram]]
+name = "fgt_scr_chr"
+kind = "chr"
+layers = ["bg1"]
+tiles = 896              # the title's budget; a backdrop uses 640
+tile_bytes = 32
+
+[[claims.vram]]
+name = "fgt_scr_map"
+kind = "tilemap"
+words = 0x400
+
+[[claims.vram]]
+name = "fgt_pan_chr"
+kind = "chr"
+layers = ["bg2"]
+tiles = 64
+tile_bytes = 32
+
+[[claims.vram]]
+name = "fgt_pan_map"
+kind = "tilemap"
+words = 0x400
+
+[[claims.cgram]]
+name = "fgt_scr_pal"
+words = 128
+at = 0                   # all eight BG palettes, backdrop included
+
+[[claims.dma_init]]
+name = "fgt_scr_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+
+[[claims.wram]]
+name = "fgt_scr_bars"
+bytes = 82               # five stat bars of eight panel-tile words, and a
+                         # dirty word: built during the frame, written to the
+                         # panel map in VBlank (fgsc_bars_nmi)
+
+[[claims.dp]]
+name = "fgt_scr"
+bytes = 12               # box-drawing scratch; written before read per call
+
+[[claims.reg]]
+name = "fgt_scr_regs"
+registers = ["BGMODE", "TM", "BG1SC", "BG2SC", "BG12NBA",
+             "BG1HOFS", "BG1VOFS", "BG2HOFS", "BG2VOFS"]

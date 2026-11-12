@@ -1,0 +1,139 @@
+{
+ "order": [
+  "DIGIT_0",
+  "DIGIT_1",
+  "DIGIT_2",
+  "DIGIT_3",
+  "DIGIT_4",
+  "DIGIT_5",
+  "DIGIT_6",
+  "DIGIT_7",
+  "DIGIT_8",
+  "DIGIT_9",
+  "DIGIT_SLASH",
+  "DIGIT_COLON",
+  "DIGIT_MIN",
+  "DIGIT_SEC",
+  "DIGIT_DOT",
+  "DIGIT_K",
+  "DIGIT_M",
+  "DIGIT_H",
+  "DIGIT_DASH"
+ ],
+ "sprites": {
+  "DIGIT_0": {
+   "adv": 13,
+   "h": 16,
+   "tile": 0,
+   "w": 16
+  },
+  "DIGIT_1": {
+   "adv": 13,
+   "h": 16,
+   "tile": 2,
+   "w": 16
+  },
+  "DIGIT_2": {
+   "adv": 13,
+   "h": 16,
+   "tile": 4,
+   "w": 16
+  },
+  "DIGIT_3": {
+   "adv": 13,
+   "h": 16,
+   "tile": 6,
+   "w": 16
+  },
+  "DIGIT_4": {
+   "adv": 13,
+   "h": 16,
+   "tile": 8,
+   "w": 16
+  },
+  "DIGIT_5": {
+   "adv": 13,
+   "h": 16,
+   "tile": 10,
+   "w": 16
+  },
+  "DIGIT_6": {
+   "adv": 13,
+   "h": 16,
+   "tile": 12,
+   "w": 16
+  },
+  "DIGIT_7": {
+   "adv": 13,
+   "h": 16,
+   "tile": 14,
+   "w": 16
+  },
+  "DIGIT_8": {
+   "adv": 13,
+   "h": 16,
+   "tile": 32,
+   "w": 16
+  },
+  "DIGIT_9": {
+   "adv": 13,
+   "h": 16,
+   "tile": 34,
+   "w": 16
+  },
+  "DIGIT_COLON": {
+   "adv": 6,
+   "h": 16,
+   "tile": 38,
+   "w": 16
+  },
+  "DIGIT_DASH": {
+   "adv": 9,
+   "h": 16,
+   "tile": 68,
+   "w": 16
+  },
+  "DIGIT_DOT": {
+   "adv": 4,
+   "h": 16,
+   "tile": 44,
+   "w": 16
+  },
+  "DIGIT_H": {
+   "adv": 10,
+   "h": 16,
+   "tile": 66,
+   "w": 16
+  },
+  "DIGIT_K": {
+   "adv": 9,
+   "h": 16,
+   "tile": 46,
+   "w": 16
+  },
+  "DIGIT_M": {
+   "adv": 13,
+   "h": 16,
+   "tile": 64,
+   "w": 16
+  },
+  "DIGIT_MIN": {
+   "adv": 6,
+   "h": 16,
+   "tile": 40,
+   "w": 16
+  },
+  "DIGIT_SEC": {
+   "adv": 10,
+   "h": 16,
+   "tile": 42,
+   "w": 16
+  },
+  "DIGIT_SLASH": {
+   "adv": 12,
+   "h": 16,
+   "tile": 36,
+   "w": 16
+  }
+ }
+}

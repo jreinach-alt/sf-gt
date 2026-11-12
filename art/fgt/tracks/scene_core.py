@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+"""scene_core.py — SUPERFORGE GT tracks: the scene description and its tools.
+
+A track scene is a stack of flat layers, bottom to top. Each layer is a
+triangle mesh with ONE material; a material is either a flat colour or a
+world-locked repeating pattern of flat colours. The Blender builder
+(blender_build.py) turns the stack into real meshes and emission materials and
+renders it top-down; this module only DESCRIBES the scene (numpy, no bpy), so
+the same code runs under the build's python for the driving data.
+
+WHY THE ART LOOKS LIKE THIS — the quantiser's contract. The floor is 262,144
+tiles drawn from 256, in 80 colours. So:
+
+  * every colour is a flat palette entry — no shading, no gradients, no noise;
+  * ground textures are 8x8-periodic and locked to the world tile grid, so a
+    field of grass is ONE tile and a road edge crossing it is a function of
+    the edge's angle and offset only;
+  * area scenery (sea, sand, forest, roofs) is drawn from masks on the tile
+    grid with 45-degree chamfers, so a material boundary costs a handful of
+    tiles however long it is;
+  * object scenery (trees, boats, huts) is modelled once and instanced at
+    tile-aligned positions, so a thousand palms cost nine tiles;
+  * only the ROAD is a free curve — the tile budget is spent there.
+
+Each material carries the bible's surface type; the render's palette index IS
+the material, so the per-pixel surface mask comes out of the same picture.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "fgt"))
+import geometry as G       # noqa: E402  the world scale lives there
+
+WORLD = G.WORLD_PX
+CELLS = G.WORLD_TILES      # the tile grid
+ROAD, KERB, GRASS, SAND, WALL, START, PIT = range(7)
+SURFACE_NAMES = ["road", "kerb", "grass", "sand", "wall", "start", "pit"]
+
+
+def rgb555(hexstr):
+    """'#rrggbb' -> (r5, g5, b5)."""
+    h = hexstr.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) >> 3 for i in (0, 2, 4))
+
+
+class Scene:
+    def __init__(self):
+        self.mats = []            # (name, (r5, g5, b5), surface)
+        self._by_name = {}
+        self.patterns = {}        # name -> 2-D int array of material indices
+        self.batches = []         # (material, verts (N,2) f32, tris (M,3) i32, z)
+        self.z = 0.0              # stack level of what is added next: layers are
+                                  # drawn by ascending z, then in the order added
+
+    # -- materials -----------------------------------------------------------
+    def mat(self, name, colour, surface):
+        if name in self._by_name:
+            raise ValueError(f"material {name} defined twice")
+        self._by_name[name] = len(self.mats)
+        self.mats.append((name, rgb555(colour), surface))
+        return len(self.mats) - 1
+
+    def m(self, name):
+        return self._by_name[name]
+
+    def pattern(self, name, rows):
+        """a world-locked repeating texture: `rows` is a list of equal-length
+        strings/lists resolved through `legend`, or an int array of material
+        indices. Height and width must divide 4096."""
+        a = np.asarray(rows, dtype=np.int32)
+        assert a.ndim == 2 and WORLD % a.shape[0] == 0 and WORLD % a.shape[1] == 0
+        self.patterns[name] = a
+        return ("pat", name)
+
+    def art(self, name, legend, text):
+        """pattern from ASCII art: one char per texel, `legend` maps chars to
+        material names."""
+        rows = [r for r in text.strip().split("\n")]
+        a = [[self.m(legend[c]) for c in r.strip()] for r in rows]
+        return self.pattern(name, a)
+
+    # -- geometry ------------------------------------------------------------
+    def add(self, material, verts, tris):
+        verts = np.asarray(verts, dtype=np.float32).reshape(-1, 2)
+        tris = np.asarray(tris, dtype=np.int32).reshape(-1, 3)
+        if len(tris):
+            self.batches.append((material, verts, tris, self.z))
+
+    def add_polys(self, material, polys):
+        """convex polygons (each an (n,2) array-like) -> triangle fans."""
+        vs, ts, base = [], [], 0
+        for p in polys:
+            p = np.asarray(p, dtype=np.float32)
+            n = len(p)
+            vs.append(p)
+            ts.append(np.stack([np.full(n - 2, base), base + np.arange(1, n - 1),
+                                base + np.arange(2, n)], axis=1))
+            base += n
+        if vs:
+            self.add(material, np.concatenate(vs), np.concatenate(ts))
+
+    def add_rect(self, material, x0, y0, x1, y1):
+        self.add_polys(material, [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]])
+
+    def add_mask(self, material, mask, cell=8):
+        v, t = mask_tris(mask, cell)
+        self.add(material, v, t)
+
+    def add_ribbon(self, material, cl, lo, hi, active=None):
+        """sweep the lateral interval [lo, hi] (texels right of the centre
+        line; scalars or per-sample arrays) along the loop where `active`."""
+        n = cl.n
+        lo = np.broadcast_to(np.asarray(lo, dtype=np.float64), (n,))
+        hi = np.broadcast_to(np.asarray(hi, dtype=np.float64), (n,))
+        ax, ay = cl.offset(lo)
+        bx, by = cl.offset(hi)
+        v = np.empty((2 * n, 2), dtype=np.float32)
+        v[0::2, 0], v[0::2, 1] = ax, ay
+        v[1::2, 0], v[1::2, 1] = bx, by
+        i = np.arange(n)
+        if active is not None:
+            i = i[active & np.roll(active, -1)]
+        j = (i + 1) % n
+        t = np.concatenate([np.stack([2 * i, 2 * i + 1, 2 * j + 1], axis=1),
+                            np.stack([2 * i, 2 * j + 1, 2 * j], axis=1)])
+        self.add(material, v, t)
+
+    def add_stamps(self, stamp, anchors):
+        """instance a stamp (a list of (material, [convex polys])) at each
+        anchor (x, y): one merged mesh per stamp part, so the stack order of
+        the parts holds across all instances."""
+        anchors = np.asarray(anchors, dtype=np.float32).reshape(-1, 2)
+        if not len(anchors):
+            return
+        for material, polys in stamp:
+            out = []
+            for p in polys:
+                p = np.asarray(p, dtype=np.float32)
+                out.extend(p[None, :, :] + anchors[:, None, :])
+            self.add_polys(material, out)
+
+
+# --- shapes -------------------------------------------------------------------
+def disc(cx, cy, r, n=20, rx=None, rot=0.0):
+    """a convex n-gon approximating an ellipse (r along x, rx along y)."""
+    ry = r if rx is None else rx
+    a = np.arange(n) * (2 * math.pi / n) + 0.1
+    x, y = np.cos(a) * r, np.sin(a) * ry
+    c, s = math.cos(rot), math.sin(rot)
+    return np.stack([cx + x * c - y * s, cy + x * s + y * c], axis=1)
+
+
+def leaf(cx, cy, length, width, ang):
+    """a pointed frond from (cx, cy) outward at angle `ang` (radians)."""
+    c, s = math.cos(ang), math.sin(ang)
+    pts = [(0, 0), (length * 0.45, -width / 2), (length, 0), (length * 0.45, width / 2)]
+    return np.array([(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts])
+
+
+def box(x0, y0, x1, y1):
+    return np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], dtype=np.float32)
+
+
+# --- masks on the tile grid -> octilinear polygons -----------------------------
+# Marching squares on the DUAL grid (corners at cell centres): the outline runs
+# along cell edges and cuts every corner at 45 degrees through cell-edge
+# midpoints. Local coordinates of a dual cell: corners a(0,0) b(1,0) c(1,1)
+# d(0,1), edge midpoints T(.5,0) R(1,.5) B(.5,1) L(0,.5).
+_A, _B, _C, _D = (0, 0), (1, 0), (1, 1), (0, 1)
+_T, _R, _Bm, _L = (.5, 0), (1, .5), (.5, 1), (0, .5)
+_MS = {
+    1: [[_A, _T, _L]], 2: [[_T, _B, _R]], 4: [[_R, _C, _Bm]], 8: [[_L, _Bm, _D]],
+    3: [[_A, _B, _R, _L]], 6: [[_T, _B, _C, _Bm]], 12: [[_L, _R, _C, _D]],
+    9: [[_A, _T, _Bm, _D]],
+    5: [[_A, _T, _R, _C, _Bm, _L]], 10: [[_T, _B, _R, _Bm, _D, _L]],
+    7: [[_A, _B, _C, _Bm, _L]], 11: [[_A, _B, _R, _Bm, _D]],
+    13: [[_A, _T, _R, _C, _D]], 14: [[_T, _B, _C, _D, _L]],
+}
+
+
+def mask_tris(mask, cell=8):
+    """boolean mask (rows x cols of `cell`-texel squares, the world as a
+    torus) -> (verts, tris)."""
+    mask = np.asarray(mask, dtype=bool)
+    ny, nx = mask.shape
+    a = mask
+    b = np.roll(mask, -1, axis=1)
+    c = np.roll(np.roll(mask, -1, axis=0), -1, axis=1)
+    d = np.roll(mask, -1, axis=0)
+    code = a.astype(np.int32) | (b << 1) | (c << 2) | (d << 3)
+    vs, ts, base = [], [], 0
+    # full cells: merge horizontal runs into rectangles
+    full = code == 15
+    pad = np.zeros((ny, 1), dtype=bool)
+    edge = np.diff(np.concatenate([pad, full, pad], axis=1).astype(np.int8), axis=1)
+    ys, x0 = np.nonzero(edge == 1)
+    _, x1 = np.nonzero(edge == -1)
+    if len(ys):
+        X0 = (x0 + 0.5) * cell
+        X1 = (x1 + 0.5) * cell
+        Y0 = (ys + 0.5) * cell
+        Y1 = (ys + 1.5) * cell
+        v = np.stack([np.stack([X0, Y0], 1), np.stack([X1, Y0], 1),
+                      np.stack([X1, Y1], 1), np.stack([X0, Y1], 1)], axis=1)
+        k = len(ys)
+        i = np.arange(k) * 4
+        vs.append(v.reshape(-1, 2))
+        ts.append(np.concatenate([np.stack([i, i + 1, i + 2], 1),
+                                  np.stack([i, i + 2, i + 3], 1)]))
+        base += 4 * k
+    for cd, polys in _MS.items():
+        ys, xs = np.nonzero(code == cd)
+        if not len(ys):
+            continue
+        org = np.stack([(xs + 0.5) * cell, (ys + 0.5) * cell], axis=1)
+        for poly in polys:
+            p = np.asarray(poly, dtype=np.float64) * cell
+            n = len(p)
+            v = org[:, None, :] + p[None, :, :]
+            i = base + np.arange(len(ys)) * n
+            vs.append(v.reshape(-1, 2))
+            for f in range(1, n - 1):
+                ts.append(np.stack([i, i + f, i + f + 1], 1))
+            base += n * len(ys)
+    if not vs:
+        return np.zeros((0, 2), np.float32), np.zeros((0, 3), np.int32)
+    v = np.concatenate(vs)
+    t = np.concatenate(ts)
+    # the last row/column of dual cells straddles the world seam: repeat the
+    # triangles that poke past the far edge on the near edge
+    W = nx * cell
+    for ax in (0, 1):
+        over = (v[t][:, :, ax] > W).any(axis=1)
+        if over.any():
+            sel = t[over]
+            shift = np.zeros(2)
+            shift[ax] = -W
+            uniq, inv = np.unique(sel, return_inverse=True)
+            t = np.concatenate([t, inv.reshape(-1, 3) + len(v)])
+            v = np.concatenate([v, v[uniq] + shift])
+    return v.astype(np.float32), t.astype(np.int32)
+
+
+def dilate(mask, n=1):
+    m = mask.copy()
+    for _ in range(n):
+        m = (m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1)
+             | np.roll(m, -1, 1) | np.roll(np.roll(m, 1, 0), 1, 1)
+             | np.roll(np.roll(m, 1, 0), -1, 1) | np.roll(np.roll(m, -1, 0), 1, 1)
+             | np.roll(np.roll(m, -1, 0), -1, 1))
+    return m
+
+
+def erode(mask, n=1):
+    return ~dilate(~mask, n)
+
+
+def smooth_mask(mask, n=1):
+    """open then close: drop specks and fill pinholes smaller than n cells."""
+    return erode(dilate(dilate(erode(mask, n), n), n), n)
+
+
+def coarse(mask, f=2):
+    """snap a mask to a grid f times coarser (a cell is set if most of it is)."""
+    ny, nx = mask.shape
+    m = mask.reshape(ny // f, f, nx // f, f).mean(axis=(1, 3)) >= 0.5
+    return np.repeat(np.repeat(m, f, axis=0), f, axis=1)
+
+
+def noise(rng, cells=CELLS, period=8, octaves=3):
+    """smooth, torus-periodic value noise in 0..1: `period` lattice cells
+    across the world at the first octave."""
+    out = np.zeros((cells, cells))
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        g = period * (2 ** o)
+        lat = rng.random((g, g))
+        t = (np.arange(cells) + 0.5) * g / cells
+        i0 = np.floor(t).astype(int) % g
+        i1 = (i0 + 1) % g
+        f = t - np.floor(t)
+        f = f * f * (3 - 2 * f)
+        rows = lat[i0] * (1 - f)[:, None] + lat[i1] * f[:, None]
+        out += amp * (rows[:, i0] * (1 - f)[None, :] + rows[:, i1] * f[None, :])
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
+# --- fields: what the tile grid knows about the road ---------------------------
+class Fields:
+    """per tile (512 x 512, sampled at the tile centre): distance to the
+    centre line, which side, the nearest centre-line sample, and the
+    DRIVABLE ZONE the barrier line encloses."""
+
+    def __init__(self, cl, runoff_in=28.0, runoff_out=(28.0, 120.0),
+                 runoff_radius=260.0, border=208):
+        idx = np.arange(0, cl.n, 4)
+        cx, cy = cl.x[idx], cl.y[idx]
+        g = np.arange(CELLS) * 8.0 + 4.0
+        self.near = np.empty((CELLS, CELLS), dtype=np.int32)
+        self.D = np.empty((CELLS, CELLS), dtype=np.float32)
+        dx2 = (g[:, None] - cx[None, :]) ** 2
+        ar = np.arange(CELLS)
+        for j in range(CELLS):
+            d2 = dx2 + ((g[j] - cy) ** 2)[None, :]
+            k = d2.argmin(axis=1)
+            self.near[j] = idx[k]
+            self.D[j] = np.sqrt(d2[ar, k])
+        gx, gy = np.meshgrid(g, g)
+        self.gx, self.gy = gx, gy
+        nr = self.near
+        self.lat = ((gx - cl.x[nr]) * np.cos(cl.h[nr])
+                    + (gy - cl.y[nr]) * np.sin(cl.h[nr])).astype(np.float32)
+        self.right = self.lat > 0
+        self.inside = self.right if cl.clockwise else ~self.right
+        self.hw = cl.hw[nr].astype(np.float32)
+        self.s = cl.s[nr].astype(np.float32)
+        # corner-ness: box-filtered curvature over +-64 texels of track
+        w = int(64 / cl.ds)
+        ker = np.ones(2 * w + 1) / (2 * w + 1)
+        kpad = np.concatenate([cl.k[-w:], cl.k, cl.k[:w]])
+        ksm = np.convolve(kpad, ker, mode="valid")
+        self.ksm = ksm
+        k_here = ksm[nr]
+        self.outside_corner = (k_here * self.lat) < 0      # far side of the turn
+        tight = np.clip(np.abs(k_here) * runoff_radius, 0.0, 1.0)
+        self.tight = tight.astype(np.float32)
+        ext = np.where(self.outside_corner,
+                       runoff_out[0] + (runoff_out[1] - runoff_out[0]) * tight,
+                       runoff_in)
+        self.edge = self.D - self.hw                      # distance past the road edge
+        self.zone = self.edge < ext                       # inside the barrier line
+        self.barrier = dilate(self.zone, 1) & ~self.zone
+        self.runoff = self.zone & self.outside_corner & (self.edge > 22) & (tight > 0.45)
+        b = border // 8
+        # 0 in the wrap border, rising to 1 over the next 240 texels: scale a
+        # noise field by it and scenery thins out towards the world's edge
+        # instead of being cut off square
+        e = np.minimum(np.minimum(gx, WORLD - gx), np.minimum(gy, WORLD - gy))
+        self.soft = np.clip((e - border) / 240.0, 0.0, 1.0)
+        self.border = np.zeros((CELLS, CELLS), dtype=bool)
+        self.border[:b] = self.border[-b:] = True
+        self.border[:, :b] = self.border[:, -b:] = True
+
+    def clear_of_road(self, margin):
+        """tiles at least `margin` texels past the road edge (kerbs are 6)."""
+        return self.edge > margin
+
+
+def place(rng, allowed, w, h, density, occupied, lattice=None, jitter=True):
+    """choose tile-aligned anchors for a w x h-tile stamp: on a lattice, where
+    every covered tile is `allowed` and not yet `occupied`, kept with
+    probability `density` (scalar or a field). Marks `occupied`. Returns
+    (x, y) world anchors of the stamps' top-left corners."""
+    lw, lh = lattice or (w, h)
+    out = []
+    dens = np.broadcast_to(np.asarray(density, dtype=np.float64), (CELLS, CELLS))
+    ok = allowed & ~occupied
+    for ty in range(0, CELLS - lh, lh):
+        for tx in range(0, CELLS - lw, lw):
+            jx = int(rng.integers(0, lw - w + 1)) if jitter and lw > w else 0
+            jy = int(rng.integers(0, lh - h + 1)) if jitter and lh > h else 0
+            r = rng.random()
+            x, y = tx + jx, ty + jy
+            if r >= dens[y + h // 2, x + w // 2]:
+                continue
+            if not ok[y:y + h, x:x + w].all():
+                continue
+            ok[y:y + h, x:x + w] = False
+            occupied[y:y + h, x:x + w] = True
+            out.append((x * 8.0, y * 8.0))
+    return out
+
+
+# --- the road itself ------------------------------------------------------------
+def kerb_profile(cl, r_max, lead=18.0, exit_r=210.0, exit_len=70.0, ramp=12.0):
+    """kerb width per dense sample on the (left, right) of the road: 6 texels
+    on the INSIDE of every corner of radius <= r_max, tapering in and out;
+    plus an exit kerb on the outside of corners tighter than exit_r."""
+    n = cl.n
+    w = [np.zeros(n), np.zeros(n)]            # left, right
+
+    def span(a, b, side):
+        length = b - a
+        d = (cl.s - a) % cl.length
+        on = d < length
+        t = np.minimum(d, length - d) / ramp
+        w[side][:] = np.maximum(w[side], np.where(on, np.clip(t, 0, 1), 0.0))
+
+    for i, p in enumerate(cl.pieces):
+        if p.kind != "A" or p.radius > r_max:
+            continue
+        a, b = cl.piece_range(i)
+        inside = 1 if p.sign > 0 else 0      # right turn: kerb on the right
+        span(a - lead, b + lead, inside)
+        if p.radius <= exit_r:
+            span(b - min(p.length * 0.4, 40.0), b + exit_len, 1 - inside)
+    return w[0] * 6.0, w[1] * 6.0
+
+
+def road_frame(cl, s, snap=True):
+    """(origin, right, forward) of the road frame at distance s; with `snap`
+    the origin is rounded to the 8-texel tile grid."""
+    j = cl.at_s(s)
+    h = cl.h[j]
+    o = np.array([cl.x[j], cl.y[j]])
+    if snap:
+        o = np.round(o / 8.0) * 8.0
+    return o, np.array([math.cos(h), math.sin(h)]), np.array([math.sin(h), -math.cos(h)])
+
+
+def in_frame(frame, pts):
+    o, r, f = frame
+    pts = np.asarray(pts, dtype=np.float64)
+    return o[None, :] + pts[:, :1] * r[None, :] + pts[:, 1:] * f[None, :]
+
+
+
+# --- the road edge on the tile lattice ---------------------------------------------
+# A swept road edge is a free curve: rendered as-is, every 8x8 tile it crosses
+# is unique (thousands of tiles; the floor has 256). So the edge is SNAPPED:
+# wherever the smooth curve crosses a tile-grid line, the crossing is moved
+# along that line to a lattice of `q` texels. Inside each tile the edge is
+# then one straight cut between two lattice points on the tile's perimeter —
+# a small finite vocabulary of tiles — and the chain of cuts is continuous
+# from tile to tile and never more than q/2 texels off the true curve.
+# Everything painted ALONG the edge (the white line, the kerb) is tile-local:
+# a function of the tile's cut only.
+def snapped_chain(ex, ey, qs):
+    """ex, ey: a closed dense polyline (the smooth edge). qs: lattice step per
+    sample. Returns a list of chain vertices [x, y, u_in, u_out]:
+    snapped grid-line crossings in order, consecutive duplicates merged;
+    u_in/u_out are the dense-sample parameters where the curve arrives at /
+    leaves the vertex."""
+    n = len(ex)
+    out = []
+    for i in range(n):
+        j = (i + 1) % n
+        x0, y0, x1, y1 = ex[i], ey[i], ex[j], ey[j]
+        q = float(qs[i])
+        cr = []
+        fa, fb = math.floor(x0 / 8.0), math.floor(x1 / 8.0)
+        if fa != fb:
+            for k in range(min(fa, fb) + 1, max(fa, fb) + 1):
+                t = (8.0 * k - x0) / (x1 - x0)
+                cr.append((t, 8.0 * k, math.floor((y0 + t * (y1 - y0)) / q + 0.5003) * q))
+        fa, fb = math.floor(y0 / 8.0), math.floor(y1 / 8.0)
+        if fa != fb:
+            for k in range(min(fa, fb) + 1, max(fa, fb) + 1):
+                t = (8.0 * k - y0) / (y1 - y0)
+                cr.append((t, math.floor((x0 + t * (x1 - x0)) / q + 0.5003) * q, 8.0 * k))
+        cr.sort()
+        for t, x, y in cr:
+            u = i + t
+            if out and out[-1][0] == x and out[-1][1] == y:
+                out[-1][3] = u
+            else:
+                out.append([x, y, u, u])
+    while len(out) > 1 and out[0][0] == out[-1][0] and out[0][1] == out[-1][1]:
+        out[0][2] = out[-1][2] - n
+        out.pop()
+    return out
+
+
+def clip_half(poly, px, py, nx, ny):
+    """keep the part of a convex polygon where (p - P) . n >= 0."""
+    out = []
+    m = len(poly)
+    for a in range(m):
+        ax, ay = poly[a]
+        bx, by = poly[(a + 1) % m]
+        da = (ax - px) * nx + (ay - py) * ny
+        db = (bx - px) * nx + (by - py) * ny
+        if da >= 0:
+            out.append((ax, ay))
+        if (da > 0 and db < 0) or (da < 0 and db > 0):
+            t = da / (da - db)
+            out.append((ax + t * (bx - ax), ay + t * (by - ay)))
+    return out
+
+
+def poly_area(poly):
+    a = 0.0
+    for i in range(len(poly)):
+        x0, y0 = poly[i]
+        x1, y1 = poly[(i + 1) % len(poly)]
+        a += x0 * y1 - x1 * y0
+    return abs(a) / 2.0
+
+
+Q_FINE = 8.0 / 3.0       # 4 lattice points per tile side: 42 cuts, +-1.33 texels
+Q_COARSE = 4.0           # 3 per side: 16 cuts, +-2 texels
+
+
+def road_edges(cl, kerb_w, q_plain=Q_FINE, q_kerb=Q_COARSE, tight_r=0.0):
+    """snap both road edges to the tile lattice. Returns
+    cuts: {(tx, ty): (P, Q, n, kerb, order)} — the tile's cut P->Q, the unit
+          normal n pointing INTO the road, whether it is in a kerb zone, and
+          its running index along the chain;
+    runs: [(P, Q, n, kerb, order)] — cuts that lie along a whole tile side."""
+    cuts, runs = {}, []
+    for side, kw in ((-1, kerb_w[0]), (1, kerb_w[1])):
+        ex, ey = cl.offset(side * cl.hw)
+        qs = np.where(kw > 3.0, q_kerb, q_plain)
+        if tight_r > 0:                       # tight corners: the coarse lattice
+            qs = np.where(np.abs(cl.k) > 1.0 / tight_r, q_kerb, qs)
+        ch = snapped_chain(ex, ey, qs)
+        m = len(ch)
+        order = 0
+        for a in range(m):
+            x0, y0, _, u0 = ch[a]
+            x1, y1, u1, _ = ch[(a + 1) % m]
+            if u1 < u0:
+                u1 += cl.n
+            um = 0.5 * (u0 + u1)
+            i0 = int(math.floor(um)) % cl.n
+            f = um - math.floor(um)
+            i1 = (i0 + 1) % cl.n
+            mx = ex[i0] + f * (ex[i1] - ex[i0])
+            my = ey[i0] + f * (ey[i1] - ey[i0])
+            # into the road: towards the centre line
+            cxm = cl.x[i0] - mx
+            cym = cl.y[i0] - my
+            dx, dy = x1 - x0, y1 - y0
+            ln = math.hypot(dx, dy)
+            if ln < 1e-9:
+                continue
+            nx, ny = -dy / ln, dx / ln
+            if nx * cxm + ny * cym < 0:
+                nx, ny = -nx, -ny
+            kerb = bool(kw[i0] > 3.0)
+            order += 1
+            along_side = (x0 == x1 and x0 % 8 == 0) or (y0 == y1 and y0 % 8 == 0)
+            if along_side:
+                if ln >= 8.0 - 1e-9 or kerb:
+                    runs.append(((x0, y0), (x1, y1), (nx, ny), kerb, order))
+                continue
+            tx, ty = int(math.floor(mx / 8.0)), int(math.floor(my / 8.0))
+            ok = all(tx * 8 - 1e-6 <= px <= tx * 8 + 8 + 1e-6
+                     and ty * 8 - 1e-6 <= py <= ty * 8 + 8 + 1e-6
+                     for px, py in ((x0, y0), (x1, y1)))
+            if not ok:
+                # the midpoint fell in a neighbour: take the tile the cut spans
+                tx = int(math.floor((x0 + x1) / 16.0))
+                ty = int(math.floor((y0 + y1) / 16.0))
+            prev = cuts.get((tx, ty))
+            if prev is None or ln > math.hypot(prev[1][0] - prev[0][0],
+                                               prev[1][1] - prev[0][1]):
+                cuts[(tx, ty)] = ((x0, y0), (x1, y1), (nx, ny), kerb, order)
+    return cuts, runs
+
+
+def snap_frame(cl, s):
+    """road frame at distance s with the origin on the 8-texel grid and the
+    axes turned to the nearest 45 degrees: paint laid out in this frame with
+    vertices on the 8-grid costs a fixed handful of tiles."""
+    j = cl.at_s(s)
+    h = round(cl.h[j] / (math.pi / 4)) * (math.pi / 4)
+    o = np.round(np.array([cl.x[j], cl.y[j]]) / 8.0) * 8.0
+    r = np.round(np.array([math.cos(h), math.sin(h)]))
+    f = np.round(np.array([math.sin(h), -math.cos(h)]))
+    return o, r, f
+
+
+def draw_road(sc, cl, F, style):
+    """paint the road, tile by tile. `style` keys:
+      tarmac (pattern), line, kerb (pattern), start (pattern), grid, chevron
+      (materials); kerb_rmax, chevron_rmax; q_plain / q_kerb lattice steps;
+      outside: None, or a material painted on the off-road part of every edge
+               tile (a pavement); dashes: None or a material; boards: None or
+               (panel, bar) materials for the braking boards.
+    Returns tile masks: road (whole-road tiles), edge (tiles the edge cuts),
+    shoulder (off-road tiles that received a kerb block or a pavement band)."""
+    kw = kerb_profile(cl, style.get("kerb_rmax", 460.0))
+    cuts, runs = road_edges(cl, kw, style.get("q_plain", Q_FINE),
+                            style.get("q_kerb", Q_COARSE), style.get("tight_r", 0.0))
+    edge = np.zeros((CELLS, CELLS), dtype=bool)
+    for (tx, ty) in cuts:
+        edge[ty % CELLS, tx % CELLS] = True
+    road = (F.D < F.hw) & ~edge
+    shoulder = np.zeros((CELLS, CELLS), dtype=bool)
+    tar, line, outside = [], [], []
+    kerbs = []
+    kerb_blocks = {}
+    for (tx, ty), (P, Q, n, kerb, order) in cuts.items():
+        sq = [(tx * 8.0, ty * 8.0), (tx * 8.0 + 8, ty * 8.0), (tx * 8.0 + 8, ty * 8.0 + 8),
+              (tx * 8.0, ty * 8.0 + 8)]
+        inside = clip_half(sq, P[0], P[1], n[0], n[1])
+        if len(inside) >= 3:
+            tar.append(inside)
+            band = clip_half(inside, P[0] + 2 * n[0], P[1] + 2 * n[1], -n[0], -n[1])
+            if len(band) >= 3:
+                line.append(band)
+        out = clip_half(sq, P[0], P[1], -n[0], -n[1])
+        if len(out) >= 3:
+            if kerb:
+                kerbs.append(out)
+            elif style.get("outside") is not None:
+                outside.append(out)
+        if kerb and poly_area(out) < 22.0:
+            # a sliver of kerb: back it with the whole tile behind it, so the
+            # kerb never thins to nothing along a diagonal
+            ax = (-1 if n[0] > 0 else 1, 0) if abs(n[0]) >= abs(n[1]) else \
+                 (0, -1 if n[1] > 0 else 1)
+            kerb_blocks[(tx + ax[0], ty + ax[1])] = order
+    for (tx, ty), order in kerb_blocks.items():
+        if (tx, ty) not in cuts and not road[ty % CELLS, tx % CELLS]:
+            kerbs.append([(tx * 8.0, ty * 8.0), (tx * 8.0 + 8, ty * 8.0),
+                          (tx * 8.0 + 8, ty * 8.0 + 8), (tx * 8.0, ty * 8.0 + 8)])
+            shoulder[ty % CELLS, tx % CELLS] = True
+    for P, Q, n, kerb, order in runs:
+        mx, my = (P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2
+        tin = (int(math.floor((mx + 4 * n[0]) / 8)), int(math.floor((my + 4 * n[1]) / 8)))
+        tout = (int(math.floor((mx - 4 * n[0]) / 8)), int(math.floor((my - 4 * n[1]) / 8)))
+        if tin not in cuts and math.hypot(Q[0] - P[0], Q[1] - P[1]) >= 8.0 - 1e-9:
+            line.append([P, Q, (Q[0] + 2 * n[0], Q[1] + 2 * n[1]),
+                         (P[0] + 2 * n[0], P[1] + 2 * n[1])])
+        if tout not in cuts and tout not in kerb_blocks:
+            if kerb or style.get("outside") is not None:
+                shoulder[tout[1] % CELLS, tout[0] % CELLS] = True
+            if kerb:
+                kerbs.append([P, Q, (Q[0] - 6 * n[0], Q[1] - 6 * n[1]),
+                              (P[0] - 6 * n[0], P[1] - 6 * n[1])])
+            elif style.get("outside") is not None:
+                outside.append([P, Q, (Q[0] - 8 * n[0], Q[1] - 8 * n[1]),
+                                (P[0] - 8 * n[0], P[1] - 8 * n[1])])
+    if outside:
+        sc.add_polys(style["outside"], outside)
+    sc.add_polys(style["kerb"], kerbs)
+    # whole-road tiles, as merged runs
+    pad = np.zeros((CELLS, 1), dtype=bool)
+    ed = np.diff(np.concatenate([pad, road, pad], axis=1).astype(np.int8), axis=1)
+    ys, x0 = np.nonzero(ed == 1)
+    _, x1 = np.nonzero(ed == -1)
+    sc.add_polys(style["tarmac"], [[(a * 8, y * 8), (b * 8, y * 8), (b * 8, y * 8 + 8),
+                                    (a * 8, y * 8 + 8)] for y, a, b in zip(ys, x0, x1)])
+    sc.add_polys(style["tarmac"], tar)
+    sc.add_polys(style["line"], line)
+    # dashed centre line on the straights (street circuits)
+    if style.get("dashes") is not None:
+        polys = []
+        for i, p in enumerate(cl.pieces):
+            if p.kind != "S" or i == 0 or p.length < 160:
+                continue
+            a, b = cl.piece_range(i)
+            for s in np.arange(a + 40, b - 56, 32.0):
+                fr = snap_frame(cl, s)
+                polys.append(in_frame(fr, [(-1, 0), (1, 0), (1, 16), (-1, 16)]))
+        sc.add_polys(style["dashes"], polys)
+    # corner chevrons: >> painted on the tarmac before every tight corner
+    polys = []
+    rmax = style.get("chevron_rmax", 210.0)
+    for i, p in enumerate(cl.pieces):
+        prev = cl.pieces[i - 1]
+        if p.kind != "A" or p.radius > rmax or prev.kind != "S" or prev.length < 150:
+            continue
+        a, _ = cl.piece_range(i)
+        sg = p.sign
+        for back in (72.0, 112.0, 176.0, 216.0):
+            if back + 60 > prev.length:
+                continue
+            fr = snap_frame(cl, a - back)
+            if abs(fr[1][0]) + abs(fr[1][1]) > 1.5:      # a diagonal frame
+                polys.append(in_frame(fr, [(-8 * sg, 0), (0, 0), (8 * sg, 8), (0, 8)]))
+                polys.append(in_frame(fr, [(0, 8), (8 * sg, 8), (0, 16), (-8 * sg, 16)]))
+            else:
+                polys.append(in_frame(fr, [(-16 * sg, 0), (-8 * sg, 0), (8 * sg, 16), (0, 16)]))
+                polys.append(in_frame(fr, [(0, 16), (8 * sg, 16), (-8 * sg, 32), (-16 * sg, 32)]))
+    if style.get("chevron") is not None:
+        sc.add_polys(style["chevron"], polys)
+    # braking boards: 3 - 2 - 1 bars on a white panel beside the road at 150,
+    # 100 and 50 texels before the same corners (paint on the verge: a tile each)
+    if style.get("boards") is not None:
+        panels, bars, used = [], [], set()
+        for i, p in enumerate(cl.pieces):
+            prev = cl.pieces[i - 1]
+            if p.kind != "A" or p.radius > rmax or prev.kind != "S" or prev.length < 230:
+                continue
+            a, _ = cl.piece_range(i)
+            for nbar, back in ((3, 150.0), (2, 100.0), (1, 50.0)):
+                j = cl.at_s(a - back)
+                for side in (-1, 1):
+                    x, y = cl.offset(side * (cl.hw[j] + 14.0), j)
+                    tx, ty = int(x // 8), int(y // 8)
+                    if (edge[ty, tx] or road[ty, tx] or shoulder[ty, tx]
+                            or (tx, ty) in kerb_blocks or (tx, ty) in used):
+                        continue
+                    used.add((tx, ty))
+                    x0, y0 = tx * 8.0, ty * 8.0
+                    panels.append(box(x0, y0, x0 + 8, y0 + 8))
+                    for b in range(nbar):
+                        bars.append(box(x0 + 1 + 2 * b, y0 + 1, x0 + 2 + 2 * b, y0 + 7))
+        sc.add_polys(style["boards"][0], panels)
+        sc.add_polys(style["boards"][1], bars)
+    # start line and the 2 x 3 staggered grid
+    fr = road_frame(cl, 0.0, snap=False)
+    h0 = float(cl.hw[0])
+    sc.add_polys(style["start"], [in_frame(fr, [(-h0 + 2, 0), (h0 - 2, 0),
+                                                (h0 - 2, 8), (-h0 + 2, 8)])])
+    polys = []
+    for (x, y, h) in cl.grid_slots():
+        g = (np.array([x, y]), fr[1], fr[2])
+        polys.append(in_frame(g, [(-7, 9), (7, 9), (7, 11), (-7, 11)]))
+        polys.append(in_frame(g, [(-7, 3), (-5, 3), (-5, 9), (-7, 9)]))
+        polys.append(in_frame(g, [(5, 3), (7, 3), (7, 9), (5, 9)]))
+    sc.add_polys(style["grid"], polys)
+    return dict(road=road, edge=edge, shoulder=shoulder & ~road & ~edge)
+
+
+def save_scene(sc, path):
+    """write the scene description for blender_build.py (one .npz)."""
+    import json
+    arrays = {}
+    meta = {"world": WORLD, "mats": [[n, list(c), s] for n, c, s in sc.mats], "batches": [],
+            "patterns": sorted(sc.patterns)}
+    for name, a in sc.patterns.items():
+        arrays["pat_" + name] = a
+    stack = sorted(range(len(sc.batches)), key=lambda k: (sc.batches[k][3], k))
+    for i, k in enumerate(stack):
+        mat, v, t, _ = sc.batches[k]
+        arrays[f"v{i}"] = v
+        arrays[f"t{i}"] = t
+        meta["batches"].append(mat if isinstance(mat, int) else mat[1])
+    arrays["meta"] = np.frombuffer(json.dumps(meta).encode(), dtype=np.uint8)
+    np.savez(path, **arrays)
+
+
+def render_colours(mats):
+    """one distinct RGB888 per material for the render: the BGR555 colour's
+    bucket centre, nudged inside the bucket where two materials share a
+    colour (so the render maps back to a material unambiguously and still
+    converts to the same SNES colour)."""
+    nudges = [(4, 4, 4), (1, 4, 4), (7, 4, 4), (4, 1, 4), (4, 7, 4), (4, 4, 1),
+              (4, 4, 7), (1, 1, 4), (7, 7, 4)]
+    seen = {}
+    out = []
+    for _, c, _ in mats:
+        k = seen.get(c, 0)
+        seen[c] = k + 1
+        n = nudges[k]
+        out.append(tuple((c[i] << 3) + n[i] for i in range(3)))
+    return out

@@ -1,0 +1,166 @@
+; forge_gt.inc — SUPERFORGE GT: the rail's assemble-time constants that are
+; neither addresses (the allocator's) nor camera geometry (fgt_camera.inc).
+
+; FGT_PROF n: stamp the PPU's scanline into US_PROF[n] — a profiling build's
+; instrument (make forge_gt FGT_DEFS="-D FGT_PROFILE"); nothing in a normal
+; build. Clobbers A.
+; WIDTH-RISK: entry and exit A16/I16; one balanced A8 window.
+.macro FGT_PROF n
+  .ifdef FGT_PROFILE
+    sep #$20
+    .a8
+    lda a:$2137
+    lda a:$213F
+    lda a:$213D
+    xba
+    lda a:$213D
+    and #1
+    xba
+    rep #$20
+    .a16
+    sta f:::US_PROF_LONG + (n) * 2
+  .endif
+.endmacro
+
+; joypad bit masks ($4218 auto-read layout; shifts, not addresses)
+JOY_B      = 1 << 15
+JOY_Y      = 1 << 14
+JOY_SELECT = 1 << 13
+JOY_START  = 1 << 12
+JOY_UP     = 1 << 11
+JOY_DOWN   = 1 << 10
+JOY_LEFT   = 1 << 9
+JOY_RIGHT  = 1 << 8
+JOY_A      = 1 << 7
+JOY_X      = 1 << 6
+JOY_L      = 1 << 5
+JOY_R      = 1 << 4
+
+; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
+FGT_N_CARS     = 6
+FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
+FGT_CAR_FIELDS = 27
+.enum
+    CF_X                        ; world position, whole texels
+    CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
+    CF_FX                       ; sub-texel fraction, 0..255
+    CF_FY
+    CF_OX                       ; last frame's position (a wall puts it back)
+    CF_OY
+    CF_H                        ; heading, 65536 = a turn
+    CF_VD                       ; direction of travel (same units)
+    CF_SPD                      ; speed, 8.8 texels per frame
+    CF_SPF                      ; ...and 8 more fraction bits below it
+    CF_MODEL                    ; car model, 0..7
+    CF_PAINT                    ; paint ramp, 0..7
+    CF_CTL                      ; this frame's controls (CTL_* bits)
+    CF_WP                       ; the last racing-line waypoint passed
+    CF_LAP                      ; laps begun (0 = not yet over the line)
+    CF_SURF                     ; surface under the car (art bible codes)
+    CF_ACCROW                   ; the car's rows in the stat tables (byte
+    CF_GRIPROW                  ;   offsets into fgt_stats.bin), fixed for
+    CF_STEERROW                 ;   the race by fgtr_stats
+    CF_VMAX                     ; top speed, 8.8
+    CF_BRAKE                    ; braking, 8.8 per frame
+    CF_AISPD                    ; rival's pace: advised speed scale, 128 = 1.0
+    CF_PLACE                    ; finishing place (0 = still racing)
+    CF_TURN                     ; rival's heading change per frame (signed)
+    CF_STUCK                    ; ticks spent on the throttle and going nowhere
+    CF_LOST                     ; ticks spent moving without reaching a waypoint
+    CF_PROG                     ; how far past its last waypoint, along the
+                                ; line there (texels + FGT_PROG_BIAS)
+.endenum
+.assert CF_PROG + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+
+; this frame's controls
+CTL_GAS   = 1 << 0
+CTL_BRAKE = 1 << 1
+
+; this frame's race events (state.toml `ev`). The low byte is what the sound
+; reads in an 8-bit window; EV_PAUSE is in the high byte.
+EV_COUNT   = 1 << 0             ; a countdown light came on
+EV_GO      = 1 << 1             ; the start
+EV_LAP     = 1 << 2             ; the player began another lap
+EV_FINAL   = 1 << 3             ; ...and it is the last one
+EV_FINISH  = 1 << 4             ; the player took the flag
+EV_WALL    = 1 << 5             ; the player touched a barrier
+EV_CONTACT = 1 << 6             ; the player touched another car
+EV_SHIFT   = 1 << 7             ; the player's car changed gear
+EV_PAUSE   = 1 << 8             ; pause was switched on or off
+
+EV_RESCUE  = 1 << 9             ; the player's car was put back on the line
+
+FGT_REV_STEPS  = 24             ; the engine ladder: rev steps (one sound each)
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_WRONG_HOLD = 90             ; frames against the lap before WRONG WAY shows
+
+; surface codes (docs/fgt/art_bible.md section 3)
+SURF_ROAD  = 0
+SURF_KERB  = 1
+SURF_GRASS = 2
+SURF_SAND  = 3
+SURF_WALL  = 4
+SURF_START = 5                  ; the start / finish line: road
+SURF_PAINT = 6                  ; painted run-off: road
+; (the kernel folds every code above SURF_WALL into SURF_ROAD when it reads
+; the surface, so a car's CF_SURF is only ever one of the five above)
+
+; --- the save block (state.toml `sav`, 64 bytes) -----------------------------
+SV_MAGIC   = 0                  ; "FG"
+SV_SUM     = 2                  ; u16: the sum of the words from SV_CREDITS on
+SV_CREDITS = 4                  ; four BCD bytes, low byte first
+SV_CAR     = 8                  ; the garage slot in use (>= FGT_GARAGE: none)
+SV_PROG    = 9                  ; the newest event unlocked
+SV_DAY     = 10                 ; u16: races run
+SV_CARS    = 12                 ; FGT_GARAGE records of SVC_REC bytes
+SV_BEST    = 36                 ; best place per event (0 = not yet run)
+SV_SIZE    = 64
+SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
+SVC_PAINT  = 1
+SVC_PARTS  = 2                  ; 24-bit mask of fitted parts
+SVC_REC    = 6
+FGT_GARAGE = 4
+FGT_N_PAINTS = 8                ; alternative body ramps; a paint value at or
+FGT_PAINT_OWN = 255             ; above that keeps the model's own colours
+.assert SV_CARS + FGT_GARAGE * SVC_REC = SV_BEST, error, "forge_gt.inc: the garage does not end where the best-place table starts"
+
+; --- the race's orders (state.toml `grid`): one record per car ---------------
+GR_MODEL = 0
+GR_PAINT = 2
+GR_LV    = 4                    ; five words: acc, top, grip, brk, hnd
+GR_REC   = 14
+
+FGT_PAGE_HOME    = 0
+FGT_PAGE_RESULTS = 5
+
+; --- the race's fixed rules -------------------------------------------------
+FGT_SEEK_LOOK  = 24             ; a car that has lost the line looks this many
+FGT_SEEK_REACH = 96             ; waypoints ahead, this far either side...
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_LOST_SEEK  = 120            ; ...once it has moved this long without one,
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_LOST_TICKS = 600            ; and is put back on the line after this long
+FGT_PROG_BIAS  = 1 << 14        ; CF_PROG's zero
+FGT_STUCK_SPD  = 1 << 6         ; a quarter texel a tick: slower than this on
+                                ; the throttle is going nowhere
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the line
+FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
+                                ; the car is this near it
+FGT_SUB_CATCH   = 1 << 0        ; US_SUB: this is a frame's SECOND tick (PAL) — a
+                                ; press was taken by the first
+FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the
+                                ; same frame — the picture's work can wait for it
+FGT_MUSIC_SILENT = 8            ; below this brightness level the music is silent
+                                ; (main.asm fgt_mvol_tab)
+FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
+FGT_RESCUE_BACK = 6             ; a rescue steps back at most this many waypoints
+                                ; to find one that is not ahead of the car
+FGT_WP_LOOK    = 3              ; ...and the next three are tried each frame
+FGT_AI_LOOK    = 2              ; a rival aims this many waypoints ahead
+FGT_CAR_RADIUS = 9              ; texels: two cars closer than this collide
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_COUNTDOWN  = 200            ; frames on the grid before the start
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_FINISH_HOLD = 330           ; frames the finish is shown before the results
+                                ; (the podium sting is 5.6 s long)

@@ -1,0 +1,224 @@
+; =============================================================================
+; scenes/race.asm — SUPERFORGE GT: the race
+; =============================================================================
+; Lines 0..FGT_SEAM-1 are the Mode 1 sky band; the Mode 7 floor runs from the
+; seam down (docs/fgt/art_bible.md section 1). All addresses come from the
+; allocator (engine_state_race.inc inside this scope, engine_state_globals.inc
+; from main.asm).
+.scope race
+    .include "engine_state_race.inc"
+    .include "fgt_floor.asm"
+    .include "fgt_persp.asm"
+    .include "fgt_stream.asm"
+    .include "fgt_sky.asm"
+    .include "fgt_text_bg.asm"
+    .include "fgt_text_pal.asm"
+    .include "fgt_race.asm"
+    .include "fgt_snd.asm"
+    .include "fgt_cars.asm"
+    .include "fgt_hud.asm"
+    .include "fgt_fx.asm"
+
+; --- enter: forced blank, NMI masked ----------------------------------------
+enter:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_TRACK_LONG
+    rep #$20
+    .a16
+    and #255
+    jsr fgtf_select
+    stz z:US_FRAMES
+    stz z:US_SUB
+    stz z:US_PALF
+    jsr fgtr_arm                        ; the cars on the grid; origin shadows
+    jsr fgsn_arm
+    jsr fgtc_arm                        ; slots, car palettes, OBSEL
+    jsr fgtf_upload_pal
+    jsr fgtf_upload_chr
+    lda z:ES_FGT_M7ORG + 0
+    lsr
+    lsr
+    lsr
+    and #511
+    tax
+    lda z:ES_FGT_M7ORG + 2
+    lsr
+    lsr
+    lsr
+    and #511
+    tay
+    jsr fgtf_upload_seed
+    sep #$20
+    .a8
+    stz a:$211A                         ; M7SEL: wrap, no flip
+    lda #7
+    sta a:$2105                         ; BGMODE 7 base (HDMA overrides per line)
+    lda #1
+    sta a:$212C                         ; TM: BG1 base (HDMA overrides per line)
+    ; ---- split-band HDMA channels: BGMODE (direct) + TM (indirect) --------
+    ldx #(ES_H_BGM_CH * 16)
+    lda #ES_H_BGM_DMAP
+    sta f:ES_SM_HDMA_LONG+0, x
+    lda #ES_H_BGM_BBAD
+    sta f:ES_SM_HDMA_LONG+1, x
+    lda #^sb_bgmode_tab
+    sta f:ES_SM_HDMA_LONG+4, x
+    rep #$20
+    .a16
+    lda #.loword(sb_bgmode_tab)
+    sta f:ES_SM_HDMA_LONG+2, x
+    sep #$20
+    .a8
+    ldx #(ES_H_TMI_CH * 16)
+    lda #ES_H_TMI_DMAP
+    sta f:ES_SM_HDMA_LONG+0, x
+    lda #ES_H_TMI_BBAD
+    sta f:ES_SM_HDMA_LONG+1, x
+    lda #^sb_tm_tab
+    sta f:ES_SM_HDMA_LONG+4, x
+    sta f:ES_SM_HDMA_LONG+7, x          ; DASB: indirect data bank
+    rep #$20
+    .a16
+    lda #.loword(sb_tm_tab)
+    sta f:ES_SM_HDMA_LONG+2, x
+    jsr fgtp_arm
+    jsr fgtr_camera                     ; (fgtp_arm cleared the wanted pose:
+    lda z:FGT_POSE_WANT                 ; ask again, or the race fades in
+    sta z:FGT_POSE_HAVE                 ; facing north whatever the grid faces)
+    jsr fgtp_set_pose
+    jsr fgts_arm
+    jsr fgtk_arm
+    lda z:US_CAM_H
+    jsr fgtk_scroll
+    ; ---- the HUD text layer (BG3) ------------------------------------------
+    jsr fgtb_arm
+    jsr fgtp_load
+    jsr fgth_arm
+    jsr fgtx_arm
+    ; ---- the picture the fade-in will show: the scene does not tick until
+    ; the fade is over, so draw the grid NOW — every car's frame into its
+    ; slot, the HUD's patches, the sprites, and the whole text surface — while
+    ; the screen is blank and the uploads can be done directly ----------------
+    ldx #8                              ; a HUD patch, six cars, one spare
+@prime:
+    .a16
+    .i16
+    phx
+    jsr fgth_tick
+    jsr fgth_stage
+    jsr fgtc_tick
+    sep #$20
+    .a8
+    jsr fgtc_nmi
+    rep #$20
+    .a16
+    plx
+    dex
+    bne @prime
+    jsr fgth_tick
+    sep #$20
+    .a8
+    .repeat 4                           ; eight rows a call: all 32
+        jsr ::fgtt_nmi
+    .endrepeat
+    rep #$20
+    .a16
+    sep #$20
+    .a8
+    lda #((1 << ES_H_BGM_CH) | (1 << ES_H_TMI_CH) | (1 << ES_H_FGT_M7AB_CH) | (1 << ES_H_FGT_M7CD_CH) | (1 << ES_H_FGT_GR_CH) | (1 << ES_H_FGT_GG_CH) | (1 << ES_H_FGT_GB_CH) | (1 << ES_H_FGT_SKY_HOFS_CH))
+    sta z:ES_SM_NMI+2                   ; HDMAEN shadow
+    ; ---- the track's music: four race themes over six circuits. The menu
+    ; began loading it as it faded out, so this is a no-op unless the scene
+    ; was entered some other way ------------------------------------------------
+    lda f:US_TRACK_LONG
+    and #3
+    clc
+    adc #Song::race_a
+    jsr ::Tad_LoadSongIfChanged
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+    rts
+
+exit:
+    .a16
+    .i16
+    jsr ::oam_park_all                  ; no sprite of the race outlives it
+    rts
+
+tick:
+    .a16
+    .i16
+    FGT_PROF 0
+    inc z:US_FRAMES
+    stz z:US_EV
+    stz z:US_SUB
+    ; ---- a race tick is 1/60 s on either console: a PAL machine shows 50
+    ; frames a second, so every fifth frame runs TWO ticks. Its frame is a
+    ; fifth longer than an NTSC one, which is what pays for the second — most
+    ; of it: the first of the two is told that another follows
+    ; (FGT_SUB_FIRST), and leaves what only the picture needs (the running
+    ; order, the rev counter, the camera's pose) to the second. Every car is
+    ; stepped, bumped and judged in both. ------------------------------------
+    lda z:ES_RGN_PAL
+    beq @one
+    inc z:US_PALF
+    lda z:US_PALF
+    cmp #5
+    bcc @one
+    stz z:US_PALF
+    lda #FGT_SUB_FIRST
+    sta z:US_SUB
+    jsr fgtr_tick
+    lda #FGT_SUB_CATCH
+    sta z:US_SUB
+@one:
+    .a16
+    .i16
+    jsr fgtr_tick
+    jsr fgsn_tick
+    FGT_PROF 1
+    jsr fgts_tick
+    FGT_PROF 2
+    jsr fgth_stage                      ; a HUD patch takes this frame's upload
+    jsr fgtc_tick
+    FGT_PROF 3
+    lda z:US_CAM_H
+    jsr fgtk_scroll
+    jsr fgth_tick
+    FGT_PROF 4
+    jsr fgtx_tick
+    FGT_PROF 5
+    ; ---- the race is over and its result shown: back to the front end ------
+    lda z:US_PHASE
+    cmp #3
+    bne @on
+    sep #$20
+    .a8
+    lda z:US_PLACE
+    sta f:US_RES_PLACE_LONG
+    lda #FGT_PAGE_RESULTS
+    sta f:US_PAGE_LONG
+    rep #$20
+    .a16
+    lda z:US_CLOCK + 0
+    sta f:US_RES_TIME_LONG + 0
+    lda z:US_CLOCK + 2
+    sta f:US_RES_TIME_LONG + 2
+    lda z:US_CLOCK + 4
+    sta f:US_RES_TIME_LONG + 4
+    sep #$20
+    .a8
+    SM_SWITCH "RACE", "MENU"
+    rep #$20
+    .a16
+    lda #4
+    sta z:US_PHASE                      ; asked once
+@on:
+    .a16
+    .i16
+    rts
+.endscope

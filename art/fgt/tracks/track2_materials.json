@@ -1,0 +1,479 @@
+{
+ "track": 2,
+ "name": "NEON HARBOR",
+ "materials": [
+  {
+   "index": 0,
+   "name": "tarmac",
+   "rgb555": [
+    5,
+    6,
+    8
+   ],
+   "surface": "road",
+   "pixels": 549977
+  },
+  {
+   "index": 1,
+   "name": "tarmac_speck",
+   "rgb555": [
+    6,
+    7,
+    9
+   ],
+   "surface": "road",
+   "pixels": 36864
+  },
+  {
+   "index": 2,
+   "name": "line",
+   "rgb555": [
+    25,
+    26,
+    28
+   ],
+   "surface": "road",
+   "pixels": 51224
+  },
+  {
+   "index": 3,
+   "name": "kerb_a",
+   "rgb555": [
+    29,
+    7,
+    15
+   ],
+   "surface": "kerb",
+   "pixels": 9078
+  },
+  {
+   "index": 4,
+   "name": "kerb_b",
+   "rgb555": [
+    30,
+    30,
+    31
+   ],
+   "surface": "kerb",
+   "pixels": 9082
+  },
+  {
+   "index": 5,
+   "name": "start_w",
+   "rgb555": [
+    31,
+    31,
+    31
+   ],
+   "surface": "start",
+   "pixels": 240
+  },
+  {
+   "index": 6,
+   "name": "start_k",
+   "rgb555": [
+    3,
+    3,
+    4
+   ],
+   "surface": "start",
+   "pixels": 240
+  },
+  {
+   "index": 7,
+   "name": "chevron",
+   "rgb555": [
+    8,
+    28,
+    30
+   ],
+   "surface": "road",
+   "pixels": 13568
+  },
+  {
+   "index": 8,
+   "name": "board",
+   "rgb555": [
+    30,
+    30,
+    31
+   ],
+   "surface": "grass",
+   "pixels": 0
+  },
+  {
+   "index": 9,
+   "name": "board_bar",
+   "rgb555": [
+    29,
+    7,
+    15
+   ],
+   "surface": "grass",
+   "pixels": 0
+  },
+  {
+   "index": 10,
+   "name": "pave",
+   "rgb555": [
+    11,
+    12,
+    15
+   ],
+   "surface": "pit",
+   "pixels": 133079
+  },
+  {
+   "index": 11,
+   "name": "pave_l",
+   "rgb555": [
+    14,
+    15,
+    18
+   ],
+   "surface": "pit",
+   "pixels": 40741
+  },
+  {
+   "index": 12,
+   "name": "wall_k",
+   "rgb555": [
+    2,
+    3,
+    4
+   ],
+   "surface": "wall",
+   "pixels": 142996
+  },
+  {
+   "index": 13,
+   "name": "wall_m",
+   "rgb555": [
+    7,
+    8,
+    11
+   ],
+   "surface": "wall",
+   "pixels": 114616
+  },
+  {
+   "index": 14,
+   "name": "lamp_c",
+   "rgb555": [
+    8,
+    29,
+    30
+   ],
+   "surface": "wall",
+   "pixels": 3380
+  },
+  {
+   "index": 15,
+   "name": "lamp_m",
+   "rgb555": [
+    31,
+    10,
+    22
+   ],
+   "surface": "wall",
+   "pixels": 3360
+  },
+  {
+   "index": 16,
+   "name": "ground",
+   "rgb555": [
+    3,
+    4,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 2675521
+  },
+  {
+   "index": 17,
+   "name": "ground_l",
+   "rgb555": [
+    4,
+    5,
+    8
+   ],
+   "surface": "wall",
+   "pixels": 86247
+  },
+  {
+   "index": 18,
+   "name": "lane",
+   "rgb555": [
+    27,
+    24,
+    12
+   ],
+   "surface": "road",
+   "pixels": 6747
+  },
+  {
+   "index": 19,
+   "name": "roofa",
+   "rgb555": [
+    5,
+    6,
+    9
+   ],
+   "surface": "wall",
+   "pixels": 2867120
+  },
+  {
+   "index": 20,
+   "name": "roofa_l",
+   "rgb555": [
+    7,
+    8,
+    11
+   ],
+   "surface": "wall",
+   "pixels": 410128
+  },
+  {
+   "index": 21,
+   "name": "win",
+   "rgb555": [
+    31,
+    28,
+    17
+   ],
+   "surface": "wall",
+   "pixels": 134856
+  },
+  {
+   "index": 22,
+   "name": "roofb",
+   "rgb555": [
+    7,
+    5,
+    9
+   ],
+   "surface": "wall",
+   "pixels": 896240
+  },
+  {
+   "index": 23,
+   "name": "roofb_l",
+   "rgb555": [
+    10,
+    7,
+    12
+   ],
+   "surface": "wall",
+   "pixels": 448120
+  },
+  {
+   "index": 24,
+   "name": "vent",
+   "rgb555": [
+    16,
+    17,
+    20
+   ],
+   "surface": "wall",
+   "pixels": 89624
+  },
+  {
+   "index": 25,
+   "name": "para",
+   "rgb555": [
+    11,
+    12,
+    16
+   ],
+   "surface": "wall",
+   "pixels": 997640
+  },
+  {
+   "index": 26,
+   "name": "neon_p",
+   "rgb555": [
+    31,
+    10,
+    22
+   ],
+   "surface": "wall",
+   "pixels": 62768
+  },
+  {
+   "index": 27,
+   "name": "neon_c",
+   "rgb555": [
+    8,
+    29,
+    30
+   ],
+   "surface": "wall",
+   "pixels": 17216
+  },
+  {
+   "index": 28,
+   "name": "neon_y",
+   "rgb555": [
+    31,
+    28,
+    10
+   ],
+   "surface": "wall",
+   "pixels": 14528
+  },
+  {
+   "index": 29,
+   "name": "water",
+   "rgb555": [
+    2,
+    3,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 5188668
+  },
+  {
+   "index": 30,
+   "name": "water_l",
+   "rgb555": [
+    4,
+    6,
+    11
+   ],
+   "surface": "wall",
+   "pixels": 747252
+  },
+  {
+   "index": 31,
+   "name": "refl_p",
+   "rgb555": [
+    20,
+    7,
+    16
+   ],
+   "surface": "wall",
+   "pixels": 83748
+  },
+  {
+   "index": 32,
+   "name": "refl_c",
+   "rgb555": [
+    5,
+    18,
+    21
+   ],
+   "surface": "wall",
+   "pixels": 59820
+  },
+  {
+   "index": 33,
+   "name": "dock",
+   "rgb555": [
+    8,
+    9,
+    11
+   ],
+   "surface": "wall",
+   "pixels": 523400
+  },
+  {
+   "index": 34,
+   "name": "dock_l",
+   "rgb555": [
+    11,
+    12,
+    15
+   ],
+   "surface": "wall",
+   "pixels": 163304
+  },
+  {
+   "index": 35,
+   "name": "dock_y",
+   "rgb555": [
+    25,
+    21,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 19328
+  },
+  {
+   "index": 36,
+   "name": "cont_r",
+   "rgb555": [
+    25,
+    9,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 20430
+  },
+  {
+   "index": 37,
+   "name": "cont_b",
+   "rgb555": [
+    7,
+    13,
+    24
+   ],
+   "surface": "wall",
+   "pixels": 20940
+  },
+  {
+   "index": 38,
+   "name": "cont_g",
+   "rgb555": [
+    7,
+    20,
+    13
+   ],
+   "surface": "wall",
+   "pixels": 20460
+  },
+  {
+   "index": 39,
+   "name": "cont_o",
+   "rgb555": [
+    28,
+    17,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 19830
+  },
+  {
+   "index": 40,
+   "name": "cont_k",
+   "rgb555": [
+    2,
+    3,
+    4
+   ],
+   "surface": "wall",
+   "pixels": 92548
+  },
+  {
+   "index": 41,
+   "name": "crane",
+   "rgb555": [
+    30,
+    25,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 1920
+  },
+  {
+   "index": 42,
+   "name": "crane_d",
+   "rgb555": [
+    21,
+    17,
+    4
+   ],
+   "surface": "wall",
+   "pixels": 368
+  }
+ ]
+}

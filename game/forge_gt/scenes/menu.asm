@@ -1,0 +1,1929 @@
+; =============================================================================
+; scenes/menu.asm — SUPERFORGE GT: the front end (the career)
+; =============================================================================
+; One scene, several PAGES (US_PAGE): home, garage, dealer, tune shop, events,
+; results. A page is text on the BG3 surface over a backdrop image and one
+; fixed panel layout; pages that share a backdrop change with a text repaint,
+; pages that do not go through a blanked reload (fade out, reload, fade in).
+;
+; Every page is a LIST plus a DETAIL strip, described by four routines in the
+; mp_* tables: how many items, draw item i, draw the detail for the selected
+; item, act on A. The career's state is the save block (US_SAV, mirrored to
+; battery RAM by fgt_save).
+.scope menu
+    .include "engine_state_menu.inc"
+    .include "fgt_screen.asm"
+    .include "fgt_text_bg.asm"
+    .include "fgt_show.asm"
+
+MP_HOME    = 0
+MP_GARAGE  = 1
+MP_DEALER  = 2
+MP_SHOP    = 3
+MP_EVENTS  = 4
+MP_RESULTS = 5
+MP_COUNT   = 6
+.assert MP_RESULTS = ::FGT_PAGE_RESULTS, error, "menu: forge_gt.inc's results page id is stale"
+
+; --- the list's geometry, in text cells --------------------------------------
+ML_ROW0    = 6                          ; first item's row
+ML_COL     = 16                         ; item text column (14 characters fit)
+ML_VISIBLE = 7                          ; items shown (two rows apiece)
+ML_RIGHT   = 29                         ; last column inside the list panel
+MD_ROW     = 22                         ; the detail strip's first row
+MD_COL     = 2
+MD_BARS    = 18                         ; the stat labels' column (the bars
+                                        ; follow at fgt_screen's FGSC_BAR_COL)
+.assert MD_ROW = FGSC_BAR_ROW && MD_BARS + 4 = FGSC_BAR_COL, error, "menu: the stat labels and fgt_screen's bars are not on the same rows"
+.assert US_MLV + 10 <= (1 << 13) && US_MKG < (1 << 13), error, "menu: the preview levels left the low-RAM mirror"
+
+; text colour sets (the tile word's palette field) + priority
+MT_WHITE = (FGT_TEXT_WHITE << 10) | (1 << 13)
+MT_GOLD  = (FGT_TEXT_GOLD << 10) | (1 << 13)
+MT_DIM   = (FGT_TEXT_DIM << 10) | (1 << 13)
+MT_GREEN = (FGT_TEXT_GREEN << 10) | (1 << 13)
+
+; MENU_BOX x, y, w, h, style-tile: one panel. In/out A16 I16.
+.macro MENU_BOX bx, by, bw, bh, btile
+    lda #(bx)
+    sta z:SC_X
+    lda #(by)
+    sta z:SC_Y
+    lda #(bw)
+    sta z:SC_W
+    lda #(bh)
+    sta z:SC_H
+    lda #(btile)
+    sta z:SC_TILE
+    jsr fgsc_box
+.endmacro
+
+; MENU_STR cell, string: a bank-0 string at a fixed cell. In/out A16 I16.
+.macro MENU_STR cell, str
+    ldx #(cell)
+    ldy #.loword(str)
+    jsr ::fgtt_puts
+.endmacro
+
+.assert US_SAV + US_SAV_SIZE <= (1 << 13), error, "menu: the save block left the low-RAM mirror"
+
+; =============================================================================
+; enter / exit / tick
+; =============================================================================
+enter:
+    .a16
+    .i16
+    jsr menu_load                       ; backdrop, panels, text layer, sprites
+    jsr menu_page_enter
+    sep #$20
+    .a8
+    .repeat 4                           ; the whole text surface, now, while
+        jsr ::fgtt_nmi                  ; the screen is blank (eight rows a call)
+    .endrepeat
+    lda f:US_PAGE_LONG                  ; back from a race: the tally tune
+    cmp #MP_RESULTS
+    bne :+
+    lda #Song::results
+    bra @song
+:   .a8
+    .i16
+    lda #Song::garage
+@song:
+    .a8
+    .i16
+    jsr ::Tad_LoadSongIfChanged
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+    rts
+
+exit:
+    .a16
+    .i16
+    jsr fgsh_disarm
+    rts
+
+; menu_load: everything a (re)load of the screen needs. Forced blank, NMI
+; masked. In/out A16 I16.
+menu_load:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    rep #$20
+    .a16
+    and #255
+    tax
+    lda a:mp_bg, x
+    and #255
+    sta z:US_MBG
+    jsr fgsc_load
+    MENU_BOX 1, 1, 13, 3, FGT_PANEL_HEAD_TL         ; the page title
+    MENU_BOX 18, 1, 13, 3, FGT_PANEL_GLASS_TL       ; credits
+    MENU_BOX 14, 5, 17, 16, FGT_PANEL_GLASS_TL      ; the list
+    MENU_BOX 1, 21, 30, 7, FGT_PANEL_GLASS_TL       ; the detail strip
+    jsr fgtb_arm
+    jsr fgsh_arm
+    stz z:US_MRELOAD
+    rts
+
+; menu_page_enter: a page becomes current. In/out A16 I16.
+menu_page_enter:
+    .a16
+    .i16
+    stz z:US_MCUR
+    stz z:US_MTOP
+    stz z:US_MTICK
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    rep #$20
+    .a16
+    and #255
+    cmp #MP_RESULTS
+    bne :+
+    jsr res_apply                       ; the race just run: prize, progress
+:   .a16
+    .i16
+    jmp menu_draw
+
+tick:
+    .a16
+    .i16
+    inc z:US_MTICK
+    jsr fgsh_tick
+    ; ---- a blanked reload in progress? -------------------------------------
+    lda z:US_MRELOAD
+    beq @input
+    cmp #1
+    bne @blank
+    sep #$20
+    .a8
+    lda z:ES_FADE_CTL + 1               ; still ramping out?
+    rep #$20
+    .a16
+    and #255
+    bne @wait
+    sep #$20
+    .a8
+    lda #$80
+    sta z:ES_SM_NMI + 1                 ; INIDISP shadow: forced blank
+    rep #$20
+    .a16
+    inc z:US_MRELOAD                    ; one more VBlank commits it
+@wait:
+    .a16
+    .i16
+    rts
+@blank:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    stz a:$4200                         ; mask the NMI: long uploads follow
+    lda a:$4210
+    rep #$20
+    .a16
+    jsr menu_load
+    jsr menu_page_enter
+    sep #$20
+    .a8
+    .repeat 4
+        jsr ::fgtt_nmi
+    .endrepeat
+    lda #$81
+    sta a:$4200
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+    rts
+@input:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_DOWN
+    beq @up
+    jsr ml_count
+    sta z:US_MT0
+    lda z:US_MCUR
+    inc a
+    cmp z:US_MT0
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    jmp @moved
+@up:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_UP
+    beq @ok
+    jsr ml_count
+    sta z:US_MT0
+    lda z:US_MCUR
+    bne :+
+    lda z:US_MT0
+:   .a16
+    .i16
+    dec a
+@moved:
+    .a16
+    .i16
+    sta z:US_MCUR
+    ; keep the cursor inside the visible window
+    cmp z:US_MTOP
+    bcs :+
+    sta z:US_MTOP
+:   .a16
+    .i16
+    sec
+    sbc #(ML_VISIBLE - 1)
+    bmi :+
+    cmp z:US_MTOP
+    bcc :+
+    sta z:US_MTOP
+:   .a16
+    .i16
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+@ok:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #(JOY_A | JOY_START)
+    beq @back
+    jsr ml_page_x
+    jmp (mp_ok, x)
+@back:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_B
+    beq @none
+    jsr ml_page_x
+    txa
+    lsr
+    tax                                 ; (a byte table: the page itself)
+    lda a:mp_back, x
+    and #255
+    cmp #MP_COUNT
+    bcs @none                           ; this page has no way back
+    pha
+    lda #SFX::menu_back
+    jsr menu_sfx
+    pla
+    jmp menu_goto
+@none:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_Y
+    beq :+
+    jsr ml_page_x
+    jmp (mp_alt, x)                     ; the page's second action, if it has one
+:   .a16
+    .i16
+    rts
+
+; menu_sfx: A = SFX id. In/out A16 I16.
+menu_sfx:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    jsr ::Tad_QueueSoundEffect
+    rep #$20
+    .a16
+    rts
+
+; ml_page_x: X = page * 2. In/out A16 I16.
+ml_page_x:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    rep #$20
+    .a16
+    and #255
+    asl
+    tax
+    rts
+
+; ml_count: A = the current page's item count. In/out A16 I16.
+ml_count:
+    .a16
+    .i16
+    jsr ml_page_x
+    jmp (mp_count, x)
+
+; --- menu_goto: change page A (reloading the screen if its backdrop differs)
+menu_goto:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    sta f:US_PAGE_LONG
+    rep #$20
+    .a16
+    and #255
+    tax
+    lda a:mp_bg, x
+    and #255
+    cmp z:US_MBG
+    beq @same
+    lda #1
+    sta z:US_MRELOAD
+    sep #$20
+    .a8
+    jsr ::fade_start_out
+    rep #$20
+    .a16
+    rts
+@same:
+    .a16
+    .i16
+    jmp menu_page_enter
+
+; =============================================================================
+; drawing
+; =============================================================================
+; menu_draw: the whole page's text. In/out A16 I16.
+menu_draw:
+    .a16
+    .i16
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    jsr ::fgtt_clear
+    ; ---- the page title ----------------------------------------------------
+    jsr ml_page_x
+    ldy a:mp_title, x
+    ldx #(2 * 32 + 3)
+    jsr ::fgtt_puts
+    ; ---- credits -----------------------------------------------------------
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda #FGT_FONT_CREDITS
+    ldx #(2 * 32 + 20)
+    jsr ::fgtt_putc
+    ldy #SV_CREDITS
+    ldx #(2 * 32 + 29)
+    jsr mn_put_bcd
+    ; ---- the list's visible window -----------------------------------------
+    jsr ml_count
+    sta z:US_MT0                        ; items
+    lda z:US_MTOP
+    sta z:US_MI
+    lda #(ML_ROW0 * 32 + ML_COL)
+    sta z:US_MCELL
+@item:
+    .a16
+    .i16
+    lda z:US_MI
+    cmp z:US_MT0
+    bcs @detail
+    sec
+    sbc z:US_MTOP
+    cmp #ML_VISIBLE
+    bcs @detail
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    lda z:US_MI
+    cmp z:US_MCUR
+    bne :+
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda #'>'
+    ldx z:US_MCELL
+    dex
+    jsr ::fgtt_putc
+:   .a16
+    .i16
+    jsr ml_page_x
+    jsr (mp_item, x)
+    lda z:US_MCELL
+    clc
+    adc #(2 * 32)
+    sta z:US_MCELL
+    inc z:US_MI
+    bra @item
+@detail:
+    .a16
+    .i16
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    jsr ml_page_x
+    jmp (mp_detail, x)
+
+; mn_put_bcd: eight BCD digits of the save block, leading zeros blank.
+; In: Y = the offset in US_SAV of four BCD bytes (low byte first), X = the
+; cell of the LAST digit. In/out A16 I16. Clobbers A, X, Y, US_MT1/US_MT2.
+mn_put_bcd:
+    .a16
+    .i16
+    lda a:US_SAV + 0, y
+    sta z:US_MBCD + 0
+    lda a:US_SAV + 2, y
+    sta z:US_MBCD + 2
+    ; fall through
+; mn_put_bcd_tmp: the same, for the four BCD bytes already in US_MBCD.
+mn_put_bcd_tmp:
+    .a16
+    .i16
+    lda #8
+    sta z:US_MT1                        ; digits left
+@d:
+    .a16
+    .i16
+    lda z:US_MBCD + 0
+    and #15
+    clc
+    adc #'0'
+    jsr ::fgtt_putc
+    dex
+    dex                                 ; (putc stepped right; go one left)
+    ; shift the 32-bit value right one digit
+    .repeat 4
+        lsr z:US_MBCD + 2
+        ror z:US_MBCD + 0
+    .endrepeat
+    dec z:US_MT1
+    beq @out
+    lda z:US_MBCD + 0
+    ora z:US_MBCD + 2
+    bne @d                              ; digits remain above this one
+@out:
+    .a16
+    .i16
+    rts
+
+; mn_put_rom_bcd: Y = the address (code bank) of four BCD bytes, X = the cell
+; of the last digit. In/out A16 I16.
+mn_put_rom_bcd:
+    .a16
+    .i16
+    lda a:0, y
+    sta z:US_MBCD + 0
+    lda a:2, y
+    sta z:US_MBCD + 2
+    jmp mn_put_bcd_tmp
+
+; mn_name: print entry A of the name table at Y (a table of word pointers) at
+; cell X. In/out A16 I16.
+mn_name:
+    .a16
+    .i16
+    asl
+    sty z:US_MT1
+    clc
+    adc z:US_MT1
+    tay
+    lda a:0, y
+    tay
+    jmp ::fgtt_puts
+
+; =============================================================================
+; the save block's cars
+; =============================================================================
+; mn_slot_x: A = garage slot (0..3) -> X = its record's offset in US_SAV.
+mn_slot_x:
+    .a16
+    .i16
+    asl
+    sta z:US_MT1
+    asl
+    clc
+    adc z:US_MT1                        ; slot * 6
+    clc
+    adc #SV_CARS
+    tax
+    rts
+
+; mn_cur_model: the current car's model in A, carry SET if the player has no
+; car. In/out A16 I16. Clobbers X.
+mn_cur_model:
+    .a16
+    .i16
+    lda a:US_SAV + SV_CAR
+    and #255
+    cmp #FGT_GARAGE
+    bcs @none
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcs @none
+    clc
+    rts
+@none:
+    .a16
+    .i16
+    sec
+    rts
+
+; mn_base_levels: model A's base stat levels, power and weight -> US_LV (five
+; words), US_LVHP, US_LVKG. In/out A16 I16. Clobbers X, Y.
+mn_base_levels:
+    .a16
+    .i16
+    asl
+    asl
+    asl
+    asl
+    tay                                 ; FGT_CAR_REC bytes per model
+    ldx #0
+:   lda a:fgt_car_tab, y
+    and #255
+    sta a:US_LV, x
+    iny
+    inx
+    inx
+    cpx #10
+    bcc :-
+    lda a:fgt_car_tab + 3, y            ; (+5 already stepped: +8 = hp)
+    sta a:US_LVHP
+    lda a:fgt_car_tab + 5, y
+    sta a:US_LVKG
+    rts
+
+; mn_slot_levels: garage slot A's levels WITH its fitted parts -> US_LV etc.
+; Carry SET if the slot is empty. In/out A16 I16. Clobbers X, Y.
+mn_slot_levels:
+    .a16
+    .i16
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcc :+
+    sec
+    rts
+:   .a16
+    .i16
+    phx
+    jsr mn_base_levels
+    plx
+    lda a:US_SAV + SVC_PARTS, x
+    sta z:US_MBCD + 0                   ; the 24-bit parts mask, shifted out
+    lda a:US_SAV + SVC_PARTS + 2, x
+    and #255
+    sta z:US_MBCD + 2
+    ldy #0                              ; part record offset
+@part:
+    .a16
+    .i16
+    lsr z:US_MBCD + 2
+    ror z:US_MBCD + 0
+    bcc @next
+    ldx #0
+@lv:
+    .a16
+    .i16
+    lda a:fgt_part_tab, y               ; a signed byte
+    and #255
+    cmp #128
+    bcc :+
+    ora #$FF00
+:   .a16
+    .i16
+    clc
+    adc a:US_LV, x
+    sta a:US_LV, x
+    iny
+    inx
+    inx
+    cpx #10
+    bcc @lv
+    lda a:fgt_part_tab + 3, y           ; hp (signed word)
+    clc
+    adc a:US_LVHP
+    sta a:US_LVHP
+    lda a:fgt_part_tab + 5, y           ; kg
+    clc
+    adc a:US_LVKG
+    sta a:US_LVKG
+    tya
+    sec
+    sbc #5
+    tay
+@next:
+    .a16
+    .i16
+    tya
+    clc
+    adc #FGT_PART_REC
+    tay
+    cpy #(FGT_N_PARTS * FGT_PART_REC)
+    bcc @part
+    ; ---- clamp every level to 0..15 ----------------------------------------
+    ldx #8
+@clamp:
+    .a16
+    .i16
+    lda a:US_LV, x
+    bpl :+
+    lda #0
+:   cmp #FGT_LEVELS
+    bcc :+
+    lda #(FGT_LEVELS - 1)
+:   .a16
+    .i16
+    sta a:US_LV, x
+    dex
+    dex
+    bpl @clamp
+    clc
+    rts
+
+; md_same: nothing on offer — the preview equals the car. In/out A16 I16.
+md_same:
+    .a16
+    .i16
+    ldx #8
+:   lda a:US_LV, x
+    sta a:US_MLV, x
+    dex
+    dex
+    bpl :-
+    lda a:US_LVHP
+    sta a:US_MHP
+    lda a:US_LVKG
+    sta a:US_MKG
+    rts
+
+; md_stats: power, weight and the five stat bars — the car as it is (US_LV /
+; US_LVHP / US_LVKG) and, where it differs, as it would be (US_MLV / US_MHP /
+; US_MKG). In/out A16 I16.
+md_stats:
+    .a16
+    .i16
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_pwr
+    lda a:US_LVHP
+    ldx #((MD_ROW + 1) * 32 + MD_COL + 6)
+    ldy #3
+    jsr ::fgtt_put_dec
+    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_wt
+    lda a:US_LVKG
+    ldx #((MD_ROW + 2) * 32 + MD_COL + 6)
+    ldy #4
+    jsr ::fgtt_put_dec
+    ; ---- what a purchase would make them -----------------------------------
+    lda a:US_MHP
+    cmp a:US_LVHP
+    beq :+
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    lda #'>'
+    ldx #((MD_ROW + 1) * 32 + MD_COL + 10)
+    jsr ::fgtt_putc
+    lda a:US_MHP
+    ldx #((MD_ROW + 1) * 32 + MD_COL + 13)
+    ldy #3
+    jsr ::fgtt_put_dec
+:   .a16
+    .i16
+    lda a:US_MKG
+    cmp a:US_LVKG
+    beq :+
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    lda #'>'
+    ldx #((MD_ROW + 2) * 32 + MD_COL + 10)
+    jsr ::fgtt_putc
+    lda a:US_MKG
+    ldx #((MD_ROW + 2) * 32 + MD_COL + 14)
+    ldy #4
+    jsr ::fgtt_put_dec
+:   .a16
+    .i16
+    ; ---- the bars and their labels -------------------------------------------
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    lda #0
+    sta z:US_MI
+@bar:
+    .a16
+    .i16
+    lda z:US_MI
+    .repeat 5
+        asl
+    .endrepeat
+    clc
+    adc #(MD_ROW * 32 + MD_BARS)
+    tax
+    lda z:US_MI
+    ldy #.loword(::fgt_stat_names)
+    jsr mn_name
+    lda z:US_MI
+    asl
+    tax
+    ldy a:US_MLV, x
+    lda a:US_LV, x
+    ldx z:US_MI
+    jsr fgsc_bar
+    inc z:US_MI
+    lda z:US_MI
+    cmp #5
+    bcc @bar
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    rts
+
+; =============================================================================
+; BCD money
+; =============================================================================
+; mn_afford: carry SET when credits >= the price at Y (code bank, 4 BCD bytes
+; low first). In/out A16 I16. Clobbers A.
+mn_afford:
+    .a16
+    .i16
+    lda a:US_SAV + SV_CREDITS + 2
+    cmp a:2, y
+    bne :+
+    lda a:US_SAV + SV_CREDITS
+    cmp a:0, y
+:   .a16
+    .i16
+    rts
+
+; mn_pay: credits -= the price at Y. In/out A16 I16. Clobbers A.
+; WIDTH-RISK: decimal mode is set and cleared inside this routine; nothing is
+; called while it is set.
+mn_pay:
+    .a16
+    .i16
+    sed
+    lda a:US_SAV + SV_CREDITS
+    sec
+    sbc a:0, y
+    sta a:US_SAV + SV_CREDITS
+    lda a:US_SAV + SV_CREDITS + 2
+    sbc a:2, y
+    sta a:US_SAV + SV_CREDITS + 2
+    cld
+    rts
+
+; mn_earn: credits += the amount at Y, capped at 99,999,999. In/out A16 I16.
+mn_earn:
+    .a16
+    .i16
+    sed
+    lda a:US_SAV + SV_CREDITS
+    clc
+    adc a:0, y
+    sta a:US_SAV + SV_CREDITS
+    lda a:US_SAV + SV_CREDITS + 2
+    adc a:2, y
+    sta a:US_SAV + SV_CREDITS + 2
+    cld
+    bcc :+
+    lda #$9999
+    sta a:US_SAV + SV_CREDITS
+    sta a:US_SAV + SV_CREDITS + 2
+:   .a16
+    .i16
+    rts
+
+; =============================================================================
+; HOME
+; =============================================================================
+home_count:
+    .a16
+    .i16
+    lda #5
+    rts
+
+home_item:
+    .a16
+    .i16
+    lda z:US_MI
+    ldy #.loword(::fgt_home_names)
+    ldx z:US_MCELL
+    jmp mn_name
+
+home_detail:
+    .a16
+    .i16
+    jsr mn_cur_model
+    bcc :+
+    jsr fgsc_bars_hide
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_nocar
+    lda #FGSH_NONE
+    jmp fgsh_set
+:   .a16
+    .i16
+    pha
+    ldy #.loword(::fgt_car_names)
+    ldx #(MD_ROW * 32 + MD_COL)
+    jsr mn_name
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_levels
+    jsr md_same
+    jsr md_stats
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_PAINT, x
+    and #255
+    tay
+    pla
+    jmp fgsh_set
+
+home_ok:
+    .a16
+    .i16
+    lda z:US_MCUR
+    cmp #4
+    beq @save
+    cmp #0
+    bne @go
+    ; RACE needs a car
+    jsr mn_cur_model
+    bcc :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    lda #0
+@go:
+    .a16
+    .i16
+    tax
+    lda a:home_pages, x
+    and #255
+    pha
+    lda #SFX::menu_select
+    jsr menu_sfx
+    pla
+    jmp menu_goto
+@save:
+    .a16
+    .i16
+    jsr ::fgsv_save
+    lda #SFX::purchase
+    jsr menu_sfx
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_saved
+    rts
+
+home_pages: .byte MP_EVENTS, MP_GARAGE, MP_DEALER, MP_SHOP, MP_HOME
+
+; =============================================================================
+; GARAGE
+; =============================================================================
+garage_count:
+    .a16
+    .i16
+    lda #FGT_GARAGE
+    rts
+
+garage_item:
+    .a16
+    .i16
+    lda z:US_MI
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcc :+
+    ldx z:US_MCELL
+    ldy #.loword(::str_empty)
+    jmp ::fgtt_puts
+:   .a16
+    .i16
+    ldy #.loword(::fgt_car_names)
+    ldx z:US_MCELL
+    jmp mn_name
+
+garage_detail:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_levels
+    bcc :+
+    jsr fgsc_bars_hide
+    lda #FGSH_NONE
+    jmp fgsh_set
+:   .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    pha
+    ldy #.loword(::fgt_car_names)
+    ldx #(MD_ROW * 32 + MD_COL)
+    jsr mn_name
+    jsr md_same
+    jsr md_stats
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_ause
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_ysell
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    asl
+    asl
+    clc
+    adc #.loword(::fgt_sell_tab)
+    tay
+    ldx #((MD_ROW + 4) * 32 + MD_COL + 13)
+    jsr mn_put_rom_bcd
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_PAINT, x
+    and #255
+    tay
+    pla
+    jmp fgsh_set
+
+garage_ok:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcc :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    lda z:US_MCUR
+    sta a:US_SAV + SV_CAR
+    rep #$20
+    .a16
+    jsr ::fgsv_save                     ; the car in use is part of the career
+    lda #SFX::menu_select
+    jsr menu_sfx
+    lda #MP_HOME
+    jmp menu_goto
+
+; garage_sell (Y): the dealer takes the selected car back for a share of its
+; price. Its parts go with it. In/out A16 I16.
+garage_sell:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcc :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    phx
+    asl
+    asl                                 ; four BCD bytes a model
+    clc
+    adc #.loword(::fgt_sell_tab)
+    tay
+    jsr mn_earn
+    plx
+    sep #$20
+    .a8
+    lda #255
+    sta a:US_SAV + SVC_MODEL, x
+    stz a:US_SAV + SVC_PARTS + 0, x
+    stz a:US_SAV + SVC_PARTS + 1, x
+    stz a:US_SAV + SVC_PARTS + 2, x
+    rep #$20
+    .a16
+    ; the car in use was sold: use another, if there is one
+    lda a:US_SAV + SV_CAR
+    and #255
+    cmp z:US_MCUR
+    bne @keep
+    ldy #0
+@find:
+    .a16
+    .i16
+    tya
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcc @use
+    iny
+    cpy #FGT_GARAGE
+    bcc @find
+    ldy #255                            ; the garage is empty
+@use:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    tya
+    sta a:US_SAV + SV_CAR
+    rep #$20
+    .a16
+@keep:
+    .a16
+    .i16
+    jsr ::fgsv_save
+    lda #SFX::purchase
+    jsr menu_sfx
+    jmp menu_draw
+
+; mn_none: a page with no second action. In/out A16 I16.
+mn_none:
+    .a16
+    .i16
+    rts
+
+; =============================================================================
+; DEALER
+; =============================================================================
+dealer_count:
+    .a16
+    .i16
+    lda #FGT_N_CAR_MODELS
+    rts
+
+dealer_item:
+    .a16
+    .i16
+    lda z:US_MI
+    ldy #.loword(::fgt_car_names)
+    ldx z:US_MCELL
+    jmp mn_name
+
+dealer_detail:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_base_levels
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_price
+    lda z:US_MCUR
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #(.loword(::fgt_car_tab) + 12)
+    tay
+    ldx #(MD_ROW * 32 + MD_COL + 13)
+    jsr mn_put_rom_bcd
+    jsr md_same
+    jsr md_stats
+    ; ---- can it be bought? Say so, or say why not ----------------------------
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    ldy #0
+@slot:
+    .a16
+    .i16
+    tya
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcs @room
+    iny
+    cpy #FGT_GARAGE
+    bcc @slot
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_full
+    bra @show
+@room:
+    .a16
+    .i16
+    lda z:US_MCUR
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #(.loword(::fgt_car_tab) + 12)
+    tay
+    jsr mn_afford
+    bcs :+
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_short
+    bra @show
+:   .a16
+    .i16
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_abuy
+@show:
+    .a16
+    .i16
+    ldy #FGT_PAINT_OWN                  ; the showroom shows its own colours
+    lda z:US_MCUR
+    jmp fgsh_set
+
+dealer_ok:
+    .a16
+    .i16
+    ; a free garage slot?
+    ldy #0
+@slot:
+    .a16
+    .i16
+    tya
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_MODEL, x
+    and #255
+    cmp #FGT_N_CAR_MODELS
+    bcs @free
+    iny
+    cpy #FGT_GARAGE
+    bcc @slot
+@deny:
+    .a16
+    .i16
+    lda #SFX::menu_deny
+    jmp menu_sfx
+@free:
+    .a16
+    .i16
+    sty z:US_MT2                        ; the slot
+    stx z:US_MI                         ; its record
+    lda z:US_MCUR
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #(.loword(::fgt_car_tab) + 12)
+    tay
+    jsr mn_afford
+    bcc @deny
+    jsr mn_pay
+    ldx z:US_MI
+    sep #$20
+    .a8
+    lda z:US_MCUR
+    sta a:US_SAV + SVC_MODEL, x
+    lda #FGT_PAINT_OWN
+    sta a:US_SAV + SVC_PAINT, x
+    stz a:US_SAV + SVC_PARTS + 0, x
+    stz a:US_SAV + SVC_PARTS + 1, x
+    stz a:US_SAV + SVC_PARTS + 2, x
+    lda z:US_MT2
+    sta a:US_SAV + SV_CAR
+    rep #$20
+    .a16
+    jsr ::fgsv_save
+    lda #SFX::purchase
+    jsr menu_sfx
+    lda #MP_HOME
+    jmp menu_goto
+
+; =============================================================================
+; TUNE SHOP
+; =============================================================================
+shop_count:
+    .a16
+    .i16
+    lda #FGT_N_PARTS
+    rts
+
+; shop_has: carry SET when the current car has part A fitted. In/out A16 I16.
+; Clobbers X, Y, US_MT1.
+shop_has:
+    .a16
+    .i16
+    pha
+    lda a:US_SAV + SV_CAR
+    and #255
+    cmp #FGT_GARAGE
+    bcc :+
+    pla                                 ; no car: nothing is fitted (and there
+    clc                                 ; is no garage record to read)
+    rts
+:   .a16
+    .i16
+    jsr mn_slot_x
+    pla
+    ; byte = part / 8, bit = part & 7
+    pha
+    lsr
+    lsr
+    lsr
+    sta z:US_MT1
+    txa
+    clc
+    adc z:US_MT1
+    tax
+    pla
+    and #7
+    tay
+    lda a:US_SAV + SVC_PARTS, x
+    and #255
+:   cpy #0
+    beq :+
+    lsr
+    dey
+    bra :-
+:   .a16
+    .i16
+    lsr                                 ; the bit -> carry
+    rts
+
+shop_item:
+    .a16
+    .i16
+    ; a part already on the car is green, with a tick of its own
+    lda z:US_MI
+    jsr shop_has
+    bcc :+
+    lda z:US_MI
+    cmp z:US_MCUR
+    beq :+
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+:   .a16
+    .i16
+    lda z:US_MI
+    ldy #.loword(::fgt_part_names)
+    ldx z:US_MCELL
+    jmp mn_name
+
+shop_detail:
+    .a16
+    .i16
+    jsr mn_cur_model
+    bcc :+
+    jsr fgsc_bars_hide
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_nocar
+    lda #FGSH_NONE
+    jmp fgsh_set
+:   .a16
+    .i16
+    pha                                 ; the model, for the turntable
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_levels
+    jsr md_same
+    ; ---- a part not yet on the car: what fitting it would do ---------------
+    lda z:US_MCUR
+    jsr shop_has
+    bcs @bars
+    jsr shop_rec_y
+    ldx #0
+@lv:
+    .a16
+    .i16
+    lda a:fgt_part_tab, y               ; a signed byte
+    and #255
+    cmp #128
+    bcc :+
+    ora #$FF00
+:   .a16
+    .i16
+    clc
+    adc a:US_MLV, x
+    bpl :+
+    lda #0
+:   cmp #FGT_LEVELS
+    bcc :+
+    lda #(FGT_LEVELS - 1)
+:   .a16
+    .i16
+    sta a:US_MLV, x
+    iny
+    inx
+    inx
+    cpx #10
+    bcc @lv
+    lda a:fgt_part_tab + 3, y           ; (+5 stepped) hp, a signed word
+    clc
+    adc a:US_MHP
+    sta a:US_MHP
+    lda a:fgt_part_tab + 5, y           ; kg
+    clc
+    adc a:US_MKG
+    sta a:US_MKG
+@bars:
+    .a16
+    .i16
+    jsr md_stats
+    ; ---- line 1: price, or FITTED, or what it needs first -------------------
+    lda z:US_MCUR
+    jsr shop_has
+    bcc :+
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_fitted
+    bra @show
+:   .a16
+    .i16
+    jsr shop_needs
+    bcc @price
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_needs
+    lda z:US_MT2
+    ldy #.loword(::fgt_part_names)
+    ldx #((MD_ROW + 4) * 32 + MD_COL)
+    jsr mn_name
+    bra @show
+@price:
+    .a16
+    .i16
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_price
+    jsr shop_rec_y
+    tya
+    clc
+    adc #(.loword(::fgt_part_tab) + 12)
+    tay
+    ldx #(MD_ROW * 32 + MD_COL + 13)
+    jsr mn_put_rom_bcd
+    ; can the player pay for it?
+    jsr shop_rec_y
+    tya
+    clc
+    adc #(.loword(::fgt_part_tab) + 12)
+    tay
+    jsr mn_afford
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_short
+    bra @show
+:   .a16
+    .i16
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_abuy
+@show:
+    .a16
+    .i16
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_PAINT, x
+    and #255
+    tay
+    pla
+    jmp fgsh_set
+
+; shop_rec_y: Y = the selected part's record offset. In/out A16 I16.
+shop_rec_y:
+    .a16
+    .i16
+    lda z:US_MCUR
+    asl
+    asl
+    asl
+    asl
+    tay
+    rts
+
+; shop_needs: carry SET when the selected part needs another the car lacks;
+; US_MT2 = that part. In/out A16 I16.
+shop_needs:
+    .a16
+    .i16
+    jsr shop_rec_y
+    lda a:fgt_part_tab + 6, y
+    and #255
+    cmp #FGT_N_PARTS
+    bcs @free                           ; $FF: needs nothing
+    sta z:US_MT2
+    jsr shop_has
+    bcs @free
+    sec
+    rts
+@free:
+    .a16
+    .i16
+    clc
+    rts
+
+shop_ok:
+    .a16
+    .i16
+    jsr mn_cur_model
+    bcs @deny
+    lda z:US_MCUR
+    jsr shop_has
+    bcs @deny
+    jsr shop_needs
+    bcs @deny
+    jsr shop_rec_y
+    tya
+    clc
+    adc #(.loword(::fgt_part_tab) + 12)
+    tay
+    jsr mn_afford
+    bcc @deny
+    jsr mn_pay
+    ; ---- set the part's bit in the car's mask ------------------------------
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_x
+    lda z:US_MCUR
+    lsr
+    lsr
+    lsr
+    sta z:US_MT1
+    txa
+    clc
+    adc z:US_MT1
+    tax
+    lda z:US_MCUR
+    and #7
+    tay
+    lda #1
+:   cpy #0
+    beq :+
+    asl
+    dey
+    bra :-
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    ora a:US_SAV + SVC_PARTS, x
+    sta a:US_SAV + SVC_PARTS, x
+    rep #$20
+    .a16
+    jsr ::fgsv_save
+    lda #SFX::purchase
+    jsr menu_sfx
+    jmp menu_draw
+@deny:
+    .a16
+    .i16
+    lda #SFX::menu_deny
+    jmp menu_sfx
+
+; =============================================================================
+; EVENTS
+; =============================================================================
+events_count:
+    .a16
+    .i16
+    lda #FGT_N_EVENTS
+    rts
+
+events_item:
+    .a16
+    .i16
+    lda a:US_SAV + SV_PROG
+    and #255
+    cmp z:US_MI
+    bcs :+
+    lda #MT_DIM                         ; not yet unlocked
+    sta z:FGTT_ATTR
+:   .a16
+    .i16
+    lda z:US_MI
+    ldy #.loword(::fgt_event_names)
+    ldx z:US_MCELL
+    jmp mn_name
+
+; ev_rec_y: Y = the selected event's record offset (FGT_EVENT_REC = 48).
+ev_rec_y:
+    .a16
+    .i16
+    lda z:US_MCUR
+    asl
+    asl
+    asl
+    asl
+    sta z:US_MT1
+    asl
+    clc
+    adc z:US_MT1                        ; * 48
+    tay
+    rts
+
+events_detail:
+    .a16
+    .i16
+    jsr fgsc_bars_hide
+    lda #FGSH_NONE
+    jsr fgsh_set
+    jsr ev_rec_y
+    lda a:fgt_event_tab + 0, y          ; the track
+    and #255
+    ldy #.loword(::fgt_track_names)
+    ldx #(MD_ROW * 32 + MD_COL)
+    jsr mn_name
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_laps
+    jsr ev_rec_y
+    lda a:fgt_event_tab + 1, y
+    and #255
+    ldx #((MD_ROW + 1) * 32 + MD_COL + 6)
+    ldy #1
+    jsr ::fgtt_put_dec
+    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_best
+    ldx z:US_MCUR
+    lda a:US_SAV + SV_BEST, x
+    and #255
+    beq :+
+    ldx #((MD_ROW + 2) * 32 + MD_COL + 6)
+    ldy #1
+    jsr ::fgtt_put_dec
+:   .a16
+    .i16
+    ; ---- the purse: the podium's three prizes ------------------------------
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR (MD_ROW * 32 + MD_BARS), ::str_purse
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda #0
+    sta z:US_MI
+@prize:
+    .a16
+    .i16
+    lda z:US_MI
+    .repeat 5
+        asl
+    .endrepeat
+    clc
+    adc #((MD_ROW + 1) * 32 + MD_BARS)
+    sta z:US_MCELL
+    tax
+    lda z:US_MI
+    ldy #.loword(::fgt_place_names)
+    jsr mn_name
+    jsr ev_rec_y
+    lda z:US_MI
+    asl
+    asl
+    sta z:US_MT1
+    tya
+    clc
+    adc z:US_MT1
+    clc
+    adc #(.loword(::fgt_event_tab) + 4)
+    tay
+    lda z:US_MCELL
+    clc
+    adc #11
+    tax
+    jsr mn_put_rom_bcd
+    inc z:US_MI
+    lda z:US_MI
+    cmp #3
+    bcc @prize
+    lda a:US_SAV + SV_PROG
+    and #255
+    cmp z:US_MCUR
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_locked
+    rts
+:   .a16
+    .i16
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_arace
+    rts
+
+events_ok:
+    .a16
+    .i16
+    lda a:US_SAV + SV_PROG
+    and #255
+    cmp z:US_MCUR
+    bcs :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    jsr mn_cur_model
+    bcc :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    ; ---- hand the race its orders ------------------------------------------
+    pha                                 ; the player's model
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_levels                  ; US_LV = the player's tuned levels
+    ldx #0
+:   lda a:US_LV, x
+    sta a:US_GRID + GR_LV, x            ; five words -> car 0's levels
+    inx
+    inx
+    cpx #10
+    bcc :-
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_PAINT, x
+    and #255
+    sta a:US_GRID + GR_PAINT
+    pla
+    sta a:US_GRID + GR_MODEL
+    jsr ev_rec_y
+    sep #$20
+    .a8
+    lda a:fgt_event_tab + 0, y
+    sta f:US_TRACK_LONG
+    lda a:fgt_event_tab + 1, y
+    sta f:US_LAPS_LONG
+    lda z:US_MCUR
+    sta f:US_EVENT_LONG
+    rep #$20
+    .a16
+    ; ---- the five rivals: model, tune, paint -------------------------------
+    tya
+    clc
+    adc #28                             ; past track/laps and six prizes
+    tay
+    ldx #GR_REC                         ; car 1's grid record
+@rival:
+    .a16
+    .i16
+    lda a:fgt_event_tab + 0, y
+    and #255
+    sta a:US_GRID + GR_MODEL, x
+    lda a:fgt_event_tab + 2, y
+    and #255
+    sta a:US_GRID + GR_PAINT, x
+    lda a:fgt_event_tab + 1, y
+    and #255
+    sta z:US_MT2                        ; the tune step
+    phy
+    phx
+    lda a:US_GRID + GR_MODEL, x
+    jsr mn_base_levels
+    plx
+    ldy #0
+:   lda a:US_LV, y
+    clc
+    adc z:US_MT2
+    cmp #FGT_LEVELS
+    bcc :+
+    lda #(FGT_LEVELS - 1)
+:   .a16
+    .i16
+    sta a:US_GRID + GR_LV, x
+    inx
+    inx
+    iny
+    iny
+    cpy #10
+    bcc :--
+    txa
+    sec
+    sbc #10
+    clc
+    adc #GR_REC
+    tax
+    ply
+    iny
+    iny
+    iny
+    iny
+    cpx #(GR_REC * FGT_N_CARS)
+    bcc @rival
+    lda #SFX::menu_select
+    jsr menu_sfx
+    sep #$20
+    .a8
+    ; ---- the circuit's music loads while this screen fades (main.asm
+    ; fgt_music_tick starts it once the menu's song has faded out): the audio
+    ; driver takes its data a slice a frame, and the fade's frames have the
+    ; time for it — the race's first frames do not ---------------------------
+    lda f:US_TRACK_LONG
+    and #3
+    clc
+    adc #(Song::race_a + 1)
+    sta f:US_SONG_NEXT_LONG
+    SM_SWITCH "MENU", "RACE"
+    rep #$20
+    .a16
+    rts
+
+; =============================================================================
+; RESULTS
+; =============================================================================
+results_count:
+    .a16
+    .i16
+    lda #1
+    rts
+
+results_item:
+    .a16
+    .i16
+    ldx z:US_MCELL
+    ldy #.loword(::str_continue)
+    jmp ::fgtt_puts
+
+results_detail:
+    .a16
+    .i16
+    jsr fgsc_bars_hide
+    lda #FGSH_NONE
+    jsr fgsh_set
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_finished
+    lda z:US_MPLACE
+    dec a
+    ldy #.loword(::fgt_place_names)
+    ldx #(MD_ROW * 32 + MD_COL + 13)
+    jsr mn_name
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_prize
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda z:US_MPRIZE
+    tay
+    ldx #((MD_ROW + 1) * 32 + MD_COL + 13)
+    jsr mn_put_rom_bcd
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_time
+    ; the race time: m'ss"cc from the frames / seconds / minutes handed over
+    lda a:US_RES_TIME + 4
+    clc
+    adc #'0'
+    ldx #((MD_ROW + 2) * 32 + MD_COL + 7)
+    jsr ::fgtt_putc
+    lda #39
+    jsr ::fgtt_putc
+    lda a:US_RES_TIME + 2
+    jsr res_two
+    lda #34
+    jsr ::fgtt_putc
+    lda a:US_RES_TIME + 0               ; frames -> hundredths: * 5 / 3
+    asl
+    asl
+    clc
+    adc a:US_RES_TIME + 0
+    ldy #0
+:   cmp #3
+    bcc :+
+    sbc #3
+    iny
+    bra :-
+:   .a16
+    .i16
+    tya
+    jsr res_two
+    lda z:US_MUNLOCK
+    beq :+
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_unlocked
+:   .a16
+    .i16
+    rts
+
+; res_two: A = 0..99 -> two digits at cell X; X = the cell after. In/out A16
+; I16.
+res_two:
+    .a16
+    .i16
+    ldy #0
+:   cmp #10
+    bcc :+
+    sbc #10
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha
+    tya
+    clc
+    adc #'0'
+    jsr ::fgtt_putc
+    pla
+    clc
+    adc #'0'
+    jmp ::fgtt_putc
+
+results_ok:
+    .a16
+    .i16
+    lda #SFX::menu_select
+    jsr menu_sfx
+    sep #$20
+    .a8
+    lda #Song::garage
+    jsr ::Tad_LoadSongIfChanged
+    rep #$20
+    .a16
+    lda #MP_EVENTS
+    jmp menu_goto
+
+; res_apply: bank the race just run — prize money, best place, the next
+; event's unlock — and save. Runs once, when the results page is entered with
+; a place waiting in US_RES_PLACE. In/out A16 I16.
+res_apply:
+    .a16
+    .i16
+    stz z:US_MUNLOCK
+    sep #$20
+    .a8
+    lda f:US_RES_PLACE_LONG
+    rep #$20
+    .a16
+    and #255
+    bne :+
+    rts                                 ; nothing waiting (the page was redrawn)
+:   .a16
+    .i16
+    sta z:US_MPLACE
+    sep #$20
+    .a8
+    lda #0
+    sta f:US_RES_PLACE_LONG
+    lda f:US_EVENT_LONG
+    rep #$20
+    .a16
+    and #255
+    sta z:US_MCUR                       ; the event raced (ev_rec_y reads it)
+    ; ---- prize = the event's table entry for this place ---------------------
+    jsr ev_rec_y
+    lda z:US_MPLACE
+    asl
+    asl                                 ; place * 4 (place 1 -> +4)
+    sta z:US_MT1
+    tya
+    clc
+    adc z:US_MT1
+    clc
+    adc #.loword(::fgt_event_tab)
+    sta z:US_MPRIZE
+    tay
+    jsr mn_earn
+    ; ---- best place ---------------------------------------------------------
+    ldx z:US_MCUR
+    lda a:US_SAV + SV_BEST, x
+    and #255
+    beq @better
+    cmp z:US_MPLACE
+    bcc @prog
+@better:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda z:US_MPLACE
+    sta a:US_SAV + SV_BEST, x
+    rep #$20
+    .a16
+@prog:
+    .a16
+    .i16
+    ; ---- a podium in the newest event opens the next ------------------------
+    lda z:US_MPLACE
+    cmp #4
+    bcs @save
+    lda a:US_SAV + SV_PROG
+    and #255
+    cmp z:US_MCUR
+    bne @save
+    cmp #(FGT_N_EVENTS - 1)
+    bcs @save
+    sep #$20
+    .a8
+    inc a
+    sta a:US_SAV + SV_PROG
+    rep #$20
+    .a16
+    inc z:US_MUNLOCK
+@save:
+    .a16
+    .i16
+    inc a:US_SAV + SV_DAY
+    stz z:US_MCUR
+    jmp ::fgsv_save
+
+; =============================================================================
+; the page tables
+; =============================================================================
+mp_bg:    .byte FGSC_HOME, FGSC_HOME, FGSC_HOME, FGSC_SHOP, FGSC_EVENT, FGSC_EVENT
+mp_back:  .byte 255, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
+mp_alt:
+    .word .loword(mn_none), .loword(garage_sell), .loword(mn_none)
+    .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
+mp_title:
+    .word .loword(::str_p_home), .loword(::str_p_garage), .loword(::str_p_dealer)
+    .word .loword(::str_p_shop), .loword(::str_p_events), .loword(::str_p_results)
+mp_count:
+    .word .loword(home_count), .loword(garage_count), .loword(dealer_count)
+    .word .loword(shop_count), .loword(events_count), .loword(results_count)
+mp_item:
+    .word .loword(home_item), .loword(garage_item), .loword(dealer_item)
+    .word .loword(shop_item), .loword(events_item), .loword(results_item)
+mp_detail:
+    .word .loword(home_detail), .loword(garage_detail), .loword(dealer_detail)
+    .word .loword(shop_detail), .loword(events_detail), .loword(results_detail)
+mp_ok:
+    .word .loword(home_ok), .loword(garage_ok), .loword(dealer_ok)
+    .word .loword(shop_ok), .loword(events_ok), .loword(results_ok)
+.endscope

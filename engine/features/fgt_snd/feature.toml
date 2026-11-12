@@ -1,0 +1,22 @@
+# fgt_snd — SUPERFORGE GT's race sound (scene-scoped): the engine note, the
+# surface loops and the race cues, queued to the audio driver on the cadence
+# its sound-effect design asks for (assets/fgt_audio/README.md, "The engine
+# ladder and how to retrigger it").
+#
+# The driver plays two effects at once and takes ONE queued effect a frame
+# (the lowest id wins), so this feature is a small scheduler: cues go in the
+# frame they happen, the engine grain every sixth frame if the frame's slot is
+# still free, a surface grain every tenth after that.
+name = "fgt_snd"
+role = "consumer"
+depends = ["audio", "fgt_race", "region"]
+
+[[claims.dp]]
+name = "fgt_sn"
+bytes = 8                # +0 frames since the engine grain was last due,
+                         # +2 an engine grain is owed, +4 frames since the
+                         # last surface grain, +6 frames until another impact
+                         # may sound
+
+[init]
+zero = ["fgt_sn"]

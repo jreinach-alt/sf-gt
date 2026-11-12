@@ -21,8 +21,9 @@ The point of this file: triage "my idea" without archaeology.
 - **Doesn't fit** — the substrate refuses. Part 3 lists the refusals the
   allocator makes for you and the limits it deliberately does not model.
 
-All 40 games build to 524,288-byte ROMs and are gated in the `Makefile`'s
-`gates:` block (`make rail-registered` fails if one goes missing).
+All 41 games are gated in the `Makefile`'s `gates:` block (`make
+rail-registered` fails if one goes missing). Forty build to 524,288-byte ROMs;
+`forge_gt` is the one 4 MB image (4,194,304 bytes, `vendor/rom/lorom_4m.cfg`).
 
 ---
 
@@ -41,7 +42,7 @@ All 40 games build to 524,288-byte ROMs and are gated in the `Makefile`'s
 | `racer` | Kart on the perspective floor: accel/coast, off-road drag with the map as collision ground truth, day-night COLDATA cycle, pause, race music. The channel-pressure rail: 7 of 8 HDMA channels, vblank/active phase sharing. |
 | `brawler` | Two animated 32×32 fighters with an HP/FOE/WINS text HUD. The one allocator `partial` in the set: the second OBJ name table (resolution in `engine/features/brawler_obj/feature.toml`). |
 
-### The Mode 7 line (9)
+### The Mode 7 line (10)
 
 | game | what it is → what it uniquely proves |
 |---|---|
@@ -49,6 +50,7 @@ All 40 games build to 524,288-byte ROMs and are gated in the `Makefile`'s
 | `m7_oshoot` | Run-and-gun on the spinning floor; the pivot re-pins to the player every frame (the moving-pivot stress `m7_dungeon` doesn't have); gameplay entirely in world space; `pool`'s second consumer; the scale-1.0 LUT used exactly as built. |
 | `mode7_explore` | 512×512-tile overworld streamed through the 128×128 VRAM window as you walk; camera clamped off the toroidal seam; mosaic into a Mode 1 town interior and back — the mode swap spelled as a second scene so the allocator proves the two register owners never coexist. |
 | `mode7_flight` | Free flight with input-controlled altitude driving the perspective scale. The 12.7 MB exact pose table becomes ~28 KB of baked factors joined per frame by the hardware multiplier (`m7f_cam`); day/night clock; zero dropped ticks over 240 worst-case frames (`tests/test_mode7_flight.py`). |
+| `forge_gt` | "SUPERFORGE GT": a career racer on a 4 MB FastROM cartridge. Six cars from Blender renders streamed one frame a VBlank into per-car OBJ slots (33 angles × 7 tiers), projected and depth-sorted in the player's frame; a 512-pose perspective floor over a streamed 4096² torus; all eight HDMA channels; stat-table handling with a slide model, tuning parts and BCD money on battery RAM; a region-exact time base (six ticks in five PAL frames). `docs/fgt/design.md`. |
 | `mode7_chamber` | Four cooperating per-scanline HDMA effects over one plane: barrel bow (`m7_barrel`, baked ROM matrix columns), perspective recession, a Mode 1 band at scanline 32, and a brightness vignette. |
 | `railshooter` | On-rails forward shooter; `pool` debut; depth from a decoupled 1/z pinhole (explicitly *not* the matrix inverse) with pre-drawn size tiers and a depth-ordered OAM emit that never sorts. |
 | `boss` | "The boss IS the screen": the Mode 7 BG layer scaled and rotated as one rigid image under a frame-indexed matrix track (`m7_track` debut) — reveal 5.0→1.5, free rotation at 1.5, death recede — with sprites and HP pips composited over it. |

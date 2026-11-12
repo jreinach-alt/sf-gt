@@ -1,0 +1,85 @@
+#Title Results - Parc Ferme
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Tempo 144
+
+; Results screen: 145 BPM, C mixolydian, an upbeat rock tally loop.
+; (ZenLen 192: an 8.6 ms tick.  The driver applies the game's music-volume
+; fades on song ticks, so a tick shorter than a video frame keeps a
+; scene-change fade stepwise.)
+; No intro; a 12-bar loop (20 s): an eight-bar tune over C - C - Bb - F, then
+; a four-bar tag that climbs Ab - Bb - C (the cadence the title's anthem
+; arrives on) into a drum fill.
+;
+; A lead  B pick bass  C kick/snare/toms  D hats  E power guitar
+; F muted guitar
+; G and H are left empty: the credit tick plays constantly here.
+
+#EchoLength 96
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@saw lead_saw adsr 15 7 7 0
+@bass bass_slap adsr 15 7 7 16
+@pw gtr_power adsr 15 7 6 18
+@gtr guitar_mute
+@k kick
+@s snare gain F120
+@t tom
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+; bass: one bar on C2, moved with the driver transpose ( _ )
+!bs o2 l8 c c >c <c c c >c16 c16 <c
+!bt o2 l8 c c >c <c c c >c16 <b-16 g
+; power guitar accents and the tag's long chords
+!pa o2 l8 c4. c4. c4
+!pl o2 c2. c4
+; muted guitar sixteenths, major shape on C3
+!gj o3 l16 c c e c g c e c c c e c g c >c <g
+; drums
+!da @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4
+!db @k s0,4 @s s0,8 @k s0,8 s0,8 s0,8 @s s0,8 @k s0,8
+!dx @k s0,8 @s s0,8 @t s0,8 s1,8 @s s0,16 s0,16 @t s2,8 @s s0,8 s1,8
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+
+; ================= A: lead =================
+A @saw V94 p58 E1 l8 MP18,4,12
+A L
+A o5 e4 e d e g4. | r g a g e d c r | d4 d c d f4. | r f g f c4 r4
+A e4 e d e g4. | r g a >c ^4 <a g | f4 f d f b-4. | a2 r2
+A r c e- a- ^4 r4 | r d f b- ^4 r4 | r e g >c ^2 | r1
+
+; ================= B: bass =================
+B @bass V150 p64
+B L
+B [_0 !bs !bs _-2 !bs _+5 !bt ]2
+B _-4 !bs _-2 !bs _0 !bs !bt
+
+; ================= C: kick / snare / toms =================
+C V122 p64
+C L
+C [!da !db ]5 !da !dx
+
+; ================= D: hats / cymbals =================
+D V165 p76
+D L
+D !hc [!hh ]7
+D !hc [!hh ]3
+
+; ================= E: power guitar =================
+E @pw V80 p46
+E L
+E [_0 !pa !pa _+10 !pa _+5 !pa ]2
+E _+8 !pl _+10 !pl _0 o3 c1 c4 r2.
+
+; ================= F: muted guitar =================
+F @gtr V96 p88 E1
+F L
+F [_0 !gj !gj _-2 !gj _+5 !gj ]2
+F _-4 !gj _-2 !gj _0 !gj !gj

@@ -1,0 +1,152 @@
+#Title Garage
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Tempo 96
+
+; The front-end theme: 96 BPM, D major, a laid-back fusion groove.
+; 4-bar intro, then a 36-bar loop: A1 (vibes) A2 (horn + pad) B (borrowed
+; from D minor) A3 (full) and a 4-bar tag.  90 s per pass.
+;
+; Harmony is one voice: channel E plays four-note rootless voicings from the
+; chord samples (m7 on the third = a major ninth, maj7 on the third = a minor
+; ninth, half-diminished on the third = a dominant ninth).
+;
+; Channels G and H are the ones a sound effect ducks: they carry only the
+; vibes "pings" and a second pad line.
+
+#EchoLength 128
+#EchoVolume 30
+#EchoFeedback 52
+#FirFilter 80 32 12 4 0 0 0 0
+
+@vib bell
+@horn lead_soft adsr 12 7 7 0
+@bass bass_finger
+@M chord_maj7
+@m chord_m7
+@o chord_m7b5
+@q chord_quartal
+@str strings
+@k kick
+@r rim gain F100
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 24
+@rd cymbal adsr 15 7 7 26
+@cr cymbal adsr 15 7 7 15
+@t tom
+
+; ---- bass, one bar each (l16 = 12 ticks, a bar is 192) ----
+!b1 o2 l16 d8. d r8 a8 >d8. <a r8 d8
+!b2 o2 l16 c+8. c+ r8 g8 f+8. f+ r8 a+8
+!b3 o1 l16 b8. b r8 >f+8 b8. f+ r8 <b8
+!b4 o1 l16 a8. a r8 >e8 d8. d r8 f+8
+!b5 o2 l16 g8. g r8 >d8 <g8. >d r8 <g8
+!b6 o2 l16 f+8. f+ r8 >c+8 <<b8. b r8 >d+8
+!b7 o2 l16 e8. e r8 b8 >e8. <b r8 e8
+!b8 o1 l16 a8. a r8 >e8 <a8. a r8 >c+8
+!ba !b1 !b2 !b3 !b4 !b5 !b6 !b7 !b8
+!bb o2 l16 g8. g r8 >d8 <g8. b- r8 >d8 | <c8. c r8 g8 >c8. <b- r8 g8
+!bb o2 l16 f8. f r8 >c8 <f8. a r8 >c8 | <b-8. b- r8 >f8 <b-8. >d r8 f8
+!bb o2 l16 e8. e r8 b-8 >e8. <b- r8 g8 | <a8. a r8 >e8 g8. e r8 c+8
+!bb o2 l16 d8. d r8 a8 >d8. <a r8 f+8 | <a8. a r8 >e8 a8. e r8 c+8
+
+; ---- chord comping ----
+!ca o3 l8 @m f+4. f+ r4 r f+ | @o c+4. c+ a+4. a+ | @M d4. d r4 r d | @M >c4. c @o <f+4. f+
+!ca o3 l8 @m b4. b r4 r b | @m f+4. f+ @o d+4. d+ | @M g4. g r4 r g | @q e4. e @o c+4. c+
+!cb o3 l8 @M b-4. b- r4 r b- | @o e4. e r4 r e | @m a4. a r4 r a | @m d4. d r4 r d
+!cb o3 l8 @o e4. e r4 r e | @o c+4. c+ r4 r c+ | @m f+4. f+ r4 r f+ | @M g4. g @q e4. e
+
+; ---- drums ----
+!dk @k s0,4 @r s0,8. @k s0,8. s0,8 @r s0,4 | @k s0,4 @r s0,4. @k s0,16 s0,16 @r s0,4
+!df @k s0,4 @r s0,8. @k s0,8. s0,8 @r s0,4 | @k s0,4 @r s0,4 @t s0,8 s0,8 s1,8 s2,8
+!dh @k s0,2 @r s0,4. @k s0,8
+!hh l16 @h s0,8 @g s0,8 @h s0,8 @g s0 s0 @h s0,8 @g s0,8 @h s0,8 @oh s0,8
+!hc l16 @cr s1,4 @h s0,8 @g s0 s0 @h s0,8 @g s0,8 @h s0,8 @oh s0,8
+!hr @rd s0,4 s0,4 s0,4 s0,8 @g s0,8
+
+; ================= A: lead (vibes, then the horn) =================
+A V125 p56 E1 l8
+A [r1]4
+A L
+A @vib o4
+A r f+ a >c+ e2 | e d c+ <b a+2 | r d f+ a >c+2 | c <b a g f+2
+A >f+4. e d4 <b4 | >c+4. <a b a f+ d+ | e g b >d f+2 | e4. c+ ^2
+A @horn V128 MP14,4,24 o4
+A r f+ a >c+ e4. f+ | e d c+ <b a+4 >c+4 | r <d f+ a >c+4. e | c <b a g f+4 a4
+A >f+4. e d4 <b4 | >c+4. <a b a f+ d+ | e g b >d f+4. a | g4 f+ e ^2
+A o4
+A a2 b-4 >d4 | e4. d ^4 <b-4 | a2 ^ g a >c | d4. c ^4 <a4
+A b-2 >d4 e4 | g4. f e4 c+4 | d2 ^ <a >d f+ | e2. r4
+A o4
+A r f+ a >c+ e4. f+ | e d c+ <b a+4 >c+4 | r <d f+ a >c+4. e | c <b a g f+4 a4
+A >f+4. e d4 <b4 | >c+4. <a b a f+ d+ | e g b >d f+4. e | g4 f+ e ^4 c+4
+A d2. r4
+A @vib V125 MP0 o5
+A r4 b a f+4 e4 | r4 f+ a >c+4 <a4 | r b a f+ e4 r4
+
+; ================= B: bass =================
+B @bass V155 p64 l16
+B !b1 !b3 !b5 !b8
+B L
+B !ba !ba !bb !ba
+B !b1 !b8 !b1 !b8
+
+; ================= C: kick / rim / toms =================
+C V140 p62
+C @r [r4 s0,4 r4 s0,4]3 r4 s0,4 @t s0,8 s1,8 s2,8 s2,8
+C L
+C [!dk ]3 !df
+C [!dk ]3 !df
+C [!dh ]7 @k s0,4 @r s0,4 @t s0,8 s0,8 s1,8 s2,8
+C [!dk ]3 !df
+C !dk !df
+
+; ================= D: hats / cymbals =================
+D v13 p78
+D [!hh ]4
+D L
+D !hc [!hh ]7
+D !hc [!hh ]7
+D v9 [!hr ]8 v13
+D !hc [!hh ]7
+D [!hh ]4
+
+; ================= E: chords =================
+E V115 p44 E1
+E o3 l8 @m f+4. f+ r4 r f+ | @M d4. d r4 r d | @m b4. b r4 r b | @q e4. e @o c+4. c+
+E L
+E !ca !ca !cb !ca
+E o3 l8 @m f+4. f+ r4 r f+ | @M g4. g r4 r g | @m f+4. f+ r4 r f+ | @q e4. e @o c+4. c+
+
+; ================= F: string pad (guide tones) =================
+F @str v6 p86 E1
+F [r1]4
+F L
+F [r1]8
+F o4 f+1 e1 d1 c1 <b1 a1 g1 g2 f+2
+F o4 f1 e1 e1 d1 d1 c+1 c+1 <b1
+F o5 f+1 e1 d1 c1 <b1 a1 g1 g2 f+2
+F o4 f+1 e1 f+1 e1
+
+; ================= G: vibes pings (ducked by sound effects) =================
+G @vib v7 p98 E1 l8
+G [r1]4
+G L
+G [r1]8
+G o5 r4. a r4. >c+ | o5 r4. g r4. g+ | o5 r4. f+ r4. >c+ | o5 r4. e r4. f+
+G o5 r4. a r4. >d | o5 r4. e r4. d+ | o5 r4. f+ r4. b | o5 r4. f+ r4. e
+G [r1]8
+G o5 r4. a r4. >c+ | o5 r4. g r4. g+ | o5 r4. f+ r4. >c+ | o5 r4. e r4. f+
+G o5 r4. a r4. >d | o5 r4. e r4. d+ | o5 r4. f+ r4. b | o5 r4. f+ r4. e
+G o5 r4. a r4. >c+ | o5 r4. f+ r4. b | o5 r4. a r4. >c+ | o5 r4. f+ r4. e
+
+; ================= H: second pad line (ducked by sound effects) =================
+H @str v5 p38 E1
+H [r1]4
+H L
+H [r1]16
+H o4 d1 <b-1 >c1 <a1 g1 g1 a1 b1
+H o4 a1 g2 f+2 f+1 e1 d1 c+1 <b1 b2 a2
+H o4 a1 b1 a1 b2 a2

@@ -1,0 +1,18 @@
+[package]
+name = "fgt-render"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Review tool: renders a TAD project's songs / sound effects to WAV through
+# TAD's own S-SMP + S-DSP emulator crate.  Build it against a clone of
+# terrific-audio-driver at the vendored pin (822164b); build.sh rewrites the
+# two TAD_SRC paths below to point at that clone.
+[dependencies]
+compiler = { path = "TAD_SRC/crates/compiler" }
+tad-emu = { path = "TAD_SRC/crates/tad-emu" }
+
+[profile.release]
+opt-level = 3
+
+[workspace]

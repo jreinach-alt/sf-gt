@@ -1,0 +1,27 @@
+# fgt_race — SUPERFORGE GT's race kernel: car physics, the chase camera, the
+# rivals and the lap machine (scene-scoped game logic).
+#
+# The game state lives in game/forge_gt/state.toml; this feature claims only
+# the kernel's own scratch and the hardware multiplier.
+name = "fgt_race"
+role = "game_logic"
+depends = ["fgt_persp", "fgt_stream", "fgt_floor", "fgt_rom", "fgt_game_rom"]
+
+[[claims.dp]]
+name = "fgt_rc"
+bytes = 40               # +0 |unit| +2 sign +4 acc +6 |scale| +8 step x
+                         # +10 step y +12 t — the 16x16 magnitude product is
+                         # decomposed over the 8x8 multiplier and accumulated
+                         # here; +14 five stat levels being resolved (5 B,
+                         # +1 pad); +20 a 24-bit ROM pointer (+1 pad); +24 the
+                         # track's path offset, +26 its waypoint count, +28
+                         # its surface-table offset; +30 this car's speed band
+                         # * 2; +32 the car being stepped; +34/+36/+38 locals.
+                         # Race-lifetime words are written by fgtr_arm, the
+                         # rest before they are read, per call
+
+# The hardware ALU ($4202-$4206 + $4214-$4217), one whole resource: multiply
+# and divide share one state, so it has one owner per scene.
+[[claims.reg]]
+name = "fgt_alu"
+registers = ["ALU"]

@@ -1,0 +1,465 @@
+{
+  "_about": {
+    "file_type": "Terrific Audio Driver project file",
+    "version": "0.3.0"
+  },
+  "instruments": [
+    {
+      "name": "bass_finger",
+      "source": "samples/bass_finger.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1792,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 1,
+      "last_octave": 3,
+      "envelope": "adsr 14 3 5 13",
+      "comment": "fingered electric bass, attack + 2-period loop (tools/fgt/gen_audio_samples.py)"
+    },
+    {
+      "name": "bass_slap",
+      "source": "samples/bass_slap.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1792,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 1,
+      "last_octave": 3,
+      "envelope": "adsr 15 4 4 17",
+      "comment": "bright slap / pick bass, attack + 2-period loop"
+    },
+    {
+      "name": "bass_synth",
+      "source": "samples/bass_synth.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1920,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 1,
+      "last_octave": 3,
+      "envelope": "adsr 14 2 6 10",
+      "comment": "saw through a closing resonant low-pass, attack + 1-period loop"
+    },
+    {
+      "name": "lead_saw",
+      "source": "samples/lead_saw.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 12 2 6 8",
+      "comment": "single-cycle band-limited saw"
+    },
+    {
+      "name": "lead_pulse",
+      "source": "samples/lead_pulse.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 13 2 5 10",
+      "comment": "single-cycle band-limited 25% pulse"
+    },
+    {
+      "name": "lead_soft",
+      "source": "samples/lead_soft.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 10 1 6 6",
+      "comment": "single-cycle mellow horn-like tone"
+    },
+    {
+      "name": "organ",
+      "source": "samples/organ.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 5,
+      "envelope": "adsr 13 0 7 0",
+      "comment": "single-cycle drawbar organ"
+    },
+    {
+      "name": "sine",
+      "source": "samples/sine.wav",
+      "freq": 1000.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 3,
+      "last_octave": 7,
+      "envelope": "adsr 13 0 7 0",
+      "comment": "single-cycle sine (beeps)"
+    },
+    {
+      "name": "ep",
+      "source": "samples/ep.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1024,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 14 3 4 15",
+      "comment": "tine electric piano, bell attack + 2-period loop"
+    },
+    {
+      "name": "bell",
+      "source": "samples/bell.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1024,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 15 3 3 17",
+      "comment": "vibraphone / glock bar, clang attack + 1-period loop"
+    },
+    {
+      "name": "brass",
+      "source": "samples/brass.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1536,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 5,
+      "envelope": "adsr 12 2 6 6",
+      "comment": "brass, opening low-pass attack + 2-period loop"
+    },
+    {
+      "name": "guitar_mute",
+      "source": "samples/guitar_mute.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1024,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 5,
+      "envelope": "adsr 15 6 1 24",
+      "comment": "palm-muted guitar note, pick attack + 1-period loop"
+    },
+    {
+      "name": "gtr_power",
+      "source": "samples/gtr_power.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 256,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 1,
+      "last_octave": 4,
+      "envelope": "adsr 14 2 5 12",
+      "comment": "overdriven root+fifth (2:3 in a 256-sample loop); the note is the root"
+    },
+    {
+      "name": "chord_maj7",
+      "source": "samples/chord_maj7.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1024,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 4,
+      "envelope": "adsr 13 2 4 13",
+      "comment": "four-note major-seventh voicing 8:10:12:15 in one voice; the note is the lowest tone"
+    },
+    {
+      "name": "chord_m7",
+      "source": "samples/chord_m7.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1280,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 4,
+      "envelope": "adsr 13 2 4 13",
+      "comment": "four-note minor-seventh voicing 10:12:15:18 in one voice; the note is the lowest tone"
+    },
+    {
+      "name": "chord_m7b5",
+      "source": "samples/chord_m7b5.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 640,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 4,
+      "envelope": "adsr 13 2 4 13",
+      "comment": "four-note half-diminished voicing 5:6:7:9 in one voice (a rootless dominant ninth on its third)"
+    },
+    {
+      "name": "chord_quartal",
+      "source": "samples/chord_quartal.wav",
+      "freq": 250.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 1152,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 4,
+      "envelope": "adsr 13 2 4 13",
+      "comment": "three stacked fourths plus a major third 9:12:16:20 in one voice; the note is the lowest tone"
+    },
+    {
+      "name": "strings",
+      "source": "samples/strings.wav",
+      "freq": 1007.8125,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 5,
+      "envelope": "adsr 8 1 6 4",
+      "comment": "two saws 64 and 65 cycles in a 2048-sample loop (27 cents apart): freq = 32000 * 64.5 / 2048"
+    }
+  ],
+  "samples": [
+    {
+      "name": "kick",
+      "source": "samples/kick.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        16000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised kick, native 16 kHz"
+    },
+    {
+      "name": "snare",
+      "source": "samples/snare.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        18000,
+        15000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised snare, native 18 kHz (s1 = a deeper one for fills and hits)"
+    },
+    {
+      "name": "tom",
+      "source": "samples/tom.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        23000,
+        18000,
+        14000,
+        9000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+    },
+    {
+      "name": "clap",
+      "source": "samples/clap.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        16000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised hand clap, native 16 kHz"
+    },
+    {
+      "name": "hat_closed",
+      "source": "samples/hat_closed.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        32000,
+        25000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised closed hi-hat, native 32 kHz"
+    },
+    {
+      "name": "cymbal",
+      "source": "samples/cymbal.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        32000,
+        24000,
+        12000
+      ],
+      "envelope": "adsr 15 0 7 21",
+      "comment": "4096-sample noise loop: the envelope makes it an open hat (default), a crash or a ride"
+    },
+    {
+      "name": "rim",
+      "source": "samples/rim.wav",
+      "loop": "none",
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        32000,
+        22000
+      ],
+      "envelope": "gain F127",
+      "comment": "synthesised cross-stick / rim click"
+    },
+    {
+      "name": "engine",
+      "source": "samples/engine.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine note: four firing pulses in a 512-sample loop (firing period 128); played with play_pitch by the engine_NN ladder"
+    },
+    {
+      "name": "squeal",
+      "source": "samples/squeal.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        32000
+      ],
+      "envelope": "gain F127",
+      "comment": "tyre squeal: narrow-band noise loop"
+    },
+    {
+      "name": "rumble",
+      "source": "samples/rumble.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "low noise loop for grass, gravel and kerbs"
+    }
+  ],
+  "default_sfx_flags": {
+    "one_channel": true,
+    "interruptible": true
+  },
+  "high_priority_sound_effects": [
+    "count_go",
+    "final_lap",
+    "lap_chime",
+    "count_beep"
+  ],
+  "sound_effects": [
+    "wall_hit",
+    "car_contact",
+    "gear_shift",
+    "purchase",
+    "menu_select",
+    "menu_back",
+    "menu_deny",
+    "menu_move",
+    "credit_tick",
+    "engine_00",
+    "engine_01",
+    "engine_02",
+    "engine_03",
+    "engine_04",
+    "engine_05",
+    "engine_06",
+    "engine_07",
+    "engine_08",
+    "engine_09",
+    "engine_10",
+    "engine_11",
+    "engine_12",
+    "engine_13",
+    "engine_14",
+    "engine_15",
+    "engine_16",
+    "engine_17",
+    "engine_18",
+    "engine_19",
+    "engine_20",
+    "engine_21",
+    "engine_22",
+    "engine_23"
+  ],
+  "low_priority_sound_effects": [
+    "tyre_squeal",
+    "kerb_rumble",
+    "offroad_rumble"
+  ],
+  "sound_effect_file": "sound-effects.txt",
+  "songs": [
+    {
+      "name": "title",
+      "source": "mml/title.mml"
+    },
+    {
+      "name": "garage",
+      "source": "mml/garage.mml"
+    },
+    {
+      "name": "race_a",
+      "source": "mml/race_a.mml"
+    },
+    {
+      "name": "race_b",
+      "source": "mml/race_b.mml"
+    },
+    {
+      "name": "race_c",
+      "source": "mml/race_c.mml"
+    },
+    {
+      "name": "race_d",
+      "source": "mml/race_d.mml"
+    },
+    {
+      "name": "win",
+      "source": "mml/win.mml"
+    },
+    {
+      "name": "lose",
+      "source": "mml/lose.mml"
+    },
+    {
+      "name": "results",
+      "source": "mml/results.mml"
+    }
+  ]
+}

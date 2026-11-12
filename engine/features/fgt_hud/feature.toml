@@ -1,0 +1,48 @@
+# fgt_hud — SUPERFORGE GT's race readout (scene-scoped).
+#
+# TEXT (fgt_text's BG3 surface): lap, race time, the fixed labels, and the
+# circuit's minimap in 64 tiles of the text layer's CHR.
+# SPRITES (OAM 0..23, OBJ palette 6, in front of the cars): the start lights,
+# the position badge, the speed in large digits, the rev bar, the banners
+# (FINAL LAP / FINISH / PAUSE / WRONG WAY), a corner arrow read off the racing
+# line ahead (which way it turns and how hard) and a dot per car on the minimap.
+#
+# The sprite tiles live in the part of fgt_cars' OBJ claim the car slots do
+# not use (tools/fgt/pack.py lays them out). The fixed ones are uploaded at
+# scene enter; the start lights, the badge and the banners are PATCHED into a
+# small dynamic strip as they change, through fgt_cars' one-upload-a-VBlank
+# stage — a HUD patch simply takes that frame's turn, so the VBlank budget is
+# the car feature's own and no second upload path exists.
+name = "fgt_hud"
+role = "consumer"
+depends = ["fgt_text", "fgt_text_bg", "fgt_race", "fgt_cars", "oam_sprites",
+           "fgt_ui_rom", "fgt_tracks"]
+
+[[claims.dp]]
+name = "fgt_hd"
+bytes = 36               # +0 the speed drawn, +2/+4/+6 scratch, +8 the patch
+                         # each dynamic cell HOLDS (4 words), +16 the patch it
+                         # WANTS (4 words), +24 frames the FINAL LAP banner
+                         # has left, +26 the seconds drawn, +28 scratch, +30
+                         # the lap digit drawn, +32 the rev step drawn, +34
+                         # the rival whose minimap dot is next
+
+[[claims.cgram]]
+name = "fgt_hud_pal"
+words = 16
+at = 224                 # OBJ palette 6
+
+[[claims.oam]]
+name = "fgt_hud_oam"
+sprites = 24
+at = 0
+
+# the enter-time uploads (forced blank), on a declared channel
+[[claims.dma_init]]
+name = "fgt_hud_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+
+[init]
+zero = ["fgt_hd"]

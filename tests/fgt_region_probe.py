@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""fgt_region_probe.py — one race start under ONE console region, measured in
+REAL seconds. A helper for tests/test_forge_gt_region.py, not a test module.
+
+A separate process because the emulator's region is fixed for the life of the
+process (`SF_REGION`, read once by vendor/mesen_runner.py); the test forks
+one probe per region and compares their JSON.
+
+The script is written in seconds, not frames — a player holds the throttle
+for five seconds on either console — and each region converts with its own
+frame rate. Prints one `FGTRGN {json}` line.
+
+    SF_REGION=pal python3 tests/fgt_region_probe.py
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+
+import fgt_drive as D  # noqa: E402
+from fgt_drive import Session, W  # noqa: E402
+
+# frames per second of each console's video (NTSC 60.0988, PAL 50.0070)
+FPS = {"ntsc": 21_477_270 / (1364 * 262 - 2), "pal": 21_281_370 / (1364 * 312)}
+
+
+def main() -> int:
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    fps = FPS[region]
+    out = dict(region=region)
+    with Session() as s:
+        s.g.boot_to_home()
+        out["pal_flag"] = s.m.read_u16(W, s.at("ES_RGN_PAL"))
+        s.g.poke_career(credits=0, model=2, prog=11)
+        s.g.enter_event(2, settle=1)             # the oval: a long straight
+        # ---- the countdown: frames from the scene's first tick to the start -
+        fr = s.at("US_FRAMES", "race")
+        while s.m.read_u16(W, fr) == 0:
+            s.m.advance(1)
+        frames = 1
+        while s.g.race("US_PHASE") == 0:
+            s.m.advance(1)
+            frames += 1
+        out["countdown_s"] = frames / fps
+        # (the five rivals stay: the grid off the line is the busiest the
+        # frame gets, and that is what the overrun check should measure. The
+        # run is tick-for-tick the same on both consoles — the pad is held —
+        # so a bump, if there is one, is the same bump.)
+        # ---- five real seconds of throttle, then two of full lock ------------
+        c0 = s.g.cars()[0]
+        dist, prev, dropped, worst = 0.0, c0, 0, 0
+        f0 = s.m.read_u16(W, fr)
+        lines = 312 if region == "pal" else 262
+        n_straight, n_turn = round(5.0 * fps), round(2.0 * fps)
+        for i in range(n_straight + n_turn):
+            pad = {"b": True} if i < n_straight else {"b": True, "right": True}
+            s.m.advance(1, pad1=pad)
+            c = s.g.cars()[0]
+            dist += math.hypot(((c["X"] - prev["X"] + 2048) % 4096) - 2048 + (c["FX"] - prev["FX"]) / 256,
+                               ((c["Y"] - prev["Y"] + 2048) % 4096) - 2048 + (c["FY"] - prev["FY"]) / 256)
+            prev = c
+            if i == n_straight - 1:
+                out["dist_5s"] = dist
+                out["speed_5s"] = c["SPD"]
+                h5 = c["H"]
+            v = s.m.read_u16(W, s.at("US_LOAD_V"))
+            worst = max(worst, v - 225 if v >= 225 else v + lines - 225)
+        f1 = s.m.read_u16(W, fr)
+        out["dropped"] = (n_straight + n_turn) - (f1 - f0)
+        out["worst_lines"] = worst
+        out["lines"] = lines
+        out["turned_2s"] = (prev["H"] - h5) & 0xFFFF
+        out["dist_7s"] = dist
+        clk = s.m.read_bytes(W, s.at("US_CLOCK", "race"), 6)
+        out["clock_s"] = clk[4] * 60 + clk[2] + clk[0] / 60.0
+        out["real_s"] = (n_straight + n_turn) / fps
+        out["ticks"] = s.g.race("US_TICKS")
+    print("FGTRGN " + json.dumps(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

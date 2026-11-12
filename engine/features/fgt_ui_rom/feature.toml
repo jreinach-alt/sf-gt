@@ -1,0 +1,99 @@
+# fgt_ui_rom — SUPERFORGE GT's interface art (global blob feature): the font,
+# the four full-screen BG1 images (title + three menu backdrops), the BG2 panel
+# tiles, and the OBJ sheets (menu icons, race HUD sprites, HUD digits).
+# docs/fgt/art_bible.md section 5; tools/fgt/ui_convert.py writes the files.
+#
+# Each image claim is the art BUDGET (896 tiles for the title, 640 for a
+# backdrop), not this drop's tile count: the claim site pads the file up to
+# its claim, so re-drawn art that stays in budget never moves another blob.
+name = "fgt_ui_rom"
+role = "blob"
+
+[[claims.rom]]
+name = "fgt_font"
+bytes = 1536             # 96 glyphs x 16 B, 2bpp, ASCII 32..127
+
+[[claims.rom]]
+name = "fgt_font_pal"
+bytes = 32               # CGRAM 0..15: four 3-colour text sets
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_ui_title_chr"
+bytes = 28672            # 896 tiles x 32 B
+
+[[claims.rom]]
+name = "fgt_ui_title_map"
+bytes = 1792             # 32 x 28 tilemap words
+
+[[claims.rom]]
+name = "fgt_ui_title_pal"
+bytes = 256              # CGRAM 0..127
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_ui_home_chr"
+bytes = 20480            # 640 tiles x 32 B
+
+[[claims.rom]]
+name = "fgt_ui_home_map"
+bytes = 1792
+
+[[claims.rom]]
+name = "fgt_ui_home_pal"
+bytes = 256
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_ui_shop_chr"
+bytes = 20480
+
+[[claims.rom]]
+name = "fgt_ui_shop_map"
+bytes = 1792
+
+[[claims.rom]]
+name = "fgt_ui_shop_pal"
+bytes = 256
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_ui_event_chr"
+bytes = 20480
+
+[[claims.rom]]
+name = "fgt_ui_event_map"
+bytes = 1792
+
+[[claims.rom]]
+name = "fgt_ui_event_pal"
+bytes = 256
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_ui_panels"
+bytes = 2048             # up to 64 BG2 panel tiles x 32 B
+
+[[claims.rom]]
+name = "fgt_icons"
+bytes = 3072             # 96 OBJ tiles
+
+[[claims.rom]]
+name = "fgt_icons_pal"
+bytes = 32
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_hud_obj"
+bytes = 8192             # 256 OBJ tiles
+
+[[claims.rom]]
+name = "fgt_hud_obj_pal"
+bytes = 32
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_race_obj"
+bytes = 7168             # the race's non-car OBJ tiles, laid out as they sit
+                         # in VRAM (tools/fgt/pack.py pack_race_obj): 64 tiles
+                         # of the HUD's dynamic strip + 160 fixed tiles

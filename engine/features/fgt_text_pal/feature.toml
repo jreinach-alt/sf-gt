@@ -1,0 +1,12 @@
+# fgt_text_pal — the text colours for a scene that has no front-end screen
+# palette of its own (the race): CGRAM 1..15, four 3-colour text sets, from
+# the interface artist's font palette (scene-scoped).
+name = "fgt_text_pal"
+role = "companion"
+depends = ["fgt_ui_rom"]
+
+[[claims.cgram]]
+name = "fgt_txt_pal"
+words = 15
+at = 1                   # BG3 2bpp palettes 0..3 are CGRAM 0..15; word 0 is
+                         # the backdrop and belongs to whoever owns that

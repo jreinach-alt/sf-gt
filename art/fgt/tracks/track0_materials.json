@@ -1,0 +1,490 @@
+{
+ "track": 0,
+ "name": "SUNSET BAY",
+ "materials": [
+  {
+   "index": 0,
+   "name": "tarmac",
+   "rgb555": [
+    11,
+    11,
+    12
+   ],
+   "surface": "road",
+   "pixels": 445112
+  },
+  {
+   "index": 1,
+   "name": "tarmac_speck",
+   "rgb555": [
+    10,
+    10,
+    12
+   ],
+   "surface": "road",
+   "pixels": 29438
+  },
+  {
+   "index": 2,
+   "name": "line",
+   "rgb555": [
+    30,
+    29,
+    28
+   ],
+   "surface": "road",
+   "pixels": 37551
+  },
+  {
+   "index": 3,
+   "name": "kerb_a",
+   "rgb555": [
+    27,
+    8,
+    6
+   ],
+   "surface": "kerb",
+   "pixels": 10526
+  },
+  {
+   "index": 4,
+   "name": "kerb_b",
+   "rgb555": [
+    30,
+    30,
+    29
+   ],
+   "surface": "kerb",
+   "pixels": 10422
+  },
+  {
+   "index": 5,
+   "name": "start_w",
+   "rgb555": [
+    31,
+    31,
+    31
+   ],
+   "surface": "start",
+   "pixels": 240
+  },
+  {
+   "index": 6,
+   "name": "start_k",
+   "rgb555": [
+    3,
+    3,
+    4
+   ],
+   "surface": "start",
+   "pixels": 240
+  },
+  {
+   "index": 7,
+   "name": "chevron",
+   "rgb555": [
+    30,
+    24,
+    6
+   ],
+   "surface": "road",
+   "pixels": 5632
+  },
+  {
+   "index": 8,
+   "name": "board",
+   "rgb555": [
+    30,
+    30,
+    29
+   ],
+   "surface": "grass",
+   "pixels": 1872
+  },
+  {
+   "index": 9,
+   "name": "board_bar",
+   "rgb555": [
+    27,
+    8,
+    6
+   ],
+   "surface": "grass",
+   "pixels": 432
+  },
+  {
+   "index": 10,
+   "name": "grass",
+   "rgb555": [
+    13,
+    20,
+    8
+   ],
+   "surface": "grass",
+   "pixels": 3420684
+  },
+  {
+   "index": 11,
+   "name": "grass_l",
+   "rgb555": [
+    16,
+    23,
+    10
+   ],
+   "surface": "grass",
+   "pixels": 113820
+  },
+  {
+   "index": 12,
+   "name": "grass_d",
+   "rgb555": [
+    10,
+    17,
+    6
+   ],
+   "surface": "grass",
+   "pixels": 107959
+  },
+  {
+   "index": 13,
+   "name": "flower",
+   "rgb555": [
+    30,
+    26,
+    12
+   ],
+   "surface": "grass",
+   "pixels": 10336
+  },
+  {
+   "index": 14,
+   "name": "sand",
+   "rgb555": [
+    29,
+    25,
+    17
+   ],
+   "surface": "sand",
+   "pixels": 870504
+  },
+  {
+   "index": 15,
+   "name": "sand_d",
+   "rgb555": [
+    26,
+    22,
+    14
+   ],
+   "surface": "sand",
+   "pixels": 30074
+  },
+  {
+   "index": 16,
+   "name": "sand_l",
+   "rgb555": [
+    30,
+    27,
+    20
+   ],
+   "surface": "sand",
+   "pixels": 59922
+  },
+  {
+   "index": 17,
+   "name": "foam",
+   "rgb555": [
+    31,
+    30,
+    29
+   ],
+   "surface": "sand",
+   "pixels": 81428
+  },
+  {
+   "index": 18,
+   "name": "surf",
+   "rgb555": [
+    11,
+    25,
+    24
+   ],
+   "surface": "sand",
+   "pixels": 144200
+  },
+  {
+   "index": 19,
+   "name": "shallow",
+   "rgb555": [
+    7,
+    22,
+    23
+   ],
+   "surface": "sand",
+   "pixels": 1176910
+  },
+  {
+   "index": 20,
+   "name": "shallow_l",
+   "rgb555": [
+    14,
+    27,
+    26
+   ],
+   "surface": "sand",
+   "pixels": 68834
+  },
+  {
+   "index": 21,
+   "name": "deep",
+   "rgb555": [
+    4,
+    14,
+    21
+   ],
+   "surface": "wall",
+   "pixels": 8400797
+  },
+  {
+   "index": 22,
+   "name": "deep_d",
+   "rgb555": [
+    3,
+    11,
+    18
+   ],
+   "surface": "wall",
+   "pixels": 997388
+  },
+  {
+   "index": 23,
+   "name": "glint",
+   "rgb555": [
+    31,
+    21,
+    13
+   ],
+   "surface": "wall",
+   "pixels": 214920
+  },
+  {
+   "index": 24,
+   "name": "glint2",
+   "rgb555": [
+    31,
+    26,
+    20
+   ],
+   "surface": "wall",
+   "pixels": 80595
+  },
+  {
+   "index": 25,
+   "name": "barrier_w",
+   "rgb555": [
+    29,
+    28,
+    27
+   ],
+   "surface": "wall",
+   "pixels": 106624
+  },
+  {
+   "index": 26,
+   "name": "barrier_r",
+   "rgb555": [
+    22,
+    22,
+    21
+   ],
+   "surface": "wall",
+   "pixels": 106560
+  },
+  {
+   "index": 27,
+   "name": "palm_d",
+   "rgb555": [
+    4,
+    13,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 103935
+  },
+  {
+   "index": 28,
+   "name": "palm_m",
+   "rgb555": [
+    7,
+    18,
+    9
+   ],
+   "surface": "wall",
+   "pixels": 52390
+  },
+  {
+   "index": 29,
+   "name": "palm_l",
+   "rgb555": [
+    12,
+    23,
+    11
+   ],
+   "surface": "wall",
+   "pixels": 7605
+  },
+  {
+   "index": 30,
+   "name": "shade_g",
+   "rgb555": [
+    9,
+    16,
+    6
+   ],
+   "surface": "grass",
+   "pixels": 48366
+  },
+  {
+   "index": 31,
+   "name": "shade_s",
+   "rgb555": [
+    24,
+    20,
+    13
+   ],
+   "surface": "sand",
+   "pixels": 2028
+  },
+  {
+   "index": 32,
+   "name": "roof",
+   "rgb555": [
+    25,
+    12,
+    8
+   ],
+   "surface": "wall",
+   "pixels": 6688
+  },
+  {
+   "index": 33,
+   "name": "roof_d",
+   "rgb555": [
+    20,
+    9,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 3344
+  },
+  {
+   "index": 34,
+   "name": "roof_l",
+   "rgb555": [
+    28,
+    16,
+    12
+   ],
+   "surface": "wall",
+   "pixels": 1672
+  },
+  {
+   "index": 35,
+   "name": "wall_w",
+   "rgb555": [
+    30,
+    29,
+    27
+   ],
+   "surface": "wall",
+   "pixels": 2888
+  },
+  {
+   "index": 36,
+   "name": "brolly_r",
+   "rgb555": [
+    28,
+    9,
+    11
+   ],
+   "surface": "sand",
+   "pixels": 2268
+  },
+  {
+   "index": 37,
+   "name": "brolly_y",
+   "rgb555": [
+    31,
+    26,
+    9
+   ],
+   "surface": "sand",
+   "pixels": 2464
+  },
+  {
+   "index": 38,
+   "name": "brolly_b",
+   "rgb555": [
+    9,
+    15,
+    27
+   ],
+   "surface": "sand",
+   "pixels": 0
+  },
+  {
+   "index": 39,
+   "name": "plank",
+   "rgb555": [
+    21,
+    15,
+    9
+   ],
+   "surface": "wall",
+   "pixels": 1386
+  },
+  {
+   "index": 40,
+   "name": "plank_d",
+   "rgb555": [
+    17,
+    12,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 726
+  },
+  {
+   "index": 41,
+   "name": "hull",
+   "rgb555": [
+    30,
+    30,
+    30
+   ],
+   "surface": "wall",
+   "pixels": 3036
+  },
+  {
+   "index": 42,
+   "name": "rock",
+   "rgb555": [
+    16,
+    15,
+    14
+   ],
+   "surface": "wall",
+   "pixels": 4250
+  },
+  {
+   "index": 43,
+   "name": "rock_l",
+   "rgb555": [
+    21,
+    20,
+    19
+   ],
+   "surface": "wall",
+   "pixels": 1150
+  }
+ ]
+}

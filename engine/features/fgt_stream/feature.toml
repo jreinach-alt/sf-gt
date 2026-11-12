@@ -1,0 +1,59 @@
+# fgt_stream — SUPERFORGE GT's leading-edge world streamer (scene-scoped).
+#
+# mode7_stream's kernels (position-wrapped 128-B row/col slices staged in
+# WRAM on the main thread, drained as multi-queue GP-DMA in VBlank; rows by
+# span-decomposed MVN, columns by an 8x-unrolled strided copy; the clamp never
+# snaps) with ONE difference that makes it a sibling: the world blob is
+# selected at RUNTIME. mode7_stream binds a blob at assembly time through
+# M7S_BLOB_BANK; this rail streams six circuits out of one 1.5 MB claim, so
+# the chunk bank is base + the track's first chunk + (row >> 6), with the
+# track's first chunk read from fgt_floor's FGT_WCHUNK.
+#
+# The camera here is slow by this kernel's standards: the fastest car covers
+# under one tile a frame, so the staged worst case is two rows and two columns
+# (a diagonal crossing both grids twice across a frame boundary). TWO slots
+# per axis is the declared quota, and the clamp never snaps: a frame that
+# somehow owed a third simply stages it next frame.
+name = "fgt_stream"
+role = "feature"
+depends = ["fgt_tracks", "fgt_floor", "fgt_persp"]
+
+[[claims.dp]]
+name = "fgt_st_hot"
+bytes = 22               # +0 cam_tx +2 cam_ty +4 last_tx +6 last_ty (u16),
+                         # +8 row_cnt +9 col_cnt (u8), +10.. kernel locals
+                         # K0..K5 (MVN consumes A/X/Y, so span math lives in DP)
+
+[[claims.dp]]
+name = "fgt_st_nmi"
+bytes = 2                # NMI dispatch loop scratch (remaining-slot count)
+
+[[claims.wram]]
+name = "fgt_st_rows"
+bytes = 256              # 2 row slots x 128 B, position-wrapped dest indexing
+dma_source = true
+
+[[claims.wram]]
+name = "fgt_st_cols"
+bytes = 256              # 2 col slots x 128 B
+dma_source = true
+
+[[claims.wram]]
+name = "fgt_st_meta"
+bytes = 8                # 2 + 2 per-slot VMADD words (rows, then cols)
+
+[[claims.hdma]]
+name = "fgt_mzs"
+registers = ["VMDATAL"]
+mode = 0
+band = "scene"
+phase = "vblank"         # GP-DMA channel, time-shared with active HDMA; the
+channels = 1             # NMI core re-arms $43xx from the shadow afterwards
+
+[claims.dma]
+vblank_bytes_per_frame = 512         # 4 slots x 128 B, worst frame
+vblank_transfers_per_frame = 4
+
+[init]
+zero = ["fgt_st_hot", "fgt_st_nmi"]  # buffers/meta are write-before-read by
+                                     # construction (staged slots only)

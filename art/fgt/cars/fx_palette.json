@@ -1,0 +1,136 @@
+{
+ "about": "SUPERFORGE GT effects palette = OBJ palette 6, shared with the HUD sprites (same sixteen colours as art/fgt/ui/uipal.py HUD). Index 0 is transparent. RGB888, already SNES 5-bit. Written by fx_pixelate.py.",
+ "colours": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   8,
+   8,
+   8
+  ],
+  [
+   57,
+   57,
+   74
+  ],
+  [
+   123,
+   123,
+   140
+  ],
+  [
+   189,
+   189,
+   206
+  ],
+  [
+   247,
+   247,
+   247
+  ],
+  [
+   115,
+   16,
+   16
+  ],
+  [
+   239,
+   33,
+   33
+  ],
+  [
+   247,
+   132,
+   24
+  ],
+  [
+   247,
+   214,
+   33
+  ],
+  [
+   255,
+   247,
+   156
+  ],
+  [
+   8,
+   82,
+   33
+  ],
+  [
+   41,
+   222,
+   74
+  ],
+  [
+   140,
+   107,
+   66
+  ],
+  [
+   206,
+   173,
+   123
+  ],
+  [
+   57,
+   156,
+   247
+  ]
+ ],
+ "effects": {
+  "flame": {
+   "file": "frames/fx_flame.png",
+   "frames": 4,
+   "size": [
+    16,
+    16
+   ],
+   "pin": [
+    8,
+    2
+   ]
+  },
+  "smoke": {
+   "file": "frames/fx_smoke.png",
+   "frames": 4,
+   "size": [
+    16,
+    16
+   ],
+   "pin": [
+    8,
+    14
+   ]
+  },
+  "dust": {
+   "file": "frames/fx_dust.png",
+   "frames": 4,
+   "size": [
+    16,
+    16
+   ],
+   "pin": [
+    8,
+    14
+   ]
+  },
+  "sparks": {
+   "file": "frames/fx_sparks.png",
+   "frames": 4,
+   "size": [
+    16,
+    16
+   ],
+   "pin": [
+    8,
+    13
+   ]
+  }
+ },
+ "pin_note": "pin = the sprite pixel to place on the effect's source: the exhaust tip for flame (it streams down the screen), the ground under the tyre for smoke and dust, the scrape point for sparks."
+}

@@ -1,0 +1,95 @@
+"""fgt_model.py — the SUPERFORGE GT driving model, restated in Python.
+
+Not a test module. `mirror()` is one race tick of the player's car written
+out from the model's description (tools/fgt/gen_game_data.py's docstring and
+engine/features/fgt_race), and `Rows` is the set of stat-table rows a car's
+levels select. tests/test_forge_gt_tuning.py steps it beside the ROM;
+tests/test_fgt_tools.py uses it to ask what the tables MEAN (does every TOP
+level have its own top speed?) without a console.
+
+The levels come from the catalogue source (CARS / PARTS), never from the ROM.
+"""
+from __future__ import annotations
+
+import struct
+import sys
+from pathlib import Path
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+import gen_game_data as CAT  # noqa: E402
+
+JOY_B, JOY_Y, JOY_LEFT, JOY_RIGHT = 1 << 15, 1 << 14, 1 << 9, 1 << 8
+SURF_GRASS, SURF_SAND = 2, 3
+
+
+def levels(model: int, parts=()) -> list:
+    lv = list(CAT.CARS[model][6])
+    for p in parts:
+        lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
+    return [min(CAT.LEVELS - 1, max(0, v)) for v in lv]
+
+
+class Rows:
+    """The stat-table rows a car with these levels drives by."""
+
+    def __init__(self, lv):
+        blob, off = CAT.tables()
+        acc, top, grip, brk, hnd = lv
+        w = lambda o, n: list(struct.unpack_from(f"<{n}H", blob, o))  # noqa: E731
+        self.acc = w(off["ACCTOP"] + (acc * 16 + top) * 32, 16)
+        self.grip = w(off["GRIP"] + grip * 32, 16)
+        self.steer = w(off["STEER"] + hnd * 32, 16)
+        self.vmax = w(off["VMAX"] + top * 2, 1)[0]
+        self.brake = w(off["BRAKE"] + brk * 2, 1)[0] >> 8
+        self.slip_max = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
+        self.grass = (int(round(CAT.GRASS_CAP * 256)), int(round(CAT.GRASS_DRAG * 256)))
+        self.sand = (int(round(CAT.SAND_CAP * 256)), int(round(CAT.SAND_DRAG * 256)))
+
+
+def mirror(st: dict, joy: int, T: Rows) -> dict:
+    """One race tick of the player's car: the driving model, restated.
+
+    st: SPD (8.8), SPF (8 more fraction bits), H, VD (65536 = a turn), SURF
+    (the surface the car stood on when the tick began: road 0, kerb 1, grass
+    2, sand 3 — the kernel folds the art's other road codes, start line and
+    painted run-off, into 0 when it reads the world, and
+    tests/test_forge_gt_race_rules.py checks THAT against the art bible).
+    """
+    spd, spf, h, vd, surf = st["SPD"], st["SPF"], st["H"], st["VD"], st["SURF"]
+    band = min(spd >> 7, CAT.BANDS - 1)
+    # ---- the pad: the nose turns at the handling row's rate -----------------
+    if joy & JOY_LEFT:
+        h = (h - T.steer[band]) & 0xFFFF
+    if joy & JOY_RIGHT:
+        h = (h + T.steer[band]) & 0xFFFF
+    # ---- grip: the direction of travel follows, as fast as the tyres allow --
+    g = T.grip[band] >> 1 if surf >= SURF_GRASS else T.grip[band]
+    d = (h - vd) & 0xFFFF
+    sign = 1
+    if d >= 0x8000:
+        d, sign = 0x10000 - d, -1
+    if d <= g:
+        vd = h
+    else:
+        slip = d - g
+        vd = (vd + sign * g) & 0xFFFF
+        if slip >= T.slip_max:
+            h = (vd + sign * T.slip_max) & 0xFFFF
+            slip = T.slip_max
+        spd = max(0, spd - (slip >> 7))
+    # ---- throttle, brake, coast ---------------------------------------------
+    if joy & JOY_Y:
+        spd = max(0, spd - T.brake)
+    elif joy & JOY_B:
+        a = T.acc[band] >> 1 if surf >= SURF_GRASS else T.acc[band]
+        t = a + spf
+        spf = t & 255
+        spd = min(spd + (t >> 8), T.vmax)
+    elif spd:
+        spd -= 1
+    # ---- the surface's drag ---------------------------------------------------
+    for code, (cap, drag) in ((SURF_GRASS, T.grass), (SURF_SAND, T.sand)):
+        if surf == code and spd >= cap:
+            spd -= drag
+    return dict(SPD=spd, SPF=spf, H=h, VD=vd)

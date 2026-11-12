@@ -1,0 +1,53 @@
+# fgt_persp — SUPERFORGE GT's PPU-offloaded perspective (scene-scoped).
+#
+# mode7_persp's technique — two INDIRECT HDMA channels streaming ROM pose rows
+# through M7A/B and M7C/D, retargeted by rewriting pointers in VBlank — with
+# this rail's own camera: FGT_POSES headings (512, against the kit's 64), a
+# FGT_SEAM-line sky band above the floor, and ONE pose blob for both channels
+# (the C/D row of heading theta is the A/B row of theta - 90 degrees; see
+# fgt_rom). A sibling rather than a parameterisation of mode7_persp because
+# the pointer arithmetic, the blob count and the band split all differ.
+name = "fgt_persp"
+role = "feature"
+depends = ["fgt_rom"]
+
+[[claims.hdma]]
+name = "fgt_m7ab"
+registers = ["M7A", "M7B"]
+mode = 3
+indirect = true
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.hdma]]
+name = "fgt_m7cd"
+registers = ["M7C", "M7D"]
+mode = 3
+indirect = true
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.wram]]
+name = "fgt_persp_idx"
+bytes = 32               # two 16-B HDMA index tables (head-skip + 2 spans)
+
+[[claims.dp]]
+name = "fgt_m7org"
+bytes = 8                # M7X, M7Y, M7HOFS, M7VOFS shadows (NMI commits)
+
+[[claims.dp]]
+name = "fgt_pose"
+bytes = 4                # +0 pose wanted (u16, 0..FGT_POSES-1)
+                         # +2 pose applied (the NMI hook commits wanted ->
+                         #    applied in VBlank; retargeting is a VBlank act)
+
+[init]
+zero = ["fgt_persp_idx", "fgt_m7org", "fgt_pose"]
+
+# The Mode 7 camera origin, CPU-written in the NMI hook every frame. $210D and
+# $210E are M7HOFS/M7VOFS but physically BG1HOFS/BG1VOFS — one port, one name.
+[[claims.reg]]
+name = "fgt_m7_origin"
+registers = ["BG1HOFS", "BG1VOFS", "M7X", "M7Y"]

@@ -1,0 +1,39 @@
+# forge_gt — SUPERFORGE GT: a career racing game. Buy a car, win prize money
+# on six Mode 7 circuits, spend it on parts that change how the car drives.
+#
+# A 4 MB LoROM image (vendor/rom/lorom_4m.cfg): six 256 KB worlds, a 256 KB
+# pose table and the pre-rendered car frames do not fit the kit's 512 KB
+# shape, and the allocator does not bound ROM (the linker config owns the
+# cartridge size).
+globals = ["scene_mgr", "input", "fade", "oam_sprites",
+           "fgt_rom", "fgt_tracks", "fgt_ui_rom", "fgt_text",
+           "fgt_cars_rom", "fgt_game_rom", "audio", "fgt_tad_rom",
+           "fgt_save", "region"]
+
+[[scene]]
+id = "title"
+features = ["fgt_screen", "fgt_text_bg"]
+
+[[scene]]
+id = "menu"
+features = ["fgt_screen", "fgt_text_bg", "fgt_show"]
+
+[[scene]]
+id = "race"
+features = ["fgt_floor", "fgt_persp", "fgt_stream", "split_band", "fgt_sky",
+            "fgt_text_bg", "fgt_text_pal", "fgt_race", "fgt_snd", "fgt_cars", "fgt_hud", "fgt_fx"]
+
+[[edge]]
+from = "title"
+to = "menu"
+style = "fade"
+
+[[edge]]
+from = "menu"
+to = "race"
+style = "fade"
+
+[[edge]]
+from = "race"
+to = "menu"
+style = "fade"

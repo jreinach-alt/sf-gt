@@ -1,0 +1,7 @@
+home: ground point (70, 143); over 8 models x 64 positions the cars cover x 40..99, y 119..147
+      free area x 8..108, y 36..166: spare left 32, right 9, top 83, bottom 19 px
+
+shop: ground point (71, 147); over 8 models x 64 positions the cars cover x 41..100, y 123..151
+      free area x 8..108, y 36..166: spare left 33, right 8, top 87, bottom 15 px
+
+RESULT: clear — no pixel of any car at any position enters a panel or leaves the free area

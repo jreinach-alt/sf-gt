@@ -1,0 +1,56 @@
+# fgt_floor — SUPERFORGE GT's Mode 7 floor: the interleaved VRAM region, the
+# floor palette and the enter-time uploads for a RUNTIME-selected track
+# (scene-scoped).
+#
+# mode7_floor's job with two differences that make it a sibling: the track is
+# a runtime number (six circuits share one ROM, so every blob address is
+# base + track * stride rather than an assemble-time symbol), and the floor
+# palette is 80 colours at CGRAM 48..127 — this rail's race frame keeps words
+# 0..47 for the backdrop, the HUD text and the horizon (docs/fgt/art_bible.md
+# section 1), where mode7_floor pins its 17 colours at word 0.
+name = "fgt_floor"
+role = "feature"
+depends = ["fgt_tracks"]
+
+[[claims.vram]]
+name = "fgt_m7"
+kind = "mode7"           # the whole interleaved 32 KB, words $0000-$3FFF
+
+[[claims.cgram]]
+name = "fgt_floor_pal"
+words = 80
+at = 48                  # Mode 7 pixel values are absolute CGRAM indices; the
+                         # track tilesets are authored against 48..127
+
+[[claims.dp]]
+name = "fgt_trk"
+bytes = 4                # +0 track number (u16, 0..FGT_N_TRACKS-1)
+                         # +2 the track's first world chunk (u16 = track * 8)
+
+[[claims.dp]]
+name = "fgt_fscr"
+bytes = 8                # enter-time upload scratch; every routine writes
+                         # before it reads, per call — no boot zeroing
+
+# The enter-time uploads: Mode 7 CHR walks the ODD VRAM bytes (VMDATAH), the
+# seed tilemap rows walk the EVEN bytes (VMDATAL). Both mode 0, both under
+# scene_mgr's forced-blank enter.
+[[claims.dma_init]]
+name = "fgt_chr_up"
+channel = 0
+registers = ["VMDATAH"]
+mode = 0
+
+[[claims.dma_init]]
+name = "fgt_map_up"
+channel = 0
+registers = ["VMDATAL"]
+mode = 0
+
+[[claims.reg]]
+name = "fgt_m7_sel"
+registers = ["M7SEL"]
+scene_writes = ["M7SEL"]
+
+[init]
+zero = ["fgt_trk"]

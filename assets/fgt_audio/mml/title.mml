@@ -1,0 +1,147 @@
+#Title Title - Lights Out
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 86
+
+; Title screen: 172 BPM, C minor with a dorian fourth chord, rock-fusion.
+; 2-bar intro (the band riff in unison), then a 32-bar loop (44.5 s):
+;   A   8 bars  the hook over Cm - Eb - Bb - F | Cm - Eb - Ab - G
+;   A'  8 bars  the hook again, its last phrase climbing instead of
+;               falling, with a harmony line and a tambourine
+;   B   8 bars  the lift: a broad brass anthem over Ab - Bb - Gm - Cm that
+;               arrives on C MAJOR the second time
+;   C   8 bars  the band riff alone, then with the lead on top, then the
+;               hook's first three notes climbing Ab - Bb - G into a drum fill
+;
+; A lead  B pick bass  C kick/snare/toms  D hats  E power guitar
+; F muted guitar (pad in B)  G lead harmony  H tambourine / toms / low pad
+; (G and H are ducked by sound effects, so nothing structural is on them.)
+
+#EchoLength 80
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@saw lead_saw adsr 15 7 7 0
+@brs brass adsr 14 7 7 0
+@bass bass_slap adsr 15 7 7 16
+@pw gtr_power adsr 15 7 6 18
+@gtr guitar_mute
+@str strings
+@k kick
+@s snare gain F120
+@t tom
+@h hat_closed gain F127
+@g hat_closed gain F60
+@oh cymbal adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+; ---- the band riff: two bars, played in unison by bass and power guitar ----
+!rx o2 l16 c8 c c e-8 c c f8 c c g f e-8
+!ry o2 l16 c8 c c e-8 c c b-8 >c8 r8 <g b-
+
+; ---- bass: one bar on C2, moved with the driver transpose ( _ ) ----
+!bg o2 l16 c8 c c c8 c c c8 c c >c8 <c8
+!bt o2 l16 c8 c c c8 c c c8 c c >c8 <b- g
+!bp o2 l8 c c c c c c c >c
+
+; ---- power guitar: a two-bar 3+3+2 | 2+3+3 accent figure, and a chug ----
+!pa o2 l8 c4. c4. c4
+!pb o2 l8 c4 c4. c4.
+!pc o2 l8 c c c c c c c c
+
+; ---- muted guitar sixteenths on C3: minor shape, major shape ----
+!gn o3 l16 c c e- c g c e- c c c e- c g c >c <g
+!gj o3 l16 c c e c g c e c c c e c g c >c <g
+
+; ---- drums ----
+!da @k s0,8. s0,16 @s s0,4 @k s0,8 s0,8 @s s0,8. @k s0,16
+!db @k s0,8 s0,8 @s s0,4 @k s0,8. s0,16 @s s0,4
+!dc @k s0,8 s0,8 @s s0,4 @k s0,8. s0,16 @s s0,8 s0,16 s0,16
+!dx @k s0,8. s0,16 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16 @s s0,16 s0,16
+!dn @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4
+!dm @k s0,4 @s s0,8 @k s0,8 s0,8 s0,8 @s s0,4
+!d4 @s s0,8 @k s0,8 @s s0,8 @k s0,8 @s s0,8 @k s0,8 @s s0,8 @k s0,8
+!dr l16 @s s0 s0 s0 s0 s0 s0 s0 s0 @t s0 s0 s1 s1 s2 s2 @s s1 s1
+!hh l16 @h s0,8 @g s0 s0 @h s0,8 @g s0 s0 @h s0,8 @g s0 s0 @h s0,8 @oh s0,8
+!hc l16 @cr s1,4 @h s0,8 @g s0 s0 @h s0,8 @g s0 s0 @h s0,8 @oh s0,8
+!ho l8 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0
+!hd l8 @cr s1,4 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0
+
+; ================= A: lead =================
+A @saw V90 p58 E1 l8
+A _+24 !rx !ry _0 MP18,2,5
+A L
+A o5 c d e- g4. r4 | e- f g b-4. r4 | r b- a g f4 d4 | c2 r4 <g b-
+A >c d e- g4. r4 | e- f g >c4. r4 | r c <b- a- e-4 c4 | d2 r2
+A o5 c d e- g4. r4 | e- f g b-4. r4 | r b- a g f4 d4 | c2 r4 <g b-
+A >c d e- g4. r4 | e- f g >c4. r4 | r c <b- a- >c4 e-4 | d2 r <<g b >d
+A @brs V104 MP16,3,8
+A o5 e-2 ^ c4. | d2 ^ f4. | g2 f e- d <b- | >c2 r2
+A e-2 ^ a-4. | f2 ^ d4. | e2. g4 | g2 r2
+A @saw V90 MP0
+A r1 r1 _+24 !rx !ry _0 MP18,2,5
+A o4 a- b- >c e-4. r4 | <b- >c d f4. r4 | <b >d g b >d2 | ^4 r2.
+
+; ================= B: bass =================
+B @bass V150 p64
+B _0 !rx !ry
+B L
+B [_0 !bg _+3 !bg _-2 !bg _+5 !bt _0 !bg _+3 !bg _-4 !bg _-5 !bt ]2
+B _-4 !bp _-2 !bp _-5 !bp _0 !bp _-4 !bp _-2 !bp _0 !bp _-5 !bp
+B _0 !rx !ry !rx !ry
+B _-4 !bp _-2 !bp _-5 !bp !bt
+
+; ================= C: kick / snare / toms =================
+C V122 p64
+C !da !dx
+C L
+C [!da !db !da !dc !da !db !da !dx ]2
+C [!dn !dm ]3 !dn !dx
+C !da !db !da !db [!d4 ]3 !dr
+
+; ================= D: hats / cymbals =================
+D V165 p76
+D !hc !hh
+D L
+D [!hc [!hh ]7]2
+D !hd [!ho ]7
+D !hc [!hh ]3 !hc [!hh ]3
+
+; ================= E: power guitar =================
+E @pw V72 p50
+E _0 !rx !ry
+E L
+E [_0 !pa _+3 !pb _+10 !pa _+5 !pb _0 !pa _+3 !pb _+8 !pa _+7 !pb ]2
+E _0 o2 a-1 b-1 g1 >c1 <a-1 b-1 >c1 <g1
+E _0 !rx !ry !rx !ry
+E _+8 !pc _+10 !pc _+7 !pc _0 o2 g4 r2.
+
+; ================= F: muted guitar / pad =================
+F @gtr V88 p88 E1
+F r1 r1
+F L
+F [_0 !gn _+3 !gj _-2 !gj _+5 !gj _0 !gn _+3 !gj _-4 !gj _-5 !gj ]2
+F @str V66 _0 o4 c1 d1 d1 e-1 c1 d1 e1 d2 <b4. r8
+F @gtr V88 _0 !gn !gn !gn !gn _-4 !gj _-2 !gj _-5 !gj !gj
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @saw V54 p76 E1 l8
+G r1 r1
+G L
+G [r1]8
+G o4 g b- >c e-4. r4 | c d e- g4. r4 | r g f e- d4 <b-4 | a2 r2
+G g b- >c e-4. r4 | c d e- g4. r4 | r a- g f a-4 >c4 | <b2 r2
+G o5 c2 ^ <a-4. | b-2 ^ >d4. | d2 d c <b- g | g2 r2
+G >c2 ^ e-4. | d2 ^ <b-4. | >c2. e4 | d2 r2
+G [r1]8
+
+; ================= H: tambourine / toms / low pad (ducked by sound effects) =================
+H V80 p30
+H r1 r1
+H L
+H [r1]8
+H @g l16 [[s1 s1 s1,8]4]8
+H @str V56 E1 o3 a-1 b-1 b-1 >c1 <a-1 b-1 >c1 <b2. r4
+H @t V72 p50 E0 [s2,4. s2,4. s1,4]4
+H @g V80 p30 l16 [[s1 s1 s1,8]4]4

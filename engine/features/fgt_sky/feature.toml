@@ -1,0 +1,100 @@
+# fgt_sky — SUPERFORGE GT's sky band: a 512-px horizon panorama on BG2 that
+# scrolls with the camera heading in two parallax bands, over a per-scanline
+# colour gradient that is the sky above the seam and distance haze below it
+# (scene-scoped). docs/fgt/art_bible.md section 4.
+#
+# FOUR active HDMA channels: three COLDATA planes (indirect, straight out of
+# ROM — the gradient costs no RAM and no CPU) and BG2HOFS (a 7-byte table in
+# work RAM the NMI hook rewrites from the heading: the far rows scroll at half
+# the near rows' rate). The gradient ADDS the fixed colour to the backdrop and
+# to BG1: in the sky band BG1 is not shown, so what is tinted is the backdrop
+# behind the panorama — the sky itself; below the seam BG1 is the Mode 7
+# floor, and the same register fogs its far rows.
+name = "fgt_sky"
+role = "feature"
+depends = ["fgt_tracks", "fgt_floor"]
+
+[[claims.vram]]
+name = "fgt_sky_chr"
+kind = "chr"
+layers = ["bg2"]
+tiles = 256
+tile_bytes = 32          # 4bpp
+
+[[claims.vram]]
+name = "fgt_sky_map"
+kind = "tilemap"
+shape = "64x32"
+words = 0x800
+
+[[claims.cgram]]
+name = "fgt_backdrop"
+words = 1
+at = 0                   # hardware contract: CGRAM word 0 IS the backdrop
+
+[[claims.cgram]]
+name = "fgt_sky_pal"
+words = 32
+at = 16                  # BG2 4bpp palettes 1 and 2 = CGRAM 16..47
+
+[[claims.dma_init]]
+name = "fgt_sky_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+
+[[claims.hdma]]
+name = "fgt_gr"
+registers = ["COLDATA_R"]
+mode = 0
+indirect = true
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.hdma]]
+name = "fgt_gg"
+registers = ["COLDATA_G"]
+mode = 0
+indirect = true
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.hdma]]
+name = "fgt_gb"
+registers = ["COLDATA_B"]
+mode = 0
+indirect = true
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.hdma]]
+name = "fgt_sky_hofs"
+registers = ["BG2HOFS"]
+mode = 2                 # two bytes to one write-twice register per unit
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.wram]]
+name = "fgt_sky_tabs"
+bytes = 32               # three 8-B indirect gradient headers + the 7-B
+                         # BG2HOFS table (+1 spare)
+
+[[claims.dp]]
+name = "fgt_sky_scr"
+bytes = 4                # +0 far scroll, +2 near scroll (BG2HOFS values the
+                         # NMI hook copies into the HDMA table)
+
+[init]
+zero = ["fgt_sky_tabs", "fgt_sky_scr"]
+
+[[claims.reg]]
+name = "fgt_sky_bg2"
+registers = ["BG2SC", "BG12NBA", "BG2VOFS"]
+
+[[claims.reg]]
+name = "fgt_sky_math"
+registers = ["CGWSEL", "CGADSUB"]

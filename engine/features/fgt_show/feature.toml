@@ -1,0 +1,50 @@
+# fgt_show — SUPERFORGE GT's showroom turntable (scene-scoped): one car turning
+# through all 64 view angles of its SHOWROOM set in the menu — frames rendered
+# from the backdrop's own camera (9 degrees above the horizontal), not the
+# race's from-above frames.
+#
+# The race's frame-streaming idea (fgt_cars) with one slot and no camera: the
+# frame for the current angle is copied into a 64x32 OBJ slot by VBlank
+# GP-DMA whenever the angle steps, and the car's palette is written in the
+# same VBlank when the model or paint changes.
+name = "fgt_show"
+role = "feature"
+depends = ["oam_sprites", "fgt_cars_rom"]
+
+[[claims.vram]]
+name = "fgt_sh_chr"
+kind = "chr"
+obj = true
+tiles = 128              # one 8x4-tile slot at the top of the first name table
+tile_bytes = 32
+
+[[claims.cgram]]
+name = "fgt_sh_pal"
+words = 16
+at = 128                 # OBJ palette 0
+
+[[claims.oam]]
+name = "fgt_sh_oam"
+sprites = 8              # two 32x32 for the car; the rest kept parked
+at = 0
+
+[[claims.hdma]]
+name = "fgt_shq"
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 1024        # one frame: 4 tile rows x 256 B
+vblank_transfers_per_frame = 4
+
+[[claims.dp]]
+name = "fgt_sh"
+bytes = 24               # the car shown, its angle, the pending upload and
+                         # palette; written by fgsh_arm before anything reads
+
+[[claims.reg]]
+name = "fgt_sh_obsel"
+registers = ["OBSEL"]

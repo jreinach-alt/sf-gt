@@ -1,0 +1,7 @@
+Review inputs borrowed from other art roles for the UI mock-ups only.
+Not converted, not shipped. Snapshot sources:
+  sky0.png <- ~/SuperForge/.claude/worktrees/showcase-build/art/fgt/_incoming/sky/art/fgt/sky/sky0.png
+  fgt_sky0_grad.bin <- ~/SuperForge/.claude/worktrees/showcase-build/art/fgt/_incoming/sky/build/assets/fgt/fgt_sky0_grad.bin
+  fgt_sky0_backdrop.bin <- ~/SuperForge/.claude/worktrees/showcase-build/art/fgt/_incoming/sky/build/assets/fgt/fgt_sky0_backdrop.bin
+  car_rear.png <- ~/SuperForge/.claude/worktrees/agent-a69dac1d085eea820/art/fgt/cars/frames/car0_t0.png (frame a=0)
+  car_show.png <- ~/SuperForge/.claude/worktrees/agent-a69dac1d085eea820/art/fgt/cars/show/car0_show.png

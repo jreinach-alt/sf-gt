@@ -1,0 +1,38 @@
+# fgt_fx — SUPERFORGE GT's race effects (scene-scoped): tyre smoke when the
+# player's car slides or spins its wheels off the line, dust off the road,
+# sparks on a barrier or another car. Four 16x16 particles in screen space,
+# four animation frames each, born at the car's rear wheels and left behind at
+# road speed.
+#
+# The tiles are the fixed effect sheet fgt_hud uploads into fgt_cars' OBJ
+# claim; the colours are the HUD's OBJ palette 6 (the interface artist drew
+# both against it).
+name = "fgt_fx"
+role = "consumer"
+depends = ["fgt_race", "fgt_snd", "fgt_cars", "fgt_hud", "oam_sprites"]
+
+[[claims.oam]]
+name = "fgt_fx_oam"
+sprites = 4               # FOUR, and IN FRONT of the cars in OAM (24..27). They
+at = 24                   # sit on the same lines as the nearest cars, where
+                          # three cars abreast are 24 of the PPU's 34 slivers
+                          # a line already; past 34 the PPU drops the tiles of
+                          # the LOWEST-numbered sprites on the line, so it is a
+                          # puff of smoke that goes missing and never a piece
+                          # of a car. (It is also where smoke belongs: behind
+                          # the car is nearer the camera.)
+
+[[claims.wram]]
+name = "fgt_fx_p"
+bytes = 24               # four particles: x, y, age | type << 8 (a word
+                         # each, three arrays)
+
+[[claims.wram]]
+name = "fgt_fxd"
+bytes = 8                # +0 the slot the next particle takes, +2 frames
+                         # since the last one, +4 scratch, +6 scratch. (Work
+                         # RAM, not direct page: the race scene's direct page
+                         # is full, and nothing here is hot)
+
+[init]
+zero = ["fgt_fxd"]       # the particle arrays are written by fgtx_arm

@@ -1,0 +1,29 @@
+# fgt_cars_rom — SUPERFORGE GT's pre-rendered car frames (global blob feature).
+#
+# Eight models x seven size tiers x 33 view angles of 4bpp OBJ tiles
+# (docs/fgt/art_bible.md section 2), packed by tools/fgt/pack.py into one
+# bank-tiled blob in which no frame straddles a window — a frame is streamed
+# into its car's VRAM slot by VBlank GP-DMA, and a DMA source cannot cross a
+# bank. The directory maps (model, tier, angle) to (window, offset).
+name = "fgt_cars_rom"
+role = "blob"
+
+[[claims.rom]]
+name = "fgt_cars"
+bytes = 0x160000         # 44 windows
+bank_tiled = true
+
+[[claims.rom]]
+name = "fgt_show"        # the showroom turntable set: 8 models x 33 angles of
+bytes = 0x48000          # 64 x 32, 32 frames a window (tools/fgt/pack.py)
+bank_tiled = true
+
+[[claims.rom]]
+name = "fgt_car_dir"
+bytes = 7392             # 8 x 7 x 33 x 4 B
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_car_paints"
+bytes = 336              # 8 x 16 colour words + 8 x 5 alternative body ramps
+dma_source = false

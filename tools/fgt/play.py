@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""play.py — SUPERFORGE GT: a scripted career, driven on the lockstep Machine.
+
+The game played through its pad: start a new career, buy a car, optionally
+fit parts, enter an event and DRIVE it — an autopilot that reads the player
+car's position and heading from work RAM and the track's racing line from the
+build's own path file, and steers with left / right / B / Y like a person
+would. It exists so a whole race can be run in a test (laps, places, prize
+money, the save) and so screenshots can be taken from inside real play.
+
+    play.py [--out DIR] [--car N] [--parts 9,12] [--event N]
+            [--shots 300,900,...] [--max-frames N] [--no-drive]
+
+Prints one line per lap and the result. Importable: Career(m) gives the same
+steps to a test.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "vendor"))
+from machine import Machine, MemoryType  # noqa: E402
+
+ROM = ROOT / "build" / "forge_gt.sfc"
+ASSETS = ROOT / "build" / "assets" / "fgt"
+W = MemoryType.SnesWorkRam
+N_CARS = 6
+STRIDE = N_CARS * 2
+# forge_gt.inc's car field order
+FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
+          "PAINT", "CTL", "WP", "LAP", "SURF", "ACCROW", "GRIPROW", "STEERROW",
+          "VMAX", "BRAKE", "AISPD", "PLACE", "TURN", "STUCK", "LOST", "PROG"]
+SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+
+
+def load_map():
+    return json.loads((ROOT / "build/fgt/symbol_map.json").read_text())
+
+
+class Career:
+    """The game, driven through pad 1. Every wait is in emulated frames."""
+
+    def __init__(self, m: Machine, verbose=False):
+        self.m = m
+        self.map = load_map()
+        self.verbose = verbose
+
+    # ---- reading state (addresses from the emitted map, never a literal) ---
+    def sym(self, name, scene=None):
+        pool = self.map["scenes"][scene]["placements"] if scene else self.map["globals"]
+        return next(p for p in pool if p["sym"] == name)
+
+    def g8(self, name):
+        return self.m.read_bytes(W, self.sym(name)["start"], 1)[0]
+
+    def sav(self):
+        s = self.sym("US_SAV")
+        return self.m.read_bytes(W, s["start"], s["size"])
+
+    def credits(self):
+        b = self.sav()[SV_CREDITS:SV_CREDITS + 4]
+        return int("".join(f"{x:02x}" for x in reversed(b)))
+
+    def cars(self):
+        s = self.sym("US_CARS", "race")
+        raw = self.m.read_bytes(W, s["start"], s["size"])
+        words = struct.unpack(f"<{len(raw) // 2}H", raw)
+        return [{f: words[i * N_CARS + c] for i, f in enumerate(FIELDS)}
+                for c in range(N_CARS)]
+
+    def race(self, name):
+        return self.m.read_u16(W, self.sym(name, "race")["start"])
+
+    def scene(self):
+        return self.m.read_bytes(W, self.sym("ES_SM_CTL")["start"], 1)[0]
+
+    # ---- a test aid: write the career, as a save file would ----------------
+    def poke_career(self, credits=None, model=None, parts=0, prog=None):
+        """Overwrite parts of the save block in work RAM (the menu must be
+        showing): credits, the car in garage slot 0 with a parts mask, the
+        newest event unlocked. Then nudge the cursor so the page redraws."""
+        s = self.sym("US_SAV")
+        b = bytearray(self.sav())
+        if credits is not None:
+            d = f"{credits:08d}"
+            b[SV_CREDITS:SV_CREDITS + 4] = bytes(
+                int(d[i:i + 2], 16) for i in (6, 4, 2, 0))
+        if model is not None:
+            b[SV_CARS:SV_CARS + 6] = bytes(
+                [model, 255, parts & 255, (parts >> 8) & 255, (parts >> 16) & 255, 0])
+            b[SV_CAR] = 0
+        if prog is not None:
+            b[SV_PROG] = prog
+        self.m.write_bytes(W, s["start"], bytes(b))
+        self.tap("down")
+        self.tap("up")
+
+    # ---- the pad -----------------------------------------------------------
+    def tap(self, button, settle=10):
+        self.m.advance(2, pad1={button: True})
+        self.m.advance(settle)
+
+    def wait_scene(self, sid, max_frames=600, settle=40):
+        for _ in range(max_frames):
+            if self.scene() == sid:
+                self.m.advance(settle)      # the fade in
+                return
+            self.m.advance(1)
+        raise AssertionError(f"scene {sid} never arrived")
+
+    # ---- the front end -----------------------------------------------------
+    def boot_to_home(self):
+        self.m.advance(90)
+        self.tap("start")
+        self.wait_scene(1)
+
+    def home_pick(self, row):
+        """From HOME with the cursor on RACE: choose a row and settle."""
+        for _ in range(row):
+            self.tap("down")
+        self.tap("a", settle=70)            # a page on another backdrop reloads
+
+    def buy_car(self, model):
+        self.home_pick(2)                   # DEALER
+        for _ in range(model):
+            self.tap("down")
+        self.tap("a", settle=30)            # back on HOME, cursor on RACE
+
+    def buy_part(self, part):
+        self.home_pick(3)                   # TUNE SHOP
+        for _ in range(part):
+            self.tap("down")
+        self.tap("a", settle=20)
+        self.tap("b", settle=70)            # HOME
+
+    def enter_event(self, event, settle=40):
+        self.home_pick(0)                   # RACE -> EVENTS
+        for _ in range(event):
+            self.tap("down")
+        self.tap("a")
+        self.wait_scene(2, settle=settle)
+
+    # ---- the race ----------------------------------------------------------
+    def load_path(self, track):
+        raw = (ASSETS / f"fgt_track{track}_path.bin").read_bytes()
+        return [struct.unpack_from("<HHBBBB", raw, i) for i in range(0, len(raw), 8)]
+
+    def drive(self, max_frames=30000, shots=(), outdir=None, on_frame=None,
+              pace=1.0):
+        """Drive the player's car until the race leaves for the results.
+        Returns (place, frames, lap_frames)."""
+        track = self.g8("US_TRACK")
+        path = self.load_path(track)
+        n = len(path)
+        laps_seen, lap_frames, last = 0, [], 0
+        # the 60 fps witness: US_TICKS must advance once a frame, and
+        # US_LOAD_V is the scanline the main loop finished the frame's work on
+        t_ticks = self.sym("US_FRAMES", "race")["start"]
+        t_load = self.sym("US_LOAD_V")["start"]
+        self.dropped, self.worst_v, self.load_hist = 0, 0, {}
+        pal = self.m.read_u16(W, self.sym("ES_RGN_PAL")["start"])
+        lines = self.lines = 312 if pal else 262
+        prev_ticks = None
+        shots = sorted(shots)
+        pad = {}
+        for f in range(max_frames):
+            if self.scene() != 2:
+                break
+            phase = self.race("US_PHASE")
+            c = self.cars()[0]
+            if phase == 1:
+                # pure pursuit: aim two waypoints on, like the rivals do
+                tx, ty, _h, spd, _hw, _fl = path[(c["WP"] + 3) % n]
+                dx = ((tx - c["X"] + 2048) % 4096) - 2048
+                dy = ((ty - c["Y"] + 2048) % 4096) - 2048
+                want = math.degrees(math.atan2(dx, -dy)) % 360.0
+                have = c["H"] / 65536.0 * 360.0
+                err = ((want - have + 180.0) % 360.0) - 180.0
+                pad = {}
+                if err > 2.0:
+                    pad["right"] = True
+                elif err < -2.0:
+                    pad["left"] = True
+                # the line's advised speed is for the reference grip; a car
+                # with more or less takes it in proportion, as the rivals do
+                advised = path[(c["WP"] + 1) % n][3] * 8 * pace \
+                    * c["AISPD"] / 128.0                            # 8.8
+                if c["SPD"] > advised + 40:
+                    pad["y"] = True
+                elif c["SPD"] < advised:
+                    pad["b"] = True
+                if c["LAP"] > laps_seen:
+                    if laps_seen:
+                        lap_frames.append(f - last)
+                        if self.verbose:
+                            print(f"  lap {laps_seen}: {(f - last) / 60.0:.2f} s")
+                    laps_seen, last = c["LAP"], f
+            else:
+                pad = {}
+            if on_frame:
+                on_frame(f, self)
+            if shots and f == shots[0] and outdir:
+                self.m.screenshot(str(Path(outdir) / f"race_{f:05d}.png"))
+                shots.pop(0)
+            self.m.advance(1, pad1=pad)
+            if self.scene() == 2 and self.race("US_PHASE") <= 2 \
+                    and not self.race("US_PAUSE"):
+                now = self.m.read_u16(W, t_ticks)
+                # (the counter stays 0 while the scene is still loading under
+                # forced blank: those are not frames the race ran late)
+                if prev_ticks and now != (prev_ticks + 1) & 0xFFFF:
+                    self.dropped += 1
+                prev_ticks = now
+                v = self.m.read_u16(W, t_load)
+                # the work starts at the NMI (line 225): lines 225..261 are
+                # the frame's first 37, then 0.. follow
+                cost = v - 225 if v >= 225 else v + (lines - 225)
+                self.worst_v = max(self.worst_v, cost)
+                self.load_hist[cost // 26] = self.load_hist.get(cost // 26, 0) + 1
+        else:
+            raise AssertionError("the race never ended")
+        self.lap_frames = lap_frames
+        return self.g8("US_RES_PLACE"), f, lap_frames
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--car", type=int, default=0)
+    ap.add_argument("--parts", default="")
+    ap.add_argument("--event", type=int, default=0)
+    ap.add_argument("--shots", default="")
+    ap.add_argument("--max-frames", type=int, default=30000)
+    ap.add_argument("--pace", type=float, default=1.0)
+    ap.add_argument("--credits", type=int, help="(test aid) not implemented: "
+                    "the career's money is earned")
+    a = ap.parse_args()
+    home = Path(os.environ.get("SF_MESEN_HOME", "/tmp/mesen_home"))
+    for srm in home.glob("**/forge_gt.srm"):
+        srm.unlink()
+    if a.out:
+        a.out.mkdir(parents=True, exist_ok=True)
+    print("rom md5", hashlib.md5(ROM.read_bytes()).hexdigest())
+    with Machine(str(ROM)) as m:
+        g = Career(m, verbose=True)
+        g.boot_to_home()
+        g.buy_car(a.car)
+        print("credits after the car:", g.credits())
+        for p in [int(x) for x in a.parts.split(",") if x]:
+            g.buy_part(p)
+            print(f"credits after part {p}:", g.credits())
+        if a.out:
+            m.screenshot(str(a.out / "home.png"))
+        g.enter_event(a.event)
+        place, frames, laps = g.drive(
+            max_frames=a.max_frames, outdir=a.out, pace=a.pace,
+            shots=[int(x) for x in a.shots.split(",") if x])
+        g.wait_scene(1)
+        if a.out:
+            m.screenshot(str(a.out / "results.png"))
+        print(f"finished place {place} after {frames / 60.0:.1f} s; "
+              f"credits now {g.credits()}; progress {g.sav()[SV_PROG]}")
+        print(f"60 fps witness: {g.dropped} dropped tick(s); busiest frame "
+              f"used {g.worst_v} of {g.lines} lines ({g.worst_v * 100 // g.lines} %)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

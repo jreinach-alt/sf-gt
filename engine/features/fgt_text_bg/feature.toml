@@ -1,0 +1,29 @@
+# fgt_text_bg — the scene-scoped half of SUPERFORGE GT's text layer: the BG3
+# CHR and tilemap regions and the BG3 registers. (The text COLOURS are CGRAM
+# 1..15: a front-end screen loads them with its whole palette, the race scene
+# composes fgt_text_pal for them.)
+#
+# fgt_text's code is global (one copy for every scene) and global code cannot
+# see scene-scoped symbols, so the VRAM this layer occupies is claimed here,
+# per scene, and handed to fgtt_arm by the scene at enter (docs/09 4.1's
+# "shared routine takes the scene base in a register").
+name = "fgt_text_bg"
+role = "companion"
+depends = ["fgt_text"]
+
+[[claims.vram]]
+name = "fgt_txt_chr"
+kind = "chr"
+layers = ["bg3"]
+tiles = 128              # 96 glyphs + 32 cells a scene may fill itself
+                         # (the race's minimap: its non-blank tiles)
+tile_bytes = 16          # 2bpp
+
+[[claims.vram]]
+name = "fgt_txt_map"
+kind = "tilemap"
+words = 0x400            # 32x32
+
+[[claims.reg]]
+name = "fgt_txt_bg3"
+registers = ["BG3SC", "BG34NBA", "BG3HOFS", "BG3VOFS"]

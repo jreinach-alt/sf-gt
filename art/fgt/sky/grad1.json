@@ -1,0 +1,21 @@
+{
+  "theme": "PINE RIDGE",
+  "note": "alpine day: deep blue zenith paling to a cold white horizon; thin blue-white haze over the far floor",
+  "backdrop": [5, 11, 24],
+  "ground": [5, 13, 6],
+  "stops": [
+    [0, 0, 0, 0],
+    [24, 1, 2, 2],
+    [44, 4, 6, 4],
+    [60, 9, 10, 6],
+    [72, 13, 13, 7],
+    [81, 16, 15, 7],
+    [88, 8, 9, 9],
+    [96, 8, 9, 9],
+    [104, 5, 5, 6],
+    [112, 3, 3, 3],
+    [124, 1, 1, 1],
+    [136, 0, 0, 0],
+    [223, 0, 0, 0]
+  ]
+}

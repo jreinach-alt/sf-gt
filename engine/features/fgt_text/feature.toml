@@ -1,0 +1,61 @@
+# fgt_text — SUPERFORGE GT's BG3 text layer (global feature).
+#
+# A 32x32 tilemap SHADOW in work RAM that every scene writes with plain
+# stores, and a VBlank GP-DMA that copies dirty rows to VRAM — one run of at
+# most FGTT_ROWS_PER_FRAME rows a frame, taken ROUND-ROBIN from a per-row
+# dirty flag, so a full-screen menu repaint lands over four frames and a HUD
+# row that is rewritten every frame can never starve the rows behind it. bg_text's one-cell
+# queue is the right tool for a counter; a front end that repaints lists,
+# prices and stat bars every cursor move wants a whole surface it can scribble
+# on without thinking about VBlank.
+#
+# GLOBAL because one copy of the code serves every scene. The scene supplies
+# its own BG3 tilemap base at enter (fgtt_arm, X = the scene's emitted VRAM
+# word base) — top-level code cannot see a scene-scoped symbol (docs/09 4.1).
+name = "fgt_text"
+role = "feature"
+depends = ["fgt_ui_rom"]
+
+[[claims.wram]]
+name = "fgt_txt_buf"
+bytes = 2048             # 32 x 32 tile words
+dma_source = true
+
+[[claims.dp]]
+name = "fgt_txt"
+bytes = 14               # +0 vram word base of the scene's BG3 map
+                         # +2 the upload cursor (next row the VBlank scan
+                         #    starts from)
+                         # +4 rows currently flagged dirty
+                         # +6 attribute bits ORed into every glyph written
+                         # +8 scratch (number formatting)
+                         # +10 scratch
+                         # +12 the VBlank hook's own scratch — it interrupts
+                         #    the routines that use +8/+10
+
+[[claims.wram]]
+name = "fgt_txt_dirty"
+bytes = 32               # one flag byte per row
+
+[[claims.hdma]]
+name = "fgt_txq"
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 512         # 8 rows x 64 B
+vblank_transfers_per_frame = 1
+
+# the enter-time font upload (forced blank), on a declared channel
+[[claims.dma_init]]
+name = "fgt_font_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+
+[init]
+zero = ["fgt_txt", "fgt_txt_dirty"]  # the buffer itself is filled by
+                                     # fgtt_arm before any upload

@@ -84,7 +84,7 @@ the two one-time deferrals with the addenda that converted them.
 
 ## The showcase
 
-Eleven of the library's games, and what each one proves. Every clip is recorded
+Twelve of the library's games, and what each one proves. Every clip is recorded
 from the committed ROM at full gameplay speed, one GIF second to one gameplay
 second, and cut so it rejoins itself — the loop points and their measured seams
 are in [`reports/gallery_loop_seams.md`](reports/gallery_loop_seams.md).
@@ -108,6 +108,43 @@ both asserted live off the shipping binary in `tests/test_mode7_flight.py`.
 
 The clock is the one axis the clip cannot hold: a full cycle is 2,048 frames,
 34 s at 1:1, so the stills carry the poles the loop has no room for.
+
+### `forge_gt` — "SUPERFORGE GT"
+
+A career racing game, and the largest thing built on the kit: **4 MB**, the
+code bank in FastROM, battery RAM. Buy one of eight cars, race five rivals on
+six Mode 7 circuits for prize money, and spend it on twenty parts that move
+the car between rows of the handling tables — the tune shop previews the
+change on stat bars before the money is spent, and the car then accelerates,
+stops, grips and turns differently on the track.
+
+- **Cars are Blender models.** 33 view angles × 7 size tiers a car is 1.3 MB
+  of frames against 16 KB of sprite video RAM, so each car owns a slot and
+  one frame a VBlank is streamed into it from ROM (`fgt_cars`). The showroom
+  turntable has a second set, rendered from the menu backdrop's own camera.
+- **The whole picture is hardware.** Mode 7 perspective from a 256 KB pose
+  table, a parallax sky panorama over a per-scanline colour gradient that
+  doubles as distance haze, a Mode 1 / Mode 7 split — all eight HDMA
+  channels — with a 4096² world streamed through the 128² map.
+- **Parts are tested on the console.** A Python model of the driving
+  physics is stepped beside the ROM and must agree on every tick, for ten
+  car/part sets; then the outcomes a player sees — sprint, top speed read
+  off the HUD's sprites, stopping distance, cornering grip, sector time —
+  are measured with and without the parts (`tests/test_forge_gt_tuning.py`).
+- **60 race ticks a second on either console.** A PAL machine runs a sixth
+  tick in every fifth frame; the same five seconds of throttle cover the
+  same ground on both (`tests/test_forge_gt_region.py`).
+
+| | | | |
+|---|---|---|---|
+| ![title](docs/img/fgt_01_title.png) | ![tune shop](docs/img/fgt_02_tune_shop.png) | ![dealer](docs/img/fgt_03_dealer.png) | ![start lights](docs/img/fgt_04_lights.png) |
+| the title | the tune shop: a turbo kit's gain, previewed in green | the dealer's turntable | the grid at GRAND CIRCUIT |
+| ![pine ridge](docs/img/fgt_05_pine_ridge.png) | ![neon harbor](docs/img/fgt_06_neon_harbor.png) | ![red mesa](docs/img/fgt_07_red_mesa.png) | ![slide](docs/img/fgt_08_slide.png) |
+| PINE RIDGE, a right-hander called by the arrow | NEON HARBOR | RED MESA | a slide at SUNSET BAY |
+
+Design and measurements: [`docs/fgt/design.md`](docs/fgt/design.md). Art was
+made by five roles against [`docs/fgt/art_bible.md`](docs/fgt/art_bible.md);
+music and effects are original (`assets/fgt_audio/`).
 
 ### `m7_oshoot`
 
@@ -267,6 +304,7 @@ bash tools/setup.sh     # ca65/ld65, libSDL2, MesenCore.so, Pillow, pytest
 make toy                # the allocator end to end + the toy ROM -> 32,768 B
 make microzero          # the smallest complete game             -> 524,288 B
 make mode7_flight       # the showcase game                      -> 524,288 B
+make forge_gt           # SUPERFORGE GT, the career racer        -> 4,194,304 B
 make toy-bad            # the collision gate: passes iff the ALLOCATOR refused
 make width-check        # width-tracking lint, strict, zero findings
 python3 -m pytest tests/ -q             # the suite, on the emulator

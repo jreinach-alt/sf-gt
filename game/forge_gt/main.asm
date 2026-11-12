@@ -1,0 +1,510 @@
+; =============================================================================
+; forge_gt — SUPERFORGE GT: ROM skeleton
+; =============================================================================
+; A 4 MB LoROM image (vendor/rom/lorom_4m.cfg). Engine feature runtimes are
+; included at global scope when more than one scene runs them, or inside the
+; scene's own .scope when they are that scene's alone (docs/09 section 4.1).
+.p816
+.smart
+
+.define SF_HDR_TITLE "SUPERFORGE GT"
+SF_HDR_TITLE_SET = 1
+
+.include "engine_state_globals.inc"     ; GENERATED (allocator)
+.assert SF_INC_FORMAT = 1, error, "forge_gt: engine_state include format changed"
+.include "fgt_camera.inc"               ; GENERATED (tools/fgt/gen_tables.py)
+.include "fgt_tracks.inc"               ; GENERATED (tools/fgt/pack.py)
+.include "fgt_game.inc"                 ; GENERATED (tools/fgt/gen_game_data.py)
+.include "fgt_game_strings.inc"
+.include "forge_gt.inc"
+.include "fgt_hud_obj.inc"              ; GENERATED (tools/fgt/ui_convert.py)
+.include "fgt_fx.inc"                   ; GENERATED (tools/fgt/ui_convert.py)
+.include "tad-audio.inc"                ; vendor/tad — the TAD API imports
+.include "tad_audio_enums.inc"          ; GENERATED — Song:: / SFX:: ids
+.include "header.inc"
+.include "init.inc"
+.include "sf_asm.inc"
+
+.segment "CODE"
+NMI_STUB:
+    rti
+; The NMI vector lands in bank $00; one long jump takes the handler to the
+; FastROM mirror the rest of the program runs in (vendor/rom/lorom_4m.cfg).
+NMI:
+    jml fgt_nmi
+
+; --- fgt_nmi: the NMI, with the direct page it needs -------------------------
+; The kit's core (sm_nmi_core) reaches its flags through the direct page and
+; saves D, but does not SET it — and this ROM's main thread does not always
+; have D = 0: the audio driver's loader runs with the direct page on its I/O
+; ports for whole frames while a song loads (vendor/tad/tad-audio.s). An NMI
+; landing there read "armed" off a hardware register and wrote its flags onto
+; PPU registers: START pressed during the title's song load left the menu's
+; text layer scrolled four pixels (docs/audit/forge_gt-audit-1.md finding 3).
+;
+; So this stub gives the core D = 0 and takes it back afterwards. The core
+; ends in RTI; it is "called" by pushing the frame an RTI pulls (bank, PC,
+; status) so that its RTI lands on @back.
+; WIDTH-RISK: interrupt entry at any width. Nothing here depends on A or the
+; index width (phd / pea / pld / phk / php are width-free), and the status the
+; core's RTI restores is the one pushed here, so @back runs at this width too.
+fgt_nmi:
+    phd                                 ; the interrupted code's direct page
+    pea 0
+    pld                                 ; D = 0 for the core and its hook
+    phk
+    pea .loword(@back)
+    php
+    jml sm_nmi_core
+@back:
+    ; REG-LINT: ok — this restores the direct page the interrupted code had (the phd at the stub's entry); nothing after it but the rti
+    pld
+    rti
+
+; --- engine feature runtimes (shared code, global symbols only) -------------
+.include "scene_mgr.asm"
+.include "input.asm"
+.include "fade.asm"
+.include "oam_sprites.asm"
+.include "fgt_text.asm"
+.include "fgt_save.asm"
+.include "region.asm"
+
+; the sky band over the floor: Mode 1 above the seam, Mode 7 below it
+SB_LINES    = FGT_SEAM
+SB_MODE_TOP = $09
+SB_MODE_BOT = $07
+SB_TM_TOP   = $16
+SB_TM_BOT   = $11
+.include "split_band.asm"
+
+; --- ROM blobs: camera tables ------------------------------------------------
+.repeat ES_R_FGT_POSES_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_POSES_T0_BANK + WI)
+.ident(.sprintf("fgt_poses_t%d", WI)):
+    .incbin "fgt/fgt_poses.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_poses_t%d", WI)) = .ident(.sprintf("ES_R_FGT_POSES_T%d_BANK", WI)), error, "pose chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_poses_t%d", WI))) = .ident(.sprintf("ES_R_FGT_POSES_T%d_ADDR", WI)), error, "pose chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_POSES_T%d_BANK", WI)) = ES_R_FGT_POSES_T0_BANK + WI, error, "pose chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_POSES_T%d_ADDR", WI)) = ES_R_FGT_POSES_T0_ADDR, error, "pose chunks are not window-aligned alike"
+.endrepeat
+
+; --- ROM blobs: the six worlds -----------------------------------------------
+.repeat ES_R_FGT_WORLD_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_WORLD_T0_BANK + WI)
+.ident(.sprintf("fgt_world_t%d", WI)):
+    .incbin "fgt/fgt_world.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_world_t%d", WI)) = .ident(.sprintf("ES_R_FGT_WORLD_T%d_BANK", WI)), error, "world chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_world_t%d", WI))) = .ident(.sprintf("ES_R_FGT_WORLD_T%d_ADDR", WI)), error, "world chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_WORLD_T%d_BANK", WI)) = ES_R_FGT_WORLD_T0_BANK + WI, error, "world chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_WORLD_T%d_ADDR", WI)) = ES_R_FGT_WORLD_T0_ADDR, error, "world chunks are not window-aligned alike"
+.endrepeat
+
+.repeat ES_R_FGT_TILES_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_TILES_T0_BANK + WI)
+.ident(.sprintf("fgt_tiles_t%d", WI)):
+    .incbin "fgt/fgt_tiles.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_tiles_t%d", WI)) = .ident(.sprintf("ES_R_FGT_TILES_T%d_BANK", WI)), error, "tile chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_tiles_t%d", WI))) = .ident(.sprintf("ES_R_FGT_TILES_T%d_ADDR", WI)), error, "tile chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_TILES_T%d_BANK", WI)) = ES_R_FGT_TILES_T0_BANK + WI, error, "tile chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_TILES_T%d_ADDR", WI)) = ES_R_FGT_TILES_T0_ADDR, error, "tile chunks are not window-aligned alike"
+.endrepeat
+
+.repeat ES_R_FGT_SKY_CHR_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_SKY_CHR_T0_BANK + WI)
+.ident(.sprintf("fgt_sky_chr_t%d", WI)):
+    .incbin "fgt/fgt_sky_chr.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_sky_chr_t%d", WI)) = .ident(.sprintf("ES_R_FGT_SKY_CHR_T%d_BANK", WI)), error, "sky chr chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_sky_chr_t%d", WI))) = .ident(.sprintf("ES_R_FGT_SKY_CHR_T%d_ADDR", WI)), error, "sky chr chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_SKY_CHR_T%d_BANK", WI)) = ES_R_FGT_SKY_CHR_T0_BANK + WI, error, "sky chr chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_SKY_CHR_T%d_ADDR", WI)) = ES_R_FGT_SKY_CHR_T0_ADDR, error, "sky chr chunks are not window-aligned alike"
+.endrepeat
+
+; --- ROM blobs: the car frames ------------------------------------------------
+.repeat ES_R_FGT_CARS_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_CARS_T0_BANK + WI)
+.ident(.sprintf("fgt_cars_t%d", WI)):
+    .incbin "fgt/fgt_cars.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_cars_t%d", WI)) = .ident(.sprintf("ES_R_FGT_CARS_T%d_BANK", WI)), error, "car chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_cars_t%d", WI))) = .ident(.sprintf("ES_R_FGT_CARS_T%d_ADDR", WI)), error, "car chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_CARS_T%d_BANK", WI)) = ES_R_FGT_CARS_T0_BANK + WI, error, "car chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_CARS_T%d_ADDR", WI)) = ES_R_FGT_CARS_T0_ADDR, error, "car chunks are not window-aligned alike"
+.endrepeat
+
+; --- ROM blobs: the showroom turntable frames -----------------------------------
+.assert ES_R_FGT_SHOW_CHUNKS = FGT_SHOW_CHUNKS, error, "the showroom claim is not the packed blob's size"
+.repeat ES_R_FGT_SHOW_CHUNKS, WI
+.segment .sprintf("BANK%d", ES_R_FGT_SHOW_T0_BANK + WI)
+.ident(.sprintf("fgt_show_t%d", WI)):
+    .incbin "fgt/fgt_show.bin", WI * 32768, 32768
+.assert ^.ident(.sprintf("fgt_show_t%d", WI)) = .ident(.sprintf("ES_R_FGT_SHOW_T%d_BANK", WI)), error, "showroom chunk bank drifted"
+.assert .loword(.ident(.sprintf("fgt_show_t%d", WI))) = .ident(.sprintf("ES_R_FGT_SHOW_T%d_ADDR", WI)), error, "showroom chunk addr drifted"
+.assert .ident(.sprintf("ES_R_FGT_SHOW_T%d_BANK", WI)) = ES_R_FGT_SHOW_T0_BANK + WI, error, "showroom chunk banks are not consecutive"
+.assert .ident(.sprintf("ES_R_FGT_SHOW_T%d_ADDR", WI)) = ES_R_FGT_SHOW_T0_ADDR, error, "showroom chunks are not window-aligned alike"
+.endrepeat
+
+; --- ROM blobs: small tables (one window, the allocator's packing) ----------
+.macro FGT_BLOB label, file, claim_bank, claim_addr, claim_size
+    .segment .sprintf("BANK%d", claim_bank)
+label:
+    .incbin file
+    .assert ^label = claim_bank, error, .sprintf("%s: bank drifted from its rom claim", file)
+    .assert .loword(label) = claim_addr, error, .sprintf("%s: address drifted from its rom claim — run tools/fgt/blob_order.py --write", file)
+    .assert * - label <= claim_size, error, .sprintf("%s: the file is larger than its rom claim", file)
+    .res claim_size - (* - label), 0    ; pad to the claim: the next blob's
+                                        ; address is the allocator's, not
+                                        ; this file's length
+.endmacro
+
+; (kept in the allocator's packed order — tools/fgt/blob_order.py prints it)
+; BLOBS-BEGIN (generated by tools/fgt/blob_order.py --write)
+FGT_BLOB fgt_ui_title_chr_bin, "fgt/fgt_ui_title_chr.bin", ES_R_FGT_UI_TITLE_CHR_BANK, ES_R_FGT_UI_TITLE_CHR_ADDR, ES_R_FGT_UI_TITLE_CHR_SIZE
+FGT_BLOB fgt_sky_grad_bin, "fgt/fgt_sky_grad.bin", ES_R_FGT_SKY_GRAD_BANK, ES_R_FGT_SKY_GRAD_ADDR, ES_R_FGT_SKY_GRAD_SIZE
+FGT_BLOB fgt_font_pal_bin, "fgt/fgt_font_pal.bin", ES_R_FGT_FONT_PAL_BANK, ES_R_FGT_FONT_PAL_ADDR, ES_R_FGT_FONT_PAL_SIZE
+FGT_BLOB fgt_hud_obj_pal_bin, "fgt/fgt_hud_obj_pal.bin", ES_R_FGT_HUD_OBJ_PAL_BANK, ES_R_FGT_HUD_OBJ_PAL_ADDR, ES_R_FGT_HUD_OBJ_PAL_SIZE
+FGT_BLOB fgt_ui_event_chr_bin, "fgt/fgt_ui_event_chr.bin", ES_R_FGT_UI_EVENT_CHR_BANK, ES_R_FGT_UI_EVENT_CHR_ADDR, ES_R_FGT_UI_EVENT_CHR_SIZE
+FGT_BLOB fgt_stats_bin, "fgt/fgt_stats.bin", ES_R_FGT_STATS_BANK, ES_R_FGT_STATS_ADDR, ES_R_FGT_STATS_SIZE
+FGT_BLOB fgt_sin_bin, "fgt/fgt_sin.bin", ES_R_FGT_SIN_BANK, ES_R_FGT_SIN_ADDR, ES_R_FGT_SIN_SIZE
+FGT_BLOB fgt_proj_t_bin, "fgt/fgt_proj_t.bin", ES_R_FGT_PROJ_T_BANK, ES_R_FGT_PROJ_T_ADDR, ES_R_FGT_PROJ_T_SIZE
+FGT_BLOB fgt_icons_pal_bin, "fgt/fgt_icons_pal.bin", ES_R_FGT_ICONS_PAL_BANK, ES_R_FGT_ICONS_PAL_ADDR, ES_R_FGT_ICONS_PAL_SIZE
+FGT_BLOB fgt_sky_bd_bin, "fgt/fgt_sky_bd.bin", ES_R_FGT_SKY_BD_BANK, ES_R_FGT_SKY_BD_ADDR, ES_R_FGT_SKY_BD_SIZE
+FGT_BLOB fgt_ui_home_chr_bin, "fgt/fgt_ui_home_chr.bin", ES_R_FGT_UI_HOME_CHR_BANK, ES_R_FGT_UI_HOME_CHR_ADDR, ES_R_FGT_UI_HOME_CHR_SIZE
+FGT_BLOB fgt_sky_map_bin, "fgt/fgt_sky_map.bin", ES_R_FGT_SKY_MAP_BANK, ES_R_FGT_SKY_MAP_ADDR, ES_R_FGT_SKY_MAP_SIZE
+FGT_BLOB fgt_icons_bin, "fgt/fgt_icons.bin", ES_R_FGT_ICONS_BANK, ES_R_FGT_ICONS_ADDR, ES_R_FGT_ICONS_SIZE
+FGT_BLOB fgt_ui_shop_chr_bin, "fgt/fgt_ui_shop_chr.bin", ES_R_FGT_UI_SHOP_CHR_BANK, ES_R_FGT_UI_SHOP_CHR_ADDR, ES_R_FGT_UI_SHOP_CHR_SIZE
+FGT_BLOB fgt_hud_obj_bin, "fgt/fgt_hud_obj.bin", ES_R_FGT_HUD_OBJ_BANK, ES_R_FGT_HUD_OBJ_ADDR, ES_R_FGT_HUD_OBJ_SIZE
+FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS_ADDR, ES_R_FGT_MINIS_SIZE
+FGT_BLOB fgt_sky_pal_bin, "fgt/fgt_sky_pal.bin", ES_R_FGT_SKY_PAL_BANK, ES_R_FGT_SKY_PAL_ADDR, ES_R_FGT_SKY_PAL_SIZE
+FGT_BLOB fgt_bear_bin, "fgt/fgt_bear.bin", ES_R_FGT_BEAR_BANK, ES_R_FGT_BEAR_ADDR, ES_R_FGT_BEAR_SIZE
+FGT_BLOB fgt_paths_bin, "fgt/fgt_paths.bin", ES_R_FGT_PATHS_BANK, ES_R_FGT_PATHS_ADDR, ES_R_FGT_PATHS_SIZE
+FGT_BLOB fgt_car_dir_bin, "fgt/fgt_car_dir.bin", ES_R_FGT_CAR_DIR_BANK, ES_R_FGT_CAR_DIR_ADDR, ES_R_FGT_CAR_DIR_SIZE
+FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
+FGT_BLOB fgt_ui_panels_bin, "fgt/fgt_ui_panels.bin", ES_R_FGT_UI_PANELS_BANK, ES_R_FGT_UI_PANELS_ADDR, ES_R_FGT_UI_PANELS_SIZE
+FGT_BLOB fgt_proj_y_bin, "fgt/fgt_proj_y.bin", ES_R_FGT_PROJ_Y_BANK, ES_R_FGT_PROJ_Y_ADDR, ES_R_FGT_PROJ_Y_SIZE
+FGT_BLOB fgt_ui_event_map_bin, "fgt/fgt_ui_event_map.bin", ES_R_FGT_UI_EVENT_MAP_BANK, ES_R_FGT_UI_EVENT_MAP_ADDR, ES_R_FGT_UI_EVENT_MAP_SIZE
+FGT_BLOB fgt_ui_home_map_bin, "fgt/fgt_ui_home_map.bin", ES_R_FGT_UI_HOME_MAP_BANK, ES_R_FGT_UI_HOME_MAP_ADDR, ES_R_FGT_UI_HOME_MAP_SIZE
+FGT_BLOB fgt_ui_shop_map_bin, "fgt/fgt_ui_shop_map.bin", ES_R_FGT_UI_SHOP_MAP_BANK, ES_R_FGT_UI_SHOP_MAP_ADDR, ES_R_FGT_UI_SHOP_MAP_SIZE
+FGT_BLOB fgt_ui_title_map_bin, "fgt/fgt_ui_title_map.bin", ES_R_FGT_UI_TITLE_MAP_BANK, ES_R_FGT_UI_TITLE_MAP_ADDR, ES_R_FGT_UI_TITLE_MAP_SIZE
+FGT_BLOB fgt_proj_k_bin, "fgt/fgt_proj_k.bin", ES_R_FGT_PROJ_K_BANK, ES_R_FGT_PROJ_K_ADDR, ES_R_FGT_PROJ_K_SIZE
+FGT_BLOB fgt_font_bin, "fgt/fgt_font.bin", ES_R_FGT_FONT_BANK, ES_R_FGT_FONT_ADDR, ES_R_FGT_FONT_SIZE
+FGT_BLOB fgt_surfaces_bin, "fgt/fgt_surfaces.bin", ES_R_FGT_SURFACES_BANK, ES_R_FGT_SURFACES_ADDR, ES_R_FGT_SURFACES_SIZE
+FGT_BLOB fgt_floor_pals_bin, "fgt/fgt_floor_pals.bin", ES_R_FGT_FLOOR_PALS_BANK, ES_R_FGT_FLOOR_PALS_ADDR, ES_R_FGT_FLOOR_PALS_SIZE
+FGT_BLOB fgt_car_paints_bin, "fgt/fgt_car_paints.bin", ES_R_FGT_CAR_PAINTS_BANK, ES_R_FGT_CAR_PAINTS_ADDR, ES_R_FGT_CAR_PAINTS_SIZE
+FGT_BLOB fgt_ui_event_pal_bin, "fgt/fgt_ui_event_pal.bin", ES_R_FGT_UI_EVENT_PAL_BANK, ES_R_FGT_UI_EVENT_PAL_ADDR, ES_R_FGT_UI_EVENT_PAL_SIZE
+FGT_BLOB fgt_ui_home_pal_bin, "fgt/fgt_ui_home_pal.bin", ES_R_FGT_UI_HOME_PAL_BANK, ES_R_FGT_UI_HOME_PAL_ADDR, ES_R_FGT_UI_HOME_PAL_SIZE
+FGT_BLOB fgt_ui_shop_pal_bin, "fgt/fgt_ui_shop_pal.bin", ES_R_FGT_UI_SHOP_PAL_BANK, ES_R_FGT_UI_SHOP_PAL_ADDR, ES_R_FGT_UI_SHOP_PAL_SIZE
+FGT_BLOB fgt_ui_title_pal_bin, "fgt/fgt_ui_title_pal.bin", ES_R_FGT_UI_TITLE_PAL_BANK, ES_R_FGT_UI_TITLE_PAL_ADDR, ES_R_FGT_UI_TITLE_PAL_SIZE
+; BLOBS-END
+.segment "CODE"
+
+; per track, six grid slots: x, y (texels), heading (65536ths of a turn)
+fgt_grid_tab:
+.repeat FGT_N_TRACKS, TI
+  .repeat 6, GI
+    .word .ident(.sprintf("FGT_TRACK%d_GRID%d_X", TI, GI))
+    .word .ident(.sprintf("FGT_TRACK%d_GRID%d_Y", TI, GI))
+    .word .ident(.sprintf("FGT_TRACK%d_GRID%d_HEADING", TI, GI)) * 256
+  .endrepeat
+.endrepeat
+
+; per track: racing-line waypoint count
+fgt_pathn_tab:
+.repeat FGT_N_TRACKS, TI
+    .word .ident(.sprintf("FGT_TRACK%d_PATH_N", TI))
+.endrepeat
+
+; the catalogue: cars, parts, events — and their names
+FGT_GAME_DATA
+FGT_GAME_STRINGS
+
+; the front-end images, in image-id order (fgt_screen's FGSC_REC layout)
+.macro FGSC_ROW chr, map, pal
+    .word .loword(chr), .loword(map), .loword(pal)
+    .byte ^chr, ^map, ^pal, 0
+.endmacro
+fgsc_tab:
+    FGSC_ROW fgt_ui_title_chr_bin, fgt_ui_title_map_bin, fgt_ui_title_pal_bin
+    FGSC_ROW fgt_ui_home_chr_bin,  fgt_ui_home_map_bin,  fgt_ui_home_pal_bin
+    FGSC_ROW fgt_ui_shop_chr_bin,  fgt_ui_shop_map_bin,  fgt_ui_shop_pal_bin
+    FGSC_ROW fgt_ui_event_chr_bin, fgt_ui_event_map_bin, fgt_ui_event_pal_bin
+
+fgsc_len:
+    .word ES_R_FGT_UI_TITLE_CHR_SIZE, ES_R_FGT_UI_HOME_CHR_SIZE
+    .word ES_R_FGT_UI_SHOP_CHR_SIZE, ES_R_FGT_UI_EVENT_CHR_SIZE
+
+; --- scenes ------------------------------------------------------------------
+.include "fgt_ui_panels.inc"            ; GENERATED (tools/fgt/ui_convert.py)
+.include "fgt_ui_pal.inc"
+.include "scenes/title.asm"
+.include "scenes/menu.asm"
+.include "scenes/race.asm"
+
+; CONTRACT forge_gt::sm_nmi_hook
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   out:      this frame's VBlank work for the running scene
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  the NMI, called from sm_nmi_core on a frame the loop armed
+;   tail:     rts
+sm_nmi_hook:
+    .a8
+    .i16
+    jsr oam_nmi_dma
+    jsr fgtt_nmi
+    lda z:ES_SM_CTL                     ; the running scene
+    cmp #FGT_SCENE_MENU
+    bne :+
+    jsr menu::fgsh_nmi
+    jmp menu::fgsc_bars_nmi
+:   .a8
+    .i16
+    cmp #FGT_SCENE_RACE
+    bne @done
+    jsr race::fgtp_nmi
+    jsr race::fgts_nmi
+    jsr race::fgtk_nmi
+    jsr race::fgtc_nmi
+  .ifdef FGT_PROFILE
+    ; the profiling build's VBlank witness: the scanline the race's VBlank
+    ; work ended on (US_PROF[6]). It must still be inside VBlank — 225..261 on
+    ; NTSC — or the uploads above ran into the picture.
+    lda a:$2137
+    lda a:$213F
+    lda a:$213D
+    xba
+    lda a:$213D
+    and #1
+    xba
+    rep #$20
+    .a16
+    sta f:US_PROF_LONG + 6 * 2
+    sep #$20
+    .a8
+  .endif
+@done:
+    .a8
+    .i16
+    rts
+
+fgth_s_of6:      .asciiz "/6"
+fgth_s_lap:      .asciiz "LAP  /"
+fgth_s_kmh:      .asciiz "KM/H"
+fgth_s_time:     .byte "0'00", 34, "00", 0
+
+str_press_start: .asciiz "PRESS START"
+str_press_blank: .asciiz "           "
+str_p_home:    .asciiz "HOME"
+str_p_garage:  .asciiz "GARAGE"
+str_p_dealer:  .asciiz "DEALER"
+str_p_shop:    .asciiz "TUNE SHOP"
+str_p_events:  .asciiz "EVENTS"
+str_p_results: .asciiz "RESULTS"
+str_nocar:     .asciiz "NO CAR - VISIT THE DEALER"
+str_pwr:       .asciiz "PWR    HP"
+str_wt:        .asciiz "WT     KG"
+str_short:     .asciiz "NOT ENOUGH CR"
+str_abuy:      .asciiz "A: BUY"
+str_ause:      .asciiz "A: USE"
+str_ysell:     .asciiz "Y: SELL"
+str_full:      .asciiz "GARAGE FULL"
+str_arace:     .asciiz "A: RACE"
+str_purse:     .asciiz "PURSE"
+str_time:      .asciiz "TIME"
+fgt_stat_names:
+    .word .loword(str_st_acc), .loword(str_st_top), .loword(str_st_grp)
+    .word .loword(str_st_brk), .loword(str_st_hnd)
+str_st_acc:    .asciiz "ACC"
+str_st_top:    .asciiz "TOP"
+str_st_grp:    .asciiz "GRP"
+str_st_brk:    .asciiz "BRK"
+str_st_hnd:    .asciiz "HND"
+fgt_place_names:
+    .word .loword(str_pl_1), .loword(str_pl_2), .loword(str_pl_3)
+    .word .loword(str_pl_4), .loword(str_pl_5), .loword(str_pl_6)
+str_pl_1:      .asciiz "1ST"
+str_pl_2:      .asciiz "2ND"
+str_pl_3:      .asciiz "3RD"
+str_pl_4:      .asciiz "4TH"
+str_pl_5:      .asciiz "5TH"
+str_pl_6:      .asciiz "6TH"
+str_price:     .asciiz "PRICE"
+str_fitted:    .asciiz "FITTED"
+str_needs:     .asciiz "NEEDS"
+str_laps:      .asciiz "LAPS"
+str_prize:     .asciiz "PRIZE"
+str_best:      .asciiz "BEST"
+str_locked:    .asciiz "LOCKED"
+str_empty:     .asciiz "- EMPTY -"
+str_saved:     .asciiz "SAVED"
+str_continue:  .asciiz "CONTINUE"
+str_finished:  .asciiz "YOU FINISHED"
+str_unlocked:  .asciiz "NEXT EVENT UNLOCKED"
+
+; scene ids are game.toml's order
+FGT_SCENE_TITLE = 0
+FGT_SCENE_MENU  = 1
+FGT_SCENE_RACE  = 2
+sm_enter_tab: .word .loword(title::enter), .loword(menu::enter), .loword(race::enter)
+sm_tick_tab:  .word .loword(title::tick),  .loword(menu::tick),  .loword(race::tick)
+sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::exit)
+
+; --- fgt_music_tick: the music fades with the screen -------------------------
+; A scene change fades the picture out over sixteen frames, swaps scenes behind
+; a blank frame and fades in. The music's volume follows the SECOND half of
+; ramp (fgt_mvol_tab), down and up again. A scene that wants another song
+; loaded BEFORE the next scene starts (the race's: its first frames have no
+; time for the load) leaves it in US_SONG_NEXT; the music then fades twice as
+; fast, and the song starts loading the moment the old one is silent — so no
+; song is ever cut, and the load has the rest of the fade.
+; The driver takes ONE command a frame and may be busy (a load in progress):
+; US_MVOL is what it was last given, and the send is retried until it takes.
+; TICK: ok — it follows the screen fade's brightness level, whatever the frame rate: a look, not a game rate
+; CONTRACT fgt_music_tick
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      at most one volume command queued; a pending song started
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  once a frame from the main loop, after fade_tick
+;   tail:     rts
+fgt_music_tick:
+    .a16
+    .i16
+    lda z:ES_FADE_CTL                   ; the brightness level, 0..15
+    and #15
+    tax
+    sep #$20
+    .a8
+    lda f:US_SONG_NEXT_LONG
+    rep #$20
+    .a16
+    and #255
+    beq :+
+    txa
+    ora #16                             ; a song is waiting: the quick ramp
+    tax
+:   .a16
+    .i16
+    lda a:fgt_mvol_tab, x
+    and #255
+    tay                                 ; Y = the volume this frame asks for
+    sep #$20
+    .a8
+    tya
+    cmp f:US_MVOL_LONG
+    beq @song
+    tyx
+    lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
+    phy
+    jsr Tad_QueueCommand
+    ply
+    bcc @song                           ; the driver is busy: again next frame
+    tya
+    sta f:US_MVOL_LONG
+@song:
+    .a8
+    .i16
+    lda f:US_SONG_NEXT_LONG
+    beq @out
+    lda z:ES_FADE_CTL
+    cmp #FGT_MUSIC_SILENT
+    bcs @out                            ; the old song can still be heard
+    lda f:US_SONG_NEXT_LONG
+    dec a
+    pha
+    lda #0
+    sta f:US_SONG_NEXT_LONG
+    pla
+    jsr Tad_LoadSong
+@out:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rts
+; brightness level -> music volume. The first row is the whole fade (nothing
+; is waiting to load: the next scene asks for its own song when it starts);
+; the second is silent below FGT_MUSIC_SILENT, so a waiting song has the rest
+; of the fade-out to load in.
+fgt_mvol_tab:
+    .byte 0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255
+    .byte 0, 0, 0, 0, 0, 0, 0, 0, 36, 72, 108, 144, 180, 216, 236, 255
+
+; =============================================================================
+; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced
+; blank, NMI off.
+; =============================================================================
+MAIN:
+    .a16
+    .i16
+    jml @fast                           ; out of bank $00 into the FastROM mirror
+@fast:
+    .a16
+    .i16
+    jsr sm_init
+    jsr input_init
+    jsr fade_init
+    jsr region_init                     ; the console's region line, once
+    jsr oam_park_all
+    ; ---- audio boot (TAD contract, tad-audio.inc): interrupts are still off
+    ; (init.inc leaves NMI masked), the audio CPU is in its boot loader, and
+    ; the init work above is past the 40-scanline post-reset minimum.
+    ; Tad_Init runs ONCE per power-on. Stereo is selected before the first
+    ; song loads: the driver boots in mono, where every pan is ignored.
+    sep #$20
+    .a8
+    jsl Tad_Init
+    lda #TadAudioMode::STEREO
+    sta a:Tad_audioMode
+    lda #0
+    sta f:US_SONG_NEXT_LONG
+    sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
+    ldx #0
+    lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
+    jsr Tad_QueueCommandOverride
+    ; a song is loaded in the frames of a fade, which have nothing else to do:
+    ; twice the driver's default slice, so it is in before the next scene
+    ldx #FGT_SONG_SLICE
+    jsr Tad_SetTransferSize
+    lda #0
+    sta f:US_TRACK_LONG
+    sta f:US_RES_PLACE_LONG
+    sta f:US_PAGE_LONG
+    rep #$20
+    .a16
+    ldx #0
+    jsr (sm_enter_tab, x)
+    sep #$20
+    .a8
+    lda #$81
+    sta a:$4200                         ; NMI + auto-joypad
+    rep #$20
+    .a16
+@loop:
+    .a16
+    .i16
+    jsr input_read
+    jsr sm_tick
+    jsr fade_tick
+    jsr fgt_music_tick
+    ; audio pump: once per frame, MAIN THREAD ONLY (the TAD ABI forbids calls
+    ; from an interrupt)
+    sep #$20
+    .a8
+    jsl Tad_Process
+    rep #$20
+    .a16
+    ; ---- the frame-cost stamp: where the beam is now that the work is done -
+    sep #$20
+    .a8
+    lda a:$2137                         ; SLHV: latch the H/V counters
+    lda a:$213F                         ; STAT78: reset the read flip-flops
+    lda a:$213D                         ; OPVCT low
+    xba
+    lda a:$213D                         ; OPVCT high (bit 0 is line bit 8)
+    and #1
+    xba
+    rep #$20
+    .a16
+    sta f:US_LOAD_V_LONG
+    jsr sm_frame_sync
+    bra @loop

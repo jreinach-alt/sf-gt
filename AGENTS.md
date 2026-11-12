@@ -189,7 +189,7 @@ python3 -m pytest tests/ -q -n 3 --dist loadfile   # parallel, pytest-xdist  (me
                              #        split_h_persp_demo shp-autodemo \
                              #        racer mode7_chamber railshooter \
                              #        rs-probe m7_oshoot rpg \
-                             #        mode7_flight \
+                             #        mode7_flight forge_gt \
                              #        seam_irq_trial sit-origin sit-mistime \
                              #        split_h_irq_grad_demo shg-nograd \
                              #        shg-origin
