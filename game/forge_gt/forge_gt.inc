@@ -147,13 +147,16 @@ FGT_STUCK_SPD  = 1 << 6         ; a quarter texel a tick: slower than this on
 FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the line
 FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
                                 ; the car is this near it
+; TICK: ok — a debounce for the place badge, counted in measurements of the running order (one a frame)
+FGT_PLACE_HOLD  = 12            ; the order must be counted the same this many
+                                ; times running before the badge shows it
+; TICK: ok — frames of picture work the streamer stands aside for, on either console; not a game rate
 FGT_STREAM_HOLD = 2             ; frames the map streamer waits after a rescue
 FGT_SUB_CATCH   = 1 << 0        ; US_SUB: this is a frame's SECOND tick (PAL) — a
                                 ; press was taken by the first
 FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the
                                 ; same frame — the picture's work can wait for it
-FGT_MUSIC_SILENT = 8            ; below this brightness level the music is silent
-                                ; (main.asm fgt_mvol_tab)
+FGT_MUSIC_STEP  = 2              ; levels a frame the music falls while a song waits
 FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
 FGT_RESCUE_BACK = 6             ; a rescue steps back at most this many waypoints
                                 ; to find one that is not ahead of the car

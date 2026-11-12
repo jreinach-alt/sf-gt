@@ -247,47 +247,56 @@ def test_brake_parts_shorten_the_stop():
 def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
     """Holding full lock at speed.
 
-    stock       the car slides, and while it does the lateral acceleration of
-                its PATH (speed x the rate the direction of travel turns) is
-                the tyres' own limit;
+    stock       the car slides, and while it does its PATH turns at the rate
+                its tyres allow;
     tyres       the path pulls harder, the car slides for less of the corner
                 and carries more speed round it;
     suspension  the NOSE comes round sooner (the heading leads the travel
-                direction further), but the path is still the tyres'."""
+                direction further). The suspension parts also carry a grip
+                level each in the catalogue, so its path pulls at the limit
+                of ITS levels, two above stock.
+
+    The limit is checked for each car against its OWN grip level from the
+    catalogue, to under half a level (audit-2 N8: a fifth either way spanned
+    six levels and could not tell them apart). The grip table holds one turn
+    rate for each half-texel speed band — a_lat / the band's centre speed —
+    so on a sliding tick  (turn of the path) x (that centre speed)  IS the
+    car's lateral grip, whatever its speed inside the band."""
     script = [(140, {"b": True}), (150, {"b": True, "right": True})]
 
     def corner(parts):
         tr = run(0, parts, script, event=0)
         turning = [t for t in tr if t["joy"] & JOY_RIGHT]
-        lat, slide_lat, speeds, prev = [], [], [], None
+        lat, grip, speeds, prev = [], [], [], None
         for t in turning[4:]:
             if prev is not None and t["SURF"] == 0 and prev["SURF"] == 0 \
                     and not t["ev"] & (EV_WALL | EV_CONTACT):
                 w = ((t["VD"] - prev["VD"]) & 0xFFFF) / 65536.0 * 2 * math.pi
                 lat.append(prev["SPD"] / 256.0 * w)
                 speeds.append(t["SPD"] / 256.0)
-                if t["H"] != t["VD"]:
-                    slide_lat.append(lat[-1])
+                if t["H"] != t["VD"] and prev["H"] != prev["VD"]:
+                    band = min(int(prev["SPD"] / 256.0 / CAT.BAND_W), 15)
+                    grip.append(w * max((band + 0.5) * CAT.BAND_W, 0.5))
             prev = t
         assert len(lat) > 15, "the car left the road too soon to measure"
         lead = max(((t["H"] - t["VD"] + 0x8000) & 0xFFFF) - 0x8000 for t in turning[:40])
         return dict(lat=sum(lat) / len(lat), v=sum(speeds) / len(speeds), lead=lead,
-                    slid=len(slide_lat) / len(lat),
-                    slide_lat=sum(slide_lat) / max(1, len(slide_lat)))
+                    slid=len(grip) / len(lat), grip=sorted(grip)[len(grip) // 2] if grip else None,
+                    level=levels(0, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
-    limit = CAT.a_lat(levels(0)[2])
     assert stock["slid"] > 0.5, f"the stock car slid for {stock['slid']:.0%} of the corner"
-    # (the grip table holds ONE turn rate for each half-texel speed band, so
-    # across a band the pull runs from under the limit to over it — by up to
-    # a quarter texel in the speed, a fifth at this corner's 1.2 to 1.5)
-    assert abs(stock["slide_lat"] - limit) < 0.2 * limit, \
-        f"sliding, the path pulled {stock['slide_lat']:.4f}; the tyres' limit is {limit:.4f}"
+    assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
+    half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
+    for name, car in (("stock", stock), ("suspension", susp), ("tyres", slicks)):
+        if car["grip"] is None:
+            continue                             # it never slid: its limit was not reached
+        limit = CAT.a_lat(car["level"])
+        assert abs(car["grip"] - limit) < half_a_level, \
+            f"{name}: sliding, the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
     assert slicks["lat"] > stock["lat"] * 1.15 and slicks["v"] > stock["v"] \
         and slicks["slid"] < stock["slid"], f"slicks {slicks} against stock {stock}"
     assert susp["lead"] > stock["lead"] * 1.15, \
         f"the nose led by {stock['lead']} stock, {susp['lead']} with suspension"
-    assert abs(susp["slide_lat"] - limit) < 0.2 * limit, \
-        f"suspension changed the tyres' grip: {susp['slide_lat']:.4f} against {limit:.4f}"
 
 
 def test_a_tuned_car_covers_the_same_road_in_less_time():

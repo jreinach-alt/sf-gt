@@ -541,8 +541,13 @@ fgth_badge:
     clc
     adc #(HD_P_POS - 1)
     sta z:HD_WANT + HD_C_BADGE
-    cmp z:HD_HAVE + HD_C_BADGE
-    bne @hide                           ; its tiles land next VBlank
+    ; the cell holds the LAST place's tiles until the new patch has its turn
+    ; at the upload stage, and the patch lands whole in one VBlank: the badge
+    ; stays up through a change (it used to blank for the frames between —
+    ; audit-2 N3). It hides only before its cell has ever been filled.
+    lda z:HD_HAVE + HD_C_BADGE
+    cmp #HD_NONE
+    beq @hide
     lda #(8 | (4 << 8))
     sta a:HD_OAM + 6 * 4
     lda #((8 + 16) | (4 << 8))

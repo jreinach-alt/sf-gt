@@ -240,20 +240,30 @@ def test_buying_a_car_takes_its_price_and_puts_it_on_the_turntable():
         assert s.cgram(128, 16)[1:] == pal_src[1:], "OBJ palette 0 is not the model's own"
 
 
-@pytest.mark.parametrize("model", [0, 6])
-def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(model):
-    """State cycle: a full turn, for the smallest car and the longest. Every
-    one of the 33 stored frames is seen in the slot (each compared against the
-    artist's strip), the sprites are drawn both plain and mirrored — the other
-    half of the circle — and at EVERY position the car's own pixels stay on
-    the turntable's side of the picture: left of the list panel and above the
-    detail panel. (The owner's report: the cars, drawn from the race's
-    from-above frames, hung over the bottom of the frame as they turned.)"""
+@pytest.mark.parametrize("page,model", [("garage", 0), ("garage", 6), ("shop", 6), ("dealer", 3)])
+def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(page, model):
+    """State cycle: a full turn, on each page that has a turntable (the
+    garage's and the dealer's room, and the tune shop's — another backdrop).
+    Every one of the 33 stored frames is seen in the slot, each compared
+    against the artist's strip; the sprites are drawn both plain and mirrored
+    — the other half of the circle; and at EVERY position the car's own pixels
+    stay on the turntable's side of the picture: left of the list panel and
+    above the detail panel. (The owner's report: the cars, drawn from the
+    race's from-above frames, hung over the bottom of the frame as they
+    turned.) A slot that does not hold its frame is excused only while that
+    frame's upload is still staged."""
     panel_left, panel_top = 14 * 8, 21 * 8       # MENU_BOX 14,5,.. and MENU_BOX 1,21,..
     with Session() as s:
         s.g.boot_to_home()
-        s.g.poke_career(credits=0, model=model, prog=0)
-        s.g.home_pick(1)                         # GARAGE: the car is on the turntable
+        if page == "dealer":
+            s.g.poke_career(credits=0, model=0, prog=0)
+            s.g.home_pick(2)
+            for _ in range(model):               # the dealer lists the models in order
+                s.g.tap("down")
+            assert str(CAT.CARS[model][5]) in "\n".join(s.text_rows()[21:27]), "not the model the cursor is on"
+        else:
+            s.g.poke_career(credits=0, model=model, prog=0)
+            s.g.home_pick(1 if page == "garage" else 3)
         seen, flips = set(), set()
         box = [255, 255, 0, 0]
         for _ in range(64 * 4 + 16):
@@ -261,11 +271,13 @@ def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(model):
             have = s.u16("ES_FGT_SH", "menu", 6)
             if have == 0xFFFF or not s.shown(0, 8):
                 continue
+            staged = s.u16("ES_FGT_SH", "menu", 8) or s.u16("ES_FGT_SH", "menu", 16)
             car = s.shown(0, 8)
             flips |= {c["hflip"] for c in car}
             vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_SH_CHR", "menu"), 0, 8, 4)
             if vram != D.show_frame_art(model, have & 0x7F):
-                continue                         # (mid-upload: the next frame has it)
+                assert staged, f"the slot does not hold model {model}'s frame {have & 0x7F} and nothing is staged"
+                continue
             seen.add(have & 0x7F)
             x0, y0, x1, y1 = D.show_opaque_box(s)
             box = [min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)]

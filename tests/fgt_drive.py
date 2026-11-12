@@ -190,6 +190,62 @@ class Session:
         return img.crop((0, FG.PICTURE_TOP, 256, FG.PICTURE_TOP + 224))
 
 
+def music_level(s: "Session") -> int:
+    """The six music voices' volume registers in the audio DSP, summed: the
+    driver scales them by its global music volume, so this is what a fade
+    moves."""
+    r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
+    return sum(max(r[v * 16], r[v * 16 + 1]) for v in range(6))
+
+
+def music_voices(s: "Session") -> int:
+    """How many of the six music voices have a live envelope."""
+    r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
+    return sum(1 for v in range(6) if r[v * 16 + 8] > 0)
+
+
+def dropped_sprite_pixels(s: "Session", chr_words: int) -> tuple:
+    """(slivers on the fullest line, OPAQUE pixels the PPU drops this frame).
+
+    The PPU draws at most 34 8-pixel sprite slivers a scanline. It takes the
+    sprites on a line from the highest-numbered down and stops at 34, so what
+    is dropped belongs to the LOWEST-numbered ones (shown on the emulator by
+    test_past_34_slivers_a_line_the_ppu_drops_the_lowest_numbered_sprite).
+    Here every sprite the budget does not wholly cover counts as dropped
+    whole on that line, and its pixels there are read from the OBJ tiles in
+    VRAM: a dropped sliver only matters if something was drawn in it."""
+    spr = s.shown()
+    lines = {}
+    for o in spr:
+        n = 32 if o["large"] else 16
+        cols = sum(1 for k in range(n // 8) if -8 < o["x"] + k * 8 < 256)
+        for y in range(o["y"] + 1, min(o["y"] + 1 + n, 240)):
+            lines.setdefault(y, []).append((o, n, cols))
+    worst = max((sum(c for _o, _n, c in v) for v in lines.values()), default=0)
+    if worst <= 34:
+        return worst, 0
+    chr_ = s.vram(chr_words, 512 * 32)
+    lost = 0
+    for y, objs in lines.items():
+        if sum(c for _o, _n, c in objs) <= 34:
+            continue
+        budget = 34
+        for o, n, cols in sorted(objs, key=lambda t: -t[0]["i"]):
+            if budget >= cols:
+                budget -= cols
+                continue
+            budget = 0
+            ry = y - (o["y"] + 1)
+            for cx in range(n // 8):
+                t = o["tile"]
+                tile = (t & 0x100) | ((t + (ry >> 3) * 16) & 0xF0) | ((t + cx) & 0x0F)
+                row = chr_[tile * 32:(tile + 1) * 32]
+                r = ry & 7
+                bits = row[r * 2] | row[r * 2 + 1] | row[16 + r * 2] | row[17 + r * 2]
+                lost += bin(bits).count("1")
+    return worst, lost
+
+
 def rgb555(word: int) -> tuple:
     """A CGRAM word -> 8-bit RGB the way the emulator's video filter shows it."""
     r, g, b = word & 31, (word >> 5) & 31, (word >> 10) & 31

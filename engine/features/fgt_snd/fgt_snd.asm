@@ -123,7 +123,8 @@ fgsn_tick:
 @sting:
     .a8
     .i16
-    jsr ::Tad_LoadSong
+    inc a                               ; the race song fades out first: the
+    sta f:US_SONG_NEXT_LONG             ; game's music tick loads the sting
 @nofinish:
     .a8
     .i16

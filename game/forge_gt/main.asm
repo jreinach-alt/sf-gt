@@ -350,73 +350,103 @@ sm_enter_tab: .word .loword(title::enter), .loword(menu::enter), .loword(race::e
 sm_tick_tab:  .word .loword(title::tick),  .loword(menu::tick),  .loword(race::tick)
 sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::exit)
 
-; --- fgt_music_tick: the music fades with the screen -------------------------
-; A scene change fades the picture out over sixteen frames, swaps scenes behind
-; a blank frame and fades in. The music's volume follows the SECOND half of
-; ramp (fgt_mvol_tab), down and up again. A scene that wants another song
-; loaded BEFORE the next scene starts (the race's: its first frames have no
-; time for the load) leaves it in US_SONG_NEXT; the music then fades twice as
-; fast, and the song starts loading the moment the old one is silent — so no
-; song is ever cut, and the load has the rest of the fade.
+; --- fgt_music_tick: no song is cut ----------------------------------------------
+; The music has a level of its own (US_MLEV, 0..15; the driver's global music
+; volume is seventeen times it), and three rules move it:
+;
+;   a song is WAITING (US_SONG_NEXT)   the level falls two a frame; at nought
+;                                      the waiting song is loaded. Every change
+;                                      of song goes this way — the race's
+;                                      (asked for by the menu as it leaves), the
+;                                      flag's sting, the menu's after RESULTS —
+;                                      except the one a new scene asks for as it
+;                                      starts, which the next rule has silenced;
+;   a scene change is in progress      the level IS the screen's brightness:
+;                                      down with the fade-out, and silent
+;                                      behind the blank frame;
+;   otherwise                          the level rises one a frame to full.
+;
+; A menu page that reloads its backdrop fades the SCREEN without a scene
+; change: the music is not touched (audit-2 N4).
 ; The driver takes ONE command a frame and may be busy (a load in progress):
-; US_MVOL is what it was last given, and the send is retried until it takes.
-; TICK: ok — it follows the screen fade's brightness level, whatever the frame rate: a look, not a game rate
+; US_MVOL is the volume it was last given, and the send is retried until it
+; takes.
+; TICK: ok — a fade counted in frames of picture, like the screen's own: a look, not a game rate
 ; CONTRACT fgt_music_tick
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      at most one volume command queued; a pending song started
+;   out:      the level stepped; at most one volume command queued; a waiting
+;             song started once the old one is silent
 ;   clobbers: A, X, Y, N, Z, C
-;   assumes:  once a frame from the main loop, after fade_tick
+;   assumes:  once a frame from the main loop, after sm_tick and fade_tick
 ;   tail:     rts
 fgt_music_tick:
     .a16
     .i16
-    lda z:ES_FADE_CTL                   ; the brightness level, 0..15
-    and #15
-    tax
     sep #$20
     .a8
     lda f:US_SONG_NEXT_LONG
-    rep #$20
-    .a16
-    and #255
-    beq :+
-    txa
-    ora #16                             ; a song is waiting: the quick ramp
-    tax
-:   .a16
+    beq @nowait
+    lda f:US_MLEV_LONG
+    sec
+    sbc #FGT_MUSIC_STEP
+    bcs :+
+    lda #0
+:   .a8
     .i16
-    lda a:fgt_mvol_tab, x
-    and #255
-    tay                                 ; Y = the volume this frame asks for
-    sep #$20
-    .a8
-    tya
-    cmp f:US_MVOL_LONG
-    beq @song
-    tyx
-    lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
-    phy
-    jsr Tad_QueueCommand
-    ply
-    bcc @song                           ; the driver is busy: again next frame
-    tya
-    sta f:US_MVOL_LONG
-@song:
-    .a8
-    .i16
-    lda f:US_SONG_NEXT_LONG
-    beq @out
-    lda z:ES_FADE_CTL
-    cmp #FGT_MUSIC_SILENT
-    bcs @out                            ; the old song can still be heard
-    lda f:US_SONG_NEXT_LONG
+    sta f:US_MLEV_LONG
+    bne @send
+    lda f:US_SONG_NEXT_LONG             ; silent: the waiting song
     dec a
     pha
     lda #0
     sta f:US_SONG_NEXT_LONG
     pla
     jsr Tad_LoadSong
+    bra @send
+@nowait:
+    .a8
+    .i16
+    lda z:ES_SM_CTL + 2                 ; the scene manager's phase
+    beq @rise
+    lda z:ES_FADE_CTL                   ; a scene change: the screen's level
+    and #15
+    sta f:US_MLEV_LONG
+    bra @send
+@rise:
+    .a8
+    .i16
+    lda f:US_MLEV_LONG
+    cmp #15
+    bcs @send
+    inc a
+    sta f:US_MLEV_LONG
+@send:
+    .a8
+    .i16
+    lda f:US_MLEV_LONG
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc f:US_MLEV_LONG                  ; level * 17: 0..255
+    cmp f:US_MVOL_LONG
+    beq @out
+    rep #$20
+    .a16
+    and #255
+    tay                                 ; Y = the volume
+    tax                                 ; ...and the command's first parameter
+    sep #$20
+    .a8
+    lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
+    phy
+    jsr Tad_QueueCommand
+    ply
+    bcc @out                            ; the driver is busy: again next frame
+    tya
+    sta f:US_MVOL_LONG
 @out:
     .a8
     .i16
@@ -431,14 +461,6 @@ fgt_track_song:
     .byte Song::race_a, Song::race_e, Song::race_b
     .byte Song::race_c, Song::race_f, Song::race_d
 .assert FGT_N_TRACKS = 6, error, "fgt_track_song: one song a circuit"
-; brightness level -> music volume. The first row is the whole fade (nothing
-; is waiting to load: the next scene asks for its own song when it starts);
-; the second is silent below FGT_MUSIC_SILENT, so a waiting song has the rest
-; of the fade-out to load in.
-fgt_mvol_tab:
-    .byte 0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255
-    .byte 0, 0, 0, 0, 0, 0, 0, 0, 36, 72, 108, 144, 180, 216, 236, 255
-
 ; =============================================================================
 ; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced
 ; blank, NMI off.
@@ -467,6 +489,7 @@ MAIN:
     sta a:Tad_audioMode
     lda #0
     sta f:US_SONG_NEXT_LONG
+    sta f:US_MLEV_LONG
     sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
     ldx #0
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME

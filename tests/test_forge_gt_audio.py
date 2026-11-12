@@ -179,6 +179,21 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
         menu_full = music_level(s)
         assert menu_full > 100, "the menu's music never came up"
 
+        # ---- a page that reloads its backdrop fades the SCREEN and is no scene
+        # change: the music must not move (it used to dip to silence and back
+        # on every such page — audit-2 N4) -------------------------------------
+        for _ in range(3):
+            s.g.tap("down")                      # TUNE SHOP: another backdrop
+        s.m.advance(1, pad1={"a": True})
+        dip = []
+        for _ in range(80):
+            s.m.advance(1)
+            dip.append(music_level(s))
+        assert "TUNE SHOP" in s.text_rows()[2]
+        assert min(dip) == max(dip) == menu_full, \
+            f"the music moved on a page change: {sorted(set(dip))} against {menu_full}"
+        s.g.tap("b", settle=80)
+
         # ---- menu -> race: a song is waiting ------------------------------------
         s.g.poke_career(credits=0, model=2, prog=11)
         s.g.home_pick(0)

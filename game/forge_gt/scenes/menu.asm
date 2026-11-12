@@ -1900,8 +1900,8 @@ results_ok:
     jsr menu_sfx
     sep #$20
     .a8
-    lda #Song::garage
-    jsr ::Tad_LoadSongIfChanged
+    lda #(Song::garage + 1)             ; the tally tune fades out first
+    sta f:US_SONG_NEXT_LONG             ; (main.asm fgt_music_tick)
     rep #$20
     .a16
     lda #MP_EVENTS

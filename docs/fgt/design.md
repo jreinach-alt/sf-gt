@@ -205,9 +205,11 @@ Past 34 the PPU drops the tiles of the *lowest-numbered* sprites on the line
 (`test_past_34_slivers_a_line_the_ppu_drops_the_lowest_numbered_sprite`). So
 the four effect sprites sit in front of the cars in OAM: a crowded line loses
 a puff of smoke first. After that it is the top rows of the nearest car's
-box, which are usually empty. The whole-race tests assert what is claimed
-here: over the limit on fewer than one sampled frame in a hundred, and never
-by more than one car's width.
+box, which are usually empty. What a player would see is a dropped sliver
+that held something, so that is what the whole-race tests assert, on every
+frame: the effects' OAM block is in front of the cars', and of the slivers
+the PPU drops on an over-full line not one pixel is opaque (the sprites it
+drops are worked out by its rule, their rows read from the tiles in VRAM).
 
 ---
 
@@ -248,17 +250,29 @@ behind. The rev step comes from a five-gear model (speed as 64ths of the
 car's own top speed, by the hardware divider), and chases its target one
 step a frame — so a gear change is heard as the note falling.
 
-**Music across scenes.** A scene change fades the picture out over sixteen
-frames, swaps scenes behind a blank frame and fades in; the music's volume
-follows the same ramp (`main.asm` `fgt_music_tick`), so no song is cut. The
-race's song has to be loaded before the race's first, busiest frames, so the
-menu leaves it "waiting": the music then fades twice as fast, and the load
-starts the moment it is silent, in the idle frames of the rest of the fade.
+**No song is cut.** The music has a level of its own (`main.asm`
+`fgt_music_tick`). Across a scene change it is the screen's brightness: down
+with the sixteen-frame fade-out, silent behind the blank frame, and back up
+once the next scene's song is in. A change of song that cannot wait for a
+scene's first frame is left "waiting" instead — the race's (the menu asks for
+it as it leaves, because the race's first, busiest frames have no time for
+the load), the flag's sting, the menu's song after RESULTS: the level then
+falls in eight frames and the load starts the moment the old song is silent.
+A menu page that reloads its backdrop fades the screen without a scene
+change, and the music is not touched. (A pause is the driver's own: it holds
+everything, and resumes.)
+
+**A song for each circuit.** `fgt_track_song` gives the coast, the mountain
+road, the city at night, the desert, the short ring and the grand circuit
+their own; the first build chose by circuit number modulo four.
 
 **The place badge** ranks the player by lap, then waypoint, then distance
 past the waypoint along the line (measured for one car a tick), and a rival
-level with the player counts as ahead — so a place is shown once it is
-really taken. It can lag a pass by about six ticks.
+level with the player counts as ahead. Two cars level would swap on every
+round of that measure, so a new order becomes the place on the badge only
+when twelve counts running have agreed on it, and the badge stays on screen
+while its new tiles upload. It follows a pass by a fifth to a third of a
+second, and a place held for less than that is never shown.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
@@ -268,10 +282,13 @@ block that fails either check starts a new career rather than being
 half-read. There is one copy: a write torn by a power cut loses the career
 (accepted; see §8).
 
-**The garage cannot lock a career.** Four slots, eight cars: a full garage
-says so (GARAGE FULL), and Y in the garage sells the car shown for 60 % of
-its price. Even the only car can be sold: the dealer is still open, and the
-events page will not start a race without one.
+**The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
+and Y in the garage sells the car shown for 60 % of its price. The parts on
+it go with it, so a sale asks twice: the first Y arms it and the detail row
+asks (SURE? Y:), a second Y sells, any other press takes it back. The ONLY
+car is never for sale (YOUR ONLY CAR): 60 % of a cheap car, after a part or
+two, is less than any car costs, and a career with no car and no way to buy
+one could not go on — the first sell rule allowed exactly that (audit-2 N1).
 
 ---
 
@@ -343,7 +360,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | module | what it pins |
 |---|---|
 | `test_forge_gt_frontend.py` (22) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use, sell, a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle; no sprite left over after a race; battery kept, tampered and virgin; no uninitialised read on the paths walked |
-| `test_forge_gt_race_view.py` (24) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the palette FILE and the haze** on three circuits; the floor palette in CGRAM against the files; the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text, badge against an independent running order, digits, rev bar, lights sequence, corner arrow, minimap and dots |
+| `test_forge_gt_race_view.py` (24) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text, badge against an independent running order, digits, rev bar, lights sequence, corner arrow, minimap and dots |
 | `test_forge_gt_tuning.py` (16) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, cornering grip, nose response, sector time |
 | `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, the sliver count, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
 | `test_forge_gt_audio.py` (5) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race |
@@ -413,11 +430,16 @@ melody is taken from an existing game.
   frames.
 - **After a rescue the floor catches up.** The Mode 7 map follows the camera
   at two rows and two columns a frame — enough for any speed in the game,
-  not for a teleport. A rescue that moves the car N tiles leaves tiles at
-  the far edge of the view stale for up to N / 2 frames (7 of 1,624 visible
-  tiles eleven frames after a 335-texel rescue, measured). The floor tests
-  wait exactly that long after a rescue, and no longer.
-- **The place badge can lag a pass** by about six ticks (§3).
+  not for a teleport — and it starts two frames late, so that its dearest
+  fetch does not land on the cars' dearest redraw (§5). A rescue that moves
+  the car N tiles leaves the floor behind the camera for up to N / 2 + 2
+  frames. For a short rescue (a few tiles: most are) nothing is seen. For a
+  long one — a car lost for ten seconds can be put back a thousand texels
+  away — about half the visible floor is wrong for most of a second (audit-2
+  measured 47 frames for a 143-tile jump). The floor tests wait exactly the
+  bound after a rescue, and no longer.
+- **The place badge follows a pass late**, by a fifth to a third of a second
+  (§3).
 - **One save copy.** A battery write torn by a power cut loses the career.
 - **The showroom car is small for its room**: 0.59 of the backdrop's own
   scale (the list panel leaves 42 px beside the turntable's centre). A

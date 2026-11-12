@@ -87,17 +87,22 @@ def run_race(s: Session, event: int, model: int, pace: float, art, parts=0):
     credits0 = g.credits()
     g.enter_event(event, settle=2)
     seen = dict(events=[], banners=[], laps_text=[], clock=None, credits0=credits0)
+    chr_words = s.at("ES_V_FGT_OBJ_CHR", "race")
 
     def on_frame(f, g):
         ev = g.race("US_EV")
         for name, bit in EV.items():
             if ev & bit and name not in ("SHIFT", "CONTACT", "WALL"):
                 seen["events"].append((f, name))
+        n, lost = D.dropped_sprite_pixels(s, chr_words)
+        seen["slivers"] = max(seen.get("slivers", 0), n)
+        seen["sliver_over"] = seen.get("sliver_over", 0) + (n > 34)
+        seen["dropped_pixels"] = seen.get("dropped_pixels", 0) + lost
+        if "FINISH" in [n_ for _f, n_ in seen["events"][-1:]] and "flag_at" not in seen:
+            seen["flag_at"] = f
+        if "flag_at" in seen and f - seen["flag_at"] < 24:
+            seen.setdefault("flag_music", []).append((D.music_level(s), D.music_voices(s)))
         if f % 4 == 0:
-            n = slivers_on_the_busiest_line(s)
-            seen["slivers"] = max(seen.get("slivers", 0), n)
-            seen["sliver_samples"] = seen.get("sliver_samples", 0) + 1
-            seen["sliver_over"] = seen.get("sliver_over", 0) + (n > 34)
             lights = any(o["large"] and o["y"] < 224 for o in s.oam()[0:3])
             b = banner_shown(s, art) if g.race("US_PHASE") >= 1 and not lights else None
             if not seen["banners"] or seen["banners"][-1][1] != b:
@@ -117,17 +122,19 @@ def run_race(s: Session, event: int, model: int, pace: float, art, parts=0):
     return seen
 
 
-def slivers_on_the_busiest_line(s: Session) -> int:
-    """8-pixel sprite slivers on the fullest scanline, counted as the PPU
-    counts them: every sprite that covers the line, each of its 8-pixel
-    columns that is on the picture (-8 < x < 256)."""
-    lines = [0] * 240
-    for o in s.shown():
-        n = 32 if o["large"] else 16
-        cols = sum(1 for k in range(n // 8) if -8 < o["x"] + k * 8 < 256)
-        for y in range(o["y"] + 1, min(o["y"] + 1 + n, 240)):
-            lines[y] += cols
-    return max(lines)
+def fades_before_it_stops(levels: list) -> bool:
+    """`levels` is [(music level, live voices), ...] from the frame a change of
+    song was asked for. The old song must come DOWN before the driver stops
+    it for the load (every envelope at rest): at least three falling steps,
+    and at most a third of where it began when it stops."""
+    start = levels[0][0]
+    stop = next((i for i, (_l, v) in enumerate(levels)
+                 if v == 0 and all(x[1] == 0 for x in levels[i:i + 3])), None)
+    if stop is None or stop < 4:
+        return False
+    down = [l for l, _v in levels[:stop]]
+    return len(set(down)) >= 4 and all(b <= a for a, b in zip(down, down[1:])) \
+        and down[-1] * 3 <= start
 
 
 def check_race(s: Session, seen: dict, event: int):
@@ -145,15 +152,20 @@ def check_race(s: Session, seen: dict, event: int):
     # ---- the banners, in the order the race calls them ------------------------
     shown = [b for _f, b in seen["banners"] if b]
     assert shown == (["FINAL_LAP"] if laps > 1 else []) + ["FINISH"], seen["banners"]
-    # ---- the PPU's 34 slivers a line (audit-1 14). It IS exceeded: five cars
-    # on the same lines as the player threads a pack are 38. What is asserted
-    # is what the design record states — that it is rare (under one sampled
-    # frame in a hundred) and never by more than one car's width, which the
-    # PPU takes from the lowest-numbered sprites on the line: the effects
-    # first (they are placed there for it), then the top of the nearest car.
-    assert seen["sliver_over"] * 100 <= seen["sliver_samples"], \
-        f"over 34 slivers a line on {seen['sliver_over']} of {seen['sliver_samples']} sampled frames"
+    # ---- the PPU's 34 slivers a line (audit-1 14, audit-2 N9 / N13). It IS
+    # exceeded: five cars on the same lines as the player threads a pack are
+    # 38. What matters is whether a dropped sliver held anything, and that is
+    # what is asserted, on every frame of the race: the PPU drops the
+    # lowest-numbered sprites on the line — the effects, which are placed in
+    # front of the cars for exactly that, then the top rows of the nearest
+    # car's box — and not one opaque pixel of them.
+    fx, cars = s.sym("ES_O_FGT_FX_OAM", "race"), s.sym("ES_O_FGT_CAR_OAM", "race")
+    assert fx["start"] + fx["size"] <= cars["start"], "the effects are not in front of the cars in OAM"
+    assert seen["dropped_pixels"] == 0, \
+        f"{seen['dropped_pixels']} opaque sprite pixels dropped ({seen['sliver_over']} frames over 34 slivers)"
     assert seen["slivers"] <= 34 + 8, f"{seen['slivers']} sprite slivers on one line"
+    # ---- the flag: the race's song fades into the sting, it is not cut ---------
+    assert fades_before_it_stops(seen["flag_music"]), f"at the flag the music went {seen['flag_music']}"
     # ---- sixty frames a second -------------------------------------------------
     assert seen["dropped"] == 0, f"{seen['dropped']} frame(s) overran"
     assert seen["worst"] < 0.95 * seen["lines"], \
@@ -187,17 +199,25 @@ def check_race(s: Session, seen: dict, event: int):
 # whole races
 # =============================================================================
 def test_a_podium_pays_the_purse_and_opens_the_next_event(art):
-    """A HALCYON C in the first SUNDAY CUP: the scripted driver puts it on
-    the podium."""
+    """A HALCYON C in the first event: the scripted driver puts it on the
+    podium."""
     with Session() as s:
         seen = run_race(s, 0, 2, 1.0, art)
-        assert seen["place"] <= 3, f"the HALCYON finished {seen['place']} in SUNDAY CUP 1"
+        assert seen["place"] <= 3, f"the HALCYON finished {seen['place']} in the first event"
         check_race(s, seen, 0)
         # B is not a way off this page (it used to skip the change of music)
         s.g.tap("b", settle=30)
         assert "RESULTS" in s.text_rows()[2]
-        # CONTINUE -> the events page, with the second event no longer dim
-        s.g.tap("a", settle=30)
+        # CONTINUE -> the events page, with the second event no longer dim; and
+        # the tally tune fades out before the menu's song loads (audit-2 N5)
+        s.m.advance(90)
+        levels = [(D.music_level(s), D.music_voices(s))]
+        s.m.advance(1, pad1={"a": True})
+        for _ in range(24):
+            levels.append((D.music_level(s), D.music_voices(s)))
+            s.m.advance(1)
+        assert fades_before_it_stops(levels), f"CONTINUE on RESULTS: the music went {levels}"
+        s.m.advance(60)
         rows = s.text_rows()
         assert "EVENTS" in rows[2]
         assert not s.shown(), "sprites on the EVENTS page after a race"
@@ -219,7 +239,7 @@ def test_a_place_off_the_podium_pays_less_and_opens_nothing(art):
         check_race(s, seen, 0)
         s.g.tap("a", settle=30)
         s.g.tap("down")
-        s.g.tap("a", settle=60)                  # SUNDAY CUP 2 is locked
+        s.g.tap("a", settle=60)                  # the second event is locked
         assert s.g.scene() == D.SCENE_MENU and "EVENTS" in s.text_rows()[2]
 
 

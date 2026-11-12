@@ -349,27 +349,37 @@ def badge_shown(s: Session, robj, hud, sheet):
 
 @pytest.mark.parametrize("event", [0, 2])
 def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
-    """Audit-1 finding 7: the badge was only ever checked against the
-    engine's own answer, and that answer was quantised to waypoints with ties
-    against the player (4TH for a car parked last on the grid). Here the
-    order is computed from the circuit's own line: each car's distance round
-    it (laps x length + the arc to its projection on the line). Whenever the
-    player is clear of every rival, the badge must be that order — parked on
-    the grid, through the start, and in the pack.
+    """Audit-1 finding 7 and audit-2 N3. The badge was only ever checked
+    against the engine's own answer; then against an order that still began
+    from the engine's lap and waypoint; and it flickered in a pack. Here the
+    order is the test's own, from positions alone: each car's nearest point
+    of the circuit's line is FOLLOWED from the grid (a search round where it
+    was last frame; a wrap past the last point is a lap), and its distance
+    round the circuit is laps x length + the arc to its projection.
 
-    "Clear" is forty texels, under three car lengths: the race measures ONE
-    car's place along its stretch each tick, so a car's measure can be six
-    ticks old — at racing speed that is up to 37 texels — and the badge may
-    change a tenth of a second before or after two cars really swap. Beyond
-    that it must be right."""
+    Whenever the player is clear of every rival the badge must be that order
+    — parked on the grid, through the start, and in the pack. "Clear" is
+    sixty-four texels, about four car lengths: one car's place along its
+    stretch is measured each tick (so a measure can be six ticks, 37 texels,
+    old), and a new order is shown once it has held for twelve counts.
+
+    And the badge must be READABLE: always on screen once the race is on, and
+    never changing more than four times in any second (it changed 34 times in
+    one, in a pack, and was blank for 7 % of a race)."""
     robj = D.equates(D.GEN / "fgt_tracks.inc")
     hud = D.equates(D.ASSETS / "fgt_hud_obj.inc")
     sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
+    clear = 64
     with Session() as s:
         race(s, event=event, model=5)            # quick enough to come through the field
         path = s.g.load_path(s.u8("US_TRACK"))
         n = len(path)
         pts = [(p[0], p[1]) for p in path]
+
+        def d2(i, c):
+            dx = ((c["X"] - pts[i % n][0] + 2048) % WORLD) - 2048
+            dy = ((c["Y"] - pts[i % n][1] + 2048) % WORLD) - 2048
+            return dx * dx + dy * dy
         seg = [math.hypot(((pts[(i + 1) % n][0] - pts[i][0] + 2048) % WORLD) - 2048,
                           ((pts[(i + 1) % n][1] - pts[i][1] + 2048) % WORLD) - 2048)
                for i in range(n)]
@@ -377,44 +387,59 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
         for d in seg[:-1]:
             arc.append(arc[-1] + d)
         length = sum(seg)
+        # each car's own nearest point of the line, followed from the grid
+        cars0 = s.g.cars()
+        near = [min(range(n), key=lambda i: d2(i, c)) for c in cars0]
+        # (the grid straddles the end of the line: a car whose nearest point is
+        # already one of the first is a lap's length on from one still at the last)
+        laps = [1 if i < n // 2 else 0 for i in near]
 
-        def along(c):
-            """Distance round the circuit: laps, the arc to the waypoint the
-            race has the car at, and from there to the car's own projection on
-            the line (searched over the segments around that waypoint)."""
-            wp = c["WP"] % n
-            base = c["LAP"] * length + arc[wp]
+        def follow(cars):
+            for k, c in enumerate(cars):
+                best = min(range(near[k] - 8, near[k] + 9), key=lambda i: d2(i, c))
+                if best >= n:
+                    laps[k] += 1
+                elif best < 0:
+                    laps[k] -= 1
+                near[k] = best % n
+
+        def along(k, c):
+            """laps x length + the arc to the car's projection on the nearer of
+            the two segments that meet at its nearest point."""
             best = None
-            for dk in range(-2, 4):
-                i = (wp + dk) % n
-                off = sum(seg[(wp + j) % n] for j in range(dk)) if dk >= 0 \
-                    else -sum(seg[(wp + j) % n] for j in range(dk, 0))
-                ax, ay = pts[i]
+            for i in (near[k] - 1, near[k]):
+                ax, ay = pts[i % n]
                 bx, by = pts[(i + 1) % n]
                 ux, uy = ((bx - ax + 2048) % WORLD) - 2048, ((by - ay + 2048) % WORLD) - 2048
                 px, py = ((c["X"] - ax + 2048) % WORLD) - 2048, ((c["Y"] - ay + 2048) % WORLD) - 2048
-                t = max(0.0, min(1.0, (px * ux + py * uy) / (seg[i] ** 2)))
+                t = max(0.0, min(1.0, (px * ux + py * uy) / (seg[i % n] ** 2)))
                 d = math.hypot(px - t * ux, py - t * uy)
+                a = arc[i % n] + t * seg[i % n] - (length if i < 0 else 0)
                 if best is None or d < best[0]:
-                    best = (d, base + off + t * seg[i])
-            return best[1]
+                    best = (d, a)
+            return laps[k] * length + best[1]
 
         checked, seen, exact = 0, set(), 0
+        shown_at, blank = [], 0
 
         def check():
-            """Every rival more than forty texels ahead is a place lost, every
-            one more than forty behind a place held; the ones in between may be
+            """Every rival more than `clear` ahead is a place lost, every one
+            more than `clear` behind a place held; the ones in between may be
             called either way. The badge must lie in that range — which is one
             exact place whenever the player is clear of everybody."""
-            nonlocal checked, exact
-            dist = [along(c) for c in s.g.cars()]
+            nonlocal checked, exact, blank
+            cars = s.g.cars()
+            follow(cars)
+            dist = [along(k, c) for k, c in enumerate(cars)]
             gaps = [dist[k] - dist[0] for k in range(1, 6)]
-            lo = 1 + sum(1 for g in gaps if g > 40)
-            hi = 1 + sum(1 for g in gaps if g > -40)
+            lo = 1 + sum(1 for g in gaps if g > clear)
+            hi = 1 + sum(1 for g in gaps if g > -clear)
             s.m.advance(1, pad1=pad)             # ...a frame for the PPU to show it
             shown = badge_shown(s, robj, hud, sheet)
             if shown is None:
-                return                           # a new badge is on its way to VRAM
+                blank += 1
+                return
+            shown_at.append((f, shown))
             assert lo <= shown <= hi, (f"frame {f}: the badge shows {shown}; along the circuit "
                                        f"the player is between {lo} and {hi} "
                                        f"(gaps to the rivals {[round(g) for g in gaps]})")
@@ -440,7 +465,15 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
                 pad["b"] = True
             check()
         assert checked > 3000 and exact > 300, f"{checked} frames checked, {exact} of them exact"
-        assert len(seen) >= 4, f"the player only ever held places {sorted(seen)}"
+        # (a place held for under a fifth of a second is never shown: a quick
+        # car sweeping past three rivals at once goes 6 - 4 - 1)
+        assert len(seen) >= 3 and 6 in seen, f"the player only ever held places {sorted(seen)}"
+        # ---- and it can be read ----------------------------------------------------
+        assert blank == 0, f"the badge was off the screen for {blank} frames of the race"
+        changes = [f for (f, a), (_g, b) in zip(shown_at[1:], shown_at) if a != b]
+        busiest = max((sum(1 for g in changes if f <= g < f + 60) for f in changes), default=0)
+        assert busiest <= 4, f"the badge changed {busiest} times in one second ({len(changes)} in all)"
+        assert len(changes) >= 2, "the player came through the field and the badge never moved"
 
 
 # =============================================================================

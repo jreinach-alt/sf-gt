@@ -492,6 +492,8 @@ fgtr_arm:
                                         ; make it: the fade-in shows the HUD)
     lda #FGT_N_CARS
     sta z:US_PLACE
+    sta a:US_PLC                        ; (the badge's candidate: the grid place)
+    stz a:US_PLN
     jsr fgtr_camera
     rts
 
@@ -1751,6 +1753,27 @@ fgtr_rules:
     inx
     cpx #FGT_CAR_STRIDE
     bcc @rank
+    ; ---- a place is shown once it has HELD. Two cars level swap on every
+    ; round of the one-car-a-tick measure (and on every waypoint they reach a
+    ; tick apart): the order just counted becomes the place on the badge only
+    ; after FGT_PLACE_HOLD counts in a row agree (audit-2 N3: 34 changes of
+    ; the badge in one second, in a pack) ---------------------------------------
+    cpy a:US_PLC
+    beq :+
+    sty a:US_PLC
+    lda #0
+    sta a:US_PLN
+    bra @hold
+:   .a16
+    .i16
+    lda a:US_PLN
+    cmp #FGT_PLACE_HOLD
+    bcs :+
+    inc a
+    sta a:US_PLN
+    bra @hold
+:   .a16
+    .i16
     sty z:US_PLACE
     bra @hold
 @placed:
