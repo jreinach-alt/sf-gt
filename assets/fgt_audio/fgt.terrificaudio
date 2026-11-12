@@ -243,26 +243,26 @@
       "source": "samples/lead_saw_round.wav",
       "freq": 500.0,
       "loop": "loop_reset_filter",
-      "loop_setting": 0,
+      "loop_setting": 1024,
       "evaluator": "default",
       "ignore_gaussian_overflow": false,
       "first_octave": 2,
       "last_octave": 6,
       "envelope": "adsr 12 2 6 8",
-      "comment": "front-end lead: single-cycle saw with a 1/h^1.5 slope and 12 partials (clean up to E6)"
+      "comment": "round lead: saw with a 1/h^1.5 slope and 12 partials (clean up to E6); 16 cycles of soft front (speak, sag, bloom) + 1-period loop"
     },
     {
       "name": "lead_pulse_round",
       "source": "samples/lead_pulse_round.wav",
       "freq": 500.0,
       "loop": "loop_reset_filter",
-      "loop_setting": 0,
+      "loop_setting": 1024,
       "evaluator": "default",
       "ignore_gaussian_overflow": false,
       "first_octave": 2,
       "last_octave": 6,
       "envelope": "adsr 13 2 5 10",
-      "comment": "front-end lead: single-cycle 25% pulse with the same extra tilt and 12 partials"
+      "comment": "round lead: 25% pulse with the same extra tilt and 12 partials; 16 cycles of soft front + 1-period loop"
     },
     {
       "name": "brass_round",
@@ -275,7 +275,20 @@
       "first_octave": 2,
       "last_octave": 5,
       "envelope": "adsr 12 2 6 6",
-      "comment": "front-end brass: the brass attack with the filter settling at 6 harmonics, 16 partials, attack + 2-period loop"
+      "comment": "round brass: 16 partials, the filter opening steadily to 8 harmonics while the level blooms over 12 cycles (no blat), + 2-period loop"
+    },
+    {
+      "name": "lead_saw_quick",
+      "source": "samples/lead_saw_quick.wav",
+      "freq": 500.0,
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "first_octave": 2,
+      "last_octave": 6,
+      "envelope": "adsr 12 2 6 8",
+      "comment": "the round saw as one bare cycle (slope 1/h^1.5, 12 partials): for figures too fast for the soft front"
     }
   ],
   "samples": [

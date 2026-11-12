@@ -185,3 +185,66 @@ not one sample of any untouched render: all twelve unedited review wavs and
 `cmp` again. An out-of-range brass note was a compile error with line and
 column. `SF_MESEN_HOME` plus a tar snapshot made the private ROM check a
 five-minute job the second time.
+
+
+## SUPERFORGE GT audio, third pass — the front of the lead note, against a reference (2026-11-12)
+
+### "Soft" did not mean what the brief assumed, and only a measurement could say so — surprise, HIGH
+
+The request was to soften the front of the lead "in the way the reference's
+is", and the working assumption (mine included) was a slower attack: a longer
+ADSR ramp or a dull-then-opening sample. Measured, the reference lead does
+the opposite at the very start: instant hardware attack, 90 % of its level
+in 1.9 ms at C5 — faster than ours was (5.1 ms). Its softness is that the
+level then falls to half and blooms back over sixteen cycles, that the pitch
+does not move for 230 ms, and that it sits lower in pitch and in the mix.
+Had I gone by the brief's vocabulary I would have delivered a 10–16 ms
+attack and called it reference-informed. A large part of the pass went into
+getting a measurement clean enough to trust; the lesson for the next brief
+of this kind is to ask for the envelope first and name the remedy second.
+
+### In-song onset measurement on our own leads was abandoned — clunky, MEDIUM
+
+I wrote an onset analyser that finds notes starting from silence in a solo
+render. It never produced usable numbers for our songs: the echo keeps the
+solo channel above any sensible silence threshold between notes, and
+`fgt-render` has no way to turn the echo off for a render. For the
+reference the same tool mis-aligned on the tail of the previous note. Both
+were replaced by single notes: the reference sample keyed directly on the
+emulator with the driver parked, ours through a three-line probe song. The
+analyser is not delivered. An `--no-echo` flag on `fgt-render` (one DSP
+write per buffer) would have made the in-song version work.
+
+### A numpy uint8 shift produced a round of wrong conclusions — surprise, MEDIUM
+
+`regs[i, v*16+3] << 8` on a row of a `uint8` array is 0, silently. For a
+while every pitch in my register view was its low byte only, which turned a
+slow vibrato into what looked like a legato run of fast ornaments — and I
+had started describing the reference lead as "slurred figures" before a raw
+dump contradicted it. The fix is `int(...)` before the shift; the lesson is
+the one in this repository's own notes about measurement harnesses: a
+transcript that reads plausibly is not a verified one.
+
+### Muting voices by zeroing their volume registers leaks — surprise, LOW
+
+To solo a voice of a snapshot I first zeroed the other voices' VOL registers
+before every 8 ms buffer; the driver rewrites them often enough that the
+"muted" mix was only 15 dB down. Zeroing the BRR data of the unwanted
+samples in the RAM image (headers kept) is exact and needs no register
+writes. Worth knowing for anyone else soloing a snapshot.
+
+### The emulator crate plays a snapshot in thirty lines — easy
+
+`shvc-sound-emu` (inside the pinned terrific-audio-driver clone the review
+tools already need) takes a 64 KiB RAM image, CPU and DSP registers and
+returns audio 256 samples at a time; a snapshot player with register
+logging, sample solo and a single-note mode was about 200 lines and built
+in fifteen seconds. No second emulator, no shared home directory.
+
+### In-place replacement of samples changes nothing else — easy
+
+Replacing the three `_round` samples in place (same names, same positions,
+longer data) and appending one instrument left the enums byte-identical and
+all twelve untouched review renders and `metrics_sfx.txt` byte-identical
+again. The README's numbers still had to be retyped by hand (see the second
+pass).

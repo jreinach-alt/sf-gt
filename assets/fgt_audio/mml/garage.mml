@@ -92,7 +92,7 @@
 !hz l16 @cr s1,4 @h s0 @g s0 s0 s0 @h s0 @g s0 s0 s0 @h s0 @g s0 @oh s0,8
 
 ; ================= A: lead =================
-A @pls V84 p58 E1 l16 MP16,4,12
+A @pls V84 p58 E1 l16 MP16,7,24
 A [r1]4
 A L
 ; A1: the hook, then room
@@ -102,14 +102,14 @@ A r1 r1 | r4 r8 d8 f8. g8. b-8 | a4. r8 r2
 A o5 d8. <b-8. >d8 g4. r8 | g8. f8. e-8 <b-4. r8 | >d8. <b-8. >d8 f4. r8 | e-8. d8. c8 <a8 >c4 r8
 A d8. <b-8. >d8 g4. r8 | g8. f8. e-8 b-4. r8 | b-8. g8. f8 d4. r8 | d8. c8. <a8 >d4 r4
 ; B: four bars out, then a low phrase on the saw
-A @saw V54 MP16,4,12
+A @saw V54 MP16,7,24
 A [r1]4
 A o4 r8 e8 g8 >c8 ^4 <b-4 | a4 g8 e8 ^2 | r8 d8 g8 b-8 ^4 g4 | f+2 r2
 ; C: the lift
 A o5 b-2. g4 | a2. f4 | g2 ^8 f8 g8 b-8 | >d2. r4
 A <b-2. g4 | >c2. <a4 | f+2. a4 | >d2 r2
 ; A3
-A @pls V84 MP16,4,12
+A @pls V84 MP16,7,24
 A o5 d8. <b-8. >d8 g4. r8 | g8. f8. e-8 <b-4. r8 | >d8. <b-8. >d8 f4. r8 | e-8. d8. c8 <a8 >c4 r8
 A d8. <b-8. >d8 g4. r8 | g8. f8. e-8 b-4. r8 | b-8. g8. f8 d4. r8 | d8. c8. <a8 >d4 r4
 

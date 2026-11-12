@@ -44,15 +44,24 @@ Design rules that shaped the set
   play stays under the 16 kHz Nyquist limit (the DSP has no anti-alias
   filter when it plays a sample faster than it was stored).
 * The three `_round` instruments are the leads of the front-end songs and
-  of race_e and race_f.  A single-cycle
-  wave has no fixed filter: its whole spectrum moves up with the note, so a
-  saw that is right at 500 Hz has a fifth of its energy above 3 kHz an
-  octave higher, where the front-end hooks sit.  They are the same three
-  voices (saw, 25 % pulse, brass) with every partial h scaled by a further
-  h^-0.5 -- half-way from a saw's 1/h to a triangle's 1/h^2 -- and cut at
-  12 partials (the saw and pulse: nothing folds back below a fundamental
-  of 1.3 kHz) or given a lower filter and 16 partials (the brass, which is
-  played up to 1 kHz).
+  of race_e and race_f.  A single-cycle wave has no fixed filter: its whole
+  spectrum moves up with the note, so a saw that is right at 500 Hz has a
+  fifth of its energy above 3 kHz an octave higher, where the hooks sit.
+  They are the same three voices (saw, 25 % pulse, brass) with every partial
+  h scaled by a further h^-0.5 -- half-way from a saw's 1/h to a triangle's
+  1/h^2 -- and cut at 12 partials (the saw and pulse: nothing folds back
+  below a fundamental of 1.3 kHz) or given a lower filter and 16 partials
+  (the brass, which is played up to 1 kHz).
+* The `_round` leads have a SOFT FRONT baked into the sample ("attack +
+  loop", as above): the note speaks at about 70 % of its level, sags to
+  about 60 %, and blooms to full over 16 cycles (12 for the brass), with the
+  partials above the second coming in behind the first two.  The shape was
+  set from measurements of a reference racing soundtrack's lead -- a sampled
+  lead that reaches its level in two cycles, falls to half and is back by
+  its sixteenth cycle, with no bright edge at the start -- and made a notch
+  softer at the very front.  Envelope and slope were matched; no waveform
+  was.  `lead_saw_quick` is the round saw as one bare cycle, for figures too
+  fast for a bloom (sixteenths in the octave below the hooks).
 """
 import struct
 import sys
@@ -205,21 +214,61 @@ def lead_pulse():
 
 ROUND_TILT = 0.5        # extra spectral tilt of the `_round` leads: h ** -0.5
 ROUND_PARTIALS = 12     # 12 * 1333 Hz = 16 kHz: clean up to E6
+BLOOM_CYCLES = 16       # the soft front of the saw and pulse leads, in cycles
+# (position in the front 0..1, level): speak, sag, bloom.  Cosine-eased.
+BLOOM_SHAPE = ((0.0, 0.0), (0.09, 0.72), (0.40, 0.58), (1.0, 1.0))
+BLOOM_UPPER = 0.40      # the partials above the second start this far down
 
 
-def lead_saw_round():
-    # the saw lead with a steeper slope, 1/h^1.5, and 12 partials instead of 20
+def bloom(pos):
+    """Level of the two lowest partials at `pos` (0 = first sample, 1 = the
+    loop point, where it is exactly 1 and stays there)."""
+    pos = np.clip(np.asarray(pos, dtype=np.float64), 0.0, 1.0)
+    out = np.ones_like(pos)
+    for (x0, y0), (x1, y1) in zip(BLOOM_SHAPE[:-1], BLOOM_SHAPE[1:]):
+        m = (pos >= x0) & (pos < x1)
+        u = (pos[m] - x0) / (x1 - x0)
+        out[m] = y0 + (y1 - y0) * 0.5 * (1.0 - np.cos(np.pi * u))
+    return out
+
+
+def bloom_upper(pos):
+    """Level of partials 3 and up: the bloom, times an opening from
+    BLOOM_UPPER to 1 (smoothstep), so the front has no bright edge."""
+    pos = np.clip(np.asarray(pos, dtype=np.float64), 0.0, 1.0)
+    return bloom(pos) * (BLOOM_UPPER + (1.0 - BLOOM_UPPER) * pos * pos * (3.0 - 2.0 * pos))
+
+
+def soft_front(period, cycles, partials):
+    """`cycles` periods of front followed by one period of loop.
+    partials: (harmonic, amplitude, phase offset in samples, cosine?)."""
+    total = (cycles + 1) * period
+    t = np.arange(total, dtype=np.float64)
+    pos = t / float(cycles * period)
+    lo, hi = bloom(pos), bloom_upper(pos)
+    x = np.zeros(total)
+    for h, a, shift, cosine in partials:
+        ph = TAU * h * (t - shift) / period
+        x += a * (lo if h <= 2 else hi) * (np.cos(ph) if cosine else np.sin(ph))
+    return x
+
+
+def lead_saw_quick():
+    # the round saw as a bare cycle: slope 1/h^1.5, 12 partials.  For fast figures.
     return cycle(64, [(h, h ** -(1.0 + ROUND_TILT)) for h in range(1, ROUND_PARTIALS + 1)])
 
 
+def lead_saw_round():
+    # the same wave behind a soft front: 16 cycles of bloom, then one cycle of loop
+    return soft_front(64, BLOOM_CYCLES, [(h, h ** -(1.0 + ROUND_TILT), 0.0, False)
+                                         for h in range(1, ROUND_PARTIALS + 1)])
+
+
 def lead_pulse_round():
-    # the 25% pulse with the same extra tilt and the same 12-partial limit
-    t = np.arange(64, dtype=np.float64)
-    x = np.zeros(64)
-    for h in range(1, ROUND_PARTIALS + 1):
-        a = (2.0 / (h * np.pi)) * np.sin(np.pi * h * 0.25) * h ** -ROUND_TILT
-        x += a * np.cos(TAU * h * (t - 8.0) / 64.0)
-    return rotate_to_zero(x)
+    # the 25% pulse with the extra tilt and the 12-partial limit, behind the same front
+    return soft_front(64, BLOOM_CYCLES, [
+        (h, (2.0 / (h * np.pi)) * np.sin(np.pi * h * 0.25) * h ** -ROUND_TILT, 8.0, True)
+        for h in range(1, ROUND_PARTIALS + 1)])
 
 
 def lead_soft():
@@ -313,20 +362,23 @@ def brass():
 
 
 def brass_round():
-    # brass() with the filter opening two thirds as far (it settles at 8
-    # harmonics instead of 12.5), the extra tilt, and 16 partials instead of
-    # 28; the same length, loop point and "blat" timing, so it drops in.
+    # brass() with the extra tilt and 16 partials instead of 28, and a soft
+    # front in place of the "blat": the filter opens steadily to where it used
+    # to settle (no overshoot) while the level blooms over the 12 cycles
+    # before the loop.  Same length and loop point as brass().
     total, loop = 1792, 1536
     t = np.arange(total, dtype=np.float64)
-    tc = np.minimum(t, float(loop))
-    cutoff = 2.2 + 9.3 * (1.0 - np.exp(-tc / 170.0)) - 3.5 * (1.0 - np.exp(-tc / 700.0))
+    pos = np.minimum(t, float(loop)) / float(loop)
+    held = 2.2 + 9.3 * (1.0 - np.exp(-loop / 170.0)) - 3.5 * (1.0 - np.exp(-loop / 700.0))
+    cutoff = 3.0 + (held - 3.0) * pos * pos * (3.0 - 2.0 * pos)
+    level = bloom(pos)
     r = rng(21)
     x = np.zeros(total)
     for h in range(1, 17):
         lp = 1.0 / np.sqrt(1.0 + (h / cutoff) ** 4)
         ph = 0.0 if h < 3 else r.uniform(-0.5, 0.5)
-        x += (1.0 / h ** (0.85 + ROUND_TILT)) * lp * np.sin(TAU * h * t / 128.0 + ph)
-    return fade_in(x, 24)
+        x += (1.0 / h ** (0.85 + ROUND_TILT)) * lp * level * np.sin(TAU * h * t / 128.0 + ph)
+    return x
 
 
 def guitar_mute():
@@ -605,9 +657,10 @@ def main() -> int:
     w("squeal", squeal(), 0, None, peak=0.62)
     w("rumble", rumble(), 0, None, peak=0.66)
     # the round leads (added after the first 28, which are unchanged)
-    w("lead_saw_round", lead_saw_round(), 0, 64, note="saw, 1/h^1.5, 12 partials")
-    w("lead_pulse_round", lead_pulse_round(), 0, 64, note="25% pulse, tilted, 12 partials")
-    w("brass_round", brass_round(), 1536, 128, note="brass, lower filter, 16 partials")
+    w("lead_saw_round", lead_saw_round(), BLOOM_CYCLES * 64, 64, note="saw 1/h^1.5, 12 partials, soft front")
+    w("lead_pulse_round", lead_pulse_round(), BLOOM_CYCLES * 64, 64, note="25% pulse, tilted, soft front")
+    w("brass_round", brass_round(), 1536, 128, note="brass, lower filter, 16 partials, soft front")
+    w("lead_saw_quick", lead_saw_quick(), 0, 64, note="the round saw, one bare cycle")
     print(f"  total {total} B of BRR")
     return 0
 

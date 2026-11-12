@@ -60,18 +60,18 @@
 !hc l12 @cr s1,4 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 @oh s0
 
 ; ================= A: lead =================
-A @brs V58 p58 E1 l12 MP16,6,16
+A @brs V58 p58 E1 l12 MP16,8,26
 A r1 r1
 A L
-A @brs V58 MP16,6,16
+A @brs V58 MP16,8,26
 A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
 A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 e g6 e c4 | d2 r2
 A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
 A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c6 e g6 a ^4 g4 | a2 r2
-A @saw V58 MP18,4,10
+A @saw V58 MP16,8,26
 A o5 g2 ^6 a b4 | a2 ^6 b >c+4 | d2. <b4 | f+2 r2
 A g2 ^6 a b4 | a2 ^6 b >c+4 | d2. r4 | c+2 r2
-A @pls V84 MP16,4,12
+A @pls V84 MP16,8,26
 A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >d f+ ^4 r4 | e2 r2
 A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >c+ e ^4 a4 | ^2 r2
 

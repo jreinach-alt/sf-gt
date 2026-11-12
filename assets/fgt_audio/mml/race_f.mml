@@ -64,18 +64,18 @@
 !hc l16 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @oh s0,8
 
 ; ================= A: lead =================
-A @pls V84 p58 E1 l8 MP16,3,8
+A @pls V84 p58 E1 l8 MP16,5,16
 A r1 r1
 A L
-A @pls V84 MP16,3,8
+A @pls V84 MP16,5,16
 A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2
 A f4 d f ^ g b-4 | g4. f r2 | >c4 <b- g ^ e- g4 | f2 r2
 A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2
 A d4 <b- >d ^ f g4 | b-4. g r2 | e-4 c e- ^ g >c4 | <a2 r2
-A @saw V58 MP18,3,6
+A @saw V58 MP16,5,16
 A o5 d2. f4 | g2. b-4 | f2 ^ d f b- | a2 r2
 A >d2. <b-4 | g2. b-4 | >c1 | ^2 r2
-A @pls V84 MP16,3,8
+A @pls V84 MP16,5,16
 A [r1]4
 A o5 r4 c e- g4 r4 | r4 e- g >c4 r4 | r4 <c f a4 r4 | r4 f a >c4 r4
 A o5 f4 d f ^ g b-4 | g4. f r2 | g4 e- g ^ b- >c4 | c4. <a r2

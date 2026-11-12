@@ -409,6 +409,19 @@ fgth_tick:
 @notime:
     .a16
     .i16
+    ; ---- a frame that ran TWO race ticks (PAL, one frame in five) is the
+    ; dearest the game has. The sprites that only follow the picture — the
+    ; speed digits, the corner arrow, the rev bar, the minimap's dots — keep
+    ; the state they were given last frame (their OAM entries and cells are
+    ; left as they are); the badge and the lights and banners, which answer
+    ; events, are done every frame.
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    beq :+
+    jsr fgth_badge
+    jmp fgth_call
+:   .a16
+    .i16
     jsr fgth_speed
     jsr fgth_badge
     jsr fgth_call

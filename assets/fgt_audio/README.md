@@ -1,6 +1,6 @@
 # `assets/fgt_audio` — SUPERFORGE GT music and sound effects
 
-One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 31 synthesised
+One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 32 synthesised
 samples, eleven songs, 40 sound effects, and the checked-in `ca65-export` the
 ROM embeds. Built and checked with `tad-compiler` at the vendored pin
 (`822164b`, see `vendor/tad/README.md`).
@@ -60,40 +60,40 @@ wins), so the wavs are what the console would play.
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **41,739 B** |
-| common audio data (every sample + every effect) | 25,184 B, loaded at ARAM `$10E8` |
-| … of which BRR samples | 24,012 B (31 samples) |
+| `export/tad_audio_data.bin` | **42,863 B** |
+| common audio data (every sample + every effect) | 26,380 B, loaded at ARAM `$10E8` |
+| … of which BRR samples | 25,200 B (32 samples) |
 | … of which sound effects | 653 B (40 effects) |
 | pitch table | 123 of 256 entries |
 
 **The export needs two ROM banks.** The generated `.asm` puts the
 `LoadAudioData` routine (51 B) and the first `$7FCD` bytes of the `.bin` in
-segment `AUDIO_DATA0`, filling that bank exactly, and the remaining `$233E`
-(9,022) bytes in segment **`AUDIO_DATA1`**. It link-asserts that both
+segment `AUDIO_DATA0`, filling that bank exactly, and the remaining `$27A2`
+(10,146) bytes in segment **`AUDIO_DATA1`**. It link-asserts that both
 segments start at `$8000` and that `AUDIO_DATA1` is in the bank **immediately
 after** `AUDIO_DATA0` (`LoadAudioData` computes the bank by adding to
 `AUDIO_DATA_BANK`). So the linker config must map two adjacent LoROM banks,
 and the `tad_rom` claim becomes two adjacent whole windows (65,536 B). The
-second bank has 23,746 B free for growth.
+second bank has 22,622 B free for growth.
 
 Audio RAM is 65,536 B; the driver and its variables end at `$10E8` (4,328).
 Per song (`tad-compiler` checks each; all fit):
 
 | song | song data | echo buffer | ARAM end | free |
 |---|---|---|---|---|
-| `title` | 1,760 | 10,240 (80 ms) | 41,512 | 24,024 |
-| `garage` | 2,420 | 14,336 (112 ms) | 46,268 | 19,268 |
-| `race_a` | 1,512 | 10,240 (80 ms) | 41,264 | 24,272 |
-| `race_b` | 1,186 | 16,384 (128 ms) | 47,082 | **18,454** |
-| `race_c` | 1,366 | 10,240 (80 ms) | 41,118 | 24,418 |
-| `race_d` | 1,022 | 10,240 (80 ms) | 40,774 | 24,762 |
-| `win` | 276 | 12,288 (96 ms) | 42,076 | 23,460 |
-| `lose` | 126 | 16,384 (128 ms) | 46,022 | 19,514 |
-| `results` | 646 | 12,288 (96 ms) | 42,446 | 23,090 |
-| `race_e` | 1,388 | 12,288 (96 ms) | 43,188 | 22,348 |
-| `race_f` | 1,488 | 10,240 (80 ms) | 41,240 | 24,296 |
+| `title` | 1,756 | 10,240 (80 ms) | 42,704 | 22,832 |
+| `garage` | 2,376 | 14,336 (112 ms) | 47,420 | 18,116 |
+| `race_a` | 1,512 | 10,240 (80 ms) | 42,460 | 23,076 |
+| `race_b` | 1,186 | 16,384 (128 ms) | 48,278 | **17,258** |
+| `race_c` | 1,366 | 10,240 (80 ms) | 42,314 | 23,222 |
+| `race_d` | 1,022 | 10,240 (80 ms) | 41,970 | 23,566 |
+| `win` | 276 | 12,288 (96 ms) | 43,272 | 22,264 |
+| `lose` | 126 | 16,384 (128 ms) | 47,218 | 18,318 |
+| `results` | 630 | 12,288 (96 ms) | 43,626 | 21,910 |
+| `race_e` | 1,382 | 12,288 (96 ms) | 44,378 | 21,158 |
+| `race_f` | 1,486 | 10,240 (80 ms) | 42,434 | 23,102 |
 
-The tightest song (`race_b`) leaves 18.0 KiB.
+The tightest song (`race_b`) leaves 16.9 KiB.
 
 ## Integration notes
 
@@ -115,9 +115,9 @@ The tightest song (`race_b`) leaves 18.0 KiB.
   engine (peak about −15 dBFS) and an event (peak about −12 dBFS) fit on top;
   a 25 s race mix with all three measured −4 dBFS peak and no clipped sample
   (`review/metrics_sfx.txt`). The front-end songs sit in the same window
-  (`title` −4.4, `garage` −3.3, `results` −5.0 dBFS peak; −4.4 / −3.9 / −5.0
+  (`title` −4.4, `garage` −3.1, `results` −5.1 dBFS peak; −4.4 / −3.7 / −5.1
   in mono mode). `race_e` and `race_f` with the same engine sweep and events
-  on top measured −3.8 and −3.1 dBFS peak, no clipped sample
+  on top measured −3.9 and −3.2 dBFS peak, no clipped sample
   (`review/race_e_with_engine.wav`, `race_f_with_engine.wav`). `SET_GLOBAL_MUSIC_VOLUME` /
   `SET_GLOBAL_SFX_VOLUME` remain available to rebalance at run time.
 - **Tick length and fades.** The driver applies `SET_GLOBAL_MUSIC_VOLUME` to
@@ -135,8 +135,8 @@ The tightest song (`race_b`) leaves 18.0 KiB.
   under 16 ms.
 - **One song per circuit.** `race_e` and `race_f` are at the END of the song
   list (ids 10 and 11), so every earlier id is unchanged. They were written
-  for this assignment, which is the game's to implement (at the time of
-  writing the engine picks by circuit number modulo four):
+  for this assignment, which the game implements as a per-circuit table
+  (`game/forge_gt/main.asm`):
 
   | circuit | | song |
   |---|---|---|
@@ -255,7 +255,8 @@ built. It was used for technique only; no note of any analysed piece is used.
 
 - **Envelope is a property of the instrument, set at key-on.** Leads here are
   flat sustain with an instant attack (`adsr 15 7 7 0`) or, for the round
-  leads, a 6 ms one (`adsr 14 7 7 0`), and are shaped by note length; basses decay slowly through the sustain; drums play at fixed gain
+  leads, a 6 ms one (`adsr 14 7 7 0`) in front of the soft front baked into
+  the sample (see "The front of the note"), and are shaped by note length; basses decay slowly through the sustain; drums play at fixed gain
   with the decay baked into the sample.
 - **Echo: short, quiet, fed back a little.** The measured racing reference
   was an 80 ms delay, echo volume about a quarter of full scale, feedback
@@ -263,12 +264,14 @@ built. It was used for technique only; no note of any analysed piece is used.
   26–28, feedback 32–40); only the two stings go slightly wetter. An earlier
   listening test found a 240 ms delay at high volume read as a repeated note
   rather than space — nothing here is longer than 128 ms or louder than 36.
-- **Vibrato is small, fast and delayed.** About 18 cents on the saw leads
-  and 16 cents on the brass and pulse leads, starting 70–145 ms into the
-  note. The rate is a whole number of driver ticks, so it follows the song:
-  4.7–5.8 Hz on the brass, on the `race_b` pulse and throughout `race_f`,
-  6.6–8.6 Hz on the other leads (measured on one held note of each
-  front-end lead: 8.3, 6.7 and 7.4 Hz for `title`, `garage`, `results`).
+- **Vibrato is small and delayed.** On `race_a`–`race_d`:
+  about 18 cents on the saw leads and 16 on the brass and pulse, starting
+  75–170 ms into the note, at 4.9–8.4 Hz (a whole number of driver ticks, so
+  it follows the song). On the round leads it is later and slower, after the
+  reference lead (see "The front of the note"): 16 cents, starting
+  228–233 ms into the note, at 3.4–3.8 Hz — so nothing moves in the pitch
+  while the note is speaking, and an eighth note at any of these tempos has
+  none.
 - **Balance.** Lead roughly level with the rhythm section and about four
   times (12 dB) above the harmony; lead slightly off-centre, bass and kick
   centred, harmony parts spread. `review/metrics.txt` has the per-channel
@@ -298,6 +301,56 @@ built. It was used for technique only; no note of any analysed piece is used.
   `race_a`–`race_d` still use `lead_saw`, `lead_pulse` and `brass` at their
   original level, and measure like the front end did before: −10.0 to
   −11.5 dB above 3 kHz, −24.4 to −25.7 dBFS A-weighted.
+- **The front of the note** (what the reference taught us). The owner's note
+  on the round leads was that the front of the note still wanted softening,
+  and he pointed at the lead of a reference racing soundtrack of the period:
+  reference track A (its title theme) and reference track B. Both use ONE
+  lead sample, and it was measured — the sample statically, single notes of
+  it on the S-DSP emulator, and both tracks played from their snapshots with
+  the DSP registers logged. Nothing of it is reused: no note, no pattern, no
+  sample data. What it does, against ours:
+
+  | | reference lead | our round leads before | now |
+  |---|---|---|---|
+  | hardware attack | instant, flat sustain | 6 ms, flat sustain | 6 ms, flat sustain |
+  | the sample | 18 cycles of evolving front + a 4-cycle loop | one bare cycle | 16 cycles of front + a 1-cycle loop (brass: 12 + 2) |
+  | level at C5 | 90 % at 1.9 ms, then DOWN to 49 % at 16 ms, back over 90 % at 26 ms | 90 % at 5.1 ms and flat | 57–65 % from 5 to 16 ms, 90 % at 23.5 ms |
+  | … settled at G5 | 17.4 ms | 5.4 ms | 15.7 ms |
+  | brightness of the first 10 ms against the held note (energy above 3 kHz, C5) | −1.9 dB | +0.1 dB | −7.4 dB |
+  | held tone: slope over h1–h8 | −10.2 dB/octave | −9.2 (saw), −11.2 (pulse), −9.1 (brass) | unchanged |
+  | held tone: energy above 3 kHz at C5 / G5 | −22.0 / −15.7 dB | −19.5 / −15.1 dB (saw) | unchanged |
+  | vibrato | track A: ±15–19 cents at 3.5 Hz, starting 232 ms in; track B: none | 16–18 cents at 4.7–8.6 Hz, 70–145 ms in | 16 cents at 3.4–3.8 Hz, 228–233 ms in |
+  | register | C4–C6, median C5 (A); G4–A♭5, median D5 (B) | B♭4–E♭6 in the hooks | unchanged (the notes are) |
+  | lead against everything else, A-weighted | 3.3 dB UNDER (A), 2.4 dB over (B) | 2.6–6.3 dB over | 2.5–6.2 dB over |
+  | echo | 160 ms, no feedback, a filter that passes almost only the top: the return is 21–23 dB under the lead | 80–112 ms, volume 28, feedback 34–36 | unchanged |
+
+  So the reference's softness is not a slow attack — its note is at full
+  level sooner than ours was. It is that the level then falls to half and
+  blooms back over the sample's first sixteen cycles, that there is never
+  more top at the start than in the held note, that the pitch stands still
+  for a quarter of a second before a slow, shallow vibrato, and that it sits
+  lower, in pitch and in the mix. The round leads now do the first three:
+  speak at about 70 % (60 % behind the 6 ms hardware ramp), sag, and bloom to
+  full over 16 cycles, with the partials above the second coming in behind
+  the first two. Making the very front softer than the reference's — no
+  full-level first peak, and a dull start — is this project's judgement, not
+  a measurement; so is leaving the held tone alone, which the table says is
+  already within 1 dB of the reference's at equal pitch from G5 up. The lead's
+  level in the songs moved by 0.2 dB or less.
+
+  A bloom is counted in cycles, so it is long on low notes (47 ms at C4).
+  The title's sixteenth-note riff doubling, in the octave below the hooks,
+  therefore uses `lead_saw_quick` — the round saw as one bare cycle — where a
+  72 ms note reaches full level and stays there for 65 ms; on the soft-front
+  sample it would have spent 22 ms there, 2.2 dB down. Every other lead note
+  in the five songs sounds for 136 ms or more: each reaches full level, with
+  a mean level 0.3–0.6 dB under a held note.
+
+  The reference also runs a rapid arpeggio under its lead without a break
+  (8.6 and 10.4 notes a second; in track A, with the chord voices on the
+  same sample, as loud as the lead itself). Ours are quieter against the
+  lead — the `garage` arpeggio is 8.8 notes a second and 8.5 dB under it,
+  the `title` muted guitar 11.5 a second and 10 dB under.
 - **Leads rest.** The research flagged a constant arpeggiated lead as the
   thing that made an earlier racing tune sound mechanical, and gave a target
   of the lead sounding 40–75 % of the time with a rest after most phrases.
@@ -322,7 +375,9 @@ built. It was used for technique only; no note of any analysed piece is used.
   quarters of full scale for the Gaussian interpolator; detune needs a long
   multi-cycle loop (the string pad is 64 and 65 cycles in 2,048 samples).
   A single-cycle lead's brightness is set by its slope and by the register it
-  is played in, not by a filter: see "The round leads".
+  is played in, not by a filter: see "The round leads". A front baked into
+  the sample is counted in cycles, so it shortens as the note rises: see
+  "The front of the note".
 - **Eight voices, two of them borrowed.** Hence the one-voice chord samples
   and the one-voice root-and-fifth guitar.
 
@@ -442,26 +497,27 @@ Tad_Process -> once, last
 ## What was verified, and how
 
 Compiled: `tad-compiler check` and `ca65-export` at the pin, all eleven
-songs within audio RAM. Against the export before the round leads and the
-two new race songs, the enums differ by exactly `LAST_SONG_ID` (9 → 11) and
-the two added lines `race_e = 10`, `race_f = 11`; every other song id and
-every effect id is unchanged. The review renders of the six songs that were
-not edited (`race_a`–`race_d`, `win`, `lose`) and of every effect
-(`sfx_*.wav`, `race_a_with_engine.wav`) are byte-identical to the renders
-made before the three samples and two songs were added, and
-`metrics_sfx.txt` is unchanged.
+songs within audio RAM. Through three rounds of changes — the front-end
+rewrite, the round leads and two new race songs, the soft-front leads — no
+existing song id and no effect id has changed (`race_e = 10` and
+`race_f = 11` were added at the end; the soft-front pass left the enums
+byte-identical). After each round the review renders of the six songs that
+were not edited (`race_a`–`race_d`, `win`, `lose`) and of every effect
+(`sfx_*.wav`, `race_a_with_engine.wav`) were byte-identical to the renders
+before it, and `metrics_sfx.txt` unchanged.
 
 The export was linked into the GT ROM (`make forge_gt`: the generated link
 asserts hold) and `tests/test_forge_gt_audio.py` passed against that ROM —
-music sounding on the title, in the menu and in the race; both scene-change
-fades — in a private copy of the tree, not in the repository tree itself.
-That test does not check which song plays on which screen, and `race_e` and
-`race_f` are not reachable in the game until it assigns them to circuits.
+music sounding on the title, in the menu and in the race; the engine ladder;
+pause; both scene-change fades; the right song in audio memory on each
+screen and circuit — in a private copy of the tree, not in the repository
+tree itself.
 
 Rendered and measured (`review/metrics.txt`, `review/metrics_sfx.txt`), not
-listened to by their author. The owner has heard the front-end review wavs;
-the round leads answer the one note that came back. Nobody has yet heard
-the round leads themselves, or `race_e` and `race_f`.
+listened to by their author. The owner has heard the front end and the two
+new race songs and approved the writing and the rounder tone; the soft
+front answers the note that came back. Nobody has yet heard the soft front
+itself.
 
 - every song in stereo and in mono mode: peak, clipped-sample count (zero
   everywhere), RMS, quietest and loudest second, longest silence;
@@ -469,7 +525,7 @@ the round leads themselves, or `race_e` and `race_f`.
   the balance was tuned against these;
 - the six-channel mix without G and H;
 - every looping song for one extra pass: correlation of the 50 ms RMS
-  envelope of pass 2 against pass 1 (0.9994–1.0000) and the level difference
+  envelope of pass 2 against pass 1 (0.9988–1.0000) and the level difference
   (within 0.01 dB — the echo does not build up, and no channel comes round
   the loop on a different instrument or volume than it started with);
 - all eight channels of every song are the same length in ticks, so nothing
