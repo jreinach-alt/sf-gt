@@ -319,21 +319,27 @@ profiling build is named. The tests cited re-measure them.
 | | measured | where |
 |---|---|---|
 | Frames that overran in a whole race (NTSC), lights to flag | 0 | `test_forge_gt_race_rules.py` (both whole-race tests) |
-| Busiest frame, NTSC | under 95 % of the frame (asserted); 92 % observed — 242 of 262 lines, a full grid leaving the line | `test_forge_gt_region.py`, `tools/fgt/play.py` |
-| Busiest frame, PAL (a two-tick frame, full grid) | under 95 % (asserted); 94.6 % observed — 295 of 312 lines | `test_forge_gt_region.py` |
+| Busiest frame at the start (a full grid leaving the line) | NTSC 232 of 262 lines (88.5 %); PAL, a two-tick frame, 295 of 312 (94.6 %); both asserted under 95 % | `test_forge_gt_region.py`, `tests/fgt_region_probe.py` |
+| Busiest frame anywhere found: the frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | NTSC 239 of 262 (91.2 %); PAL 289 of 312 (92.6 %); none dropped. The rescue moved onto every tick phase | `tools/fgt/rescue_load.py` (audit-2's scenario: the throttle held from the lights, the car held against a barrier) |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
 | Start lights, real time | 3.33 s on both | same |
-| The race's VBlank work | ends by line 254 (VBlank is lines 225..261) over 2,400 frames each of three events, with a rescue every 400 | profiling build, `make forge_gt FGT_DEFS="-D FGT_PROFILE"` (a stamp at the hook's exit) |
+| The race's VBlank work | ends by line 254 (VBlank is lines 225..261) over 2,400 frames each of three events, with a rescue every 400 | profiling build, `tools/fgt/vblank_probe.py` (a stamp at the hook's exit) |
 | Uninitialised memory read | none on the paths walked: power-on → title → every menu page with and without a car → 7 s of racing | `test_forge_gt_frontend.py` — a path test, not a proof for paths it does not walk |
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
-| Sprite slivers on a line | over 34 on 9 of 6,794 frames (38) | `test_forge_gt_race_rules.py`, §2.4 |
+| Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
-The frame budget is the tightest thing in the game. A full grid at point
-blank range (the first seconds of a race) is the worst case: about 20 lines
-to spare on NTSC and 17 on PAL. The race kernel is about 79 lines a tick with
-six cars; a PAL two-tick frame is why §4's saving exists.
+The frame budget is the tightest thing in the game. Two cases bound it: a
+full grid at point blank range on a PAL two-tick frame (17 lines to spare),
+and the frames after a rescue (23 on either console). The race kernel is
+about 79 lines a tick with six cars, which is why a PAL two-tick frame does
+its picture-only work once (§4): the running order, the rev model and the
+camera pose in the kernel, and the HUD sprites that only follow the picture.
+A rescue used to be the worst frame by far — 252 of 262 lines on NTSC, 297 of
+312 on PAL — because the map streamer's first fetch after the camera jumps
+(52 lines, against 0 or 1) landed on the cars' dearest redraw (83, against
+55); the streamer now waits two frames (audit-2 N2).
 
 **VBlank.** The allocator's model for the race scene: 3,104 B of DMA in up
 to twelve transfers, 4,512 B-equivalents with the per-transfer arm charge,
@@ -359,11 +365,11 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 
 | module | what it pins |
 |---|---|
-| `test_forge_gt_frontend.py` (22) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use, sell, a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle; no sprite left over after a race; battery kept, tampered and virgin; no uninitialised read on the paths walked |
+| `test_forge_gt_frontend.py` (24) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; no uninitialised read on the paths walked |
 | `test_forge_gt_race_view.py` (24) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text, badge against an independent running order, digits, rev bar, lights sequence, corner arrow, minimap and dots |
 | `test_forge_gt_tuning.py` (16) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, cornering grip, nose response, sector time |
-| `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, the sliver count, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
-| `test_forge_gt_audio.py` (5) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race |
+| `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
+| `test_forge_gt_audio.py` (5) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop |
 | `test_forge_gt_region.py` (6) | NTSC and PAL probes compared in real seconds, full grid |
 | `test_fgt_tools.py` (11) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
@@ -414,10 +420,11 @@ melody is taken from an existing game.
 - **Scanline sprite limit.** Exceeded in dense packs: 38 slivers on a line
   on 0.13 % of the frames of the scripted podium race (§2.4). Effects are
   dropped first by construction; then the top rows of the nearest car.
-- **Frame budget.** About 20 lines spare on NTSC and 17 on PAL in the worst
-  case measured (§5). A scenario worse than a full grid leaving the line has
-  not been constructed; if one overruns, the cost is a dropped frame, not a
-  fault.
+- **Frame budget.** 17 lines spare on PAL and 23 on NTSC in the worst cases
+  found (§5): the start on a PAL two-tick frame, and the frames after a
+  rescue. PAL's margin is thin, and the test that guards it sits a line and a
+  half under its own bar. No frame has been seen dropped in any run; if one
+  is, the cost is a dropped frame, not a fault.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
   sprite, so the map is the racing line only, thin enough for a car's dot to
   show around it. Over GRAND CIRCUIT's grandstand it is hard to read.

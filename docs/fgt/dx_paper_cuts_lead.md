@@ -228,3 +228,60 @@ re-rendered and diffed.
   LOW, and the reason that check exists.
 - A `find /` to look for a compiler binary ran for two minutes in the
   background. LOW.
+
+## Audit-2 remediation, a song a circuit, the lead (2026-11-12, later)
+
+Audit trail: [`docs/audit/forge_gt-audit-2.md`](../audit/forge_gt-audit-2.md),
+[`docs/audit/forge_gt-remediation-2.md`](../audit/forge_gt-remediation-2.md);
+the auditor's cuts are in `dx_paper_cuts_audit2.md`.
+
+### A fix that traded one dead end for another — surprise, HIGH
+
+Audit-1 said the garage could fill for good. The fix added selling. Audit-2
+found that selling the only car, after two cheap parts, leaves no car and
+less than any car costs — a career ended by a menu, saved. I had written a
+test named "selling the only car leaves a career that still works"; it sold
+with money in hand, the one case where that is true. A rule that removes
+something the player needs wants its test written from the player's worst
+case, not from the case I had in mind when I wrote the rule.
+
+### The frame I called "the busiest" was the one I had looked at — surprise, MEDIUM
+
+The record gave the grid leaving the line as the worst frame. The auditor
+held the throttle down from the lights, let the car get pinned and rescued,
+and found a frame ten lines from a drop: the map streamer's first fetch after
+a jump (52 lines against a usual 0 or 1) on top of the cars' dearest redraw.
+The profiling stamps located it in one run. "Worst case measured" has to say
+which cases were tried; and a teleport is a load spike in every subsystem
+that follows the camera.
+
+### The same test aid, again: `advance()` in a comprehension — clunky, LOW
+
+`[level(s) for _ in range(80) if s.m.advance(1) is None]` — `advance` does
+not return None, the list is empty, and this time `min()` of nothing raised
+instead of passing silently. The first time (lead cuts, above) it passed. A
+loop is three lines; write the loop.
+
+### Commit authority arrived mid-audit — clunky, LOW
+
+The owner said to commit as I go while an auditor that plants faults was in
+the tree. The first commit waited for the auditor (a commit could have
+captured a planted fault and would have broken its before/after manifest).
+A stop hook asked about the uncommitted files at every turn-end in between.
+Worth saying once to whoever reads the hook's log: that wait was deliberate.
+
+### A second place chose the race song — easy, LOW
+
+The per-circuit table replaced "circuit modulo four" in the menu; the race
+scene's backstop still used the old rule and silently reloaded the old song.
+The new test (which song's data is in the audio CPU's memory, per circuit)
+found it on its first run. The test was written because the owner asked
+"do the other tracks have their own music?" and nothing in the suite could
+answer.
+
+### What "soft" meant — surprise, MEDIUM (from the composer's cuts)
+
+The owner asked for a softer front on the lead; I briefed "slower attack".
+The reference the owner pointed at speaks FASTER than ours and is soft
+because of the dip and bloom after it. Measure the thing admired before
+naming the remedy.
