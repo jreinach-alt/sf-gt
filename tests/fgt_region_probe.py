@@ -34,6 +34,11 @@ FPS = {"ntsc": 21_477_270 / (1364 * 262 - 2), "pal": 21_281_370 / (1364 * 312)}
 # the car for the first five seconds or so. The first event's are spread
 # across them (audit-3's worst press was at 192); PINE RIDGE's are the presses
 # audit-4 found dearest there, where the cars' redraw costs more.
+# the race whose run home is scanned (audit-7 A7-1): ROOKIE CUP 3 cut to one
+# lap at the green, so the flag comes with the field still close (the run
+# home is dearest then) and the scan stays short
+HOME_EVENT, HOME_LAPS = 2, 1
+
 RESCUE_PRESSES = ((0, 120), (0, 176), (0, 192), (0, 216), (0, 280),
                   (1, 190), (1, 210), (1, 216), (1, 325), (1, 375))
 
@@ -195,6 +200,21 @@ def main() -> int:
     out["midrace_worst_lines"] = r["worst"]
     out["midrace_dropped"] = len(r["dropped"])
     out["midrace_top"] = r["top"][:4]
+    # ---- after the flag (audit-7 A7-1): the scans above stop at the flag, and
+    # twelve frames after it the podium sting's load cost ~85 lines on top of
+    # the run home — a PAL two-tick frame overran. A race to its flag and on
+    # through the run home until the scene begins to leave, frame by frame.
+    # Whether that frame falls on a PAL two-tick frame depends on the phase
+    # the player crosses the line on, so on PAL EVERY frame after the flag is
+    # made a two-tick one: the run home at its worst, whatever the phase.
+    r = frame_scan.scan(HOME_EVENT, laps=HOME_LAPS, two_ticks_home=region == "pal")
+    out["home_frames"] = r["home_frames"]
+    out["home_worst_lines"] = r["home_worst"]
+    out["home_dropped"] = len(r["home_dropped"])
+    out["home_top"] = r["home_top"][:4]
+    out["home_tick_counts"] = r["home_tick_counts"]
+    out["home_race_worst_lines"] = r["worst"]
+    out["home_race_dropped"] = len(r["dropped"])
     out["rescue_worst_lines"] = worst
     out["rescue_dropped"] = dropped
     out["rescue_by_press"] = per

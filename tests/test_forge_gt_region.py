@@ -136,3 +136,29 @@ def test_the_dearest_mid_race_frames_fit_too(probes):
         assert pr["midrace_dropped"] == 0, f"{region}: {pr['midrace_dropped']} frame(s) dropped mid-race"
         assert pr["midrace_worst_lines"] < 0.95 * pr["lines"], \
             f"{region}: mid-race a frame took {pr['midrace_worst_lines']} of {pr['lines']} lines ({pr['midrace_top']})"
+
+
+def test_the_run_home_after_the_flag_fits_too(probes):
+    """Audit-7 A7-1: twelve frames after the player's flag the podium sting
+    was loaded into the audio CPU in one frame — ~85 lines on top of the run
+    home's — and on a PAL two-tick frame that overran (one repeated picture
+    as the field ran home); nothing scanned past the flag. A race (ROOKIE
+    CUP 3, cut to one lap at the green) from the flag on through the run
+    home until the scene begins to leave, frame by frame, on each console —
+    on PAL with every one of those frames made a two-tick frame, the worst a
+    run-home frame can be whatever the phase the player crossed on: no
+    frame dropped (the scene's own frame counter steps by one every frame),
+    and every frame's work ends under 95 % of its lines."""
+    for region in ("ntsc", "pal"):
+        pr = probes[region]
+        assert pr["home_frames"] > 120, f"{region}: only {pr['home_frames']} frames after the flag were scanned"
+        if region == "pal":
+            assert set(pr["home_tick_counts"]) == {"2"}, \
+                f"pal: the run home was not two ticks a frame throughout: {pr['home_tick_counts']}"
+        assert pr["home_race_dropped"] == 0 and pr["home_race_worst_lines"] < 0.95 * pr["lines"], \
+            f"{region}: before that race's flag a frame took {pr['home_race_worst_lines']} of {pr['lines']} " \
+            f"lines ({pr['home_race_dropped']} dropped)"
+        assert pr["home_dropped"] == 0, f"{region}: {pr['home_dropped']} frame(s) dropped after the flag"
+        assert pr["home_worst_lines"] < 0.95 * pr["lines"], \
+            f"{region}: after the flag a frame took {pr['home_worst_lines']} of {pr['lines']} lines " \
+            f"({pr['home_top']})"

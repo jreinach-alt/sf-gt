@@ -155,6 +155,12 @@ exit:
     .a16
     .i16
     jsr ::oam_park_all                  ; no sprite of the race outlives it
+    sep #$20                            ; the flag shrank the loader's slice
+    .a8                                 ; for the sting (fgt_snd.asm): the
+    ldx #FGT_SONG_SLICE                 ; menu's songs load in fade frames,
+    jsr ::Tad_SetTransferSize           ; at the full one
+    rep #$20
+    .a16
     rts
 
 tick:

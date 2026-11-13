@@ -184,6 +184,14 @@ FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the
 FGT_MUSIC_HOLD  = 2              ; frames the music is held silent before a waiting song loads
 FGT_MUSIC_STEP  = 2              ; levels a frame the music falls while a song waits
 FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
+; TICK: ok — bytes a frame, a load's pace, not a game rate
+FGT_STING_SLICE = 1 << 6        ; ...while the race runs on after the flag: the
+                                ; sting loads under a running race, and the
+                                ; audio CPU takes ~0.3 scanline a byte, so the
+                                ; menu's slice put a whole sting (276 bytes,
+                                ; ~85 lines) on ONE frame — over a PAL two-tick
+                                ; frame's 312 (audit-7 A7-1). 64 bytes a frame:
+                                ; five frames, ~20 lines each
 FGT_RESCUE_BACK = 6             ; a rescue steps back at most this many waypoints
                                 ; to find one that is not ahead of the car
 FGT_WP_LOOK    = 3              ; ...and the next three are tried each frame
