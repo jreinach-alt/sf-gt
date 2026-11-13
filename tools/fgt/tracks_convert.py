@@ -59,6 +59,7 @@ sys.path.insert(0, str(ART))
 import geometry as G           # noqa: E402
 import trackgeom as TG         # noqa: E402
 import track_defs              # noqa: E402
+import surface_patches         # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -376,7 +377,7 @@ def build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v):
         lines += [f"{P}GRID{i}_X     = {x}", f"{P}GRID{i}_Y     = {y}",
                   f"{P}GRID{i}_HEADING = {h}"]
     lines += [
-        f"{P}TILES_USED  = {stats['tiles_after']}      ; tile ids 0..N-1 are distinct",
+        f"{P}TILES_USED  = {stats['tiles_after']}      ; tile ids 0..N-1 are in use",
         f"{P}COLOURS_USED = {stats['colours_out']}     ; of the 80 floor colours",
         f"{P}SPEED_UNITS = {SPEED_UNITS}       ; path speed byte = texels/frame * this",
         f"{P}SPEED_MIN   = {int(round(v.min() * SPEED_UNITS))}       ; slowest advised speed on the lap",
@@ -420,6 +421,41 @@ def build_minimap(cl):
     return bytes(out), img
 
 
+def patch_surfaces(t, map_ids, tiles, flags, stats):
+    """`art/fgt/tracks/surface_patches.py`: grass tiles near the road in the
+    listed areas get a copy of their tile with the road surface. Same pixels;
+    the map points the chosen cells at the copy. Records the copies' ids in
+    stats["surface_patch_ids"] and the cell count in stats["surface_patch_cells"]."""
+    T = G.WORLD_TILES
+    grass, road = SURFACES.index("grass"), SURFACES.index("road")
+    s = flags[map_ids]
+    near = np.isin(s, TRACK_SURF)
+    sel = np.zeros((T, T), dtype=bool)
+    for x0, y0, x1, y1, depth in surface_patches.PATCHES.get(t, []):
+        d = near.copy()
+        for _ in range(depth):
+            e = d.copy()
+            e[1:] |= d[:-1]
+            e[:-1] |= d[1:]
+            e[:, 1:] |= d[:, :-1]
+            e[:, :-1] |= d[:, 1:]
+            d = e
+        sel[y0:y1, x0:x1] |= (d & (s == grass))[y0:y1, x0:x1]
+    n = stats["tiles_after"]
+    ids = []
+    for src in np.unique(map_ids[sel]):
+        if n >= MAX_TILES:
+            raise ConvertError(f"track {t}: no spare tile id for a surface patch")
+        tiles[n], flags[n] = tiles[src], road
+        map_ids[sel & (map_ids == src)] = n
+        ids.append(int(n))
+        n += 1
+    tiles[n:], flags[n:] = tiles[0], flags[0]
+    stats["tiles_after"] = int(n)
+    stats["surface_patch_ids"] = ids
+    stats["surface_patch_cells"] = int(sel.sum())
+
+
 # =============================================================================
 def convert_track(tdef, log=print):
     t = tdef["id"]
@@ -430,6 +466,7 @@ def convert_track(tdef, log=print):
         raise ConvertError(str(e))
     idx, mats = load_render(t)
     map_ids, tiles, pal, flags, stats = build_floor(t, idx, mats, log)
+    patch_surfaces(t, map_ids, tiles, flags, stats)
     # the world wraps: the outer 200 texels must be the theme's repeating
     # ground and nothing else (whole-tile fills, each used all over the map)
     b = 200 // 8

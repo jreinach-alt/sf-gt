@@ -104,7 +104,19 @@ def test_floor_reproduces_the_render(t):
     surf_lut = np.array([TC.SURFACES.index(mm["surface"]) for mm in mats], dtype=np.uint8)
     srf = surf_lut[idx].reshape(512, 8, 512, 8).transpose(0, 2, 1, 3).reshape(512, 512, 64)
     counts = np.stack([(srf == s).sum(axis=2) for s in range(7)], axis=2)
-    assert (flags[m] == counts.argmax(axis=2)).all()
+    # the one exception: art/fgt/tracks/surface_patches.py points grass cells
+    # near the road at a road-surfaced copy of their tile (same pixels, checked
+    # above). Those cells, and only those, are grass in the render and road
+    # in the table, and lie in the listed areas.
+    patched = np.isin(m, stats.get("surface_patch_ids", []))
+    assert (flags[m] == counts.argmax(axis=2))[~patched].all()
+    assert (flags[m][patched] == TC.SURFACES.index("road")).all()
+    assert (counts.argmax(axis=2)[patched] == TC.SURFACES.index("grass")).all()
+    area = np.zeros((512, 512), dtype=bool)
+    for x0, y0, x1, y1, _ in TC.surface_patches.PATCHES.get(t, []):
+        area[y0:y1, x0:x1] = True
+    assert not (patched & ~area).any()
+    assert int(patched.sum()) == stats.get("surface_patch_cells", 0)
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)
