@@ -42,6 +42,7 @@ CAR_TURN     = US_CARS + CF_TURN * FGT_CAR_STRIDE
 CAR_STUCK    = US_CARS + CF_STUCK * FGT_CAR_STRIDE
 CAR_LOST     = US_CARS + CF_LOST * FGT_CAR_STRIDE
 CAR_PROG     = US_CARS + CF_PROG * FGT_CAR_STRIDE
+CAR_AITOP    = US_CARS + CF_AITOP * FGT_CAR_STRIDE
 .assert US_PROGI < (1 << 13), error, "fgt_race: US_PROGI left the low-RAM mirror"
 .assert CAR_Y = CAR_X + FGT_CAR_STRIDE && CAR_FY = CAR_FX + FGT_CAR_STRIDE && CAR_OY = CAR_OX + FGT_CAR_STRIDE, error, "fgt_race: the y-axis fields are not one stride after the x-axis fields"
 RC_MAG   = ES_FGT_RC + 0                ; |unit component| (0..256)
@@ -63,7 +64,7 @@ RC_D1    = ES_FGT_RC + 36
 RC_D2    = ES_FGT_RC + 38
 .assert RC_D2 + 2 - ES_FGT_RC = ES_FGT_RC_SIZE, error, "fgt_race: the scratch layout does not fill its DP claim"
 .assert FGT_GAME_FORMAT = 1, error, "fgt_race: fgt_game.inc format changed"
-.assert GR_REC = 14 && US_GRID_SIZE = GR_REC * FGT_N_CARS, error, "fgt_race: the grid block is not six 14-byte records"
+.assert GR_REC = 16 && US_GRID_SIZE = GR_REC * FGT_N_CARS, error, "fgt_race: the grid block is not six 16-byte records"
 .assert US_GRID + US_GRID_SIZE <= (1 << 13), error, "fgt_race: the grid block left the low-RAM mirror"
 .assert ES_R_FGT_STATS_SIZE >= FGT_OFF_AISPD + FGT_LEVELS * 2, error, "fgt_race: the stats claim is smaller than the generated tables"
 
@@ -430,13 +431,7 @@ fgtr_arm:
     txa
     asl
     asl
-    asl
-    sta z:RC_T
-    txa
-    sec
-    sbc z:RC_T                          ; car * 2 * 7 = GR_REC bytes per car
-    eor #$FFFF
-    inc a
+    asl                                 ; car * 2 * 8 = GR_REC bytes per car
     tay
     lda a:US_GRID + GR_MODEL, y
     and #7
@@ -458,7 +453,74 @@ fgtr_arm:
     sta z:RC_LV + 4
     rep #$20
     .a16
+    lda a:US_GRID + GR_DRV, y
+    and #255
+    asl
+    pha                                 ; (the driver's record, past fgtr_stats)
     jsr fgtr_stats
+    ; ---- the driver: his share of the corner pace, and of the top speed -------
+    ply
+    cpx #0
+    beq @nodriver                       ; (the player's car has none)
+    sep #$20
+    .a8
+    lda a:fgt_driver_tab + 0, y
+    sta a:$4202
+    lda a:CAR_AISPD, x
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 7
+        lsr                             ; / 128
+    .endrepeat
+    cmp #255
+    bcc :+
+    lda #255
+:   .a16
+    .i16
+    sta a:CAR_AISPD, x
+    ; top speed * share / 256: two byte products (the top speed is 8.8)
+    sep #$20
+    .a8
+    lda a:fgt_driver_tab + 1, y
+    sta a:$4202
+    lda a:CAR_VMAX, x
+    sta a:$4203
+    xba
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    xba
+    and #255
+    sta z:RC_T                          ; (lo * share) >> 8
+    sep #$20
+    .a8
+    lda a:CAR_VMAX + 1, x
+    sta a:$4203                         ; ($4202 still holds the share)
+    xba
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    clc
+    adc z:RC_T
+    sta a:CAR_AITOP, x
+    bra @drivered
+@nodriver:
+    .a16
+    .i16
+    lda a:CAR_VMAX, x                   ; (it drives itself home after the flag)
+    sta a:CAR_AITOP, x
+@drivered:
+    .a16
+    .i16
     ply
     tya
     sec
@@ -661,8 +723,8 @@ fgtr_car:
     jmp fgtr_rescue
 
 ; --- fgtr_pad: the player's controls -----------------------------------------
-; B accelerates, Y brakes, left / right steer at the car's own rate for its
-; speed band. In/out A16 I16. Clobbers A, X, Y.
+; B accelerates, Y brakes, A is the handbrake, left / right steer at the car's
+; own rate for its speed band. In/out A16 I16. Clobbers A, X, Y.
 fgtr_pad:
     .a16
     .i16
@@ -678,6 +740,14 @@ fgtr_pad:
     beq :+
     tya
     ora #CTL_BRAKE
+    tay
+:   .a16
+    .i16
+    lda z:ES_INP_CUR
+    and #JOY_A
+    beq :+
+    tya
+    ora #CTL_HAND
     tay
 :   .a16
     .i16
@@ -700,11 +770,12 @@ fgtr_pad:
     tax
     lda f:fgt_stats_bin, x
     sta z:RC_T
-    ; on the BRAKE the nose comes round half as fast again (the weight is on
-    ; the front tyres): with the slide the brake allows (fgtr_grip), brake and
-    ; steer together is how a car is turned in tighter than its tyres hold
+    ; on the HANDBRAKE the nose comes round half as fast again, and the tyres
+    ; let go (fgtr_grip): handbrake and steer together is how a car is turned
+    ; in tighter than its tyres hold. (It was the foot brake at first — and
+    ; then braking into any corner, which is ordinary driving, slid the car.)
     lda a:CAR_CTL
-    and #CTL_BRAKE
+    and #CTL_HAND
     beq :+
     lda z:RC_T
     lsr
@@ -902,7 +973,57 @@ fgtr_ai:
     lsr
     lsr
     lsr
+    ; ---- ...and never more than this driver takes the car to on a straight ----
+    cmp a:CAR_AITOP, x
+    bcc :+
+    lda a:CAR_AITOP, x
+:   .a16
+    .i16
     sta z:RC_T
+    ; ---- catch-up: a rival well AHEAD of the player eases off (nobody behind
+    ; ever speeds up). The gap is in waypoints of the line, laps included ------
+    lda a:CAR_PLACE
+    bne @paced                          ; the player is home: race on
+    lda a:CAR_LAP, x
+    sec
+    sbc a:CAR_LAP
+    beq :+
+    bmi @paced                          ; a lap behind
+    lda z:RC_PATHN                      ; a lap ahead: its waypoint + the lap's
+    bra :++
+:   .a16
+    .i16
+    lda #0
+:   .a16
+    .i16
+    clc
+    adc a:CAR_WP, x
+    sec
+    sbc a:CAR_WP
+    bmi @paced
+    cmp #FGT_CATCH_NEAR
+    bcc @paced
+    cmp #FGT_CATCH_FAR
+    lda z:RC_T
+    bcs :+
+    .repeat ::FGT_CATCH_NEAR_SHIFT
+        lsr
+    .endrepeat
+    bra :++
+:   .a16
+    .i16
+    .repeat ::FGT_CATCH_FAR_SHIFT
+        lsr
+    .endrepeat
+:   .a16
+    .i16
+    eor #$FFFF
+    sec
+    adc z:RC_T
+    sta z:RC_T                          ; the pace, less a sixteenth or an eighth
+@paced:
+    .a16
+    .i16
     ldy #CTL_GAS
     lda a:CAR_SPD, x
     cmp z:RC_T
@@ -937,13 +1058,14 @@ fgtr_wrap:
 ; entry for this speed band (halved off the road). Any excess is slip — how far
 ; the nose leads the tyres.
 ;
-; Steering alone cannot start a slide. On the road and off the brake the slip
-; is held to FGT_SLIP_HOLD: a HELD d-pad is an arc at the tyres' limit, with
-; the nose a few degrees inside it (the first build offered the d-pad the
-; whole slide, and every car slid whenever left or right was held above about
-; 100 km/h — the owner's play-test). A slide is asked for: on the BRAKE, or
-; with grass or sand under the car, the slip may run to FGT_SLIP_MAX; and when
-; the brake comes off, what is left of it comes back FGT_SLIP_BACK a tick.
+; Steering alone cannot start a slide, and neither can braking. On the road
+; and off the handbrake the slip is held to FGT_SLIP_HOLD: a HELD d-pad is an
+; arc at the tyres' limit, with the nose a few degrees inside it (the first
+; build offered the d-pad the whole slide, and every car slid whenever left
+; or right was held above about 100 km/h — the owner's play-test). A slide is
+; asked for: on the HANDBRAKE, or with grass or sand under the car, the slip
+; may run to FGT_SLIP_MAX; and when the handbrake comes off, what is left of
+; it comes back FGT_SLIP_BACK a tick.
 ; Slip beyond FGT_SLIP_FREE scrubs speed.
 ; In: X = car * 2. In/out A16 I16. Clobbers A, Y, RC_T, RC_D0, RC_D1; X kept.
 fgtr_grip:
@@ -990,7 +1112,7 @@ fgtr_grip:
     sta z:RC_D0                         ; slip
     ; ---- how much of it stands ------------------------------------------------
     lda a:CAR_CTL, x
-    and #CTL_BRAKE
+    and #CTL_HAND
     bne @loose
     cpy #SURF_GRASS
     bcs @loose
@@ -1130,6 +1252,25 @@ fgtr_speed:
     .a16
     .i16
     sta a:CAR_SPD, x
+    ; ---- the handbrake drags at half the brakes' rate, whatever the pedals do
+    lda a:CAR_CTL, x
+    and #CTL_HAND
+    beq @nohand
+    lda a:CAR_BRAKE, x
+    lsr
+    sta z:RC_D0
+    lda a:CAR_SPD, x
+    sec
+    sbc z:RC_D0
+    bcs :+
+    lda #0
+:   .a16
+    .i16
+    sta a:CAR_SPD, x
+@nohand:
+    .a16
+    .i16
+    lda a:CAR_SPD, x
     ldy a:CAR_SURF, x
     cpy #SURF_GRASS
     bne :+
@@ -1425,9 +1566,9 @@ fgtr_rescue:
     .a16
     .i16
     lda a:CAR_CTL, x
-    and #(CTL_GAS | CTL_BRAKE)
+    and #(CTL_GAS | CTL_BRAKE | CTL_HAND)
     cmp #CTL_GAS
-    bne @free                           ; off the throttle, or on the brake too
+    bne @free                           ; off the throttle, or on a brake too
     lda a:CAR_STUCK, x
     inc a
     sta a:CAR_STUCK, x

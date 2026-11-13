@@ -527,24 +527,39 @@ def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
         assert f"PWR{hp0}HP" in flat
 
 
-def test_a_part_needs_the_part_before_it():
+def test_parts_are_bought_in_any_order():
+    """The owner's play-test: the shop was "a fixed order of upgrading" — each
+    part needed the one before it in its kind. Every part now stands alone:
+    the LAST part of a kind is fitted on a stock car without the ones listed
+    before it, nothing on the page says NEEDS, the price taken is that part's
+    alone, and the car's stat bars move by that part's own line."""
     with Session() as s:
         s.g.boot_to_home()
         s.g.buy_car(0)
         s.g.poke_career(credits=90000)
         s.g.home_pick(3)
-        s.g.tap("down")                      # PORT + POLISH needs SPORT ECU
-        assert "NEEDS" in s.text() and CAT.PARTS[0][0] in "\n".join(s.text_rows()[21:27])
-        before = s.g.sav()
-        s.g.tap("a", settle=20)
-        assert s.g.sav() == before, "a part was fitted without its prerequisite"
-        s.g.tap("up")
-        s.g.tap("a", settle=20)              # SPORT ECU
-        s.g.tap("down")
-        s.g.tap("a", settle=20)              # now PORT + POLISH fits
+        for part in (2, 4, 11):                  # the third engine part, the second turbo, the third tyre
+            name, _cat, price, _st, _hp, _kg, needs = CAT.PARTS[part]
+            assert needs == -1
+            rows = "\n".join(s.text_rows())
+            before, c0 = s.g.sav(), s.g.credits()
+            while name not in "\n".join(s.text_rows()[21:27]) and "FITTED" not in s.text():
+                s.g.tap("down")
+                if s.u16("US_MCUR", "menu") == 0:
+                    break
+            # walk the cursor to the part by index
+            cur = s.u16("US_MCUR", "menu")
+            for _ in range((part - cur) % len(CAT.PARTS)):
+                s.g.tap("down")
+            assert s.u16("US_MCUR", "menu") == part
+            assert "NEEDS" not in s.text(), f"{name}: the page still asks for another part first"
+            s.g.tap("a", settle=20)
+            mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
+            assert mask & (1 << part), f"{name} was not fitted on its own"
+            assert s.g.credits() == c0 - price
+            del rows, before
         mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
-        assert mask == 0b11
-        assert s.g.credits() == 90000 - CAT.PARTS[0][2] - CAT.PARTS[1][2]
+        assert mask == (1 << 2) | (1 << 4) | (1 << 11), "something else was fitted along the way"
 
 
 def test_an_unaffordable_part_is_refused_and_says_so():
@@ -553,7 +568,7 @@ def test_an_unaffordable_part_is_refused_and_says_so():
         s.g.buy_car(0)                       # 3,500 left
         s.g.home_pick(3)
         for _ in range(4):
-            s.g.tap("down")                  # BIG TURBO needs TURBO KIT first
+            s.g.tap("down")
         for _ in range(1):
             s.g.tap("up")                    # TURBO KIT, 6,400
         assert "NOT ENOUGH" in s.text()

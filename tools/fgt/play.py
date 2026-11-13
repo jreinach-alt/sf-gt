@@ -37,7 +37,7 @@ STRIDE = N_CARS * 2
 # forge_gt.inc's car field order
 FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "PAINT", "CTL", "WP", "LAP", "SURF", "ACCROW", "GRIPROW", "STEERROW",
-          "VMAX", "BRAKE", "AISPD", "PLACE", "TURN", "STUCK", "LOST", "PROG"]
+          "VMAX", "BRAKE", "AISPD", "PLACE", "TURN", "STUCK", "LOST", "PROG", "AITOP"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 
 

@@ -19,7 +19,7 @@ SUPERFORGE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402
 
-JOY_B, JOY_Y, JOY_LEFT, JOY_RIGHT = 1 << 15, 1 << 14, 1 << 9, 1 << 8
+JOY_B, JOY_Y, JOY_LEFT, JOY_RIGHT, JOY_A = 1 << 15, 1 << 14, 1 << 9, 1 << 8, 1 << 7
 SURF_GRASS, SURF_SAND = 2, 3
 
 
@@ -62,8 +62,8 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     spd, spf, h, vd, surf = st["SPD"], st["SPF"], st["H"], st["VD"], st["SURF"]
     band = min(spd >> 7, CAT.BANDS - 1)
     # ---- the pad: the nose turns at the handling row's rate -----------------
-    # (on the brake the nose comes round half as fast again)
-    rate = T.steer[band] + (T.steer[band] >> 1) if joy & JOY_Y else T.steer[band]
+    # (on the handbrake the nose comes round half as fast again)
+    rate = T.steer[band] + (T.steer[band] >> 1) if joy & JOY_A else T.steer[band]
     if joy & JOY_LEFT:
         h = (h - rate) & 0xFFFF
     if joy & JOY_RIGHT:
@@ -79,10 +79,10 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     else:
         slip = d - g
         vd = (vd + sign * g) & 0xFFFF
-        # a slide needs the brake, or grass under the car: on the road and
-        # off the brake the nose leads by SLIP_HOLD at most, and a slide left
-        # over from the brake comes back to that SLIP_BACK a tick
-        if (joy & JOY_Y) or surf >= SURF_GRASS:
+        # a slide needs the HANDBRAKE, or grass under the car: on the road and
+        # off it the nose leads by SLIP_HOLD at most, and a slide left over
+        # comes back to that SLIP_BACK a tick
+        if (joy & JOY_A) or surf >= SURF_GRASS:
             slip = min(slip, T.slip_max)
         elif slip > T.slip_hold:
             slip = max(T.slip_hold, slip - T.slip_back)
@@ -98,6 +98,8 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
         spd = min(spd + (t >> 8), T.vmax)
     elif spd:
         spd -= 1
+    if joy & JOY_A:                              # the handbrake: half the brakes' rate
+        spd = max(0, spd - (T.brake >> 1))
     # ---- the surface's drag ---------------------------------------------------
     for code, (cap, drag) in ((SURF_GRASS, T.grass), (SURF_SAND, T.sand)):
         if surf == code and spd >= cap:

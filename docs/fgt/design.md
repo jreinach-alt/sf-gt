@@ -89,7 +89,7 @@ rescued. A skipped stretch is not a short cut that pays: the lap still needs
 the line's end.
 
 A part is a signed delta on the five levels (plus horsepower and kilograms
-for the readout). Fitting SPORT TYRES moves the car two GRIP rows up — and
+for the readout). Fitting WIDE WHEELS moves the car two GRIP rows up — and
 the tune shop shows that as green segments on the stat bar before the money
 is spent.
 

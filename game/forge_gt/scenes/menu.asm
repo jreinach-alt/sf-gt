@@ -1710,6 +1710,7 @@ events_ok:
     sta a:US_GRID + GR_PAINT
     pla
     sta a:US_GRID + GR_MODEL
+    stz a:US_GRID + GR_DRV
     jsr ev_rec_y
     sep #$20
     .a8
@@ -1736,6 +1737,9 @@ events_ok:
     lda a:fgt_event_tab + 2, y
     and #255
     sta a:US_GRID + GR_PAINT, x
+    lda a:fgt_event_tab + 3, y
+    and #255
+    sta a:US_GRID + GR_DRV, x           ; who drives it
     lda a:fgt_event_tab + 1, y
     and #255
     sta z:US_MT2                        ; the tune step

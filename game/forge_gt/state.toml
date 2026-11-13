@@ -19,7 +19,7 @@ lv = "u16[5]"            # a car's five stat levels, resolved (menu scratch
                          # and the hand-off to the race)
 lvhp = "u16"             # ...its power, hp
 lvkg = "u16"             # ...its weight, kg
-grid = "u16[42]"         # the race's orders: per car, model, paint and five
+grid = "u16[48]"         # the race's orders: per car, model, paint and five
                          # stat levels (forge_gt.inc GR_*)
 mwait = "u8"             # frames of silence still owed before a waiting song loads
                          # TICK: ok — frames of a fade, like the screen's own
@@ -86,13 +86,13 @@ smax    = "u16"          # how many slices an axis the streamer may stage in
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
-# The six cars, structure-of-arrays: FGT_CAR_FIELDS (27) fields of six u16,
+# The six cars, structure-of-arrays: FGT_CAR_FIELDS (28) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so
 # the field strides are guaranteed: the kernels reach "the same field of the
 # y axis" as "this field + 12".
 # TICK: ok — positions, speeds and counters of the race's own 1/60 s time base (scenes/race.asm runs a sixth tick in every fifth PAL frame)
-cars    = "u16[162]"
+cars    = "u16[168]"
 
 [scene.title]
 blink = "u16@dp"         # PRESS START's blink counter

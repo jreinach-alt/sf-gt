@@ -154,58 +154,88 @@ CARS = [
 ]
 
 # name, category, price, (acc, top, grip, brk, hnd), hp, kg, needs (part index or -1)
+# Every part is bought on its own, in any order, and does what its line says:
+# the parts of a kind add up. (The first build made each one need the one
+# before it in its kind; the owner's play-test: "a fixed order of upgrading …
+# I can't focus on, say, acceleration and top speed".) So a kind's parts are
+# named as different pieces of the car, not as stages of one piece: two
+# turbos or three sets of tyres on one car would read as a mistake.
 PARTS = [
     ("SPORT ECU",        "ENGINE",  1200,  (1, 0, 0, 0, 0),  12,    0, -1),
-    ("PORT + POLISH",    "ENGINE",  3800,  (1, 1, 0, 0, 0),  24,    0, 0),
-    ("RACE CAMS",        "ENGINE",  8500,  (2, 1, 0, 0, 0),  45,    0, 1),
+    ("PORT + POLISH",    "ENGINE",  3800,  (1, 1, 0, 0, 0),  24,    0, -1),
+    ("RACE CAMS",        "ENGINE",  8500,  (2, 1, 0, 0, 0),  45,    0, -1),
     ("TURBO KIT",        "TURBO",   6400,  (2, 1, 0, 0, 0),  58,   18, -1),
-    ("BIG TURBO",        "TURBO",   14500, (2, 2, 0, 0, -1), 96,   12, 3),
+    ("INTERCOOLER",      "TURBO",   14500, (2, 2, 0, 0, -1), 96,   12, -1),
     ("SPORT EXHAUST",    "EXHAUST", 900,   (0, 1, 0, 0, 0),   8,   -6, -1),
-    ("RACE EXHAUST",     "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, 5),
-    ("CLOSE GEARBOX",    "GEARBOX", 3200,  (1, 0, 0, 0, 0),   0,    0, -1),
-    ("RACE GEARBOX",     "GEARBOX", 7800,  (1, 1, 0, 0, 0),   0,   -8, 7),
-    ("SPORT TYRES",      "TYRES",   1500,  (0, 0, 2, 1, 0),   0,    0, -1),
-    ("SEMI SLICKS",      "TYRES",   4200,  (0, 0, 2, 1, 1),   0,    0, 9),
-    ("RACING SLICKS",    "TYRES",   9600,  (0, 0, 3, 1, 1),   0,    0, 10),
+    ("RACE MANIFOLD",     "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, -1),
+    ("CLOSE RATIOS",    "GEARBOX", 3200,  (1, 0, 0, 0, 0),   0,    0, -1),
+    ("LIGHT FLYWHEEL",     "GEARBOX", 7800,  (1, 1, 0, 0, 0),   0,   -8, -1),
+    ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 2, 1, 0),   0,    0, -1),
+    ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 2, 1, 1),   0,    0, -1),
+    ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 3, 1, 1),   0,    0, -1),
     ("SPORT SPRINGS",    "SUSPENSION", 1800, (0, 0, 1, 0, 2), 0,    0, -1),
-    ("RACE COILOVERS",   "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, 12),
-    ("SPORT BRAKES",     "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, -1),
-    ("RACE BRAKES",      "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, 14),
+    ("RACE DAMPERS",   "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, -1),
+    ("SPORT PADS",     "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, -1),
+    ("BIG DISCS",      "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, -1),
     ("WEIGHT STAGE 1",   "WEIGHT",  1000,  (1, 0, 0, 0, 1),   0,  -55, -1),
-    ("WEIGHT STAGE 2",   "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, 16),
-    ("WEIGHT STAGE 3",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, 17),
+    ("WEIGHT STAGE 2",   "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, -1),
+    ("WEIGHT STAGE 3",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, -1),
     ("AERO KIT",         "AERO",    3600,  (0, -1, 2, 0, 1),  0,   14, -1),
 ]
 CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
               "BRAKES", "WEIGHT", "AERO"]
 
+# --- the rivals' drivers -------------------------------------------------------
+# A rival is a car AND a driver. The first build gave every rival the same
+# one: the line's advised corner speed at AI_PACE of what the car's tyres
+# allow, and all of its top speed — so five near-identical cars ran nose to
+# tail for the whole race (the owner's play-test). A driver is two numbers:
+#   corner  the share of AI_PACE's corner speed this one takes (1.0 = AI_PACE)
+#   top     the share of the car's top speed this one uses on a straight
+# name (for this file and the record only), corner, top
+DRIVERS = [
+    ("ACE",       1.04, 1.00),     # 0  quick everywhere
+    ("CHARGER",   1.00, 0.99),     # 1  the old everyman
+    ("STEADY",    0.97, 0.97),     # 2
+    ("TOURER",    0.93, 0.95),     # 3
+    ("NOVICE",    0.89, 0.92),     # 4  the back of the field
+    ("BRAKER",    1.02, 0.94),     # 5  brave in the corners, lifts early on the straights
+    ("SPRINTER",  0.91, 1.00),     # 6  all straight-line speed, slow in the turns
+]
+# --- catch-up -------------------------------------------------------------------
+# A rival well AHEAD of the player eases off; nobody behind ever speeds up.
+# In waypoints of the racing line (about 48 texels each) and sixteenths of pace.
+CATCH_NEAR, CATCH_FAR = 8, 24      # ahead by this many waypoints...
+CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
+
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
-# rivals: (model, tune 0..3, paint) x 5
+# rivals: (model, tune 0..3, paint, driver) x 5 — nearest the front of the grid
+# LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole)
 EVENTS = [
     ("ROOKIE CUP 1",   0, 2, "",  (1500, 900, 600, 400, 250, 150),
-     [(0, 0, 1), (0, 0, 3), (1, 0, 2), (0, 0, 4), (0, 0, 6)]),
+     [(0, 0, 1, 4), (0, 0, 3, 3), (0, 1, 2, 6), (1, 0, 4, 2), (1, 0, 6, 1)]),
     ("ROOKIE CUP 2",   1, 2, "",  (1800, 1100, 700, 450, 300, 150),
-     [(0, 1, 5), (1, 0, 3), (1, 0, 1), (0, 0, 7), (0, 0, 2)]),
+     [(0, 0, 5, 4), (0, 1, 3, 3), (1, 0, 1, 5), (1, 0, 7, 2), (1, 1, 2, 1)]),
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
-     [(1, 1, 4), (1, 0, 6), (0, 1, 2), (2, 0, 1), (0, 1, 3)]),
+     [(0, 1, 4, 3), (1, 0, 6, 4), (1, 1, 2, 6), (1, 1, 1, 2), (2, 0, 3, 1)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(2, 0, 2), (2, 1, 5), (3, 0, 0), (1, 2, 3), (4, 0, 4)]),
+     [(1, 2, 2, 3), (2, 0, 5, 4), (3, 0, 0, 6), (2, 1, 3, 2), (4, 0, 4, 1)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
-     [(3, 1, 6), (4, 0, 1), (2, 1, 3), (3, 0, 7), (2, 2, 2)]),
+     [(2, 1, 6, 4), (3, 0, 1, 3), (2, 2, 3, 5), (4, 0, 7, 2), (3, 1, 2, 0)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(4, 1, 5), (3, 1, 0), (4, 0, 4), (2, 2, 1), (5, 0, 3)]),
+     [(2, 2, 5, 3), (3, 1, 0, 6), (4, 0, 4, 4), (4, 1, 1, 2), (5, 0, 3, 1)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
-     [(5, 0, 1), (4, 2, 2), (5, 1, 6), (3, 2, 4), (4, 1, 7)]),
+     [(3, 2, 1, 4), (4, 1, 2, 3), (4, 2, 6, 5), (5, 0, 4, 2), (5, 1, 7, 1)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
-     [(5, 1, 3), (6, 0, 0), (5, 0, 5), (4, 2, 2), (5, 2, 4)]),
+     [(4, 2, 3, 3), (5, 0, 0, 4), (5, 1, 5, 6), (5, 2, 2, 2), (6, 0, 4, 0)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(6, 0, 6), (5, 2, 1), (6, 1, 2), (5, 1, 7), (4, 3, 3)]),
+     [(4, 3, 6, 4), (5, 1, 1, 3), (5, 2, 2, 5), (6, 0, 7, 2), (6, 1, 3, 1)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(6, 1, 4), (6, 2, 5), (7, 0, 0), (5, 3, 1), (6, 1, 3)]),
+     [(5, 3, 4, 3), (6, 1, 5, 4), (6, 1, 0, 6), (6, 2, 1, 2), (7, 0, 3, 1)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(7, 0, 2), (6, 2, 6), (7, 1, 1), (6, 3, 7), (6, 2, 4)]),
+     [(6, 2, 2, 4), (6, 2, 6, 3), (6, 3, 1, 5), (7, 0, 7, 2), (7, 1, 4, 0)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     [(7, 1, 5), (7, 2, 0), (6, 3, 2), (7, 1, 3), (7, 0, 6)]),
+     [(6, 3, 5, 3), (7, 0, 0, 4), (7, 1, 2, 6), (7, 1, 3, 2), (7, 2, 6, 0)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -241,6 +271,9 @@ def game_inc(off: dict) -> str:
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
           f"FGT_CAR_REC = 16", f"FGT_PART_REC = 16", f"FGT_EVENT_REC = 48",
+          f"FGT_N_DRIVERS = {len(DRIVERS)}",
+          f"FGT_CATCH_NEAR = {CATCH_NEAR}", f"FGT_CATCH_FAR = {CATCH_FAR}",
+          f"FGT_CATCH_NEAR_SHIFT = {CATCH_NEAR_SHIFT}", f"FGT_CATCH_FAR_SHIFT = {CATCH_FAR_SHIFT}",
           "",
           "; --- the catalogue, emitted by the FGT_GAME_DATA macro at ONE site ---",
           ".macro FGT_GAME_DATA",
@@ -267,14 +300,19 @@ def game_inc(off: dict) -> str:
         L.append(f"    .word {hp & 0xFFFF}, {kg & 0xFFFF}")
         L.append(f"    .byte {bcd4(price)}")
     L.append("; events: track, laps, pad, pad; six prizes (4 BCD each); five "
-             "rivals (model, tune, paint, pad)")
+             "rivals (model, tune, paint, driver)")
     L.append("fgt_event_tab:")
     for name, track, laps, _cls, prizes, rivals in EVENTS:
         L.append(f"    .byte {track}, {laps}, 0, 0   ; {name}")
         for p in prizes:
             L.append(f"    .byte {bcd4(p)}")
-        for m, tune, paint in rivals:
-            L.append(f"    .byte {m}, {tune}, {paint}, 0")
+        for m, tune, paint, driver in rivals:
+            assert 0 <= driver < len(DRIVERS)
+            L.append(f"    .byte {m}, {tune}, {paint}, {driver}")
+    L.append("; drivers: corner pace (128 = the table's pace), share of top speed (256ths)")
+    L.append("fgt_driver_tab:")
+    for name, corner, top in DRIVERS:
+        L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}   ; {name}")
     L.append(".endmacro")
     return "\n".join(L) + "\n"
 

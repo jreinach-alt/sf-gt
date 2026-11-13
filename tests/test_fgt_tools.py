@@ -196,9 +196,10 @@ def test_the_catalogue_is_playable():
     for i, (name, cat, price, st, hp, kg, needs) in enumerate(CAT.PARTS):
         assert any(st) or hp or kg, f"{name} changes nothing"
         assert cat in CAT.CATEGORIES and 0 < price < 100_000_000
-        if needs >= 0:
-            assert needs < i and CAT.PARTS[needs][1] == cat, f"{name} needs a part of another kind"
-            assert CAT.PARTS[needs][2] < price, f"{name} is cheaper than what it needs"
+        # every part is bought on its own, in any order (the owner's play-test:
+        # a fixed order of upgrading left no way to go for acceleration and
+        # top speed first)
+        assert needs == -1, f"{name} needs another part first"
     for model, (name, _cls, hp, kg, _drv, price, st) in enumerate(CAT.CARS):
         assert all(0 <= v < CAT.LEVELS for v in st)
         best = M.levels(model, range(len(CAT.PARTS)))
@@ -208,8 +209,14 @@ def test_the_catalogue_is_playable():
     for name, track, laps, _cls, prizes, rivals in CAT.EVENTS:
         assert 0 <= track < 6 and 1 <= laps <= 9 and len(rivals) == 5
         assert list(prizes) == sorted(prizes, reverse=True) and len(prizes) == 6
-        for model, tune, paint in rivals:
+        for model, tune, paint, driver in rivals:
             assert 0 <= model < len(CAT.CARS) and 0 <= tune <= 3 and 0 <= paint < 8
+            assert 0 <= driver < len(CAT.DRIVERS)
+        # a FIELD, not five of one car: at least three different cars or tunes,
+        # at least four different drivers, and nobody shares a paint
+        assert len({(m, t) for m, t, _p, _d in rivals}) >= 3, f"{name}: the field is one car"
+        assert len({d for _m, _t, _p, d in rivals}) >= 4, f"{name}: the field is one driver"
+        assert len({p for _m, _t, p, _d in rivals}) == 5, f"{name}: two rivals wear the same paint"
     firsts = [e[4][0] for e in CAT.EVENTS]
     assert firsts == sorted(firsts), "a later event pays its winner less than an earlier one"
     assert {e[1] for e in CAT.EVENTS} == set(range(6)), "a circuit is never raced"

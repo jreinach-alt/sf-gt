@@ -39,7 +39,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 27
+FGT_CAR_FIELDS = 28
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -69,12 +69,15 @@ FGT_CAR_FIELDS = 27
     CF_LOST                     ; ticks spent moving without reaching a waypoint
     CF_PROG                     ; how far past its last waypoint, along the
                                 ; line there (texels + FGT_PROG_BIAS)
+    CF_AITOP                    ; the speed this car's DRIVER takes it to on a
+                                ; straight: its top speed, less what he leaves
 .endenum
-.assert CF_PROG + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_AITOP + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0
 CTL_BRAKE = 1 << 1
+CTL_HAND  = 1 << 2              ; the handbrake: the one way to ask for a slide
 
 ; this frame's race events (state.toml `ev`). The low byte is what the sound
 ; reads in an 8-bit window; EV_PAUSE is in the high byte.
@@ -128,7 +131,8 @@ FGT_PAINT_OWN = 255             ; above that keeps the model's own colours
 GR_MODEL = 0
 GR_PAINT = 2
 GR_LV    = 4                    ; five words: acc, top, grip, brk, hnd
-GR_REC   = 14
+GR_DRV   = 14                   ; the rival's driver (fgt_driver_tab); 0 for the player
+GR_REC   = 16
 
 FGT_PAGE_HOME    = 0
 FGT_PAGE_RESULTS = 5

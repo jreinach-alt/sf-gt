@@ -100,12 +100,14 @@ def drive(s: Session, script, T: Rows | None = None):
 
 
 # the same exercise for every car: a launch, a held sweep (an arc at the
-# tyres' limit), a lift, a sweep the other way, a SLIDE asked for on the brake,
-# the slide coming back when the brake is released, and a stop
+# tyres' limit), a lift, a sweep the other way, braking INTO a corner (which
+# must not slide), a SLIDE asked for on the handbrake, the slide coming back
+# when the handbrake is let go, and a stop
 EXERCISE = [(150, {"b": True}), (30, {"b": True, "right": True}),
             (20, {"b": True}), (45, {"right": True}),
-            (25, {"b": True, "left": True}), (22, {"y": True, "left": True}),
-            (30, {"b": True, "left": True}), (120, {"y": True})]
+            (25, {"b": True, "left": True}), (12, {"y": True, "left": True}),
+            (40, {"b": True}), (18, {"b": True, "a": True, "right": True}),
+            (30, {"b": True, "right": True}), (120, {"y": True})]
 
 
 @pytest.mark.parametrize("model,parts", [
@@ -313,25 +315,47 @@ def test_holding_the_d_pad_is_an_arc_at_the_tyres_limit_not_a_slide():
         assert abs(got - limit) < half, f"model {model}: the path pulled {got:.4f}; its tyres' limit is {limit:.4f}"
 
 
-def test_the_brake_starts_a_slide_and_letting_it_go_ends_it():
-    """A slide is asked for. At speed, with the brake down, full lock brings
-    the nose round half as fast again and lets it run out past the held angle
-    — and the slide scrubs speed on top of the brake. Off the brake and back
-    on the throttle, still on full lock, the slide comes back to the held
-    angle without ever growing, and stays there."""
+def test_braking_into_a_corner_is_not_a_slide():
+    """Braking while turning is ordinary driving, and it must not start a
+    slide. (The first version of "a slide is asked for" used the foot brake as
+    the asking, and the scripted driver — who, like anyone, brakes into
+    corners with the wheel turned — slid at every one and finished last.)
+    At speed, brake and full lock together: the nose never leads the travel
+    direction by more than the held angle, and the car loses no more speed
+    than the same brake in a straight line plus the held angle's own faint
+    scrub (a 256th of a texel a tick: the degree between what the tyres take
+    for nothing and where the nose is held)."""
+    hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
+    tr, n = corner_from_the_grid(2, [], [(30, {"y": True, "left": True})])
+    assert n >= 30, f"only {n} ticks of the corner on the road"
+    slips = [lead_of(t) for t in tr[LEAD_IN:LEAD_IN + 30]]
+    assert max(slips) <= hold, f"braking into the corner the nose led by {max(slips)} units; held angle {hold}"
+    straight, _n = corner_from_the_grid(2, [], [(30, {"y": True})])
+    free = int(round(CAT.SLIP_FREE_DEG / 360.0 * 65536))
+    assert tr[LEAD_IN + 29]["SPD"] >= straight[LEAD_IN + 29]["SPD"] - 30 * ((hold - free) >> 7) - 2, \
+        f"braking into the corner left {tr[LEAD_IN + 29]['SPD']}, braking straight {straight[LEAD_IN + 29]['SPD']}"
+
+
+def test_the_handbrake_starts_a_slide_and_letting_it_go_ends_it():
+    """A slide is asked for, with the handbrake (A). At speed, on the
+    throttle, handbrake and full lock: the nose comes round half as fast
+    again and runs out well past the held angle, and the slide scrubs speed.
+    Let the handbrake go, still on full lock and throttle, and the slide comes
+    back to the held angle without ever growing, and stays there."""
     hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
     full = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
-    tr, n = corner_from_the_grid(2, [], [(14, {"y": True, "left": True}), (30, {"b": True, "left": True})])
+    tr, n = corner_from_the_grid(2, [], [(14, {"b": True, "a": True, "left": True}),
+                                         (30, {"b": True, "left": True})])
     assert n >= 36, f"only {n} ticks of the manoeuvre on the road"
-    braking = [lead_of(t) for t in tr[LEAD_IN:LEAD_IN + 14]]
-    assert max(braking) > hold * 2, f"on the brake the nose only led by {max(braking)} units (held angle {hold})"
-    assert max(braking) <= full
-    straight, _n = corner_from_the_grid(2, [], [(14, {"y": True})])
-    assert tr[LEAD_IN + 13]["SPD"] < straight[LEAD_IN + 13]["SPD"] - 8, \
-        f"sliding on the brake left {tr[LEAD_IN + 13]['SPD']}, braking straight {straight[LEAD_IN + 13]['SPD']}"
+    sliding = [lead_of(t) for t in tr[LEAD_IN:LEAD_IN + 14]]
+    assert max(sliding) > hold * 2, f"on the handbrake the nose only led by {max(sliding)} units (held angle {hold})"
+    assert max(sliding) <= full
+    held, _n = corner_from_the_grid(2, [], [(14, {"b": True, "left": True})])
+    assert tr[LEAD_IN + 13]["SPD"] < held[LEAD_IN + 13]["SPD"] - 12, \
+        f"the handbrake slide left {tr[LEAD_IN + 13]['SPD']}, the held corner {held[LEAD_IN + 13]['SPD']}"
     after = [lead_of(t) for t in tr[LEAD_IN + 14:LEAD_IN + min(n, 44)]]
-    assert all(b <= a for a, b in zip(after, after[1:]) if a > hold), f"the slide grew after the brake came off: {after}"
-    assert after[-1] <= hold, f"off the brake the nose still leads by {after[-1]} (held angle {hold})"
+    assert all(b <= a for a, b in zip(after, after[1:]) if a > hold), f"the slide grew after the handbrake came off: {after}"
+    assert after[-1] <= hold, f"off the handbrake the nose still leads by {after[-1]} (held angle {hold})"
 
 
 def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
