@@ -89,8 +89,13 @@ mpull   = "u16"          # manual gears: 0 the engine pulls as it should, 1..2 i
                          # times), bit 15 it is on the limiter and pulls nothing
                          # TICK: ok — a state, not a duration
 hgear   = "u16"          # the gear the HUD last drew
-lineb   = "u16"          # non-zero: a rival has worked out its line this tick
-                         # (fgt_race.asm fgtr_line: one a tick)
+lgeo    = "u16[1280]"    # the racing line's geometry, eight bytes a waypoint
+                         # (fgt_race.asm fgtr_geo): right of travel, the turn,
+                         # the room, the cut — worked out at race setup
+lgeoi   = "u16"          # the next waypoint of US_LGEO to fill (fgtr_geo)
+lineb   = "u16"          # non-zero: no rival may work out its line this tick
+                         # (fgt_race.asm fgtr_line: one on an even tick, none
+                         # on an odd one)
                          # TICK: ok — a flag that lives one tick, not a duration
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns

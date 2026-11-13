@@ -138,40 +138,56 @@ middle.
 much of the line's advised corner speed is taken, and how much of the car's
 top speed is used.
 
-| driver | corners | top speed | line through a bend |
-|---|---|---|---|
-| ACE | 104 % | 100 % | 12 in |
-| CHARGER | 100 % | 99 % | 9 in |
-| STEADY | 97 % | 97 % | 4 in |
-| TOURER | 93 % | 95 % | 7 wide |
-| NOVICE | 89 % | 92 % | 10 wide |
-| BRAKER | 102 % | 94 % | 12 in |
-| SPRINTER | 91 % | 100 % | 8 wide |
-| CRUISER | 96 % | 93 % | 2 in |
-| LEARNER | 86 % | 89 % | 12 wide |
+| driver | corners | top speed |
+|---|---|---|
+| ACE | 104 % | 100 % |
+| CHARGER | 100 % | 99 % |
+| STEADY | 97 % | 97 % |
+| TOURER | 93 % | 95 % |
+| NOVICE | 89 % | 92 % |
+| BRAKER | 102 % | 94 % |
+| SPRINTER | 91 % | 100 % |
+| CRUISER | 96 % | 93 % |
+| LEARNER | 86 % | 89 % |
 
 **Lines.** The owner's second play-test: every rival drove the same strip of
 road, so the pack stacked up on one line; "have the slower, less tuned cars
 take wider, unoptimized turns, while the faster cars hold the inside and make
 it harder for the player to pass". The circuit's racing line is its CENTRE
 line (`tools/fgt/trackgeom.py`; the road is 48 texels wide, a car about 18).
-A rival now aims beside it (`fgtr_line`): on a straight at its LANE, 7 texels
-to the side of the grid it started from (cars 1, 3, 5 left; 2, 4 right, so
-nobody crosses at the lights); through a bend at its driver's LINE (the
-table: texels toward the inside, or out wide), blending from one to the other
-as the turn across the target waypoint grows to 16/256 of a turn. Where it
-drives is kept 11 texels inside the road's edge. Where it AIMS is moved out
-by what aiming two waypoints ahead cuts off a bend (96² / 2R: 1.18 texels per
-256th of turn, counted up to 24): before that correction every rival,
-whatever its line, drove 8 to 25 texels inside the centre line through the
-bends, and on the walled NEON HARBOR spent 2–5 % of the race off the road —
-which is most of why the rivals were so slow there that the stock car won
-STREET CUP 1. Worked out once a waypoint per car and cached (`CAR_LDX`,
-`CAR_LDY`); between waypoints it is two additions; and at most one car works
-its line out in a tick (`US_LINEB`) — in a pack the cars cross waypoints
-together, and several of these on one PAL two-tick frame pushed it over 95 %
-of the frame. Every car's first line is worked out at race setup, while the
-screen is dark.
+A rival now aims beside it (`fgtr_line`):
+
+- on a straight at its LANE, 7 texels to the side of the grid it started
+  from (cars 1, 3, 5 left; 2, 4 right, so nobody crosses at the lights);
+- through a bend at its LINE, which goes by its GRID PLACE — its place in
+  the field's pace, since every field is laid out slowest on the row ahead
+  of the player to quickest on pole: car 5 +12 texels toward the inside,
+  car 4 +9, car 3 +4, car 2 −7, car 1 −12 (out wide). (First built as a
+  per-driver number; audit-6 A6-1 found the slowest car holding the inside
+  in five fields, the GRAND FINAL's the wrong way round.)
+
+It blends from lane to line as the turn across the target waypoint grows to
+16/256 of a turn. Its INTENDED offset is kept within the waypoint's room
+(half width less 11 texels: 13 on most of a circuit, 21 on the start
+straight). The point it AIMS at is then moved out by what aiming two
+waypoints ahead cuts off a bend (96² / 2R: 1.18 texels per 256th of turn,
+counted up to 24) — before that correction every rival, whatever its line,
+drove 8 to 25 texels inside the centre line through the bends, and on the
+walled NEON HARBOR spent 2–5 % of the race off the road, which is most of
+why the stock car won STREET CUP 1. Where the car actually drives is the
+physics' answer to that aim: on the tight circuits the hairpins (radius
+under the look-ahead) still pull every car inward.
+
+The cost is kept off the race's dearest frames: each waypoint's geometry
+(right of travel, turn, room, cut) is worked out once at race setup
+(`fgtr_geo`, `US_LGEO`); a car works its offset out once a waypoint and
+caches it (`CAR_LDX`, `CAR_LDY`); and only one car may, and only on an even
+race tick (`US_LINEB`), so a PAL two-tick frame does at most one — a rule
+of the tick, not the frame, so both consoles stay tick-for-tick identical.
+(Two wrong turns on the way, both caught by measurement: one car a tick
+took a PAL frame to 297/312 lines and once over — audit-6 A6-3; and with the
+line work inside the rival's alternate-tick aim, the odd cars, which aim on
+odd ticks, never got an even tick and drove the centre line all race.)
 
 *Tried and taken out: rivals passing one another.* A rival that found a car
 no faster than itself just ahead in its own lane moved to the other lane.
@@ -180,20 +196,24 @@ designed place at once, and the dearest PAL frame went to 297 of 312 lines.
 Rivals still do not overtake one another; the fields are designed so that
 they rarely need to (§ The field).
 
-Measured on the round's build, a race each with the scripted player (mean
-offset from the centre line; in bends + = inside):
+Measured on the final build, a race each with the scripted player (mean
+offset from the centre line; straights + = right of travel; bends + =
+inside), cars 1 → 5 (back of the grid → pole):
 
-| circuit (event) | straights | bends: inside drivers | bends: wide drivers | off the road |
-|---|---|---|---|---|
-| SUNSET BAY (ROOKIE CUP 1) | each car 5.8–6.8 to its side | BRAKER +11.0, STEADY +4.4 | −2.4 to −4.1 | 0.1–0.2 % |
-| SAKURA RING (ROOKIE CUP 3) | 6.9–7.5 | CHARGER +9.3, STEADY +8.1 | +3.5 to +4.3 | 0.1–0.2 % |
-| NEON HARBOR (STREET CUP 1) | 5.4–6.5 | ACE +15.3, BRAKER +15.4, CHARGER +12.2 | LEARNER +7.5 | 0.1–0.2 % |
+| circuit (event) | straights | bends | off the road |
+|---|---|---|---|
+| SUNSET BAY (ROOKIE CUP 1) | −6.6, +6.2, −5.8, +6.8, −5.4 | −5.7, +0.6, +4.5, +9.2, +9.6 | 0.1–0.2 % each |
+| SAKURA RING (ROOKIE CUP 3) | −7.5, +6.6, −6.9, +7.0, −6.5 | +3.3, +4.6, +7.7, +9.6, +10.0 | 0.1–0.2 % |
+| NEON HARBOR (STREET CUP 1) | −6.0, +6.3, −5.7, +6.5, −5.1 | +5.5, +7.7, +11.2, +14.9, +13.8 | 0.1 % |
+| GRAND CIRCUIT (GRAND FINAL) | −6.9, +4.8, −5.7, +5.6, −5.7 | −1.4, +3.1, +6.3, +11.2, +10.9 | 2.0, 1.0, 5.1, 0.7, **6.3 %** |
 
-On the two tight circuits the hairpins (radius under the look-ahead) still
-pull everyone inward, but the order holds: the quick drivers are always
-inside the slow ones. Counting the cut up to 32 instead of 24 moved the tight
-circuits 1–3 texels and put the widest driver on the grass 0.9 % of a race;
-it was left at 24. `test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends`
+Every car keeps its lane, and through the bends the order is the grid's on
+every circuit — the quick cars inside the slow ones. Only on the open
+SUNSET BAY are the back two OUTSIDE the centre line; on the tight circuits
+"wide" means less far inside. And on GRAND CIRCUIT the cars holding the
+inside run wide onto the grass for 5–6 % of the race: an inside line taken at
+the centre line's advised speed is too fast for its fast bends (§8).
+`test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends`
 holds the SUNSET BAY row.
 
 **The field.** Each event's five rivals are chosen against the car the event
@@ -213,27 +233,37 @@ parts, or the next car. The first build's fields were five near-identical
 cars on one line at one pace, which is why they ran as a train.
 
 *Round 3* (the rivals' lines, above). The lines changed every field's real
-pace — on NEON HARBOR the rivals stopped losing their time in the inside
-walls, so STREET CUP 1 went from a stock-car win to third, and WORLD GP 2
-went the other way to a win — so every event was raced again with
-`tools/fgt/field_sweep.py --laps`, which now records every car's flying laps,
-and the estimate was made line-aware (a wide line is a longer way round).
-Three lessons, each from a measurement that contradicted a design. (1) The
-sweep's own driver aimed two waypoints ahead and cut every bend, as the
-rivals had: on RED MESA its passes on the inside put it on the grass, and
-two events "dropped" to fourth and sixth until it was given the rivals' cut
-correction. With it, the estimate holds within about 1 % for the rivals on
-most events (`EVENT_BIAS`, measured per event) — but the stock car is 5 %
-quicker than estimated on NEON HARBOR (`PLAYER_BIAS`), and the inside-line
-drivers 7–10 % slower than estimated on GRAND CIRCUIT. (2) Rivals do not
-overtake one another, so a field with several cars near one pace forms a
-train the stock car cannot get through: the passing rule is now 4 % (every
-rival but the leader at least 4 % slower a lap; targets +4.5, +6.5, +8.5,
-+11), and on WORLD GP 1, where RED MESA's straights decide the lap, at most
-92 % of the stock car's top speed. (3) The GRAND FINAL's designed leader, an
-ACE, was 7 % slower than estimated; its leader is a STEADY driver, chosen by
-hand. Redesigned in round 3: STREET CUP 1, PRO TROPHY 3, WORLD GP 1, WORLD
-GP 2, GRAND FINAL. The other seven keep their fields. Result: §5.
+pace, so every event was raced again, more than once, with
+`tools/fgt/field_sweep.py --laps` (every car's laps; the first is a standing
+lap), and the estimate was made line-aware (a wide line is a longer way
+round; each slot of a field designed with its grid place's line). What the
+measurements taught, each one contradicting a design:
+
+1. The sweep's own driver aimed two waypoints ahead and cut every bend, as
+   the rivals had; on RED MESA its passes on the inside put it on the grass,
+   and two events "dropped" to fourth and sixth until it was given the
+   rivals' cut correction.
+2. Rivals do not overtake one another, so a field with several cars near
+   one pace forms a train the stock car cannot get through: the passing rule
+   is 4 % (every rival but the leader at least 4 % slower a lap; targets
+   +4.5, +6.5, +8.5, +11), and on WORLD GP 1, where RED MESA's straights
+   decide the lap, at most 92 % of the stock car's top speed.
+3. With lines by grid place the pole car always holds the inside, and on
+   fast bends that is slower, not quicker (§8): on GRAND CIRCUIT and NEON
+   HARBOR the pole car lapped 7–11 % slower than estimated.
+
+So the estimate carries three measured corrections per event —
+`EVENT_BIAS` (the rivals, leader excluded: the catch-up eases it),
+`PLAYER_BIAS` (the stock car: 5 % quicker than estimated on NEON HARBOR) and
+`LEADER_BIAS` (the pole car, where it finished behind the stock car and so
+was never eased) — made by `field_estimate.py --calibrate` from sweep logs.
+The fields themselves are DATA: `--design` proposes, and reproduces a
+shipped field only under the corrections it was designed with. The values
+in the file are those the last redesign used (measured on the build before
+it); §5 gives the calibration of the final build, which agrees within a few
+per cent. Redesigned in round 3: STREET CUP 1, STREET CUP 3, PRO TROPHY 3,
+WORLD GP 1, WORLD GP 2, GRAND FINAL. The other six keep their fields.
+Result: the stock class car second in all twelve (§5).
 
 **Catch-up, one way only.** A rival eight waypoints or more ahead of the
 player (about 400 texels) eases its pace by a sixteenth, twenty-four or more
@@ -504,7 +534,8 @@ profiling build is named. The tests cited re-measure them.
 | Busiest frame at the start (a full grid leaving the line) | NTSC 232 of 262 lines (88.5 %); PAL, a two-tick frame, 295 of 312 (94.6 %); both asserted under 95 % | `test_forge_gt_region.py`, `tests/fgt_region_probe.py` |
 | Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack, the throttle held from the green. First event, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 230 of 262 lines (87.8 %) and 277 of 312 (88.8 %). PINE RIDGE, where the cars' redraw is dearest, every 10th frame from 170 to 400 (23 presses each): 235 of 262 (89.7 %) and 269 of 312 (86.2 %). None over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; ten of those presses, on both circuits, are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
 | The same frames on the gameplay round's build (new fields, drivers, catch-up, the gear on the HUD) | the start: NTSC 230 of 262 lines (87.8 %), PAL 280 of 312 (89.7 %); the probe's ten SELECT presses on two circuits: worst 231 of 262 and 275 of 312; a car held against a barrier until rescued: 201 and 242; none dropped. The every-4th-frame scans of the two rows above were NOT repeated on this build | `tests/fgt_region_probe.py`, `tools/fgt/rescue_load.py`, both consoles |
-| The same frames on round 3's build (rivals' lanes and lines, one line worked out a tick) | the start: NTSC 229 of 262 lines (87.4 %), PAL 286 of 312 (91.7 %); the probe's ten SELECT presses: worst 227 of 262 and 278 of 312; none dropped. (With rivals passing one another — tried and taken out — the PAL start reached 297.) | `tests/fgt_region_probe.py`, both consoles |
+| The same frames on round 3's final build (rivals' lanes and lines by grid place; line work one car on an even tick; the line's geometry precomputed) | the start: NTSC 228 of 262 lines (87.0 %), PAL 279 of 312 (89.4 %); the probe's ten SELECT presses: worst 223 of 262 and 265 of 312; the race's first frame, while the screen is still dark (setup: arming, four waypoints of geometry, every rival's first line), 244 of 262; none dropped | `tests/fgt_region_probe.py`, both consoles |
+| **Mid-race** (audit-6 A6-3: the dearest frames were not the start but PAL two-tick frames with the pack together) | whole races scanned frame by frame (`tools/fgt/frame_scan.py`): WORLD GP 1, PAL **295 of 312 (94.6 %)** — the binding case now — and NTSC 236 of 262; STREET CUP 2, PAL 289; none dropped. Round 3's first build reached 297 and one overrun on these; round 2's code with today's WORLD GP 1 field, 306 — the field (the player driving through a bunched pack of big cars) sets this frame more than the code | `tools/fgt/frame_scan.py`; WORLD GP 1's first 20 s asserted on each console by `test_the_dearest_mid_race_frames_fit_too` |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -512,15 +543,16 @@ profiling build is named. The tests cited re-measure them.
 | The race's VBlank work | ends by line 254 (VBlank is lines 225..261) over 2,400 frames each of three events, with a rescue every 400 | profiling build, `tools/fgt/vblank_probe.py` (a stamp at the hook's exit) |
 | Uninitialised memory read | none on the paths walked: power-on → title → every menu page with and without a car → 7 s of racing | `test_forge_gt_frontend.py` — a path test, not a proof for paths it does not walk |
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
-| Where the event's own stock car finishes, driven by a script (follows the line with the rivals' cut correction, brakes for the line's advised speeds, pulls out to pass on the side of the road the other car is not on; no parts) | round 3: 2nd on all twelve events (nine in one sweep; STREET CUP 1, PRO TROPHY 3 and GRAND FINAL redesigned and raced again on the final build), at most 6 % of a race off the road. Round 2 (an earlier driver): 2nd on ten, 1st on two. Every car's flying laps against the estimate: within about 1 % for the rivals on most events after the per-event correction (`EVENT_BIAS`); the stock car 5 % quicker than estimated on NEON HARBOR (`PLAYER_BIAS`); the inside-line drivers 7–10 % slower than estimated on GRAND CIRCUIT (GRAND FINAL's leader chosen by hand) | `tools/fgt/field_sweep.py --laps`; `tools/fgt/field_estimate.py` |
+| Where the event's own stock car finishes, driven by a script (follows the line with the rivals' cut correction, brakes for the line's advised speeds, pulls out to pass on the side of the road the other car is not on; no parts) | round 3, final build: **2nd on all twelve events** (one sweep of all twelve), at most 5 % of a race off the road. `field_estimate.py --calibrate` on that sweep: the rivals within 0–1.8 % of the estimate on eleven events (2.8 % on GRAND FINAL); the stock car 5 % quicker than estimated on NEON HARBOR; the pole car 6–8 % slower than estimated on GRAND CIRCUIT, NEON HARBOR, RED MESA and PINE RIDGE (it holds the inside: §8). Round 2 (an earlier driver): 2nd on ten, 1st on two | `tools/fgt/field_sweep.py --laps`; `tools/fgt/field_estimate.py --calibrate` |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
 The frame budget is the tightest thing in the game. The binding case found
 is a full grid at point blank range on a PAL two-tick frame: 17 lines to
 spare. On NTSC it is a frame after a rescue on PINE RIDGE: 27. (Those are the
-first round's build, searched hard. The gameplay round's build measures 32
-and 31 in the cases re-run on it — the table's fourth row — and nobody has
-looked for why the PAL start got cheaper.) The race kernel is 66 to 75
+first round's build, searched hard. In round 3 whole races were scanned
+frame by frame for the first time, and the binding case moved: a PAL
+two-tick frame mid-race, the player driving through a bunched pack, 295 of
+312 on WORLD GP 1 — 17 lines spare — see the table's mid-race row.) The race kernel is 66 to 75
 lines a tick with six cars by the profiling build's stamps (a PAL two-tick
 frame costs about 79 lines more than a one-tick one), which is why a PAL
 two-tick frame does its picture-only work once (§4): the running order, the
@@ -570,7 +602,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_race_rules.py` (20) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the rivals keep their lanes and take their drivers' lines through bends (positions against the converter's centre line); the catch-up slows only a rival far ahead, by its rates, and never brakes it; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
 | `test_forge_gt_audio.py` (6) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads |
-| `test_forge_gt_region.py` (9) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, two 15 s races) |
+| `test_forge_gt_region.py` (10) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 % |
 | `test_fgt_tools.py` (12) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
@@ -629,14 +661,13 @@ melody is taken from an existing game.
   construction; what is left comes off the top rows of the player's own car
   for a frame or two. In a captured frame of that race the car looks whole
   to the eye; nobody has yet looked for the flicker in play.
-- **Frame budget.** 17 lines spare on PAL (the start, on a two-tick frame)
-  and 27 on NTSC (a frame after a rescue on PINE RIDGE) in the worst cases
-  found (§5) on the first round's build; the gameplay round's build was
-  re-measured in fewer cases (32 and 31 spare) and not searched as hard. PAL's margin is thin, and the test that guards it sits a line
-  and a half under its own bar. Three audits each found a costlier frame than
-  the record had; the cases tried are listed in §5, and a worse one may exist. No frame
-  has been seen dropped in any run on this build; if one is, the cost is a
-  dropped frame, not a fault.
+- **Frame budget.** The binding case is now mid-race on PAL: a two-tick
+  frame with the player driving through a bunched pack — 295 of 312 lines
+  on WORLD GP 1 (17 spare, the same as round 1's start), found by scanning
+  whole races (§5). The probes and `test_the_dearest_mid_race_frames_fit_too`
+  cover the start, the frames after a rescue and twenty seconds of that
+  race; a human player who drives through a pack differently could find a
+  dearer frame. If one overruns, the cost is a repeated picture, not a fault.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
   sprite, so the map is the racing line only, thin enough for a car's dot to
   show around it. Over GRAND CIRCUIT's grandstand it is hard to read.
@@ -658,6 +689,14 @@ melody is taken from an existing game.
 - **Manual gears are bare**: no clutch, no penalty for a missed gear beyond
   the limiter or the labouring engine, and a rescue leaves the gear where it
   was (in fifth, from rest, the car is slow until the driver changes down).
+- **On fast bends the inside line is too fast.** A rival holding the inside
+  takes the centre line's advised speed through a tighter radius; on GRAND
+  CIRCUIT the two quickest cars of the GRAND FINAL run wide onto the grass
+  for 5–6 % of the race, and on GRAND CIRCUIT and NEON HARBOR the pole car
+  laps 9–11 % slower than the estimate (measured, and designed for:
+  `LEADER_BIAS`). The fix is to scale the target speed by the line's radius
+  (about 1 − d·κ/2); it costs a multiply in every aim, on the frames that
+  set the PAL budget, and was not taken in round 3.
 - **Rivals do not avoid each other or the player** beyond the push-apart
   and their own lines (§1.2); they do not defend or react to a car beside
   them, and can still stack up behind a slower car on the same side. A

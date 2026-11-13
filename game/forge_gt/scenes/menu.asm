@@ -147,6 +147,17 @@ menu_page_enter:
     sep #$20
     .a8
     lda f:US_PAGE_LONG
+    cmp #MP_NAME
+    rep #$20
+    .a16
+    bne :+
+    lda #$FFFF                          ; NEW DRIVER: up / down held in from the
+    sta z:US_MREP                       ; page before wait for a release (audit-6
+:   .a16                                ; A6-4: the first letter turned at once)
+    .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
     rep #$20
     .a16
     and #255
@@ -2262,6 +2273,8 @@ name_input:
 :   .a16
     .i16
     lda z:US_MREP
+    cmp #$FFFF
+    beq @lr                             ; (held in from before: not until released)
     inc a
     cmp #24
     bcc :+
@@ -2307,7 +2320,7 @@ name_input:
     .a16
     lda #SFX::menu_move
     jsr menu_sfx
-    jmp menu_draw
+    jsr menu_draw                       ; ...and on: a press this same frame
     ; ---- left / right: the letter being set --------------------------------
 @lr:
     .a16

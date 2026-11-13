@@ -12,7 +12,7 @@ of audit-5) updated it.
 |---|---|
 | Branch with the game | `claude/forge-gt` (worktree `.claude/worktrees/showcase-build`) and `claude/forge-gt-next` (worktree `.claude/worktrees/forge-gt-dev`) — the same commit; develop in `forge-gt-dev`, keep `showcase-build` frozen for long test runs and audits, fast-forward it when a verification starts |
 | Nothing is pushed | no remote branch, no PR. Pushing was never asked for |
-| The ROM | `make forge_gt` → `build/forge_gt.sfc`, 4 MB. `build/` is git-ignored; the build is deterministic. Round 3's game is md5 `f4ef65de9d3ccbedd1a1b49041290cf2` |
+| The ROM | `make forge_gt` → `build/forge_gt.sfc`, 4 MB. `build/` is git-ignored; the build is deterministic. Round 3's final game: see the last commit message for its md5 |
 | Toolchain for every shell | `export PATH=$HOME/toolchains/src/cc65/bin:~/SuperForge/.venv/bin:$PATH`; give each emulator process its own `SF_MESEN_HOME` |
 | The record | `docs/fgt/design.md` (what the game is and every measured number), `docs/audit/forge_gt-audit-{1..4}.md` + `-remediation-{1..4}.md` (the first round), `docs/audit/forge_gt-gameplay-impl.md` (this round: the owner's requests quoted, what changed, what each test reads), `docs/fgt/dx_paper_cuts_*.md` |
 | Not mine, do not commit | the main checkout (`~/SuperForge`, branch `claude/motif-library-build-eH4xg`) has two modified `reports/audio_agent/copilot/spike_multivoice/*.v2.json` files and untracked audio spike files: the owner's own work |
@@ -47,64 +47,53 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
-On `f4ef65de…` (round 3):
+On round 3's final build (after audit-6's remediation):
 
-- Every game suite: frontend 31, race view 26, tuning 22, race rules 20,
-  audio 6, region 9, `test_fgt_tools` 12, converters 170 (see the round-3
-  commit for the run).
+- Every game suite (see the last commit message for the counts and md5).
 - `make width-check tick-check time-check cleanroom map-check register
   rail-registered`: clean.
-- The sweep (`tools/fgt/field_sweep.py`, a scripted driver with the rivals'
-  cut correction that passes on the free side of the road): the stock class
-  car **2nd on all twelve events** (record §5).
-- Frame cost (region probe): start NTSC 229/262, PAL 286/312; after a
-  rescue 227/262, 278/312; none dropped.
-- Audit-5 (on round 2's build, the restarted run): PARTIAL — one HIGH, five
-  MEDIUM. All are remediated, accepted or deferred in round 3; see
-  `docs/audit/forge_gt-round3-impl.md` §3.
-- Audit-6 (validation of that remediation + audit of round 3's three
-  requests): dispatched on round 3's commit; see its report
-  `docs/audit/forge_gt-audit-6.md` if it has landed, or this file's next
-  update.
+- The sweep (`tools/fgt/field_sweep.py`): the stock class car **2nd on all
+  twelve events** (record §5).
+- Frame cost: start NTSC 228/262, PAL 279/312; after a rescue 223, 265;
+  mid-race (whole races scanned, `tools/fgt/frame_scan.py`) WORLD GP 1 PAL
+  295/312 — the binding case — and NTSC 236/262; none dropped.
+- Audits: audit-5 (PARTIAL) remediated — audit-6 VERIFIED that remediation.
+  Audit-6 (round 3's three requests: PARTIAL; two HIGH) remediated in
+  `docs/audit/forge_gt-remediation-6.md`. **Audit-7, the validation of that
+  remediation, is owed** (dispatched at the end of this round if its report
+  is not in `docs/audit/`, it is still to do).
 
 **Not verified:**
 
-- **`make gates`** (the kit's whole suite, ~1.6 h) has not been run on any
-  commit after `c9785fd9` (there: 64 gates ok; 2743 passed / 15 skipped / 4
-  failed — `tests/test_batch_union.py` needs PyYAML, not installed, the
-  owner not asked). Outside `forge_gt` only `README.md` and one row of
-  `docs/09_feature_register.md` changed; expected to pass, not shown.
-- **Feel.** Nobody has judged by hand whether the steering is "normal",
-  whether running wide with the d-pad held flat out (audit-5 A5-3, deferred
-  to the owner) is fair, or whether the rivals' lines read on screen as the
-  owner pictured. The tests pin the models.
+- **`make gates`** (the kit's whole suite, ~1.6 h) on any commit after
+  `c9785fd9`. Outside `forge_gt` only `README.md` and one row of
+  `docs/09_feature_register.md` changed.
+- **Feel.** Nobody has judged by hand: the steering, running wide with the
+  d-pad held flat out (A5-3, deferred to the owner), the rivals' lines on
+  screen, passing an inside-holding rival.
 
 ## 4. Open items, in order
 
-1. **Audit-6's findings**, when it reports: remediation, then a validation
-   audit, per CLAUDE.md's protocol.
-2. **The owner's play-test** of round 3: the initials screen, the lanes,
-   passing an inside-holding rival, the balance.
-3. **A5-3 (deferred):** a held d-pad flat out now runs wide instead of
-   scrubbing speed (19–37 % off the road on PINE RIDGE and GRAND CIRCUIT). If
-   the owner finds it punishing: a gentler grass edge, or a lift-off assist.
-4. **Rivals do not pass one another.** Lane-swapping was tried and taken out
-   (it moved four events and cost frame time); the fields are designed so it
-   is rarely needed. A cheaper version would be a feature of its own, with a
-   full re-sweep after it.
-5. **The estimate is calibrated per event** (`EVENT_BIAS`, `PLAYER_BIAS` in
-   `tools/fgt/field_estimate.py`), measured with round 3's driver on round
-   3's kernel. Any change to the AI or the sweep's driver invalidates them:
-   re-run `field_sweep.py --laps` on all twelve and re-derive (the method is
-   in the file's header and the record §1.2).
-6. **`make gates`** on the head commit.
-7. Smaller, recorded (design record §8): no slipstream; manual gears are
-   bare; initials A–Z only, and a first-release career shows `---` with no
-   way to give it initials; one copy of each career; the showroom car is
-   small for its turntable; the sprite sliver limit in dense packs; the badge
-   trails by up to two seconds when cars are level.
-8. Owner's choices never answered: PyYAML; the smoother alternates of the
-   title and menu songs (offered in round 1, not in the tree).
+1. **Audit-7** (validation of remediation-6), then any remediation it asks.
+2. **The owner's play-test** of round 3.
+3. **Inside lines on fast bends** (record §8): a rival holding the inside
+   takes the centre line's advised speed through a tighter radius; on GRAND
+   CIRCUIT the quick cars run wide onto the grass 5–6 % of the race. Fix:
+   scale the target speed by the line's radius (≈ 1 − d·κ/2) — a multiply
+   in every aim, on the frames that set the PAL budget (295/312), so it
+   needs a saving elsewhere first.
+4. **A5-3 (deferred):** a held d-pad flat out runs wide instead of scrubbing.
+5. **Rivals do not pass one another** (lane-swapping tried, taken out).
+6. **The estimate's corrections** (`EVENT_BIAS`, `PLAYER_BIAS`,
+   `LEADER_BIAS`) belong to the kernel and driver they were measured with:
+   after any AI or sweep-driver change, re-sweep all twelve with `--laps`,
+   `--calibrate`, and redesign what misses (record §1.2).
+7. **`make gates`** on the head commit.
+8. Smaller, recorded (record §8): no slipstream; manual gears bare;
+   initials A–Z, and a first-release career has no way to get initials; one
+   copy of each career; the showroom car small; the sprite sliver limit in
+   packs; the badge trails by up to two seconds when cars are level.
+9. Owner's open choices: PyYAML; the smoother title/menu song alternates.
 
 ## 5. How to work on it without losing an afternoon
 

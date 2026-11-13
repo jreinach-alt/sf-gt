@@ -124,3 +124,35 @@ in its header.
 - **A probe timed out silently** — clunky, LOW. `timeout 200` around lane
   probes under a load of 17 killed them before they printed; empty logs. Run
   long probes in the background without a short timeout.
+
+## Round 3, remediation of audit-6 (2026-11-13, orchestrator)
+
+- **A cost rule that silently starved half the rivals** — surprise, HIGH.
+  "Line work only on an even tick" (to keep a PAL two-tick frame to one) sat
+  inside the rival's aim, which runs on alternate ticks by car parity: the
+  odd cars never got an even tick and drove the centre line all race. The
+  frame scans looked BETTER (less work done), and the balance sweep was run
+  on it. Caught only by printing, per car, how many distinct offsets it had
+  used in a race (1 for cars 1, 3, 5). **Rule kept:** after any budget or
+  scheduling rule, check that every client is served — per client, not in
+  aggregate — before believing a cost or balance measurement.
+- **Moving work to setup moved it into the harness's blind spot** —
+  surprise, MEDIUM. Precomputing the line's geometry at race setup took over
+  two frames; the scene id switches before the scene's enter finishes, so
+  the harness's "wait for the race scene, then for the green" read race
+  state before it existed, and SELECT was pressed during the countdown (the
+  region probe's "rescued nobody"). Filled over the countdown instead. A
+  scene's enter must stay inside a frame, or the harness needs an "armed"
+  signal; there is none.
+- **Profile, then attribute, then compare builds on the SAME data** — easy,
+  HIGH. The PAL budget question took three measurements to answer: a
+  section profile of both builds (the kernel, not the cars, had grown), the
+  worst frames' sections (the cars section was the outlier on WORLD GP 1),
+  and the old code with the NEW field (306 lines: the field, not the code,
+  set the worst frame). Each one would have sent the fix the wrong way on
+  its own.
+- **Exact speed-ups are the cheap ones** — easy, MEDIUM. Five lines of the
+  worst PAL frame came from two changes that alter no result (the multiply
+  helper reloading its multiplicand; the aim's two-multiply path for small
+  values), proven by a lap-for-lap identical race and the tick-for-tick
+  tests. Look for these before trading behaviour for cycles.

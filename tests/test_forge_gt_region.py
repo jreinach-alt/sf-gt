@@ -108,11 +108,31 @@ def test_a_manual_race_is_tick_for_tick_the_same_on_either_console(probes):
     with the last frame's — so a manual career's race drifted from the NTSC
     one (the player's speed by up to 136/256 texel a tick within seven
     seconds). Every car's state (but CF_PROG) and the gearbox's, at every
-    race tick both consoles ended a frame on, over fifteen seconds of two
-    races: identical."""
-    for name in ("limiter", "bends"):
+    race tick both consoles ended a frame on, over fifteen seconds of three
+    races — first gear held, the d-pad held through the bends, and (audit-6
+    A6-7) a race shifting up early through the gears, labouring, and down
+    once — identical; and the gear changes landed on the same ticks."""
+    changes = {r: probes[r]["manual_gear_changes"]["shifts"] for r in ("ntsc", "pal")}
+    assert len(changes["ntsc"]) == 5 and [g for _t, g in changes["ntsc"]] == [2, 3, 4, 5, 4], \
+        f"the shifting race did not shift as scripted: {changes['ntsc']}"
+    assert changes["ntsc"] == changes["pal"], f"the gear changed on different ticks: {changes}"
+    for name in ("limiter", "bends", "shifts"):
         n, p = probes["ntsc"]["manual_ticks"][name], probes["pal"]["manual_ticks"][name]
         common = sorted(set(n) & set(p), key=int)
         assert len(common) > 600, f"{name}: only {len(common)} ticks in common"
         bad = [t for t in common if n[t] != p[t]]
         assert not bad, f"{name}: the consoles' races differ from tick {bad[0]} on ({len(bad)} of {len(common)} ticks)"
+
+
+def test_the_dearest_mid_race_frames_fit_too(probes):
+    """Audit-6 A6-3: whole races scanned frame by frame found the dearest
+    frames mid-race, not at the start the probes measured — PAL two-tick
+    frames with the pack together on RED MESA, one over 95 % and one that
+    overran. WORLD GP 1's first twenty seconds, on each console: no frame
+    dropped (counted by the scene's own frame counter, which an overrun frame
+    does not step), and every frame under 95 % of its lines."""
+    for region in ("ntsc", "pal"):
+        pr = probes[region]
+        assert pr["midrace_dropped"] == 0, f"{region}: {pr['midrace_dropped']} frame(s) dropped mid-race"
+        assert pr["midrace_worst_lines"] < 0.95 * pr["lines"], \
+            f"{region}: mid-race a frame took {pr['midrace_worst_lines']} of {pr['lines']} lines ({pr['midrace_top']})"

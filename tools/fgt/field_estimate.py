@@ -12,6 +12,8 @@ about second fastest); the emulator sweep is what checks them.
     python3 tools/fgt/field_estimate.py            # every event's field
     python3 tools/fgt/field_estimate.py --design   # propose the fields
     python3 tools/fgt/field_estimate.py --design --only 3,9   # ...for some events
+    python3 tools/fgt/field_estimate.py --calibrate LOG...    # the per-event corrections,
+                                                     # from field_sweep.py --laps output
 
 --design prints a field for each event, to paste into gen_game_data.py's
 EVENTS: five rivals at TARGETS (per cent of the stock class car's lap time),
@@ -100,16 +102,26 @@ def rival_levels(model: int, tune: int):
 # estimated lap, per EVENT, for the events whose fields were designed with it
 # (measured: tools/fgt/field_sweep.py --laps, every rival's flying laps against
 # its estimate here, the leader left out because the catch-up eases it; see
-# the design record §1.2). Measured on the round-3 build with the round-3
-# sweep driver (both matter: an earlier driver cut every bend and lost time in
-# traffic, and the gaps came out several per cent off).
-EVENT_BIAS: dict = {0: 0.1, 2: 0.8, 3: 1.3, 4: 1.0, 5: 0.2, 6: 0.7, 7: 1.1, 8: 0.9,
-                    9: 0.9, 10: 2.5, 11: 3.0}
+# the design record §1.2). Measured with `--calibrate` from a sweep with
+# round 3's sweep driver (it matters: an earlier driver cut every bend and lost
+# time in traffic, and the gaps came out several per cent off). These are the
+# values the LAST redesign used — measured on the fields as they were before it,
+# so for an event redesigned then they describe the field it replaced. With
+# them `--design --only 3,5,8,11` reproduces those four shipped fields; the
+# record's §5 gives `--calibrate` on the final build.
+EVENT_BIAS: dict = {0: -0.1, 2: 0.2, 3: 5.9, 4: 0.7, 5: -1.0, 6: -0.0, 7: 0.4, 8: 4.4,
+                    9: 0.8, 10: 0.2, 11: 3.0}
 # ...and the same for the stock car (the sweep's driver, with nothing in its way
 # — its laps measured against its estimate). On NEON HARBOR it is 5 % quicker
 # than the estimate says, so a field designed "3 % quicker" there was slower.
-PLAYER_BIAS: dict = {0: -0.8, 1: -2.5, 2: -0.8, 3: -5.0, 4: -0.8, 5: 1.9, 6: -0.9,
-                     7: -0.8, 8: -4.6, 9: -0.4, 10: -2.2, 11: 0.9}
+PLAYER_BIAS: dict = {0: -0.8, 1: -2.5, 2: -0.8, 3: -4.9, 4: -0.8, 5: 1.8, 6: -0.9,
+                     7: -0.8, 8: -4.6, 9: -0.4, 10: -2.2, 11: -1.8}
+# ...and the leader's own, for the events designed with it: measured where the
+# stock car WON, so the leader was never ahead and never eased. With the lines
+# by grid place (round 3, A6-1) the pole car always holds the inside, and on
+# fast bends an inside line at the centre line's advised speed runs wide: on
+# GRAND CIRCUIT and NEON HARBOR the pole car lapped 4-9 % slower than estimated.
+LEADER_BIAS: dict = {3: 11.1, 5: 9.3, 8: 9.4, 11: 9.4}
 TARGETS = [-3.0, +4.5, +6.5, +8.5, +11.0]    # the leader, then the cars to be passed
 LEADER = (-4.6, -1.8)                        # the window the leader must fall in
 CLOSEST = 4.0                                # nobody else quicker than this (per cent slower):
@@ -134,14 +146,19 @@ def design(only=None) -> int:
         for m in range(max(0, car - 2), min(len(C.CARS) - 1, car + 1) + 1):
             for tune in range(4):
                 lv = rival_levels(m, tune)
-                for d, (_dn, corner, top, line) in enumerate(C.DRIVERS):
+                for d, (_dn, corner, top) in enumerate(C.DRIVERS):
                     straight = C.vmax(max(0, min(C.LEVELS - 1, lv[1]))) * top / mine
-                    t = lap_time(track, lv, corner, top, line) * (1 + EVENT_BIAS.get(e, 0.0) / 100)
-                    pool.append((100 * (t / me - 1), m, tune, d, straight))
+                    # its line by the slot it is chosen for (slot k = car 5 - k:
+                    # the leader on pole holds the inside, the slowest goes wide)
+                    times = [lap_time(track, lv, corner, top, C.AI_LINE_BY_CAR[5 - k])
+                             * (1 + (LEADER_BIAS.get(e, EVENT_BIAS.get(e, 0.0)) if k == 0
+                                     else EVENT_BIAS.get(e, 0.0)) / 100) for k in range(5)]
+                    pool.append(([100 * (t / me - 1) for t in times], m, tune, d, straight))
         chosen = []
         for k, tgt in enumerate(TARGETS):
             def cost(c, k=k, tgt=tgt):
-                gap, m, tune, d, straight = c
+                gaps, m, tune, d, straight = c
+                gap = gaps[k]
                 pen = abs(gap - tgt)
                 pen += 50 * sum(1 for x in chosen if (x[1], x[2], x[3]) == (m, tune, d))  # never twins
                 pen += 1.5 * sum(1 for x in chosen if (x[1], x[2]) == (m, tune))   # different cars
@@ -153,7 +170,8 @@ def design(only=None) -> int:
                 if k > 0 and (gap < CLOSEST or straight > PASSABLE_BY_EVENT.get(e, PASSABLE)):
                     pen += 50
                 return pen
-            chosen.append(min(pool, key=cost))
+            best = min(pool, key=cost)
+            chosen.append((best[0][k],) + best[1:])
         order = sorted(chosen, key=lambda c: -c[0])
         paints = [(e * 3 + i * 5 + 1) % 8 for i in range(5)]
         row = [(m, tune, paints[i], d) for i, (_gap, m, tune, d, _st) in enumerate(order)]
@@ -164,7 +182,41 @@ def design(only=None) -> int:
     return 0
 
 
+def calibrate(paths) -> int:
+    """EVENT_BIAS and PLAYER_BIAS from `field_sweep.py --laps` output (any
+    number of logs): per event, every rival's mean FLYING lap (its first lap,
+    a standing one, dropped) against its estimate here — the leader left out,
+    since the catch-up eases a car well ahead — and the stock car's against
+    its own. Per cent; paste the two dicts above."""
+    import statistics
+    laps = {}
+    for p in paths:
+        for line in Path(p).read_text().splitlines():
+            w = line.split()
+            if w[:1] == ["laps"] and len(w) > 4:          # two laps or more: one flying
+                laps[(int(w[1]), int(w[2]))] = [float(x) for x in w[3:]]
+    ev, pl, ld = {}, {}, {}
+    for e, (_name, track, _laps, _cls, _prizes, rivals) in enumerate(C.EVENTS):
+        flying = lambda i: statistics.mean(laps[(e, i)][1:]) if (e, i) in laps else None  # noqa: E731
+        est = [lap_time(track, rival_levels(m, tune), C.DRIVERS[d][1], C.DRIVERS[d][2],
+                        C.AI_LINE_BY_CAR[pos]) for pos, (m, tune, _p, d) in enumerate(rivals, start=1)]
+        lead = min(range(5), key=lambda k: est[k])
+        b = [100 * (flying(k + 1) / est[k] - 1) for k in range(5) if k != lead and flying(k + 1)]
+        if b:
+            ev[e] = round(statistics.mean(b), 1)
+        if flying(lead + 1):
+            ld[e] = round(100 * (flying(lead + 1) / est[lead] - 1), 1)
+        if flying(0):
+            pl[e] = round(100 * (flying(0) / lap_time(track, C.CARS[CLASS_CAR[e]][6], 1.0, 1.0) - 1), 1)
+    print("EVENT_BIAS =", ev)
+    print("PLAYER_BIAS =", pl)
+    print("LEADER_BIAS =", ld, " # clean only where the leader finished behind the stock car")
+    return 0
+
+
 def main() -> int:
+    if "--calibrate" in sys.argv:
+        return calibrate(sys.argv[sys.argv.index("--calibrate") + 1:])
     if "--design" in sys.argv:
         only = None
         if "--only" in sys.argv:
@@ -174,9 +226,10 @@ def main() -> int:
         car = CLASS_CAR[e]
         me = lap_time(track, C.CARS[car][6], 1.0, 1.0) * (1 + PLAYER_BIAS.get(e, 0.0) / 100)
         out = []
-        for m, tune, _paint, d in rivals:
-            dn, corner, top, line = C.DRIVERS[d]
-            t = lap_time(track, rival_levels(m, tune), corner, top, line) * (1 + EVENT_BIAS.get(e, 0.0) / 100)
+        for pos, (m, tune, _paint, d) in enumerate(rivals, start=1):
+            dn, corner, top = C.DRIVERS[d]
+            t = (lap_time(track, rival_levels(m, tune), corner, top, C.AI_LINE_BY_CAR[pos])
+                 * (1 + EVENT_BIAS.get(e, 0.0) / 100))
             out.append((t, f"{C.CARS[m][0].split()[0]}/t{tune} {dn}"))
         out.sort()
         place = 1 + sum(1 for t, _ in out if t < me)

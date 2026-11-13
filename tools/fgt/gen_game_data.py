@@ -198,32 +198,37 @@ CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
 # A rival is a car AND a driver. The first build gave every rival the same
 # one: the line's advised corner speed at AI_PACE of what the car's tyres
 # allow, and all of its top speed — so five near-identical cars ran nose to
-# tail for the whole race (the owner's play-test). A driver is three numbers:
+# tail for the whole race (the owner's play-test). A driver is two numbers:
 #   corner  the share of AI_PACE's corner speed this one takes (1.0 = AI_PACE)
 #   top     the share of the car's top speed this one uses on a straight
-#   line    where it puts the car in a corner, in texels from the centre line:
-#           + toward the INSIDE (the quick ones hold it, and are hard to pass
-#           there), - out WIDE (the slow ones swing round the outside, a
-#           longer way round). The owner's second play-test: every rival drove
-#           the same strip of road, so the pack stacked up on one line. On a
-#           straight a rival keeps to its own lane instead (the side of the
-#           grid it started from, FGT_AI_LANE texels off the centre); it blends
-#           from lane to line as the road turns (fgt_race.asm fgtr_line). The
-#           road is 48 texels wide and a car about 18, so FGT_AI_MARGIN keeps
-#           any of it from the grass: the room either side is 13 texels on most
-#           of a circuit, 21 on the start straight.
-# name (for this file and the record only), corner, top, line
+# name (for this file and the record only), corner, top
 DRIVERS = [
-    ("ACE",       1.04, 1.00,  12),     # 0  quick everywhere; takes the inside
-    ("CHARGER",   1.00, 0.99,   9),     # 1  the old everyman
-    ("STEADY",    0.97, 0.97,   4),     # 2
-    ("TOURER",    0.93, 0.95,  -7),     # 3
-    ("NOVICE",    0.89, 0.92, -10),     # 4  the back of the field; runs wide
-    ("BRAKER",    1.02, 0.94,  12),     # 5  brave in the corners, lifts early on the straights
-    ("SPRINTER",  0.91, 1.00,  -8),     # 6  all straight-line speed, slow in the turns
-    ("CRUISER",   0.96, 0.93,   2),     # 7  tidy in the turns, never flat out
-    ("LEARNER",   0.86, 0.89, -12),     # 8  slower than the novice, everywhere; widest
+    ("ACE",       1.04, 1.00),     # 0  quick everywhere
+    ("CHARGER",   1.00, 0.99),     # 1  the old everyman
+    ("STEADY",    0.97, 0.97),     # 2
+    ("TOURER",    0.93, 0.95),     # 3
+    ("NOVICE",    0.89, 0.92),     # 4  the back of the field
+    ("BRAKER",    1.02, 0.94),     # 5  brave in the corners, lifts early on the straights
+    ("SPRINTER",  0.91, 1.00),     # 6  all straight-line speed, slow in the turns
+    ("CRUISER",   0.96, 0.93),     # 7  tidy in the turns, never flat out
+    ("LEARNER",   0.86, 0.89),     # 8  slower than the novice, everywhere
 ]
+# --- the rivals' lines (round 3) -------------------------------------------------
+# The owner's second play-test: every rival drove the same strip of road, so the
+# pack stacked up on one line; "have the slower, less tuned cars take wider,
+# unoptimized turns, while the faster cars hold the inside and make it harder
+# for the player to pass". A rival's LINE through a bend — texels from the centre
+# line toward the inside (+) or out wide (-) — goes by its place on the grid,
+# which is its place in the field's pace: every field is laid out slowest on the
+# row ahead of the player (car 1) to the quickest on pole (car 5). (Round 3 first
+# gave each DRIVER a line; audit-6 A6-1: the slowest car then held the inside in
+# five fields, the GRAND FINAL's the wrong way round.) On a straight a rival keeps
+# to its own LANE instead (the side of the grid it started from, AI_LANE texels
+# off the centre), and it blends from lane to line as the road turns
+# (fgt_race.asm fgtr_line). The road is 48 texels wide and a car about 18, so
+# AI_MARGIN keeps the aim off the grass: 13 texels either side on most of a
+# circuit, 21 on the start straight.
+AI_LINE_BY_CAR = [0, -12, -7, 4, 9, 12]   # car 0 (the player) .. car 5 (pole)
 AI_LANE = 7          # texels off the centre line a rival keeps to on a straight
 AI_MARGIN = 11       # texels a rival's aim stays inside the road's edge
 AI_TURN = 16         # 256ths of a turn across two waypoints at which a rival's
@@ -248,26 +253,26 @@ EVENTS = [
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
      [(1, 0, 7, 8), (0, 0, 4, 1), (0, 1, 1, 3), (1, 0, 6, 2), (2, 0, 3, 4)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(1, 0, 2, 5), (2, 0, 7, 7), (0, 2, 4, 1), (1, 2, 1, 2), (3, 0, 6, 0)]),
+     [(1, 1, 2, 1), (0, 3, 7, 7), (0, 2, 4, 0), (1, 2, 1, 2), (3, 3, 6, 5)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
      [(2, 0, 5, 6), (1, 3, 2, 3), (4, 1, 7, 2), (2, 1, 4, 0), (3, 1, 1, 1)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(2, 0, 0, 3), (4, 1, 5, 8), (2, 0, 2, 5), (4, 0, 7, 2), (5, 1, 4, 4)]),
+     [(2, 0, 0, 4), (2, 0, 5, 7), (4, 0, 2, 8), (2, 0, 7, 3), (5, 0, 4, 5)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
      [(4, 1, 3, 6), (3, 0, 0, 1), (5, 0, 5, 7), (4, 3, 2, 3), (6, 0, 7, 2)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
      [(4, 1, 6, 1), (3, 2, 3, 8), (3, 0, 0, 0), (5, 0, 5, 2), (6, 0, 2, 7)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(4, 1, 1, 0), (7, 1, 6, 8), (6, 0, 3, 2), (5, 1, 0, 1), (7, 0, 5, 5)]),
+     [(6, 0, 1, 2), (4, 3, 6, 0), (7, 1, 3, 8), (5, 2, 0, 5), (7, 3, 5, 1)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
      [(6, 0, 4, 4), (4, 3, 1, 2), (5, 1, 6, 5), (5, 0, 3, 0), (7, 1, 0, 1)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
      [(6, 0, 7, 1), (7, 0, 4, 2), (7, 1, 1, 7), (5, 2, 6, 0), (7, 3, 3, 5)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     # (the leader by hand: on GRAND CIRCUIT the inside-line drivers lap 7-10 %
-     # slower than field_estimate says — an AEGIR/t0 ACE designed 3 % quicker
-     # than the stock car was 7 % slower — while STEADY held within 2 %)
-     [(6, 1, 2, 3), (5, 1, 7, 1), (5, 3, 4, 7), (6, 0, 1, 5), (7, 2, 6, 2)]),
+     # (designed with the measured leader correction, field_estimate.py
+     # LEADER_BIAS: on GRAND CIRCUIT the pole car, holding the inside, laps
+     # about 9 % slower than the estimate)
+     [(5, 2, 2, 1), (6, 2, 7, 7), (6, 1, 4, 5), (7, 0, 1, 2), (7, 3, 6, 0)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -345,11 +350,15 @@ def game_inc(off: dict) -> str:
             assert 0 <= driver < len(DRIVERS)
             L.append(f"    .byte {m}, {tune}, {paint}, {driver}")
     L.append("; drivers: corner pace (128 = the table's pace), share of top speed (256ths)")
-    L.append("fgt_driver_tab:                        ; corner, top, line, (pad)")
-    for name, corner, top, line in DRIVERS:
-        assert -AI_LANE - 2 * (24 - AI_MARGIN) <= line <= 24 - AI_MARGIN + AI_LANE + 8
-        L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}, "
-                 f"{line & 255}, 0   ; {name}")
+    L.append("fgt_driver_tab:                        ; corner, top")
+    for name, corner, top in DRIVERS:
+        L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}   ; {name}")
+    L.append("; a rival's line through a bend by its car (= its grid place, its place in")
+    L.append("; the field's pace): texels toward the inside, signed; car 0 the player")
+    L.append("fgt_line_tab:")
+    assert len(AI_LINE_BY_CAR) == 6 and AI_LINE_BY_CAR[0] == 0
+    assert AI_LINE_BY_CAR[1:] == sorted(AI_LINE_BY_CAR[1:]), "the quicker car must hold the inside"
+    L.append("    .word " + ", ".join(f".loword({v})" for v in AI_LINE_BY_CAR))
     L.append(".endmacro")
     return "\n".join(L) + "\n"
 

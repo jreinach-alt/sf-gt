@@ -300,7 +300,11 @@ def test_the_race_fades_in_on_the_grid_it_will_start_from(tmp_path):
     for event in (0, 3):
         with Session() as s:
             race(s, event=event, settle=1)
-            s.m.advance(4)                       # a few frames into the fade
+            for _ in range(60):                  # the fade begins once the scene
+                if s.m.read_bytes(D.W, s.at("ES_FADE_CTL"), 1)[0]:   # is armed
+                    break
+                s.m.advance(1)
+            s.m.advance(3)                       # a few frames into the fade
             fade_level = s.m.read_bytes(D.W, s.at("ES_FADE_CTL"), 1)[0]
             assert 0 < fade_level < 15, f"not mid-fade (level {fade_level})"
             assert s.g.race("US_FRAMES") == 0, "the scene is already ticking"

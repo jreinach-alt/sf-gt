@@ -311,18 +311,24 @@ def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
     Measured across the road against the converter's centre line, over a
     race on SUNSET BAY driven by the sweep's scripted player: on the
     straights each rival keeps to the side of the road it started from; in
-    the bends the drivers whose catalogue line is the inside (BRAKER, ACE,
-    CHARGER) are inside the centre line and the ones whose line is wide
-    (NOVICE, LEARNER, TOURER, SPRINTER) outside it, and every inside driver
-    is further in than every wide one. Nobody pays for it on the grass."""
+    the bends the order of the grid, back to front, is the order across the
+    road, outside to inside: the QUICK cars of the field — the two at the
+    front, where every field puts its quickest (audit-6 A6-1: the line went
+    by the driver and the slowest car held the inside in five fields) — well
+    inside the centre line, the slowest outside it. Nobody pays for it on the grass. (The
+    field's pace order on the grid is the catalogue's design, checked here
+    against the estimate.)"""
     import field_sweep as FS
+    import field_estimate as FE
     event = 0
     track = CAT.EVENTS[event][1]
     T = D.Track(track)
     drivers = [CAT.DRIVERS[r[3]] for r in CAT.EVENTS[event][5]]   # car 1 = the list's first
-    lines = {i: drivers[i - 1][3] for i in range(1, 6)}
-    assert min(lines.values()) <= -7 and max(lines.values()) >= 9, \
-        "SUNSET BAY's field no longer has both an inside and a wide driver: pick another event"
+    lines = {i: CAT.AI_LINE_BY_CAR[i] for i in range(1, 6)}
+    pace = [FE.lap_time(track, FE.rival_levels(m, t), CAT.DRIVERS[d][1], CAT.DRIVERS[d][2], lines[i])
+            for i, (m, t, _p, d) in enumerate(CAT.EVENTS[event][5], start=1)]
+    assert pace[4] == min(pace) and pace[0] == max(pace), \
+        f"the field is not laid out slowest at the back to quickest on pole: {pace}"
     with Session() as s:
         D.on_grid(s, event=event, model=0)
         path = s.g.load_path(track)
@@ -342,14 +348,15 @@ def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
         side = -1 if i % 2 else 1                # cars 1, 3, 5 start on the left
         assert straight[i] * side >= 3.5, f"car {i} is not in its lane on the straights: {report}"
     # ---- the bends: the inside drivers in, the wide ones out ----------------
-    ins = [i for i in lines if lines[i] >= 9]
-    wide = [i for i in lines if lines[i] <= -7]
-    for i in ins:
-        assert inside[i] >= 6, f"car {i} ({drivers[i - 1][0]}) does not hold the inside: {report}"
-    for i in wide:
-        assert inside[i] <= 0, f"car {i} ({drivers[i - 1][0]}) is not out wide: {report}"
-    assert min(inside[i] for i in ins) - max(inside[i] for i in wide) >= 8, \
-        f"the inside and wide drivers are not on visibly different lines: {report}"
+    # the grid's order, back to front, is the bends' order, outside to inside
+    # (a texel of slack between neighbours: the two at the front both hold
+    # the inside, a few texels apart)
+    for i in range(1, 5):
+        assert inside[i] < inside[i + 1] + 1.0, f"car {i} is further inside than car {i + 1}: {report}"
+    assert inside[1] <= 0, f"the slowest car (car 1) does not go wide: {report}"
+    assert min(inside[4], inside[5]) >= 6, f"the quickest cars do not hold the inside: {report}"
+    assert min(inside[4], inside[5]) - max(inside[1], inside[2]) >= 8, \
+        f"the quick and the slow cars are not on visibly different lines: {report}"
 
 
 def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():

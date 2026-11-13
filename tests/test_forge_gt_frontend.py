@@ -931,16 +931,27 @@ def test_holding_left_or_right_on_options_chooses_once():
     """Audit-5 A5-10: held, left / right flipped the option every fourth frame
     and saved each time; and both flipped it rather than choosing. Now right
     chooses the second value (MPH, MANUAL), left the first, held or not, and
-    the battery holds what the page shows."""
+    the battery holds what the page shows — and a press that changes nothing
+    writes nothing."""
     with Session() as s:
         g = s.g
         g.boot_to_home()
         g.home_pick(play.HOME_OPTIONS)
         assert g.sav()[SV_OPT] == 0
-        for key, want in (("right", play.OPT_MPH), ("right", play.OPT_MPH), ("left", 0), ("left", 0)):
+        spare = s.at("ES_S_FGT_SAVE_RAM") + 62          # a spare byte of slot 1's block
+        for key, want, refused in (("right", play.OPT_MPH, False), ("right", play.OPT_MPH, True),
+                                   ("left", 0, False), ("left", 0, True)):
+            if refused:
+                # a press that changes nothing must write nothing: seed the
+                # battery's spare byte, which a save would overwrite with the
+                # block's (audit-6 A6-7: the test could not see such a write)
+                s.m.write_bytes(D.SR, spare, b"\xA5")
             s.m.advance(60, pad1={key: True})
             s.m.advance(10)
             assert g.sav()[SV_OPT] == want, f"a second of {key} held left the option {g.sav()[SV_OPT]}"
+            if refused:
+                assert s.m.read_bytes(D.SR, spare, 1) == b"\xA5", f"{key} changed nothing and still saved"
+                s.m.write_bytes(D.SR, spare, bytes([g.sav()[62]]))
             assert slot_block(s, 0) == g.sav()
         g.tap("down")
         s.m.advance(60, pad1={"right": True})

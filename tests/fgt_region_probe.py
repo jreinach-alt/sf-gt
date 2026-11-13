@@ -146,7 +146,18 @@ def main() -> int:
     import play
     prog = play.FIELDS.index("PROG")
     ticks = {}
-    for name, event, pad in (("limiter", 0, {"b": True}), ("bends", 2, {"b": True, "right": True})):
+    # A third race shifts (audit-6 A6-7: the first two never leave first gear):
+    # R early and often — second, third and fourth before the speed wants
+    # them, so the engine labours — then L once. A press is taken by the
+    # FIRST tick of a frame, so each is made on a race tick that is never the
+    # second tick of a PAL two-tick frame (those are the multiples of six:
+    # the scene's fifth frame runs ticks 5 and 6, its tenth 11 and 12, …),
+    # and the tick each gear change landed on is recorded and compared too.
+    shifts = {207: "r", 237: "r", 267: "r", 387: "r", 567: "l"}
+    assert all(t % 6 for t in shifts)
+    gear_at = {}
+    for name, event, pad in (("limiter", 0, {"b": True}), ("bends", 2, {"b": True, "right": True}),
+                             ("shifts", 2, {"b": True})):
         with Session() as s:
             s.g.boot_to_home()
             s.g.poke_career(credits=0, model=2, prog=11)
@@ -156,15 +167,34 @@ def main() -> int:
                 s.m.advance(1)
             cars, size = s.at("US_CARS", "race"), s.sym("US_CARS", "race")["size"]
             digests = {}
+            changes, gear = [], s.g.race("US_GEAR")
             for _ in range(round(15 * fps)):
-                s.m.advance(1, pad1=pad)
+                p = dict(pad)
+                if name == "shifts" and s.g.race("US_TICKS") + 1 in shifts:
+                    p[shifts[s.g.race("US_TICKS") + 1]] = True
+                s.m.advance(1, pad1=p)
+                if s.g.race("US_GEAR") != gear:
+                    gear = s.g.race("US_GEAR")
+                    changes.append((s.g.race("US_TICKS"), gear))
                 raw = bytearray(s.m.read_bytes(W, cars, size))
                 raw[prog * 12:prog * 12 + 12] = bytes(12)
                 raw += s.m.read_bytes(W, s.at("US_MPULL", "race"), 2)
                 raw += s.m.read_bytes(W, s.at("US_GEAR", "race"), 2)
                 digests[s.g.race("US_TICKS")] = hashlib.md5(bytes(raw)).hexdigest()[:12]
             ticks[name] = digests
+            gear_at[name] = changes
     out["manual_ticks"] = ticks
+    out["manual_gear_changes"] = gear_at
+    # ---- mid-race (audit-6 A6-3): the probes above measure the start and the
+    # frames after a rescue, and the dearest frames were neither — they were
+    # PAL two-tick frames with the pack together a few seconds into WORLD GP
+    # 1 on RED MESA (one over 95 %, one overrun). The first twenty seconds of
+    # that race, frame by frame, with the sweep's driver (tools/fgt/frame_scan.py).
+    import frame_scan
+    r = frame_scan.scan(9, 20.0)
+    out["midrace_worst_lines"] = r["worst"]
+    out["midrace_dropped"] = len(r["dropped"])
+    out["midrace_top"] = r["top"][:4]
     out["rescue_worst_lines"] = worst
     out["rescue_dropped"] = dropped
     out["rescue_by_press"] = per

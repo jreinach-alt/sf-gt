@@ -5,6 +5,7 @@
     python3 tools/fgt/field_sweep.py 0,3 --trace 60  # two events, a line a second
     python3 tools/fgt/field_sweep.py --frozen DIR    # a copy of build/ made earlier
     python3 tools/fgt/field_sweep.py --laps          # ...and every car's lap times
+                                                      # (the first is a standing lap)
 
 The check on tools/fgt/field_estimate.py's fields: each event is raced on the
 emulator in the car the event is meant for (field_estimate.CLASS_CAR, no
@@ -175,7 +176,10 @@ def race(event: int, trace: int, laps: bool = False) -> str:
         out = (f"event {event:2d} car {CLASS_CAR[event]}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
         if laps:
-            # flying laps only (the first crossing is the start line, a few ticks in)
+            # every lap each car completed, in seconds: the FIRST is the
+            # standing lap (from the crossing a few ticks after the green, at
+            # a crawl); the rest are flying laps — field_estimate.py
+            # --calibrate drops the first
             for i, at in enumerate(crossed):
                 times = [(b - a) / 60.0 for a, b in zip(at, at[1:])]
                 out += f"\n  laps {event} {i} " + " ".join(f"{t:.2f}" for t in times)
@@ -187,7 +191,8 @@ def main() -> int:
     ap.add_argument("events", nargs="?", default=",".join(str(e) for e in range(12)))
     ap.add_argument("--frozen", type=Path, help="read the ROM, assets and symbol map from this copy")
     ap.add_argument("--trace", type=int, default=0, help="print the pack every N race ticks")
-    ap.add_argument("--laps", action="store_true", help="print every car's flying lap times")
+    ap.add_argument("--laps", action="store_true",
+                    help="print every car's lap times (the first a standing lap)")
     a = ap.parse_args()
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"

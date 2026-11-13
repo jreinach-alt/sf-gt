@@ -73,8 +73,8 @@ FGT_CAR_FIELDS = 33
                                 ; straight: its top speed, less what it leaves
     CF_LANE                     ; a rival's lane on a straight: signed texels
                                 ; right of the centre line (fgtr_line)
-    CF_LINE                     ; its driver's line through a corner: signed
-                                ; texels toward the inside (- = out wide)
+    CF_LINE                     ; its line through a bend, by its grid place:
+                                ; signed texels toward the inside (- = out wide)
     CF_LWP                      ; the waypoint CF_LDX / CF_LDY were worked out for
     CF_LDX                      ; where it aims, relative to the centre line's
     CF_LDY                      ;   point: signed texels (fgtr_line)
@@ -188,6 +188,9 @@ FGT_RESCUE_BACK = 6             ; a rescue steps back at most this many waypoint
                                 ; to find one that is not ahead of the car
 FGT_WP_LOOK    = 3              ; ...and the next three are tried each frame
 FGT_AI_LOOK    = 2              ; a rival aims this many waypoints ahead
+FGT_PATH_MAX   = 320            ; the longest racing line, in waypoints (tools/fgt/trackgeom.py PATH_MAX)
+FGT_GEO_ARM    = 4              ; waypoints of US_LGEO filled at race setup (the cars' first target is 1)...
+FGT_GEO_TICK   = 4              ; ...and a countdown tick (fgt_race.asm fgtr_geo)
 FGT_CAR_RADIUS = 9              ; texels: two cars closer than this collide
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
 FGT_COUNTDOWN  = 200            ; frames on the grid before the start

@@ -51,11 +51,17 @@ audit that follows checks it. Previous round: `docs/audit/forge_gt-gameplay-impl
 
 See the design record §1.2 (lines), §5 (frame cost, the sweep). Summary:
 
-- Lines: inside drivers inside, wide drivers outside the centre line through
-  the bends on every circuit measured; off the road 0.1–0.2 % of a race
-  (was 2–5 % on NEON HARBOR before the cut correction).
+- Lines (CORRECTED after audit-6 A6-2 — the first version of this bullet
+  said "wide drivers outside the centre line through the bends on every
+  circuit measured; off the road 0.1–0.2 %", which was true of SUNSET BAY and
+  RED MESA only): the order quick-inside-slow holds on every circuit, the wide
+  cars are outside the centre line on the open circuits only, and on GRAND
+  CIRCUIT the inside cars run wide onto the grass 5–6 % of a race. Since
+  audit-6 the line goes by grid place, not driver: see
+  `docs/audit/forge_gt-remediation-6.md` and the record §1.2.
 - Frame cost (region probe): start NTSC 229/262, PAL 286/312; after a
-  rescue 227/262, 278/312; none dropped.
+  rescue 227/262, 278/312; none dropped. (Audit-6 A6-3: mid-race PAL frames
+  were dearer — 297/312 and one overrun; remediated, remediation-6.)
 - Sweep (stock class car, scripted driver): 2nd on all twelve events (record §5).
 
 ## 5. Tests added or changed, and what each reads
