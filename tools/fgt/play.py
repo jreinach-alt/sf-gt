@@ -137,12 +137,13 @@ class Career:
             self.tap("down")
         self.tap("a", settle=20)
         if self.g8("US_PAGE") == MP_NAME:
+            # the era's entry screen: up / down turn the letter, right moves on
             for i, ch in enumerate(name or ""):
                 steps = (ord(ch) - ord("A")) % 26
                 for _ in range(steps if steps <= 13 else 26 - steps):
-                    self.tap("right" if steps <= 13 else "left", settle=4)
+                    self.tap("up" if steps <= 13 else "down", settle=4)
                 if i < 2:
-                    self.tap("a", settle=6)
+                    self.tap("right", settle=6)
             self.tap("start", settle=20)
         assert self.g8("US_PAGE") == MP_HOME, "the career did not open on HOME"
 

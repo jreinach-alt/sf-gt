@@ -736,7 +736,24 @@ def test_erasing_a_driver_is_asked_twice_and_takes_only_that_one():
         assert list_rows(s) == [">1  NEW GAME", "2  BOB", "3  NEW GAME"], "the erasure did not last"
 
 
-def test_initials_turn_round_the_alphabet_and_b_abandons_the_new_driver():
+def initials_on_screen(s: Session):
+    """The NEW DRIVER page's letters as the text layer shows them: the three
+    letters (row NM_ROW, every fourth column from 18) and which one sits
+    between the chevrons (^ on the row above, v on the row below)."""
+    rows = s.text_rows()
+    cols = (18, 22, 26)
+    letters = "".join(rows[9][c] for c in cols)
+    marked = [i for i, c in enumerate(cols) if rows[8][c] == "^" and rows[10][c] == "v"]
+    stray = [(r, c) for r in (8, 10) for c, ch in enumerate(rows[r]) if ch in "^v" and c not in cols]
+    assert not stray, f"a chevron where no letter is: {stray}"
+    return letters, marked
+
+
+def test_initials_are_set_the_eras_way_up_down_letter_left_right_position():
+    """The owner: "a simple entry screen where up-down changes the letter and
+    left-right changes your position with Start to continue". Read from the
+    text layer (the letters and the chevrons round the one being set) and
+    from the career block; the battery is written only on START."""
     with Session() as s:
         g = s.g
         to_drivers(s)
@@ -746,34 +763,61 @@ def test_initials_turn_round_the_alphabet_and_b_abandons_the_new_driver():
 
         def name():
             return bytes(g.sav()[SV_NAME:SV_NAME + 3])
-        assert name() == b"AAA"
-        g.tap("left", settle=6)
-        assert name() == b"ZAA", "left of A is Z"
-        g.tap("right", settle=6)
-        g.tap("right", settle=6)
-        assert name() == b"BAA", "right of Z is A"
-        g.tap("a", settle=6)                     # A: on to the second letter
-        g.tap("right", settle=6)
-        assert name() == b"BBA"
+        assert name() == b"AAA" and initials_on_screen(s) == ("AAA", [0])
+        # up / down turn the letter being set, round the alphabet both ways
         g.tap("down", settle=6)
+        assert name() == b"ZAA" and initials_on_screen(s) == ("ZAA", [0]), "down from A is Z"
+        g.tap("up", settle=6)
+        g.tap("up", settle=6)
+        assert name() == b"BAA", "up from Z is A"
+        # left / right move between the letters, and stop at either end
         g.tap("left", settle=6)
-        assert name() == b"BBZ"
-        assert "BBZ" in s.text_rows()[22], "the initials are not shown as they are set"
-        # held, the wheel repeats: a press, a pause, then every fourth frame
-        s.m.advance(60, pad1={"right": True})
+        assert initials_on_screen(s) == ("BAA", [0]), "left of the first letter moved"
+        g.tap("right", settle=6)
+        assert initials_on_screen(s) == ("BAA", [1])
+        g.tap("up", settle=6)
+        assert name() == b"BBA"
+        g.tap("right", settle=6)
+        g.tap("right", settle=6)
+        assert initials_on_screen(s) == ("BBA", [2]), "right of the last letter moved"
+        g.tap("down", settle=6)
+        assert name() == b"BBZ" and initials_on_screen(s) == ("BBZ", [2])
+        g.tap("left", settle=6)
+        g.tap("up", settle=6)
+        assert name() == b"BCZ", "after moving back, up changed a different letter"
+        assert "BCZ" in s.text_rows()[22], "the initials are not shown in the strip as they are set"
+        # A moves on too
+        g.tap("a", settle=6)
+        assert initials_on_screen(s)[1] == [2]
+        # held, the letter repeats: a press, a pause, then every fourth frame
+        s.m.advance(60, pad1={"up": True})
         s.m.advance(6)
         moved = (name()[2] - ord("Z")) % 26
-        assert 9 <= moved <= 13, f"a second of holding right moved the letter {moved} places"
+        assert 9 <= moved <= 13, f"a second of holding up moved the letter {moved} places"
+        assert s.u8("US_PAGE") == play.MP_NAME and not believed(slot_block(s, 0)), \
+            "the driver was saved before START"
         # B: back to DRIVERS — and nothing was written to the battery
         g.tap("b", settle=20)
         assert s.u8("US_PAGE") == play.MP_FILE
         assert not believed(slot_block(s, 0)), "an abandoned driver was saved"
         assert list_rows(s) == [">1  NEW GAME", "2  NEW GAME", "3  NEW GAME"]
+        # again: START finishes from any letter
         g.tap("a", settle=20)
         assert name() == b"AAA", "a new driver did not start from AAA"
+        g.tap("up", settle=6)
         g.tap("start", settle=20)
         assert s.u8("US_PAGE") == play.MP_HOME and believed(slot_block(s, 0))
-        assert slot_block(s, 0) == g.sav()
+        assert slot_block(s, 0) == g.sav() and name() == b"BAA"
+    # A on the last letter finishes too
+    with Session() as s:
+        g = s.g
+        to_drivers(s)
+        g.tap("a", settle=20)
+        g.tap("a", settle=6)
+        g.tap("a", settle=6)
+        assert s.u8("US_PAGE") == play.MP_NAME and initials_on_screen(s)[1] == [2]
+        g.tap("a", settle=20)
+        assert s.u8("US_PAGE") == play.MP_HOME and believed(slot_block(s, 0))
 
 
 def test_options_are_kept_with_the_career_and_mph_respells_the_tyres():

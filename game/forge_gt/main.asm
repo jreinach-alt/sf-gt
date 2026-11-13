@@ -308,10 +308,10 @@ str_newcareer: .asciiz "START A NEW CAREER"
 str_astart:    .asciiz "A: START"
 str_fplay:     .asciiz "A:PLAY  Y:ERASE"
 str_fsure:     .asciiz "SURE? Y: ERASE"
-str_letter:    .asciiz "LETTER"
 str_initials:  .asciiz "YOUR INITIALS"
-str_name_h1:   .asciiz "LEFT / RIGHT: CHANGE"
-str_name_h2:   .asciiz "A: NEXT   START: DONE"
+str_name_h1:   .asciiz "UP / DOWN: LETTER"
+str_name_h2:   .asciiz "LEFT / RIGHT: MOVE"
+str_name_h3:   .asciiz "START: DONE   B: BACK"
 fgt_opt_names:
     .word .loword(str_o_speed), .loword(str_o_gears)
 str_o_speed:   .asciiz "SPEED"

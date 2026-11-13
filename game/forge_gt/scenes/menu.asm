@@ -217,6 +217,16 @@ tick:
     jsr menu_draw                       ; (the detail row goes back to "Y: SELL")
 :   .a16
     .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_NAME
+    rep #$20
+    .a16
+    bne :+
+    jmp name_tick                       ; the initials: a page of its own keys
+:   .a16
+    .i16
     lda z:ES_INP_PRESS
     and #JOY_DOWN
     beq @up
@@ -2184,50 +2194,25 @@ file_erase:
 ; =============================================================================
 ; NEW DRIVER (three initials)
 ; =============================================================================
+; The era's entry screen: the three letters in a row, the one being set
+; between an up and a down chevron. Up / down turn it round the alphabet
+; (held, they repeat), left / right move between the letters, A moves on to
+; the next one (and on the last, finishes), START finishes from anywhere, B
+; abandons the driver. US_MCUR is the letter being set (0..2); the page has
+; no list, so the menu's own cursor and list keys never see it (tick hands
+; every press to name_tick first).
+NM_ROW  = ML_ROW0 + 3                   ; the letters' row
+NM_COL  = 18                            ; the first letter's column
+NM_STEP = 4                             ; columns from one letter to the next
+
 name_count:
     .a16
     .i16
-    lda #3
+    lda #0
     rts
 
 name_item:
     .a16
-    .i16
-    ldx z:US_MCELL
-    ldy #.loword(::str_letter)
-    jsr ::fgtt_puts
-    lda z:US_MCELL
-    clc
-    adc #7
-    tax
-    lda z:US_MI
-    clc
-    adc #'1'
-    jsr ::fgtt_putc
-    lda z:US_MCELL
-    clc
-    adc #11
-    tax
-    ldy z:US_MI
-    lda a:US_SAV + SV_NAME, y
-    and #255
-    jsr ::fgtt_putc
-    lda z:US_MI
-    cmp z:US_MCUR
-    bne :+
-    lda z:US_MCELL                      ; the letter under the cursor turns
-    clc
-    adc #9
-    tax
-    lda #'<'
-    jsr ::fgtt_putc
-    lda z:US_MCELL
-    clc
-    adc #13
-    tax
-    lda #'>'
-    jsr ::fgtt_putc
-:   .a16
     .i16
     rts
 
@@ -2235,6 +2220,54 @@ name_detail:
     .a16
     .i16
     jsr fgsc_bars_hide
+    ; ---- the three letters, the one being set in gold between chevrons -----
+    ldy #0
+@letter:
+    .a16
+    .i16
+    tya
+    asl
+    asl                                 ; * NM_STEP
+    clc
+    adc #(NM_ROW * 32 + NM_COL)
+    tax
+    lda #MT_WHITE
+    cpy z:US_MCUR
+    bne :+
+    lda #MT_GOLD
+:   .a16
+    .i16
+    sta z:FGTT_ATTR
+    lda a:US_SAV + SV_NAME, y
+    and #255
+    phx
+    jsr ::fgtt_putc
+    plx
+    cpy z:US_MCUR
+    bne @next
+    phx
+    txa
+    sec
+    sbc #32                             ; the row above
+    tax
+    lda #'^'
+    jsr ::fgtt_putc
+    pla
+    clc
+    adc #32                             ; the row below
+    tax
+    lda #'v'
+    jsr ::fgtt_putc
+@next:
+    .a16
+    .i16
+    iny
+    cpy #3
+    bcc @letter
+    .assert NM_STEP = 4, error, "menu: name_detail multiplies by NM_STEP with two shifts"
+    ; ---- the strip: the initials, and the keys ------------------------------
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_initials
     lda #MT_GOLD
     sta z:FGTT_ATTR
@@ -2250,11 +2283,35 @@ name_detail:
     sta z:FGTT_ATTR
     MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_name_h1
     MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_name_h2
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_name_h3
     lda #FGSH_NONE
     jmp fgsh_set
 
-; left / right: the letter under the cursor, round the alphabet.
-name_lr:
+; name_tick: every press on this page. In/out A16 I16.
+name_tick:
+    .a16
+    .i16
+    ; ---- up / down: the letter, round the alphabet; held, it repeats ---------
+    lda z:ES_INP_CUR
+    and #(JOY_UP | JOY_DOWN)
+    bne :+
+    stz z:US_MREP
+    bra @lr
+:   .a16
+    .i16
+    lda z:US_MREP
+    inc a
+    cmp #24
+    bcc :+
+    lda #20                             ; (held: again every fourth frame)
+:   .a16
+    .i16
+    sta z:US_MREP
+    cmp #1
+    beq @turn                           ; the press itself
+    cmp #20
+    bne @lr
+@turn:
     .a16
     .i16
     ldy z:US_MCUR
@@ -2262,15 +2319,15 @@ name_lr:
     and #255
     sta z:US_MT0
     lda z:ES_INP_CUR
-    and #JOY_RIGHT
-    beq @left
+    and #JOY_UP
+    beq @down
     lda z:US_MT0
     inc a
     cmp #('Z' + 1)
     bcc @set
     lda #'A'
     bra @set
-@left:
+@down:
     .a16
     .i16
     lda z:US_MT0
@@ -2289,30 +2346,83 @@ name_lr:
     lda #SFX::menu_move
     jsr menu_sfx
     jmp menu_draw
-
-; A: on to the next letter, and from the last one (or START from any) the
-; career begins: saved to its slot, then HOME.
-name_ok:
+    ; ---- left / right: the letter being set --------------------------------
+@lr:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_LEFT
+    beq :+
+    lda z:US_MCUR
+    beq @deny                           ; already on the first
+    dec z:US_MCUR
+    bra @moved
+:   .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_RIGHT
+    beq @ok
+    lda z:US_MCUR
+    cmp #2
+    bcs @deny                           ; already on the last
+    inc z:US_MCUR
+@moved:
+    .a16
+    .i16
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+@deny:
+    .a16
+    .i16
+    lda #SFX::menu_deny
+    jmp menu_sfx
+    ; ---- A: the next letter (from the last: done); START: done --------------
+@ok:
     .a16
     .i16
     lda z:ES_INP_PRESS
     and #JOY_START
     bne @done
+    lda z:ES_INP_PRESS
+    and #JOY_A
+    beq @back
     lda z:US_MCUR
     cmp #2
-    bcs @done
-    inc z:US_MCUR
-    lda #SFX::menu_move
-    jsr menu_sfx
-    jmp menu_draw
+    bcc :+
 @done:
     .a16
     .i16
-    jsr ::fgsv_save
+    jsr ::fgsv_save                     ; the career begins: saved to its slot
     lda #SFX::menu_select
     jsr menu_sfx
     lda #MP_HOME
     jmp menu_goto
+:   .a16
+    .i16
+    inc z:US_MCUR
+    bra @moved
+    ; ---- B: abandon the driver (nothing was written to the battery) ---------
+@back:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_B
+    bne :+
+    rts
+:   .a16
+    .i16
+    lda #SFX::menu_back
+    jsr menu_sfx
+    lda #MP_FILE
+    jmp menu_goto
+
+; name_ok: (the page table's A action; name_tick takes every press first, so
+; this is never reached — it is here so the table has no hole)
+name_ok:
+    .a16
+    .i16
+    rts
 
 ; =============================================================================
 ; OPTIONS (kept with the career)
@@ -2425,7 +2535,7 @@ mp_alt:
 mp_lr:
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
-    .word .loword(mn_none), .loword(name_lr), .loword(options_ok)
+    .word .loword(mn_none), .loword(mn_none), .loword(options_ok)
 mp_title:
     .word .loword(::str_p_home), .loword(::str_p_garage), .loword(::str_p_dealer)
     .word .loword(::str_p_shop), .loword(::str_p_events), .loword(::str_p_results)
