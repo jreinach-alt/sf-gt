@@ -1,0 +1,71 @@
+# Paper cuts — forge_gt gameplay round (handling, rival fields, drivers page, options, manual gears)
+
+Orchestrator-side friction from the round that followed the owner's first
+play-test. Tags: clunky / easy / surprise, and HIGH / MEDIUM / LOW cost.
+
+## A balance sweep whose driver cannot overtake measures the driver, not the balance — surprise, HIGH
+
+The first two sweeps of the new rival fields put the stock car LAST on events
+the lap-time estimate said it should finish second in. A second-by-second
+probe showed why: the scripted driver follows the racing line exactly, as
+the rivals do, so it arrived behind the slowest rival and sat there for two
+laps, bumping it. The fields were being judged by a driver with no way past.
+About an hour went to doubting the handling change and the estimator before
+the probe was written. **Rule kept:** a scripted driver used to judge
+difficulty must be able to do what the judgement assumes a player does —
+here, leave the line to pass. And print the pack once a second before
+believing a finishing place.
+
+## Equal top speeds are un-passable, whatever the lap-time gap says — surprise, MEDIUM
+
+A rival 0.6 % slower a lap in the same car on a circuit that is all straight
+is, for a player, a car that cannot be passed: there is no slipstream in the
+model, and side by side the two are the same speed. The lap-time target for
+"the car just behind a clean stock drive" had to move from about +1 % to
++2.5 % or more, and the estimator now refuses a rival closer than +2 %.
+
+## `pgrep -f "[x]pattern"` still matches the shell that carries the pattern elsewhere — clunky, LOW
+
+The bracket trick only hides the pattern's own text. A command line that also
+names the file being matched (a heredoc that edits `sweep_dev.py`, then
+`pgrep -f "[s]weep_dev.py" | xargs kill`) matches itself and kills its own
+shell (exit 144). Collect PIDs with `ps -eo pid,args | grep "[s]weep"` in a
+command that does not otherwise contain the name.
+
+## Tests call `make` at module start — a second module in a chain can rebuild under a first — clunky, MEDIUM
+
+Every forge_gt test module's fixture runs `make forge_gt`. Two pytest
+processes started together are safe only while no source changes between
+their starts; a chain (`pytest a; pytest b`) re-runs make when `b` starts,
+and an edit made meanwhile rebuilds the ROM under whatever else is still
+running. The dev worktree made long runs and edits possible side by side,
+but the rule is still: no source edit that `make forge_gt` depends on while
+any test process in that tree has modules left to start. Generated-data
+edits were held back until the chain finished.
+
+## A second work tree was the right call, late — easy, MEDIUM
+
+Development stopped for each ninety-minute gate run until the owner asked why
+there was no second work tree. `git worktree add` plus a symlink to the
+emulator core (excluded in `.git/info/exclude`) and a separate emulator home
+took five minutes. Do it at the first long test run, not the fifth.
+
+## The save block had sixteen spare bytes; the menu had spare page slots — easy, LOW
+
+Initials and options went into bytes 48..51 of the existing 64-byte block,
+under the existing checksum, with no format change for the rest; three slots
+are three copies of the same block. The menu's page tables took three more
+rows. Both were cheap because the first build left room on purpose (design
+record §3). Worth repeating: leave the spare bytes, write down that they are
+spare.
+
+## A runner script's default silently overrode the tool's — surprise, MEDIUM
+
+The sweep driver's pass offset was changed from 22 texels to 18 in the driver
+itself; the shell wrapper that ran it twelve events wide still passed
+`${4:-22}`. Two more sweeps "showed" ROOKIE CUP 1 unwinnable (fifth, 5 % of
+the race on the grass) while a single traced run of the same ROM, started by
+hand, finished second with no grass at all. A default belongs in one place.
+The sweep is now a committed tool (`tools/fgt/field_sweep.py`) whose only
+copy of the number is its own constant, with the two failure modes written
+in its header.

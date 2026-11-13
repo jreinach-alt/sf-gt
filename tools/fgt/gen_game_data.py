@@ -77,7 +77,12 @@ SLIP_MAX_DEG = 28.0            # the heading may lead the travel direction by th
 # right was HELD above about 100 km/h, and a full slide cost ten times what
 # the engine could give back). A held d-pad is now an arc at the tyres' limit.
 SLIP_HOLD_DEG = 4.0            # the nose's lead under steering alone
-SLIP_FREE_DEG = 3.0            # slip the tyres take without scrubbing speed
+SLIP_FREE_DEG = 4.0            # slip the tyres take without scrubbing speed: ALL
+                               # of the held angle. (It was three degrees at
+                               # first, for "a faint scrub at the limit" — one
+                               # 256th of a texel a tick, which is more than
+                               # twice what a car pulls near its top speed: any
+                               # long bend taken flat out bled speed.)
 # TICK: ok — per race tick, and a race tick is 1/60 s on either console (game/forge_gt/scenes/race.asm)
 SLIP_BACK_DEG = 1.5            # per tick: how fast a slide comes back to the
                                # held angle once the brake is released
@@ -201,6 +206,8 @@ DRIVERS = [
     ("NOVICE",    0.89, 0.92),     # 4  the back of the field
     ("BRAKER",    1.02, 0.94),     # 5  brave in the corners, lifts early on the straights
     ("SPRINTER",  0.91, 1.00),     # 6  all straight-line speed, slow in the turns
+    ("CRUISER",   0.96, 0.93),     # 7  tidy in the turns, never flat out
+    ("LEARNER",   0.86, 0.89),     # 8  slower than the novice, everywhere
 ]
 # --- catch-up -------------------------------------------------------------------
 # A rival well AHEAD of the player eases off; nobody behind ever speeds up.
@@ -213,29 +220,29 @@ CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
 # LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole)
 EVENTS = [
     ("ROOKIE CUP 1",   0, 2, "",  (1500, 900, 600, 400, 250, 150),
-     [(0, 0, 1, 4), (0, 0, 3, 3), (0, 1, 2, 6), (1, 0, 4, 2), (1, 0, 6, 1)]),
+     [(0, 0, 1, 4), (0, 1, 6, 8), (0, 0, 3, 3), (0, 0, 0, 5), (1, 0, 5, 2)]),
     ("ROOKIE CUP 2",   1, 2, "",  (1800, 1100, 700, 450, 300, 150),
-     [(0, 0, 5, 4), (0, 1, 3, 3), (1, 0, 1, 5), (1, 0, 7, 2), (1, 1, 2, 1)]),
+     [(0, 0, 4, 4), (0, 1, 1, 8), (0, 0, 6, 7), (0, 0, 3, 2), (1, 0, 0, 5)]),
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
-     [(0, 1, 4, 3), (1, 0, 6, 4), (1, 1, 2, 6), (1, 1, 1, 2), (2, 0, 3, 1)]),
+     [(1, 0, 7, 8), (0, 0, 4, 1), (0, 1, 1, 3), (1, 0, 6, 2), (2, 0, 3, 4)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(1, 2, 2, 3), (2, 0, 5, 4), (3, 0, 0, 6), (2, 1, 3, 2), (4, 0, 4, 1)]),
+     [(1, 1, 2, 8), (0, 1, 7, 1), (1, 0, 4, 0), (2, 0, 1, 7), (3, 0, 6, 2)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
-     [(2, 1, 6, 4), (3, 0, 1, 3), (2, 2, 3, 5), (4, 0, 7, 2), (3, 1, 2, 0)]),
+     [(2, 0, 5, 6), (1, 3, 2, 3), (4, 1, 7, 2), (2, 1, 4, 0), (3, 1, 1, 1)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(2, 2, 5, 3), (3, 1, 0, 6), (4, 0, 4, 4), (4, 1, 1, 2), (5, 0, 3, 1)]),
+     [(2, 0, 0, 3), (4, 1, 5, 8), (2, 0, 2, 5), (4, 0, 7, 2), (5, 1, 4, 4)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
-     [(3, 2, 1, 4), (4, 1, 2, 3), (4, 2, 6, 5), (5, 0, 4, 2), (5, 1, 7, 1)]),
+     [(4, 1, 3, 6), (3, 0, 0, 1), (5, 0, 5, 7), (4, 3, 2, 3), (6, 0, 7, 2)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
-     [(4, 2, 3, 3), (5, 0, 0, 4), (5, 1, 5, 6), (5, 2, 2, 2), (6, 0, 4, 0)]),
+     [(4, 1, 6, 1), (3, 2, 3, 8), (3, 0, 0, 0), (5, 0, 5, 2), (6, 0, 2, 7)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(4, 3, 6, 4), (5, 1, 1, 3), (5, 2, 2, 5), (6, 0, 7, 2), (6, 1, 3, 1)]),
+     [(5, 0, 1, 6), (6, 0, 6, 4), (4, 2, 3, 5), (5, 2, 0, 3), (7, 0, 5, 7)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(5, 3, 4, 3), (6, 1, 5, 4), (6, 1, 0, 6), (6, 2, 1, 2), (7, 0, 3, 1)]),
+     [(4, 2, 4, 0), (7, 0, 1, 8), (5, 2, 6, 7), (6, 0, 3, 2), (7, 1, 0, 3)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(6, 2, 2, 4), (6, 2, 6, 3), (6, 3, 1, 5), (7, 0, 7, 2), (7, 1, 4, 0)]),
+     [(5, 1, 7, 2), (6, 1, 4, 7), (5, 2, 1, 1), (6, 0, 6, 0), (7, 1, 3, 5)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     [(6, 3, 5, 3), (7, 0, 0, 4), (7, 1, 2, 6), (7, 1, 3, 2), (7, 2, 6, 0)]),
+     [(6, 0, 2, 7), (7, 0, 7, 4), (6, 1, 4, 2), (5, 2, 1, 0), (7, 1, 6, 5)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -330,11 +337,13 @@ def strings_inc() -> str:
 
     table("fgt_car_names", [c[0] for c in CARS])
     table("fgt_part_names", [p[0] for p in PARTS])
+    # the same catalogue in the other spelling: shown when the speed is in mph
+    table("fgt_part_names_us", [p[0].replace("TYRE", "TIRE") for p in PARTS])
     table("fgt_cat_names", CATEGORIES)
     table("fgt_event_names", [e[0] for e in EVENTS])
     table("fgt_drive_names", ["FF", "FR", "MR", "4WD"])
     table("fgt_track_names", TRACK_NAMES)
-    table("fgt_home_names", ["RACE", "GARAGE", "DEALER", "TUNE SHOP", "SAVE"])
+    table("fgt_home_names", ["RACE", "GARAGE", "DEALER", "TUNE SHOP", "OPTIONS", "SAVE"])
     L.append(".endmacro")
     return "\n".join(L) + "\n"
 

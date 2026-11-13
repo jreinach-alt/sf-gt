@@ -692,7 +692,9 @@ def test_a_car_pinned_against_a_barrier_is_put_back_on_the_racing_line(art):
     """Barriers can make a pocket no steering gets out of: the inside of a
     right-angle corner pinned rivals for ever on NEON HARBOR before the
     rescue existed. Here the car is driven off the line into the nearest
-    barrier and held on the throttle against it. Going nowhere for a second
+    barrier and held on the throttle square against it (steered, each tick,
+    at the barrier texel nearest the car: aimed at one fixed point of a flat
+    barrier a car slides along it, which is not being pinned). Going nowhere for a second
     and a half, it is put back on the line — at the last waypoint it reached
     that is not ahead of it — at rest, facing along the circuit, and the
     Mode 7 map follows it there."""
@@ -714,7 +716,10 @@ def test_a_car_pinned_against_a_barrier_is_put_back_on_the_racing_line(art):
         rescued, slow, pinned_by_wall = None, 0, False
         for f in range(900):
             c = s.g.cars()[0]
-            pad = D.steer_to(c, *wall)
+            near = T.nearest(c["X"], c["Y"], SURF_WALL, radius=48) or wall
+            dx = ((near[0] - c["X"] + 2048) % 4096) - 2048
+            dy = ((near[1] - c["Y"] + 2048) % 4096) - 2048
+            pad = D.steer_to(c, c["X"] + 8 * dx, c["Y"] + 8 * dy)   # through it, not at it
             pad["b"] = True
             s.m.advance(1, pad1=pad)
             after = s.g.cars()[0]

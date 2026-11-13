@@ -68,6 +68,7 @@ def test_music_plays_on_the_title_in_the_menu_and_in_the_race():
             f"title: voices sounding per frame {sorted(set(title))}"
         s.g.tap("start")
         s.g.wait_scene(D.SCENE_MENU)
+        s.g.pick_driver(0)                       # a new career, through to HOME
         s.m.advance(120)
         menu = sounding(s, 240)
         # (the bar is set for a sparse arrangement: any song with a rest in it)
@@ -178,6 +179,8 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
         s.m.advance(120)
         menu_full = music_level(s)
         assert menu_full > 100, "the menu's music never came up"
+        s.g.pick_driver(0)                       # DRIVERS -> NEW DRIVER -> HOME: one
+        assert music_level(s) == menu_full       # backdrop, and the music does not move
 
         # ---- a page that reloads its backdrop fades the SCREEN and is no scene
         # change: the music must not move (it used to dip to silence and back

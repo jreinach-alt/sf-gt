@@ -888,6 +888,40 @@ def test_hud_text_badge_speed_and_rev_bar_show_the_race(tmp_path):
         assert "0'07\"" in s.text_rows()[1] or "0'06\"" in s.text_rows()[1]
 
 
+def test_the_hud_speaks_the_careers_unit_and_shows_the_gear():
+    """With MPH chosen the dash reads miles: the digit sprites spell the
+    speed in km/h times 159/256 (0.621), the label says MPH. The gear's digit
+    sits at the end of the rev bar in either unit, and follows the gearbox."""
+    robj = D.equates(D.GEN / "fgt_tracks.inc")
+    for mph in (False, True):
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=50000, model=0, prog=11)
+            s.g.set_options(mph=mph)
+            s.g.enter_event(0)
+            s.m.advance(30)
+            row = s.text_rows()[2]
+            assert ("MPH" in row) == mph and ("KM/H" in row) == (not mph), row
+            to_green(s)
+            speeds, gears = set(), set()
+            for _ in range(150):
+                s.m.advance(2, pad1={"b": True})
+                c = s.g.cars()[0]
+                gear = s.g.race("US_GEAR")
+                s.m.advance(1, pad1={"b": True})
+                kmh = int(c["SPD"] / 256.0 * G.KMH_PER_PXF)
+                want = kmh * 159 // 256 if mph else kmh
+                assert digits_shown(s, robj) == want, \
+                    f"speed {c['SPD']} ({kmh} km/h) reads {digits_shown(s, robj)}, not {want}"
+                assert s.text_rows()[2][22] == str(gear), \
+                    f"gear {gear}, the dash says {s.text_rows()[2][22]!r}"
+                speeds.add(want)
+                gears.add(gear)
+            assert len(speeds) > 40 and gears >= {1, 2, 3, 4}, (len(speeds), gears)
+            top = max(speeds)
+            assert (top < 130) if mph else (top > 150), f"top reading {top}"
+
+
 def test_start_lights_count_down_in_sprites_and_go_green():
     """State cycle: all off -> one, two, three gantries red -> all green ->
     gone. Read from OAM (which cell each gantry shows) and from VRAM (what is
@@ -960,10 +994,19 @@ def test_the_minimap_is_the_circuit_and_each_dot_sits_on_it():
                     if ((p0 >> (7 - x)) & 1) | (((p1 >> (7 - x)) & 1) << 1) in (1, 2):
                         road.add(((t % 8) * 8 + x, (t // 8) * 8 + y))
         to_green(s)
+        checked = 0
         for _ in range(30):
             s.m.advance(30, pad1={"b": True})
             cars = s.g.cars()
+            # (nobody steers: the car runs off, is held by a barrier and rescued.
+            # For the ten frames after a rescue the HUD draws only what answers
+            # events — design record §4 — and the dots wait)
+            waiting = s.u16("US_SHOLD", "race") | s.u16("US_SEASE", "race")
             s.m.advance(1, pad1={"b": True})     # ...and a frame to reach the PPU
+            waiting |= s.u16("US_SHOLD", "race") | s.u16("US_SEASE", "race")
+            if waiting:
+                continue
+            checked += 1
             dots = s.oam()[18:24]
             # the player's dot moves every frame; a rival's within five
             c, o = cars[0], dots[0]
@@ -977,3 +1020,4 @@ def test_the_minimap_is_the_circuit_and_each_dot_sits_on_it():
                 assert o["tile"] == robj["FGT_ROBJ_DOT_RIVAL"]
                 cx, cy = o["x"] + 3 - 184, o["y"] + 1 + 3 - 32
                 assert abs(cx - (cars[n]["X"] >> 6)) <= 1 and abs(cy - (cars[n]["Y"] >> 6)) <= 1
+        assert checked >= 24, f"only {checked} of 30 samples fell outside a rescue: the test saw too little"

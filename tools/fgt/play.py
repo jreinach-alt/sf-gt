@@ -39,6 +39,10 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "PAINT", "CTL", "WP", "LAP", "SURF", "ACCROW", "GRIPROW", "STEERROW",
           "VMAX", "BRAKE", "AISPD", "PLACE", "TURN", "STUCK", "LOST", "PROG", "AITOP"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+SV_NAME, SV_OPT, SV_SIZE = 48, 51, 64
+OPT_MPH, OPT_MANUAL = 1, 2
+MP_HOME, MP_FILE, MP_NAME, MP_OPTIONS = 0, 6, 7, 8
+HOME_OPTIONS, HOME_SAVE = 4, 5          # rows of the HOME list
 
 
 def load_map():
@@ -117,10 +121,40 @@ class Career:
         raise AssertionError(f"scene {sid} never arrived")
 
     # ---- the front end -----------------------------------------------------
-    def boot_to_home(self):
+    def boot_to_home(self, slot=0, name=None):
+        """Title -> DRIVERS -> the career in `slot` (0..2) -> HOME. An empty
+        slot starts a new career: `name` (three letters; AAA if not given)
+        is entered on the NEW DRIVER page."""
         self.m.advance(90)
         self.tap("start")
         self.wait_scene(1)
+        self.pick_driver(slot, name)
+
+    def pick_driver(self, slot=0, name=None):
+        """From DRIVERS with the cursor on the first slot."""
+        assert self.g8("US_PAGE") == MP_FILE, "not on the DRIVERS page"
+        for _ in range(slot):
+            self.tap("down")
+        self.tap("a", settle=20)
+        if self.g8("US_PAGE") == MP_NAME:
+            for i, ch in enumerate(name or ""):
+                steps = (ord(ch) - ord("A")) % 26
+                for _ in range(steps if steps <= 13 else 26 - steps):
+                    self.tap("right" if steps <= 13 else "left", settle=4)
+                if i < 2:
+                    self.tap("a", settle=6)
+            self.tap("start", settle=20)
+        assert self.g8("US_PAGE") == MP_HOME, "the career did not open on HOME"
+
+    def set_options(self, mph=None, manual=None):
+        """Write the career's options as the OPTIONS page would have (the
+        block in work RAM; the menu must be showing)."""
+        s = self.sym("US_SAV")
+        b = bytearray(self.sav())
+        for flag, want in ((OPT_MPH, mph), (OPT_MANUAL, manual)):
+            if want is not None:
+                b[SV_OPT] = (b[SV_OPT] & ~flag) | (flag if want else 0)
+        self.m.write_bytes(W, s["start"], bytes(b))
 
     def home_pick(self, row):
         """From HOME with the cursor on RACE: choose a row and settle."""

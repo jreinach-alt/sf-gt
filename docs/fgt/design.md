@@ -22,24 +22,29 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Cars | eight, from a 78 hp city car to a 560 hp prototype; each modelled and rendered in Blender — once for the race (33 angles × 7 sizes, from above) and once for the showroom (33 angles from the backdrop's own low camera) |
 | Circuits | six, each a 4096 × 4096-texel world with its own tile set, palette, sky and racing line |
 | Events | twelve — three cups of three, a two-race grand prix and a final; a podium opens the next |
-| Parts | twenty, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), with prerequisites |
-| Money | prize money by finishing place; a car sells back for 60 % of its price; credits, garage and progress on battery RAM |
-| Rivals | five a race, chosen per event (model, tune step, paint) |
+| Parts | twenty, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order |
+| Money | prize money by finishing place; a car sells back for 60 % of its price; three careers on battery RAM, each under its driver's initials |
+| Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
 | Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty sound effects (Terrific Audio Driver) |
 
-**Controls.** Race: B throttle, Y brake, d-pad steers, START pauses, SELECT
-puts the car back on the racing line. Menus: d-pad, A / START accepts, B goes
-back; in the garage Y sells the car shown.
+**Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
+pauses, SELECT puts the car back on the racing line; with manual gears (an
+option) R changes up and L down. Menus: d-pad, A / START accepts, B goes
+back; in the garage Y sells the car shown, and on DRIVERS Y erases the career
+shown (each asked twice).
 
-**On screen in a race.** Place badge, lap, race time, speed in large digits,
-a rev bar that follows the gears, the circuit's minimap with a dot per car,
+**On screen in a race.** Place badge, lap, race time, speed in large digits
+(km/h or mph: an option), a rev bar that follows the gears with the gear's
+number at its end, the circuit's minimap with a dot per car,
 start lights, banners (FINAL LAP, FINISH, PAUSE, WRONG WAY), and a **corner
 arrow** read off the racing line ahead — which way the road turns and how
 hard, in three strengths. Wheels turn and brake lamps light (palette
 animation, per car); tyres smoke in a slide and off the line; dust on grass;
 sparks on contact.
 
-**The loop.** Title → HOME (race, garage, dealer, tune shop, save) → an event
+**The loop.** Title → DRIVERS (one of the battery's three careers, or a new
+one under three initials) → HOME (race, garage, dealer, tune shop, options,
+save) → an event
 → lights, laps, flag → results (place, prize, time, unlock) → the money goes
 to the dealer or the tune shop → the next event.
 
@@ -58,12 +63,22 @@ kernel computes no handling number at run time:
 | HND | `STEER[hnd][band]` | how fast the *nose* turns |
 
 The gap between the last two is the handling model. The nose turns at the
-HND rate; the direction of travel follows at the GRIP rate. When the nose
-leads by more than the tyres allow, the excess is **slip**: it scrubs speed,
-squeals, smokes, and is capped at 28°. One rule gives understeer on entry,
-a slide that has to be caught, and the reason tyres matter more than power
-on a twisty circuit. Grass and sand halve grip and acceleration and hold the
-car to a speed cap; barriers stop a head-on hit and slide a glancing one.
+HND rate; the direction of travel follows at the GRIP rate; the angle the
+nose leads by is **slip**. On the road, on the pedals alone, slip is held to
+4° and costs nothing: a held d-pad is an arc at the tyres' limit, and a bend
+tighter than the car's GRIP row allows is taken wide — understeer is the
+whole penalty, and the reason tyres matter more than power on a twisty
+circuit. (The first build let a held d-pad open the slip to 28° and scrubbed
+speed for every degree: above about 100 km/h holding left or right was a
+slide that cost ten times what the engine could give back. The owner's
+play-test called it punishing; it was.) The **handbrake** is the one way to
+ask for a slide: while A is held the tyres let go — slip to 28°, scrubbing
+speed, squealing and smoking past 4° — the nose comes round half as fast
+again and the car drags at half its brakes' rate; let go, the slide closes
+at 1.5° a tick. Grass and sand are always loose; they halve grip and
+acceleration and hold the car to a speed cap (2.2 and 1.4 texels a tick:
+132 and 84 km/h — run wide and the pack is still in sight). Barriers stop a
+head-on hit and slide a glancing one.
 
 **Rescue.** Barriers can make a pocket no steering gets out of (the inside
 of a right-angle corner). Any car — a rival or the player — on the throttle
@@ -71,6 +86,9 @@ of a right-angle corner). Any car — a rival or the player — on the throttle
 the racing line, at rest, facing along the circuit. "Going nowhere" is a
 speed under a quarter texel a tick, or a tick that ends on the texel it began
 on (a car square against a flat barrier keeps a speed and does not move).
+The count leaks rather than clears: a tick that does move the car takes
+eight off it, because a car held square against a flat barrier still creeps
+a texel along it about once a second, and that is not going anywhere.
 SELECT does the same at once. The car goes to the last waypoint it reached
 *that is not ahead of it* — the kernel steps back along the line, up to six
 waypoints, until the car is at or past the one it picks — so a rescue can
@@ -91,7 +109,18 @@ the line's end.
 A part is a signed delta on the five levels (plus horsepower and kilograms
 for the readout). Fitting WIDE WHEELS moves the car two GRIP rows up — and
 the tune shop shows that as green segments on the stat bar before the money
-is spent.
+is spent. No part needs another first: the twenty can be bought in any
+order, parts of one kind add up, and a level stops at 15 — so a career can
+spend on acceleration and top speed alone, or on tyres alone.
+
+**Manual gears** (an option, kept with the career). The automatic box picks
+the gear from the speed as 64ths of the car's top speed (second from 17,
+third from 29, fourth from 41, fifth from 53). With manual chosen the gear is
+the player's — R up, L down — and that table is only what the speed would
+like: faster than the gear held reaches, the engine is on its limiter and
+pulls nothing; in too high a gear it labours, its pull halved for each gear
+too many (twice at most). There is no bonus for changing gear yourself; it
+is there to be driven. A press is one gear on either console (§4).
 
 ### 1.2 What the rivals do
 
@@ -103,6 +132,44 @@ the line's advised speed scaled to its own grip. It runs the same physics as
 the player with its own stat rows, so a tuned rival is faster because its
 car is. Cars push each other apart on contact and the two speeds meet in the
 middle.
+
+**Drivers.** A rival is a car and a driver, and a driver is two shares: how
+much of the line's advised corner speed is taken, and how much of the car's
+top speed is used.
+
+| driver | corners | top speed |
+|---|---|---|
+| ACE | 104 % | 100 % |
+| CHARGER | 100 % | 99 % |
+| STEADY | 97 % | 97 % |
+| TOURER | 93 % | 95 % |
+| NOVICE | 89 % | 92 % |
+| BRAKER | 102 % | 94 % |
+| SPRINTER | 91 % | 100 % |
+| CRUISER | 96 % | 93 % |
+| LEARNER | 86 % | 89 % |
+
+**The field.** Each event's five rivals are chosen against the car the event
+is meant for — the class's cheapest, with no parts — using
+`tools/fgt/field_estimate.py`, a lap-time estimate made from the game's own
+tables (the line's advised speeds, the car's rows, the driver's shares): one
+rival about 3 % quicker a lap, then four at about +2.6 %, +4.8 %, +7.2 % and
++10 %, no two of them the same car and driver, the quickest on pole and the
+slowest on the row ahead of the player. Two rules came from the emulator and
+not from the estimate. Nobody but the leader may be within 2 % a lap of the
+stock car, **or reach more than 97 % of its top speed**: there is no
+slipstream in the game, and on a circuit taken flat out a rival as fast down
+the straight cannot be passed whatever the lap times say (ROOKIE CUP 1's
+first field was "3 % slower" and the stock car could not get through it).
+A clean drive in the unmodified car is meant to be a podium; winning takes
+parts, or the next car. The first build's fields were five near-identical
+cars on one line at one pace, which is why they ran as a train.
+
+**Catch-up, one way only.** A rival eight waypoints or more ahead of the
+player (about 400 texels) eases its pace by a sixteenth, twenty-four or more
+by an eighth. Nobody behind the player is ever sped up, and a leader the
+player closes on stops easing. Rivals do not buy parts as the career goes
+on: an event's field is fixed, so money spent on the car is always felt.
 
 ---
 
@@ -294,11 +361,26 @@ The corner arrow stays up through a change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
-event progress and best places. It is mirrored to battery RAM with a magic
-word and a checksum on every purchase, sale, change of car and result; a
-block that fails either check starts a new career rather than being
-half-read. There is one copy: a write torn by a power cut loses the career
-(accepted; see §8).
+event progress and best places, the driver's three initials and the options
+byte. The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
+each with its own magic word and checksum, and the block is written to its
+slot on every purchase, sale, change of car, change of option and result. A
+slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
+— never a half-read career. There is one copy of each: a write torn by a
+power cut loses that career (accepted; see §8).
+
+**DRIVERS, NEW DRIVER, OPTIONS.** Three more pages of the same list-and-
+detail menu. DRIVERS is where the scene now opens: it reads each slot into
+the live block to show its initials, purse and car, A plays the one under
+the cursor and Y erases it — asked twice, like a sale, and any other press
+takes the question back. An empty slot leads to NEW DRIVER: three letters,
+left / right turning the one under the cursor round the alphabet (held, it
+repeats), A on to the next, START to begin; nothing is written to the
+battery until then, so B from that page leaves the slot empty. OPTIONS
+(from HOME) holds two switches, saved with the career: SPEED, km/h or mph
+— the HUD's digits become km/h × 159 / 256 and its label MPH, and the tune
+shop's catalogue is read from a second name table in which TYRES are TIRES
+— and GEARS, automatic or manual (§1.1).
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on
@@ -320,7 +402,9 @@ second tick; the rest comes from not doing twice what only the picture
 needs — the first of the two ticks leaves the running order, the rev model
 and the camera's pose to the second. Every car is stepped, bumped and judged
 in both, so the race itself is tick-for-tick the same on either console. The
-second tick takes no edge-triggered input (a press is one press), and events
+second tick takes no edge-triggered input (a press is one press — a rescue,
+or a gear on a manual box: `test_one_press_of_the_shifter_is_one_gear_on_either_console`
+tries the press on every frame of the five), and events
 are OR-ed into `US_EV` so two ticks in one frame lose none. The engine-note
 cadence is counted in frames and corrected for the region where it is heard.
 
@@ -339,6 +423,7 @@ profiling build is named. The tests cited re-measure them.
 | Frames that overran in a whole race (NTSC), lights to flag | 0 | `test_forge_gt_race_rules.py` (both whole-race tests) |
 | Busiest frame at the start (a full grid leaving the line) | NTSC 232 of 262 lines (88.5 %); PAL, a two-tick frame, 295 of 312 (94.6 %); both asserted under 95 % | `test_forge_gt_region.py`, `tests/fgt_region_probe.py` |
 | Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack, the throttle held from the green. First event, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 230 of 262 lines (87.8 %) and 277 of 312 (88.8 %). PINE RIDGE, where the cars' redraw is dearest, every 10th frame from 170 to 400 (23 presses each): 235 of 262 (89.7 %) and 269 of 312 (86.2 %). None over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; ten of those presses, on both circuits, are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
+| The same frames on the gameplay round's build (new fields, drivers, catch-up, the gear on the HUD) | the start: NTSC 230 of 262 lines (87.8 %), PAL 280 of 312 (89.7 %); the probe's ten SELECT presses on two circuits: worst 231 of 262 and 275 of 312; a car held against a barrier until rescued: 201 and 242; none dropped. The every-4th-frame scans of the two rows above were NOT repeated on this build | `tests/fgt_region_probe.py`, `tools/fgt/rescue_load.py`, both consoles |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -346,11 +431,15 @@ profiling build is named. The tests cited re-measure them.
 | The race's VBlank work | ends by line 254 (VBlank is lines 225..261) over 2,400 frames each of three events, with a rescue every 400 | profiling build, `tools/fgt/vblank_probe.py` (a stamp at the hook's exit) |
 | Uninitialised memory read | none on the paths walked: power-on → title → every menu page with and without a car → 7 s of racing | `test_forge_gt_frontend.py` — a path test, not a proof for paths it does not walk |
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
+| Where the event's own stock car finishes, driven by a script (follows the line, brakes for the line's advised speeds, pulls out 18 texels to pass; no parts) | 2nd on ten events, 1st on two (STREET CUP 1, where it was rescued once and still won, and GRAND FINAL); never off the road for more than 8 % of a race. The lap-time estimate the fields were designed with says 2nd on all twelve | `tools/fgt/field_sweep.py` on the round's build; `tools/fgt/field_estimate.py` |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
 The frame budget is the tightest thing in the game. The binding case found
 is a full grid at point blank range on a PAL two-tick frame: 17 lines to
-spare. On NTSC it is a frame after a rescue on PINE RIDGE: 27. The race kernel is 66 to 75
+spare. On NTSC it is a frame after a rescue on PINE RIDGE: 27. (Those are the
+first round's build, searched hard. The gameplay round's build measures 32
+and 31 in the cases re-run on it — the table's fourth row — and nobody has
+looked for why the PAL start got cheaper.) The race kernel is 66 to 75
 lines a tick with six cars by the profiling build's stamps (a PAL two-tick
 frame costs about 79 lines more than a one-tick one), which is why a PAL
 two-tick frame does its picture-only work once (§4): the running order, the
@@ -395,12 +484,12 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 
 | module | what it pins |
 |---|---|
-| `test_forge_gt_frontend.py` (24) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; no uninitialised read on the paths walked |
-| `test_forge_gt_race_view.py` (25) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the corner arrow staying up through a change of grade; minimap and dots |
-| `test_forge_gt_tuning.py` (16) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, cornering grip, nose response, sector time |
+| `test_forge_gt_frontend.py` (30) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials turning round the alphabet, repeating when held, and written to the battery only on START; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS) |
+| `test_forge_gt_race_view.py` (26) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots |
+| `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_race_rules.py` (16) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order |
 | `test_forge_gt_audio.py` (6) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads |
-| `test_forge_gt_region.py` (7) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console |
+| `test_forge_gt_region.py` (8) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both |
 | `test_fgt_tools.py` (11) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
@@ -461,7 +550,8 @@ melody is taken from an existing game.
   to the eye; nobody has yet looked for the flicker in play.
 - **Frame budget.** 17 lines spare on PAL (the start, on a two-tick frame)
   and 27 on NTSC (a frame after a rescue on PINE RIDGE) in the worst cases
-  found (§5). PAL's margin is thin, and the test that guards it sits a line
+  found (§5) on the first round's build; the gameplay round's build was
+  re-measured in fewer cases (32 and 31 spare) and not searched as hard. PAL's margin is thin, and the test that guards it sits a line
   and a half under its own bar. Three audits each found a costlier frame than
   the record had; the cases tried are listed in §5, and a worse one may exist. No frame
   has been seen dropped in any run on this build; if one is, the cost is a
@@ -469,6 +559,19 @@ melody is taken from an existing game.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
   sprite, so the map is the racing line only, thin enough for a car's dot to
   show around it. Over GRAND CIRCUIT's grandstand it is hard to read.
+- **The podium claim rests on a scripted driver.** "A clean drive in the
+  stock car is a podium" is what `tools/fgt/field_sweep.py` finds (§5), and
+  its driver is not a person: it brakes for the line's advised speeds, never
+  dives inside, and passes by moving 18 texels off the line. With a wider
+  pass (22) it takes to the grass on SUNSET BAY and finishes fifth in the
+  same race. On two events it wins, which the design did not intend; the
+  catch-up (a leader far ahead eases by more than its own advantage) is the
+  likely reason and has not been tuned further.
+- **No slipstream.** A rival as fast as the player down the straights cannot
+  be passed there; the fields avoid the case rather than the game solving it.
+- **Manual gears are bare**: no clutch, no penalty for a missed gear beyond
+  the limiter or the labouring engine, and a rescue leaves the gear where it
+  was (in fifth, from rest, the car is slow until the driver changes down).
 - **Rivals do not avoid each other or the player** beyond the push-apart;
   they follow one line, do not defend, and stack up through a slower car. A
   push can put a car against a barrier, where the rescue frees it (not
@@ -491,7 +594,8 @@ melody is taken from an existing game.
 - **The place badge trails the true order** while cars are level within a
   car length, for up to about two seconds; a clean pass shows in a quarter of
   a second (§3).
-- **One save copy.** A battery write torn by a power cut loses the career.
+- **One copy of each career.** A battery write torn by a power cut loses
+  that career (the other two slots are not touched by it).
 - **The showroom car is small for its room**: 0.59 of the backdrop's own
   scale (the list panel leaves 42 px beside the turntable's centre). A
   smaller turntable in the backdrop would fix the proportion; the frames

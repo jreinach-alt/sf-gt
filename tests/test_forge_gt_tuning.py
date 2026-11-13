@@ -398,3 +398,117 @@ def test_a_tuned_car_covers_the_same_road_in_less_time():
             raise AssertionError("the sector was never completed")
     stock, tuned = sector([]), sector(EVERYTHING)
     assert tuned < stock * 0.80, f"the sector took {stock} ticks stock and {tuned} fully tuned"
+
+
+# ---------------------------------------------------------------------------
+# manual gears (the career's option): R up, L down
+# ---------------------------------------------------------------------------
+# The gearbox's bands, from the kernel's description (fgt_race.asm fgtr_engine):
+# the speed as 64ths of the car's top speed; a gear ends where the next begins.
+GEAR_FROM = {1: 0, 2: 17, 3: 29, 4: 41, 5: 53}
+
+
+def manual_grid(s: Session, model=2, event=2):
+    s.g.boot_to_home()
+    s.g.poke_career(credits=0, model=model, prog=11)
+    s.g.set_options(manual=True)
+    s.g.enter_event(event)
+    while s.g.race("US_PHASE") == 0:
+        s.m.advance(1)
+    D.rivals_away(s)
+
+
+def shift(s: Session, button, pad=None):
+    """One press of a shoulder button (two frames down, two up)."""
+    s.m.advance(2, pad1=dict(pad or {}, **{button: True}))
+    s.m.advance(2, pad1=pad or {})
+
+
+def test_manual_gears_run_to_the_limiter_and_a_press_is_one_gear():
+    """Throttle held from the lights and nothing else: in an automatic the
+    box would be in third inside three seconds. Here the car stays in first,
+    reaches the top of first — 17/64 of its top speed — and sits there on the
+    limiter; each press of R is one gear and the next band of speed."""
+    with Session() as s:
+        manual_grid(s)
+        gas = {"b": True}
+        vmax = s.g.cars()[0]["VMAX"]
+        top = lambda g: vmax * (GEAR_FROM[g + 1] if g < 5 else 64) / 64.0  # noqa: E731
+        # (the windows are sized to the oval's straight: the car is not steered)
+        for gear, ticks in ((1, 140), (2, 140), (3, 200), (4, 90)):
+            speeds = []
+            for _ in range(ticks):
+                s.m.advance(1, pad1=gas)
+                c = s.g.cars()[0]
+                speeds.append(c["SPD"])
+                assert c["SURF"] == 0 and not s.g.race("US_EV") & (EV_WALL | EV_CONTACT), "the test left the road"
+                assert s.g.race("US_GEAR") == gear, "the box changed gear by itself"
+            assert max(speeds) <= top(gear) + vmax / 64.0 + 8, \
+                f"gear {gear}: {max(speeds)} is past the top of the gear ({top(gear):.0f})"
+            if gear < 4:                         # (fourth has no room to run out in)
+                assert min(speeds[-50:]) >= top(gear) - vmax / 64.0 - 16, \
+                    f"gear {gear}: the car settled at {speeds[-1]}, short of the gear's top ({top(gear):.0f})"
+                assert s.u16("US_MPULL", "race") & 0x8000 or speeds[-1] < top(gear), \
+                    "at the top of the gear, and not on the limiter"
+            else:
+                assert speeds[-1] > top(3) + 40, "fourth did not pull past the top of third"
+            shift(s, "r", gas)
+            assert s.g.race("US_GEAR") == gear + 1, "one press of R was not one gear"
+        for _ in range(4):
+            shift(s, "r", gas)
+        assert s.g.race("US_GEAR") == 5, "R past fifth"
+        for want in (4, 3, 2, 1, 1, 1):
+            shift(s, "l")
+            assert s.g.race("US_GEAR") == want, "one press of L was not one gear down (or went below first)"
+
+
+def test_too_high_a_gear_labours_and_too_low_a_gear_holds_the_car_back():
+    def sprint(gear, ticks=60):
+        with Session() as s:
+            manual_grid(s)
+            for _ in range(gear - 1):
+                shift(s, "r")
+            assert s.g.race("US_GEAR") == gear and s.g.cars()[0]["SPD"] == 0
+            s.m.advance(ticks, pad1={"b": True})
+            return s.g.cars()[0]["SPD"]
+    first, second, fifth = sprint(1), sprint(2), sprint(5)
+    assert first > 150
+    assert 0.35 * first < second < 0.65 * first, f"second from rest: {second} against first's {first}"
+    assert 0.15 * first < fifth < 0.35 * first, f"fifth from rest: {fifth} against first's {first}"
+    # changing down at speed: the engine is past its limit and pulls nothing
+    # until the car has slowed into the gear
+    with Session() as s:
+        manual_grid(s)
+        gas = {"b": True}
+        vmax = s.g.cars()[0]["VMAX"]
+        for gear in (1, 2):
+            s.m.advance(200, pad1=gas)
+            shift(s, "r", gas)
+        s.m.advance(200, pad1=gas)
+        fast = s.g.cars()[0]["SPD"]
+        assert fast > vmax * 36 / 64.0
+        shift(s, "l", gas)
+        shift(s, "l", gas)
+        assert s.g.race("US_GEAR") == 1
+        trace = []
+        for _ in range(240):
+            s.m.advance(1, pad1=gas)
+            trace.append(s.g.cars()[0]["SPD"])
+        assert all(b <= a for a, b in zip(trace, trace[1:60])), "on the limiter the car gained speed"
+        assert trace[59] < fast - 40, "past the limit the throttle still pulled"
+
+
+def test_an_automatic_career_ignores_the_shoulder_buttons():
+    with Session() as s:
+        on_the_grid(s, 2, [])
+        a = []
+        for i in range(240):
+            s.m.advance(1, pad1={"b": True, "r": i % 8 < 2, "l": i % 8 in (4, 5)})
+            a.append((s.g.cars()[0]["SPD"], s.g.race("US_GEAR")))
+    with Session() as s:
+        on_the_grid(s, 2, [])
+        b = []
+        for _ in range(240):
+            s.m.advance(1, pad1={"b": True})
+            b.append((s.g.cars()[0]["SPD"], s.g.race("US_GEAR")))
+    assert a == b and b[-1][1] >= 3

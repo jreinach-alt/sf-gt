@@ -5,7 +5,7 @@
 ; fgt_cars.asm). Text on the BG3 surface, sprites in OAM 0..23:
 ;
 ;   text row 1:        /6    LAP l/n   m'ss"cc
-;   text row 2:                                   KM/H
+;   text row 2:                       g (the gear)  KM/H (or MPH)
 ;   text rows 4..11, cols 23..30: the minimap (64 tiles of the text CHR)
 ;
 ;   OAM  0..5   the start lights (three 32x32) OR a banner (up to six 16x16)
@@ -41,6 +41,7 @@ HD_DOT   = ES_FGT_HD + 34               ; the rival whose dot moves next (car * 
 
 HD_ROW1  = 1 * 32
 HD_ROW2  = 2 * 32
+HD_GEAR_CELL = HD_ROW2 + 22             ; the gear's digit, at the rev bar's end
 HD_UREGS = $4300 + ES_D_FGT_HUD_UP_CH * 16
 HD_OAM   = ES_OAM_SHADOW
 HD_OAM_HI = ES_OAM_SHADOW + 128 * 4
@@ -224,6 +225,12 @@ fgth_arm:
     jsr ::fgtt_puts
     ldx #(HD_ROW2 + 26)
     ldy #.loword(::fgth_s_kmh)
+    lda a:US_SAV + SV_OPT               ; the career's choice of unit
+    and #OPT_MPH
+    beq :+
+    ldy #.loword(::fgth_s_mph)
+:   .a16
+    .i16
     jsr ::fgtt_puts
     sep #$20
     .a8
@@ -237,6 +244,7 @@ fgth_arm:
     jsr ::fgtt_putc
     ; ---- nothing drawn yet, nothing held ------------------------------------
     lda #HD_NONE
+    sta a:US_HGEAR
     sta z:HD_SPEED
     sta z:HD_LAP
     sta z:HD_SEC
@@ -432,7 +440,24 @@ fgth_tick:
     jsr fgth_call
     jsr fgth_arrow
     jsr fgth_rev
+    jsr fgth_gear
     jmp fgth_dots
+
+; fgth_gear: the gear's digit, when it changes. In/out A16 I16.
+fgth_gear:
+    .a16
+    .i16
+    lda z:US_GEAR
+    cmp a:US_HGEAR
+    bne :+
+    rts
+:   .a16
+    .i16
+    sta a:US_HGEAR
+    clc
+    adc #'0'
+    ldx #HD_GEAR_CELL
+    jmp ::fgtt_putc
 
 ; fgth_two: A = 0..99 -> two digits at cell X; X = the cell after. In/out A16
 ; I16.
@@ -474,6 +499,27 @@ fgth_speed:
     .repeat 6
         lsr                             ; / 64
     .endrepeat
+    sta z:HD_T
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    lda z:HD_T                          ; mph = km/h * 159 / 256 (under 410 km/h
+    .repeat 5                           ; the product fits a word)
+        asl
+    .endrepeat
+    sta z:HD_T1                         ; * 32
+    asl
+    asl
+    clc
+    adc z:HD_T1                         ; * 160
+    sec
+    sbc z:HD_T                          ; * 159
+    xba
+    and #255
+    sta z:HD_T
+:   .a16
+    .i16
+    lda z:HD_T
     cmp z:HD_SPEED
     bne :+
     rts

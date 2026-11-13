@@ -30,11 +30,13 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
 from fgt_drive import Session, W  # noqa: E402
+import play  # noqa: E402
 
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402  (the catalogue's own source)
 
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+SV_NAME, SV_OPT = 48, 51
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -119,11 +121,17 @@ def test_press_start_blinks_in_vram_and_start_opens_the_career():
         assert 0.4 < sum(seen) / len(seen) < 0.8, "on for 40 frames in every 64"
         s.g.tap("start")
         s.g.wait_scene(D.SCENE_MENU)
+        # whose career? an unformatted battery holds none
+        rows = s.text_rows()
+        assert "DRIVERS" in rows[2]
+        assert str(CAT.START_CREDITS) not in rows[2], "no career is open yet: no purse to show"
+        assert [r for r in rows[5:21] if "NEW GAME" in r] and "\n".join(rows[5:21]).count("NEW GAME") == 3
+        s.g.pick_driver(0)
         rows = s.text_rows()
         assert "HOME" in rows[2]
         assert str(CAT.START_CREDITS) in rows[2], "a new career starts with its purse"
         body = "\n".join(rows[5:21])
-        for item in ("RACE", "GARAGE", "DEALER", "TUNE SHOP", "SAVE"):
+        for item in ("RACE", "GARAGE", "DEALER", "TUNE SHOP", "OPTIONS", "SAVE"):
             assert item in body
         assert "NO CAR" in "\n".join(rows[21:27])
 
@@ -145,7 +153,15 @@ def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
         g.buy_part(5)
         g.home_pick(1)                           # GARAGE, with a car
         g.tap("b", settle=70)
-        g.home_pick(4)                           # SAVE (the cursor stays on it)
+        g.home_pick(play.HOME_OPTIONS)           # OPTIONS: both of them, and back
+        g.tap("a")
+        g.tap("down")
+        g.tap("a")
+        g.tap("a")
+        g.tap("up")
+        g.tap("a")
+        g.tap("b", settle=70)
+        g.home_pick(play.HOME_SAVE)              # SAVE (the cursor stays on it)
         g.tap("down")                            # ...and wraps back to RACE
         g.enter_event(0)
         s.m.advance(600, pad1={"b": True})
@@ -164,6 +180,7 @@ def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
             s.m.advance(frame)
             s.g.tap("start")
             s.g.wait_scene(D.SCENE_MENU)
+            s.g.pick_driver(0)                   # a new career, through to HOME
             s.m.advance(30)
             # the turntable is empty and nothing animates on a new career's HOME
             return s.screenshot(tmp_path / f"{name}.png"), s.text_rows()
@@ -424,7 +441,7 @@ def test_save_reports_on_its_own_line():
     """Audit-1 finding 18: SAVED used to be printed over the detail line."""
     with Session() as s:
         s.g.boot_to_home()
-        s.g.home_pick(4)
+        s.g.home_pick(play.HOME_SAVE)
         rows = s.text_rows()
         assert "NO CAR - VISIT THE DEALER" in rows[22], rows[22]
         assert "SAVED" in rows[26] and "SAVED" not in rows[22]
@@ -538,28 +555,26 @@ def test_parts_are_bought_in_any_order():
         s.g.buy_car(0)
         s.g.poke_career(credits=90000)
         s.g.home_pick(3)
+        fitted = []
         for part in (2, 4, 11):                  # the third engine part, the second turbo, the third tyre
             name, _cat, price, _st, _hp, _kg, needs = CAT.PARTS[part]
             assert needs == -1
-            rows = "\n".join(s.text_rows())
-            before, c0 = s.g.sav(), s.g.credits()
-            while name not in "\n".join(s.text_rows()[21:27]) and "FITTED" not in s.text():
-                s.g.tap("down")
-                if s.u16("US_MCUR", "menu") == 0:
-                    break
-            # walk the cursor to the part by index
+            c0 = s.g.credits()
             cur = s.u16("US_MCUR", "menu")
             for _ in range((part - cur) % len(CAT.PARTS)):
                 s.g.tap("down")
-            assert s.u16("US_MCUR", "menu") == part
+            assert s.u16("US_MCUR", "menu") == part and name in s.text()
             assert "NEEDS" not in s.text(), f"{name}: the page still asks for another part first"
             s.g.tap("a", settle=20)
+            fitted.append(part)
             mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
-            assert mask & (1 << part), f"{name} was not fitted on its own"
-            assert s.g.credits() == c0 - price
-            del rows, before
-        mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
-        assert mask == (1 << 2) | (1 << 4) | (1 << 11), "something else was fitted along the way"
+            assert mask == sum(1 << p for p in fitted), f"{name}: the car's parts are {mask:06x}"
+            assert s.g.credits() == c0 - price, f"{name}: the price taken was not its own"
+            # the car's five levels: the stock car's plus each fitted part's own line
+            want = [max(0, min(CAT.LEVELS - 1, base + sum(CAT.PARTS[q][3][k] for q in fitted)))
+                    for k, base in enumerate(CAT.CARS[0][6])]
+            got = [s.u16("US_LV", off=2 * k) for k in range(5)]
+            assert got == want, f"after {name}: levels {got}, the catalogue says {want}"
 
 
 def test_an_unaffordable_part_is_refused_and_says_so():
@@ -620,3 +635,249 @@ def test_a_virgin_battery_starts_a_new_career():
         assert s.g.sav()[:2] == b"FG", "the new career was not written to the block"
         at = s.at("ES_S_FGT_SAVE_RAM")
         assert s.battery_bytes()[at:at + 64] == s.g.sav(), "...nor to the battery"
+
+
+# ---------------------------------------------------------------------------
+# drivers (the battery's three careers), initials, options
+# ---------------------------------------------------------------------------
+def slot_block(s: Session, slot: int) -> bytes:
+    """One career's 64 bytes of cartridge RAM."""
+    at = s.at("ES_S_FGT_SAVE_RAM") + slot * 64
+    return s.battery_bytes()[at:at + 64]
+
+
+def believed(block: bytes) -> bool:
+    """The save's own rule, worked out here from its description (design
+    record: the magic FG, and a checksum that is the magic plus every word
+    from the credits on): would the game take these 64 bytes for a career?"""
+    words = struct.unpack("<32H", block)
+    return block[:2] == b"FG" and (0x4746 + sum(words[2:])) & 0xFFFF == words[1]
+
+
+def to_drivers(s: Session):
+    s.m.advance(90)
+    s.g.tap("start")
+    s.g.wait_scene(D.SCENE_MENU)
+    assert s.u8("US_PAGE") == play.MP_FILE
+
+
+def list_rows(s: Session) -> list:
+    return [r[15:30].strip() for r in s.text_rows()[5:21] if r.strip()]
+
+
+def test_three_drivers_keep_three_careers():
+    """Each slot is its own career, under the initials it was started with:
+    read back from cartridge RAM (the three 64-byte slots) and from the
+    DRIVERS page's text after a power cycle."""
+    with Session() as s:
+        g = s.g
+        g.boot_to_home(slot=0, name="JRX")
+        g.buy_car(1)
+        first = g.sav()
+        assert bytes(first[SV_NAME:SV_NAME + 3]) == b"JRX"
+        assert slot_block(s, 0) == first and believed(first)
+        assert not believed(slot_block(s, 1)) and not believed(slot_block(s, 2))
+    with Session(battery="keep") as s:
+        g = s.g
+        to_drivers(s)
+        assert list_rows(s) == [">1  JRX", "2  NEW GAME", "3  NEW GAME"]
+        detail = "\n".join(s.text_rows()[21:27])
+        assert CAT.CARS[1][0] in detail, "the slot's car is not shown"
+        assert str(CAT.START_CREDITS - CAT.CARS[1][5]) in detail, "...nor its purse"
+        g.pick_driver(2, name="ZED")
+        assert g.credits() == CAT.START_CREDITS and g.sav()[SV_CAR] == 255
+        assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"ZED"
+        assert slot_block(s, 2) == g.sav()
+        assert slot_block(s, 0) == first, "a new career in slot 3 changed slot 1"
+        assert not believed(slot_block(s, 1))
+        g.buy_car(0)
+        third = g.sav()
+        assert slot_block(s, 2) == third and slot_block(s, 0) == first
+    with Session(battery="keep") as s:
+        to_drivers(s)
+        assert list_rows(s) == [">1  JRX", "2  NEW GAME", "3  ZED"]
+        s.g.pick_driver(0)
+        assert s.g.sav() == first, "slot 1 read back differs from the career saved in it"
+    with Session(battery="keep") as s:
+        s.g.boot_to_home(slot=2)
+        assert s.g.sav() == third, "slot 3 read back differs from the career saved in it"
+        assert CAT.CARS[0][0] in "\n".join(s.text_rows()[21:27])
+
+
+def test_erasing_a_driver_is_asked_twice_and_takes_only_that_one():
+    with Session() as s:
+        s.g.boot_to_home(slot=0)
+    with Session(battery="keep") as s:
+        s.g.boot_to_home(slot=1, name="BOB")
+    with Session(battery="keep") as s:
+        g = s.g
+        to_drivers(s)
+        one, two = slot_block(s, 0), slot_block(s, 1)
+        assert believed(one) and believed(two) and not believed(slot_block(s, 2))
+        assert "A:PLAY  Y:ERASE" in s.text()
+        g.tap("y", settle=20)
+        assert "SURE? Y: ERASE" in s.text() and slot_block(s, 0) == one
+        g.tap("down", settle=20)                 # any other press takes the question back
+        assert "SURE?" not in s.text()
+        g.tap("y", settle=20)                    # ...so this asks about slot 2
+        assert "SURE?" in s.text()
+        g.tap("up", settle=20)
+        g.tap("y", settle=20)                    # and this, about slot 1 again
+        assert slot_block(s, 0) == one and slot_block(s, 1) == two, "one press erased a career"
+        g.tap("y", settle=20)
+        assert not believed(slot_block(s, 0)), "the second press did not erase the career"
+        assert slot_block(s, 1) == two, "erasing slot 1 touched slot 2"
+        assert list_rows(s) == [">1  NEW GAME", "2  BOB", "3  NEW GAME"]
+        assert "START A NEW CAREER" in s.text()
+        g.tap("y", settle=20)                    # an empty slot: nothing to ask
+        assert "SURE?" not in s.text()
+    with Session(battery="keep") as s:
+        to_drivers(s)
+        assert list_rows(s) == [">1  NEW GAME", "2  BOB", "3  NEW GAME"], "the erasure did not last"
+
+
+def test_initials_turn_round_the_alphabet_and_b_abandons_the_new_driver():
+    with Session() as s:
+        g = s.g
+        to_drivers(s)
+        g.tap("a", settle=20)
+        assert s.u8("US_PAGE") == play.MP_NAME and "NEW DRIVER" in s.text_rows()[2]
+        assert str(CAT.START_CREDITS) not in s.text_rows()[2]
+
+        def name():
+            return bytes(g.sav()[SV_NAME:SV_NAME + 3])
+        assert name() == b"AAA"
+        g.tap("left", settle=6)
+        assert name() == b"ZAA", "left of A is Z"
+        g.tap("right", settle=6)
+        g.tap("right", settle=6)
+        assert name() == b"BAA", "right of Z is A"
+        g.tap("a", settle=6)                     # A: on to the second letter
+        g.tap("right", settle=6)
+        assert name() == b"BBA"
+        g.tap("down", settle=6)
+        g.tap("left", settle=6)
+        assert name() == b"BBZ"
+        assert "BBZ" in s.text_rows()[22], "the initials are not shown as they are set"
+        # held, the wheel repeats: a press, a pause, then every fourth frame
+        s.m.advance(60, pad1={"right": True})
+        s.m.advance(6)
+        moved = (name()[2] - ord("Z")) % 26
+        assert 9 <= moved <= 13, f"a second of holding right moved the letter {moved} places"
+        # B: back to DRIVERS — and nothing was written to the battery
+        g.tap("b", settle=20)
+        assert s.u8("US_PAGE") == play.MP_FILE
+        assert not believed(slot_block(s, 0)), "an abandoned driver was saved"
+        assert list_rows(s) == [">1  NEW GAME", "2  NEW GAME", "3  NEW GAME"]
+        g.tap("a", settle=20)
+        assert name() == b"AAA", "a new driver did not start from AAA"
+        g.tap("start", settle=20)
+        assert s.u8("US_PAGE") == play.MP_HOME and believed(slot_block(s, 0))
+        assert slot_block(s, 0) == g.sav()
+
+
+def test_options_are_kept_with_the_career_and_mph_respells_the_tyres():
+    def part_names(g, s):
+        g.home_pick(3)                           # TUNE SHOP
+        names = []
+        for _ in range(len(CAT.PARTS)):
+            names.append(next(r[1:] for r in list_rows(s) if r.startswith(">")))
+            g.tap("down")
+        g.tap("b", settle=70)
+        return names
+    uk = [p[0] for p in CAT.PARTS]
+    us = [n.replace("TYRE", "TIRE") for n in uk]
+    assert uk != us, "the catalogue has no part whose spelling differs"
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=90000, model=2)
+        assert part_names(g, s) == uk
+        g.home_pick(play.HOME_OPTIONS)
+        assert "OPTIONS" in s.text_rows()[2]
+        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO"]
+        g.tap("a")
+        assert list_rows(s) == [">SPEED   MPH", "GEARS   AUTO"]
+        assert g.sav()[SV_OPT] == play.OPT_MPH
+        assert slot_block(s, 0) == g.sav(), "the option was not saved with the career"
+        g.tap("down")
+        g.tap("right")                           # left / right change it too
+        assert list_rows(s) == ["SPEED   MPH", ">GEARS   MANUAL"]
+        assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL and slot_block(s, 0) == g.sav()
+        g.tap("b", settle=30)
+        assert s.u8("US_PAGE") == play.MP_HOME
+        assert part_names(g, s) == us
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home()
+        assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL, "the options did not survive a power cycle"
+        g.home_pick(play.HOME_OPTIONS)
+        assert list_rows(s) == [">SPEED   MPH", "GEARS   MANUAL"]
+        g.tap("left")
+        assert g.sav()[SV_OPT] == play.OPT_MANUAL
+        g.tap("b", settle=30)
+        assert part_names(g, s) == uk
+
+
+def test_the_new_pages_text_stays_inside_the_panels():
+    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
+
+    def check(s, what):
+        for r, row in enumerate(s.text_rows()):
+            for c, ch in enumerate(row):
+                if ch != " ":
+                    assert any(c0 <= c <= c1 and r0 <= r <= r1 for c0, c1, r0, r1 in panels), \
+                        f"{what}: {ch!r} at row {r} col {c} is outside every panel: {row!r}"
+    with Session() as s:
+        g = s.g
+        to_drivers(s)
+        check(s, "DRIVERS, empty")
+        g.tap("a", settle=20)
+        for i in range(3):
+            check(s, f"NEW DRIVER letter {i}")
+            g.tap("down")
+        g.tap("start", settle=20)
+        g.poke_career(credits=99999999, model=7)
+        g.home_pick(play.HOME_OPTIONS)
+        for i in range(2):
+            check(s, f"OPTIONS item {i}")
+            g.tap("a")
+            check(s, f"OPTIONS item {i}, changed")
+            g.tap("down")
+    with Session(battery="keep") as s:
+        g = s.g
+        to_drivers(s)
+        check(s, "DRIVERS, a rich career with a car")
+        g.tap("y", settle=20)
+        check(s, "DRIVERS, asking")
+
+
+def test_a_career_saved_by_the_first_release_opens_as_driver_one():
+    """The first release kept one career in the first 64 bytes of cartridge
+    RAM, with nothing where the initials and the options now are. That save
+    must still be believed: it is driver 1, shown without initials, with its
+    purse and its car, km/h and an automatic box."""
+    with Session() as s:
+        g = s.g
+        g.boot_to_home(slot=0, name="XYZ")
+        g.buy_car(1)
+        new = bytearray(slot_block(s, 0))
+        at = s.at("ES_S_FGT_SAVE_RAM")
+        raw = bytearray(s.battery_bytes())
+    # the same career as the first release wrote it: zeros from byte 48 on,
+    # and the checksum that goes with them
+    old = bytearray(new)
+    old[48:64] = bytes(16)
+    struct.pack_into("<H", old, 2, (0x4746 + sum(struct.unpack("<30H", old[4:]))) & 0xFFFF)
+    assert believed(bytes(old)) and old != new
+    raw[at:at + 64] = old
+    with Session(battery=bytes(raw)) as s:
+        g = s.g
+        to_drivers(s)
+        assert list_rows(s) == [">1  ---", "2  NEW GAME", "3  NEW GAME"]
+        g.pick_driver(0)
+        assert g.sav() == bytes(old), "the old career was not taken as it was"
+        assert g.credits() == CAT.START_CREDITS - CAT.CARS[1][5]
+        assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
+        g.home_pick(play.HOME_OPTIONS)
+        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO"]

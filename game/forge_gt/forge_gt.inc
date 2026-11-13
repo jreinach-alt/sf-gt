@@ -117,6 +117,11 @@ SV_PROG    = 9                  ; the newest event unlocked
 SV_DAY     = 10                 ; u16: races run
 SV_CARS    = 12                 ; FGT_GARAGE records of SVC_REC bytes
 SV_BEST    = 36                 ; best place per event (0 = not yet run)
+SV_NAME    = 48                 ; the driver's three initials (ASCII)
+SV_OPT     = 51                 ; the options (OPT_* bits)
+OPT_MPH    = 1 << 0             ; speeds in mph (and the parts in that spelling)
+OPT_MANUAL = 1 << 1             ; the player changes gear: L down, R up
+FGT_SLOTS  = 3                  ; careers the battery holds
 SV_SIZE    = 64
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
 SVC_PAINT  = 1
@@ -136,6 +141,7 @@ GR_REC   = 16
 
 FGT_PAGE_HOME    = 0
 FGT_PAGE_RESULTS = 5
+FGT_PAGE_FILE    = 6
 
 ; --- the race's fixed rules -------------------------------------------------
 FGT_SEEK_LOOK  = 24             ; a car that has lost the line looks this many
@@ -149,6 +155,9 @@ FGT_STUCK_SPD  = 1 << 6         ; a quarter texel a tick: slower than this on
                                 ; the throttle is going nowhere
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
 FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the line
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_STUCK_BACK  = 8             ; a tick that moved the car a texel takes this
+                                ; much off the count (it leaks; it is not cleared)
 FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
                                 ; the car is this near it
 ; TICK: ok — a debounce for the place badge, counted in measurements of the running order (one a frame)

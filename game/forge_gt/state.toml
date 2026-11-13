@@ -13,6 +13,7 @@ load_v = "u16"           # the scanline the main loop finished this frame's
 laps = "u8"              # laps in the race being run
 page = "u8"              # the menu page shown (MP_* in scenes/menu.asm)
 event = "u8"             # the event being raced, 0..11
+slot = "u8"              # which of the battery's three careers is being played
 sav = "u8[64]"           # THE CAREER: the save block (forge_gt.inc SV_*),
                          # mirrored to battery RAM by fgt_save
 lv = "u16[5]"            # a car's five stat levels, resolved (menu scratch
@@ -83,6 +84,11 @@ sease   = "u16"          # ...and then frames it runs at half pace
 smax    = "u16"          # how many slices an axis the streamer may stage in
                          # one call (two, or one while it eases back in)
                          # TICK: ok — a count of rows and columns, not a time
+mpull   = "u16"          # manual gears: 0 the engine pulls as it should, 1..2 it
+                         # labours in too high a gear (its pull halved that many
+                         # times), bit 15 it is on the limiter and pulls nothing
+                         # TICK: ok — a state, not a duration
+hgear   = "u16"          # the gear the HUD last drew
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
@@ -115,6 +121,9 @@ mbcd    = "u16[2]@dp"    # a BCD number being printed
 mplace  = "u16@dp"       # results: the place being shown
 mprize  = "u16@dp"       # results: the address of its prize
 munlock = "u16@dp"       # results: an event was unlocked
+mrep    = "u16@dp"       # frames left or right has been held (the letter
+                         # wheel's auto-repeat)
+                         # TICK: ok — a key repeat on a menu, not a game rate
 marm    = "u16@dp"       # the garage slot + 1 whose sale is waiting for a
                          # second press of Y (0: none)
 mlv     = "u16[5]"       # the stat levels a purchase would give (the bars'

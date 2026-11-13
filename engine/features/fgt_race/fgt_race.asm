@@ -548,6 +548,7 @@ fgtr_arm:
     stz z:US_PAUSE
     stz z:US_WRONG
     stz a:US_PROGI
+    stz a:US_MPULL
     lda #1
     sta z:US_GEAR
     sta z:US_REV                        ; idling (what the first tick would
@@ -724,7 +725,8 @@ fgtr_car:
 
 ; --- fgtr_pad: the player's controls -----------------------------------------
 ; B accelerates, Y brakes, A is the handbrake, left / right steer at the car's
-; own rate for its speed band. In/out A16 I16. Clobbers A, X, Y.
+; own rate for its speed band; with manual gears chosen (the career's
+; OPT_MANUAL) R changes up and L down. In/out A16 I16. Clobbers A, X, Y.
 fgtr_pad:
     .a16
     .i16
@@ -752,6 +754,37 @@ fgtr_pad:
 :   .a16
     .i16
     sty a:CAR_CTL
+    ; manual gears: R up, L down — a press each (the second tick of a PAL
+    ; two-tick frame takes none: a press is one press)
+    lda a:US_SAV + SV_OPT
+    and #OPT_MANUAL
+    beq @noshift
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    bne @noshift
+    lda z:ES_INP_PRESS
+    and #JOY_R
+    beq :+
+    lda z:US_GEAR
+    cmp #5
+    bcs :+
+    inc z:US_GEAR
+    lda #EV_SHIFT
+    tsb z:US_EV
+:   .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_L
+    beq @noshift
+    lda z:US_GEAR
+    cmp #2
+    bcc @noshift
+    dec z:US_GEAR
+    lda #EV_SHIFT
+    tsb z:US_EV
+@noshift:
+    .a16
+    .i16
     ; SELECT: put the car back on the racing line (a way out of any corner a
     ; barrier can make; it costs all the car's speed and never gains ground)
     lda z:US_SUB
@@ -1206,6 +1239,12 @@ fgtr_speed:
     lda a:CAR_CTL, x
     and #CTL_GAS
     beq @coast
+    cpx #0
+    bne :+
+    lda a:US_MPULL                      ; manual gears (fgtr_engine): on the
+    bmi @coast                          ; limiter the engine pulls nothing
+:   .a16
+    .i16
     lda a:CAR_ACCROW, x
     clc
     adc z:RC_BAND
@@ -1218,6 +1257,16 @@ fgtr_speed:
     bcc :+
     lsr
 :   .a16
+    .i16
+    cpx #0
+    bne @pull
+    ldy a:US_MPULL                      ; ...and in too high a gear it labours
+    beq @pull
+:   lsr
+    dey
+    bne :-
+@pull:
+    .a16
     .i16
     clc
     adc a:CAR_SPF, x                    ; + the fraction carried (0..255)
@@ -1547,7 +1596,13 @@ fgtr_track:
 ; only lose ground. "Going nowhere" is a speed below FGT_STUCK_SPD — or a
 ; tick that left the car on the texel it began on: a car square against a
 ; flat barrier keeps a speed (the barrier only bleeds it, and the throttle
-; puts it back) and does not move.
+; puts it back) and does not move. The count LEAKS rather than clears on a
+; tick that did move the car: square against a flat barrier a car creeps a
+; texel along it every second or so (its heading is never exactly the
+; barrier's normal), and with a count that cleared on each of those texels
+; it sat there for ever (found when the pinned-car test was made to hold the
+; car square). A car that is really driving moves a texel at least every
+; fourth tick and its count stays at nothing.
 ; In: X = car * 2. In/out A16 I16. Clobbers A, Y, the RC_D* / RC_T / RC_STEP*
 ; scratch and the multiplier's; X kept.
 fgtr_rescue:
@@ -1558,10 +1613,10 @@ fgtr_rescue:
     bcc @slow
     lda a:CAR_X, x
     cmp a:CAR_OX, x
-    bne @free
+    bne @moved
     lda a:CAR_Y, x
     cmp a:CAR_OY, x
-    bne @free
+    bne @moved
 @slow:
     .a16
     .i16
@@ -1579,6 +1634,18 @@ fgtr_rescue:
     .a16
     .i16
     stz a:CAR_STUCK, x
+    rts
+@moved:
+    .a16
+    .i16
+    lda a:CAR_STUCK, x
+    sec
+    sbc #FGT_STUCK_BACK
+    bcs :+
+    lda #0
+:   .a16
+    .i16
+    sta a:CAR_STUCK, x
     rts
 ; fgtr_rescue_now: X = car * 2 -> on the line at its waypoint, now.
 fgtr_rescue_now:
@@ -2031,7 +2098,14 @@ fgtr_rules:
 ; The speed as 64ths of the car's own top speed picks a gear and a place in
 ; its rev range (fgtr_gear_tab / fgtr_rev_tab); US_REV chases that one step a
 ; frame, so a gear change is heard as the note falling. On the grid the
-; throttle revs a standing engine. In/out A16 I16. Clobbers A, X.
+; throttle revs a standing engine.
+; With MANUAL gears (the career's OPT_MANUAL, while racing) the gear is the
+; player's (fgtr_pad) and the table's is only what the speed would like:
+; faster than the gear held reaches, the engine is on its limiter and pulls
+; nothing; slower than it wants, the engine labours — its pull halved for each
+; gear too high, twice at most — and the note sits low. US_MPULL carries that
+; to fgtr_speed; it is 0 whenever the gearbox is the car's own.
+; In/out A16 I16. Clobbers A, X.
 ; WIDTH-RISK: one A8 window for the divisor port, a balanced sep/rep; the
 ; quotient is read in A16 after the divider's sixteen cycles.
 fgtr_engine:
@@ -2043,11 +2117,11 @@ fgtr_engine:
     and #JOY_B
     beq :+
     lda #14                             ; a blip against the lights
-    bra @chase
+    jmp @chase
 :   .a16
     .i16
     lda #1
-    bra @chase
+    jmp @chase
 @run:
     .a16
     .i16
@@ -2076,18 +2150,69 @@ fgtr_engine:
 :   .a16
     .i16
     tax
+    stz a:US_MPULL
+    lda z:US_PHASE
+    cmp #1
+    bne @auto                           ; (the run to the pits is the car's own)
+    lda a:US_SAV + SV_OPT
+    and #OPT_MANUAL
+    beq @auto
     lda a:fgtr_gear_tab, x
     and #255
     cmp z:US_GEAR
+    beq @tab                            ; the gear this speed wants
+    bcc @lug
+    lda #$8000                          ; past the top of the gear held
+    sta a:US_MPULL
+    ldx #(FGT_REV_STEPS - 1)
+    bra @note
+@lug:
+    .a16
+    .i16
+    eor #$FFFF
+    sec
+    adc z:US_GEAR                       ; gears too high: 1..4
+    cmp #3
+    bcc :+
+    lda #2
+:   .a16
+    .i16
+    sta a:US_MPULL
+    lda a:fgtr_rev_tab, x
+    and #255
+    lsr
+    ldx a:US_MPULL
+    dex
     beq :+
+    lsr
+:   .a16
+    .i16
+    cmp #2
+    bcs :+
+    lda #2
+:   .a16
+    .i16
+    tax
+    bra @note
+@auto:
+    .a16
+    .i16
+    lda a:fgtr_gear_tab, x
+    and #255
+    cmp z:US_GEAR
+    beq @tab
     sta z:US_GEAR
     lda #EV_SHIFT
     tsb z:US_EV
-:   .a16
+@tab:
+    .a16
     .i16
     lda a:fgtr_rev_tab, x
     and #255
     tax
+@note:
+    .a16
+    .i16
     lda a:CAR_CTL
     and #CTL_GAS
     bne :+

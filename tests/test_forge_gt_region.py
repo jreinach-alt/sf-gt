@@ -94,3 +94,9 @@ def test_the_frames_after_a_rescue_fit_too(probes):
         assert pr["rescue_worst_lines"] < 0.95 * pr["lines"], \
             f"{region}: after a rescue a frame took {pr['rescue_worst_lines']} of {pr['lines']} lines " \
             f"(by press: {pr['rescue_by_press']})"
+
+
+def test_one_press_of_the_shifter_is_one_gear_on_either_console(probes):
+    for region in ("ntsc", "pal"):
+        assert probes[region]["gear_steps"] == [1] * 10, \
+            f"{region}: presses of R a frame apart in phase moved the box {probes[region]['gear_steps']} gears"

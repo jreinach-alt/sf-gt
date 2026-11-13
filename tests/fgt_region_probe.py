@@ -117,6 +117,24 @@ def main() -> int:
             assert seen, f"event {event}: SELECT {after_green} frames after the green rescued nobody"
             per[f"{event}:{after_green}"] = max(costs)
             worst = max(worst, max(costs))
+    # manual gears: a press of R is ONE gear — on PAL too, where one frame in
+    # five runs two race ticks and the second must not take the press again.
+    # Ten presses a frame apart in phase, so every frame of the five is tried.
+    steps = []
+    for phase in range(10):
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=0, model=2, prog=11)
+            s.g.set_options(manual=True)
+            s.g.enter_event(0, settle=1)
+            while s.g.race("US_PHASE") == 0:
+                s.m.advance(1)
+            s.m.advance(20 + phase)
+            before = s.g.race("US_GEAR")
+            s.m.advance(1, pad1={"r": True})
+            s.m.advance(3)
+            steps.append(s.g.race("US_GEAR") - before)
+    out["gear_steps"] = steps
     out["rescue_worst_lines"] = worst
     out["rescue_dropped"] = dropped
     out["rescue_by_press"] = per

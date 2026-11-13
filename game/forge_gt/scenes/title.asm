@@ -66,12 +66,11 @@ tick:
     lda z:ES_INP_PRESS
     and #(JOY_START | JOY_A | JOY_B)
     beq @stay
-    jsr ::fgsv_load                     ; the saved career, or a new one
     sep #$20
     .a8
     lda #SFX::menu_select
     jsr ::Tad_QueueSoundEffect
-    lda #FGT_PAGE_HOME
+    lda #FGT_PAGE_FILE                  ; whose career? (the menu's FILE page)
     sta f:US_PAGE_LONG
     SM_SWITCH "TITLE", "MENU"
     rep #$20

@@ -116,7 +116,9 @@ code bank in FastROM, battery RAM. Buy one of eight cars, race five rivals on
 six Mode 7 circuits for prize money, and spend it on twenty parts that move
 the car between rows of the handling tables — the tune shop previews the
 change on stat bars before the money is spent, and the car then accelerates,
-stops, grips and turns differently on the track.
+stops, grips and turns differently on the track. The battery keeps three
+careers under their drivers' initials; each has its own options (km/h or
+mph, automatic or manual gears).
 
 - **Cars are Blender models.** 33 view angles × 7 size tiers a car is 1.3 MB
   of frames against 16 KB of sprite video RAM, so each car owns a slot and

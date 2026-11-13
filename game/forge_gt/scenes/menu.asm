@@ -5,6 +5,8 @@
 ; results. A page is text on the BG3 surface over a backdrop image and one
 ; fixed panel layout; pages that share a backdrop change with a text repaint,
 ; pages that do not go through a blanked reload (fade out, reload, fade in).
+; The scene opens on DRIVERS (whose career: one of the battery's three, or a
+; new one, which asks for three initials first); OPTIONS hangs off HOME.
 ;
 ; Every page is a LIST plus a DETAIL strip, described by four routines in the
 ; mp_* tables: how many items, draw item i, draw the detail for the selected
@@ -22,8 +24,11 @@ MP_DEALER  = 2
 MP_SHOP    = 3
 MP_EVENTS  = 4
 MP_RESULTS = 5
-MP_COUNT   = 6
-.assert MP_RESULTS = ::FGT_PAGE_RESULTS, error, "menu: forge_gt.inc's results page id is stale"
+MP_FILE    = 6
+MP_NAME    = 7
+MP_OPTIONS = 8
+MP_COUNT   = 9
+.assert MP_RESULTS = ::FGT_PAGE_RESULTS && MP_FILE = ::FGT_PAGE_FILE, error, "menu: forge_gt.inc's page ids are stale"
 
 ; --- the list's geometry, in text cells --------------------------------------
 ML_ROW0    = 6                          ; first item's row
@@ -297,7 +302,31 @@ tick:
     jmp (mp_alt, x)                     ; the page's second action, if it has one
 :   .a16
     .i16
+    ; ---- left / right: the page's own, repeating while held ----------------
+    lda z:ES_INP_CUR
+    and #(JOY_LEFT | JOY_RIGHT)
+    bne :+
+    stz z:US_MREP
     rts
+:   .a16
+    .i16
+    lda z:US_MREP
+    inc a
+    cmp #24
+    bcc :+
+    lda #20                             ; (held: again every fourth frame)
+:   .a16
+    .i16
+    sta z:US_MREP
+    cmp #1
+    beq :+                              ; the press itself
+    cmp #20
+    beq :+
+    rts
+:   .a16
+    .i16
+    jsr ml_page_x
+    jmp (mp_lr, x)
 
 ; menu_sfx: A = SFX id. In/out A16 I16.
 menu_sfx:
@@ -375,7 +404,12 @@ menu_draw:
     ldy a:mp_title, x
     ldx #(2 * 32 + 3)
     jsr ::fgtt_puts
-    ; ---- credits -----------------------------------------------------------
+    ; ---- credits (a career's: not before one is chosen) --------------------
+    jsr ml_page_x
+    cpx #(MP_FILE * 2)
+    beq @list
+    cpx #(MP_NAME * 2)
+    beq @list
     lda #MT_GOLD
     sta z:FGTT_ATTR
     lda #FGT_FONT_CREDITS
@@ -384,6 +418,9 @@ menu_draw:
     ldy #SV_CREDITS
     ldx #(2 * 32 + 29)
     jsr mn_put_bcd
+@list:
+    .a16
+    .i16
     ; ---- the list's visible window -----------------------------------------
     jsr ml_count
     sta z:US_MT0                        ; items
@@ -807,7 +844,7 @@ mn_earn:
 home_count:
     .a16
     .i16
-    lda #5
+    lda #6
     rts
 
 home_item:
@@ -851,7 +888,7 @@ home_ok:
     .a16
     .i16
     lda z:US_MCUR
-    cmp #4
+    cmp #5
     beq @save
     cmp #0
     bne @go
@@ -885,7 +922,7 @@ home_ok:
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_saved
     rts
 
-home_pages: .byte MP_EVENTS, MP_GARAGE, MP_DEALER, MP_SHOP, MP_HOME
+home_pages: .byte MP_EVENTS, MP_GARAGE, MP_DEALER, MP_SHOP, MP_OPTIONS, MP_HOME
 
 ; =============================================================================
 ; GARAGE
@@ -1332,7 +1369,7 @@ shop_item:
 :   .a16
     .i16
     lda z:US_MI
-    ldy #.loword(::fgt_part_names)
+    jsr mn_part_tab
     ldx z:US_MCELL
     jmp mn_name
 
@@ -1411,7 +1448,7 @@ shop_detail:
     sta z:FGTT_ATTR
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_needs
     lda z:US_MT2
-    ldy #.loword(::fgt_part_names)
+    jsr mn_part_tab
     ldx #((MD_ROW + 4) * 32 + MD_COL)
     jsr mn_name
     bra @show
@@ -1996,26 +2033,418 @@ res_apply:
     jmp ::fgsv_save
 
 ; =============================================================================
+; DRIVERS (the battery's three careers)
+; =============================================================================
+; The page reads each slot INTO the live block to show it, so the block holds
+; whichever slot was read last: the cursor's, once the detail strip is drawn.
+; mn_slot_a: make A (0..2) the current battery slot. In/out A16 I16.
+mn_slot_a:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    sta f:US_SLOT_LONG
+    rep #$20
+    .a16
+    rts
+
+file_count:
+    .a16
+    .i16
+    lda #FGT_SLOTS
+    rts
+
+file_item:
+    .a16
+    .i16
+    lda z:US_MI
+    jsr mn_slot_a
+    lda z:US_MI
+    clc
+    adc #'1'
+    ldx z:US_MCELL
+    jsr ::fgtt_putc
+    inx
+    inx
+    phx
+    jsr ::fgsv_read
+    plx
+    bcs @new
+    ldy #0
+@letter:
+    .a16
+    .i16
+    lda a:US_SAV + SV_NAME, y
+    and #255
+    cmp #'A'                            ; (a career saved by the first release
+    bcc @dash                           ; has no initials: its bytes there are 0)
+    cmp #('Z' + 1)
+    bcc @put
+@dash:
+    .a16
+    .i16
+    lda #'-'
+@put:
+    .a16
+    .i16
+    jsr ::fgtt_putc
+    iny
+    cpy #3
+    bcc @letter
+    rts
+@new:
+    .a16
+    .i16
+    ldy #.loword(::str_new)
+    jmp ::fgtt_puts
+
+file_detail:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_a
+    jsr ::fgsv_read
+    bcc @have
+    jsr fgsc_bars_hide
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_newcareer
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_astart
+    lda #FGSH_NONE
+    jmp fgsh_set
+@have:
+    .a16
+    .i16
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda #FGT_FONT_CREDITS
+    ldx #((MD_ROW + 3) * 32 + MD_COL)
+    jsr ::fgtt_putc
+    ldy #SV_CREDITS
+    ldx #((MD_ROW + 3) * 32 + MD_COL + 9)
+    jsr mn_put_bcd
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    lda z:US_MARM
+    beq :+
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_fsure
+    jmp home_detail
+:   .a16
+    .i16
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_fplay
+    jmp home_detail                     ; ...and its car, as HOME shows it
+
+file_ok:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_a
+    jsr ::fgsv_read
+    bcs @new
+    lda #SFX::menu_select
+    jsr menu_sfx
+    lda #MP_HOME
+    jmp menu_goto
+@new:
+    .a16
+    .i16
+    jsr ::fgsv_new                      ; (saved when the initials are in)
+    lda #SFX::menu_select
+    jsr menu_sfx
+    lda #MP_NAME
+    jmp menu_goto
+
+; Y: erase the career under the cursor — asked twice, like a sale.
+file_erase:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr mn_slot_a
+    jsr ::fgsv_read
+    bcc :+
+    stz z:US_MARM                       ; nothing there to erase
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
+    .i16
+    lda z:US_MCUR
+    inc a
+    cmp z:US_MARM
+    beq :+
+    sta z:US_MARM                       ; the first press: ask
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+:   .a16
+    .i16
+    stz z:US_MARM
+    jsr ::fgsv_erase
+    lda #SFX::menu_back
+    jsr menu_sfx
+    jmp menu_draw
+
+; =============================================================================
+; NEW DRIVER (three initials)
+; =============================================================================
+name_count:
+    .a16
+    .i16
+    lda #3
+    rts
+
+name_item:
+    .a16
+    .i16
+    ldx z:US_MCELL
+    ldy #.loword(::str_letter)
+    jsr ::fgtt_puts
+    lda z:US_MCELL
+    clc
+    adc #7
+    tax
+    lda z:US_MI
+    clc
+    adc #'1'
+    jsr ::fgtt_putc
+    lda z:US_MCELL
+    clc
+    adc #11
+    tax
+    ldy z:US_MI
+    lda a:US_SAV + SV_NAME, y
+    and #255
+    jsr ::fgtt_putc
+    lda z:US_MI
+    cmp z:US_MCUR
+    bne :+
+    lda z:US_MCELL                      ; the letter under the cursor turns
+    clc
+    adc #9
+    tax
+    lda #'<'
+    jsr ::fgtt_putc
+    lda z:US_MCELL
+    clc
+    adc #13
+    tax
+    lda #'>'
+    jsr ::fgtt_putc
+:   .a16
+    .i16
+    rts
+
+name_detail:
+    .a16
+    .i16
+    jsr fgsc_bars_hide
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_initials
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    ldx #(MD_ROW * 32 + MD_COL + 15)
+    ldy #0
+:   lda a:US_SAV + SV_NAME, y
+    and #255
+    jsr ::fgtt_putc
+    iny
+    cpy #3
+    bcc :-
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_name_h1
+    MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_name_h2
+    lda #FGSH_NONE
+    jmp fgsh_set
+
+; left / right: the letter under the cursor, round the alphabet.
+name_lr:
+    .a16
+    .i16
+    ldy z:US_MCUR
+    lda a:US_SAV + SV_NAME, y
+    and #255
+    sta z:US_MT0
+    lda z:ES_INP_CUR
+    and #JOY_RIGHT
+    beq @left
+    lda z:US_MT0
+    inc a
+    cmp #('Z' + 1)
+    bcc @set
+    lda #'A'
+    bra @set
+@left:
+    .a16
+    .i16
+    lda z:US_MT0
+    dec a
+    cmp #'A'
+    bcs @set
+    lda #'Z'
+@set:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:US_SAV + SV_NAME, y
+    rep #$20
+    .a16
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+
+; A: on to the next letter, and from the last one (or START from any) the
+; career begins: saved to its slot, then HOME.
+name_ok:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    and #JOY_START
+    bne @done
+    lda z:US_MCUR
+    cmp #2
+    bcs @done
+    inc z:US_MCUR
+    lda #SFX::menu_move
+    jsr menu_sfx
+    jmp menu_draw
+@done:
+    .a16
+    .i16
+    jsr ::fgsv_save
+    lda #SFX::menu_select
+    jsr menu_sfx
+    lda #MP_HOME
+    jmp menu_goto
+
+; =============================================================================
+; OPTIONS (kept with the career)
+; =============================================================================
+options_count:
+    .a16
+    .i16
+    lda #2
+    rts
+
+options_item:
+    .a16
+    .i16
+    lda z:US_MI
+    ldy #.loword(::fgt_opt_names)
+    ldx z:US_MCELL
+    jsr mn_name
+    lda z:US_MCELL
+    clc
+    adc #8
+    tax
+    lda z:US_MI
+    bne @gears
+    ldy #.loword(::str_o_kmh)
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    ldy #.loword(::str_o_mph)
+:   .a16
+    .i16
+    jmp ::fgtt_puts
+@gears:
+    .a16
+    .i16
+    ldy #.loword(::str_o_auto)
+    lda a:US_SAV + SV_OPT
+    and #OPT_MANUAL
+    beq :+
+    ldy #.loword(::str_o_manual)
+:   .a16
+    .i16
+    jmp ::fgtt_puts
+
+options_detail:
+    .a16
+    .i16
+    jsr fgsc_bars_hide
+    lda z:US_MCUR
+    bne @gears
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_s1
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_s2
+    bra @help
+@gears:
+    .a16
+    .i16
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_g1
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_g2
+@help:
+    .a16
+    .i16
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_o_h
+    lda #FGSH_NONE
+    jmp fgsh_set
+
+; A, left or right: the option under the cursor changes over, and is saved.
+options_ok:
+    .a16
+    .i16
+    ldy #OPT_MPH
+    lda z:US_MCUR
+    beq :+
+    ldy #OPT_MANUAL
+:   .a16
+    .i16
+    tya
+    eor a:US_SAV + SV_OPT               ; (a word: the byte above is its own again)
+    sta a:US_SAV + SV_OPT
+    jsr ::fgsv_save
+    lda #SFX::menu_select
+    jsr menu_sfx
+    jmp menu_draw
+
+; mn_part_tab: Y = the parts' name table in the career's spelling. A, X kept.
+; In/out A16 I16.
+mn_part_tab:
+    .a16
+    .i16
+    pha
+    ldy #.loword(::fgt_part_names)
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    ldy #.loword(::fgt_part_names_us)
+:   .a16
+    .i16
+    pla
+    rts
+
+; =============================================================================
 ; the page tables
 ; =============================================================================
 mp_bg:    .byte FGSC_HOME, FGSC_HOME, FGSC_HOME, FGSC_SHOP, FGSC_EVENT, FGSC_EVENT
+          .byte FGSC_HOME, FGSC_HOME, FGSC_HOME
 mp_back:  .byte 255, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
+          .byte 255, MP_FILE, MP_HOME
 mp_alt:
     .word .loword(mn_none), .loword(garage_sell), .loword(mn_none)
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
+    .word .loword(file_erase), .loword(mn_none), .loword(mn_none)
+mp_lr:
+    .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
+    .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
+    .word .loword(mn_none), .loword(name_lr), .loword(options_ok)
 mp_title:
     .word .loword(::str_p_home), .loword(::str_p_garage), .loword(::str_p_dealer)
     .word .loword(::str_p_shop), .loword(::str_p_events), .loword(::str_p_results)
+    .word .loword(::str_p_file), .loword(::str_p_name), .loword(::str_p_options)
 mp_count:
     .word .loword(home_count), .loword(garage_count), .loword(dealer_count)
     .word .loword(shop_count), .loword(events_count), .loword(results_count)
+    .word .loword(file_count), .loword(name_count), .loword(options_count)
 mp_item:
     .word .loword(home_item), .loword(garage_item), .loword(dealer_item)
     .word .loword(shop_item), .loword(events_item), .loword(results_item)
+    .word .loword(file_item), .loword(name_item), .loword(options_item)
 mp_detail:
     .word .loword(home_detail), .loword(garage_detail), .loword(dealer_detail)
     .word .loword(shop_detail), .loword(events_detail), .loword(results_detail)
+    .word .loword(file_detail), .loword(name_detail), .loword(options_detail)
 mp_ok:
     .word .loword(home_ok), .loword(garage_ok), .loword(dealer_ok)
     .word .loword(shop_ok), .loword(events_ok), .loword(results_ok)
+    .word .loword(file_ok), .loword(name_ok), .loword(options_ok)
+.assert * - mp_ok = MP_COUNT * 2, error, "menu: a page table is short"
 .endscope

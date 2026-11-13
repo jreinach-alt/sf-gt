@@ -1,9 +1,13 @@
 ; =============================================================================
-; fgt_save.asm — SUPERFORGE GT: the career block and its battery copy
+; fgt_save.asm — SUPERFORGE GT: the career block and its battery copies
 ; =============================================================================
 ; Global (top level). The live block is US_SAV in work RAM (state.toml); the
-; battery copy is the fgt_save_ram claim. Layout: forge_gt.inc SV_*.
-.assert US_SAV_SIZE = SV_SIZE && ES_S_FGT_SAVE_RAM_SIZE = SV_SIZE, error, "fgt_save: the block, its RAM and its battery claim are not one size"
+; battery holds FGT_SLOTS copies of it, one a career, in the fgt_save_ram
+; claim: slot s at s * SV_SIZE. US_SLOT says which one is being played.
+; Layout: forge_gt.inc SV_*.
+.assert US_SAV_SIZE = SV_SIZE && ES_S_FGT_SAVE_RAM_SIZE = SV_SIZE * FGT_SLOTS, error, "fgt_save: the block, its RAM and its battery claim are not one size"
+.assert US_SAV + SV_SIZE <= (1 << 13), error, "fgt_save: the block left the low-RAM mirror (it is read with absolute addressing)"
+.assert SV_SIZE = 64, error, "fgt_save: fgsv_base multiplies the slot by 64"
 FGSV_MAGIC = 'F' | ('G' << 8)
 
 ; fgsv_sum: A = the checksum of the block at US_SAV. In/out A16 I16.
@@ -20,12 +24,32 @@ fgsv_sum:
     bcc :-
     rts
 
-; --- fgsv_save: stamp the block and copy it to battery RAM -------------------
+; fgsv_base: X = the current slot's offset in the battery claim. A slot number
+; out of range (work RAM is noise before the first file is chosen) reads as
+; slot 0. In/out A16 I16. Clobbers A.
+fgsv_base:
+    .a16
+    .i16
+    lda f:US_SLOT_LONG
+    and #255
+    cmp #FGT_SLOTS
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    .repeat 6
+        asl
+    .endrepeat
+    tax
+    rts
+
+; --- fgsv_save: stamp the block and copy it to its battery slot --------------
 ; CONTRACT fgsv_save
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      the block's magic and checksum set; all of it copied to SRAM
-;   clobbers: A, X, N, Z, C
+;   in:       US_SLOT = the slot
+;   out:      the block's magic and checksum set; all of it copied to the slot
+;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing — SRAM is written through long addressing
 ;   tail:     rts
 fgsv_save:
@@ -36,39 +60,75 @@ fgsv_save:
     sta f:US_SAV_LONG + SV_MAGIC
     jsr fgsv_sum
     sta f:US_SAV_LONG + SV_SUM
-    ldx #(SV_SIZE - 2)
-:   lda f:US_SAV_LONG, x
+    jsr fgsv_base
+    ldy #0
+:   lda a:US_SAV, y
     sta f:ES_S_FGT_SAVE_RAM_LONG, x
-    dex
-    dex
-    bpl :-
+    inx
+    inx
+    iny
+    iny
+    cpy #SV_SIZE
+    bcc :-
     rts
 
-; --- fgsv_load: battery RAM -> the block, or a new career --------------------
-; CONTRACT fgsv_load
+; --- fgsv_read: a battery slot -> the block ----------------------------------
+; CONTRACT fgsv_read
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      US_SAV holds the saved career if the battery copy's magic and
-;             checksum both hold, otherwise a NEW career (and that is saved)
+;   in:       US_SLOT = the slot
+;   out:      US_SAV holds the slot's bytes. Carry CLEAR if its magic and
+;             checksum both hold (a career); carry SET if not (an empty slot:
+;             the block is then noise, and fgsv_new is the way to make it one)
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing
 ;   tail:     rts
-fgsv_load:
+fgsv_read:
     .a16
     .i16
-    SF_ASSERT_WIDTH 16, 16, "fgsv_load"
-    ldx #(SV_SIZE - 2)
+    SF_ASSERT_WIDTH 16, 16, "fgsv_read"
+    jsr fgsv_base
+    ldy #0
 :   lda f:ES_S_FGT_SAVE_RAM_LONG, x
-    sta f:US_SAV_LONG, x
-    dex
-    dex
-    bpl :-
+    sta a:US_SAV, y
+    inx
+    inx
+    iny
+    iny
+    cpy #SV_SIZE
+    bcc :-
     lda f:US_SAV_LONG + SV_MAGIC
     cmp #FGSV_MAGIC
-    bne fgsv_new
+    bne @empty
     jsr fgsv_sum
     cmp f:US_SAV_LONG + SV_SUM
-    bne fgsv_new
+    bne @empty
+    clc
+    rts
+@empty:
+    .a16
+    .i16
+    sec
+    rts
+
+; --- fgsv_erase: empty a battery slot ----------------------------------------
+; CONTRACT fgsv_erase
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SLOT = the slot
+;   out:      the slot's magic and checksum cleared in the battery copy: it
+;             reads as empty from now on. US_SAV is not touched.
+;   clobbers: A, X, N, Z, C
+;   assumes:  nothing
+;   tail:     rts
+fgsv_erase:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "fgsv_erase"
+    jsr fgsv_base
+    lda #0
+    sta f:ES_S_FGT_SAVE_RAM_LONG + SV_MAGIC, x
+    sta f:ES_S_FGT_SAVE_RAM_LONG + SV_SUM, x
     rts
 
 ; --- fgsv_new: a new career ---------------------------------------------------
@@ -76,7 +136,8 @@ fgsv_load:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      the block reset: the starting credits, an empty garage, only
-;             the first event open — and saved
+;             the first event open, the initials AAA, the options as shipped.
+;             NOT saved: the caller saves once the player has put a name to it
 ;   clobbers: A, X, N, Z, C
 ;   assumes:  nothing
 ;   tail:     rts
@@ -96,6 +157,10 @@ fgsv_new:
     sta f:US_SAV_LONG + SV_CREDITS + 2
     sep #$20
     .a8
+    lda #'A'
+    sta f:US_SAV_LONG + SV_NAME + 0
+    sta f:US_SAV_LONG + SV_NAME + 1
+    sta f:US_SAV_LONG + SV_NAME + 2
     lda #255
     sta f:US_SAV_LONG + SV_CAR
     ldx #0
@@ -107,4 +172,4 @@ fgsv_new:
     bcc :-
     rep #$20
     .a16
-    jmp fgsv_save
+    rts
