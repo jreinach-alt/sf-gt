@@ -69,3 +69,24 @@ hand, finished second with no grass at all. A default belongs in one place.
 The sweep is now a committed tool (`tools/fgt/field_sweep.py`) whose only
 copy of the number is its own constant, with the two failure modes written
 in its header.
+
+## Session close-out (2026-11-12)
+
+- **The audit of this round was stopped before its report** — surprise,
+  MEDIUM. The owner closed the session while audit-5 was about two hours in
+  (test re-run done and green, experiments running, nothing written to the
+  tree). The round is therefore implemented and self-verified, not audited;
+  `docs/fgt/HANDOFF.md` §3 says so and says where its logs are. An audit that
+  writes its findings file as it goes, instead of at the end, would have left
+  something usable.
+- **The self-kill, a third time** — clunky, LOW. `ps … | grep -E "[a]udit5/"
+  | xargs kill` in a command that later ran `ls $S/audit5/logs`: the bracket
+  hides the pattern, not the other mention. It killed the forty-odd strays
+  and its own shell. Write the PID list in one command and kill in another.
+- **A lap-time estimate is not a field** — surprise, HIGH. The point-mass
+  estimate the fields were designed with is within a couple of points on four
+  circuits and eleven points optimistic for rivals on the walled one; the
+  sweep found the symptom (the stock car wins there) and only per-car lap
+  times (`field_sweep.py --laps`, added at the very end) found the cause.
+  Measure the thing being designed — every car's lap time — from the first
+  sweep, not the finishing place alone.
