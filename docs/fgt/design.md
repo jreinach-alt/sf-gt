@@ -338,7 +338,7 @@ profiling build is named. The tests cited re-measure them.
 |---|---|---|
 | Frames that overran in a whole race (NTSC), lights to flag | 0 | `test_forge_gt_race_rules.py` (both whole-race tests) |
 | Busiest frame at the start (a full grid leaving the line) | NTSC 232 of 262 lines (88.5 %); PAL, a two-tick frame, 295 of 312 (94.6 %); both asserted under 95 % | `test_forge_gt_region.py`, `tests/fgt_region_probe.py` |
-| Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack on the first event, the throttle held, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 240 of 262 lines (91.6 %) and 287 of 312 (92.0 %), none over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; eight of those presses are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
+| Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack, the throttle held from the green. First event, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 230 of 262 lines (87.8 %) and 277 of 312 (88.8 %). PINE RIDGE, where the cars' redraw is dearest, every 10th frame from 170 to 400 (23 presses each): 235 of 262 (89.7 %) and 269 of 312 (86.2 %). None over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; ten of those presses, on both circuits, are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -350,7 +350,7 @@ profiling build is named. The tests cited re-measure them.
 
 The frame budget is the tightest thing in the game. The binding case found
 is a full grid at point blank range on a PAL two-tick frame: 17 lines to
-spare. On NTSC it is a frame after a rescue: 22. The race kernel is 66 to 75
+spare. On NTSC it is a frame after a rescue on PINE RIDGE: 27. The race kernel is 66 to 75
 lines a tick with six cars by the profiling build's stamps (a PAL two-tick
 frame costs about 79 lines more than a one-tick one), which is why a PAL
 two-tick frame does its picture-only work once (§4): the running order, the
@@ -460,10 +460,10 @@ melody is taken from an existing game.
   for a frame or two. In a captured frame of that race the car looks whole
   to the eye; nobody has yet looked for the flicker in play.
 - **Frame budget.** 17 lines spare on PAL (the start, on a two-tick frame)
-  and 22 on NTSC (a frame after a rescue) in the worst cases found (§5).
-  PAL's margin is thin, and the test that guards it sits a line and a half
-  under its own bar. Two audits each found a costlier frame than the record
-  had; the cases tried are listed in §5, and a worse one may exist. No frame
+  and 27 on NTSC (a frame after a rescue on PINE RIDGE) in the worst cases
+  found (§5). PAL's margin is thin, and the test that guards it sits a line
+  and a half under its own bar. Three audits each found a costlier frame than
+  the record had; the cases tried are listed in §5, and a worse one may exist. No frame
   has been seen dropped in any run on this build; if one is, the cost is a
   dropped frame, not a fault.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
