@@ -135,6 +135,36 @@ def main() -> int:
             s.m.advance(3)
             steps.append(s.g.race("US_GEAR") - before)
     out["gear_steps"] = steps
+    # ---- a manual career's race, tick by tick (audit-5 A5-1): the whole cars
+    # block — but CF_PROG, the along-the-line measure, which is taken on a
+    # different tick of a PAL two-tick frame by design — plus the gearbox's
+    # state, after every frame, keyed by the race tick it ended on. Two runs
+    # with the pad held (no presses, so the input is the same on every tick
+    # of either console): first gear on and off the limiter, and a lap with
+    # the d-pad held through the bends, where the audit saw the drift.
+    import hashlib
+    import play
+    prog = play.FIELDS.index("PROG")
+    ticks = {}
+    for name, event, pad in (("limiter", 0, {"b": True}), ("bends", 2, {"b": True, "right": True})):
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=0, model=2, prog=11)
+            s.g.set_options(manual=True)
+            s.g.enter_event(event, settle=1)
+            while s.g.race("US_PHASE") == 0:
+                s.m.advance(1)
+            cars, size = s.at("US_CARS", "race"), s.sym("US_CARS", "race")["size"]
+            digests = {}
+            for _ in range(round(15 * fps)):
+                s.m.advance(1, pad1=pad)
+                raw = bytearray(s.m.read_bytes(W, cars, size))
+                raw[prog * 12:prog * 12 + 12] = bytes(12)
+                raw += s.m.read_bytes(W, s.at("US_MPULL", "race"), 2)
+                raw += s.m.read_bytes(W, s.at("US_GEAR", "race"), 2)
+                digests[s.g.race("US_TICKS")] = hashlib.md5(bytes(raw)).hexdigest()[:12]
+            ticks[name] = digests
+    out["manual_ticks"] = ticks
     out["rescue_worst_lines"] = worst
     out["rescue_dropped"] = dropped
     out["rescue_by_press"] = per

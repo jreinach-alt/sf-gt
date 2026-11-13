@@ -222,6 +222,22 @@ def test_the_catalogue_is_playable():
     assert {e[1] for e in CAT.EVENTS} == set(range(6)), "a circuit is never raced"
 
 
+def test_no_part_is_dominated_and_no_kind_reads_as_stages():
+    """Audit-5 A5-7 / A5-8: with the parts bought in any order, a part that
+    another gives at least as much as on every stat for no more money is never
+    the right next buy (five were: the prices were the old stages'); and a
+    kind named STAGE 1 / 2 / 3 reads as an order the shop no longer has."""
+    for a in CAT.PARTS:
+        for b in CAT.PARTS:
+            if a is not b and b[2] <= a[2]:
+                assert not all(y >= x for x, y in zip(a[3], b[3])), \
+                    f"{a[0]} ({a[2]}: {a[3]}) is dominated by {b[0]} ({b[2]}: {b[3]})"
+    for name, *_ in CAT.PARTS:
+        words = name.split()
+        assert not any(w in ("STAGE", "LEVEL", "MK") for w in words) and not words[-1].isdigit(), \
+            f"{name} reads as a stage of something"
+
+
 def test_prices_are_stored_as_the_bcd_the_engine_adds():
     inc = (D.GEN / "fgt_game.inc").read_text()
     for n in (0, 5, 900, 6500, 10000, 250000, 99999999):

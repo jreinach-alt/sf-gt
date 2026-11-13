@@ -90,3 +90,37 @@ in its header.
   times (`field_sweep.py --laps`, added at the very end) found the cause.
   Measure the thing being designed — every car's lap time — from the first
   sweep, not the finishing place alone.
+
+## Round 3 (2026-11-12, orchestrator; the owner's second requests + audit-5)
+
+- **The scripted driver had the rivals' bug, and nobody had looked** —
+  surprise, HIGH. The rivals were found to cut every bend by ~1.2 texels per
+  256th of turn (they aim two waypoints ahead) and the kernel was corrected;
+  the sweep's own driver aims the same way and was left cutting. Its passes on
+  the inside then landed on the grass, and two RED MESA events "dropped" to
+  fourth and sixth — about an hour of redesigning fields before a per-tick
+  trace showed the driver, not the field, leaving the road. **Rule kept:**
+  when a fix changes how the AI drives, apply it to the measuring driver too,
+  or the measurement drifts with it.
+- **Every AI change moves every event's balance** — clunky, HIGH. Lanes, the
+  cut correction, rival overtaking (tried, removed), the catch-up's coast:
+  each one shifted places on events nobody touched. A full twelve-event sweep
+  is ~30 minutes under load; budget one per kernel change, and do the field
+  design LAST, after the AI is settled.
+- **Rival overtaking is a balance change, not a polish** — surprise, MEDIUM.
+  Lane-swapping to pass broke up trains as intended, and moved four events
+  off their place and the PAL frame to 297/312. Taken out; the fields avoid
+  trains instead (the 92 % straight-line rule on WORLD GP 1).
+- **A cost spike that is not where you look** — clunky, MEDIUM. The lines'
+  first measurement put the extra frame cost at the start; moving the work to
+  race setup changed nothing. A frame-by-frame comparison of old and new
+  builds showed it on two-tick frames mid-race, where several cars crossing a
+  waypoint together all worked out their lines. A one-a-tick budget fixed it.
+  Compare per-frame series of both builds before guessing.
+- **The audit ran beside the dev work and its measurements fed it** — easy,
+  MEDIUM. Asking audit-5 to publish its per-car lap measurements (and telling
+  it which areas were being reworked) gave the rebalance ground truth, and
+  the audit did not spend its depth on code that was about to change.
+- **A probe timed out silently** — clunky, LOW. `timeout 200` around lane
+  probes under a load of 17 killed them before they printed; empty logs. Run
+  long probes in the background without a short timeout.

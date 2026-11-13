@@ -89,16 +89,19 @@ mpull   = "u16"          # manual gears: 0 the engine pulls as it should, 1..2 i
                          # times), bit 15 it is on the limiter and pulls nothing
                          # TICK: ok — a state, not a duration
 hgear   = "u16"          # the gear the HUD last drew
+lineb   = "u16"          # non-zero: a rival has worked out its line this tick
+                         # (fgt_race.asm fgtr_line: one a tick)
+                         # TICK: ok — a flag that lives one tick, not a duration
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
-# The six cars, structure-of-arrays: FGT_CAR_FIELDS (28) fields of six u16,
+# The six cars, structure-of-arrays: FGT_CAR_FIELDS (33) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so
 # the field strides are guaranteed: the kernels reach "the same field of the
 # y axis" as "this field + 12".
 # TICK: ok — positions, speeds and counters of the race's own 1/60 s time base (scenes/race.asm runs a sixth tick in every fifth PAL frame)
-cars    = "u16[168]"
+cars    = "u16[198]"
 
 [scene.title]
 blink = "u16@dp"         # PRESS START's blink counter

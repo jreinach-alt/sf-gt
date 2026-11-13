@@ -43,7 +43,13 @@ CAR_STUCK    = US_CARS + CF_STUCK * FGT_CAR_STRIDE
 CAR_LOST     = US_CARS + CF_LOST * FGT_CAR_STRIDE
 CAR_PROG     = US_CARS + CF_PROG * FGT_CAR_STRIDE
 CAR_AITOP    = US_CARS + CF_AITOP * FGT_CAR_STRIDE
+CAR_LANE     = US_CARS + CF_LANE * FGT_CAR_STRIDE
+CAR_LINE     = US_CARS + CF_LINE * FGT_CAR_STRIDE
+CAR_LWP      = US_CARS + CF_LWP * FGT_CAR_STRIDE
+CAR_LDX      = US_CARS + CF_LDX * FGT_CAR_STRIDE
+CAR_LDY      = US_CARS + CF_LDY * FGT_CAR_STRIDE
 .assert US_PROGI < (1 << 13), error, "fgt_race: US_PROGI left the low-RAM mirror"
+.assert US_LINEB < (1 << 13), error, "fgt_race: US_LINEB left the low-RAM mirror"
 .assert CAR_Y = CAR_X + FGT_CAR_STRIDE && CAR_FY = CAR_FX + FGT_CAR_STRIDE && CAR_OY = CAR_OX + FGT_CAR_STRIDE, error, "fgt_race: the y-axis fields are not one stride after the x-axis fields"
 RC_MAG   = ES_FGT_RC + 0                ; |unit component| (0..256)
 RC_SGN   = ES_FGT_RC + 2                ; non-zero = negate the product
@@ -456,9 +462,12 @@ fgtr_arm:
     lda a:US_GRID + GR_DRV, y
     and #255
     asl
+    asl                                 ; four bytes a driver
     pha                                 ; (the driver's record, past fgtr_stats)
     jsr fgtr_stats
-    ; ---- the driver: his share of the corner pace, and of the top speed -------
+    lda #$FFFF
+    sta a:CAR_LWP, x                    ; (no line worked out yet)
+    ; ---- the driver: its share of the corner pace, and of the top speed -------
     ply
     cpx #0
     beq @nodriver                       ; (the player's car has none)
@@ -512,6 +521,29 @@ fgtr_arm:
     clc
     adc z:RC_T
     sta a:CAR_AITOP, x
+    ; ---- its line through a corner (+ the inside, - out wide), sign-extended
+    lda a:fgt_driver_tab + 2, y
+    and #255
+    cmp #128
+    bcc :+
+    ora #$FF00
+:   .a16
+    .i16
+    sta a:CAR_LINE, x
+    ; ---- its lane on a straight: the side of the grid it started on. Cars
+    ; 1, 3 and 5 take grid slots 4, 2 and 0, on the left; 2 and 4 the right
+    ; (tools/fgt/trackgeom.py grid_slots) — so nobody crosses at the lights
+    txa
+    and #2
+    beq :+
+    lda #.loword(-FGT_AI_LANE)         ; an odd car: the left
+    bra :++
+:   .a16
+    .i16
+    lda #FGT_AI_LANE
+:   .a16
+    .i16
+    sta a:CAR_LANE, x
     bra @drivered
 @nodriver:
     .a16
@@ -533,6 +565,17 @@ fgtr_arm:
     jmp @car                            ; (bcc is out of range)
 :   .a16
     .i16
+    ; ---- every rival's line for its first target, now (the screen is dark):
+    ; worked out on the first frames instead, all five landed on one PAL
+    ; two-tick frame of a full grid — the start, already the dearest frame
+    ldx #FGT_CAR_STRIDE - 2
+@line:
+    .a16
+    .i16
+    jsr fgtr_line
+    dex
+    dex
+    bne @line
     lda a:CAR_H
     sta z:US_CAM_H
     stz z:US_TICKS
@@ -566,8 +609,9 @@ fgtr_arm:
 ;   exit:     A16 I16
 ;   in:       US_SUB (FGT_SUB_CATCH: a frame's second tick — no
 ;             edge-triggered input; FGT_SUB_FIRST: a second tick follows —
-;             the running order, the rev model and the camera pose are left
-;             to it);
+;             the running order, the engine note and the camera pose are
+;             left to it — the gearbox is not: a manual box's limiter state
+;             feeds the physics, audit-5 A5-1);
 ;             US_EV as the scene left it (events are OR-ed in, so two ticks
 ;             in one frame lose none)
 ;   out:      every car steered, driven, moved and tracked along the racing
@@ -640,6 +684,7 @@ fgtr_tick:
 @run:
     .a16
     .i16
+    stz a:US_LINEB                      ; (one line worked out a tick: fgtr_line)
     ldx #0
 @car:
     .a16
@@ -653,12 +698,12 @@ fgtr_tick:
     bcc @car
     jsr fgtr_collide
     jsr fgtr_rules
-    lda z:US_SUB
-    and #FGT_SUB_FIRST
-    bne :+                              ; (another tick follows: it does this)
+    ; the gearbox every tick: a manual box's limiter / labour state
+    ; (US_MPULL) is an input to the next tick's physics, so it may not wait
+    ; for the second tick of a PAL frame (audit-5 A5-1: it did, and a manual
+    ; career's race on PAL drifted from the NTSC race). Only the engine NOTE
+    ; is left to the second tick (fgtr_engine skips it on the first)
     jsr fgtr_engine
-:   .a16
-    .i16
     ; ---- the camera eases onto the player's heading: a quarter of the gap --
     lda a:CAR_H
     sec
@@ -866,7 +911,8 @@ fgtr_wp_rec:
     rts
 
 ; --- fgtr_ai: a rival's controls ---------------------------------------------
-; Aim FGT_AI_LOOK waypoints ahead: the cross product of the travel direction
+; Aim FGT_AI_LOOK waypoints ahead — at the point the car's own line puts
+; beside the centre line there (fgtr_line): the cross product of the travel direction
 ; with the offset to that point is the lateral miss, and the heading turns
 ; toward it in proportion, capped at the car's own steering rate. Throttle
 ; and brake hold the racing line's advised speed, scaled to this car's grip.
@@ -908,8 +954,27 @@ fgtr_ai:
     lda f:fgt_paths_bin + 5, x
     and #255
     sta z:RC_D2                         ; the advised speed code
-    ; ---- lateral miss = sin * dy + cos * dx (forward = (sin, -cos)) --------
+    ; ---- ...or rather beside it: this car's own line (fgtr_line works the
+    ; offset out once a waypoint; between, it is two additions) ------------
     tyx
+    lda a:CAR_WP, x
+    cmp a:CAR_LWP, x
+    beq :+
+    lda a:US_LINEB
+    bne :+                              ; another car's turn this tick
+    inc a:US_LINEB
+    jsr fgtr_line
+:   .a16
+    .i16
+    lda z:RC_D0
+    clc
+    adc a:CAR_LDX, x
+    sta z:RC_D0
+    lda z:RC_D1
+    clc
+    adc a:CAR_LDY, x
+    sta z:RC_D1
+    ; ---- lateral miss = sin * dy + cos * dx (forward = (sin, -cos)) --------
     lda a:CAR_VD, x
     jsr fgtr_unit                       ; RC_STEPX = sin, RC_STEPY = -cos
     lda z:RC_D1
@@ -1013,6 +1078,7 @@ fgtr_ai:
 :   .a16
     .i16
     sta z:RC_T
+    sta z:RC_D1                         ; (the pace before any easing: the brake's)
     ; ---- catch-up: a rival well AHEAD of the player eases off (nobody behind
     ; ever speeds up). The gap is in waypoints of the line, laps included ------
     lda a:CAR_PLACE
@@ -1062,15 +1128,328 @@ fgtr_ai:
     cmp z:RC_T
     bcc @set                            ; under the pace: throttle
     ldy #0
-    sbc z:RC_T
-    cmp #40                             ; well over it: brake
-    bcc @set
+    sec
+    sbc z:RC_D1                         ; well over the UNEASED pace: brake.
+    bcc @set                            ; Over the eased one only, it coasts
+    cmp #40                             ; down (the easing used to brake a
+    bcc @set                            ; rival on a straight — audit-5 A5-4)
     ldy #CTL_BRAKE
 @set:
     .a16
     .i16
     tya
     sta a:CAR_CTL, x
+    rts
+
+; --- fgtr_lmul: (a * u) >> 8 for a SMALL signed a ----------------------------
+; One hardware multiply where fgtr_smul takes two: a is a few texels (|a|
+; under 256), u a unit component (signed 8.8, |u| <= 256; 1.0 exactly gives
+; a). Rounds toward zero, like fgtr_smul.
+; In: A = a, Y = u. Out: A. In/out A16 I16. Clobbers Y, RC_MAG, RC_SGN.
+; WIDTH-RISK: one A8 window for the multiplier ports (a balanced sep/rep).
+fgtr_lmul:
+    .a16
+    .i16
+    stz z:RC_SGN
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    inc z:RC_SGN
+:   .a16
+    .i16
+    sta z:RC_MAG                        ; |a|
+    tya
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    tay
+    lda z:RC_SGN
+    eor #1
+    sta z:RC_SGN
+    tya
+:   .a16
+    .i16
+    cmp #256
+    bcc @mul
+    lda z:RC_MAG                        ; |u| = 1.0
+    bra @sign
+@mul:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:$4202                         ; |u|
+    lda z:RC_MAG
+    sta a:$4203                         ; * |a|
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    xba
+    and #255                            ; >> 8
+@sign:
+    .a16
+    .i16
+    ldy z:RC_SGN
+    beq :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    rts
+
+; --- fgtr_line: car X's aim, beside the centre line ---------------------------
+; A rival does not drive ON the centre line. On a straight it keeps to its
+; lane (CAR_LANE: the side of the grid it started from); through a corner it
+; takes its driver's line (CAR_LINE: + toward the inside, - out wide), and
+; between the two it blends as the road turns harder: by t / FGT_AI_TURN,
+; where t is the turn across the target waypoint (heading one waypoint past
+; it less heading one before it, 256ths of a turn, + to the right, clamped
+; to +-FGT_AI_TURN). The inside of a right turn is the right of the road, so
+; the driver's line is signed by the turn:
+;     offset = lane + (line * sign(t) - lane) * |t| / FGT_AI_TURN
+; kept FGT_AI_MARGIN inside the road's edge (the record's half width). That
+; is where the car should DRIVE; the point it AIMS at is moved out by what
+; aiming FGT_AI_LOOK waypoints ahead cuts off a bend. A car that steers for a
+; point L ahead on a curve of radius R runs inside it by about L^2 / 2R; with
+; L two waypoints (96 texels) that is 1.18 texels for each 256th of a turn
+; across them — FGT_AI_CUT sixteenths a unit of t, t clamped here to
+; +-FGT_AI_CUTMAX. (Measured before this was added: every rival, whatever
+; its line, drove 8 to 25 texels inside the centre line through the bends,
+; and on the walled circuit 2 to 5 % of the race off the road.) The aim is
+; turned into a world vector beside the centre line's point: right of travel
+; is (cos h, sin h) for the target's heading h. Worked out once a waypoint
+; (CAR_LWP says which); fgtr_ai adds CAR_LDX / CAR_LDY to its aim between.
+; At most one car a tick works its line out (US_LINEB, fgtr_ai): in a pack
+; the cars cross waypoints together, and five of these in one PAL two-tick
+; frame took it over 95 % of the frame (measured: 297 of 312 lines). A car
+; that waits keeps its last offset for a tick or two.
+; In: X = car * 2. In/out A16 I16. Clobbers A, Y, RC_T, RC_STEPX, RC_STEPY,
+; RC_MAG and RC_SGN; X kept.
+; WIDTH-RISK: two A8 windows for the multiplier ports (each a balanced sep/rep);
+; the stack holds the car (and, inside, the offset) — every push is a word
+; (A16 / I16 throughout), and every path out pulls what it pushed.
+.assert FGT_AI_TURN = 16, error, "fgt_race: fgtr_line divides by FGT_AI_TURN with four shifts"
+fgtr_line:
+    .a16
+    .i16
+    lda a:CAR_WP, x
+    sta a:CAR_LWP, x
+    lda a:CAR_LANE, x
+    ora a:CAR_LINE, x
+    bne @work
+    stz a:CAR_LDX, x                    ; (the player's car, driving itself
+    stz a:CAR_LDY, x                    ; home after the flag: the centre line)
+    rts
+@work:
+    .a16
+    .i16
+    phx                                 ; [car]
+    ; ---- t: the turn across the target -------------------------------------
+    lda a:CAR_WP, x
+    clc
+    adc #(FGT_AI_LOOK - 1)
+    jsr fgtr_wp_rec
+    lda f:fgt_paths_bin + 4, x
+    and #255
+    pha                                 ; [car, heading before]
+    lda 3, s
+    tax
+    lda a:CAR_WP, x
+    clc
+    adc #(FGT_AI_LOOK + 1)
+    jsr fgtr_wp_rec
+    lda f:fgt_paths_bin + 4, x
+    sec
+    sbc 1, s                            ; after - before
+    and #255
+    cmp #128
+    bcc :+
+    ora #$FF00                          ; (a byte of turn, signed)
+:   .a16
+    .i16
+    plx                                 ; [car] (the heading before: done)
+    ; (the cut's t: clamped wider than the blend's)
+    cmp #$8000
+    bcs @cneg
+    cmp #FGT_AI_CUTMAX
+    bcc @c
+    lda #FGT_AI_CUTMAX
+    bra @c
+@cneg:
+    .a16
+    .i16
+    cmp #.loword(-FGT_AI_CUTMAX)
+    bcs @c
+    lda #.loword(-FGT_AI_CUTMAX)
+@c:
+    .a16
+    .i16
+    sta z:RC_STEPY                      ; t for the cut, -24..24
+    cmp #$8000
+    bcs @tneg
+    cmp #FGT_AI_TURN
+    bcc @t
+    lda #FGT_AI_TURN
+    bra @t
+@tneg:
+    .a16
+    .i16
+    cmp #.loword(-FGT_AI_TURN)
+    bcs @t
+    lda #.loword(-FGT_AI_TURN)
+@t:
+    .a16
+    .i16
+    sta z:RC_T                          ; t, -16..16
+    ; ---- the driver's line, signed by the turn; less the lane ---------------
+    lda 1, s
+    tax
+    lda a:CAR_LINE, x
+    ldy z:RC_T
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    sec
+    sbc a:CAR_LANE, x                   ; diff = line * sign(t) - lane
+    ldy #0                              ; Y: the product's sign
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    iny
+:   .a16
+    .i16
+    sta z:RC_STEPX                      ; |diff| (under 64)
+    lda z:RC_T
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:$4202                         ; |t|
+    lda z:RC_STEPX
+    sta a:$4203                         ; * |diff|
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 4
+        lsr                             ; / FGT_AI_TURN
+    .endrepeat
+    cpy #0
+    beq :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    clc
+    adc a:CAR_LANE, x                   ; the offset, + = right of travel
+    pha                                 ; [car, offset]
+    ; ---- inside the road: the target's half width, less the margin ---------
+    lda a:CAR_WP, x
+    clc
+    adc #FGT_AI_LOOK
+    jsr fgtr_wp_rec                     ; X = the target's record (kept below)
+    lda f:fgt_paths_bin + 6, x
+    and #255
+    sec
+    sbc #FGT_AI_MARGIN
+    bcs :+
+    lda #0
+:   .a16
+    .i16
+    sta z:RC_T                          ; the room either side
+    lda 1, s
+    cmp #$8000
+    bcs @oneg
+    cmp z:RC_T
+    bcc @oset
+    lda z:RC_T
+    bra @oset
+@oneg:
+    .a16
+    .i16
+    eor #$FFFF
+    inc a
+    cmp z:RC_T
+    bcc :+
+    lda z:RC_T
+:   .a16
+    .i16
+    eor #$FFFF
+    inc a
+@oset:
+    .a16
+    .i16
+    sta 1, s                            ; the offset, on the road
+    ; ---- the aim: out by the cut (t * FGT_AI_CUT / 16, toward the outside) --
+    lda z:RC_STEPY
+    ldy #0
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    iny
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:$4202                         ; |t|
+    lda #FGT_AI_CUT
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 4
+        lsr
+    .endrepeat
+    cpy #0
+    bne :+
+    eor #$FFFF                          ; a right turn: the cut is to the
+    inc a                               ; right, so the aim moves left
+:   .a16
+    .i16
+    clc
+    adc 1, s
+    sta 1, s                            ; the aim
+    ; ---- as a world vector: (cos h, sin h) * offset --------------------------
+    lda f:fgt_paths_bin + 4, x
+    xba
+    and #$FF00                          ; the target's heading, 65536 a turn
+    jsr fgtr_unit                       ; RC_STEPX = sin, RC_STEPY = -cos
+    lda #0
+    sec
+    sbc z:RC_STEPY
+    tay                                 ; cos
+    lda 1, s
+    jsr fgtr_lmul                       ; offset * cos (RC_STEPX survives)
+    sta z:RC_T
+    lda 3, s
+    tax
+    lda z:RC_T
+    sta a:CAR_LDX, x
+    ldy z:RC_STEPX                      ; sin
+    lda 1, s
+    jsr fgtr_lmul
+    sta z:RC_T
+    pla                                 ; [car] (the offset: done)
+    plx
+    lda z:RC_T
+    sta a:CAR_LDY, x
     rts
 
 ; fgtr_wrap: a world-coordinate difference -> the short signed way round the
@@ -1610,7 +1989,19 @@ fgtr_rescue:
     .i16
     lda a:CAR_SPD, x
     cmp #FGT_STUCK_SPD
-    bcc @slow
+    bcs @texel
+    ; slow — but not if it is the player's manual box labouring in too high a
+    ; gear: that is the driver's choice of gear, not a barrier, and a car
+    ; crawling off the grass in third was being put back on the line (audit-5
+    ; A5-2). Such a car is judged by the texel rule alone, like a fast one.
+    cpx #0
+    bne @slow
+    lda a:US_MPULL
+    and #$7FFF                          ; (bit 15 is the limiter: not slow)
+    beq @slow
+@texel:
+    .a16
+    .i16
     lda a:CAR_X, x
     cmp a:CAR_OX, x
     bne @moved
@@ -2212,6 +2603,12 @@ fgtr_engine:
     tax
 @note:
     .a16
+    .i16
+    lda z:US_SUB                        ; the first of a PAL frame's two ticks:
+    and #FGT_SUB_FIRST                  ; the note is the second's to move (the
+    beq :+                              ; frame-counted cadence it is tuned to)
+    rts
+:   .a16
     .i16
     lda a:CAR_CTL
     and #CTL_GAS

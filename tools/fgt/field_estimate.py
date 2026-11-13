@@ -11,6 +11,7 @@ about second fastest); the emulator sweep is what checks them.
 
     python3 tools/fgt/field_estimate.py            # every event's field
     python3 tools/fgt/field_estimate.py --design   # propose the fields
+    python3 tools/fgt/field_estimate.py --design --only 3,9   # ...for some events
 
 --design prints a field for each event, to paste into gen_game_data.py's
 EVENTS: five rivals at TARGETS (per cent of the stock class car's lap time),
@@ -44,13 +45,25 @@ def path(track: int):
     return [struct.unpack_from("<HHBBBB", raw, i) for i in range(0, len(raw), 8)]
 
 
-def lap_time(track: int, levels, corner: float, top: float) -> float:
-    """Seconds a lap, flying. `corner` and `top` are the driver's shares."""
+def lap_time(track: int, levels, corner: float, top: float, line: float = 0.0) -> float:
+    """Seconds a lap, flying. `corner` and `top` are the driver's shares;
+    `line` its line through a bend (texels toward the inside; - = wide): a
+    segment of a bend is that much shorter or longer, by line x curvature,
+    blended in as the kernel does (fgt_race.asm fgtr_line). The player is
+    estimated on the centre line."""
     acc, tp, grip, brk, _hnd = [max(0, min(C.LEVELS - 1, v)) for v in levels]
     pts = path(track)
     n = len(pts)
     seg = [math.hypot(((pts[(i + 1) % n][0] - pts[i][0] + 2048) % 4096) - 2048,
                       ((pts[(i + 1) % n][1] - pts[i][1] + 2048) % 4096) - 2048) for i in range(n)]
+    if line:
+        for i in range(n):
+            dh = ((pts[(i + 1) % n][2] - pts[i][2] + 128) % 256) - 128      # 256ths, this segment
+            t = ((pts[(i + 2) % n][2] - pts[i][2] + 128) % 256) - 128       # across two
+            off = line * min(abs(t), C.AI_TURN) / C.AI_TURN
+            off = max(-(pts[i][4] - C.AI_MARGIN), min(pts[i][4] - C.AI_MARGIN, off))
+            k = abs(dh) * 2 * math.pi / 256 / max(seg[i], 1.0)               # 1/texels
+            seg[i] *= max(0.5, 1.0 - off * k)
     vtop = C.vmax(tp) * top
     scale = C.AI_PACE * math.sqrt(C.a_lat(grip) / C.REF_A_LAT) * corner
     # (the line's code: 255 = 8 texels a tick at the reference grip)
@@ -83,25 +96,48 @@ def rival_levels(model: int, tune: int):
     return [v + tune * d for v, d in zip(C.CARS[model][6], C.RIVAL_TUNE)]
 
 
-TARGETS = [-3.0, +2.6, +4.8, +7.2, +10.0]    # the leader, then the cars to be passed
+# what the emulator says the estimate misses: per cent added to a rival's
+# estimated lap, per EVENT, for the events whose fields were designed with it
+# (measured: tools/fgt/field_sweep.py --laps, every rival's flying laps against
+# its estimate here, the leader left out because the catch-up eases it; see
+# the design record §1.2). Measured on the round-3 build with the round-3
+# sweep driver (both matter: an earlier driver cut every bend and lost time in
+# traffic, and the gaps came out several per cent off).
+EVENT_BIAS: dict = {0: 0.1, 2: 0.8, 3: 1.3, 4: 1.0, 5: 0.2, 6: 0.7, 7: 1.1, 8: 0.9,
+                    9: 0.9, 10: 2.5, 11: 3.0}
+# ...and the same for the stock car (the sweep's driver, with nothing in its way
+# — its laps measured against its estimate). On NEON HARBOR it is 5 % quicker
+# than the estimate says, so a field designed "3 % quicker" there was slower.
+PLAYER_BIAS: dict = {0: -0.8, 1: -2.5, 2: -0.8, 3: -5.0, 4: -0.8, 5: 1.9, 6: -0.9,
+                     7: -0.8, 8: -4.6, 9: -0.4, 10: -2.2, 11: 0.9}
+TARGETS = [-3.0, +4.5, +6.5, +8.5, +11.0]    # the leader, then the cars to be passed
 LEADER = (-4.6, -1.8)                        # the window the leader must fall in
-CLOSEST = 2.0                                # nobody else quicker than this (per cent slower)
+CLOSEST = 4.0                                # nobody else quicker than this (per cent slower):
+                                             # 2 until the rivals held lanes (round 3); then a
+                                             # car 2-3 % slower held the player off for a race
 PASSABLE = 0.97                              # ...or faster on the straight than this share
                                              # of the stock class car's top speed
+# ...tighter where the straights decide the lap: on RED MESA a WORLD GP 1 field
+# at 95-97 % of the stock car's top speed lapped as one pack the stock car could
+# not get through (sixth, its laps 7-12 % slower than alone)
+PASSABLE_BY_EVENT = {9: 0.92}
 
 
-def design() -> int:
+def design(only=None) -> int:
     for e, (name, track, _laps, _cls, _prizes, _r) in enumerate(C.EVENTS):
+        if only is not None and e not in only:
+            continue
         car = CLASS_CAR[e]
-        me = lap_time(track, C.CARS[car][6], 1.0, 1.0)
+        me = lap_time(track, C.CARS[car][6], 1.0, 1.0) * (1 + PLAYER_BIAS.get(e, 0.0) / 100)
         mine = C.vmax(C.CARS[car][6][1])
         pool = []
         for m in range(max(0, car - 2), min(len(C.CARS) - 1, car + 1) + 1):
             for tune in range(4):
                 lv = rival_levels(m, tune)
-                for d, (_dn, corner, top) in enumerate(C.DRIVERS):
+                for d, (_dn, corner, top, line) in enumerate(C.DRIVERS):
                     straight = C.vmax(max(0, min(C.LEVELS - 1, lv[1]))) * top / mine
-                    pool.append((100 * (lap_time(track, lv, corner, top) / me - 1), m, tune, d, straight))
+                    t = lap_time(track, lv, corner, top, line) * (1 + EVENT_BIAS.get(e, 0.0) / 100)
+                    pool.append((100 * (t / me - 1), m, tune, d, straight))
         chosen = []
         for k, tgt in enumerate(TARGETS):
             def cost(c, k=k, tgt=tgt):
@@ -114,7 +150,7 @@ def design() -> int:
                 pen += 0.4 * tune                                                    # plainer cars first
                 if k == 0 and not LEADER[0] <= gap <= LEADER[1]:
                     pen += 50
-                if k > 0 and (gap < CLOSEST or straight > PASSABLE):
+                if k > 0 and (gap < CLOSEST or straight > PASSABLE_BY_EVENT.get(e, PASSABLE)):
                     pen += 50
                 return pen
             chosen.append(min(pool, key=cost))
@@ -130,14 +166,17 @@ def design() -> int:
 
 def main() -> int:
     if "--design" in sys.argv:
-        return design()
+        only = None
+        if "--only" in sys.argv:
+            only = {int(x) for x in sys.argv[sys.argv.index("--only") + 1].split(",")}
+        return design(only)
     for e, (name, track, laps, _cls, _prizes, rivals) in enumerate(C.EVENTS):
         car = CLASS_CAR[e]
-        me = lap_time(track, C.CARS[car][6], 1.0, 1.0)
+        me = lap_time(track, C.CARS[car][6], 1.0, 1.0) * (1 + PLAYER_BIAS.get(e, 0.0) / 100)
         out = []
         for m, tune, _paint, d in rivals:
-            dn, corner, top = C.DRIVERS[d]
-            t = lap_time(track, rival_levels(m, tune), corner, top)
+            dn, corner, top, line = C.DRIVERS[d]
+            t = lap_time(track, rival_levels(m, tune), corner, top, line) * (1 + EVENT_BIAS.get(e, 0.0) / 100)
             out.append((t, f"{C.CARS[m][0].split()[0]}/t{tune} {dn}"))
         out.sort()
         place = 1 + sum(1 for t, _ in out if t < me)

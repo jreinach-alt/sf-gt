@@ -100,3 +100,19 @@ def test_one_press_of_the_shifter_is_one_gear_on_either_console(probes):
     for region in ("ntsc", "pal"):
         assert probes[region]["gear_steps"] == [1] * 10, \
             f"{region}: presses of R a frame apart in phase moved the box {probes[region]['gear_steps']} gears"
+
+
+def test_a_manual_race_is_tick_for_tick_the_same_on_either_console(probes):
+    """Audit-5 A5-1: with manual gears the limiter / labouring state was
+    worked out once a frame, and the first tick of a PAL two-tick frame drove
+    with the last frame's — so a manual career's race drifted from the NTSC
+    one (the player's speed by up to 136/256 texel a tick within seven
+    seconds). Every car's state (but CF_PROG) and the gearbox's, at every
+    race tick both consoles ended a frame on, over fifteen seconds of two
+    races: identical."""
+    for name in ("limiter", "bends"):
+        n, p = probes["ntsc"]["manual_ticks"][name], probes["pal"]["manual_ticks"][name]
+        common = sorted(set(n) & set(p), key=int)
+        assert len(common) > 600, f"{name}: only {len(common)} ticks in common"
+        bad = [t for t in common if n[t] != p[t]]
+        assert not bad, f"{name}: the consoles' races differ from tick {bad[0]} on ({len(bad)} of {len(common)} ticks)"

@@ -18,9 +18,13 @@ line, holds the speed the line advises for its car over the next eight
 waypoints (braking for the ones it can see coming), and — the part that
 matters — PULLS OUT TO PASS: a slower car close ahead on its line moves its
 aim PASS_OFF texels to one side until it is by, and to the other side if
-that put it on the grass. Without that it queues behind the slowest rival
-for the whole race and the sweep measures the driver, not the field (the
-first two sweeps of this tool's life did exactly that). PASS_OFF matters as
+that put it on the grass — on the side of the ROAD the other car is not on
+(so a rival holding the inside of a bend is passed round the outside), and
+never nearer the edge than PASS_EDGE. Without passing it queues behind the
+slowest rival for the whole race and the sweep measures the driver, not the
+field (the first two sweeps of this tool's life did exactly that); passing
+on the side nearer the other car, once the rivals held lanes and lines,
+put it on the sand on RED MESA every lap (fifth in WORLD GP 1). PASS_OFF matters as
 much: at 22 texels the pass is on the grass on SUNSET BAY and the stock car
 finishes fifth; at 18 it is second. It is a careful, unimaginative driver:
 it never defends, never dives up the inside, and never uses the handbrake.
@@ -42,7 +46,9 @@ from field_estimate import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 SR = MemoryType.SnesSaveRam
-PASS_OFF = 18.0          # texels beside the line while passing
+PASS_OFF = 18.0          # texels beside the line while passing...
+PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
+CUT_PER, CUT_MAX = 19 / 16, 24   # the rivals' cut correction (gen_game_data AI_CUT*)
 EV_RESCUE = 1 << 9
 
 
@@ -56,20 +62,38 @@ def pad_for(g, cars, path, state) -> tuple:
     n = len(path)
     wp = c["WP"]
     tx, ty = path[(wp + 2) % n][:2]
+    # ---- aiming two waypoints ahead cuts a bend: move the aim out by what
+    # it cuts, as the rivals do (fgt_race.asm fgtr_line: 1.18 texels per 256th
+    # of turn across the target, counted to 24). Without it this driver ran
+    # inside every bend, and a pass on the inside put it on the grass at speed
+    # (fourth in STREET CUP 2, 6 % of the race off the road).
+    th = path[(wp + 2) % n][2] * 2 * math.pi / 256
+    turn = ((path[(wp + 3) % n][2] - path[(wp + 1) % n][2] + 128) % 256) - 128
+    cut = max(-CUT_MAX, min(CUT_MAX, turn)) * CUT_PER
+    tx -= math.cos(th) * cut
+    ty -= math.sin(th) * cut
     # ---- overtaking: a slower car close ahead on our line -> a line beside it
     h = c["H"] / 65536.0 * 2 * math.pi
     fx, fy = math.sin(h), -math.cos(h)
     rx, ry = math.cos(h), math.sin(h)
+    # the line's own right-of-travel at the next waypoint: where a car is
+    # across the ROAD (not relative to us)
+    lh = path[(wp + 1) % n][2] * 2 * math.pi / 256
+    lrx, lry = math.cos(lh), math.sin(lh)
+    lx, ly = path[(wp + 1) % n][:2]
     blocked = None
     for r in cars[1:]:
         ex, ey = wrap(r["X"] - c["X"]), wrap(r["Y"] - c["Y"])
         fwd, lat = ex * fx + ey * fy, ex * rx + ey * ry
         if -14 < fwd < 90 and abs(lat) < 30 and r["SPD"] < c["SPD"] + 40:
             if blocked is None or fwd < blocked[0]:
-                blocked = (fwd, lat)
+                road = wrap(r["X"] - lx) * lrx + wrap(r["Y"] - ly) * lry
+                blocked = (fwd, lat, road)
     if blocked:
         if not state["side"]:
-            state["side"] = -1 if blocked[1] > 3 else 1
+            # pass on the side of the road the other car is NOT on: a rival
+            # holding the inside of a bend is passed round the outside
+            state["side"] = -1 if blocked[2] > 0 else 1
         state["hold"] = 20
     elif state["hold"]:
         state["hold"] -= 1
@@ -84,8 +108,9 @@ def pad_for(g, cars, path, state) -> tuple:
         bx, by = path[(wp + 3) % n][:2]
         ux, uy = wrap(bx - ax), wrap(by - ay)
         ul = math.hypot(ux, uy) or 1.0
-        tx += -uy / ul * PASS_OFF * state["side"]
-        ty += ux / ul * PASS_OFF * state["side"]
+        off = min(PASS_OFF, path[(wp + 2) % n][4] - PASS_EDGE)   # ...and stays on the road
+        tx += -uy / ul * off * state["side"]
+        ty += ux / ul * off * state["side"]
     pad = {}
     want = math.degrees(math.atan2(wrap(tx - c["X"]), -wrap(ty - c["Y"]))) % 360.0
     err = ((want - c["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
@@ -124,13 +149,19 @@ def race(event: int, trace: int, laps: bool = False) -> str:
         while frames < 40000 and g.scene() == 2:
             cars = g.cars()
             pad = {}
-            if g.race("US_PHASE") == 1:
-                pad, blocked = pad_for(g, cars, path, state)
-                c = cars[0]
+            phase = g.race("US_PHASE")
+            if phase in (1, 2):
+                # lap crossings, stamped in race ticks (1/60 s on either
+                # console), on through the finish hold: the rivals behind the
+                # player, and the player's own last lap, cross after it ends
+                now = g.race("US_TICKS")
                 for i, r in enumerate(cars):
                     if r["LAP"] != seen_lap[i]:
                         seen_lap[i] = r["LAP"]
-                        crossed[i].append(frames)
+                        crossed[i].append(now)
+            if phase == 1:
+                pad, blocked = pad_for(g, cars, path, state)
+                c = cars[0]
                 off += c["SURF"] >= 2
                 rescues += bool(g.race("US_EV") & EV_RESCUE)
                 frames += 1

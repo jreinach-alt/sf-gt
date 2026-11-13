@@ -39,7 +39,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 28
+FGT_CAR_FIELDS = 33
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -70,9 +70,16 @@ FGT_CAR_FIELDS = 28
     CF_PROG                     ; how far past its last waypoint, along the
                                 ; line there (texels + FGT_PROG_BIAS)
     CF_AITOP                    ; the speed this car's DRIVER takes it to on a
-                                ; straight: its top speed, less what he leaves
+                                ; straight: its top speed, less what it leaves
+    CF_LANE                     ; a rival's lane on a straight: signed texels
+                                ; right of the centre line (fgtr_line)
+    CF_LINE                     ; its driver's line through a corner: signed
+                                ; texels toward the inside (- = out wide)
+    CF_LWP                      ; the waypoint CF_LDX / CF_LDY were worked out for
+    CF_LDX                      ; where it aims, relative to the centre line's
+    CF_LDY                      ;   point: signed texels (fgtr_line)
 .endenum
-.assert CF_AITOP + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_LDY + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0

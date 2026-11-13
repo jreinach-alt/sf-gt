@@ -141,6 +141,9 @@ menu_page_enter:
     stz z:US_MARM
     stz z:US_MTOP
     stz z:US_MTICK
+    stz z:US_MREP                       ; (read by the initials' key repeat: it
+                                        ; was read before it was ever written
+                                        ; when a key was held in — audit-5 A5-6)
     sep #$20
     .a8
     lda f:US_PAGE_LONG
@@ -224,7 +227,7 @@ tick:
     rep #$20
     .a16
     bne :+
-    jmp name_tick                       ; the initials: a page of its own keys
+    jmp name_input                       ; the initials: a page of its own keys
 :   .a16
     .i16
     lda z:ES_INP_PRESS
@@ -298,6 +301,11 @@ tick:
     cmp #MP_COUNT
     bcs @none                           ; this page has no way back
     pha
+    cpx #MP_HOME
+    bne :+
+    jsr ::fgsv_save                     ; HOME -> DRIVERS: the career is put
+:   .a16                                ; away first (DRIVERS reads every slot
+    .i16                                ; into the block to show it)
     lda #SFX::menu_back
     jsr menu_sfx
     pla
@@ -312,26 +320,12 @@ tick:
     jmp (mp_alt, x)                     ; the page's second action, if it has one
 :   .a16
     .i16
-    ; ---- left / right: the page's own, repeating while held ----------------
-    lda z:ES_INP_CUR
+    ; ---- left / right: the page's own, a press each (OPTIONS: held, it
+    ; used to flip the option every fourth frame and save each time —
+    ; audit-5 A5-10) ---------------------------------------------------------
+    lda z:ES_INP_PRESS
     and #(JOY_LEFT | JOY_RIGHT)
     bne :+
-    stz z:US_MREP
-    rts
-:   .a16
-    .i16
-    lda z:US_MREP
-    inc a
-    cmp #24
-    bcc :+
-    lda #20                             ; (held: again every fourth frame)
-:   .a16
-    .i16
-    sta z:US_MREP
-    cmp #1
-    beq :+                              ; the press itself
-    cmp #20
-    beq :+
     rts
 :   .a16
     .i16
@@ -1442,7 +1436,7 @@ shop_detail:
     .a16
     .i16
     jsr md_stats
-    ; ---- line 1: price, or FITTED, or what it needs first -------------------
+    ; ---- line 1: price, or FITTED --------------------------------------------
     lda z:US_MCUR
     jsr shop_has
     bcc :+
@@ -1451,19 +1445,6 @@ shop_detail:
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_fitted
     bra @show
 :   .a16
-    .i16
-    jsr shop_needs
-    bcc @price
-    lda #MT_DIM
-    sta z:FGTT_ATTR
-    MENU_STR (MD_ROW * 32 + MD_COL), ::str_needs
-    lda z:US_MT2
-    jsr mn_part_tab
-    ldx #((MD_ROW + 4) * 32 + MD_COL)
-    jsr mn_name
-    bra @show
-@price:
-    .a16
     .i16
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_price
     jsr shop_rec_y
@@ -1514,26 +1495,9 @@ shop_rec_y:
     tay
     rts
 
-; shop_needs: carry SET when the selected part needs another the car lacks;
-; US_MT2 = that part. In/out A16 I16.
-shop_needs:
-    .a16
-    .i16
-    jsr shop_rec_y
-    lda a:fgt_part_tab + 6, y
-    and #255
-    cmp #FGT_N_PARTS
-    bcs @free                           ; $FF: needs nothing
-    sta z:US_MT2
-    jsr shop_has
-    bcs @free
-    sec
-    rts
-@free:
-    .a16
-    .i16
-    clc
-    rts
+; (A part once needed the one before it in its kind — shop_needs, the
+; NEEDS line. Every part now stands alone: tools/fgt/gen_game_data.py
+; refuses a `needs` other than -1, and the table keeps the byte as $FF.)
 
 shop_ok:
     .a16
@@ -1542,8 +1506,6 @@ shop_ok:
     bcs @deny
     lda z:US_MCUR
     jsr shop_has
-    bcs @deny
-    jsr shop_needs
     bcs @deny
     jsr shop_rec_y
     tya
@@ -2200,7 +2162,7 @@ file_erase:
 ; the next one (and on the last, finishes), START finishes from anywhere, B
 ; abandons the driver. US_MCUR is the letter being set (0..2); the page has
 ; no list, so the menu's own cursor and list keys never see it (tick hands
-; every press to name_tick first).
+; every press to name_input first).
 NM_ROW  = ML_ROW0 + 3                   ; the letters' row
 NM_COL  = 18                            ; the first letter's column
 NM_STEP = 4                             ; columns from one letter to the next
@@ -2287,8 +2249,8 @@ name_detail:
     lda #FGSH_NONE
     jmp fgsh_set
 
-; name_tick: every press on this page. In/out A16 I16.
-name_tick:
+; name_input: every press on this page. In/out A16 I16.
+name_input:
     .a16
     .i16
     ; ---- up / down: the letter, round the alphabet; held, it repeats ---------
@@ -2417,7 +2379,7 @@ name_tick:
     lda #MP_FILE
     jmp menu_goto
 
-; name_ok: (the page table's A action; name_tick takes every press first, so
+; name_ok: (the page table's A action; name_input takes every press first, so
 ; this is never reached — it is here so the table has no hole)
 name_ok:
     .a16
@@ -2483,27 +2445,69 @@ options_detail:
 @help:
     .a16
     .i16
+    MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_o_lr
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_o_h
     lda #FGSH_NONE
     jmp fgsh_set
 
-; A, left or right: the option under the cursor changes over, and is saved.
+; A: the option under the cursor changes over, and is saved.
 options_ok:
     .a16
     .i16
-    ldy #OPT_MPH
-    lda z:US_MCUR
-    beq :+
-    ldy #OPT_MANUAL
-:   .a16
-    .i16
-    tya
+    jsr options_bit
     eor a:US_SAV + SV_OPT               ; (a word: the byte above is its own again)
+options_set:
+    .a16
+    .i16
     sta a:US_SAV + SV_OPT
     jsr ::fgsv_save
     lda #SFX::menu_select
     jsr menu_sfx
     jmp menu_draw
+
+; left / right CHOOSE: left the first value (KM/H, AUTO), right the second
+; (MPH, MANUAL); a press that changes nothing saves nothing.
+options_lr:
+    .a16
+    .i16
+    jsr options_bit
+    sta z:US_MT0
+    lda z:ES_INP_PRESS
+    and #JOY_RIGHT
+    beq @left
+    lda z:US_MT0
+    and a:US_SAV + SV_OPT
+    bne @same
+    lda z:US_MT0
+    ora a:US_SAV + SV_OPT
+    bra options_set
+@left:
+    .a16
+    .i16
+    lda z:US_MT0
+    and a:US_SAV + SV_OPT
+    beq @same
+    lda z:US_MT0
+    eor a:US_SAV + SV_OPT
+    bra options_set
+@same:
+    .a16
+    .i16
+    lda #SFX::menu_deny
+    jmp menu_sfx
+
+; options_bit: A = the OPT_* bit of the option under the cursor. In/out A16 I16.
+options_bit:
+    .a16
+    .i16
+    lda z:US_MCUR
+    beq :+
+    lda #OPT_MANUAL
+    rts
+:   .a16
+    .i16
+    lda #OPT_MPH
+    rts
 
 ; mn_part_tab: Y = the parts' name table in the career's spelling. A, X kept.
 ; In/out A16 I16.
@@ -2526,7 +2530,7 @@ mn_part_tab:
 ; =============================================================================
 mp_bg:    .byte FGSC_HOME, FGSC_HOME, FGSC_HOME, FGSC_SHOP, FGSC_EVENT, FGSC_EVENT
           .byte FGSC_HOME, FGSC_HOME, FGSC_HOME
-mp_back:  .byte 255, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
+mp_back:  .byte MP_FILE, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
           .byte 255, MP_FILE, MP_HOME
 mp_alt:
     .word .loword(mn_none), .loword(garage_sell), .loword(mn_none)
@@ -2535,7 +2539,7 @@ mp_alt:
 mp_lr:
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
-    .word .loword(mn_none), .loword(mn_none), .loword(options_ok)
+    .word .loword(mn_none), .loword(mn_none), .loword(options_lr)
 mp_title:
     .word .loword(::str_p_home), .loword(::str_p_garage), .loword(::str_p_dealer)
     .word .loword(::str_p_shop), .loword(::str_p_events), .loword(::str_p_results)

@@ -720,8 +720,8 @@ def test_a_cars_slot_always_holds_the_rom_frame_its_sprites_claim():
         race(s, event=3)
         to_green(s)
         checked = set()
-        for _ in range(150):
-            s.m.advance(2, pad1={"b": True})
+        for _ in range(300):                     # ten seconds: STREET CUP 1's round-3
+            s.m.advance(2, pad1={"b": True})     # field shows fewer frames in five
             cs = s.at("ES_FGT_CS", "race")
             have = struct.unpack("<6H", s.m.read_bytes(D.W, cs, 12))
             cars = s.g.cars()

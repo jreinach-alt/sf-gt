@@ -270,6 +270,150 @@ def test_no_rival_turns_round_at_the_start():
                     f"track {track}: rival {i} is only at lap {c['LAP']} waypoint {c['WP']} after six seconds"
 
 
+def lateral_samples(s: Session, path, ticks: int, pad_for=None):
+    """Drive `ticks` race ticks (the player by `pad_for`, or parked) and, each
+    tick, where every rival is across the road: its offset from the centre
+    line at the nearest waypoint (+ = right of travel), the turn across that
+    waypoint (256ths, + = right), and the surface under it. The centre line,
+    its headings and the surfaces are the converter's files — nothing the
+    kernel computed."""
+    n = len(path)
+    out = {i: [] for i in range(1, 6)}
+    state = {"side": 0, "hold": 0, "flip": 0}
+    for _ in range(ticks):
+        cars = s.g.cars()
+        pad = pad_for(s.g, cars, path, state)[0] if pad_for else {}
+        for i in range(1, 6):
+            c = cars[i]
+            best = None
+            for k in range(-2, 4):
+                j = (c["WP"] + k) % n
+                dx = ((c["X"] - path[j][0] + 2048) % 4096) - 2048
+                dy = ((c["Y"] - path[j][1] + 2048) % 4096) - 2048
+                if best is None or dx * dx + dy * dy < best[0]:
+                    best = (dx * dx + dy * dy, j, dx, dy)
+            _, j, dx, dy = best
+            h = path[j][2] * 2 * math.pi / 256
+            lat = dx * math.cos(h) + dy * math.sin(h)
+            turn = ((path[(j + 1) % n][2] - path[(j - 1) % n][2] + 128) % 256) - 128
+            out[i].append((lat, turn, c["X"], c["Y"]))
+        s.m.advance(1, pad1=pad)
+    return out
+
+
+def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
+    """The owner's second play-test: "I'd also like to see the cars take
+    different waypoints and lane positions so they don't hog the same
+    positions on the road. Have the slower, less tuned cars take wider,
+    unoptimized turns, while the faster cars hold the inside and make it
+    harder for the player to pass."
+
+    Measured across the road against the converter's centre line, over a
+    race on SUNSET BAY driven by the sweep's scripted player: on the
+    straights each rival keeps to the side of the road it started from; in
+    the bends the drivers whose catalogue line is the inside (BRAKER, ACE,
+    CHARGER) are inside the centre line and the ones whose line is wide
+    (NOVICE, LEARNER, TOURER, SPRINTER) outside it, and every inside driver
+    is further in than every wide one. Nobody pays for it on the grass."""
+    import field_sweep as FS
+    event = 0
+    track = CAT.EVENTS[event][1]
+    T = D.Track(track)
+    drivers = [CAT.DRIVERS[r[3]] for r in CAT.EVENTS[event][5]]   # car 1 = the list's first
+    lines = {i: drivers[i - 1][3] for i in range(1, 6)}
+    assert min(lines.values()) <= -7 and max(lines.values()) >= 9, \
+        "SUNSET BAY's field no longer has both an inside and a wide driver: pick another event"
+    with Session() as s:
+        D.on_grid(s, event=event, model=0)
+        path = s.g.load_path(track)
+        D.to_green(s)
+        samples = lateral_samples(s, path, 70 * 60, pad_for=FS.pad_for)
+    inside, straight = {}, {}
+    for i, v in samples.items():
+        st = [lat for lat, t, _x, _y in v if abs(t) <= 2]
+        bend = [lat * (1 if t > 0 else -1) for lat, t, _x, _y in v if abs(t) >= 10]
+        assert len(st) > 600 and len(bend) > 300, f"car {i}: too few samples ({len(st)}, {len(bend)})"
+        straight[i], inside[i] = sum(st) / len(st), sum(bend) / len(bend)
+        off = sum(1 for _l, _t, x, y in v if T.surface(x, y) >= SURF_GRASS)
+        assert off <= len(v) // 100, f"car {i} ({drivers[i - 1][0]}) off the road {off} ticks of {len(v)}"
+    report = {i: (drivers[i - 1][0], round(straight[i], 1), round(inside[i], 1)) for i in range(1, 6)}
+    # ---- the straights: each its own side of the road ----------------------
+    for i in range(1, 6):
+        side = -1 if i % 2 else 1                # cars 1, 3, 5 start on the left
+        assert straight[i] * side >= 3.5, f"car {i} is not in its lane on the straights: {report}"
+    # ---- the bends: the inside drivers in, the wide ones out ----------------
+    ins = [i for i in lines if lines[i] >= 9]
+    wide = [i for i in lines if lines[i] <= -7]
+    for i in ins:
+        assert inside[i] >= 6, f"car {i} ({drivers[i - 1][0]}) does not hold the inside: {report}"
+    for i in wide:
+        assert inside[i] <= 0, f"car {i} ({drivers[i - 1][0]}) is not out wide: {report}"
+    assert min(inside[i] for i in ins) - max(inside[i] for i in wide) >= 8, \
+        f"the inside and wide drivers are not on visibly different lines: {report}"
+
+
+def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
+    """The record (§1.2): a rival 8 or more waypoints ahead of the player runs
+    a sixteenth under its pace, 24 or more an eighth; nobody behind is ever
+    sped up; and (audit-5 A5-4) the easing makes a rival coast, never brake
+    on a straight. The player is parked on the grid; every rival's speed is
+    read each tick against its own cap (CAR_AITOP, itself checked against the
+    catalogue: the car's top speed times its driver's share), where the
+    line's advised speed is above the cap — a straight, where only the cap
+    and the easing can hold it back."""
+    event = 0
+    track = CAT.EVENTS[event][1]
+    with Session() as s:
+        D.on_grid(s, event=event)
+        path = s.g.load_path(track)
+        n = len(path)
+        D.to_green(s)
+        cars = s.g.cars()
+        for i, (m, tune, _p, d) in enumerate(CAT.EVENTS[event][5], start=1):
+            want = CAT.vmax(min(CAT.LEVELS - 1, CAT.CARS[m][6][1] + tune)) * 256 * CAT.DRIVERS[d][2]
+            assert abs(cars[i]["AITOP"] - want) <= 6, f"rival {i}: cap {cars[i]['AITOP']}, catalogue {want:.0f}"
+        seen = {"near": 0, "far": 0}
+        over = []
+        entered = {i: (None, 0) for i in range(1, 6)}     # (band, tick it began)
+        for tick in range(60 * 60):
+            s.m.advance(1)                       # the player stays put
+            me = s.g.cars()[0]
+            for i, c in enumerate(s.g.cars()[1:], start=1):
+                code = path[(c["WP"] + 2) % n][3]
+                if code * c["AISPD"] >> 4 <= c["AITOP"] + 16:
+                    continue                     # a bend: the line holds it, not the cap
+                ahead = (c["LAP"] - me["LAP"]) * n + c["WP"] - me["WP"]
+                band = "far" if ahead >= 24 else "near" if ahead >= 8 else None
+                cap = c["AITOP"] - (c["AITOP"] >> 3 if band == "far" else c["AITOP"] >> 4 if band == "near" else 0)
+                if band:
+                    seen[band] += 1
+                if entered[i][0] != band:
+                    entered[i] = (band, tick)
+                # (it coasts down to an eased pace: a speed unit a tick, so
+                # give it five seconds from crossing a threshold)
+                if tick - entered[i][1] > 300 and c["SPD"] > cap + 12:
+                    over.append((i, band, c["SPD"], cap))
+                assert not c["CTL"] & 2, f"rival {i} braked on a straight ({band or 'not eased'})"
+        assert seen["near"] > 100 and seen["far"] > 1000, f"the run never put rivals far ahead: {seen}"
+        assert not over, f"a rival ran over its (eased) cap on a straight: {over[:5]}"
+
+
+def test_the_first_event_is_a_podium_for_its_own_stock_car():
+    """The owner: "a well executed racer [can] come in the top 3 even if we
+    haven't unlocked all the tuning upgrades." ROOKIE CUP 1 — the first race
+    every new career meets — driven lights to flag in the car it is meant for
+    (the cheapest, no parts) by the sweep's scripted driver
+    (tools/fgt/field_sweep.py: follows the line, brakes for it, pulls out to
+    pass on the free side). The place is read off the results the game banks
+    (US_RES_PLACE), and the car must have finished the race."""
+    import field_sweep as FS
+    import field_estimate as FE
+    line = FS.race(0, 0)
+    place = int(line.split("place ")[1].split()[0])
+    assert FE.CLASS_CAR[0] == 0
+    assert 1 <= place <= 3, f"the first event in its stock car: {line}"
+
+
 def put_car(s: Session, x: int, y: int, heading=None):
     """A test aid: the player's car at rest at a world position."""
     cars = s.at("US_CARS", "race")
@@ -839,3 +983,47 @@ def test_grass_holds_the_car_to_its_cap_and_throws_dust(art):
         assert max(settled) <= cap + 12, \
             f"on grass the car held {max(settled)} (the cap is {cap})"
         assert dust > 60, f"dust was on screen for only {dust} grass ticks"
+
+
+def test_a_manual_box_labouring_on_open_grass_is_not_taken_for_a_stuck_car():
+    """Audit-5 A5-2: a PICO in third gear from rest on open grass crawls (a
+    labouring engine pulls a quarter, the grass halves that again) under the
+    rescue's "a quarter texel a tick" — and was put back on the line in a
+    second and a half with no barrier near it. The driver's choice of gear is
+    not a pocket in a wall: with no wall within 120 texels and four seconds
+    of throttle, there is no rescue, and the car gets going. (RED MESA: the
+    one circuit with grass that far from a wall near its grid.)"""
+    event = 4
+    T = D.Track(CAT.EVENTS[event][1])
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=0, model=0, prog=11)
+        s.g.set_options(manual=True)
+        s.g.enter_event(event)
+        D.to_green(s)
+        D.rivals_away(s)
+        c = s.g.cars()[0]
+        spot = None                              # the nearest open grass to the grid
+        ring = sorted(((dx, dy) for dx in range(-1200, 1201, 32) for dy in range(-1200, 1201, 32)),
+                      key=lambda d: d[0] * d[0] + d[1] * d[1])
+        for dx, dy in ring:
+            x, y = (c["X"] + dx) & 4095, (c["Y"] + dy) & 4095
+            if T.surface(x, y) == SURF_GRASS and T.nearest(x, y, SURF_WALL, radius=120) is None:
+                spot = (x, y)
+                break
+        assert spot, "no open grass within 1200 texels of RED MESA's grid"
+        put_car(s, *spot, heading=c["H"])
+        for _ in range(2):
+            s.m.advance(2, pad1={"r": True})
+            s.m.advance(2)
+        assert s.g.race("US_GEAR") == 3
+        laboured, rescued = 0, 0
+        for _ in range(240):
+            s.m.advance(1, pad1={"b": True})
+            laboured += bool(s.u16("US_MPULL", "race") & 0x7FFF)
+            rescued += bool(s.g.race("US_EV") & (1 << 9))
+        moved = math.hypot(((s.g.cars()[0]["X"] - spot[0] + 2048) % 4096) - 2048,
+                           ((s.g.cars()[0]["Y"] - spot[1] + 2048) % 4096) - 2048)
+        assert laboured > 100, "the box was not labouring: the test did not test the case"
+        assert not rescued, "a car labouring on open grass was rescued"
+        assert moved > 20, f"in four seconds it moved {moved:.0f} texels"

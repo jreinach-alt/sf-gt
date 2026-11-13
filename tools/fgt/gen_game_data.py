@@ -164,27 +164,31 @@ CARS = [
 # before it in its kind; the owner's play-test: "a fixed order of upgrading …
 # I can't focus on, say, acceleration and top speed".) So a kind's parts are
 # named as different pieces of the car, not as stages of one piece: two
-# turbos or three sets of tyres on one car would read as a mistake.
+# turbos or three sets of tyres on one car would read as a mistake. And no part
+# may be DOMINATED — another giving at least as much on every stat for no more
+# money — or it is never the right next buy: with the order gone, five were
+# (audit-5 A5-7: the prices were the old stages' prices), and the weight kind
+# still read as stages 1/2/3 (A5-8). tests/test_fgt_tools.py holds both.
 PARTS = [
-    ("SPORT ECU",        "ENGINE",  1200,  (1, 0, 0, 0, 0),  12,    0, -1),
-    ("PORT + POLISH",    "ENGINE",  3800,  (1, 1, 0, 0, 0),  24,    0, -1),
-    ("RACE CAMS",        "ENGINE",  8500,  (2, 1, 0, 0, 0),  45,    0, -1),
+    ("SPORT ECU",        "ENGINE",  900,   (1, 0, 0, 0, 0),  12,    0, -1),
+    ("PORT + POLISH",    "ENGINE",  3400,  (2, 0, 0, 0, 0),  24,    0, -1),
+    ("RACE CAMS",        "ENGINE",  8500,  (1, 2, 0, 0, 0),  45,    0, -1),
     ("TURBO KIT",        "TURBO",   6400,  (2, 1, 0, 0, 0),  58,   18, -1),
     ("INTERCOOLER",      "TURBO",   14500, (2, 2, 0, 0, -1), 96,   12, -1),
     ("SPORT EXHAUST",    "EXHAUST", 900,   (0, 1, 0, 0, 0),   8,   -6, -1),
-    ("RACE MANIFOLD",     "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, -1),
-    ("CLOSE RATIOS",    "GEARBOX", 3200,  (1, 0, 0, 0, 0),   0,    0, -1),
-    ("LIGHT FLYWHEEL",     "GEARBOX", 7800,  (1, 1, 0, 0, 0),   0,   -8, -1),
+    ("RACE MANIFOLD",    "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, -1),
+    ("CLOSE RATIOS",     "GEARBOX", 4000,  (0, 2, 0, 0, 0),   0,    0, -1),
+    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (2, 1, 0, 0, 1),   0,   -8, -1),
     ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 2, 1, 0),   0,    0, -1),
     ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 2, 1, 1),   0,    0, -1),
     ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 3, 1, 1),   0,    0, -1),
     ("SPORT SPRINGS",    "SUSPENSION", 1800, (0, 0, 1, 0, 2), 0,    0, -1),
-    ("RACE DAMPERS",   "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, -1),
-    ("SPORT PADS",     "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, -1),
-    ("BIG DISCS",      "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, -1),
-    ("WEIGHT STAGE 1",   "WEIGHT",  1000,  (1, 0, 0, 0, 1),   0,  -55, -1),
-    ("WEIGHT STAGE 2",   "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, -1),
-    ("WEIGHT STAGE 3",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, -1),
+    ("RACE DAMPERS",     "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, -1),
+    ("SPORT PADS",       "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, -1),
+    ("BIG DISCS",        "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, -1),
+    ("LIGHT SEATS",      "WEIGHT",  1000,  (1, 0, 0, 0, 1),   0,  -55, -1),
+    ("CARBON PANELS",    "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, -1),
+    ("STRIPPED SHELL",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, -1),
     ("AERO KIT",         "AERO",    3600,  (0, -1, 2, 0, 1),  0,   14, -1),
 ]
 CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
@@ -194,21 +198,39 @@ CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
 # A rival is a car AND a driver. The first build gave every rival the same
 # one: the line's advised corner speed at AI_PACE of what the car's tyres
 # allow, and all of its top speed — so five near-identical cars ran nose to
-# tail for the whole race (the owner's play-test). A driver is two numbers:
+# tail for the whole race (the owner's play-test). A driver is three numbers:
 #   corner  the share of AI_PACE's corner speed this one takes (1.0 = AI_PACE)
 #   top     the share of the car's top speed this one uses on a straight
-# name (for this file and the record only), corner, top
+#   line    where it puts the car in a corner, in texels from the centre line:
+#           + toward the INSIDE (the quick ones hold it, and are hard to pass
+#           there), - out WIDE (the slow ones swing round the outside, a
+#           longer way round). The owner's second play-test: every rival drove
+#           the same strip of road, so the pack stacked up on one line. On a
+#           straight a rival keeps to its own lane instead (the side of the
+#           grid it started from, FGT_AI_LANE texels off the centre); it blends
+#           from lane to line as the road turns (fgt_race.asm fgtr_line). The
+#           road is 48 texels wide and a car about 18, so FGT_AI_MARGIN keeps
+#           any of it from the grass: the room either side is 13 texels on most
+#           of a circuit, 21 on the start straight.
+# name (for this file and the record only), corner, top, line
 DRIVERS = [
-    ("ACE",       1.04, 1.00),     # 0  quick everywhere
-    ("CHARGER",   1.00, 0.99),     # 1  the old everyman
-    ("STEADY",    0.97, 0.97),     # 2
-    ("TOURER",    0.93, 0.95),     # 3
-    ("NOVICE",    0.89, 0.92),     # 4  the back of the field
-    ("BRAKER",    1.02, 0.94),     # 5  brave in the corners, lifts early on the straights
-    ("SPRINTER",  0.91, 1.00),     # 6  all straight-line speed, slow in the turns
-    ("CRUISER",   0.96, 0.93),     # 7  tidy in the turns, never flat out
-    ("LEARNER",   0.86, 0.89),     # 8  slower than the novice, everywhere
+    ("ACE",       1.04, 1.00,  12),     # 0  quick everywhere; takes the inside
+    ("CHARGER",   1.00, 0.99,   9),     # 1  the old everyman
+    ("STEADY",    0.97, 0.97,   4),     # 2
+    ("TOURER",    0.93, 0.95,  -7),     # 3
+    ("NOVICE",    0.89, 0.92, -10),     # 4  the back of the field; runs wide
+    ("BRAKER",    1.02, 0.94,  12),     # 5  brave in the corners, lifts early on the straights
+    ("SPRINTER",  0.91, 1.00,  -8),     # 6  all straight-line speed, slow in the turns
+    ("CRUISER",   0.96, 0.93,   2),     # 7  tidy in the turns, never flat out
+    ("LEARNER",   0.86, 0.89, -12),     # 8  slower than the novice, everywhere; widest
 ]
+AI_LANE = 7          # texels off the centre line a rival keeps to on a straight
+AI_MARGIN = 11       # texels a rival's aim stays inside the road's edge
+AI_TURN = 16         # 256ths of a turn across two waypoints at which a rival's
+                     # line is all corner line and no lane
+AI_CUT = 19          # what aiming two waypoints ahead cuts off a bend: sixteenths
+                     # of a texel per 256th of turn (96^2 / 2R, i.e. 96 * pi / 256)
+AI_CUTMAX = 24       # ...counted up to this much turn
 # --- catch-up -------------------------------------------------------------------
 # A rival well AHEAD of the player eases off; nobody behind ever speeds up.
 # In waypoints of the racing line (about 48 texels each) and sixteenths of pace.
@@ -226,7 +248,7 @@ EVENTS = [
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
      [(1, 0, 7, 8), (0, 0, 4, 1), (0, 1, 1, 3), (1, 0, 6, 2), (2, 0, 3, 4)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(1, 1, 2, 8), (0, 1, 7, 1), (1, 0, 4, 0), (2, 0, 1, 7), (3, 0, 6, 2)]),
+     [(1, 0, 2, 5), (2, 0, 7, 7), (0, 2, 4, 1), (1, 2, 1, 2), (3, 0, 6, 0)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
      [(2, 0, 5, 6), (1, 3, 2, 3), (4, 1, 7, 2), (2, 1, 4, 0), (3, 1, 1, 1)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
@@ -236,13 +258,16 @@ EVENTS = [
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
      [(4, 1, 6, 1), (3, 2, 3, 8), (3, 0, 0, 0), (5, 0, 5, 2), (6, 0, 2, 7)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(5, 0, 1, 6), (6, 0, 6, 4), (4, 2, 3, 5), (5, 2, 0, 3), (7, 0, 5, 7)]),
+     [(4, 1, 1, 0), (7, 1, 6, 8), (6, 0, 3, 2), (5, 1, 0, 1), (7, 0, 5, 5)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(4, 2, 4, 0), (7, 0, 1, 8), (5, 2, 6, 7), (6, 0, 3, 2), (7, 1, 0, 3)]),
+     [(6, 0, 4, 4), (4, 3, 1, 2), (5, 1, 6, 5), (5, 0, 3, 0), (7, 1, 0, 1)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(5, 1, 7, 2), (6, 1, 4, 7), (5, 2, 1, 1), (6, 0, 6, 0), (7, 1, 3, 5)]),
+     [(6, 0, 7, 1), (7, 0, 4, 2), (7, 1, 1, 7), (5, 2, 6, 0), (7, 3, 3, 5)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     [(6, 0, 2, 7), (7, 0, 7, 4), (6, 1, 4, 2), (5, 2, 1, 0), (7, 1, 6, 5)]),
+     # (the leader by hand: on GRAND CIRCUIT the inside-line drivers lap 7-10 %
+     # slower than field_estimate says — an AEGIR/t0 ACE designed 3 % quicker
+     # than the stock car was 7 % slower — while STEADY held within 2 %)
+     [(6, 1, 2, 3), (5, 1, 7, 1), (5, 3, 4, 7), (6, 0, 1, 5), (7, 2, 6, 2)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -278,7 +303,9 @@ def game_inc(off: dict) -> str:
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
           f"FGT_CAR_REC = 16", f"FGT_PART_REC = 16", f"FGT_EVENT_REC = 48",
-          f"FGT_N_DRIVERS = {len(DRIVERS)}",
+          f"FGT_N_DRIVERS = {len(DRIVERS)}", f"FGT_AI_LANE = {AI_LANE}",
+          f"FGT_AI_MARGIN = {AI_MARGIN}", f"FGT_AI_TURN = {AI_TURN}",
+          f"FGT_AI_CUT = {AI_CUT}", f"FGT_AI_CUTMAX = {AI_CUTMAX}",
           f"FGT_CATCH_NEAR = {CATCH_NEAR}", f"FGT_CATCH_FAR = {CATCH_FAR}",
           f"FGT_CATCH_NEAR_SHIFT = {CATCH_NEAR_SHIFT}", f"FGT_CATCH_FAR_SHIFT = {CATCH_FAR_SHIFT}",
           "",
@@ -303,6 +330,7 @@ def game_inc(off: dict) -> str:
     L.append("fgt_part_tab:")
     for name, cat, price, st, hp, kg, needs in PARTS:
         sb = ", ".join(str(v & 0xFF) for v in st)
+        assert needs == -1, f"{name}: a part may not need another (the shop has no NEEDS line)"
         L.append(f"    .byte {sb}, {CATEGORIES.index(cat)}, {needs & 0xFF}, 0   ; {name}")
         L.append(f"    .word {hp & 0xFFFF}, {kg & 0xFFFF}")
         L.append(f"    .byte {bcd4(price)}")
@@ -317,9 +345,11 @@ def game_inc(off: dict) -> str:
             assert 0 <= driver < len(DRIVERS)
             L.append(f"    .byte {m}, {tune}, {paint}, {driver}")
     L.append("; drivers: corner pace (128 = the table's pace), share of top speed (256ths)")
-    L.append("fgt_driver_tab:")
-    for name, corner, top in DRIVERS:
-        L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}   ; {name}")
+    L.append("fgt_driver_tab:                        ; corner, top, line, (pad)")
+    for name, corner, top, line in DRIVERS:
+        assert -AI_LANE - 2 * (24 - AI_MARGIN) <= line <= 24 - AI_MARGIN + AI_LANE + 8
+        L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}, "
+                 f"{line & 255}, 0   ; {name}")
     L.append(".endmacro")
     return "\n".join(L) + "\n"
 

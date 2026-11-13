@@ -925,3 +925,24 @@ def test_a_career_saved_by_the_first_release_opens_as_driver_one():
         assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
         g.home_pick(play.HOME_OPTIONS)
         assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO"]
+
+
+def test_holding_left_or_right_on_options_chooses_once():
+    """Audit-5 A5-10: held, left / right flipped the option every fourth frame
+    and saved each time; and both flipped it rather than choosing. Now right
+    chooses the second value (MPH, MANUAL), left the first, held or not, and
+    the battery holds what the page shows."""
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.home_pick(play.HOME_OPTIONS)
+        assert g.sav()[SV_OPT] == 0
+        for key, want in (("right", play.OPT_MPH), ("right", play.OPT_MPH), ("left", 0), ("left", 0)):
+            s.m.advance(60, pad1={key: True})
+            s.m.advance(10)
+            assert g.sav()[SV_OPT] == want, f"a second of {key} held left the option {g.sav()[SV_OPT]}"
+            assert slot_block(s, 0) == g.sav()
+        g.tap("down")
+        s.m.advance(60, pad1={"right": True})
+        s.m.advance(10)
+        assert g.sav()[SV_OPT] == play.OPT_MANUAL and list_rows(s) == ["SPEED   KM/H", ">GEARS   MANUAL"]
