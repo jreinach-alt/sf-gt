@@ -120,7 +120,7 @@ PLAYER_BIAS: dict = {0: -0.7, 1: -2.5, 2: -0.7, 3: -4.9, 4: -0.8, 5: -2.3, 6: -0
 # ...and the leader's own (the pole car, holding the inside), from the parked
 # runs. Round 3 measured it from RACE laps, where the catch-up eases a leader
 # well ahead of the player, got 9-11 % on four events, and designed leaders
-# that lapped 6-9 % quicker than the stock car (audit-7 A7-6); parked, the
+# that lapped 5.6-9.4 % quicker than the stock car (audit-7 A7-6); parked, the
 # same cars measure 1-6 %.
 LEADER_BIAS: dict = {0: 1.1, 1: 0.8, 2: 1.6, 3: 3.8, 4: 1.1, 5: 1.9, 6: 1.4, 7: 1.7, 8: 3.7,
                      9: 0.8, 10: 5.8, 11: 2.9}

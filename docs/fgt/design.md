@@ -164,7 +164,12 @@ A rival now aims beside it (`fgtr_line`):
   of the player to quickest on pole: car 5 +12 texels toward the inside,
   car 4 +9, car 3 +4, car 2 −7, car 1 −12 (out wide). (First built as a
   per-driver number; audit-6 A6-1 found the slowest car holding the inside
-  in five fields, the GRAND FINAL's the wrong way round.)
+  in five fields, the GRAND FINAL's the wrong way round. Audit-7 A7-2 then
+  found the grid out of its MEASURED pace order in three fields, where the
+  estimate had it right; since audit-7's remediation every field's grid is
+  its pace order as measured on the emulator — `field_sweep.py --parked`,
+  below — and `test_every_field_is_on_the_grid_in_its_measured_pace_order`
+  measures all twelve.)
 
 It blends from lane to line as the turn across the target waypoint grows to
 16/256 of a turn. Its INTENDED offset is kept within the waypoint's room
@@ -220,7 +225,9 @@ holds the SUNSET BAY row.
 is meant for — the class's cheapest, with no parts — using
 `tools/fgt/field_estimate.py`, a lap-time estimate made from the game's own
 tables (the line's advised speeds, the car's rows, the driver's shares): one
-rival about 3 % quicker a lap, then four at about +2.6 %, +4.8 %, +7.2 % and
+rival about 3 % quicker a lap (as measured since audit-7, the leaders are
+1–2.6 % quicker on eleven events; WORLD GP 1's is 7 %, and the catch-up
+holds it 4 s up the road), then four at about +2.6 %, +4.8 %, +7.2 % and
 +10 %, no two of them the same car and driver, the quickest on pole and the
 slowest on the row ahead of the player. Two rules came from the emulator and
 not from the estimate. Nobody but the leader may be within 2 % a lap of the
@@ -249,21 +256,45 @@ measurements taught, each one contradicting a design:
    +4.5, +6.5, +8.5, +11), and on WORLD GP 1, where RED MESA's straights
    decide the lap, at most 92 % of the stock car's top speed.
 3. With lines by grid place the pole car always holds the inside, and on
-   fast bends that is slower, not quicker (§8): on GRAND CIRCUIT and NEON
-   HARBOR the pole car lapped 7–11 % slower than estimated.
+   fast bends that is slower, not quicker (§8). Round 3 measured that from
+   RACE laps and put the pole car 7–11 % slower than estimated on GRAND
+   CIRCUIT and NEON HARBOR — but in a race the catch-up eases a leader well
+   ahead of the player, so those were eased laps (point 4).
+4. *Audit-7 (A7-6, A7-2).* The leaders designed with that correction lapped
+   5.6–9.4 % quicker than the stock car and finished 12–15 s up the road, and in
+   three fields the grid was not the measured pace order. A rival's own pace
+   is now measured with the player out of the race: `field_sweep.py
+   --parked` parks the player's car far off the circuit and counts it home
+   (the catch-up applies only while the player races), so nobody eases and
+   nobody is in anyone's way. The non-leaders' parked laps agree with their
+   race laps within 0.08 % (40 of 42; WORLD GP 2's cars 1 and 4 within 0.8 %); the leaders', parked, were
+   1–6 % slower than estimated, not 9–11. And on NEON HARBOR and PINE RIDGE a
+   field's measured spread came out about half the estimate's, so a field
+   designed on the estimate alone bunched up: the remediation's fields were
+   set by measurement.
 
 So the estimate carries three measured corrections per event —
-`EVENT_BIAS` (the rivals, leader excluded: the catch-up eases it),
-`PLAYER_BIAS` (the stock car: 5 % quicker than estimated on NEON HARBOR) and
-`LEADER_BIAS` (the pole car, where it finished behind the stock car and so
-was never eased) — made by `field_estimate.py --calibrate` from sweep logs.
-The fields themselves are DATA: `--design` proposes, and reproduces a
-shipped field only under the corrections it was designed with. The values
-in the file are those the last redesign used (measured on the build before
-it); §5 gives the calibration of the final build, which agrees within a few
-per cent. Redesigned in round 3: STREET CUP 1, STREET CUP 3, PRO TROPHY 3,
-WORLD GP 1, WORLD GP 2, GRAND FINAL. The other six keep their fields.
-Result: the stock class car second in all twelve (§5).
+`EVENT_BIAS` (the rivals, leader excluded), `PLAYER_BIAS` (the stock car:
+5 % quicker than estimated on NEON HARBOR) and `LEADER_BIAS` (the pole car)
+— made by `field_estimate.py --calibrate` from a `--laps` sweep (the stock
+car) and `--parked` runs (every rival, leader included, uneased). The values
+in the file are those calibrated on the build before audit-7's remediation;
+the fields themselves are DATA, and `--design` is a starting point, not a
+reproduction. Redesigned in round 3: STREET CUP 1, STREET CUP 3, PRO TROPHY
+3, WORLD GP 1, WORLD GP 2, GRAND FINAL. Changed again in audit-7's
+remediation, all measured parked until every grid was in pace order:
+
+| event | change | parked flying laps, cars 1 → 5 (s), and the stock car's |
+|---|---|---|
+| STREET CUP 1 | round 3's back four kept (in order); a slower leader (BISON t2 TOURER for BISON t3 BRAKER) | 80.13, 78.60, 78.30, 77.27, **72.60** (−1.5 %); stock 73.68 (leader before: 66.73, −9.4 %) |
+| STREET CUP 3 | a new field from `--design` (the old one's cars 2 and 3 inverted) | 80.50, 80.07, 77.97, 76.77, **70.84** (−2.5 %); stock 72.57 (before: cars 2 / 3 at 80.60 / 82.23; leader 68.47, −5.6 %) |
+| PRO TROPHY 3 | back four kept (in order); a slower leader (AEGIR t1 STEADY for AEGIR t3 CHARGER) | 67.84, 66.16, 66.03, 64.40, **61.10** (−1.8 %); stock 62.20 (leader before: 57.13, −8.2 %) |
+| WORLD GP 1 | the leader and car 4 kept, the old car 2 moved to car 3, two new cars behind (cars 1 / 2 and 3 / 4 were level to 0.07 s) | 42.03, 40.93, 39.83, 39.10, **33.70** (−7.1 %); stock 36.27 (before: 40.20, 40.27, 39.10, 39.13) |
+| WORLD GP 2 | the leader and three of its cars kept, regridded (car 3 was 3 % quicker than car 4), one car changed | 59.80, 56.60, 54.84, 54.44, **50.77** (−2.5 %); stock 52.08 (before: car 3 53.60, car 4 55.47) |
+| GRAND FINAL | a new field from `--design`; then a slower leader (AEGIR t2 BRAKER for t2 ACE) | 65.97, 65.03, 64.10, 63.36, **58.17** (−2.6 %); stock 59.75 (leader before: 56.03, −6.2 %) |
+
+Result: the stock class car second in all twelve (§5), and every field's grid
+in its measured pace order (§6, `test_every_field_is_on_the_grid_in_its_measured_pace_order`).
 
 **Catch-up, one way only.** A rival eight waypoints or more ahead of the
 player (about 400 texels) eases its pace by a sixteenth, twenty-four or more
@@ -535,7 +566,8 @@ profiling build is named. The tests cited re-measure them.
 | Busiest frames after a rescue (the camera jumps; the map streamer and the cars' redraw both peak) | SELECT in the pack, the throttle held from the green. First event, pressed at every 4th (NTSC, 80 presses) and 6th (PAL, 54) frame from 100 to 420 after the green: worst 230 of 262 lines (87.8 %) and 277 of 312 (88.8 %). PINE RIDGE, where the cars' redraw is dearest, every 10th frame from 170 to 400 (23 presses each): 235 of 262 (89.7 %) and 269 of 312 (86.2 %). None over 95 %, none dropped. A car held against a barrier until the game rescues it: 213 and 262 | audit-3's `n2_explore.py start` (not in the tree); `tools/fgt/rescue_load.py`; ten of those presses, on both circuits, are asserted on each console by `test_the_frames_after_a_rescue_fit_too` |
 | The same frames on the gameplay round's build (new fields, drivers, catch-up, the gear on the HUD) | the start: NTSC 230 of 262 lines (87.8 %), PAL 280 of 312 (89.7 %); the probe's ten SELECT presses on two circuits: worst 231 of 262 and 275 of 312; a car held against a barrier until rescued: 201 and 242; none dropped. The every-4th-frame scans of the two rows above were NOT repeated on this build | `tests/fgt_region_probe.py`, `tools/fgt/rescue_load.py`, both consoles |
 | The same frames on round 3's final build (rivals' lanes and lines by grid place; line work one car on an even tick; the line's geometry precomputed) | the start: NTSC 228 of 262 lines (87.0 %), PAL 279 of 312 (89.4 %); the probe's ten SELECT presses: worst 223 of 262 and 265 of 312; the race's first frame, while the screen is still dark (setup: arming, four waypoints of geometry, every rival's first line), 244 of 262; none dropped | `tests/fgt_region_probe.py`, both consoles |
-| **Mid-race** (audit-6 A6-3: the dearest frames were not the start but PAL two-tick frames with the pack together) | whole races scanned frame by frame (`tools/fgt/frame_scan.py`): WORLD GP 1, PAL **295 of 312 (94.6 %)** — the binding case now — and NTSC 236 of 262; STREET CUP 2, PAL 289; none dropped. Round 3's first build reached 297 and one overrun on these; round 2's code with today's WORLD GP 1 field, 306 — the field (the player driving through a bunched pack of big cars) sets this frame more than the code | `tools/fgt/frame_scan.py`; WORLD GP 1's first 20 s asserted on each console by `test_the_dearest_mid_race_frames_fit_too` |
+| **Mid-race** (audit-6 A6-3: the dearest frames were not the start but PAL two-tick frames with the pack together) | whole races scanned frame by frame (`tools/fgt/frame_scan.py`): WORLD GP 1, PAL **295 of 312 (94.6 %)** — the binding case now — and NTSC 236 of 262; STREET CUP 2, PAL 289; none dropped. Round 3's first build reached 297 and one overrun on these; round 2's code with today's WORLD GP 1 field, 306 — the field (the player driving through a bunched pack of big cars) sets this frame more than the code. Audit-7's remediation changed WORLD GP 1's three back cars: on the final build its worst is PAL 275, NTSC 213 (the A7-1 change alone left it at exactly 295 / 236); the dearest frame before a flag measured on the final build is STREET CUP 2's, PAL 289 of 312, NTSC 224 (STREET CUP 3 288, PRO TROPHY 3 283, the other changed fields 274–275 PAL) | `tools/fgt/frame_scan.py`; WORLD GP 1's first 20 s asserted on each console by `test_the_dearest_mid_race_frames_fit_too` |
+| **After the flag** (audit-7 A7-1: every scan stopped at the flag; twelve frames after it the music tick loaded the podium sting — 276 bytes through the audio CPU's handshake in ONE frame, ~85 lines on top of the run home — and on a PAL two-tick frame that overran: one repeated picture) | the flag now shrinks the loader's slice to 64 bytes a frame (`FGT_STING_SLICE`; race exit restores the menu's 512): the sting loads over five frames at ~20 lines each. Whole races scanned on through the run home until the scene begins to leave (`frame_scan.py`), worst frame after the flag NTSC / PAL: ROOKIE CUP 1 171 / 227, STREET CUP 1 172 / 230, STREET CUP 2 166 / 227, STREET CUP 3 156 / 214, PRO TROPHY 3 174 / 234, WORLD GP 1 163 / 231, WORLD GP 2 174 / 235, GRAND FINAL 162 / 222; with EVERY frame after the flag made a PAL two-tick frame (`--two-ticks-home`, the worst whatever the phase the player crosses on): ROOKIE CUP 1 233, STREET CUP 2 227, WORLD GP 1 235, ROOKIE CUP 3 (cut to one lap) 240; none dropped. Before (the one-frame load): NTSC 226 (ROOKIE CUP 1) and 239 (STREET CUP 1) on the load frame; every frame after the flag a PAL two-tick one, seven races cut to one lap: 294–307 of 312 (five over 95 %), and PRO TROPHY 2 overran (one dropped frame) | `tools/fgt/frame_scan.py`; ROOKIE CUP 3 cut to one lap, through the run home, asserted on each console (PAL: every frame two ticks) by `test_the_run_home_after_the_flag_fits_too` |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -543,7 +575,7 @@ profiling build is named. The tests cited re-measure them.
 | The race's VBlank work | ends by line 254 (VBlank is lines 225..261) over 2,400 frames each of three events, with a rescue every 400 | profiling build, `tools/fgt/vblank_probe.py` (a stamp at the hook's exit) |
 | Uninitialised memory read | none on the paths walked: power-on → title → every menu page with and without a car → 7 s of racing | `test_forge_gt_frontend.py` — a path test, not a proof for paths it does not walk |
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
-| Where the event's own stock car finishes, driven by a script (follows the line with the rivals' cut correction, brakes for the line's advised speeds, pulls out to pass on the side of the road the other car is not on; no parts) | round 3, final build: **2nd on all twelve events** (one sweep of all twelve), at most 5 % of a race off the road. `field_estimate.py --calibrate` on that sweep: the rivals within 0–1.8 % of the estimate on eleven events (2.8 % on GRAND FINAL); the stock car 5 % quicker than estimated on NEON HARBOR; the pole car 6–8 % slower than estimated on GRAND CIRCUIT, NEON HARBOR, RED MESA and PINE RIDGE (it holds the inside: §8). Round 2 (an earlier driver): 2nd on ten, 1st on two | `tools/fgt/field_sweep.py --laps`; `tools/fgt/field_estimate.py --calibrate` |
+| Where the event's own stock car finishes, driven by a script (follows the line with the rivals' cut correction, brakes for the line's advised speeds, pulls out to pass on the side of the road the other car is not on; no parts) | after audit-7's remediation: **2nd on all twelve events**, the leader 1.4–2.5 s ahead at the flag on ten (4.1 s WORLD GP 1, 6.2 s WORLD GP 2), at most 1 % of a race off the road, no rescues (round 3's final build: 2nd on all twelve, but 12–15 s behind the leader on STREET CUP 1 and 3, PRO TROPHY 3 and the GRAND FINAL — audit-7 A7-6). Every rival's own pace, the player parked and counted home (`--parked`): every grid in its pace order; the four redesigned leaders 1.5–2.6 % quicker a lap than the stock car (they were 5.6–9.4 %). `field_estimate.py --calibrate` on the build before the remediation (race laps for the stock car, parked laps for the rivals): the rivals within 0.1–2.2 % of the estimate, the stock car 5 % quicker than estimated on NEON HARBOR, the pole car 0.8–5.8 % slower than estimated (round 3 had 9–11 %, from eased race laps). The bracket: audit-7's `late` driver (later braking, 106 % in the corners) wins STREET CUP 1 and PRO TROPHY 3 by 2.0 and 3.0 s; on GRAND CIRCUIT it is slower than the sweep's driver and second. Round 2 (an earlier driver): 2nd on ten, 1st on two | `tools/fgt/field_sweep.py --laps`, `--parked`; `tools/fgt/field_estimate.py --calibrate`; `test_every_field_is_on_the_grid_in_its_measured_pace_order` |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
 The frame budget is the tightest thing in the game. The binding case found
@@ -600,9 +632,9 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_frontend.py` (31) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS) |
 | `test_forge_gt_race_view.py` (26) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots |
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
-| `test_forge_gt_race_rules.py` (20) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the rivals keep their lanes and take their drivers' lines through bends (positions against the converter's centre line); the catch-up slows only a rival far ahead, by its rates, and never brakes it; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
+| `test_forge_gt_race_rules.py` (21) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the rivals keep their lanes and take their drivers' lines through bends (positions against the converter's centre line); every field's grid in its pace order, measured on the emulator with the player parked (all twelve events, each rival's first flying lap from its line crossings); the catch-up slows only a rival far ahead, by its rates, and never brakes it; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
 | `test_forge_gt_audio.py` (6) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads |
-| `test_forge_gt_region.py` (10) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 % |
+| `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
 | `test_fgt_tools.py` (12) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
@@ -661,13 +693,18 @@ melody is taken from an existing game.
   construction; what is left comes off the top rows of the player's own car
   for a frame or two. In a captured frame of that race the car looks whole
   to the eye; nobody has yet looked for the flicker in play.
-- **Frame budget.** The binding case is now mid-race on PAL: a two-tick
-  frame with the player driving through a bunched pack — 295 of 312 lines
-  on WORLD GP 1 (17 spare, the same as round 1's start), found by scanning
-  whole races (§5). The probes and `test_the_dearest_mid_race_frames_fit_too`
-  cover the start, the frames after a rescue and twenty seconds of that
-  race; a human player who drives through a pack differently could find a
-  dearer frame. If one overruns, the cost is a repeated picture, not a fault.
+- **Frame budget.** The binding case found in round 3 was mid-race on PAL: a
+  two-tick frame with the player driving through a bunched pack — 295 of 312
+  lines on WORLD GP 1, found by scanning whole races (§5). Audit-7's
+  remediation changed WORLD GP 1's back cars and that frame fell to 275; the
+  dearest pre-flag frame measured on the final build is STREET CUP 2's PAL
+  289 of 312. Audit-7 also found an overrun AFTER the flag (the podium
+  sting's load, A7-1, fixed): the scans now run to the scene's end. The
+  probes, `test_the_dearest_mid_race_frames_fit_too` and
+  `test_the_run_home_after_the_flag_fits_too` cover the start, the frames
+  after a rescue, twenty seconds of WORLD GP 1 and one run home; a human
+  player who drives through a pack differently could find a dearer frame. If
+  one overruns, the cost is a repeated picture, not a fault.
 - **The minimap is a thin line.** BG3 text tiles draw in front of every
   sprite, so the map is the racing line only, thin enough for a car's dot to
   show around it. Over GRAND CIRCUIT's grandstand it is hard to read.
@@ -680,7 +717,11 @@ melody is taken from an existing game.
   second in. Audit-5 bracketed it with a slightly better driver (later
   braking, full grip in bends), who WINS STREET CUP 1, PRO TROPHY 3 and GRAND
   FINAL in the stock car by 16–22 s on the round-2 build: a skilled player
-  will win some events without parts, which the design accepts. (Round 2's
+  will win some events without parts, which the design accepts. Round 3's
+  redesigned leaders took that away (audit-7 A7-6: no scripted driver won
+  anything); since its remediation audit-7's `late` driver wins STREET CUP 1
+  and PRO TROPHY 3 again (by 2.0 and 3.0 s), but on GRAND CIRCUIT it laps
+  slower than the sweep's driver and is second. (Round 2's
   account of the stock car's two wins — "the catch-up is the likely reason" —
   was wrong for GRAND FINAL: its pole car was never 8 waypoints ahead, so
   never eased; it was simply slower than designed. Audit-5 A5-11.)

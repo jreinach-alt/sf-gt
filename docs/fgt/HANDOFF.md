@@ -47,21 +47,38 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
-On round 3's final build (after audit-6's remediation):
+On the build after audit-7's remediation (A7-1, A7-6, A7-2:
+`docs/audit/forge_gt-remediation-7.md`; the last commit message has the md5
+and the counts):
 
-- Every game suite (see the last commit message for the counts and md5).
+- Every game suite, one module a process (299 tests).
 - `make width-check tick-check time-check cleanroom map-check register
-  rail-registered`: clean.
-- The sweep (`tools/fgt/field_sweep.py`): the stock class car **2nd on all
-  twelve events** (record §5).
-- Frame cost: start NTSC 228/262, PAL 279/312; after a rescue 223, 265;
-  mid-race (whole races scanned, `tools/fgt/frame_scan.py`) WORLD GP 1 PAL
-  295/312 — the binding case — and NTSC 236/262; none dropped.
-- Audits: audit-5 (PARTIAL) remediated — audit-6 VERIFIED that remediation.
-  Audit-6 (round 3's three requests: PARTIAL; two HIGH) remediated in
-  `docs/audit/forge_gt-remediation-6.md`. **Audit-7, the validation of that
-  remediation, is owed** (dispatched at the end of this round if its report
-  is not in `docs/audit/`, it is still to do).
+  rail-registered`: clean; `make microzero racer` md5s unchanged.
+- The sweep (`tools/fgt/field_sweep.py --laps`): the stock class car **2nd on
+  all twelve events**; the leader 1.4–2.5 s ahead at its flag on ten, 4.1 s
+  (WORLD GP 1) and 6.2 s (WORLD GP 2) on two. Audit-7 measured 12–15 s on the
+  four fields round 3 redesigned.
+- Every field's grid is its pace order as measured parked (`field_sweep.py
+  --parked`: the player out of the race, so nobody eases), all twelve,
+  asserted by `test_every_field_is_on_the_grid_in_its_measured_pace_order`.
+  Tight pairs: PRO TROPHY 3 cars 2 / 3 0.2 %, STREET CUP 1 cars 2 / 3 0.4 %.
+- The bracket: audit-7's `late` driver now WINS STREET CUP 1 and PRO TROPHY 3
+  (by 2.0 and 3.0 s); on GRAND CIRCUIT it is slower than the sweep's driver
+  (it corners too fast there), so it is second in STREET CUP 3 and the GRAND
+  FINAL. `noline` (never pulls out): 3rd, 4th, 2nd, 2nd on the four.
+- Frame cost: the run home after the flag is scanned now (`frame_scan.py`
+  runs to the scene's end); the podium sting loads 64 bytes a frame over five
+  frames instead of 276 in one (audit-7 A7-1: a PAL two-tick frame overran).
+  After the flag, PAL with every frame forced to two ticks: 227–240 of 312;
+  NTSC 156–182 of 262. Before the flag, on the A7-1-only build, WORLD GP 1 PAL
+  295/312 and NTSC 236 exactly as audit-7 measured; on the final build WORLD
+  GP 1's field changed and its worst fell to 275 / 213 — see the remediation
+  report for the dearest pre-flag frame now. None dropped.
+- Audit-7 (validation of remediation-6): PARTIAL, findings A7-1 … A7-6.
+  A7-1, A7-2, A7-6 remediated (`docs/audit/forge_gt-remediation-7.md`);
+  **the validation of that remediation (audit-8) is owed.** A7-3, A7-4, A7-5
+  are open (A7-4's text errors partly superseded where this remediation
+  rewrote §1.2).
 
 **Not verified:**
 
@@ -74,7 +91,7 @@ On round 3's final build (after audit-6's remediation):
 
 ## 4. Open items, in order
 
-1. **Audit-7** (validation of remediation-6), then any remediation it asks.
+1. **Audit-8** (validation of remediation-7), then A7-3, A7-4, A7-5 (open).
 2. **The owner's play-test** of round 3.
 3. **Inside lines on fast bends** (record §8): a rival holding the inside
    takes the centre line's advised speed through a tighter radius; on GRAND
@@ -86,8 +103,12 @@ On round 3's final build (after audit-6's remediation):
 5. **Rivals do not pass one another** (lane-swapping tried, taken out).
 6. **The estimate's corrections** (`EVENT_BIAS`, `PLAYER_BIAS`,
    `LEADER_BIAS`) belong to the kernel and driver they were measured with:
-   after any AI or sweep-driver change, re-sweep all twelve with `--laps`,
-   `--calibrate`, and redesign what misses (record §1.2).
+   after any AI or sweep-driver change, re-sweep all twelve with `--laps`
+   AND `--parked 3` (a race eases its leader: only parked laps are a
+   leader's pace), `--calibrate` with the race logs first and the parked
+   logs after, and redesign what misses (record §1.2) — then check the
+   order parked; `--design` alone bunched fields on NEON HARBOR and PINE
+   RIDGE.
 7. **`make gates`** on the head commit.
 8. Smaller, recorded (record §8): no slipstream; manual gears bare;
    initials A–Z, and a first-release career has no way to get initials; one
