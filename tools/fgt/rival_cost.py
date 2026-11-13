@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""rival_cost.py — what the five rivals cost a race tick, in scanlines.
+
+Needs the PROFILING build (`make forge_gt FGT_DEFS="-D FGT_PROFILE"`, with a
+`touch game/forge_gt/main.asm` before and after), which stamps the beam's
+scanline into US_PROF[7] when the player's car has been stepped and into
+US_PROF[8] when the five rivals have (fgt_race.asm fgtr_tick). The rivals'
+cost of a tick is the difference. On a PAL two-tick frame the stamps are the
+second tick's.
+
+    python3 tools/fgt/rival_cost.py 11 --frozen DIR [--seconds 60] [--noline]
+
+Races the event in its stock class car with the sweep's driver (or the pack
+driver) from the green and prints the distribution of the rivals' cost per
+tick: mean, the 99th centile, the worst, and the frames it came on.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "fgt"))
+sys.path.insert(0, str(ROOT / "vendor"))
+import field_sweep as FS  # noqa: E402
+import play  # noqa: E402
+from field_estimate import CLASS_CAR  # noqa: E402
+from machine import Machine, MemoryType  # noqa: E402
+
+W = MemoryType.SnesWorkRam
+SR = MemoryType.SnesSaveRam
+
+
+def measure(event: int, seconds: float, noline: bool = False) -> dict:
+    with Machine(str(play.ROM)) as m:
+        m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+        g = play.Career(m)
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        g.enter_event(event, settle=1)
+        lines = 312 if m.read_u16(W, g.sym("ES_RGN_PAL")["start"]) else 262
+        path = g.load_path(g.g8("US_TRACK"))
+        state = {"side": 0, "hold": 0, "flip": 0, "noline": noline}
+        prof = g.sym("US_PROF")["start"]
+        if g.sym("US_PROF")["size"] < 18:
+            raise SystemExit("rival_cost: this ROM's US_PROF has no stamps 7 and 8")
+        costs, kern = [], []
+        racing = 0
+        while g.scene() == 2 and g.race("US_PHASE") < 2:
+            pad = {}
+            if g.race("US_PHASE") == 1:
+                pad, _ = FS.pad_for(g, g.cars(), path, state)
+                racing += 1
+                if seconds and racing > seconds * 60:
+                    break
+            m.advance(1, pad1=pad)
+            if g.race("US_PHASE") != 1:
+                continue
+            p = [m.read_u16(W, prof + 2 * k) for k in range(9)]
+            costs.append((p[8] - p[7]) % lines)
+            kern.append((p[1] - p[0]) % lines)
+    s = sorted(costs)
+    return {"lines": lines, "n": len(costs), "mean": sum(costs) / max(len(costs), 1),
+            "p99": s[int(0.99 * (len(s) - 1))] if s else 0, "max": s[-1] if s else 0,
+            "kernel_mean": sum(kern) / max(len(kern), 1), "kernel_max": max(kern) if kern else 0}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("event", type=int)
+    ap.add_argument("--seconds", type=float, default=0.0)
+    ap.add_argument("--noline", action="store_true", help="the pack driver (never pulls out)")
+    ap.add_argument("--frozen", type=Path)
+    a = ap.parse_args()
+    if a.frozen:
+        play.ROM = a.frozen / "forge_gt.sfc"
+        play.ASSETS = a.frozen / "assets"
+        play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
+    r = measure(a.event, a.seconds, a.noline)
+    print(f"event {a.event} ({r['lines']} lines): {r['n']} racing frames; the rivals a tick: "
+          f"mean {r['mean']:.1f} lines, p99 {r['p99']}, worst {r['max']}; "
+          f"race tick + sound (stamps 0..1): mean {r['kernel_mean']:.1f}, worst {r['kernel_max']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

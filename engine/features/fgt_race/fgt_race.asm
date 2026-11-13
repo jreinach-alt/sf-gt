@@ -573,6 +573,7 @@ fgtr_arm:
     dex
     dex
     bne @line
+    jsr fgtl_arm                        ; (baked lines: the followers' setup)
     lda a:CAR_H
     sta z:US_CAM_H
     stz z:US_TICKS
@@ -698,10 +699,15 @@ fgtr_tick:
     stx z:RC_CAR
     jsr fgtr_car
     ldx z:RC_CAR
+    bne :+
+    FGT_PROF 7                          ; (profiling: the player's car done)
+:   .a16
+    .i16
     inx
     inx
     cpx #FGT_CAR_STRIDE
     bcc @car
+    FGT_PROF 8                          ; (profiling: the five rivals done)
     jsr fgtr_collide
     jsr fgtr_rules
     ; the gearbox every tick when it is the player's: a manual box's limiter
@@ -776,6 +782,20 @@ fgtr_car:
     jsr fgtr_pad
     bra @drive
 @rival:
+    .a16
+    .i16
+    ; ---- on a circuit with baked lines a rival FOLLOWS one (fgt_lines.asm):
+    ; no steering, pedals or slide — its run along the line is its position.
+    ; (The player's car, driving itself home after the flag, still steers.)
+    cpx #0
+    beq @steer
+    lda a:US_BAKED
+    beq @steer
+    jsr fgtl_tick
+    ldx z:RC_CAR
+    jsr fgtr_track
+    jmp fgtr_rescue
+@steer:
     .a16
     .i16
     jsr fgtr_ai
@@ -2256,7 +2276,7 @@ fgtr_rescue_now:
     tsb z:US_EV
 :   .a16
     .i16
-    rts
+    jmp fgtl_rescued                    ; (a follower: back on its own line)
 
 ; --- fgtr_collide: car-to-car contact ----------------------------------------
 ; Every pair closer than FGT_CAR_RADIUS on both axes is pushed one texel apart
@@ -2344,6 +2364,12 @@ fgtr_collide:
     dec a
     and #FGT_WORLD_MASK
     sta a:CAR_X, y
+    ; (a follower pushed moves across the road: fgt_lines.asm fgtl_bump)
+    jsr fgtl_px
+    phx
+    tyx
+    jsr fgtl_mx
+    plx
     bra @nextj
 @xneg:
     .a16
@@ -2356,6 +2382,11 @@ fgtr_collide:
     inc a
     and #FGT_WORLD_MASK
     sta a:CAR_X, y
+    jsr fgtl_mx
+    phx
+    tyx
+    jsr fgtl_px
+    plx
     bra @nextj
 @alongy:
     .a16
@@ -2371,6 +2402,11 @@ fgtr_collide:
     dec a
     and #FGT_WORLD_MASK
     sta a:CAR_Y, y
+    jsr fgtl_py
+    phx
+    tyx
+    jsr fgtl_my
+    plx
     bra @nextj
 @yneg:
     .a16
@@ -2383,6 +2419,11 @@ fgtr_collide:
     inc a
     and #FGT_WORLD_MASK
     sta a:CAR_Y, y
+    jsr fgtl_my
+    phx
+    tyx
+    jsr fgtl_py
+    plx
 @nextj:
     .a16
     .i16

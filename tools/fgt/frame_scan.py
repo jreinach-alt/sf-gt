@@ -55,13 +55,16 @@ SR = MemoryType.SnesSaveRam
 
 
 def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bool = False,
-         laps: int = 0) -> dict:
+         laps: int = 0, noline: bool = False) -> dict:
     """Race `event` in its stock class car on the console this process runs
     as. `seconds` > 0 stops after that much racing (and so before the flag);
     `home` scans on past the flag until the scene begins to leave;
     `two_ticks_home` (PAL) makes every frame after the flag a two-tick one;
     `laps` > 0 shortens the race to that many laps at the green (the field
     is closer together at an early flag: a dearer run home, sooner).
+    `noline`: the driver never pulls out to pass — it sits in the pack
+    behind whoever is ahead (audit-8 A8-1: the sweep's driver, which gets
+    by, hid the dearest frame).
     Returns {lines, frames, worst, top (frame, cost, ticks), dropped (frame
     numbers)} for the race up to the flag, and the same keys prefixed
     `home_` for the frames from the flag on (`home_frames` 0 if not
@@ -77,7 +80,7 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
         if two_ticks_home and lines != 312:
             raise ValueError("--two-ticks-home is a PAL measurement")
         path = g.load_path(g.g8("US_TRACK"))
-        state = {"side": 0, "hold": 0, "flip": 0}
+        state = {"side": 0, "hold": 0, "flip": 0, "noline": noline}
         fr = g.sym("US_FRAMES", "race")["start"]
         load = g.sym("US_LOAD_V")["start"]
         palf = g.sym("US_PALF", "race")["start"]
@@ -134,12 +137,15 @@ def main() -> int:
                     help="PAL: every frame after the flag a two-tick one (the run home at its worst)")
     ap.add_argument("--laps", type=int, default=0, help="shorten the race to this many laps at the green")
     ap.add_argument("--frozen", type=Path, help="read the ROM, assets and symbol map from this copy")
+    ap.add_argument("--noline", action="store_true",
+                    help="the pack driver: never pulls out to pass (audit-8 A8-1)")
     a = ap.parse_args()
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"
         play.ASSETS = a.frozen / "assets"
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
-    r = scan(a.event, a.seconds, home=not a.to_flag, two_ticks_home=a.two_ticks_home, laps=a.laps)
+    r = scan(a.event, a.seconds, home=not a.to_flag, two_ticks_home=a.two_ticks_home, laps=a.laps,
+             noline=a.noline)
     for pre, what in (("", "to the flag"), ("home_", "after the flag" + (", every frame two ticks" if a.two_ticks_home else ""))):
         if pre and not r["home_frames"]:
             continue

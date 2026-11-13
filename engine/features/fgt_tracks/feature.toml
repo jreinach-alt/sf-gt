@@ -43,6 +43,15 @@ name = "fgt_paths"
 bytes = 15360            # 6 x 320 x 8 B
 dma_source = false
 
+# The rivals' baked lines (tools/fgt/lines_bake.py; fgt_race's fgt_lines.asm):
+# the spike carries GRAND CIRCUIT only — 840 stations of centre line (12.4
+# position, heading), four lines (offset a station, speed and a passing
+# window a cell of two), waypoint -> station, and the maneuver curves.
+[[claims.rom]]
+name = "fgt_lines"
+bytes = 12288
+dma_source = false
+
 # --- the six horizons (docs/fgt/art_bible.md section 4), one per track -------
 #   sky_chr   theme t = chunk t >> 2, offset (t & 3) * 8192
 #   sky_map   theme t = base + t * 1536  (two 32 x 12 halves, left then right)

@@ -2039,6 +2039,7 @@ FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
 FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
 FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
 FGT_TRACKS := $(FGT_A)/fgt_world.bin $(FGT_MAP)/fgt_tracks.inc
+FGT_LINES  := $(FGT_A)/fgt_lines.bin $(FGT_MAP)/fgt_lines.inc
 
 $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
@@ -2058,6 +2059,13 @@ $(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
 	mkdir -p $(FGT_A) $(FGT_MAP)
 	$(PY) tools/fgt/stage_assets.py $(FGT_A)
 	$(PY) tools/fgt/pack.py $(FGT_A) $(FGT_MAP)
+
+# the rivals' baked lines (the spike: GRAND CIRCUIT) — from the circuit's
+# geometry alone, so a change here does not rebuild the floors
+$(FGT_LINES) &: tools/fgt/lines_bake.py tools/fgt/trackgeom.py \
+		art/fgt/tracks/track_defs.py | $(BUILD)
+	mkdir -p $(FGT_A) $(FGT_MAP)
+	$(PY) tools/fgt/lines_bake.py $(FGT_A) $(FGT_MAP)
 
 $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
 		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
@@ -2085,7 +2093,7 @@ $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
-		$(FGT_GAME) $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
+		$(FGT_LINES) $(FGT_GAME) $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
 		$(VROM)/sf_asm.inc $(VROM)/lorom_4m.cfg | $(BUILD)
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)

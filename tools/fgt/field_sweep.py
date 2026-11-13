@@ -102,6 +102,8 @@ def pad_for(g, cars, path, state) -> tuple:
             if blocked is None or fwd < blocked[0]:
                 road = wrap(r["X"] - lx) * lrx + wrap(r["Y"] - ly) * lry
                 blocked = (fwd, lat, road)
+    if blocked and state.get("noline"):
+        blocked = None                       # the pack driver: never pulls out
     if blocked:
         if not state["side"]:
             # pass on the side of the road the other car is NOT on: a rival

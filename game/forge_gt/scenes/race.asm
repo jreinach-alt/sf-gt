@@ -14,6 +14,7 @@
     .include "fgt_text_bg.asm"
     .include "fgt_text_pal.asm"
     .include "fgt_race.asm"
+    .include "fgt_lines.asm"
     .include "fgt_snd.asm"
     .include "fgt_cars.asm"
     .include "fgt_hud.asm"

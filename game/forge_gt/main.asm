@@ -14,6 +14,7 @@ SF_HDR_TITLE_SET = 1
 .assert SF_INC_FORMAT = 1, error, "forge_gt: engine_state include format changed"
 .include "fgt_camera.inc"               ; GENERATED (tools/fgt/gen_tables.py)
 .include "fgt_tracks.inc"               ; GENERATED (tools/fgt/pack.py)
+.include "fgt_lines.inc"                ; GENERATED (tools/fgt/lines_bake.py)
 .include "fgt_game.inc"                 ; GENERATED (tools/fgt/gen_game_data.py)
 .include "fgt_game_strings.inc"
 .include "forge_gt.inc"
@@ -163,25 +164,23 @@ FGT_BLOB fgt_sky_grad_bin, "fgt/fgt_sky_grad.bin", ES_R_FGT_SKY_GRAD_BANK, ES_R_
 FGT_BLOB fgt_font_pal_bin, "fgt/fgt_font_pal.bin", ES_R_FGT_FONT_PAL_BANK, ES_R_FGT_FONT_PAL_ADDR, ES_R_FGT_FONT_PAL_SIZE
 FGT_BLOB fgt_hud_obj_pal_bin, "fgt/fgt_hud_obj_pal.bin", ES_R_FGT_HUD_OBJ_PAL_BANK, ES_R_FGT_HUD_OBJ_PAL_ADDR, ES_R_FGT_HUD_OBJ_PAL_SIZE
 FGT_BLOB fgt_ui_event_chr_bin, "fgt/fgt_ui_event_chr.bin", ES_R_FGT_UI_EVENT_CHR_BANK, ES_R_FGT_UI_EVENT_CHR_ADDR, ES_R_FGT_UI_EVENT_CHR_SIZE
+FGT_BLOB fgt_lines_bin, "fgt/fgt_lines.bin", ES_R_FGT_LINES_BANK, ES_R_FGT_LINES_ADDR, ES_R_FGT_LINES_SIZE
+FGT_BLOB fgt_ui_home_chr_bin, "fgt/fgt_ui_home_chr.bin", ES_R_FGT_UI_HOME_CHR_BANK, ES_R_FGT_UI_HOME_CHR_ADDR, ES_R_FGT_UI_HOME_CHR_SIZE
 FGT_BLOB fgt_stats_bin, "fgt/fgt_stats.bin", ES_R_FGT_STATS_BANK, ES_R_FGT_STATS_ADDR, ES_R_FGT_STATS_SIZE
 FGT_BLOB fgt_sin_bin, "fgt/fgt_sin.bin", ES_R_FGT_SIN_BANK, ES_R_FGT_SIN_ADDR, ES_R_FGT_SIN_SIZE
 FGT_BLOB fgt_proj_t_bin, "fgt/fgt_proj_t.bin", ES_R_FGT_PROJ_T_BANK, ES_R_FGT_PROJ_T_ADDR, ES_R_FGT_PROJ_T_SIZE
 FGT_BLOB fgt_icons_pal_bin, "fgt/fgt_icons_pal.bin", ES_R_FGT_ICONS_PAL_BANK, ES_R_FGT_ICONS_PAL_ADDR, ES_R_FGT_ICONS_PAL_SIZE
 FGT_BLOB fgt_sky_bd_bin, "fgt/fgt_sky_bd.bin", ES_R_FGT_SKY_BD_BANK, ES_R_FGT_SKY_BD_ADDR, ES_R_FGT_SKY_BD_SIZE
-FGT_BLOB fgt_ui_home_chr_bin, "fgt/fgt_ui_home_chr.bin", ES_R_FGT_UI_HOME_CHR_BANK, ES_R_FGT_UI_HOME_CHR_ADDR, ES_R_FGT_UI_HOME_CHR_SIZE
+FGT_BLOB fgt_ui_shop_chr_bin, "fgt/fgt_ui_shop_chr.bin", ES_R_FGT_UI_SHOP_CHR_BANK, ES_R_FGT_UI_SHOP_CHR_ADDR, ES_R_FGT_UI_SHOP_CHR_SIZE
 FGT_BLOB fgt_sky_map_bin, "fgt/fgt_sky_map.bin", ES_R_FGT_SKY_MAP_BANK, ES_R_FGT_SKY_MAP_ADDR, ES_R_FGT_SKY_MAP_SIZE
 FGT_BLOB fgt_icons_bin, "fgt/fgt_icons.bin", ES_R_FGT_ICONS_BANK, ES_R_FGT_ICONS_ADDR, ES_R_FGT_ICONS_SIZE
-FGT_BLOB fgt_ui_shop_chr_bin, "fgt/fgt_ui_shop_chr.bin", ES_R_FGT_UI_SHOP_CHR_BANK, ES_R_FGT_UI_SHOP_CHR_ADDR, ES_R_FGT_UI_SHOP_CHR_SIZE
-FGT_BLOB fgt_hud_obj_bin, "fgt/fgt_hud_obj.bin", ES_R_FGT_HUD_OBJ_BANK, ES_R_FGT_HUD_OBJ_ADDR, ES_R_FGT_HUD_OBJ_SIZE
-FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS_ADDR, ES_R_FGT_MINIS_SIZE
-FGT_BLOB fgt_sky_pal_bin, "fgt/fgt_sky_pal.bin", ES_R_FGT_SKY_PAL_BANK, ES_R_FGT_SKY_PAL_ADDR, ES_R_FGT_SKY_PAL_SIZE
-FGT_BLOB fgt_bear_bin, "fgt/fgt_bear.bin", ES_R_FGT_BEAR_BANK, ES_R_FGT_BEAR_ADDR, ES_R_FGT_BEAR_SIZE
 FGT_BLOB fgt_paths_bin, "fgt/fgt_paths.bin", ES_R_FGT_PATHS_BANK, ES_R_FGT_PATHS_ADDR, ES_R_FGT_PATHS_SIZE
+FGT_BLOB fgt_hud_obj_bin, "fgt/fgt_hud_obj.bin", ES_R_FGT_HUD_OBJ_BANK, ES_R_FGT_HUD_OBJ_ADDR, ES_R_FGT_HUD_OBJ_SIZE
 FGT_BLOB fgt_car_dir_bin, "fgt/fgt_car_dir.bin", ES_R_FGT_CAR_DIR_BANK, ES_R_FGT_CAR_DIR_ADDR, ES_R_FGT_CAR_DIR_SIZE
-FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
-FGT_BLOB fgt_ui_panels_bin, "fgt/fgt_ui_panels.bin", ES_R_FGT_UI_PANELS_BANK, ES_R_FGT_UI_PANELS_ADDR, ES_R_FGT_UI_PANELS_SIZE
-FGT_BLOB fgt_proj_y_bin, "fgt/fgt_proj_y.bin", ES_R_FGT_PROJ_Y_BANK, ES_R_FGT_PROJ_Y_ADDR, ES_R_FGT_PROJ_Y_SIZE
 FGT_BLOB fgt_ui_event_map_bin, "fgt/fgt_ui_event_map.bin", ES_R_FGT_UI_EVENT_MAP_BANK, ES_R_FGT_UI_EVENT_MAP_ADDR, ES_R_FGT_UI_EVENT_MAP_SIZE
+FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
+FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS_ADDR, ES_R_FGT_MINIS_SIZE
+FGT_BLOB fgt_ui_panels_bin, "fgt/fgt_ui_panels.bin", ES_R_FGT_UI_PANELS_BANK, ES_R_FGT_UI_PANELS_ADDR, ES_R_FGT_UI_PANELS_SIZE
 FGT_BLOB fgt_ui_home_map_bin, "fgt/fgt_ui_home_map.bin", ES_R_FGT_UI_HOME_MAP_BANK, ES_R_FGT_UI_HOME_MAP_ADDR, ES_R_FGT_UI_HOME_MAP_SIZE
 FGT_BLOB fgt_ui_shop_map_bin, "fgt/fgt_ui_shop_map.bin", ES_R_FGT_UI_SHOP_MAP_BANK, ES_R_FGT_UI_SHOP_MAP_ADDR, ES_R_FGT_UI_SHOP_MAP_SIZE
 FGT_BLOB fgt_ui_title_map_bin, "fgt/fgt_ui_title_map.bin", ES_R_FGT_UI_TITLE_MAP_BANK, ES_R_FGT_UI_TITLE_MAP_ADDR, ES_R_FGT_UI_TITLE_MAP_SIZE
@@ -189,7 +188,10 @@ FGT_BLOB fgt_proj_k_bin, "fgt/fgt_proj_k.bin", ES_R_FGT_PROJ_K_BANK, ES_R_FGT_PR
 FGT_BLOB fgt_font_bin, "fgt/fgt_font.bin", ES_R_FGT_FONT_BANK, ES_R_FGT_FONT_ADDR, ES_R_FGT_FONT_SIZE
 FGT_BLOB fgt_surfaces_bin, "fgt/fgt_surfaces.bin", ES_R_FGT_SURFACES_BANK, ES_R_FGT_SURFACES_ADDR, ES_R_FGT_SURFACES_SIZE
 FGT_BLOB fgt_floor_pals_bin, "fgt/fgt_floor_pals.bin", ES_R_FGT_FLOOR_PALS_BANK, ES_R_FGT_FLOOR_PALS_ADDR, ES_R_FGT_FLOOR_PALS_SIZE
+FGT_BLOB fgt_proj_y_bin, "fgt/fgt_proj_y.bin", ES_R_FGT_PROJ_Y_BANK, ES_R_FGT_PROJ_Y_ADDR, ES_R_FGT_PROJ_Y_SIZE
+FGT_BLOB fgt_sky_pal_bin, "fgt/fgt_sky_pal.bin", ES_R_FGT_SKY_PAL_BANK, ES_R_FGT_SKY_PAL_ADDR, ES_R_FGT_SKY_PAL_SIZE
 FGT_BLOB fgt_car_paints_bin, "fgt/fgt_car_paints.bin", ES_R_FGT_CAR_PAINTS_BANK, ES_R_FGT_CAR_PAINTS_ADDR, ES_R_FGT_CAR_PAINTS_SIZE
+FGT_BLOB fgt_bear_bin, "fgt/fgt_bear.bin", ES_R_FGT_BEAR_BANK, ES_R_FGT_BEAR_ADDR, ES_R_FGT_BEAR_SIZE
 FGT_BLOB fgt_ui_event_pal_bin, "fgt/fgt_ui_event_pal.bin", ES_R_FGT_UI_EVENT_PAL_BANK, ES_R_FGT_UI_EVENT_PAL_ADDR, ES_R_FGT_UI_EVENT_PAL_SIZE
 FGT_BLOB fgt_ui_home_pal_bin, "fgt/fgt_ui_home_pal.bin", ES_R_FGT_UI_HOME_PAL_BANK, ES_R_FGT_UI_HOME_PAL_ADDR, ES_R_FGT_UI_HOME_PAL_SIZE
 FGT_BLOB fgt_ui_shop_pal_bin, "fgt/fgt_ui_shop_pal.bin", ES_R_FGT_UI_SHOP_PAL_BANK, ES_R_FGT_UI_SHOP_PAL_ADDR, ES_R_FGT_UI_SHOP_PAL_SIZE

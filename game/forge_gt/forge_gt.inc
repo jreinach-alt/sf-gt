@@ -39,7 +39,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 33
+FGT_CAR_FIELDS = 57
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -78,8 +78,35 @@ FGT_CAR_FIELDS = 33
     CF_LWP                      ; the waypoint CF_LDX / CF_LDY were worked out for
     CF_LDX                      ; where it aims, relative to the centre line's
     CF_LDY                      ;   point: signed texels (fgtr_line)
+    ; ---- a FOLLOWER: a rival on a circuit with baked lines (fgt_lines.asm;
+    ; tools/fgt/lines_bake.py). Zero on every other circuit.
+    CF_ST                       ; its station on the lap (16 texels of centre line)
+    CF_SF                       ; ...and how far into it: 1/256 texel, 0..4095
+    CF_LN                       ; the line it is on (0..FGT_LN_NL-1)
+    CF_HOME                     ; the line it goes back to after a pass
+    CF_LAT                      ; how far it is off that line: 8.8 texels, + right
+    CF_MP                       ; a maneuver's run done, 1/16 texel
+    CF_MK                       ; the maneuver's run, log2 texels (0: none)
+    CF_ML0                      ; ...and the offset it began from (8.8)
+    CF_MHA                      ; ...and its steepest heading change (65536ths)
+    CF_TGT                      ; the line's pace for this car at this cell (8.8)
+    CF_CELL                     ; the cell and line CF_TGT is for (line * 512 + cell)
+    CF_QX                       ; the line's point at this station (12.4 texels)
+    CF_QY
+    CF_QDX                      ; ...to the next station's (12.4)
+    CF_QDY
+    CF_NX                       ; the right of travel at this station (8.8)
+    CF_NY
+    CF_NDX                      ; ...to the next station's
+    CF_NDY
+    CF_HH                       ; the line's heading at this station (65536ths)
+    CF_HD                       ; ...to the next station's
+    CF_PASS                     ; passing: the car being passed * 2 + 1, + 128 if
+                                ; yielding (0: on its own line)
+    CF_HIT                      ; ticks since a contact still to run before it may rejoin
+    CF_D16                      ; its line's offset at this station (1/16 texel)
 .endenum
-.assert CF_LDY + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_D16 + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0
