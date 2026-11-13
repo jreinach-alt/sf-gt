@@ -43,6 +43,9 @@ class Rows:
         self.vmax = w(off["VMAX"] + top * 2, 1)[0]
         self.brake = w(off["BRAKE"] + brk * 2, 1)[0] >> 8
         self.slip_max = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
+        self.slip_hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
+        self.slip_free = int(round(CAT.SLIP_FREE_DEG / 360.0 * 65536))
+        self.slip_back = int(round(CAT.SLIP_BACK_DEG / 360.0 * 65536))
         self.grass = (int(round(CAT.GRASS_CAP * 256)), int(round(CAT.GRASS_DRAG * 256)))
         self.sand = (int(round(CAT.SAND_CAP * 256)), int(round(CAT.SAND_DRAG * 256)))
 
@@ -59,10 +62,12 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     spd, spf, h, vd, surf = st["SPD"], st["SPF"], st["H"], st["VD"], st["SURF"]
     band = min(spd >> 7, CAT.BANDS - 1)
     # ---- the pad: the nose turns at the handling row's rate -----------------
+    # (on the brake the nose comes round half as fast again)
+    rate = T.steer[band] + (T.steer[band] >> 1) if joy & JOY_Y else T.steer[band]
     if joy & JOY_LEFT:
-        h = (h - T.steer[band]) & 0xFFFF
+        h = (h - rate) & 0xFFFF
     if joy & JOY_RIGHT:
-        h = (h + T.steer[band]) & 0xFFFF
+        h = (h + rate) & 0xFFFF
     # ---- grip: the direction of travel follows, as fast as the tyres allow --
     g = T.grip[band] >> 1 if surf >= SURF_GRASS else T.grip[band]
     d = (h - vd) & 0xFFFF
@@ -74,10 +79,15 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     else:
         slip = d - g
         vd = (vd + sign * g) & 0xFFFF
-        if slip >= T.slip_max:
-            h = (vd + sign * T.slip_max) & 0xFFFF
-            slip = T.slip_max
-        spd = max(0, spd - (slip >> 7))
+        # a slide needs the brake, or grass under the car: on the road and
+        # off the brake the nose leads by SLIP_HOLD at most, and a slide left
+        # over from the brake comes back to that SLIP_BACK a tick
+        if (joy & JOY_Y) or surf >= SURF_GRASS:
+            slip = min(slip, T.slip_max)
+        elif slip > T.slip_hold:
+            slip = max(T.slip_hold, slip - T.slip_back)
+        h = (vd + sign * slip) & 0xFFFF
+        spd = max(0, spd - (max(0, slip - T.slip_free) >> 7))
     # ---- throttle, brake, coast ---------------------------------------------
     if joy & JOY_Y:
         spd = max(0, spd - T.brake)

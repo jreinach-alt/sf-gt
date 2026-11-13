@@ -99,10 +99,13 @@ def drive(s: Session, script, T: Rows | None = None):
     return trace, checked
 
 
-# the same exercise for every car: a launch, a sweep, a slide, a stop
+# the same exercise for every car: a launch, a held sweep (an arc at the
+# tyres' limit), a lift, a sweep the other way, a SLIDE asked for on the brake,
+# the slide coming back when the brake is released, and a stop
 EXERCISE = [(150, {"b": True}), (30, {"b": True, "right": True}),
             (20, {"b": True}), (45, {"right": True}),
-            (25, {"b": True, "left": True}), (120, {"y": True})]
+            (25, {"b": True, "left": True}), (22, {"y": True, "left": True}),
+            (30, {"b": True, "left": True}), (120, {"y": True})]
 
 
 @pytest.mark.parametrize("model,parts", [
@@ -244,59 +247,116 @@ def test_brake_parts_shorten_the_stop():
     assert d_b < d_a * 0.85, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
 
 
+LEAD_IN = 240          # ticks of throttle from the grid of the oval before the corner
+
+
+def lead_of(t) -> int:
+    """How far the heading leads the travel direction, heading units."""
+    return abs(((t["H"] - t["VD"] + 0x8000) & 0xFFFF) - 0x8000)
+
+
+def corner_from_the_grid(model, parts, corner):
+    """LEAD_IN ticks of throttle on the oval, then `corner` (a script). Returns
+    the whole trace and how many ticks of the corner the car was on tarmac and
+    untouched (a held LEFT from the last grid slot has about fifty before it
+    runs out of road: the arc at 150 km/h is wider than the circuit)."""
+    tr = run(model, parts, [(LEAD_IN, {"b": True})] + corner, event=2)
+    n = next((i for i, t in enumerate(tr[LEAD_IN:])
+              if t["SURF"] != 0 or t["ev"] & (EV_WALL | EV_CONTACT)), len(tr) - LEAD_IN)
+    return tr, n
+
+
+def path_grip(tr, first, last) -> float:
+    """The lateral grip the car's PATH shows over ticks first..last: the turn
+    of the travel direction times the centre speed of the band it was in (the
+    grip table holds a_lat / that speed for each half-texel band) — median."""
+    out = []
+    for p, t in zip(tr[first - 1:last], tr[first:last]):
+        w = ((p["VD"] - t["VD"]) & 0xFFFF) / 65536.0 * 2 * math.pi
+        band = min(int(p["SPD"] / 256.0 / CAT.BAND_W), 15)
+        out.append(w * max((band + 0.5) * CAT.BAND_W, 0.5))
+    return sorted(out)[len(out) // 2]
+
+
+def test_holding_the_d_pad_is_an_arc_at_the_tyres_limit_not_a_slide():
+    """The owner's play-test: "a little too punishing/sensitive to holding
+    down right or left to steer before you start losing speed and the tires
+    squeal". In the first build the nose out-turned the tyres whenever the
+    d-pad was held above about 100 km/h, and the slide that followed took the
+    starter car from 160 km/h to 80 in a second and a half.
+
+    Three cars, stock, at speed, full lock HELD on the throttle: the nose
+    never leads the travel direction by more than the held angle (four
+    degrees) past what the tyres turn in a tick; the car does not lose
+    speed; the slip stays under the squeal's threshold; and its path turns
+    at its own tyres' limit, to half a grip level."""
+    hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
+    snd = (SUPERFORGE / "engine" / "features" / "fgt_snd" / "fgt_snd.asm").read_text()
+    assert "FGSN_SQUEAL_SLIP   = FGT_SLIP_HOLD + " in snd, "the squeal's threshold is no longer set above the held angle"
+    for model in (0, 2, 5):
+        tr, n = corner_from_the_grid(model, [], [(70, {"b": True, "left": True})])
+        assert n >= 40, f"model {model}: only {n} ticks of the corner on the road"
+        entry = tr[LEAD_IN - 1]["SPD"]
+        assert entry > 256 * 2.4, f"model {model}: only {entry / 256 * 60:.0f} km/h at turn-in"
+        # (after a tick the heading's lead over the travel direction IS the
+        # slip: the travel direction has just been turned by all the tyres give)
+        slips = [lead_of(t) for t in tr[LEAD_IN:LEAD_IN + n]]
+        assert max(slips) <= hold, \
+            f"model {model}: the nose led the travel direction by {max(slips)} units; the held angle is {hold}"
+        assert max(slips) == hold, f"model {model}: full lock never reached the held angle ({max(slips)})"
+        slowest = min(t["SPD"] for t in tr[LEAD_IN:LEAD_IN + n])
+        assert slowest >= entry - 8, \
+            f"model {model}: holding the d-pad took the car from {entry / 256 * 60:.0f} to {slowest / 256 * 60:.0f} km/h"
+        limit = CAT.a_lat(levels(model)[2])
+        half = (CAT.a_lat(levels(model)[2] + 1) - limit) / 2
+        got = path_grip(tr, LEAD_IN + 20, LEAD_IN + n)
+        assert abs(got - limit) < half, f"model {model}: the path pulled {got:.4f}; its tyres' limit is {limit:.4f}"
+
+
+def test_the_brake_starts_a_slide_and_letting_it_go_ends_it():
+    """A slide is asked for. At speed, with the brake down, full lock brings
+    the nose round half as fast again and lets it run out past the held angle
+    — and the slide scrubs speed on top of the brake. Off the brake and back
+    on the throttle, still on full lock, the slide comes back to the held
+    angle without ever growing, and stays there."""
+    hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
+    full = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
+    tr, n = corner_from_the_grid(2, [], [(14, {"y": True, "left": True}), (30, {"b": True, "left": True})])
+    assert n >= 36, f"only {n} ticks of the manoeuvre on the road"
+    braking = [lead_of(t) for t in tr[LEAD_IN:LEAD_IN + 14]]
+    assert max(braking) > hold * 2, f"on the brake the nose only led by {max(braking)} units (held angle {hold})"
+    assert max(braking) <= full
+    straight, _n = corner_from_the_grid(2, [], [(14, {"y": True})])
+    assert tr[LEAD_IN + 13]["SPD"] < straight[LEAD_IN + 13]["SPD"] - 8, \
+        f"sliding on the brake left {tr[LEAD_IN + 13]['SPD']}, braking straight {straight[LEAD_IN + 13]['SPD']}"
+    after = [lead_of(t) for t in tr[LEAD_IN + 14:LEAD_IN + min(n, 44)]]
+    assert all(b <= a for a, b in zip(after, after[1:]) if a > hold), f"the slide grew after the brake came off: {after}"
+    assert after[-1] <= hold, f"off the brake the nose still leads by {after[-1]} (held angle {hold})"
+
+
 def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
-    """Holding full lock at speed.
+    """Holding full lock at speed (an arc at the tyres' limit: see above).
 
-    stock       the car slides, and while it does its PATH turns at the rate
-                its tyres allow;
-    tyres       the path pulls harder, the car slides for less of the corner
-                and carries more speed round it;
-    suspension  the NOSE comes round sooner (the heading leads the travel
-                direction further). The suspension parts also carry a grip
-                level each in the catalogue, so its path pulls at the limit
-                of ITS levels, two above stock.
-
-    The limit is checked for each car against its OWN grip level from the
-    catalogue, to under half a level (audit-2 N8: a fifth either way spanned
-    six levels and could not tell them apart). The grip table holds one turn
-    rate for each half-texel speed band — a_lat / the band's centre speed —
-    so on a sliding tick  (turn of the path) x (that centre speed)  IS the
-    car's lateral grip, whatever its speed inside the band."""
-    script = [(140, {"b": True}), (150, {"b": True, "right": True})]
-
+    tyres       the path pulls harder — the arc is tighter — at the limit of
+                the car's OWN grip level, to half a level;
+    suspension  the NOSE comes round sooner: over the first ticks of lock the
+                heading has turned further. (The suspension parts also carry a
+                grip level each in the catalogue.)"""
     def corner(parts):
-        tr = run(0, parts, script, event=0)
-        turning = [t for t in tr if t["joy"] & JOY_RIGHT]
-        lat, grip, speeds, prev = [], [], [], None
-        for t in turning[4:]:
-            if prev is not None and t["SURF"] == 0 and prev["SURF"] == 0 \
-                    and not t["ev"] & (EV_WALL | EV_CONTACT):
-                w = ((t["VD"] - prev["VD"]) & 0xFFFF) / 65536.0 * 2 * math.pi
-                lat.append(prev["SPD"] / 256.0 * w)
-                speeds.append(t["SPD"] / 256.0)
-                if t["H"] != t["VD"] and prev["H"] != prev["VD"]:
-                    band = min(int(prev["SPD"] / 256.0 / CAT.BAND_W), 15)
-                    grip.append(w * max((band + 0.5) * CAT.BAND_W, 0.5))
-            prev = t
-        assert len(lat) > 15, "the car left the road too soon to measure"
-        lead = max(((t["H"] - t["VD"] + 0x8000) & 0xFFFF) - 0x8000 for t in turning[:40])
-        return dict(lat=sum(lat) / len(lat), v=sum(speeds) / len(speeds), lead=lead,
-                    slid=len(grip) / len(lat), grip=sorted(grip)[len(grip) // 2] if grip else None,
-                    level=levels(0, parts)[2])
+        tr, n = corner_from_the_grid(0, parts, [(70, {"b": True, "left": True})])
+        assert n >= 40, f"only {n} ticks of the corner on the road"
+        nose = (tr[LEAD_IN - 1]["H"] - tr[LEAD_IN + 5]["H"]) & 0xFFFF
+        return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(0, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
-    assert stock["slid"] > 0.5, f"the stock car slid for {stock['slid']:.0%} of the corner"
     assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
     half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
     for name, car in (("stock", stock), ("suspension", susp), ("tyres", slicks)):
-        if car["grip"] is None:
-            continue                             # it never slid: its limit was not reached
         limit = CAT.a_lat(car["level"])
         assert abs(car["grip"] - limit) < half_a_level, \
-            f"{name}: sliding, the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
-    assert slicks["lat"] > stock["lat"] * 1.15 and slicks["v"] > stock["v"] \
-        and slicks["slid"] < stock["slid"], f"slicks {slicks} against stock {stock}"
-    assert susp["lead"] > stock["lead"] * 1.15, \
-        f"the nose led by {stock['lead']} stock, {susp['lead']} with suspension"
+            f"{name}: the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
+    assert slicks["grip"] > stock["grip"] * 1.15, f"slicks {slicks} against stock {stock}"
+    assert susp["nose"] > stock["nose"] * 1.10, \
+        f"six ticks of lock turned the nose {stock['nose']} units stock, {susp['nose']} with suspension"
 
 
 def test_a_tuned_car_covers_the_same_road_in_less_time():

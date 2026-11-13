@@ -700,6 +700,19 @@ fgtr_pad:
     tax
     lda f:fgt_stats_bin, x
     sta z:RC_T
+    ; on the BRAKE the nose comes round half as fast again (the weight is on
+    ; the front tyres): with the slide the brake allows (fgtr_grip), brake and
+    ; steer together is how a car is turned in tighter than its tyres hold
+    lda a:CAR_CTL
+    and #CTL_BRAKE
+    beq :+
+    lda z:RC_T
+    lsr
+    clc
+    adc z:RC_T
+    sta z:RC_T
+:   .a16
+    .i16
     lda z:ES_INP_CUR
     and #JOY_LEFT
     beq :+
@@ -921,9 +934,18 @@ fgtr_wrap:
 
 ; --- fgtr_grip: the slide model ----------------------------------------------
 ; The direction of travel may turn toward the heading by at most the grip row's
-; entry for this speed band (halved off the road). Any excess is slip: it
-; scrubs speed, and the heading is held within FGT_SLIP_MAX of the travel
-; direction. In: X = car * 2. In/out A16 I16. Clobbers A, Y; X kept.
+; entry for this speed band (halved off the road). Any excess is slip — how far
+; the nose leads the tyres.
+;
+; Steering alone cannot start a slide. On the road and off the brake the slip
+; is held to FGT_SLIP_HOLD: a HELD d-pad is an arc at the tyres' limit, with
+; the nose a few degrees inside it (the first build offered the d-pad the
+; whole slide, and every car slid whenever left or right was held above about
+; 100 km/h — the owner's play-test). A slide is asked for: on the BRAKE, or
+; with grass or sand under the car, the slip may run to FGT_SLIP_MAX; and when
+; the brake comes off, what is left of it comes back FGT_SLIP_BACK a tick.
+; Slip beyond FGT_SLIP_FREE scrubs speed.
+; In: X = car * 2. In/out A16 I16. Clobbers A, Y, RC_T, RC_D0, RC_D1; X kept.
 fgtr_grip:
     .a16
     .i16
@@ -946,52 +968,75 @@ fgtr_grip:
 :   .a16
     .i16
     sta z:RC_T                          ; this frame's grip
+    stz z:RC_D1                         ; the side the nose leads on: 0 clockwise
     lda a:CAR_H, x
     sec
     sbc a:CAR_VD, x
-    bmi @neg
+    bpl :+
+    eor #$FFFF
+    inc a
+    inc z:RC_D1
+:   .a16
+    .i16
     cmp z:RC_T
-    bcc @snap
-    beq @snap
+    beq :+
+    bcs :++
+:   .a16
+    .i16
+    jmp @snap                           ; the tyres can follow: no slip
+:   .a16
+    .i16
     sbc z:RC_T
     sta z:RC_D0                         ; slip
+    ; ---- how much of it stands ------------------------------------------------
+    lda a:CAR_CTL, x
+    and #CTL_BRAKE
+    bne @loose
+    cpy #SURF_GRASS
+    bcs @loose
+    lda z:RC_D0
+    cmp #(FGT_SLIP_HOLD + 1)
+    bcc @have
+    sbc #FGT_SLIP_BACK                  ; (carry set) a slide coming back
+    cmp #FGT_SLIP_HOLD
+    bcs :+
+    lda #FGT_SLIP_HOLD
+:   .a16
+    .i16
+    sta z:RC_D0
+    bra @have
+@loose:
+    .a16
+    .i16
+    lda z:RC_D0
+    cmp #FGT_SLIP_MAX
+    bcc @have
+    lda #FGT_SLIP_MAX
+    sta z:RC_D0
+@have:
+    .a16
+    .i16
+    ; ---- the travel direction follows by the grip; the nose leads it by the slip
+    lda z:RC_D1
+    bne @anti
     lda a:CAR_VD, x
     clc
     adc z:RC_T
     sta a:CAR_VD, x
-    lda z:RC_D0
-    cmp #FGT_SLIP_MAX
-    bcc @scrub
-    lda a:CAR_VD, x
     clc
-    adc #FGT_SLIP_MAX
+    adc z:RC_D0
     sta a:CAR_H, x
-    lda #FGT_SLIP_MAX
-    sta z:RC_D0
     bra @scrub
-@neg:
+@anti:
     .a16
     .i16
-    eor #$FFFF
-    inc a
-    cmp z:RC_T
-    bcc @snap
-    beq @snap
-    sbc z:RC_T
-    sta z:RC_D0
     lda a:CAR_VD, x
     sec
     sbc z:RC_T
     sta a:CAR_VD, x
-    lda z:RC_D0
-    cmp #FGT_SLIP_MAX
-    bcc @scrub
-    lda a:CAR_VD, x
     sec
-    sbc #FGT_SLIP_MAX
+    sbc z:RC_D0
     sta a:CAR_H, x
-    lda #FGT_SLIP_MAX
-    sta z:RC_D0
 @scrub:
     .a16
     .i16
@@ -1002,6 +1047,12 @@ fgtr_grip:
 :   .a16
     .i16
     lda z:RC_D0
+    sec
+    sbc #FGT_SLIP_FREE
+    bcs :+
+    rts                                 ; inside what the tyres take for nothing
+:   .a16
+    .i16
     .repeat 7
         lsr
     .endrepeat

@@ -70,8 +70,19 @@ def steer(hnd: int, v: float) -> float:  # radians/frame of heading
 # TICK: ok — per race tick, and a race tick is 1/60 s on either console (game/forge_gt/scenes/race.asm)
 COAST = 0.0045                 # texels/frame^2, throttle released
 SLIP_MAX_DEG = 28.0            # the heading may lead the travel direction by this
-GRASS_CAP, GRASS_DRAG = 1.7, 0.030
-SAND_CAP, SAND_DRAG = 1.1, 0.055
+                               # in a SLIDE: on the brake, or off the road
+# On the road and off the brake, steering alone cannot start a slide: the nose
+# may lead the tyres by SLIP_HOLD and no more (the owner's play-test: with the
+# full 28 degrees on offer to the d-pad, every car slid as soon as left or
+# right was HELD above about 100 km/h, and a full slide cost ten times what
+# the engine could give back). A held d-pad is now an arc at the tyres' limit.
+SLIP_HOLD_DEG = 4.0            # the nose's lead under steering alone
+SLIP_FREE_DEG = 3.0            # slip the tyres take without scrubbing speed
+# TICK: ok — per race tick, and a race tick is 1/60 s on either console (game/forge_gt/scenes/race.asm)
+SLIP_BACK_DEG = 1.5            # per tick: how fast a slide comes back to the
+                               # held angle once the brake is released
+GRASS_CAP, GRASS_DRAG = 2.2, 0.020
+SAND_CAP, SAND_DRAG = 1.4, 0.040
 AI_PACE = 0.94                 # a rival takes a corner at this share of the
                                # speed its tyres would allow: the margin a
                                # player's better line and later braking win
@@ -219,6 +230,9 @@ def game_inc(off: dict) -> str:
         L.append(f"FGT_OFF_{k} = {v}")
     L += [f"FGT_COAST = {int(round(COAST * 65536))}",
           f"FGT_SLIP_MAX = {int(round(SLIP_MAX_DEG / 360.0 * 65536))}",
+          f"FGT_SLIP_HOLD = {int(round(SLIP_HOLD_DEG / 360.0 * 65536))}",
+          f"FGT_SLIP_FREE = {int(round(SLIP_FREE_DEG / 360.0 * 65536))}",
+          f"FGT_SLIP_BACK = {int(round(SLIP_BACK_DEG / 360.0 * 65536))}",
           f"FGT_GRASS_CAP = {int(round(GRASS_CAP * 256))}",
           f"FGT_GRASS_DRAG = {int(round(GRASS_DRAG * 256))}",
           f"FGT_SAND_CAP = {int(round(SAND_CAP * 256))}",

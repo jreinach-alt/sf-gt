@@ -17,7 +17,9 @@ FGSN_ENGINE_EVERY  = 6                  ; frames between engine grains (99.8 ms)
 FGSN_SURFACE_EVERY = 10                 ; frames between surface grains
 ; TICK: ok — a debounce between two impact sounds, not a rate
 FGSN_IMPACT_GAP    = 20                 ; frames between two impact sounds
-FGSN_SQUEAL_SLIP   = 300                ; heading units of slip that squeal
+FGSN_SQUEAL_SLIP   = FGT_SLIP_HOLD + 180 ; heading units of slip that squeal: a
+                                        ; degree past what a held d-pad gives —
+                                        ; a slide, not a car leaning on its tyres
 FGSN_MOVING        = 1 << 8             ; a texel a frame: slower is silent
 FGSN_QUEUE_FREE    = 255                ; Tad_sfxQueue_sfx when nothing is queued
 
