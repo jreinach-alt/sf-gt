@@ -14,6 +14,7 @@ about second fastest); the emulator sweep is what checks them.
     python3 tools/fgt/field_estimate.py --design --only 3,9   # ...for some events
     python3 tools/fgt/field_estimate.py --calibrate LOG...    # the per-event corrections,
                                                      # from field_sweep.py --laps output
+                                                     # (and --parked: give those last)
 
 --design prints a field for each event, to paste into gen_game_data.py's
 EVENTS: five rivals at TARGETS (per cent of the stock class car's lap time),
@@ -99,29 +100,30 @@ def rival_levels(model: int, tune: int):
 
 
 # what the emulator says the estimate misses: per cent added to a rival's
-# estimated lap, per EVENT, for the events whose fields were designed with it
-# (measured: tools/fgt/field_sweep.py --laps, every rival's flying laps against
-# its estimate here, the leader left out because the catch-up eases it; see
-# the design record §1.2). Measured with `--calibrate` from a sweep with
-# round 3's sweep driver (it matters: an earlier driver cut every bend and lost
-# time in traffic, and the gaps came out several per cent off). These are the
-# values the LAST redesign used — measured on the fields as they were before it,
-# so for an event redesigned then they describe the field it replaced. With
-# them `--design --only 3,5,8,11` reproduces those four shipped fields; the
-# record's §5 gives `--calibrate` on the final build.
-EVENT_BIAS: dict = {0: -0.1, 2: 0.2, 3: 5.9, 4: 0.7, 5: -1.0, 6: -0.0, 7: 0.4, 8: 4.4,
-                    9: 0.8, 10: 0.2, 11: 3.0}
+# estimated lap, per EVENT (the leader apart). Measured with `--calibrate` on
+# the build before audit-7's remediation (round 3's final fields, round 3's
+# sweep driver): the stock car's laps from a `field_sweep.py --laps` sweep of
+# all twelve, every rival's from `field_sweep.py --parked 3` (the player
+# parked and counted home, so nobody is eased) — the record's §1.2 and §5.
+# These are the values the remediation's redesign (STREET CUP 1 and 3, PRO
+# TROPHY 3, WORLD GP 1 and 2, GRAND FINAL) started from; the estimate is
+# only a start: on NEON HARBOR and PINE RIDGE the measured spread of a field
+# was about half the estimate's, and the shipped fields were then set by
+# measurement (`--parked`), not by `--design` alone.
+EVENT_BIAS: dict = {0: 0.3, 1: 0.3, 2: 0.8, 3: 0.8, 4: 0.9, 5: 0.1, 6: 0.8, 7: 1.0, 8: 1.0,
+                    9: 0.8, 10: 2.2, 11: 0.3}
 # ...and the same for the stock car (the sweep's driver, with nothing in its way
 # — its laps measured against its estimate). On NEON HARBOR it is 5 % quicker
 # than the estimate says, so a field designed "3 % quicker" there was slower.
-PLAYER_BIAS: dict = {0: -0.8, 1: -2.5, 2: -0.8, 3: -4.9, 4: -0.8, 5: 1.8, 6: -0.9,
-                     7: -0.8, 8: -4.6, 9: -0.4, 10: -2.2, 11: -1.8}
-# ...and the leader's own, for the events designed with it: measured where the
-# stock car WON, so the leader was never ahead and never eased. With the lines
-# by grid place (round 3, A6-1) the pole car always holds the inside, and on
-# fast bends an inside line at the centre line's advised speed runs wide: on
-# GRAND CIRCUIT and NEON HARBOR the pole car lapped 4-9 % slower than estimated.
-LEADER_BIAS: dict = {3: 11.1, 5: 9.3, 8: 9.4, 11: 9.4}
+PLAYER_BIAS: dict = {0: -0.7, 1: -2.5, 2: -0.7, 3: -4.9, 4: -0.8, 5: -2.3, 6: -0.9,
+                     7: -0.6, 8: -4.6, 9: -0.4, 10: -2.2, 11: -3.5}
+# ...and the leader's own (the pole car, holding the inside), from the parked
+# runs. Round 3 measured it from RACE laps, where the catch-up eases a leader
+# well ahead of the player, got 9-11 % on four events, and designed leaders
+# that lapped 6-9 % quicker than the stock car (audit-7 A7-6); parked, the
+# same cars measure 1-6 %.
+LEADER_BIAS: dict = {0: 1.1, 1: 0.8, 2: 1.6, 3: 3.8, 4: 1.1, 5: 1.9, 6: 1.4, 7: 1.7, 8: 3.7,
+                     9: 0.8, 10: 5.8, 11: 2.9}
 TARGETS = [-3.0, +4.5, +6.5, +8.5, +11.0]    # the leader, then the cars to be passed
 LEADER = (-4.6, -1.8)                        # the window the leader must fall in
 CLOSEST = 4.0                                # nobody else quicker than this (per cent slower):
@@ -183,18 +185,28 @@ def design(only=None) -> int:
 
 
 def calibrate(paths) -> int:
-    """EVENT_BIAS and PLAYER_BIAS from `field_sweep.py --laps` output (any
-    number of logs): per event, every rival's mean FLYING lap (its first lap,
-    a standing one, dropped) against its estimate here — the leader left out,
-    since the catch-up eases a car well ahead — and the stock car's against
-    its own. Per cent; paste the two dicts above."""
+    """EVENT_BIAS, PLAYER_BIAS and LEADER_BIAS from `field_sweep.py --laps`
+    output (any number of logs): per event, every rival's mean FLYING lap
+    (its first lap, a standing one, dropped) against its estimate here — the
+    leader apart — and the stock car's against its own. In a race the
+    catch-up eases a leader well ahead, so a race's laps are not its pace:
+    the leader's correction is clean only from `field_sweep.py --parked`
+    logs (the player parked and counted home: nobody eases), or where the
+    leader finished behind the stock car. A car's laps are taken from the
+    LAST log that has them: give the race logs first and the parked ones
+    after, and the rivals' corrections come from the parked runs, the stock
+    car's from the races. Per cent; paste the three dicts above."""
     import statistics
-    laps = {}
+    laps, clean = {}, set()
     for p in paths:
-        for line in Path(p).read_text().splitlines():
+        text = Path(p).read_text()
+        is_parked = " parked at " in text
+        for line in text.splitlines():
             w = line.split()
             if w[:1] == ["laps"] and len(w) > 4:          # two laps or more: one flying
                 laps[(int(w[1]), int(w[2]))] = [float(x) for x in w[3:]]
+                if is_parked:
+                    clean.add(int(w[1]))
     ev, pl, ld = {}, {}, {}
     for e, (_name, track, _laps, _cls, _prizes, rivals) in enumerate(C.EVENTS):
         flying = lambda i: statistics.mean(laps[(e, i)][1:]) if (e, i) in laps else None  # noqa: E731
@@ -210,7 +222,8 @@ def calibrate(paths) -> int:
             pl[e] = round(100 * (flying(0) / lap_time(track, C.CARS[CLASS_CAR[e]][6], 1.0, 1.0) - 1), 1)
     print("EVENT_BIAS =", ev)
     print("PLAYER_BIAS =", pl)
-    print("LEADER_BIAS =", ld, " # clean only where the leader finished behind the stock car")
+    print("LEADER_BIAS =", ld, " # clean from --parked runs:", sorted(e for e in ld if e in clean),
+          "(the others: race laps, eased if the leader was well ahead)")
     return 0
 
 

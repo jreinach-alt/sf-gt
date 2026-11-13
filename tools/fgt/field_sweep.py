@@ -30,6 +30,17 @@ much: at 22 texels the pass is on the grass on SUNSET BAY and the stock car
 finishes fifth; at 18 it is second. It is a careful, unimaginative driver:
 it never defends, never dives up the inside, and never uses the handbrake.
 Its finishing place is a floor for a careful player, not a prediction.
+
+--parked: every rival's OWN pace. In a race the catch-up eases a rival well
+ahead of the player, so the leader's laps there are its eased laps, not its
+pace (audit-7 A7-6: a leader correction measured that way designed leaders
+5 % too quick). Here the player's car is taken off the circuit at the green
+and counted home — the catch-up applies only while the player races — and
+sits at rest far from the line, so nobody eases and nobody is in anyone's
+way: each rival's lap times are those of its car, driver and line alone,
+with the rest of its field round it. Prints `laps E i ...` lines for the
+rivals (the first a standing lap), the format `--laps` prints, and
+`field_estimate.py --calibrate` reads them.
 """
 from __future__ import annotations
 
@@ -47,6 +58,7 @@ from field_estimate import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 SR = MemoryType.SnesSaveRam
+W = MemoryType.SnesWorkRam
 PASS_OFF = 18.0          # texels beside the line while passing...
 PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
 CUT_PER, CUT_MAX = 19 / 16, 24   # the rivals' cut correction (gen_game_data AI_CUT*)
@@ -183,7 +195,74 @@ def race(event: int, trace: int, laps: bool = False) -> str:
             for i, at in enumerate(crossed):
                 times = [(b - a) / 60.0 for a, b in zip(at, at[1:])]
                 out += f"\n  laps {event} {i} " + " ".join(f"{t:.2f}" for t in times)
+            # ...and how far ahead of the stock car each car crossed the line
+            # the stock car took its flag on (s; + = ahead, the same lap)
+            me = crossed[0]
+            out += f"\n  ahead {event} " + " ".join(
+                f"{(me[-1] - at[len(me) - 1]) / 60.0:+.2f}" if len(at) >= len(me) else "-"
+                for at in crossed[1:])
         return out
+
+
+def _far_from(path) -> tuple:
+    """The point of the world (a 4096-texel torus, on a 64-texel grid)
+    furthest from every waypoint of the line."""
+    best = (-1.0, 0, 0)
+    pts = path[::2]
+    for gx in range(0, 4096, 64):
+        for gy in range(0, 4096, 64):
+            d = min(math.hypot(wrap(gx - p[0]), wrap(gy - p[1])) for p in pts)
+            if d > best[0]:
+                best = (d, gx, gy)
+    return best
+
+
+def parked(event: int, laps: int = 2, chunk: int = 4) -> dict:
+    """Every rival's laps, the player parked off the circuit and counted home
+    from the green (see --parked). Returns {"laps": {car: [s, ...]} for cars
+    1..5 (the first a standing lap), "player": (x, y, speed) at the end,
+    "parked_at": (x, y), "clear": texels from the line}. Lap crossings are
+    read every `chunk` frames (to 1/15 s at the default)."""
+    import struct
+    with Machine(str(play.ROM)) as m:
+        m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+        g = play.Career(m)
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        g.enter_event(event)
+        path = g.load_path(g.g8("US_TRACK"))
+        clear, px, py = _far_from(path)
+        base = g.sym("US_CARS", "race")["start"]
+        n = play.N_CARS
+        field = {f: i for i, f in enumerate(play.FIELDS)}
+
+        def put(name, value):                      # the player's car (car 0)
+            m.write_bytes(W, base + field[name] * n * 2, struct.pack("<H", value & 0xFFFF))
+
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        put("PLACE", n)                            # home: the catch-up is off
+        put("AITOP", 0)                            # ...and it drives itself nowhere
+        put("SPD", 0)
+        for name, v in (("X", px), ("OX", px), ("Y", py), ("OY", py)):
+            put(name, v)
+        lap_at = base + field["LAP"] * n * 2
+        ticks_at = g.sym("US_TICKS", "race")["start"]
+        seen = struct.unpack(f"<{n}H", m.read_bytes(W, lap_at, 2 * n))
+        crossed = {i: [] for i in range(1, n)}
+        for _ in range(40000 // chunk):
+            m.advance(chunk)
+            now = m.read_u16(W, ticks_at)
+            lap = struct.unpack(f"<{n}H", m.read_bytes(W, lap_at, 2 * n))
+            for i in range(1, n):
+                if lap[i] != seen[i]:
+                    crossed[i].append(now)
+            seen = lap
+            if all(len(v) > laps for v in crossed.values()):
+                break
+        c0 = g.cars()[0]
+        return {"laps": {i: [(b - a) / 60.0 for a, b in zip(at, at[1:])] for i, at in crossed.items()},
+                "player": (c0["X"], c0["Y"], c0["SPD"]), "parked_at": (px, py), "clear": clear}
 
 
 def main() -> int:
@@ -193,12 +272,22 @@ def main() -> int:
     ap.add_argument("--trace", type=int, default=0, help="print the pack every N race ticks")
     ap.add_argument("--laps", action="store_true",
                     help="print every car's lap times (the first a standing lap)")
+    ap.add_argument("--parked", type=int, default=0, metavar="LAPS",
+                    help="no race: every rival's own pace over LAPS laps, the player parked off "
+                         "the circuit and counted home (no catch-up)")
     a = ap.parse_args()
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"
         play.ASSETS = a.frozen / "assets"
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
     for e in (int(x) for x in a.events.split(",")):
+        if a.parked:
+            r = parked(e, a.parked)
+            print(f"event {e:2d} parked at {r['parked_at']} ({r['clear']:.0f} texels from the line), "
+                  f"the player's car at the end {r['player']}", flush=True)
+            for i, t in r["laps"].items():
+                print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
+            continue
         print(race(e, a.trace, a.laps), flush=True)
     return 0
 

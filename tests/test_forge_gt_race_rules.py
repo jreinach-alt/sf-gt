@@ -1,6 +1,7 @@
 """forge_gt (SUPERFORGE GT) — the race's rules, from the lights to the money.
 
-runtime: ~3 min (two whole races are driven).
+runtime: ~3 min (two whole races are driven), plus the twelve fields measured
+parked (three emulators at once, several minutes).
 
   a race       driven lights to flag by the scripted driver: the events fire
                once and in order, the lap readout and the banners are read
@@ -23,6 +24,7 @@ state-against-PPU comparison reads the state, advances one frame, then reads
 the PPU.
 """
 import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -315,20 +317,15 @@ def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
     road, outside to inside: the QUICK cars of the field — the two at the
     front, where every field puts its quickest (audit-6 A6-1: the line went
     by the driver and the slowest car held the inside in five fields) — well
-    inside the centre line, the slowest outside it. Nobody pays for it on the grass. (The
-    field's pace order on the grid is the catalogue's design, checked here
-    against the estimate.)"""
+    inside the centre line, the slowest outside it. Nobody pays for it on the grass. (That
+    the grid IS every field's pace order — so the quick cars are the ones
+    inside — is measured on the emulator, for all twelve events, by
+    test_every_field_is_on_the_grid_in_its_measured_pace_order.)"""
     import field_sweep as FS
-    import field_estimate as FE
     event = 0
     track = CAT.EVENTS[event][1]
     T = D.Track(track)
     drivers = [CAT.DRIVERS[r[3]] for r in CAT.EVENTS[event][5]]   # car 1 = the list's first
-    lines = {i: CAT.AI_LINE_BY_CAR[i] for i in range(1, 6)}
-    pace = [FE.lap_time(track, FE.rival_levels(m, t), CAT.DRIVERS[d][1], CAT.DRIVERS[d][2], lines[i])
-            for i, (m, t, _p, d) in enumerate(CAT.EVENTS[event][5], start=1)]
-    assert pace[4] == min(pace) and pace[0] == max(pace), \
-        f"the field is not laid out slowest at the back to quickest on pole: {pace}"
     with Session() as s:
         D.on_grid(s, event=event, model=0)
         path = s.g.load_path(track)
@@ -357,6 +354,62 @@ def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
     assert min(inside[4], inside[5]) >= 6, f"the quickest cars do not hold the inside: {report}"
     assert min(inside[4], inside[5]) - max(inside[1], inside[2]) >= 8, \
         f"the quick and the slow cars are not on visibly different lines: {report}"
+
+
+def test_every_field_is_on_the_grid_in_its_measured_pace_order(tmp_path_factory):
+    """The owner's request: "have the slower, less tuned cars take wider,
+    unoptimized turns, while the faster cars hold the inside". A rival's line
+    goes by its grid place (car 5, pole, the inside ... car 1, out wide), so
+    that is true only where the grid is the field's PACE order — and as
+    measured it was not in three fields (audit-7 A7-2: the slowest car of the
+    GRAND FINAL held the inside of two quicker wide ones), while the only
+    check was the estimate's order at the two ends of one field.
+
+    Measured on the emulator, all twelve events (tools/fgt/field_sweep.py
+    --parked): each field races with the player's car taken off the circuit
+    at the green, parked far from the line and counted home — so the
+    catch-up eases nobody (in a race it eases the leader, so a race's lap
+    times are not the leader's pace) and nobody is in anyone's way but each
+    other's — and every rival's second lap (its first flying one) is timed
+    by the race ticks on which it crosses the line, read every fourth frame.
+    On every event: car 1 the slowest, each car quicker than the one behind
+    it on the grid, car 5 the quickest; and the parked car never moved."""
+    import subprocess
+    groups = ("0,3,6,9", "1,4,7,10", "2,5,8,11")
+    procs = []
+    for k, grp in enumerate(groups):                 # three emulators at once, one a process
+        env = dict(os.environ, SF_MESEN_HOME=str(tmp_path_factory.mktemp(f"parked{k}")))
+        procs.append(subprocess.Popen(
+            [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), grp, "--parked", "2"],
+            cwd=SUPERFORGE, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+    laps, parked = {}, {}
+    for p in procs:
+        out, err = p.communicate()
+        assert p.returncode == 0, f"field_sweep --parked failed:\n{out[-2000:]}\n{err[-2000:]}"
+        for line in out.splitlines():
+            w = line.split()
+            if w[:1] == ["laps"]:
+                laps[(int(w[1]), int(w[2]))] = [float(x) for x in w[3:]]
+            elif w[:1] == ["event"] and "parked" in w:
+                at = line[line.index("at (") + 4:line.index(")")]
+                end = line[line.rindex("(") + 1:line.rindex(")")]
+                parked[int(w[1])] = (tuple(int(x) for x in at.split(",")),
+                                     tuple(int(x) for x in end.split(",")))
+    assert sorted(parked) == list(range(len(CAT.EVENTS))), f"events measured: {sorted(parked)}"
+    report, wrong = {}, []
+    for e, (name, *_rest) in enumerate(CAT.EVENTS):
+        (px, py), (ex, ey, espd) = parked[e]
+        assert (ex, ey, espd) == (px, py, 0), f"{name}: the parked car moved: {parked[e]}"
+        flying = []
+        for i in range(1, 6):
+            t = laps.get((e, i), [])
+            assert len(t) >= 2, f"{name}: car {i} completed {len(t)} laps"
+            flying.append(t[1])
+        report[name] = flying
+        if not all(flying[i] > flying[i + 1] for i in range(4)):
+            wrong.append(name)
+    assert not wrong, "the grid is not the measured pace order (cars 1 -> 5, back -> pole, " \
+        "flying lap s): " + "; ".join(f"{n} {report[n]}" for n in wrong)
 
 
 def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
