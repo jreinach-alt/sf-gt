@@ -416,6 +416,29 @@ frame: the effects' OAM block is in front of the cars', and of the slivers
 the PPU drops on an over-full line not one pixel is opaque (the sprites it
 drops are worked out by its rule, their rows read from the tiles in VRAM).
 
+### 2.5 The title and its power-on intro
+
+The title is one 4bpp BG1 picture (896 tiles, eight palettes) with BG3 text
+and sprites over it (§3, "The title's effects"); BG2 is the menus' panel
+layer and is empty on the settled title. The power-on intro (§3, "The
+power-on intro") borrows BG2 for the SuperForge card and puts the emblem on
+sprites in the second OBJ name table. Its VRAM (words), as allocated:
+
+| VRAM (words) | |
+|---|---|
+| `$0000` 8,192 | OBJ: the effects' name table (256 tiles), then the intro's (the emblem's ring quadrant at tile 256, its disc at 260, streamed) |
+| `$2000` 14,336 | the picture's tiles (BG1) |
+| `$5800` 1,024 | the SuperForge card's map (BG2 during the intro) |
+| `$5C00` 1,024 | the panel map (BG2: empty on the title) |
+| `$6000` 2,560 | panel tiles (64) and the card's (89) |
+| `$6C00` 1,024 | the picture's map |
+| `$7000` / `$7400` | text tiles / map (BG3) |
+
+30,208 of 32,768 words. CGRAM: 0..127 the picture's palettes (during the
+intro: black, the card's palette 1, or the picture's at a level), 128..175 the
+effects', 176..255 the emblem's (palettes 3..6 the ring and disc k, 7 all
+white for the flash). OAM: 0..57 the effects, 60..67 the emblem.
+
 ---
 
 ## 3. The program
@@ -427,7 +450,7 @@ allocator across 125 32 KB windows (`vendor/rom/lorom_4m.cfg`).
 
 | scene | features |
 |---|---|
-| title | `fgt_screen`, `fgt_text_bg` |
+| title | `fgt_screen`, `fgt_text_bg`, `fgt_title` (the effects and the power-on intro) |
 | menu | `fgt_screen` (image, panels, stat bars), `fgt_text_bg`, `fgt_show` (turntable) |
 | race | `fgt_floor`, `fgt_persp`, `fgt_stream`, `split_band`, `fgt_sky`, `fgt_text_bg`, `fgt_text_pal`, `fgt_race`, `fgt_snd`, `fgt_cars`, `fgt_hud`, `fgt_fx` |
 | global | `fgt_text` (the BG3 surface), `fgt_save`, ROM blob features |
@@ -617,6 +640,88 @@ lines into the frame (10–16 before), the song-loading frames 171–174 lines
 (167–168 before), the frame a code press lands on 34; no frame missed. The scene leaves the OBJ window off and
 its sprites parked for the menu. Other ideas, built and not:
 [`title_ideas.md`](title_ideas.md).
+
+**The power-on intro** (`engine/features/fgt_title/fgt_intro.asm`, the
+card's layers `engine/features/fgt_screen/fgt_screen_fade.asm`, data
+`tools/fgt/intro_fx.py`; the SuperForge card rasterised once by
+`art/fgt/ui/intro_card.py` from the kit's own logo,
+`art/fgt/ui/src/superforge-logo.svg`). The owner (round 4): *"Black screen,
+roll in the SuperForge logo like it's a tire from off screen, then fade in a
+background layer with our diagonal lines. Then fade that out and animate or
+transform the logo so it morphs into the size of the tire's space in the
+center of our splash screen while we fade in the rest of the SuperForge GT
+title screen, then in the last frames, swap out the logo for the
+tire/rims."* The title opens on it at power-on and reset; no scene goes back
+to the title, so it is seen nowhere else. Frames, NTSC (PAL plays the same
+frames: 1.2x as long):
+
+| frames | s (NTSC) | |
+|---|---|---|
+| 0–29 | 0.50 | black (the title song loads) |
+| 30–101 | 1.20 | the emblem rolls in from off the left edge and stops in its slot, (206, 112): two whole turns, decelerating evenly (a car's roll to a stop) |
+| 102–109 | 0.13 | still |
+| 110–133 | 0.40 | the card fades in behind it: the dark panel with the diagonal lines across the whole screen, SuperForge and BUILD WORLDS IN 16 BITS — the whole logo as the SVG draws it |
+| 134–193 | 1.00 | held |
+| 194–213 | 0.33 | the card fades out; the emblem stays |
+| 214–285 | 1.20 | the emblem rolls left onto the car's front wheel, shrinking to the rim (an upright ellipse 17 x 32 px centred at (145, 132)), while the title fades in round it |
+| 286–288 | 0.05 | the emblem white |
+| 289 | | the emblem gone: the wheel; the settled title, exactly as it opened before the intro existed (PRESS START from the top of its blink, the effects from their first frame) |
+
+4.8 s on NTSC, 5.8 s on PAL. START (or A or B, the title's keys) at any
+frame goes straight to the settled title; that press does nothing else, and
+the next one leaves the title as before. The code is entered on the settled
+title only (its presses during the intro are not counted and do not skip it).
+
+*What rolls.* The SuperForge logo is a 400 x 140 card: the words on the left
+and a round emblem on the right — a ring and four coloured discs. The card
+is not round and would not read as a tyre; the emblem is, and it rolls. Its
+ring is the same at every angle and so is a disc, so turning the emblem is
+moving the four discs round its centre: the emblem is eight sprites (the
+ring's top-left quadrant as a 32 x 32, flipped for the other three; a 16 x
+16 disc, one palette a disc) and rotation = distance rolled / radius
+exactly, at any angle, with no rotated art. Rejected: Mode 7 (one layer, so
+the picture could not fade in round the emblem on its lines), and
+pre-rendered rotations (ROM; 7.5 KB was free in the allocator's windows when
+this was built, ~100 KB counting the three windows still unopened).
+
+*"Our diagonal lines."* The SVG's own background: faint diagonal lines over
+its near-black panel. That is the clearest match for "a background layer
+with our diagonal lines" behind the logo (the GT logo's speed bars are
+horizontal, and they are the title's, which fades in later). The card is
+extended to the whole screen; the lines are drawn one pixel wide at 45
+degrees every 24 px in the SVG's stroke colour at its 50 % opacity (the
+SVG's are 0.4 px at this scale — the SNES's pixels would lose them — at 44
+degrees, 27 px apart), so a screen of them is nine tiles. The words are
+rendered from the SVG's own text elements (cairosvg 2.7.1; the PNG is the
+committed source, because the text depends on the fonts of the machine that
+rasterises it).
+
+*The wheel.* The car's front wheel, under the flank at the picture's centre:
+its rim is the bright ellipse centred on the corner (145, 132), 17 px across
+and 32 high (the effects' glint list calls the highlight on it "the rear
+rim"; the car's nose, with both headlights, is to its left). The emblem's
+ring ends at radii 8 x 15.5 (mid-stroke, a 1.3-px line), its discs scaled
+with it; then the flash, and the sprites are parked over the art's own
+wheel.
+
+*Layers.* The card is on BG2 (its tiles after the panel tiles, its map in a
+tilemap of its own; BG2SC points at it from the enter and back at the empty
+panel map, in VBlank, on the frame the card has gone dark). The BG palettes
+are rebuilt at a level 0..16 whenever the level changes — the card's palette
+alone, everything else black, or the picture's (each channel × level / 16,
+rounded; level 16 is the blob) — and copied to CGRAM in VBlank (256 B). The
+emblem is drawn at 27 ring sizes and 16 disc sizes; each time the size
+changes the new ring quadrant (512 B) or disc (128 B) is streamed in VBlank. During the intro the effects' OBJ window
+is off (TMW 0); the settle turns it back on and restarts the effects' clock.
+ROM: 26.3 KB of claims (emblem frames 16 KB, timeline 4.75 KB, card 4.9 KB).
+
+*Cost* (US_LOAD_V, every frame, NTSC / PAL, lines of work after VBlank
+began; no frame missed — the intro's frame counter moves one a frame): black
+(the song loading) 170 / 169 of 262 / 312; the roll 19–184 / 19–182 (184
+on its first frame, the song's load and the first ring upload); the card
+19–44; the morph 19–122 (a frame that rebuilds the picture's 128 colours
+at a new level costs ~100 lines); the flash 19–20; the settled title 13–28,
+as before. `tests/test_forge_gt_intro.py`.
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on

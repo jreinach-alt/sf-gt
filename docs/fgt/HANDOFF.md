@@ -48,7 +48,12 @@ title's sweep, glints and glowing prompt (`engine/features/fgt_title`, ideas
 not built in `docs/fgt/title_ideas.md`); the title's code `← ↑ ↓ → ↑ ↓ → ↑ L R`
 starts a DEBUG session for the power-on: each career chosen opens with every
 event and 5,000,000 CR in RAM only, and nothing is written to the battery;
-HOME's SAVE reads DEBUG MODE, greyed (design.md §3).
+HOME's SAVE reads DEBUG MODE, greyed (design.md §3). Then the owner's
+power-on intro: the SuperForge emblem rolls in like a tyre, the logo's card
+with its diagonal lines fades in and out behind it, the emblem shrinks onto
+the car's front wheel as the title fades in, and is swapped for the wheel;
+START skips (design.md §3 "The power-on intro", `tests/test_forge_gt_intro.py`;
+every test that passes the title now skips it first: `play.Career.pass_intro`).
 Its audit is owed.
 
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,

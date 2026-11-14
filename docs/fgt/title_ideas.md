@@ -24,11 +24,25 @@ Stills and a GIF of the real emulator frames were captured for review (not
 committed: they are build outputs of the ROM, regenerate with
 `tools/fgt/shot.py`).
 
+## Built (round 4, second request): the power-on intro
+
+The owner, on the title above: *"it's static, the game just loads to that
+screen and you press start"* — and then the storyboard: the SuperForge logo
+rolls in like a tyre, a background of the logo's diagonal lines fades in
+behind it and out again, the logo shrinks onto the car's wheel while the
+title fades in round it, and is swapped for the real wheel. Built:
+`engine/features/fgt_title/fgt_intro.asm`, `tools/fgt/intro_fx.py`;
+`docs/fgt/design.md` §3 "The power-on intro" has the frames, the layers and
+the cost. The title's look once settled is unchanged (tested pixel for
+pixel). A first plan for the original brief (a "PRESENTS" card, then the
+title's logo flying in on its own layer) was replaced by the storyboard
+before it was built.
+
 ## Considered, not built
 
 | idea | cost | why not (yet) |
 |---|---|---|
-| **Intro flourish: the logo slides in** — SUPERFORGE's lines in from alternate sides (per-line BG1HOFS by HDMA, easing out) with a white flash as they meet | 1 HDMA channel for ~1 s, a 64-line table rebuilt per frame (or a ROM table of frames), the flash by INIDISP or fixed-colour add | the picture is one BG1 layer: sliding the logo's lines slides the sky behind them too, so the flourish shows torn sky until it settles — it needs the logo moved to its own layer (BG2 is free on the title) first. The best next one. |
+| **Logo flourish: SUPERFORGE GT slides in** (the power-on intro above is the owner's own storyboard and does not move the title's logo) — SUPERFORGE's lines in from alternate sides (per-line BG1HOFS by HDMA, easing out) with a white flash as they meet | 1 HDMA channel for ~1 s, a 64-line table rebuilt per frame (or a ROM table of frames), the flash by INIDISP or fixed-colour add | the picture is one BG1 layer: sliding the logo's lines slides the sky behind them too, so the flourish shows torn sky until it settles — it needs the logo moved to its own layer (BG2 is free on the title) first. The best next one. |
 | **Car headlight beams** — two soft cones of light on the road ahead of the car, breathing | colour math (add) on a BG2 layer of cone shapes, or windows + fixed colour | additive light over the reflective road could look superb; needs BG2 art and a blend claim, and the title's TM is fgt_screen's raw claim (a screen/blend composition would refuse beside it until fgt_screen moves to the vocabulary) |
 | **Sky colour cycling** — the dusk sky slowly shifting hue | palette rotation on the sky's palettes | the sky shares palettes with the logo and the car (eight palettes chosen per tile): a sky shift would tint the car. Needs a re-quantise that keeps the sky's colours to itself |
 | **Parallax clouds / drifting sky** | BG2 strip + HDMA HOFS | no cloud layer in the art; a new art drop |

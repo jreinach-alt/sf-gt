@@ -68,3 +68,41 @@ min), LOW (< 15 min). Sprint record: `docs/audit/forge_gt-round4-front-impl.md`.
   message settled the on-screen notice ("gray out the save option and have it
   say debug mode"); the existing dim text set and the list's own count made it
   a few lines, with no new UI element.
+
+## The power-on intro (round 4, second request)
+
+- **surprise / MEDIUM — "ROM space is ample" was not what the allocator
+  report said.** The brief put free ROM at ~70 KB; `allocation_report.txt`
+  says `ROM ... 7588 free`. Both are true: the allocator only counts the
+  windows it has opened (to 122), and windows 123..125 are linkable but
+  unopened (~96 KB). Twenty minutes went into designing around 7.5 KB before
+  reading `place_rom`. The report could print the unopened windows' bytes
+  beside the opened windows' free bytes.
+- **surprise / LOW — the brief's own trap bit the capture script.**
+  `Machine.screenshot` advances a frame, so a "screenshot every frame" loop
+  captured every second frame; the first contact sheet seemed to run the
+  intro at double speed. The tests read state per frame and take
+  screenshots only at chosen frames for that reason.
+- **clunky / LOW — no rasteriser in the environment.** No cairosvg,
+  rsvg-convert or inkscape; cairosvg 2.7.1 was pip-installed into a scratch
+  directory (libcairo was present). The rasterised card is committed as the
+  source; the build never rasterises.
+- **clunky / LOW — `no_literals` reads a colour mask as an address.**
+  `and #$7C00` (BGR555 blue) was refused as the text map's VRAM base in another
+  scene; written `#(31 << 10)`.
+- **easy — the allocator absorbed the layout change.** Growing the title's
+  OBJ claim to two name tables, adding a BG2 map, a palette buffer and two
+  VBlank channels moved every title VRAM base; nothing hand-written changed,
+  and `tools/fgt/blob_order.py --write` re-sorted the claim sites.
+- **easy — the owner's redirect arrived before any code was written**, so the
+  first plan (PRESENTS card, logo fly-in) cost only reading time.
+- **surprise / LOW — I ran the `pkill -f` the handoff warns about.** Stopping
+  a stale test run with `pkill -f "pytest tests/..."` killed the command's own
+  shell (exit 144) — the pattern was in its own command line, as HANDOFF §5
+  says. Only the intended run died. Stop a background run by its task id,
+  or by a pid read in one command and killed in the next.
+- **clunky / LOW — `play.Career.pass_intro` had to learn when the title is
+  listening.** A START two frames after power-on is before the title's enter
+  (work RAM is noise; no tick reads the pad): five frontend tests failed on
+  their first run. It now waits until the intro's own frame counter is
+  running (8..288) before pressing.

@@ -267,3 +267,200 @@ dirs); `rail-registered` OK (43 rails, 10 sites). Not run: `make gates`,
 a way out of a DEBUG session other than power-off/reset. DRIVERS still shows
 `Y:ERASE` on a career in a DEBUG session though Y is refused (the owner asked
 for no notice beyond the SAVE row).
+
+## Intro (the owner's power-on sequence)
+
+**The owner** (first ask): *"The agent that worked on the title screen missed
+the ask entirely. The art was fine, but, it's static, the game just loads to
+that screen and you press start. Lets do this. At boot, fade in the SuperForge
+logo from the public repo, then "Presents", then fade both out, then I want an
+animation to bring in our title screen."* — then, before any code was written,
+the storyboard that replaced it: *"Black screen, roll in the SuperForge logo
+like it's a tire from off screen, then fade in a background layer with our
+diagonal lines. Then fade that out and animate or transform the logo so it
+morphs into the size of the tire's space in the center of our splash screen
+while we fade in the rest of the SuperForge GT title screen, then in the last
+frames, swap out the logo for the tire/rims."* PRESENTS was dropped; START
+skips; the code works on the settled title; only at power-on.
+
+**The invariant re-derived:** the screen never simply appears — every visible
+thing arrives by motion or a fade (the emblem rolls, the card fades, the
+emblem shrinks and moves while the picture fades), and what it arrives AT is
+today's title, unchanged to the pixel, with its effects' clock starting as it
+did when the title opened on them.
+
+### What was built (file:line at the final commit)
+
+- `tools/fgt/intro_fx.py` (new): the timeline (`model`, a record a frame,
+  289 frames), the emblem's geometry read from the SVG (`svg_emblem`), the
+  ring quadrant and disc frames by supersampled coverage (`ring_quadrant`,
+  `disc`), OBJ palettes 3..7, the card's 15-colour palette, tiles and map
+  (`card`), `fgt_intro.inc`. Run by `stage_assets.py` after `title_fx.py`.
+- `art/fgt/ui/intro_card.py` (new, not a build step): the card PNG from the
+  SVG (cairosvg 2.7.1, text at 4x, coverage averaged; lines drawn per pixel).
+  `art/fgt/ui/src/superforge-logo.svg` (a copy of `origin/main`'s) and
+  `art/fgt/ui/src/intro_card.png` committed.
+- `engine/features/fgt_title/fgt_intro.asm` (new): `fgin_arm` (:73, OBJ
+  palettes 3..7, TMW 0, state), `fgin_park` (:108), `fgin_tick` (:138: a
+  record a frame; sizes staged; levels and BG2 via fgt_screen; C set when
+  over), `fgin_skip` (:224), `fgin_place` (:239: eight OAM entries and their
+  two high bytes, X9 for negative x), `fgin_nmi` (:403: a ring frame in four
+  128-B rows, a disc frame in two 64-B rows, DAS re-armed every row).
+- `engine/features/fgt_screen/fgt_screen_fade.asm` (new, included by the
+  title only): `fgsc_card_arm` (:48, card tiles after the panel tiles, map,
+  BG2SC, CGRAM 0..127 black), `fgsc_card_off` (:91), `fgsc_fade_card`
+  (:109), `fgsc_fade_image` (:144), `fgsc_scale` (:182, a 17 x 32 table, :31),
+  `fgsc_fade_nmi` (:236, one 256-B GP-DMA to CGRAM; BG2SC).
+- `engine/features/fgt_title/fgt_title.asm:141` `fgti_restart`: the effects'
+  clock (and TMW) as `fgti_arm` left it, called by the arm and by the settle.
+- `game/forge_gt/scenes/title.asm`: enter `:21` `:24`; tick `:66` (the intro
+  first, `title_settle` `:53` when it is over); exit parks the emblem `:46`.
+  `game/forge_gt/main.asm:268-269`: the title's NMI hook.
+- Claims: `fgt_title` OBJ chr 256 -> 512 tiles, CGRAM 176..255, OAM 60..67, a
+  VBlank channel (640 B), DP 28 B; `fgt_screen` panel chr 64 -> 160 tiles, a
+  card tilemap, a 256-B WRAM palette buffer, a VBlank channel on CGDATA
+  (256 B), DP 4 B; `fgt_ui_rom` six blobs, 26,304 B (window 123, newly opened).
+  `docs/09_feature_register.md` census regenerated, three serves rows.
+- `tools/fgt/play.py:137` `pass_intro` (START a few frames in; a no-op once
+  the intro is over) and `boot_to_home` through it; the frontend and audio
+  modules' title paths skip it first (`tests/test_forge_gt_frontend.py`,
+  `tests/test_forge_gt_audio.py`).
+
+### Decisions
+
+- **The emblem rolls, not the card.** The SVG (`art/fgt/ui/src/superforge-logo.svg`,
+  a copy of the kit's `.github/superforge-logo.svg` on `origin/main`) is a
+  400x140 card; it does not read as a tyre. Its emblem (a ring and four
+  discs) does, and the rest of the card is the "background layer" that fades
+  in behind it.
+- **"Our diagonal lines"** = the SVG's own background lines (the clearest
+  match: they are diagonal and they are the logo's background; the GT logo's
+  speed bars are horizontal and belong to the title that fades in later).
+  Extended to the whole screen, drawn 1 px at 45 degrees every 24 px (the
+  SVG's 0.4 px at 44 degrees, 27 px apart, would be lost at SNES resolution
+  and would not tile). Stated deviation.
+- **Technique: sprites, rotation by moving the discs.** A ring and a disc are
+  rotation-invariant, so rotating the emblem is placing four disc sprites on
+  a circle: exact angle = distance / radius, any angle, no rotated art. Mode 7
+  was rejected (one layer: the picture could not fade in round the emblem on
+  its lines); pre-rendered rotations were rejected for ROM.
+- **The wheel:** the front wheel at the picture's centre, rim centred on the
+  corner (145, 132), 17 x 32 px (measured from the converted picture; the
+  test measures it again).
+- **The swap:** three frames of the emblem white (OBJ palette 7), then the
+  sprites parked over the art's own wheel. No sound added: the storyboard has
+  no slam, and an effect of its own would need a TAD re-export.
+- **START, A or B** skip (the title's three keys); the press is spent.
+
+### Tests (`tests/test_forge_gt_intro.py`, new, 16; each fault-planted)
+
+| test | reads | plant (one line unless said) -> result |
+|---|---|---|
+| `test_the_emblem_rolls_in_from_off_screen_turning_by_the_distance_it_travels` | OAM 60..67 every frame of the roll: the centre from the quadrants (positions, flips, size), each disc's angle about it vs (x - rest) / radius, the square, the total turn | `lda f:FGIN_TL + 8, x` -> `+ 8 + FGIN_CARD0 * FGIN_REC` (the discs held at the rest angle: a slide) -> `frame 0: turned 0.00 rad at x -109; rolling without slipping says -12.21` |
+| `test_the_emblem_is_the_svgs_ring_and_discs_in_vram_cgram_and_on_screen` | CGRAM 176..255 vs `fgt_intro_pal.bin`; OBJ VRAM (ring quadrant, disc) every roll frame vs the blob; at rest the screenshot's disc pixels in the SVG's colours at the OAM places, and every opaque ring pixel from VRAM drawn in its colour | `cpx #(ES_C_FGT_TI_IPAL_WORDS * 2)` -> `cpx #(ES_C_FGT_TI_IPAL_WORDS)` -> `At index 40 diff: 22149 != 0` |
+| `test_the_logos_card_with_its_diagonal_lines_fades_in_behind_it_and_out` | CGRAM 0..127 every frame (palette 1 = the card's at an exact level, every other colour 0; up, a second at 16, down); OAM (the emblem still); card tiles and map in VRAM vs the files; the hold's screenshot vs the card decoded from them outside the emblem; the plain rows' line pixels all on one (x + y) mod 24 phase | `jsr fgsc_fade_card` -> `nop` -> `the card never reached its full colours: levels [0]` |
+| `test_the_emblem_shrinks_onto_the_front_wheel_while_the_title_fades_in` | the rim measured from the converted picture; OAM centre every morph frame (closing, ending on it); the ring's opaque extent decoded from VRAM (shrinking, ending at the rim's radii +-1); CGRAM 0..127 = the picture's palette at a level climbing 0 -> 16, with >= 40 frames of motion inside the fade | `cmp z:IN_IL / beq :+` -> `bra :+` -> `the title's levels: [0, 0, ...]` |
+| `test_the_emblem_is_swapped_for_the_wheel_and_the_title_is_todays` | OAM palette 7 on all eight (the flash), then parked for 100 frames; the settled screenshot at effect frame 125 vs the converted picture (every pixel); effect frames 200, 260, 330, 400 of the whole intro vs a skipped one | `jsr fgin_park` (the end) -> `nop` -> `the emblem is still in OAM` |
+| `test_start_skips_the_intro_from_any_point_to_the_settled_title` (x7: START at 2, 45, 95, 150, 230, 286; A at 120) | the intro frame, OAM parked, CGRAM 0..127 = the blob, 60 frames still on the title, the screenshot at effect frame 125 vs the picture, a second START -> DRIVERS | `and #(JOY_START \| JOY_A \| JOY_B)` -> `and #0` -> `start at 95 did not skip` |
+| `test_the_code_works_after_a_skip_and_after_the_whole_intro_but_not_during_it` | US_CODEI after the skip; US_CODE and the gold line (VRAM row 24) after the code on a skipped and on a full intro; the intro frame after the code's presses made during the intro, US_CODE / US_CODEI after it | `and #(JOY_START \| JOY_A \| JOY_B)` -> `... \| JOY_LEFT` -> `the code's presses moved the intro to 289` |
+| `test_the_intro_plays_only_at_power_on` | game.toml: the first scene is the title, no edge leads to it; the console powers on into intro frame < 8 | an `[[edge]] menu -> title` (four lines) -> `an edge leads back to the title` |
+| `test_every_frame_of_the_intro_fits_the_frame` (x2: ntsc, pal; `tests/fgt_intro_probe.py` in its own process per region) | the region flag; the intro frame +1 every frame to 289, then the effects' frame count +1 every frame for 300; US_LOAD_V | a 14,000-iteration `dey` loop after `jsr fgin_place` (three lines) -> `At index 29 diff: 30 != 31` (a frame missed) |
+
+Every plant was made in a copy of the worktree (the tree copied with its
+`build/`, the plant applied, the named test run in its own process, which
+rebuilt the ROM there); the worktree itself was never planted, so nothing
+had to be restored. A first frame-cost plant (3,000 `nop`s, the previous
+round's) broke the build with a branch out of range and was replaced.
+
+Changed tests: `test_title_image_tiles_map_and_palette_reach_the_ppu` now
+waits out the WHOLE intro (the palette it compares is the intro's end);
+the other title tests, `to_drivers`, the code tests and
+`test_the_music_fades_out_with_the_screen_and_is_never_cut` skip it first;
+`test_start_pressed_while_the_title_song_loads_gives_the_same_menu` presses
+START twice (skip, leave) at each moment.
+
+### Measured
+
+**Settled title vs the pre-intro ROM.** The ROM of `c27a7460` (md5
+`0b1dcbc899a8a7c526d3859c61b09a2c`, rebuilt from `git archive`) and this
+one, the same script on each: a screenshot at each effect frame 20, 27, ...,
+419 (58 frames: the sweep, the glints, the glow's turns, the prompt's blink).
+After the whole intro and after a skip at frame 40, all 58 are pixel-identical
+to the old ROM's. (Not committed as a test — the old ROM is not in the tree;
+the committed tests compare with the converted picture and full vs skip.)
+
+**Frame cost** (US_LOAD_V, every frame; lines of work after VBlank began;
+`tests/fgt_intro_probe.py` and the scratch measurement agree):
+
+| | NTSC (of 262) | PAL (of 312) |
+|---|---|---|
+| black (the song loading) | 170–172 | 169–171 |
+| roll | 19–184 | 19–182 |
+| card | 19–44 | 19–44 |
+| morph | 19–122 | 19–120 |
+| flash | 19–20 | 19–20 |
+| settled title (600 frames) | 13–28 | 13–28 |
+| frames missed | 0 | 0 |
+
+The roll's 184 is its first frame (the song's last load slice and the first
+ring upload); a morph frame that rebuilds the 128 picture colours at a new
+level costs about 100 lines. VBlank DMA declared: 1,952 B a frame in the
+title (OAM 544, text 512, palette 256, emblem 640), of 5,952.
+
+**ROM** 26,304 B of new claims (4,016,412 of 4,030,464 B in the opened
+windows; 14,052 free there, windows 124..125 unopened). **VRAM** 30,208 of
+32,768 words in the title.
+
+### Visual check (looked at)
+
+Every frame of power-on to the settled title, real emulator frames: a GIF
+and contact sheets in the scratch directory (paths in the final report).
+The roll reads as a tyre — the discs swing round as it travels and it
+slows to a stop; the card is the SVG; the emblem visibly travels and shrinks
+onto the rim as the picture comes up behind it, and the flash covers the
+swap. Judged honestly: it is the owner's storyboard, with motion in every
+beat but the card's one-second hold (by design: the logo is read there).
+The flash is three frames of a white ellipse — a beat, not a slam; there is
+no sound on it (a new effect would need a TAD re-export).
+
+### Suites
+
+On `385edd11` (the code and tests; ROM md5
+`c24dd98f164f8d242bb494bbe6f377ae`, and a clean `git archive` of that commit
+built from nothing gives the same), one module a process, six at a time, in a
+frozen copy of the tree:
+
+    test_forge_gt_intro.py       16 passed in 294.02s
+    test_forge_gt_frontend.py    40 passed in 1827.82s
+    test_forge_gt_race_view.py   26 passed in 1751.60s
+    test_forge_gt_tuning.py      22 passed in 1731.60s
+    test_forge_gt_race_rules.py  21 passed in 3562.95s
+    test_forge_gt_audio.py        6 passed in 652.97s
+    test_forge_gt_region.py      11 passed in 1987.28s
+    test_fgt_tools.py            12 passed in 11.74s
+    test_fgt_cars_convert.py     16 passed in 24.77s
+    test_fgt_sky_convert.py      30 passed in 33.72s
+    test_fgt_ui_convert.py       20 passed in 19.93s
+    test_fgt_show_convert.py     60 passed in 63.83s
+    test_fgt_tracks.py           44 passed in 129.56s
+
+324 tests: round 4's 308 and the 16 new ones.
+
+**Gates** (worktree at `385edd11`), all exit 0: `make width-check` 0
+findings across 290 files; `tick-check` 0 new (352 held by the baseline; the
+intro's per-frame routine stamped `TICK: ok`); `time-check` 0 new;
+`cleanroom` clean; `map-check` 0 new (1,593 accessor sites); `register` OK
+(208 dirs; the census regenerated); `rail-registered` OK (43 rails).
+
+### Not done / open
+
+- No sound on the swap (the storyboard has none; a new effect needs a TAD
+  re-export, the existing ones did not fit a wheel landing).
+- The diagonal lines are a stated deviation (45 degrees, 24 px, 1 px) from the
+  SVG's 44 degrees, 27 px, 0.4 px — chosen for the SNES's resolution and a
+  nine-tile pattern.
+- PAL plays the intro's frames 1.2x as long (5.8 s), as the title's effects
+  already do.
+- `make gates` and `make microzero racer` not run (the kit files touched are
+  the Makefile's FGT lines and `docs/09`).
+
