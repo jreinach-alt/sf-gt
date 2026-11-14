@@ -59,9 +59,11 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
-On the baked-lines rollout's final build (branch `claude/fgt-baked-lines`;
-the last commit message has the md5 and the counts; the record of the work
-is `docs/audit/forge_gt-lines-impl.md`):
+On the baked-lines rollout's build after audit-1's remediation (branch
+`claude/fgt-baked-lines`; the last commit message has the md5 and the
+counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
+`docs/audit/forge_gt-lines-audit-1.md`, the remediation
+`docs/audit/forge_gt-lines-remediation-1.md`):
 
 - Every rival on every circuit FOLLOWS a baked line (design §1.2): placed
   every tick exactly where the ROM's bytes say (`test_rivals_drive_exactly_
@@ -69,12 +71,18 @@ is `docs/audit/forge_gt-lines-impl.md`):
   tarmac with every surface patch counted as grass (`test_every_line_and_
   lane_is_on_the_tarmac_with_a_margin`); off the grid on its lane and onto
   its line one car at a time without touching (`test_the_field_leaves_the_
-  grid_…`); a shoved rival eases back on an S-curve and keeps its speed;
-  passes on another line without touching; PAL / NTSC tick-for-tick
-  identical.
+  grid_…`, contact read from the kernel's own contact hold, CF_HIT); a
+  shoved rival eases back on an S-curve and keeps its speed, and one put as
+  far off its line as a push can leave it (40 texels) rejoins without a
+  jump; a rival level with another where their lines meet drops behind it;
+  passes on another line with no contact, `US_PASSN` counting only passes
+  that got by; a held-up rival never crawls; PAL / NTSC tick-for-tick
+  identical. In 48 whole races (twelve events, two drivers, both consoles):
+  0 rival-rival contact ticks, no rescue; rivals off the road only where the
+  player pushed them.
 - The fields: the stock car with the sweep's driver 2nd on all twelve, the leader 0.3–1.3 s ahead; a better scripted driver wins six (incl. the GRAND FINAL on GRAND CIRCUIT); the pack driver on the podium in all twelve; every grid in its parked pace order (0.6 s a lap apart or more, within 0.07 s of `lines_model`), no rival eased; the fields reproducible (`field_design.py --design --keep-leaders`, held by `test_every_field_is_the_designers_own`).
-- Frame cost: 48 whole races scanned frame by frame (twelve events × two drivers × NTSC/PAL, through the run home): worst NTSC 239 of 262 (91.2 %), PAL 288 of 312 (92.3 %), none dropped; the setup frame 106 / 122; the rescue probe 173 / 210. The rivals 30–33 lines a tick on average (the old AI 50); their worst single tick dearer (impl record §6).
-- The suites, one module a process: 310 passed, 0 failed — frontend 31, race_view 26, tuning 22, race_rules 22, audio 7, region 11, lines 8, fgt_tools 13, cars 16, sky 30, ui 20, show 60, tracks 44; every new or changed test fault-planted red and restored (impl record §7).
+- Frame cost (remediated build): 48 whole races scanned frame by frame (twelve events × two drivers × NTSC/PAL, through the run home): worst NTSC 240 of 262 (91.6 %), PAL 289 of 312 (92.6 %), none dropped; the start with the player driving into the merging field (B + LEFT from the green, PINE RIDGE, PAL) 293 of 312 (93.9 %) — the dearest frame found; the rollout's setup frame 106 / 122 and rescue probe 173 / 210. The rivals 30–32 lines a tick on average (the old AI 50); the dearest race tick 105 lines NTSC at the start's merges, 85 mid-race (the "183" the rollout recorded was a stale profiling stamp, audit-1 A1-10).
+- The suites, one module a process: 312 passed, 0 failed — frontend 31, race_view 26, tuning 22, race_rules 22, audio 7, region 11, lines 10, fgt_tools 13, cars 16, sky 30, ui 20, show 60, tracks 44; every new or changed test fault-planted (impl record §7, remediation record §2 — two remediation plants stay green, explained there).
 - Gates: `make width-check tick-check time-check cleanroom map-check register
   rail-registered` clean; `make microzero racer` md5s unchanged
   (`008b1904…`, `c6021c66…`).

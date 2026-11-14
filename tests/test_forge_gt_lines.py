@@ -238,7 +238,29 @@ def across(tr, c) -> float:
     return (dx * nx + dy * ny) / 256.0 / 16.0
 
 
-def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clean_starts):
+def merges_onto_taken_strips(r: dict) -> list:
+    """Each move a rival makes from its lane across to its line, and the
+    other rivals in that line's strip then — level with it or up to two
+    stations either way (fgtl_clearm's window), nearer than FGT_LN_SEP less
+    a texel across the road as the kernel reads where a car is (its line's
+    offset at its station and its own offset from it). A nudge (the line
+    already in the car's own strip) is not a crossing."""
+    import lines_watch as LW
+    tr, out = r["tr"], []
+    for k in range(1, len(r["rows"])):
+        cars = [None] + [c for c, _w in r["rows"][k]]
+        prev = [None] + [c for c, _w in r["rows"][k - 1]]
+        for i in range(1, 6):
+            c, q = cars[i], prev[i]
+            if q["LN"] >= NL and c["LN"] < NL \
+                    and abs(LW.across16(q) - LW.line16(tr, c["LN"], q)) >= LW.SEP:
+                u = LW.unclear(tr, cars, i, c["LN"], 2, 2)
+                if u:
+                    out.append((k, i, c["LN"], u))
+    return out
+
+
+def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clean_starts, starts):
     """The start maneuver (the owner: the field should not cross the road at
     the green). On all six circuits, the player at rest behind the field:
     every rival drives straight off its grid slot on its column's lane — none
@@ -252,7 +274,6 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
     fgtr_collide finds it touching a car: lines_watch.kernel_contacts), not
     from the boxes at the frame's end, which fgtr_collide has pushed apart
     by then (audit-1 A1-3)."""
-    import lines_watch as LW
     for t, r in clean_starts.items():
         tr = r["tr"]
         grid = r["grid"]
@@ -271,25 +292,19 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
                     home_at[i] = k
         assert not r["contacts"], \
             f"track {t}: rivals touched in the start (frame, rival, other; 0 the player): {r['contacts'][:8]}"
-        # each move from a lane across to a line began with that line's strip
-        # clear of every other rival level with it (fgtl_clearm: two stations
-        # behind to two ahead; one either way here for the order of a tick's
-        # cars), as the kernel reads where a car is — a nudge (the line already
-        # in the car's own strip) excepted
-        for k in range(1, len(r["rows"])):
-            cars = [None] + [c for c, _w in r["rows"][k]]
-            prev = [None] + [c for c, _w in r["rows"][k - 1]]
-            for i in range(1, 6):
-                c, q = cars[i], prev[i]
-                if q["LN"] >= NL and c["LN"] < NL:
-                    if abs(LW.across16(q) - LW.line16(tr, c["LN"], q)) < LW.SEP:
-                        continue                                   # a nudge
-                    u = LW.unclear(tr, cars, i, c["LN"], 1, 1)
-                    assert not u, f"track {t}: rival {i} left its lane at frame {k} for line {c['LN']} " \
-                                  f"with rivals in that strip (rival, stations ahead, texels across): {u}"
         assert sorted(home_at) == [1, 2, 3, 4, 5], \
             f"track {t}: rivals still not on their own lines after twenty seconds: " \
             f"{sorted(set(range(1, 6)) - set(home_at))}"
+    # every crossing from a lane to a line begins with that line's strip clear
+    # of the rivals level with it — with the player at rest behind the field,
+    # and with the sweep's driver in the pack (whose shoves bunch the field:
+    # there a merge without its clear check takes a strip with a car two
+    # stations ahead on it)
+    for name, runs in (("the player at rest", clean_starts), ("the sweep's driver in the pack", starts)):
+        for t, r in runs.items():
+            bad = merges_onto_taken_strips(r)
+            assert not bad, f"track {t}, {name}: a rival left its lane for a line whose strip was taken " \
+                            f"(frame, rival, line, [(rival, stations ahead, texels across)]): {bad[:4]}"
 
 
 @pytest.fixture(scope="module")

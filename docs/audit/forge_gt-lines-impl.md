@@ -5,6 +5,15 @@ merged. The spike and its plan: `docs/fgt/baked_lines_spike.md` (§5 is this
 work's brief). The system as it now stands: `docs/fgt/design.md` §1.2; the
 measurements §5; the tests §6; the limits §8.
 
+**After audit-1 (remediation-1):** the kernel's rejoin, follow, pass and
+yield rules, the pass and start tests and the measurements named below have
+changed — `docs/audit/forge_gt-lines-remediation-1.md` is the record of what
+changed and the numbers on the remediated build; where this record and that
+one differ, that one is current. Corrected in place here: §6's "worst single
+tick" (a stale profiling stamp, audit-1 A1-10); §8's "no rival-rival contact
+in every watch" (counted with frame-end box overlaps, which cannot see a
+contact: audit-1 A1-3).
+
 Every number here was measured on the cycle-accurate emulator (Mesen2
 lockstep core) from a frozen copy of the build named with it (`--frozen
 DIR`: the ROM, `build/assets/fgt` as `assets/`, the generated `.inc`s and
@@ -280,19 +289,29 @@ FGT_PROFILE"`, a whole race, 11,000–22,000 racing frames; frozen as `prof3`):
 
 | | STREET CUP 3 sweep | STREET CUP 3 pack | GRAND FINAL sweep | GRAND FINAL pack |
 |---|---|---|---|---|
-| NTSC: the rivals, mean / p99 / worst lines a tick | 31.8 / 50 / 183 | 32.1 / 51 / 183 | 32.9 / 52 / 183 | 33.0 / 52 / 183 |
-| PAL | 29.8 / 48 / 119 | 30.1 / 48 / 119 | 30.9 / 49 / 119 | 30.9 / 49 / 119 |
+| NTSC: the rivals, mean / p99 / worst lines a tick | 31.8 / 50 / ~~183~~ | 32.1 / 51 / ~~183~~ | 32.9 / 52 / ~~183~~ | 33.0 / 52 / ~~183~~ |
+| PAL | 29.8 / 48 / ~~119~~ | 30.1 / 48 / ~~119~~ | 30.9 / 49 / ~~119~~ | 30.9 / 49 / ~~119~~ |
 | NTSC: the race tick + sound, mean / worst | 55.5 / 104 | 55.9 / 111 | 56.6 / 93 | 56.7 / 93 |
 | PAL | 61.5 / 153 | 62.0 / 153 | 62.8 / 159 | 62.9 / 160 |
 | the old steering AI (spike §3.2, NTSC): rivals mean / p99; tick + sound mean / worst | 49.6 / 53; 73.4 / 79 | 49.6 / 53; 73.7 / 80 | 50.0 / 54; 73.7 / 79 | 50.0 / 54; 74.0 / 82 |
 
 About 17–18 lines a tick back on average against the old AI (the spike's
-one circuit: 19). The worst single tick is DEARER: the rivals' 183 lines on
-NTSC and the tick's worst 93–111 against 79–82. The profiler does not say
-on which tick; the station walk (`fgtl_station`, up to fifteen chords, at
-arming and after a rescue) and every rival changing line on one tick at the
-start are the candidates — not verified. The frame scans above include those ticks; no frame of a
-race is over 92.3 %. The per-tick work the rollout ADDED over the spike's
+one circuit: 19). **Correction (audit-1 A1-10, remediation-1):** the
+"worst" column above (183 NTSC, 119 PAL) is NOT a tick: it is a stale pair
+of profiling stamps on the race's first frame (left over from the setup
+frame; that frame's whole race tick is 5 lines), which `rival_cost.py` read
+as a tick. It now counts a frame's rivals' stamps only when they fall inside
+that frame's own race-tick window. The real dearest ticks, located by
+audit-1 on this build: the race tick 104 lines (rivals 80) at the START,
+1.4–2.3 s after the green, with all five rivals mid-merge from lane to line;
+mid-race 84 (rivals 61), all five stepping a station on one tick. The tick's
+worst 93–111 against the old AI's 79–82 stands, and is the start's merges.
+The remediation's own measurements (its kernel adds the level / converging
+check and the pass feasibility test): `docs/audit/forge_gt-lines-remediation-1.md`
+§ Frame cost. The frame scans above include those ticks; no frame of a
+whole race with the sweep's or the pack driver is over 92.3 % — but a start
+with the player driving into the merging field is: PAL 291 of 312 (93.3 %,
+audit-1 A1-13; the remediation's figure is in its record). The per-tick work the rollout ADDED over the spike's
 kernel, and what it costs: `fgtl_form` (one gap compare a car's turn, the
 first 48 stations only), `@letin` (once, at a hold's deadline), `fgtl_here`
 (one hardware multiply, on a car's turn, only when a car is in its way);
@@ -387,8 +406,11 @@ whole suite) not run.
   line (a texel at a time, the contact rule), five ticks on the grass at
   the road's edge; the push is limited to 28 texels from the centre, not to
   the floor. Not a pass (the brief's "passes never end off the road" holds
-  in every watch: no rival-rival contact, no pass off the road), but a
-  player can see it.
+  in every watch: no pass off the road; "no rival-rival contact" was counted
+  with frame-end box overlaps, which cannot see a contact — audit-1 A1-3; the
+  kernel's own contact hold found 34 contact ticks in the pass test's
+  scenario), but a player can see it. (It was a WALL texel, not grass:
+  audit-1 A1-6, left recorded.)
 - The commit message of `68909664` names GRAND FINAL's leader steps wrongly
   (§4); not rewritten (history on the branch left as it is).
 
