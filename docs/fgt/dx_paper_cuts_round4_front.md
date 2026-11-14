@@ -106,3 +106,46 @@ min), LOW (< 15 min). Sprint record: `docs/audit/forge_gt-round4-front-impl.md`.
   (work RAM is noise; no tick reads the pad): five frontend tests failed on
   their first run. It now waits until the intro's own frame counter is
   running (8..288) before pressing.
+
+## The power-on intro, round 2 (scrolling lines, the re-timed move; audit A-1..A-5)
+
+- **surprise / MEDIUM — "scroll at the same angle as the lines" is invisible
+  as stated.** The card's lines run bottom-left to top-right, so "down and to
+  the left, at the same angle" is motion ALONG the lines; an unbroken line
+  moved along itself does not change a pixel (the aperture problem). The
+  brief's "equal X and Y steps, down-left" would have passed a scroll-register
+  test while the owner saw nothing move. The lines became long dashes so the
+  motion shows; the test reads the screenshot, not the registers, and also
+  requires consecutive frames' line pixels to differ. Worth a line in any
+  brief that turns an owner's motion request into register steps: check the
+  motion is visible in the art it moves.
+- **surprise / LOW — a 24-px diagonal pattern does not tile a 256-px map.**
+  A free-running scroll of the round-1 lines would show a seam (256 mod 24 =
+  16). Kept the 24 px the owner liked: the step wraps at 24 along the
+  diagonal (the same picture) and the layer is a 64x32 map, so the window
+  never reaches the map's edge. The seam check is against the ideal pattern,
+  not the map in VRAM (a seam baked into the map would match its own VRAM).
+- **surprise / LOW — a smoothstep "arrives" before it ends.** The move's last
+  frames are sub-pixel, so the emblem was drawn on the wheel two frames
+  before u = 1 and the title (keyed to u = 1) would have waited on an emblem
+  that had visibly arrived. The arrival is now the first frame drawn on the
+  wheel (the rest of the move snaps), and the test finds it from OAM and
+  VRAM, not from the timeline.
+- **clunky / LOW — growing the intro's ROM claims re-packs bank 123 and the
+  title's VRAM.** `tools/fgt/blob_order.py --write` rewrote main.asm's
+  BLOBS block and the allocator moved five title VRAM bases (all through
+  symbols, nothing hand-edited, the settled title still pixel-equal) — but
+  the BLOBS block is a merge hazard for any parallel branch that adds or
+  grows a blob: re-run the tool after merging rather than resolving it by
+  hand.
+- **clunky / LOW — the isolation guard refuses `rsync --exclude=.git` and
+  long inline python.** Any command naming `.git` (even as an rsync exclude)
+  or a heredoc it cannot parse is refused; scripts in the scratch directory
+  run plainly. (Sibling of the audit's `git archive | tar` entry.)
+- **surprise / LOW — a background plant lane without cc65 on PATH.** The
+  first plant runs inherited a shell with no `ca65`, so their ROMs could not
+  rebuild; caught before reading any result (each plant records its copy's
+  ROM md5, and they were all the unplanted ROM's), stopped and re-run from a
+  script that sets PATH. The md5 line is what made this visible — keep it.
+- **easy — `Machine.writes` on US_LOAD_V, as the audit suggested**, made the
+  skip-frame probe ten lines; it now runs in the committed frame-cost test.

@@ -49,7 +49,7 @@ fgsc_lvl_tab:
   .endrepeat
 .endrepeat
 
-; --- fgsc_card_arm: the card on BG2 and the BG palettes black (scene enter) ---
+; --- fgsc_card_arm: the card on BG1 (words) and BG2 (lines), BG palettes black
 ; CONTRACT fgsc_card_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
