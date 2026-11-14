@@ -106,6 +106,39 @@ def _put(m, g, car, name, value):
     m.write_bytes(W, base + fi * N * 2 + car * 2, struct.pack("<H", value & 0xFFFF))
 
 
+SEP = 14 * 16       # fgt_lines.asm FGT_LN_SEP: two cars nearer than this across the road share a strip
+
+
+def across16(c: dict) -> float:
+    """Where follower c is across the road as the kernel's strip rule reads
+    it (fgtl_across): its line's offset at its station (CF_D16) plus its own
+    offset from the line, sixteenths of a texel."""
+    return s16(c["D16"]) + s16(c["LAT"]) / 16.0
+
+
+def line16(tr, line: int, c: dict) -> float:
+    """Line `line`'s offset where follower c is (fgtl_dat: between its
+    station's and the next's by the fraction run), sixteenths of a texel."""
+    f = (c["SF"] >> 4) / 256.0
+    return 4 * (tr.D(line, c["ST"]) * (1 - f) + tr.D(line, (c["ST"] + 1) % tr.S) * f)
+
+
+def unclear(tr, cars: list, i: int, line: int, behind: int, ahead: int) -> list:
+    """The other rivals within a texel of sharing line `line`'s strip where
+    rival i is (closer than SEP less a texel across the road, by the kernel's
+    reading), from `behind` stations behind it to `ahead` ahead."""
+    c, S = cars[i], tr.S
+    at = line16(tr, line, c)
+    out = []
+    for j in range(1, len(cars)):
+        if j == i:
+            continue
+        gap = ((cars[j]["ST"] - c["ST"] + S // 2) % S) - S // 2
+        if -behind <= gap <= ahead and abs(across16(cars[j]) - at) < SEP - 16:
+            out.append((j, gap, round((across16(cars[j]) - at) / 16, 1)))
+    return out
+
+
 def kernel_contacts(prev: list, cars: list, dt: int) -> list:
     """The contacts the kernel registered over `dt` race ticks between two
     reads of the cars: a rival whose contact hold (CF_HIT, counted down once
@@ -173,6 +206,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
         slow = {i: 0 for i in range(1, N)}
         slow_max = {i: (0, None) for i in range(1, N)}
         episodes = []       # passes the kernel began: passer, passed, start, end, by
+        pass_unclear = []   # passes begun onto a strip that was not clear
         ep_open = {}
         prev = cars
         crossed = {i: [] for i in range(N)}
@@ -227,6 +261,13 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 ps, pq = c["PASS"], prev[i]["PASS"]
                 if i not in ep_open and ps and not (ps & 32) and c["LN"] < 3:
                     ep_open[i] = {"passer": i, "passed": (ps & 14) >> 1, "start": now}
+                    if c["LN"] != prev[i]["LN"]:
+                        # onto the passing line: its strip must have been clear of
+                        # everyone from three behind to five ahead (fgtl_clear;
+                        # a station less either way for the tick's order)
+                        u = unclear(tr, cars, i, c["LN"], 2, 4)
+                        if u:
+                            pass_unclear.append((now, i, c["LN"], u))
                 elif i in ep_open and not ps:
                     e = ep_open.pop(i)
                     j = e["passed"]
@@ -310,6 +351,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
             "contact_unknown": sum(1 for _t, _i, j in contacts if j < 0),
             "overlap_rr": overlap_rr, "touch_pl": touch_pl,
             "yields": yields, "slow_max": slow_max, "episodes": episodes, "episodes_open": list(ep_open.values()),
+            "pass_unclear": pass_unclear,
             "passes": passes, "passn": passn, "laps": lapt, "pred": pred, "params": params,
             "place": None}
 

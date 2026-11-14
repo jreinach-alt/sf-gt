@@ -252,6 +252,7 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
     fgtr_collide finds it touching a car: lines_watch.kernel_contacts), not
     from the boxes at the frame's end, which fgtr_collide has pushed apart
     by then (audit-1 A1-3)."""
+    import lines_watch as LW
     for t, r in clean_starts.items():
         tr = r["tr"]
         grid = r["grid"]
@@ -270,6 +271,22 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
                     home_at[i] = k
         assert not r["contacts"], \
             f"track {t}: rivals touched in the start (frame, rival, other; 0 the player): {r['contacts'][:8]}"
+        # each move from a lane across to a line began with that line's strip
+        # clear of every other rival level with it (fgtl_clearm: two stations
+        # behind to two ahead; one either way here for the order of a tick's
+        # cars), as the kernel reads where a car is — a nudge (the line already
+        # in the car's own strip) excepted
+        for k in range(1, len(r["rows"])):
+            cars = [None] + [c for c, _w in r["rows"][k]]
+            prev = [None] + [c for c, _w in r["rows"][k - 1]]
+            for i in range(1, 6):
+                c, q = cars[i], prev[i]
+                if q["LN"] >= NL and c["LN"] < NL:
+                    if abs(LW.across16(q) - LW.line16(tr, c["LN"], q)) < LW.SEP:
+                        continue                                   # a nudge
+                    u = LW.unclear(tr, cars, i, c["LN"], 1, 1)
+                    assert not u, f"track {t}: rival {i} left its lane at frame {k} for line {c['LN']} " \
+                                  f"with rivals in that strip (rival, stations ahead, texels across): {u}"
         assert sorted(home_at) == [1, 2, 3, 4, 5], \
             f"track {t}: rivals still not on their own lines after twenty seconds: " \
             f"{sorted(set(range(1, 6)) - set(home_at))}"
@@ -384,8 +401,11 @@ def test_passes_are_made_on_another_line_without_touching(passing):
     any time, read from the kernel's own contact hold (every rival's CF_HIT,
     re-armed by fgtl_bump on each contact tick: lines_watch.kernel_contacts),
     not from frame-end box overlaps, which fgtr_collide has resolved by then
-    (audit-1 A1-3: 34 contact ticks, 0 overlaps); neither car of a pass is on
-    grass, sand or a wall from ten seconds before it to two after."""
+    (audit-1 A1-3: 34 contact ticks, 0 overlaps); every pass begins onto a
+    strip of road clear of every other rival from three stations behind to
+    five ahead, as the kernel reads where a car is (FGT_LN_SEP); neither car
+    of a pass is on grass, sand or a wall from ten seconds before it to two
+    after."""
     r = passing
     assert len(r["passes"]) >= 3, f"only {len(r['passes'])} changes of order"
     assert r["passn"] >= 1, "no pass made on another line"
@@ -394,6 +414,7 @@ def test_passes_are_made_on_another_line_without_touching(passing):
         f"US_PASSN {r['passn']}, but {len(by)} of the kernel's passes got by: {r['episodes']}"
     assert r["contact_rr"] == 0, f"rivals touched on {r['contact_rr']} ticks: {r['contact_rr_at'][:10]}"
     assert r["contact_unknown"] == 0, f"{r['contact_unknown']} contacts with nobody near"
+    assert not r["pass_unclear"], f"passes begun onto a strip that was not clear: {r['pass_unclear'][:5]}"
     for p in r["passes"]:
         assert not p["touched"], f"pass {p}: the two cars touched"
         assert not p["offroad"], f"pass {p}: off the road"

@@ -648,7 +648,7 @@ def test_rivals_are_drawn_where_the_camera_projects_them_and_at_the_right_size()
     meta = D.equates(D.GEN / "fgt_tracks.inc")
     with Session() as s:
         race(s, event=0)
-        checked = 0
+        checked = pending = 0
         frames = [0] * 3 + [1] * 60 + [3] * 160
         to_green_at = 3
         for i, step in enumerate(frames):
@@ -681,6 +681,19 @@ def test_rivals_are_drawn_where_the_camera_projects_them_and_at_the_right_size()
                     continue                     # on a tier boundary
                 assert n in boxes, f"car {n} at v={v:.0f} u={u:.0f} is not drawn"
                 b = boxes[n]
+                # a car whose slot is waiting for its upload is drawn from the
+                # frame the slot HOLDS (fgt_cars.asm: one car's frame is staged
+                # a frame) — e.g. the first frame a car is back in the picture
+                # after the camera swung: its size is the held frame's tier
+                have = s.u16("ES_FGT_CS", "race", 2 * n)
+                want = s.u16("ES_FGT_CS", "race", 12 + 2 * n)
+                if have != want and have >> 8 != tier:
+                    hw, hh, _body = G.TIERS[have >> 8]
+                    assert (b[2] - b[0], b[3] - b[1]) == (hw, hh), \
+                        f"car {n} waiting for its upload is drawn {b[2]-b[0]}x{b[3]-b[1]}, " \
+                        f"its slot holds tier {have >> 8} ({hw}x{hh})"
+                    pending += 1
+                    continue
                 w, hgt, _body = G.TIERS[tier]
                 assert (b[2] - b[0], b[3] - b[1]) == (w, hgt), \
                     f"car {n} at {v:.0f} texels is drawn {b[2]-b[0]}x{b[3]-b[1]}, tier {tier} is {w}x{hgt}"
@@ -692,6 +705,7 @@ def test_rivals_are_drawn_where_the_camera_projects_them_and_at_the_right_size()
                     f"car {n}: drawn at ({gx},{gy}), the camera puts it at ({sx:.1f},{sy:.1f})"
                 checked += 1
         assert checked > 120, f"only {checked} car placements were checkable"
+        assert pending <= checked // 20, f"{pending} placements drawn from a frame still being uploaded"
 
 
 def test_nearer_cars_are_drawn_in_front():
@@ -801,7 +815,10 @@ def test_wheels_turn_and_brake_lamps_light_in_the_cars_palettes():
         models = [c["MODEL"] for c in s.g.cars()]
         to_green(s)
         braked = 0
-        for _ in range(1200):
+        # (thirty seconds: rivals that drop behind a car level with them
+        # rather than run into it brake less in the start's first twenty —
+        # 18 braking car-frames there after audit-1's remediation)
+        for _ in range(1800):
             ctl = [c["CTL"] for c in s.g.cars()]
             s.m.advance(1)                       # (the PPU shows the frame before)
             for n in range(1, 6):
@@ -809,7 +826,7 @@ def test_wheels_turn_and_brake_lamps_light_in_the_cars_palettes():
                 is_lit = pal(s, n)[13] != own[models[n]][13]
                 assert is_lit == want_lit, f"car {n}: braking={want_lit}, lamp lit={is_lit}"
                 braked += want_lit
-        assert braked > 20, "no rival braked in twenty seconds: the check saw nothing"
+        assert braked > 20, "no rival braked in thirty seconds: the check saw nothing"
 
 
 # =============================================================================
