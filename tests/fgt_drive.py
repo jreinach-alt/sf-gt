@@ -359,15 +359,21 @@ def to_green(s: Session, pad=None):
 
 def rivals_away(s: Session):
     """A test aid: move the five rivals half a world away and park them, so
-    nothing bumps the car under test. Parked, not just moved: a rival left
-    driving where there is no road presses into a barrier, and the kernel's
-    rescue then puts it back on the racing line — beside the car under test.
-    A parked car (no target speed, so never on the throttle) is never rescued."""
+    nothing bumps the car under test. A rival follows a baked line
+    (fgt_lines.asm): it is put where its line's point at its station (CF_QX /
+    CF_QY) plus the way to the next (CF_QDX / CF_QDY) times its fraction say,
+    every tick — so the POINT is moved half a world (the way zeroed, nothing
+    off the line, no maneuver), and its pace and speed zeroed, so it never
+    reaches its next station (where the point would be worked out again) and
+    is never on the throttle (so the rescue never takes it back to the line)."""
     cars = s.at("US_CARS", "race")
     f = {name: i * 12 for i, name in enumerate(play.FIELDS)}
     for n in range(1, 6):
         x = (s.m.read_u16(W, cars + f["X"] + n * 2) + 2048) & 4095
-        for name, v in (("X", x), ("OX", x), ("SPD", 0), ("SPF", 0), ("AISPD", 0)):
+        qx = (s.m.read_u16(W, cars + f["QX"] + n * 2) + 2048 * 16) & 0xFFFF
+        for name, v in (("X", x), ("OX", x), ("QX", qx), ("QDX", 0), ("QDY", 0), ("LAT", 0),
+                        ("MK", 0), ("HIT", 0), ("PASS", 0), ("FOL", 0), ("SPD", 0), ("SPF", 0),
+                        ("AISPD", 0), ("TGT", 0), ("TGTE", 0)):
             s.m.write_bytes(W, cars + f[name] + n * 2, struct.pack("<H", v))
 
 

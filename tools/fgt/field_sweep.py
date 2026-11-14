@@ -7,8 +7,8 @@
     python3 tools/fgt/field_sweep.py --laps          # ...and every car's lap times
                                                       # (the first is a standing lap)
 
-The check on tools/fgt/field_estimate.py's fields: each event is raced on the
-emulator in the car the event is meant for (field_estimate.CLASS_CAR, no
+The check on tools/fgt/field_design.py's fields: each event is raced on the
+emulator in the car the event is meant for (field_design.CLASS_CAR, no
 parts) by a scripted driver, and the place it finishes in is printed. A
 whole race takes about as long as it does to play; `--frozen DIR` reads the
 ROM, the assets and the symbol map from DIR (forge_gt.sfc, assets/,
@@ -40,7 +40,11 @@ sits at rest far from the line, so nobody eases and nobody is in anyone's
 way: each rival's lap times are those of its car, driver and line alone,
 with the rest of its field round it. Prints `laps E i ...` lines for the
 rivals (the first a standing lap), the format `--laps` prints, and
-`field_estimate.py --calibrate` reads them.
+the grid-order test reads them.
+
+--solo: the rivals parked away at the green — the driver's own clean laps,
+the one measured input of tools/fgt/field_design.py (field_design_laps.json).
+--driver: the sweep's own driver or one of the bracket (DRIVERS).
 """
 from __future__ import annotations
 
@@ -54,7 +58,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "fgt"))
 sys.path.insert(0, str(ROOT / "vendor"))
 import play  # noqa: E402
-from field_estimate import CLASS_CAR  # noqa: E402
+from field_design import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 SR = MemoryType.SnesSaveRam
@@ -63,6 +67,19 @@ PASS_OFF = 18.0          # texels beside the line while passing...
 PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
 CUT_PER, CUT_MAX = 19 / 16, 24   # the rivals' cut correction (gen_game_data AI_CUT*)
 EV_RESCUE = 1 << 9
+# The bracket (audit-7 / audit-8's drivers, tools of their scratch, folded in
+# here so their results reproduce from the tree): name -> (braking share of
+# the car's brakes, share of the line's advised corner speed, pulls out to
+# pass). "sweep" is this tool's own driver; "late" is audit-7's better driver
+# (later braking, 106 % in the corners), "late3" the same at 103 %, "brake"
+# all its brakes at 100 %; "noline" (worse) never pulls out to pass and sits
+# in the pack (audit-8 A8-1).
+DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0, 1.03, True),
+           "brake": (1.0, 1.00, True), "noline": (0.8, 1.00, False),
+           # variants tried on STREET CUP 3 for a driver quicker than the sweep's
+           # there in the class car (none was: docs/audit/forge_gt-lines-impl.md)
+           "x90": (0.9, 1.00, True), "x8c2": (0.8, 1.02, True), "x85c1": (0.85, 1.01, True),
+           "x70": (0.7, 1.00, True), "x8c98": (0.8, 0.98, True), "x75c1": (0.75, 1.01, True)}
 
 
 def wrap(d: float) -> float:
@@ -70,7 +87,10 @@ def wrap(d: float) -> float:
 
 
 def pad_for(g, cars, path, state) -> tuple:
-    """This tick's pad for the player's car, and the car it is blocked by."""
+    """This tick's pad for the player's car, and the car it is blocked by.
+    state["driver"] picks a bracket driver (DRIVERS; "sweep" if absent);
+    state["noline"] is the old spelling of the "noline" driver."""
+    brake_k, corner_k, passes = DRIVERS[state.get("driver") or ("noline" if state.get("noline") else "sweep")]
     c = cars[0]
     n = len(path)
     wp = c["WP"]
@@ -102,7 +122,7 @@ def pad_for(g, cars, path, state) -> tuple:
             if blocked is None or fwd < blocked[0]:
                 road = wrap(r["X"] - lx) * lrx + wrap(r["Y"] - ly) * lry
                 blocked = (fwd, lat, road)
-    if blocked and state.get("noline"):
+    if blocked and not passes:
         blocked = None                       # the pack driver: never pulls out
     if blocked:
         if not state["side"]:
@@ -137,9 +157,9 @@ def pad_for(g, cars, path, state) -> tuple:
     brake = max(c["BRAKE"], 1)
     target = 1e9
     for k in range(1, 9):
-        adv = path[(wp + k) % n][3] * 8 * c["AISPD"] / 128.0
+        adv = path[(wp + k) % n][3] * 8 * c["AISPD"] / 128.0 * corner_k
         dist = 48.0 * max(k - 1, 0) + 10
-        target = min(target, math.sqrt(adv * adv + 2.0 * brake * 0.8 * dist * 256.0))
+        target = min(target, math.sqrt(adv * adv + 2.0 * brake * brake_k * dist * 256.0))
     if c["SPD"] > target + 24:
         pad["y"] = True
     elif c["SPD"] < target:
@@ -147,7 +167,28 @@ def pad_for(g, cars, path, state) -> tuple:
     return pad, blocked
 
 
-def race(event: int, trace: int, laps: bool = False) -> str:
+def park_rivals(m, g):
+    """Every rival half a world away, at rest, its pace zeroed: it follows a
+    baked line (fgt_lines.asm), so its POINT is moved (CF_QX, the way to the
+    next station zeroed) and it never reaches a station that would work the
+    point out again, and is never on the throttle (no rescue)."""
+    import struct
+    base = g.sym("US_CARS", "race")["start"]
+    n = play.N_CARS
+    f = {name: i * n * 2 for i, name in enumerate(play.FIELDS)}
+    for c in range(1, n):
+        qx = (m.read_u16(W, base + f["QX"] + 2 * c) + 2048 * 16) & 0xFFFF
+        x = (m.read_u16(W, base + f["X"] + 2 * c) + 2048) & 4095
+        for name, v in (("X", x), ("OX", x), ("QX", qx), ("QDX", 0), ("QDY", 0), ("LAT", 0),
+                        ("MK", 0), ("HIT", 0), ("PASS", 0), ("FOL", 0), ("SPD", 0), ("SPF", 0),
+                        ("AISPD", 0), ("TGT", 0), ("TGTE", 0)):
+            m.write_bytes(W, base + f[name] + 2 * c, struct.pack("<H", v))
+
+
+def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False) -> str:
+    """One race of `event` in its stock class car with `driver`; `solo`: the
+    rivals parked away at the green (the driver's own clean laps; the race
+    ends at its flag)."""
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
         m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(size)))   # an unformatted battery
@@ -156,11 +197,13 @@ def race(event: int, trace: int, laps: bool = False) -> str:
         g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
         g.enter_event(event)
         path = g.load_path(g.g8("US_TRACK"))
-        state = {"side": 0, "hold": 0, "flip": 0}
+        state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
         frames = off = rescues = 0
         cars = g.cars()
         crossed = [[] for _ in cars]             # per car: the tick each lap began
         seen_lap = [c["LAP"] for c in cars]
+        finish = [None for _ in cars]            # per car: the tick it took its flag
+        nlaps = None
         while frames < 40000 and g.scene() == 2:
             cars = g.cars()
             pad = {}
@@ -170,10 +213,18 @@ def race(event: int, trace: int, laps: bool = False) -> str:
                 # console), on through the finish hold: the rivals behind the
                 # player, and the player's own last lap, cross after it ends
                 now = g.race("US_TICKS")
+                if nlaps is None:
+                    nlaps = g.g8("US_LAPS")
                 for i, r in enumerate(cars):
                     if r["LAP"] != seen_lap[i]:
                         seen_lap[i] = r["LAP"]
                         crossed[i].append(now)
+                        if r["LAP"] > nlaps and finish[i] is None:
+                            finish[i] = now
+            if solo and phase == 1 and not frames:
+                park_rivals(m, g)
+            if solo and phase == 2:
+                break
             if phase == 1:
                 pad, blocked = pad_for(g, cars, path, state)
                 c = cars[0]
@@ -186,13 +237,13 @@ def race(event: int, trace: int, laps: bool = False) -> str:
                           f"blocked {None if not blocked else (round(blocked[0]), round(blocked[1]))} | "
                           + " ".join(f"{r['LAP']}/{r['WP']:3d}:{r['SPD']:4d}" for r in cars[1:]), flush=True)
             m.advance(1, pad1=pad)
-        place = g.g8("US_RES_PLACE")
-        out = (f"event {event:2d} car {CLASS_CAR[event]}: place {place} in {frames / 60:6.1f} s, "
+        place = g.g8("US_RES_PLACE") if not solo else 0
+        out = (f"event {event:2d} car {CLASS_CAR[event]} driver {driver}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
         if laps:
             # every lap each car completed, in seconds: the FIRST is the
             # standing lap (from the crossing a few ticks after the green, at
-            # a crawl); the rest are flying laps — field_estimate.py
+            # a crawl); the rest are flying laps — field_design.py
             # --calibrate drops the first
             for i, at in enumerate(crossed):
                 times = [(b - a) / 60.0 for a, b in zip(at, at[1:])]
@@ -200,6 +251,13 @@ def race(event: int, trace: int, laps: bool = False) -> str:
             # ...and how far ahead of the stock car each car crossed the line
             # the stock car took its flag on (s; + = ahead, the same lap)
             me = crossed[0]
+            if solo:
+                return out
+            # ...and each rival's flag against the stock car's (s; + = ahead;
+            # "-" = not home before the scene left)
+            out += f"\n  flag {event} " + " ".join(
+                "-" if finish[i] is None or finish[0] is None else f"{(finish[0] - finish[i]) / 60.0:+.2f}"
+                for i in range(1, len(cars)))
             out += f"\n  ahead {event} " + " ".join(
                 f"{(me[-1] - at[len(me) - 1]) / 60.0:+.2f}" if len(at) >= len(me) else "-"
                 for at in crossed[1:])
@@ -249,13 +307,19 @@ def parked(event: int, laps: int = 2, chunk: int = 4) -> dict:
         for name, v in (("X", px), ("OX", px), ("Y", py), ("OY", py)):
             put(name, v)
         lap_at = base + field["LAP"] * n * 2
+        tgt_at = base + field["TGT"] * n * 2
+        tgte_at = base + field["TGTE"] * n * 2
         ticks_at = g.sym("US_TICKS", "race")["start"]
+        eased = 0                                  # rival-reads whose pace the catch-up cut
         seen = struct.unpack(f"<{n}H", m.read_bytes(W, lap_at, 2 * n))
         crossed = {i: [] for i in range(1, n)}
         for _ in range(40000 // chunk):
             m.advance(chunk)
             now = m.read_u16(W, ticks_at)
             lap = struct.unpack(f"<{n}H", m.read_bytes(W, lap_at, 2 * n))
+            tgt = struct.unpack(f"<{n}H", m.read_bytes(W, tgt_at, 2 * n))
+            tgte = struct.unpack(f"<{n}H", m.read_bytes(W, tgte_at, 2 * n))
+            eased += sum(tgte[i] != tgt[i] for i in range(1, n))
             for i in range(1, n):
                 if lap[i] != seen[i]:
                     crossed[i].append(now)
@@ -264,7 +328,8 @@ def parked(event: int, laps: int = 2, chunk: int = 4) -> dict:
                 break
         c0 = g.cars()[0]
         return {"laps": {i: [(b - a) / 60.0 for a, b in zip(at, at[1:])] for i, at in crossed.items()},
-                "player": (c0["X"], c0["Y"], c0["SPD"]), "parked_at": (px, py), "clear": clear}
+                "player": (c0["X"], c0["Y"], c0["SPD"]), "parked_at": (px, py), "clear": clear,
+                "eased": eased}
 
 
 def main() -> int:
@@ -277,6 +342,10 @@ def main() -> int:
     ap.add_argument("--parked", type=int, default=0, metavar="LAPS",
                     help="no race: every rival's own pace over LAPS laps, the player parked off "
                          "the circuit and counted home (no catch-up)")
+    ap.add_argument("--solo", action="store_true",
+                    help="the rivals parked away at the green: the driver's own clean laps (with --laps)")
+    ap.add_argument("--driver", default="sweep", choices=sorted(DRIVERS),
+                    help="the player's driver: the sweep's own, or a bracket driver (DRIVERS)")
     a = ap.parse_args()
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"
@@ -286,11 +355,11 @@ def main() -> int:
         if a.parked:
             r = parked(e, a.parked)
             print(f"event {e:2d} parked at {r['parked_at']} ({r['clear']:.0f} texels from the line), "
-                  f"the player's car at the end {r['player']}", flush=True)
+                  f"the player's car at the end {r['player']}, eased {r['eased']}", flush=True)
             for i, t in r["laps"].items():
                 print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
             continue
-        print(race(e, a.trace, a.laps), flush=True)
+        print(race(e, a.trace, a.laps, a.driver, a.solo), flush=True)
     return 0
 
 

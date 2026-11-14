@@ -89,23 +89,16 @@ mpull   = "u16"          # manual gears: 0 the engine pulls as it should, 1..2 i
                          # times), bit 15 it is on the limiter and pulls nothing
                          # TICK: ok — a state, not a duration
 hgear   = "u16"          # the gear the HUD last drew
-lgeo    = "u16[1280]"    # the racing line's geometry, eight bytes a waypoint
-                         # (fgt_race.asm fgtr_geo): right of travel, the turn,
-                         # the room, the cut — worked out at race setup
-lgeoi   = "u16"          # the next waypoint of US_LGEO to fill (fgtr_geo)
-lineb   = "u16"          # non-zero: no rival may work out its line this tick
-                         # (fgt_race.asm fgtr_line: one on an even tick, none
-                         # on an odd one)
-                         # TICK: ok — a flag that lives one tick, not a duration
-baked   = "u16"          # non-zero: this circuit has baked lines and the
-                         # rivals FOLLOW them (fgt_lines.asm); zero: they steer
-                         # (fgtr_ai)
 passn   = "u16"          # passes the followers have completed this race
                          # (fgt_lines.asm: a pass is counted when the car is
                          # back on its own line)
 ls      = "u16[16]"       # a follower's working words (fgt_lines.asm: the
                          # race's direct page is full)
                          # TICK: ok — scratch, not a duration
+lnb     = "u16[17]"      # this circuit's sections of the baked lines (where
+                         # its headings, offsets, speeds, passing windows,
+                         # waypoints and checkpoints start; its stations):
+                         # fgt_lines.asm fgtl_arm copies them from fgtl_trk
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

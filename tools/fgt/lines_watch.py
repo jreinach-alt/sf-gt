@@ -4,8 +4,8 @@
     python3 tools/fgt/lines_watch.py 11 [--driver sweep|noline|parked] [--frozen DIR]
     python3 tools/fgt/lines_watch.py 5 --knock straight --frozen DIR
 
-The spike's measurements (docs/fgt/baked_lines_spike.md) on a circuit with
-baked lines. Every frame it reads the six cars' fields (positions, speeds,
+What the followers did (docs/fgt/design.md §1.2; the spike that proved them:
+docs/fgt/baked_lines_spike.md). Every frame it reads the six cars' fields (positions, speeds,
 the followers' stations, lines and offsets) and, from them and the
 circuit's own floor (the map and surface table the ROM was built from):
 
@@ -45,7 +45,7 @@ sys.path.insert(0, str(ROOT / "vendor"))
 import field_sweep as FS  # noqa: E402
 import lines_model as LM  # noqa: E402
 import play  # noqa: E402
-from field_estimate import CLASS_CAR  # noqa: E402
+from field_design import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 W = MemoryType.SnesWorkRam
@@ -107,19 +107,14 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
         track = g.g8("US_TRACK")
         floor = Floor(track, play.ASSETS)
         path = g.load_path(track)
-        have = (play.ASSETS / "fgt_lines.bin").exists()
-        d = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)) if have else None
-        S = d.S if d else 1
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        S = tr.S
         state = {"side": 0, "hold": 0, "flip": 0, "noline": driver == "noline"}
-        # (a ROM from before the spike has neither: its rivals steer)
-        syms = {p["sym"] for p in g.map["scenes"]["race"]["placements"]}
-        baked = m.read_u16(W, g.sym("US_BAKED", "race")["start"]) if "US_BAKED" in syms else 0
-        passn_at = g.sym("US_PASSN", "race")["start"] if "US_PASSN" in syms else None
-        npath = len(path)
+        passn_at = g.sym("US_PASSN", "race")["start"]
         while g.race("US_PHASE") == 0:
             m.advance(1)
         cars = g.cars()
-        params = {i: {k: cars[i].get(k, 0) for k in ("AISPD", "AITOP", "ACCROW", "LN", "MODEL")}
+        params = {i: {k: cars[i].get(k, 0) for k in ("AISPD", "AITOP", "ACCROW", "HOME", "MODEL")}
                   for i in range(1, N)}
         if slow_car:
             _put(m, g, slow_car, "AITOP", slow_top)
@@ -167,10 +162,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                     off[i] += 1
                     if len(off_where[i]) < 20:
                         off_where[i].append((now, c["X"], c["Y"], c.get("ST", c["WP"]), c.get("LN", 0), s16(c.get("LAT", 0)) / 256))
-                if baked:
-                    prog = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
-                else:                              # a steering rival: by waypoint
-                    prog = (c["LAP"] * npath + c["WP"]) * 65536 + c["PROG"]
+                prog = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
                 row.append((c["X"], c["Y"], o, prog, c.get("ST", c["WP"]), c.get("PASS", 0),
                             c.get("LN", 0)))
             hist.append((now, row))
@@ -216,16 +208,16 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 break
             if driver != "parked" and phase == 2 and g.race("US_DONE") >= N:
                 break
-        passn = m.read_u16(W, passn_at) if passn_at is not None else 0
+        passn = m.read_u16(W, passn_at)
     # ---- each pass: contact or off-road within two seconds of it? ----------
     # (re-read from a second pass over nothing: the window check is done from
     # the per-pass record below, kept simple: contact counts are global)
     lapt = {i: [(b - a) / 60.0 for a, b in zip(at, at[1:])] for i, at in crossed.items()}
     pred = {}
     for i, p in params.items():
-        pl = LM.predict(d, p["AISPD"], p["AITOP"], p["ACCROW"], p["LN"], laps=3) if baked else []
+        pl = LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=3)
         pred[i] = [t / 60.0 for t in pl]
-    return {"event": event, "driver": driver, "baked": baked, "frames": racing,
+    return {"event": event, "driver": driver, "frames": racing,
             "off": off, "off_where": off_where, "touch_rr": touch_rr, "touch_pl": touch_pl,
             "passes": passes, "passn": passn, "laps": lapt, "pred": pred, "params": params,
             "place": None}
@@ -234,7 +226,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
 # where --knock puts the player beside rival KNOCK_CAR: a station on GRAND
 # CIRCUIT's long back straight, and one in its R 200 right-hander
 KNOCK_AT = {"straight": 400, "bend": 254}
-KNOCK_CAR = 3
+KNOCK_CAR = 1                  # the slowest rival (the WIDE line): the one a player catches
 
 
 def fmul(d: int, f: int) -> int:
@@ -395,7 +387,7 @@ def main() -> int:
             a.json.write_text(json.dumps(dict(r, trace=tr)))
         return 0
     r = watch(a.event, a.driver, laps=a.laps, trace=a.trace, slow_car=a.slow[0], slow_top=a.slow[1])
-    print(f"event {a.event} driver {a.driver}: baked {r['baked']}, {r['frames']} racing frames")
+    print(f"event {a.event} driver {a.driver}: {r['frames']} racing frames")
     for i in range(1, N):
         p = r["params"][i]
         print(f"  car {i} line {p['LN']} AISPD {p['AISPD']} AITOP {p['AITOP']} ACCROW {p['ACCROW']}: "

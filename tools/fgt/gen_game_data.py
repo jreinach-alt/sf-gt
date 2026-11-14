@@ -212,30 +212,29 @@ DRIVERS = [
     ("SPRINTER",  0.91, 1.00),     # 6  all straight-line speed, slow in the turns
     ("CRUISER",   0.96, 0.93),     # 7  tidy in the turns, never flat out
     ("LEARNER",   0.86, 0.89),     # 8  slower than the novice, everywhere
+    # (the baked-lines rollout: steps between the nine, so a field's leader
+    # can be placed inside the narrow window between a better driver and the
+    # sweep's — tools/fgt/field_design.py; a rival's pace is exact arithmetic
+    # now, and the old nine left gaps of a third of a second a lap)
+    ("RACER",     1.01, 0.98),     # 9
+    ("VETERAN",   0.99, 0.96),     # 10
+    ("STAR",      1.03, 0.98),     # 11
+    ("HOTSHOT",   1.02, 0.97),     # 12
+    ("PILOT",     0.98, 0.97),     # 13
+    ("SMOOTH",    1.00, 0.96),     # 14
+    ("CLUBMAN",   0.95, 0.94),     # 15
+    ("ROLLER",    0.94, 0.96),     # 16
+    ("TIDY",      1.01, 0.95),     # 17
+    ("KEEN",      1.016, 0.95),    # 18
+    ("SHARP",     1.016, 0.98),    # 19
 ]
-# --- the rivals' lines (round 3) -------------------------------------------------
-# The owner's second play-test: every rival drove the same strip of road, so the
-# pack stacked up on one line; "have the slower, less tuned cars take wider,
-# unoptimized turns, while the faster cars hold the inside and make it harder
-# for the player to pass". A rival's LINE through a bend — texels from the centre
-# line toward the inside (+) or out wide (-) — goes by its place on the grid,
-# which is its place in the field's pace: every field is laid out slowest on the
-# row ahead of the player (car 1) to the quickest on pole (car 5). (Round 3 first
-# gave each DRIVER a line; audit-6 A6-1: the slowest car then held the inside in
-# five fields, the GRAND FINAL's the wrong way round.) On a straight a rival keeps
-# to its own LANE instead (the side of the grid it started from, AI_LANE texels
-# off the centre), and it blends from lane to line as the road turns
-# (fgt_race.asm fgtr_line). The road is 48 texels wide and a car about 18, so
-# AI_MARGIN keeps the aim off the grass: 13 texels either side on most of a
-# circuit, 21 on the start straight.
-AI_LINE_BY_CAR = [0, -12, -7, 4, 9, 12]   # car 0 (the player) .. car 5 (pole)
-AI_LANE = 7          # texels off the centre line a rival keeps to on a straight
-AI_MARGIN = 11       # texels a rival's aim stays inside the road's edge
-AI_TURN = 16         # 256ths of a turn across two waypoints at which a rival's
-                     # line is all corner line and no lane
-AI_CUT = 19          # what aiming two waypoints ahead cuts off a bend: sixteenths
-                     # of a texel per 256th of turn (96^2 / 2R, i.e. 96 * pi / 256)
-AI_CUTMAX = 24       # ...counted up to this much turn
+# --- the rivals' lines ------------------------------------------------------------
+# The rivals follow lines baked by the build (tools/fgt/lines_bake.py): its
+# LINE_BY_CAR puts the quicker cars inside and the slower wide, by grid place
+# — the owner's "have the slower, less tuned cars take wider, unoptimized
+# turns, while the faster cars hold the inside and make it harder for the
+# player to pass". Every field is laid out slowest on the row ahead of the
+# player (car 1) to the quickest on pole (car 5), in its measured pace order.
 # --- catch-up -------------------------------------------------------------------
 # A rival well AHEAD of the player eases off; nobody behind ever speeds up.
 # In waypoints of the racing line (about 48 texels each) and sixteenths of pace.
@@ -247,32 +246,32 @@ CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
 # LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole)
 EVENTS = [
     ("ROOKIE CUP 1",   0, 2, "",  (1500, 900, 600, 400, 250, 150),
-     [(0, 0, 1, 4), (0, 1, 6, 8), (0, 0, 3, 3), (0, 0, 0, 5), (1, 0, 5, 2)]),
+     [(0, 0, 1, 4), (0, 0, 6, 7), (0, 0, 3, 3), (0, 0, 0, 2), (1, 0, 5, 16)]),
     ("ROOKIE CUP 2",   1, 2, "",  (1800, 1100, 700, 450, 300, 150),
-     [(0, 0, 4, 4), (0, 1, 1, 8), (0, 0, 6, 7), (0, 0, 3, 2), (1, 0, 0, 5)]),
+     [(0, 0, 4, 2), (0, 0, 1, 5), (0, 0, 6, 2), (0, 0, 3, 5), (4, 0, 0, 8)]),
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
-     [(1, 0, 7, 8), (0, 0, 4, 1), (0, 1, 1, 3), (1, 0, 6, 2), (2, 0, 3, 4)]),
+     [(0, 0, 7, 6), (1, 1, 4, 8), (0, 1, 1, 5), (1, 0, 6, 2), (1, 2, 3, 4)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(1, 1, 2, 1), (0, 3, 7, 7), (0, 2, 4, 0), (1, 2, 1, 2), (3, 2, 6, 3)]),
+     [(0, 3, 2, 5), (4, 0, 7, 5), (1, 2, 4, 5), (4, 0, 1, 5), (3, 2, 6, 9)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
-     [(2, 0, 5, 6), (1, 3, 2, 3), (4, 1, 7, 2), (2, 1, 4, 0), (3, 1, 1, 1)]),
+     [(2, 1, 5, 2), (1, 3, 2, 1), (5, 0, 7, 4), (4, 2, 4, 2), (4, 3, 1, 3)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(2, 0, 0, 2), (4, 1, 5, 8), (4, 0, 2, 3), (2, 0, 7, 5), (5, 0, 4, 7)]),
+     [(0, 3, 0, 5), (4, 0, 5, 5), (1, 2, 2, 5), (4, 0, 7, 5), (3, 2, 4, 9)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
-     [(4, 1, 3, 6), (3, 0, 0, 1), (5, 0, 5, 7), (4, 3, 2, 3), (6, 0, 7, 2)]),
+     [(5, 0, 3, 3), (4, 1, 0, 0), (2, 2, 5, 1), (4, 2, 2, 1), (6, 0, 7, 7)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
-     [(4, 1, 6, 1), (3, 2, 3, 8), (3, 0, 0, 0), (5, 0, 5, 2), (6, 0, 2, 7)]),
+     [(2, 3, 6, 7), (5, 0, 3, 5), (4, 2, 0, 0), (4, 3, 5, 2), (6, 0, 2, 5)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(6, 0, 1, 2), (4, 3, 6, 0), (7, 1, 3, 8), (5, 2, 0, 5), (7, 1, 5, 2)]),
+     [(4, 3, 1, 0), (7, 0, 6, 7), (5, 2, 3, 5), (7, 0, 0, 7), (7, 2, 5, 18)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(5, 0, 4, 7), (4, 2, 1, 0), (4, 3, 6, 2), (5, 0, 3, 0), (7, 1, 0, 1)]),
+     [(3, 2, 4, 0), (6, 0, 1, 5), (5, 2, 6, 2), (7, 0, 3, 7), (7, 1, 0, 3)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(6, 0, 7, 1), (6, 2, 4, 7), (5, 2, 1, 0), (7, 0, 6, 2), (7, 3, 3, 5)]),
+     [(5, 2, 7, 0), (7, 0, 4, 5), (7, 1, 1, 7), (7, 0, 6, 5), (7, 3, 3, 7)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
      # (audit-7: every field's grid is in its pace order as measured parked,
      # tools/fgt/field_sweep.py --parked; the leaders of the four fields
      # redesigned in round 3 were slowed to about 2 % quicker than the stock car)
-     [(5, 2, 2, 1), (5, 3, 7, 2), (7, 0, 4, 7), (6, 1, 1, 5), (7, 2, 6, 5)]),
+     [(5, 2, 2, 0), (7, 0, 7, 5), (7, 1, 4, 7), (7, 0, 1, 5), (7, 3, 6, 18)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -308,9 +307,7 @@ def game_inc(off: dict) -> str:
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
           f"FGT_CAR_REC = 16", f"FGT_PART_REC = 16", f"FGT_EVENT_REC = 48",
-          f"FGT_N_DRIVERS = {len(DRIVERS)}", f"FGT_AI_LANE = {AI_LANE}",
-          f"FGT_AI_MARGIN = {AI_MARGIN}", f"FGT_AI_TURN = {AI_TURN}",
-          f"FGT_AI_CUT = {AI_CUT}", f"FGT_AI_CUTMAX = {AI_CUTMAX}",
+          f"FGT_N_DRIVERS = {len(DRIVERS)}",
           f"FGT_CATCH_NEAR = {CATCH_NEAR}", f"FGT_CATCH_FAR = {CATCH_FAR}",
           f"FGT_CATCH_NEAR_SHIFT = {CATCH_NEAR_SHIFT}", f"FGT_CATCH_FAR_SHIFT = {CATCH_FAR_SHIFT}",
           "",
@@ -353,12 +350,6 @@ def game_inc(off: dict) -> str:
     L.append("fgt_driver_tab:                        ; corner, top")
     for name, corner, top in DRIVERS:
         L.append(f"    .byte {int(round(corner * 128))}, {min(255, int(round(top * 256)))}   ; {name}")
-    L.append("; a rival's line through a bend by its car (= its grid place, its place in")
-    L.append("; the field's pace): texels toward the inside, signed; car 0 the player")
-    L.append("fgt_line_tab:")
-    assert len(AI_LINE_BY_CAR) == 6 and AI_LINE_BY_CAR[0] == 0
-    assert AI_LINE_BY_CAR[1:] == sorted(AI_LINE_BY_CAR[1:]), "the quicker car must hold the inside"
-    L.append("    .word " + ", ".join(f".loword({v})" for v in AI_LINE_BY_CAR))
     L.append(".endmacro")
     return "\n".join(L) + "\n"
 

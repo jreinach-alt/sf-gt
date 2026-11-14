@@ -32,7 +32,7 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 import fgt_drive as D  # noqa: E402
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402
-from fgt_drive import Session  # noqa: E402
+from fgt_drive import Session, W  # noqa: E402
 from machine import MemoryType  # noqa: E402
 
 DSP = MemoryType.SpcDspRegisters
@@ -327,3 +327,55 @@ def test_every_circuits_song_fades_right_down_before_another_loads():
                 f"circuit {track}: stopped at {down[-1]} of {start} ({down})"
             s.m.advance(120)
             assert loaded_songs(s, songs) == {"win"}, "the song asked for did not load"
+
+
+def tad_slice_at(s: Session) -> int:
+    """Where the audio driver keeps the bytes of a song it sends a frame
+    (TadPrivate_bytesToTransferPerFrame): TAD's .bss starts at the
+    allocator's tad_bss pin (ES_TAD_BSS — engine/features/audio/
+    tad_wrapper.asm asserts Tad_flags lands there), and the variable sits
+    after the .res declarations ahead of it in vendor/tad/tad-audio.s."""
+    import re
+    src = (SUPERFORGE / "vendor" / "tad" / "tad-audio.s").read_text()
+    bss = src[src.index("\n.bss\n"):]
+    off = 0
+    for m in re.finditer(r"^\s*(\w+):\s*\.res\s+(\d+)", bss, re.M):
+        if m.group(1) == "TadPrivate_bytesToTransferPerFrame":
+            return s.at("ES_TAD_BSS") + off
+        off += int(m.group(2))
+    raise AssertionError("tad-audio.s: no TadPrivate_bytesToTransferPerFrame in its .bss")
+
+
+def test_the_race_hands_the_menu_its_song_slice_back():
+    """Audit-8 A8-3 (a): at the flag the race shrinks the audio driver's
+    loader to FGT_STING_SLICE bytes a frame (the podium sting over five
+    frames: a PAL two-tick frame once overran loading it whole, audit-7
+    A7-1), and the race scene's exit — its only way out — puts back
+    FGT_SONG_SLICE for the menu's songs. A one-lap ROOKIE CUP 3, driven by
+    the sweep's script: the slice in the driver's own variable before the
+    green, a few frames after the flag, and on the menu's first frame."""
+    import field_sweep as FS
+    import re
+    inc = (SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc").read_text()
+    song, sting = (1 << int(re.search(rf"^{n}\s*=\s*1\s*<<\s*(\d+)", inc, re.M).group(1))
+                   for n in ("FGT_SONG_SLICE", "FGT_STING_SLICE"))
+    with Session() as s:
+        at = tad_slice_at(s)
+        D.on_grid(s, event=2, model=1, settle=1)
+        before = s.m.read_u16(W, at)
+        path = s.g.load_path(s.u8("US_TRACK"))
+        state = {"side": 0, "hold": 0, "flip": 0}
+        D.to_green(s)
+        s.m.write_bytes(W, s.at("US_LAPS", "race"), bytes((1,)))
+        while s.g.race("US_PHASE") == 1:
+            s.m.advance(1, pad1=FS.pad_for(s.g, s.g.cars(), path, state)[0])
+        s.m.advance(8)
+        after_flag = s.m.read_u16(W, at)
+        for _ in range(60 * 30):
+            if s.g.scene() != 2:
+                break
+            s.m.advance(1)
+        assert s.g.scene() == 1, "the race never handed over to the menu"
+        in_menu = s.m.read_u16(W, at)
+    assert (before, after_flag, in_menu) == (song, sting, song), \
+        f"the slice before the green, after the flag, in the menu: {before}, {after_flag}, {in_menu}"

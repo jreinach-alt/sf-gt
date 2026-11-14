@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tools" / "fgt"))
 sys.path.insert(0, str(ROOT / "vendor"))
 import field_sweep as FS  # noqa: E402
 import play  # noqa: E402
-from field_estimate import CLASS_CAR  # noqa: E402
+from field_design import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 W = MemoryType.SnesWorkRam

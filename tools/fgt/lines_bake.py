@@ -1,53 +1,61 @@
 #!/usr/bin/env python3
 """lines_bake.py — SUPERFORGE GT: the rivals' racing lines, baked at build time.
 
-    python3 tools/fgt/lines_bake.py OUTDIR INCDIR      # the blob + the equates
-    python3 tools/fgt/lines_bake.py --report [--png FILE]
+    python3 tools/fgt/lines_bake.py OUTDIR INCDIR      # the blobs + the equates
+    python3 tools/fgt/lines_bake.py --report [--png DIR]
 
-The spike (docs/fgt/baked_lines_spike.md): instead of steering every rival
-live along the circuit's centre line, the build works out a few complete
-lines per circuit, each with its own speed profile, and the kernel FOLLOWS
-them (fgt_race.asm fgtl_*). Only the circuits in BAKED carry lines; every
-other circuit keeps the steering AI.
+The rivals do not steer: on every circuit the build works out a few complete
+lines, each with its own speed profile, and the kernel FOLLOWS them
+(engine/features/fgt_race/fgt_lines.asm). docs/fgt/baked_lines_spike.md is
+the spike that proved it on one circuit; docs/fgt/design.md §1.2 the system.
 
-STATIONS. A lap is cut into S stations of 16 texels of the CENTRE line from
-the start line (exactly L / S each). A rival's progress is a station and a
-fraction of one (4096 = a station: 1/256 texel units of centre-line
-distance), so every line shares the station index and switching line is a
-change of lateral offset, not a search.
+STATIONS. A lap is cut into S = ceil(L / 16) stations (rounded up to even),
+each L / S texels of the CENTRE line (15.8 .. 16.0). A rival's progress is a
+station and a fraction of one (4096 = a station), so every line shares the
+station index and changing line is a change of lateral offset.
 
-LINES. Each line is an offset from the centre line, + = right of travel, in
-quarter texels at every station; the kernel interpolates between stations.
-A line's shape is set by its nearest bend: toward the bend's inside (or
-outside, for WIDE) by `bend` texels through the bend, by `lane` on the
-straights, the side switching where two bends turn opposite ways — then
-smoothed (a Gaussian along the arc) and kept `MARGIN` inside the road's
-edge. Every line is checked on the circuit's own surface map (the floor the
-emulator reads), with any surface patch (art/fgt/tracks/surface_patches.py)
+THE CENTRE, COMPACTLY. One byte a station: H[i], the heading of the chord
+from station i to i + 1 in 256ths of a turn. The kernel's centre point is a
+CHECKPOINT every 16 stations (the true point, 12.4 texels) plus 16 texels
+along each chord's heading after it — the chord IS the 8.8 forward unit
+(fgt_sin), so the point costs two table reads and two adds a station. The
+bake picks each H so the point stays on the true centre (the error a chord
+leaves is carried into the next: within a quarter texel), and puts the line
+offsets on the kernel's own points. The right of travel at a station is that
+of the tangent between the chords either side (the half-way heading, which
+fgt_sin's 1024 steps a turn hold exactly).
+
+LINES. Three real lines (INSIDE, MIDDLE, WIDE), each an offset from the
+centre in quarter texels at every station, set by its nearest bend — toward
+the bend's inside (or outside) by `bend` texels through it, by `lane` on the
+straights — smoothed and kept MARGIN inside the road's edge. Two LANES more:
+constant offsets either side of the centre (the grid's two columns), which
+the cars start on and leave for their own line one at a time once past the
+start line (the start maneuver: nobody crosses the road at the green).
+Every texel of every line and lane, and six either side of it, is checked on
+the circuit's own floor as the kernel interpolates it, with any surface patch
 counted as the grass it was drawn as.
 
-SPEED. Each line's speed comes from ITS OWN curvature: the cornering limit
-sqrt(A_LAT * R) of the reference car (tracks_convert's model), a braking
-pass at A_BRAKE along the line's own length, then converted to centre-line
-units (a station a tick is the same on every line; an inside line covers
-less road per station, so its number is higher). Stored per CELL of two
-stations as the minimum over the cell and the next (a car never enters a
-cell over its limit), in the path's units (1/32 texel a tick); the kernel
-scales it by the car's AISPD exactly as it scaled the centre line's.
+SPEED. Each line's speed comes from ITS OWN curvature (tracks_convert's
+reference car, a braking pass along its own length), converted to
+centre-line units, stored per CELL of two stations as the minimum over the
+cell and the next, in 32nds of a texel a tick.
 
-PASSING. Per line and cell: the line to pass on (the other line whose offset
-is at least PASS_SEP texels away here) and how many cells ahead that stays
-true (the window); 0 = no pass from here.
+PASSING. Per PAIR of real lines and cell: how many cells ahead the two stay
+at least PASS_SEP texels apart (a pass on the other line is safe while it
+lasts). Every pair, so a car on any line can pass a car on any other.
 
-MANEUVERS. One S-curve, 256 bytes from 255 down to 0 ((1 + cos pi x) / 2),
-and its slope shape (sin pi x): a rejoin of lateral offset M over a run of
-2^k texels (k = 6..9) is M * curve[run done]. The run is the shortest whose
-steepest slope pi M / (2 run) is under the maneuver's slope limit
-(MAN_SLOPE[kind]); the kernel picks it by a table indexed by |M|.
+WAYPOINTS. Per waypoint: the station where a follower reaches it (within
+WP_REACH texels of it along the lap, as fgtr_track's box finds one).
+
+MANEUVERS. One S-curve, 256 bytes ((1 + cos pi x) / 2) and its slope shape;
+a move of M quarter texels runs over the shortest of 64 .. 512 texels whose
+steepest slope pi M / (2 run) is within the kind's limit.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import struct
 import sys
@@ -62,11 +70,13 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ART))
 import trackgeom as TG      # noqa: E402
 import track_defs           # noqa: E402
+from gen_tables import sin_table   # noqa: E402
 
-BAKED = (5,)                 # the circuits with baked lines (the spike: GRAND CIRCUIT)
-STATION = 16                 # texels of centre line a station (a power of two)
+BAKED = (0, 1, 2, 3, 4, 5)   # every circuit
+STATION = 16                 # texels of centre line a station (nominal)
 SF_ONE = STATION * 256       # progress units a station (1/256 texel)
 CELL = 2                     # stations a speed / passing cell
+BLOCK = 16                   # stations between centre checkpoints
 A_LAT = 0.06                 # tracks_convert.py's reference car
 A_BRAKE = 0.07
 V_TOP = 8.0
@@ -74,31 +84,99 @@ SPEED_UNITS = 32
 MARGIN = 11.0                # texels a line stays inside the road's edge
 GAUSS = 48.0                 # texels: the smoothing of a line's shape
 PASS_SEP = 15.0              # texels between two lines for two cars to run abreast
-PASS_MIN_CELLS = 12          # a pass starts only with this many cells of window
-# kind -> the steepest lateral slope a maneuver may take (texels across per
-# texel along): GENTLE above MAN_FAST (8.8 speed), FIRM below it
+PASS_CAP = 255               # cells: a window byte
 MAN_SLOPE = {"gentle": 0.075, "firm": 0.13}
 MAN_FAST = 4 * 256
 MAN_RUNS = (6, 7, 8, 9)      # log2 of the runs: 64 .. 512 texels
 WP_REACH = 40                # forge_gt.inc FGT_WP_REACH
+CHECK_OFF = 6.0              # texels either side of a line the floor check reads
+FLOOR_PAD = 2.0              # ...and texels more a line keeps off the floor's edge
 
 # name, bend (texels toward the inside; - = out wide), lane (texels on a
-# straight, on the nearest bend's inside side), how a past bend counts against
-# the next one when choosing the side (1 = the midpoint; >1 = the next bend's
-# side is taken early)
+# straight, toward the nearest bend's inside side), how a past bend counts
+# against the next one when choosing the side
 LINES = [
-    ("INSIDE",    12.0,  8.0, 1.0),
-    ("DEFENSIVE", 13.0, 10.0, 3.0),
-    ("MIDDLE",     4.0, -8.0, 1.0),
-    ("WIDE",     -10.0, -8.0, 1.0),
+    ("INSIDE", 12.0, 8.0, 1.0),
+    ("MIDDLE", 5.0, -8.0, 1.0),
+    ("WIDE", -10.0, -8.0, 1.0),
 ]
+NL = len(LINES)
+PAIRS = [(0, 1), (0, 2), (1, 2)]          # pair (a, b) is index a + b - 1
+# the two lanes: lines NL and NL + 1, a constant offset (texels, + right of
+# travel) — a texel inside the grid's columns (trackgeom GRID_LAT, which is
+# 12: the floor's edge on the tightest bends leaves 11 + CHECK_OFF): slot 0
+# (pole) is left, and each car eases the texel onto its lane at the green
+LANES = [("LEFT", -(TG.GRID_LAT - 1)), ("RIGHT", TG.GRID_LAT - 1)]
+NLL = NL + len(LANES)
 # grid place -> line: car 5 (pole, quickest) .. car 1 (slowest) — the owner's
-# "faster cars hold the inside", as the steering AI had it by grid place
-LINE_BY_CAR = [0, 3, 3, 2, 1, 0]
+# "the slower, less tuned cars take wider, unoptimized turns, while the faster
+# cars hold the inside": the two quickest on INSIDE, the middle car on
+# MIDDLE, the two slowest on WIDE
+LINE_BY_CAR = [0, 2, 2, 1, 0, 0]
+MERGE = 4                    # stations past the start line before a car leaves
+                             # its lane for its line (fgt_lines.asm FGT_LN_MERGE)
+
+SIN = list(struct.unpack("<1024h", sin_table()))
 
 
 class BakeError(Exception):
     pass
+
+
+# ---- the kernel's arithmetic (fgt_lines.asm), in integers -------------------
+def s16(v: int) -> int:
+    v &= 0xFFFF
+    return v - 65536 if v >= 32768 else v
+
+
+def chord(h: int) -> tuple:
+    """station i -> i + 1 in 12.4 texels: 16 texels along heading h (the 8.8
+    forward unit, (sin, -cos), is numerically the 12.4 step of 16 texels)."""
+    return SIN[(4 * h) & 1023], -SIN[(4 * h + 256) & 1023]
+
+
+def tangent(h0: int, h1: int) -> int:
+    """the heading half-way between two chords, 1024ths of a turn."""
+    d = ((h1 - h0 + 128) & 255) - 128
+    return (4 * h0 + 2 * d) & 1023
+
+
+def normal(h0: int, h1: int) -> tuple:
+    """the right of travel at the station between chords h0 and h1: (cos t,
+    sin t), 8.8."""
+    t = tangent(h0, h1)
+    return SIN[(t + 256) & 1023], SIN[t]
+
+
+def dn(d: int, n: int) -> int:
+    """fgtl_dn: (|d| * |n|) >> 6, signed — d quarter texels, n 8.8 — 12.4."""
+    d, n = s16(d), s16(n)
+    neg = (d < 0) != (n < 0)
+    md, mn = abs(d), abs(n)
+    r = md << 2 if mn >= 256 else (md * mn) >> 6
+    return -r if neg else r
+
+
+def fmul(d: int, f: int) -> int:
+    """fgtl_lerp: (d * f) >> 8 toward zero, |d| < 512, f 0..255."""
+    d = s16(d)
+    m = abs(d)
+    r = (((m & 255) * f) >> 8) + (f if m & 256 else 0)
+    return -r if d < 0 else r
+
+
+def sample(cl, arr, s, angle=False):
+    """a dense per-sample array at arcs s (texels from the start line),
+    linearly between the samples either side (headings the short way)."""
+    u = (np.asarray(s, dtype=float) % cl.length) / cl.ds
+    j = np.floor(u).astype(int) % cl.n
+    k = (j + 1) % cl.n
+    f = u - np.floor(u)
+    a, b_ = arr[j], arr[k]
+    if angle:
+        d = (b_ - a + math.pi) % (2 * math.pi) - math.pi
+        return a + d * f
+    return a + (b_ - a) * f
 
 
 def smoothstep(t):
@@ -107,13 +185,10 @@ def smoothstep(t):
 
 
 def bends(cl):
-    """(start, end, sign) runs of the dense samples with curvature, joined
-    when consecutive arcs turn the same way."""
-    k = cl.k
-    sgn = np.sign(k).astype(int)
+    """(start, end, sign) runs of the dense samples with curvature."""
+    sgn = np.sign(cl.k).astype(int)
     out = []
-    i = 0
-    n = cl.n
+    i, n = 0, cl.n
     while i < n:
         if sgn[i] == 0:
             i += 1
@@ -123,7 +198,6 @@ def bends(cl):
             j += 1
         out.append([i, j, int(sgn[i])])
         i = j
-    # a run that wraps the start of the dense array
     if len(out) > 1 and out[0][0] == 0 and out[-1][1] == n and out[0][2] == out[-1][2]:
         out[0][0] = out[-1][0] - n
         out.pop()
@@ -131,11 +205,7 @@ def bends(cl):
 
 
 def nearest_side(cl, bl, past_weight):
-    """per dense sample: (sign of the bend that owns it, distance to that
-    bend in texels, 0 inside it). A past bend's distance is multiplied by
-    past_weight, so a line with past_weight > 1 turns to the next bend early."""
-    n = cl.n
-    ds = cl.ds
+    n, ds = cl.n, cl.ds
     idx = np.arange(n)
     best = np.full(n, 1e9)
     side = np.zeros(n, dtype=int)
@@ -143,8 +213,8 @@ def nearest_side(cl, bl, past_weight):
     for a, b, s in bl:
         for shift in (-n, 0, n):
             a2, b2 = a + shift, b + shift
-            ahead = np.clip(a2 - idx, 0, None) * ds          # the bend is ahead
-            behind = np.clip(idx - (b2 - 1), 0, None) * ds   # ...or behind
+            ahead = np.clip(a2 - idx, 0, None) * ds
+            behind = np.clip(idx - (b2 - 1), 0, None) * ds
             d = np.maximum(ahead, behind)
             eff = np.where(behind > 0, behind * past_weight, ahead)
             m = eff < best
@@ -164,40 +234,60 @@ def gauss_smooth(v, sigma):
     return np.convolve(ext, w, mode="valid")[:n]
 
 
-def line_offsets(cl, bend, lane, past_weight):
-    """the line's offset per dense sample, texels, + = right of travel."""
-    bl = bends(cl)
-    side, dist = nearest_side(cl, bl, past_weight)
-    ramp = 160.0
-    t = smoothstep(1.0 - dist / ramp)
-    # through a bend: bend texels toward the inside (a negative bend: out wide);
-    # on a straight: lane texels toward the owning bend's inside
+def floor_room(cl, t):
+    """per dense sample: how far a line may go either side of the centre —
+    the road's half width less MARGIN, and never nearer the floor's own
+    edge (the first grass, sand or wall texel along the right of travel,
+    read off the map) than CHECK_OFF + FLOOR_PAD: the painted edge sits on
+    8-texel tiles and the kernel draws chords, so the floor, not the
+    nominal width, is what a line is checked against. Smoothed, so a line
+    held off a narrow place bends gently."""
+    surf = floor_map(t)
+    out = []
+    for sgn in (-1.0, 1.0):
+        r = np.full(cl.n, 40.0)
+        for d in np.arange(0.0, 40.0, 0.5)[::-1]:
+            x = cl.x + np.cos(cl.h) * d * sgn
+            y = cl.y + np.sin(cl.h) * d * sgn
+            s = surf[(np.floor(y).astype(int) % 4096) >> 3, (np.floor(x).astype(int) % 4096) >> 3]
+            r = np.where((s >= 2) & (s <= 4), d, r)
+        r = np.minimum(r - CHECK_OFF - FLOOR_PAD, cl.hw - MARGIN)
+        # smooth, and never over the raw room: the least over 3 sigma either
+        # way, then the Gaussian (each sample an average of values that are
+        # all at most the raw room there)
+        w = int(3 * GAUSS / cl.ds)
+        ext = np.concatenate([r[-w:], r, r[:w]])
+        from numpy.lib.stride_tricks import sliding_window_view
+        m = sliding_window_view(ext, 2 * w + 1).min(axis=1)
+        out.append(gauss_smooth(m, GAUSS / cl.ds))
+    return out[0], out[1]
+
+
+def line_offsets(cl, bend, lane, past_weight, room):
+    """a line's offset per dense sample, texels, + = right of travel."""
+    side, dist = nearest_side(cl, bends(cl), past_weight)
+    t = smoothstep(1.0 - dist / 160.0)
     g = side * (lane + (bend - lane) * t)
-    room = cl.hw - MARGIN
+    left, right = room
     for _ in range(4):
         g = gauss_smooth(g, GAUSS / cl.ds)
-        g = np.clip(g, -room, room)
+        g = np.clip(g, -left, right)
     return g
 
 
 def dense_line(cl, g):
-    x = cl.x + np.cos(cl.h) * g
-    y = cl.y + np.sin(cl.h) * g
-    return x, y
+    return cl.x + np.cos(cl.h) * g, cl.y + np.sin(cl.h) * g
 
 
 def line_speed(cl, g):
-    """advised speed along the line, per dense sample, in CENTRE-line units
-    (texels of centre line a tick): the line's own cornering limit and
-    braking, scaled by centre length / line length."""
+    """advised speed along a line, per dense sample, in CENTRE-line units."""
     x, y = dense_line(cl, g)
     dx = np.roll(x, -1) - np.roll(x, 1)
     dy = np.roll(y, -1) - np.roll(y, 1)
-    seg = np.hypot(dx, dy) / 2.0                 # line texels per dense sample
+    seg = np.hypot(dx, dy) / 2.0
     h = np.arctan2(dx, -dy)
     dh = (np.roll(h, -1) - np.roll(h, 1) + math.pi) % (2 * math.pi) - math.pi
-    dh /= 2.0                                    # (a closed loop: no seam)
-    dh = gauss_smooth(dh, 4.0)
+    dh = gauss_smooth(dh / 2.0, 4.0)
     kap = np.abs(dh) / np.maximum(seg, 1e-6)
     v = np.where(kap > 1e-9, np.sqrt(A_LAT / np.maximum(kap, 1e-9)), V_TOP)
     v = np.minimum(v, V_TOP)
@@ -208,7 +298,7 @@ def line_speed(cl, g):
             lim = math.sqrt(nxt * nxt + 2 * A_BRAKE * seg[i])
             if v[i] > lim:
                 v[i] = lim
-    k = seg / cl.ds                              # line length per centre length
+    k = seg / cl.ds
     return v / k, v, k
 
 
@@ -216,33 +306,106 @@ class Baked:
     pass
 
 
-def check_surface(t, cl, lines_g):
-    """every texel of every line, and 6 texels either side of it, on the
-    circuit's map: the share of samples off the tarmac (grass, sand, wall),
-    with surface-patch tiles counted as the grass they were drawn as."""
-    import json
+def centre(b):
+    """H (a chord heading a station), the checkpoints C, the kernel's centre
+    points P (12.4, wrapping 16 bits) — and the true points T."""
+    S = b.S
+    T = np.stack([sample(b.cl, b.cl.x, b.st_s), sample(b.cl, b.cl.y, b.st_s)], axis=1)   # texels
+    H = np.zeros(S, dtype=int)
+    C = []
+    P = [None] * (S + 1)
+    for i in range(S):
+        if i % BLOCK == 0:
+            cp = (int(round(T[i][0] * 16)) & 0xFFFF, int(round(T[i][1] * 16)) & 0xFFFF)
+            C.append(cp)
+            P[i] = cp
+        # the chord whose end is nearest the true next point (the error a
+        # chord leaves is carried: P[i] is where the kernel's point IS)
+        tx, ty = T[(i + 1) % S] * 16
+        px, py = s16(P[i][0]), s16(P[i][1])
+        wx = ((tx - px + 32768) % 65536) - 32768
+        wy = ((ty - py + 32768) % 65536) - 32768
+        h0 = int(round(math.atan2(wx, -wy) / (2 * math.pi) * 256)) & 255
+        best = None
+        for h in (h0 - 1, h0, h0 + 1):
+            cx, cy = chord(h & 255)
+            e = (wx - cx) ** 2 + (wy - cy) ** 2
+            if best is None or e < best[0]:
+                best = (e, h & 255)
+        H[i] = best[1]
+        if i + 1 == S:
+            P[S] = C[0]
+        elif (i + 1) % BLOCK == 0:
+            P[i + 1] = (int(round(T[i + 1][0] * 16)) & 0xFFFF, int(round(T[i + 1][1] * 16)) & 0xFFFF)
+        else:
+            cx, cy = chord(H[i])
+            P[i + 1] = ((P[i][0] + cx) & 0xFFFF, (P[i][1] + cy) & 0xFFFF)
+    b.H, b.C, b.P, b.T = H, C, P, T
+    # the right of travel at each station (the tangent between its chords)
+    b.N = [normal(H[(i - 1) % S], H[i]) for i in range(S)]
+    b.N.append(b.N[0])
+    # how far the kernel's centre is from the true one (texels), and the
+    # largest change of chord a checkpoint makes (its last chord's length)
+    err = [math.hypot(((s16(P[i][0]) - T[i][0] * 16 + 32768) % 65536 - 32768) / 16,
+                      ((s16(P[i][1]) - T[i][1] * 16 + 32768) % 65536 - 32768) / 16) for i in range(S)]
+    b.cerr = max(err)
+    lens = [math.hypot(s16(P[i + 1][0] - P[i][0]), s16(P[i + 1][1] - P[i][1])) / 16 for i in range(S)]
+    b.chord_range = (min(lens), max(lens))
+
+
+def kernel_point(b, li, i, f, lat_q=0):
+    """where the kernel puts a car on line li at station i, fraction f
+    (0..255), lat_q quarter texels off it: 12.4 (x, y) — fgtl_station /
+    fgtl_step / fgtl_place repeated."""
+    S = b.S
+    d0, d1 = b.D[li][i], b.D[li][i + 1]
+    n0, n1 = b.N[i], b.N[i + 1]
+    p0, p1 = b.P[i], b.P[i + 1]
+    qx, qy = (p0[0] + dn(d0, n0[0])) & 0xFFFF, (p0[1] + dn(d0, n0[1])) & 0xFFFF
+    qdx = (p1[0] + dn(d1, n1[0]) - qx) & 0xFFFF
+    qdy = (p1[1] + dn(d1, n1[1]) - qy) & 0xFFFF
+    x = (qx + fmul(qdx, f)) & 0xFFFF
+    y = (qy + fmul(qdy, f)) & 0xFFFF
+    if lat_q:
+        nfx = (n0[0] + fmul((n1[0] - n0[0]) & 0xFFFF, f)) & 0xFFFF
+        nfy = (n0[1] + fmul((n1[1] - n0[1]) & 0xFFFF, f)) & 0xFFFF
+        x = (x + dn(lat_q, nfx)) & 0xFFFF
+        y = (y + dn(lat_q, nfy)) & 0xFFFF
+    return x, y
+
+
+def floor_map(t):
+    """the circuit's surface under every 8-texel tile, with patch tiles counted
+    as the grass they were drawn as."""
     adir = ROOT / "build" / "assets" / "fgt"
     mp = np.frombuffer((adir / f"fgt_track{t}_map.bin").read_bytes(), dtype=np.uint8).reshape(512, 512)
     fl = np.frombuffer((adir / f"fgt_track{t}_flags.bin").read_bytes(), dtype=np.uint8)
     rep = json.loads((ART / "tracks_report.json").read_text())[str(t)]
     surf = fl[mp].astype(int)
-    surf[mp >= rep["tiles_after"]] = 2          # a patched cell: grass, as drawn
+    surf[mp >= rep["tiles_after"]] = 2
+    return surf
+
+
+def check_surface(b, step=16):
+    """every line and lane as the kernel draws it (every 1/16 of a station),
+    and CHECK_OFF texels either side: samples off the tarmac (grass, sand,
+    wall). Returns {name: (bad, total, first stations off)}."""
+    surf = floor_map(b.t)
     out = {}
-    for name, g in lines_g.items():
-        bad = 0
-        tot = 0
-        worst = []
-        for off in (-6.0, 0.0, 6.0):
-            x, y = dense_line(cl, g + off)
-            tx = (np.round(x).astype(int) % 4096) >> 3
-            ty = (np.round(y).astype(int) % 4096) >> 3
-            s = surf[ty, tx]
-            b = (s >= 2) & (s <= 4)
-            bad += int(b.sum())
-            tot += len(s)
-            if off == 0.0 and b.any():
-                worst = list(np.nonzero(b)[0][:5])
-        out[name] = (bad, tot, worst)
+    for li, name in enumerate(b.names):
+        bad = tot = 0
+        where = []
+        for i in range(b.S):
+            for f in range(0, 256, step):
+                for off in (-CHECK_OFF, 0.0, CHECK_OFF):
+                    x, y = kernel_point(b, li, i, f, int(round(off * 4)))
+                    s = surf[(y >> 7) & 511, (x >> 7) & 511]
+                    tot += 1
+                    if 2 <= s <= 4:
+                        bad += 1
+                        if len(where) < 5 and (not where or where[-1] != i):
+                            where.append(i)
+        out[name] = (bad, tot, where)
     return out
 
 
@@ -250,93 +413,89 @@ def bake(t: int) -> Baked:
     tdef = track_defs.TRACKS[t]
     cl = TG.from_def(tdef)
     L = cl.length
-    S = int(round(L / STATION))
-    if S % CELL:
-        S += 1
-    st_s = np.arange(S) * (L / S)                # arc of each station from the line
-    st_i = np.array([cl.at_s(s) for s in st_s])  # its dense sample
+    # S even, and L / S as near 16 as that allows (the chord is 16 texels: a
+    # checkpoint takes up what the difference leaves over a block)
+    S = min((2 * math.floor(L / STATION / 2), 2 * math.ceil(L / STATION / 2)),
+            key=lambda n: abs(L / n - STATION))
     b = Baked()
     b.t, b.cl, b.S, b.L = t, cl, S, L
-    b.st_i = st_i
-    # ---- the centre: 12.4 world positions, and the heading at the station ----
-    b.cx = np.round(cl.x[st_i] * 16).astype(int)
-    b.cy = np.round(cl.y[st_i] * 16).astype(int)
-    b.ch = np.round(cl.h[st_i] / (2 * math.pi) * 256).astype(int) & 255
-    # chords: the right-of-travel normal the kernel derives from them must be
-    # near unit (a station is 16 texels = 256 sixteenths: the delta IS the
-    # forward unit vector in 8.8)
-    dxc = np.roll(b.cx, -1) - b.cx
-    dyc = np.roll(b.cy, -1) - b.cy
-    dxc = (dxc + 32768) % 65536 - 32768
-    dyc = (dyc + 32768) % 65536 - 32768
-    if np.abs(dxc).max() > 256 or np.abs(dyc).max() > 256:
-        raise BakeError(f"track {t}: a chord over 16 texels")
-    b.chord = np.hypot(dxc, dyc)
-    # ---- the lines ----------------------------------------------------------
-    b.names = [n for n, *_ in LINES]
+    b.st_s = np.arange(S) * (L / S)
+    b.st_i = np.array([cl.at_s(s) for s in b.st_s])
+    centre(b)
+    b.names = [n for n, *_ in LINES] + [n for n, _ in LANES]
     b.g = {}
-    b.d = []          # per line: quarter texels per station (int)
-    b.v = []          # per line: speed code per cell
-    b.vc_dense = {}
-    b.vphys = {}
+    b.room = floor_room(cl, t)
     for name, bend, lane, pw in LINES:
-        g = line_offsets(cl, bend, lane, pw)
-        b.g[name] = g
-        d = np.round(g[st_i] * 4).astype(int)
-        if np.abs(d).max() > 127:
-            raise BakeError(f"track {t} {name}: an offset over 31.75 texels")
-        b.d.append(d)
-        vc, vp, k = line_speed(cl, g)
+        b.g[name] = line_offsets(cl, bend, lane, pw, b.room)
+    for name, off in LANES:
+        b.g[name] = np.full(cl.n, off)
+    # ---- the offsets ON THE KERNEL'S CENTRE: the designed point's distance
+    # from P along the kernel's right of travel, quarter texels -------------
+    b.D = []
+    for name in b.names:
+        g = b.g[name]
+        d = []
+        gs = sample(cl, g, b.st_s)
+        hs = sample(cl, cl.h, b.st_s, angle=True)
+        for i in range(S):
+            lx = (b.T[i][0] + math.cos(hs[i]) * gs[i]) * 16
+            ly = (b.T[i][1] + math.sin(hs[i]) * gs[i]) * 16
+            ex = ((lx - s16(b.P[i][0]) + 32768) % 65536) - 32768
+            ey = ((ly - s16(b.P[i][1]) + 32768) % 65536) - 32768
+            nx, ny = b.N[i]
+            q = (ex * nx + ey * ny) / 256.0 / 16.0 * 4.0       # quarter texels
+            q = int(round(q))
+            if abs(q) > 127:
+                raise BakeError(f"track {t} {name}: an offset over 31.75 texels at station {i}")
+            d.append(q)
+        d += d[:2]
+        b.D.append(d)
+    # ---- speeds: per line, per cell ------------------------------------------
+    b.v, b.vc_dense = [], {}
+    for name in b.names:
+        vc, _vp, _k = line_speed(cl, b.g[name])
         b.vc_dense[name] = vc
-        b.vphys[name] = vp
-        # per cell: the minimum over the cell and the next
         code = np.zeros(S // CELL, dtype=int)
         for c in range(S // CELL):
-            a = st_s[c * CELL]
+            a = b.st_s[c * CELL]
             e = a + 2 * CELL * (L / S)
             ii = (np.arange(int(a), int(e) + 1)) % cl.n
             code[c] = min(255, int(math.floor(vc[ii].min() * SPEED_UNITS)))
         b.v.append(code)
-    # ---- passing: per line and cell, the partner and the window -----------
-    NL = len(LINES)
+    # ---- passing: per pair of real lines, per cell, the window ---------------
     nc = S // CELL
-    gst = np.array([b.g[n][st_i] for n in b.names])          # texels, per station
-    b.pass_to = np.zeros((NL, nc), dtype=int)
-    b.pass_win = np.zeros((NL, nc), dtype=int)
-    for a in range(NL):
+    apart = np.zeros((len(PAIRS), nc), dtype=bool)
+    for p, (la, lb) in enumerate(PAIRS):
         for c in range(nc):
-            best = (0, a)
-            for o in range(NL):
-                if o == a:
-                    continue
-                w = 0
-                while w < 63 and np.all(np.abs(gst[a, [((c + w) * CELL + k) % S for k in range(CELL)]]
-                                               - gst[o, [((c + w) * CELL + k) % S for k in range(CELL)]]) >= PASS_SEP):
-                    w += 1
-                if w > best[0]:
-                    best = (w, o)
-            b.pass_win[a, c], b.pass_to[a, c] = best
-    # ---- waypoints -> stations (a rescue puts a car back at one) ------------
+            apart[p, c] = all(abs(b.D[la][c * CELL + k] - b.D[lb][c * CELL + k]) >= PASS_SEP * 4
+                              for k in range(CELL))
+    b.win = np.zeros((len(PAIRS), nc), dtype=int)
+    for p in range(len(PAIRS)):
+        for c in range(nc):
+            w = 0
+            while w < PASS_CAP and apart[p, (c + w) % nc]:
+                w += 1
+            b.win[p, c] = w
+    # ---- waypoints: the station each is reached at ---------------------------
     pts = cl.path_points()
-    b.wp_st = np.array([int(round(cl.s[j] / (L / S))) % S for j in pts])
-    # ...and stations -> the waypoint reached there: the last whose arc is
-    # within WP_REACH ahead (fgtr_track's box finds a waypoint that near)
-    swp = cl.s[pts]
-    b.st_wp = np.zeros(S, dtype=int)
-    for i in range(S):
-        ahead = (st_s[i] + WP_REACH) % L
-        cand = [w for w in range(len(pts)) if swp[w] <= ahead]
-        b.st_wp[i] = cand[-1] if cand else len(pts) - 1
-    # ---- the grid: each slot's station, fraction and lateral offset --------
+    b.N_WP = len(pts)
+    st_len = L / S
+    b.ws = np.array([int(math.ceil((cl.s[j] - WP_REACH) / st_len)) % S for j in pts])
+    # ---- the grid: each slot's station and fraction, and its lane ------------
     b.grid = []
-    for (x, y, h) in cl.grid_slots():
-        # the slot's arc position: its projection on the centre line
+    for g_i, (x, y, h) in enumerate(cl.grid_slots()):
         j = int(np.argmin(np.hypot(cl.x - x, cl.y - y)))
-        s = cl.s[j]
-        p = int(round(s / (L / S) * SF_ONE))      # progress units
+        p = int(round(cl.s[j] / st_len * SF_ONE))
         st, sf = (p // SF_ONE) % S, p % SF_ONE
-        lat = (x - cl.x[j]) * math.cos(cl.h[j]) + (y - cl.y[j]) * math.sin(cl.h[j])
-        b.grid.append((st, sf, lat))
+        lane = NL + (g_i & 1)
+        # the slot's offset from its lane where the kernel puts the lane
+        # (the right of travel there, at the slot's fraction): 8.8 texels
+        lx, ly = kernel_point(b, lane, st, sf >> 4)
+        ex = ((x * 16 - s16(lx) + 32768) % 65536) - 32768
+        ey = ((y * 16 - s16(ly) + 32768) % 65536) - 32768
+        nx, ny = b.N[st]
+        lat = int(round((ex * nx + ey * ny) / 256.0 / 16.0 * 256.0))
+        b.grid.append((st, sf, lane, lat))
     return b
 
 
@@ -349,8 +508,6 @@ def curve_tables():
 
 
 def run_for(m_quarters: int, kind: str) -> int:
-    """the shortest run (log2 texels) whose steepest slope for an offset of
-    m quarter texels is within the kind's limit."""
     m = m_quarters / 4.0
     for k in MAN_RUNS:
         if math.pi * m / (2 * (1 << k)) <= MAN_SLOPE[kind]:
@@ -358,110 +515,106 @@ def run_for(m_quarters: int, kind: str) -> int:
     return MAN_RUNS[-1]
 
 
-def fmul(d: int, f: int) -> int:
-    """fgtl_fmul: (d * f) >> 8, d signed, f 0..255, rounded toward zero."""
-    m = (abs(d) * f) >> 8
-    return -m if d < 0 else m
+def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
+    """Two blobs: fgt_lines_st.bin (per station: headings, offsets, lanes,
+    waypoints, checkpoints, the maneuver curves) and fgt_lines_cell.bin (per
+    cell: speeds, passing windows). Every track's section at its own offset,
+    listed in fgt_lines.inc."""
+    smax = max(b.S for b in bs)
+    A, B = bytearray(), bytearray()
+    eq = {}
 
-
-def emit(b: Baked, outdir: Path, incdir: Path):
-    S = b.S
-    NL = len(LINES)
-    nc = S // CELL
-    blob = bytearray()
-    sec = {}
-
-    def put(name, data):
-        sec[name] = len(blob)
+    def put(blob, key, data):
+        eq[key] = len(blob)
         blob.extend(data)
-    # the per-station arrays run two stations past the lap (the first two
-    # again), so the kernel reads station i + 2 without wrapping
-    def ext(a):
-        return list(a) + list(a[:2])
-    put("CX", struct.pack(f"<{S + 2}H", *[int(v) & 0xFFFF for v in ext(b.cx)]))
-    put("CY", struct.pack(f"<{S + 2}H", *[int(v) & 0xFFFF for v in ext(b.cy)]))
-    put("CH", bytes(int(v) for v in ext(b.ch)))
-    for li in range(NL):
-        put(f"D{li}", bytes(int(v) & 255 for v in ext(b.d[li])))
-    for li in range(NL):
-        put(f"V{li}", bytes(int(v) for v in b.v[li]))
-    for li in range(NL):
-        put(f"P{li}", bytes(int(w) << 2 | int(o) for w, o in zip(b.pass_win[li], b.pass_to[li])))
-    put("WPST", struct.pack(f"<{len(b.wp_st)}H", *[int(v) for v in b.wp_st]))
-    put("STWP", struct.pack(f"<{S}H", *[int(v) for v in b.st_wp]))
-    curve, slope = curve_tables()
-    put("CURVE", bytes(int(v) for v in curve))
-    put("SLOPE", bytes(int(v) for v in slope))
-    for kind in ("gentle", "firm"):
-        put("RUN_" + kind.upper(), bytes(run_for(m, kind) for m in range(128)))
-    (outdir / "fgt_lines.bin").write_bytes(bytes(blob))
-    L = [f"; fgt_lines.inc — GENERATED by tools/fgt/lines_bake.py: the baked lines of track {b.t}",
-         f"FGT_LN_TRACK = {b.t}             ; the one circuit with baked lines (the spike)",
-         f"FGT_LN_S = {S}                ; stations a lap",
-         f"FGT_LN_NL = {NL}                ; lines",
-         f"FGT_LN_CELLS = {nc}",
-         f"FGT_LN_SF_ONE = {SF_ONE}         ; progress units a station",
-         f"FGT_LN_SIZE = {len(blob)}"]
-    for k, v in sec.items():
-        L.append(f"FGT_LN_OFF_{k} = {v}")
-    for g, (st, sf, lat) in enumerate(b.grid):
-        L.append(f"FGT_LN_GRID{g}_ST = {st}")
-        L.append(f"FGT_LN_GRID{g}_SF = {sf}")
+    for b in bs:
+        t, S = b.t, b.S
+        # H: H[S - 1], H[0 .. S - 1], H[0], H[1] — the kernel reads the pair
+        # (H[i - 1], H[i]) as a word at FGT_LN_T{t}_H + i
+        put(A, f"T{t}_H", bytes([int(b.H[S - 1])] + [int(v) for v in b.H] + [int(b.H[0]), int(b.H[1])]))
         for li in range(NL):
-            # the slot's offset from line li there, as the kernel interpolates
-            # the line (fgtl_fmul: toward zero)
-            d0, d1 = int(b.d[li][st]), int(b.d[li][(st + 1) % S])
-            dq = d0 + fmul(d1 - d0, sf >> 4)
-            L.append(f"FGT_LN_GRID{g}_LAT{li} = {int(round(lat * 256)) - dq * 64}")
+            put(A, f"T{t}_D{li}", bytes(int(v) & 255 for v in b.D[li]))
+        put(A, f"T{t}_WS", struct.pack(f"<{b.N_WP}H", *[int(v) for v in b.ws]))
+        put(A, f"T{t}_C", b"".join(struct.pack("<HH", *cp) for cp in b.C))
+    for k, (name, off) in enumerate(LANES):
+        put(A, f"LANE{k}", bytes([int(round(off * 4)) & 255] * (smax + 2)))
+    curve, slope = curve_tables()
+    put(A, "CURVE", bytes(int(v) for v in curve))
+    put(A, "SLOPE", bytes(int(v) for v in slope))
+    for kind in ("gentle", "firm"):
+        put(A, "RUN_" + kind.upper(), bytes(run_for(m, kind) for m in range(128)))
+    for b in bs:
+        t = b.t
+        for li in range(NLL):
+            put(B, f"T{t}_V{li}", bytes(int(v) for v in b.v[li]))
+        for p in range(len(PAIRS)):
+            put(B, f"T{t}_P{p}", bytes(int(w) for w in b.win[p]))
+    if len(A) > 32768 or len(B) > 32768:
+        raise BakeError(f"a blob outgrew a ROM window: {len(A)}, {len(B)}")
+    (outdir / "fgt_lines_st.bin").write_bytes(bytes(A))
+    (outdir / "fgt_lines_cell.bin").write_bytes(bytes(B))
+    L = ["; fgt_lines.inc — GENERATED by tools/fgt/lines_bake.py: every circuit's baked lines",
+         "FGT_LN_FORMAT = 2",
+         f"FGT_LN_NL = {NL}                ; real lines (then the two lanes)",
+         f"FGT_LN_NLL = {NLL}",
+         f"FGT_LN_SF_ONE = {SF_ONE}         ; progress units a station",
+         f"FGT_LN_BLOCK = {BLOCK}           ; stations between checkpoints",
+         f"FGT_LN_MERGE = {MERGE}            ; stations past the line before a lane is left",
+         f"FGT_LN_SMAX = {smax}",
+         f"FGT_LN_SMIN = {min(b.S for b in bs)}",
+         f"FGT_LN_ST_SIZE = {len(A)}",
+         f"FGT_LN_CELL_SIZE = {len(B)}"]
+    for k, v in eq.items():
+        L.append(f"FGT_LN_{k} = {v}")
+    for b in bs:
+        t = b.t
+        L.append(f"FGT_LN_T{t}_S = {b.S}")
+        L.append(f"FGT_LN_T{t}_NWP = {b.N_WP}")
+        for g, (st, sf, lane, lat) in enumerate(b.grid):
+            L.append(f"FGT_LN_T{t}_GRID{g}_ST = {st}")
+            L.append(f"FGT_LN_T{t}_GRID{g}_SF = {sf}")
+            L.append(f"FGT_LN_T{t}_GRID{g}_LANE = {lane}")
+            L.append(f"FGT_LN_T{t}_GRID{g}_LAT = {lat}")
     for c in range(6):
         L.append(f"FGT_LN_CAR{c}_LINE = {LINE_BY_CAR[c]}")
-    for c in range(1, 6):
-        # car c starts from grid slot 5 - c (fgt_race.asm fgtr_arm), off its line
-        g = 5 - c
-        L.append(f"FGT_LN_CAR{c}_LAT = FGT_LN_GRID{g}_LAT{LINE_BY_CAR[c]}")
     (incdir / "fgt_lines.inc").write_text("\n".join(L) + "\n")
-    return len(blob)
+    return len(A), len(B)
 
 
 def report(b: Baked, png: Path | None = None):
     cl = b.cl
-    print(f"track {b.t} {cl.name}: {b.L:.0f} texels, {b.S} stations of {b.L / b.S:.3f}, "
-          f"chords {b.chord.min() / 16:.2f}..{b.chord.max() / 16:.2f} texels")
-    surf = check_surface(b.t, cl, b.g)
+    print(f"track {b.t} {cl.name}: {b.L:.0f} texels, {b.S} stations of {b.L / b.S:.3f}; "
+          f"the kernel's centre within {b.cerr:.2f} texels of the true one, chords "
+          f"{b.chord_range[0]:.2f}..{b.chord_range[1]:.2f} texels")
+    surf = check_surface(b)
     for li, name in enumerate(b.names):
         g = b.g[name]
         slope = np.abs(np.diff(g)) / cl.ds
         vc = b.vc_dense[name]
         lap = float((cl.ds / np.minimum(vc, V_TOP)).sum() / 60.0)
         bad, tot, where = surf[name]
-        print(f"  {name:9s} offset {g.min():+6.1f}..{g.max():+6.1f}  slope max {slope.max():.3f}  "
-              f"lap at the profile {lap:6.2f} s  off tarmac {bad}/{tot} {where}")
-    sep = {}
-    gst = np.array([b.g[n][b.st_i] for n in b.names])
-    for a in range(len(b.names)):
-        for o in range(a + 1, len(b.names)):
-            d = np.abs(gst[a] - gst[o])
-            sep[(a, o)] = (d >= PASS_SEP).mean()
-    print("  abreast (>= %.0f texels apart), share of the lap:" % PASS_SEP,
-          ", ".join(f"{b.names[a][:3]}/{b.names[o][:3]} {100 * v:.0f} %" for (a, o), v in sep.items()))
-    for li, name in enumerate(b.names):
-        w = b.pass_win[li]
-        print(f"  {name:9s} pass windows >= {PASS_MIN_CELLS} cells: {100 * (w >= PASS_MIN_CELLS).mean():.0f} % of cells")
+        print(f"  {name:7s} offset {g.min():+6.1f}..{g.max():+6.1f}  drift max {slope.max():.3f}  "
+              f"lap at its profile {lap:6.2f} s  off the tarmac {bad}/{tot} {where}")
+    for p, (la, lb) in enumerate(PAIRS):
+        w = b.win[p]
+        print(f"  pair {b.names[la][:3]}/{b.names[lb][:3]}: apart {100 * (w > 0).mean():.0f} % of cells, "
+              f"a window of 20+ cells at {100 * (w >= 20).mean():.0f} %")
     if png:
-        draw(b, png)
+        draw(b, png / f"lines_track{b.t}.png")
 
 
 def draw(b: Baked, png: Path):
     from PIL import Image, ImageDraw
     cl = b.cl
-    src = ART / f"track{b.t}_top.png"
-    im = Image.open(src).convert("RGB").resize((2048, 2048))
+    im = Image.open(ART / f"track{b.t}_top.png").convert("RGB").resize((2048, 2048))
     dr = ImageDraw.Draw(im)
-    cols = [(255, 0, 0), (255, 160, 0), (0, 200, 255), (255, 0, 255)]
-    for li, name in enumerate(b.names):
-        x, y = dense_line(cl, b.g[name])
-        pts = list(zip((x / 2).tolist(), (y / 2).tolist()))
-        dr.line(pts[::2], fill=cols[li], width=1)
+    cols = [(255, 0, 0), (0, 200, 255), (255, 0, 255), (255, 255, 0), (0, 255, 0)]
+    for li in range(NLL):
+        pts = []
+        for i in range(b.S):
+            x, y = kernel_point(b, li, i, 0)
+            pts.append((x / 32.0, y / 32.0))
+        dr.line(pts, fill=cols[li], width=1)
     im.save(png)
 
 
@@ -471,14 +624,16 @@ def main() -> int:
     ap.add_argument("incdir", nargs="?", type=Path)
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--png", type=Path)
+    ap.add_argument("--tracks", default=",".join(str(t) for t in BAKED))
     a = ap.parse_args()
-    for t in BAKED:
-        b = bake(t)
-        if a.report:
+    bs = [bake(int(t)) for t in a.tracks.split(",")]
+    if a.report:
+        for b in bs:
             report(b, a.png)
-        if a.outdir:
-            n = emit(b, a.outdir, a.incdir)
-            print(f"lines: track {t}: {b.S} stations, {len(LINES)} lines, {n} B")
+    if a.outdir:
+        na, nb = emit(bs, a.outdir, a.incdir)
+        print(f"lines: {len(bs)} circuits, {sum(b.S for b in bs)} stations, "
+              f"{na} + {nb} = {na + nb} B")
     return 0
 
 

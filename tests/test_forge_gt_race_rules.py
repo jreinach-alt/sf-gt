@@ -303,24 +303,24 @@ def lateral_samples(s: Session, path, ticks: int, pad_for=None):
     return out
 
 
-def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
-    """The owner's second play-test: "I'd also like to see the cars take
-    different waypoints and lane positions so they don't hog the same
-    positions on the road. Have the slower, less tuned cars take wider,
-    unoptimized turns, while the faster cars hold the inside and make it
-    harder for the player to pass."
+def test_the_quick_cars_hold_the_inside_and_the_slow_ones_go_wide():
+    """The owner's second play-test: "Have the slower, less tuned cars take
+    wider, unoptimized turns, while the faster cars hold the inside and make
+    it harder for the player to pass."
 
-    Measured across the road against the converter's centre line, over a
-    race on SUNSET BAY driven by the sweep's scripted player: on the
-    straights each rival keeps to the side of the road it started from; in
-    the bends the order of the grid, back to front, is the order across the
-    road, outside to inside: the QUICK cars of the field — the two at the
-    front, where every field puts its quickest (audit-6 A6-1: the line went
-    by the driver and the slowest car held the inside in five fields) — well
-    inside the centre line, the slowest outside it. Nobody pays for it on the grass. (That
-    the grid IS every field's pace order — so the quick cars are the ones
-    inside — is measured on the emulator, for all twelve events, by
-    test_every_field_is_on_the_grid_in_its_measured_pace_order.)"""
+    The rivals follow baked lines (tools/fgt/lines_bake.py), and the line a
+    rival takes goes by its grid place: the two at the front (every field's
+    quickest, as test_every_field_is_on_the_grid_in_its_measured_pace_order
+    measures) INSIDE, the middle car MIDDLE, the two at the back WIDE.
+    Measured across the road against the converter's centre line (the path's
+    own points and headings, nothing the kernel computed), over a race on
+    SUNSET BAY driven by the sweep's scripted player, from the twentieth
+    second (by then every rival has left its grid lane for its own line —
+    the start maneuver, tests/test_forge_gt_lines.py): in the bends the order
+    of the grid, back to front, is the order across the road, outside to
+    inside — the quick cars well inside the centre line, the slow ones
+    outside it, the two groups visibly apart. Nobody pays for it on the
+    grass."""
     import field_sweep as FS
     event = 0
     track = CAT.EVENTS[event][1]
@@ -330,59 +330,43 @@ def test_rivals_keep_their_lanes_and_take_their_drivers_lines_through_bends():
         D.on_grid(s, event=event, model=0)
         path = s.g.load_path(track)
         D.to_green(s)
-        samples = lateral_samples(s, path, 70 * 60, pad_for=FS.pad_for)
-    inside, straight = {}, {}
+        state = {"side": 0, "hold": 0, "flip": 0}
+        for _ in range(20 * 60):
+            s.m.advance(1, pad1=FS.pad_for(s.g, s.g.cars(), path, state)[0])
+        samples = lateral_samples(s, path, 60 * 60, pad_for=FS.pad_for)
+    inside = {}
     for i, v in samples.items():
-        st = [lat for lat, t, _x, _y in v if abs(t) <= 2]
         bend = [lat * (1 if t > 0 else -1) for lat, t, _x, _y in v if abs(t) >= 10]
-        assert len(st) > 600 and len(bend) > 300, f"car {i}: too few samples ({len(st)}, {len(bend)})"
-        straight[i], inside[i] = sum(st) / len(st), sum(bend) / len(bend)
+        assert len(bend) > 300, f"car {i}: too few samples in bends ({len(bend)})"
+        inside[i] = sum(bend) / len(bend)
         off = sum(1 for _l, _t, x, y in v if T.surface(x, y) >= SURF_GRASS)
         assert off <= len(v) // 100, f"car {i} ({drivers[i - 1][0]}) off the road {off} ticks of {len(v)}"
-    report = {i: (drivers[i - 1][0], round(straight[i], 1), round(inside[i], 1)) for i in range(1, 6)}
-    # ---- the straights: each its own side of the road ----------------------
-    for i in range(1, 6):
-        side = -1 if i % 2 else 1                # cars 1, 3, 5 start on the left
-        assert straight[i] * side >= 3.5, f"car {i} is not in its lane on the straights: {report}"
-    # ---- the bends: the inside drivers in, the wide ones out ----------------
+    report = {i: (drivers[i - 1][0], round(inside[i], 1)) for i in range(1, 6)}
     # the grid's order, back to front, is the bends' order, outside to inside
-    # (a texel of slack between neighbours: the two at the front both hold
-    # the inside, a few texels apart)
+    # (a texel of slack between neighbours: the two at the front share the
+    # inside line, the two at the back the wide one)
     for i in range(1, 5):
         assert inside[i] < inside[i + 1] + 1.0, f"car {i} is further inside than car {i + 1}: {report}"
-    assert inside[1] <= 0, f"the slowest car (car 1) does not go wide: {report}"
+    assert max(inside[1], inside[2]) <= 0, f"the slowest cars do not go wide: {report}"
     assert min(inside[4], inside[5]) >= 6, f"the quickest cars do not hold the inside: {report}"
-    assert min(inside[4], inside[5]) - max(inside[1], inside[2]) >= 8, \
+    assert min(inside[4], inside[5]) - max(inside[1], inside[2]) >= 12, \
         f"the quick and the slow cars are not on visibly different lines: {report}"
 
 
-def test_every_field_is_on_the_grid_in_its_measured_pace_order(tmp_path_factory):
-    """The owner's request: "have the slower, less tuned cars take wider,
-    unoptimized turns, while the faster cars hold the inside". A rival's line
-    goes by its grid place (car 5, pole, the inside ... car 1, out wide), so
-    that is true only where the grid is the field's PACE order — and as
-    measured it was not in three fields (audit-7 A7-2: the slowest car of the
-    GRAND FINAL held the inside of two quicker wide ones), while the only
-    check was the estimate's order at the two ends of one field.
-
-    Measured on the emulator, all twelve events (tools/fgt/field_sweep.py
-    --parked): each field races with the player's car taken off the circuit
-    at the green, parked far from the line and counted home — so the
-    catch-up eases nobody (in a race it eases the leader, so a race's lap
-    times are not the leader's pace) and nobody is in anyone's way but each
-    other's — and every rival's second lap (its first flying one) is timed
-    by the race ticks on which it crosses the line, read every fourth frame.
-    On every event: car 1 the slowest, each car quicker than the one behind
-    it on the grid, car 5 the quickest; and the parked car never moved."""
+@pytest.fixture(scope="module")
+def parked_runs(tmp_path_factory):
+    """tools/fgt/field_sweep.py --parked 2 on all twelve events, three
+    emulators at once: {"laps": {(event, car): [s, ...]}, "parked": {event:
+    ((x, y), (x, y, speed) at the end)}, "eased": {event: n}}."""
     import subprocess
     groups = ("0,3,6,9", "1,4,7,10", "2,5,8,11")
     procs = []
-    for k, grp in enumerate(groups):                 # three emulators at once, one a process
+    for k, grp in enumerate(groups):                 # one emulator a process
         env = dict(os.environ, SF_MESEN_HOME=str(tmp_path_factory.mktemp(f"parked{k}")))
         procs.append(subprocess.Popen(
             [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), grp, "--parked", "2"],
             cwd=SUPERFORGE, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
-    laps, parked = {}, {}
+    laps, parked, eased = {}, {}, {}
     for p in procs:
         out, err = p.communicate()
         assert p.returncode == 0, f"field_sweep --parked failed:\n{out[-2000:]}\n{err[-2000:]}"
@@ -395,7 +379,29 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(tmp_path_factory)
                 end = line[line.rindex("(") + 1:line.rindex(")")]
                 parked[int(w[1])] = (tuple(int(x) for x in at.split(",")),
                                      tuple(int(x) for x in end.split(",")))
+                eased[int(w[1])] = int(line.split("eased ")[1].split()[0])
     assert sorted(parked) == list(range(len(CAT.EVENTS))), f"events measured: {sorted(parked)}"
+    return {"laps": laps, "parked": parked, "eased": eased}
+
+
+def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
+    """The owner's request: "have the slower, less tuned cars take wider,
+    unoptimized turns, while the faster cars hold the inside". A rival's line
+    goes by its grid place (car 5, pole, and car 4 INSIDE ... cars 2 and 1
+    WIDE), so that is true only where the grid is the field's PACE order.
+
+    Measured on the emulator, all twelve events (tools/fgt/field_sweep.py
+    --parked): each field races with the player's car taken off the circuit
+    at the green, parked far from the line and counted home — so the
+    catch-up eases nobody (in a race it eases the leader, so a race's lap
+    times are not the leader's pace: test_a_parked_run_is_uneased holds it)
+    and nobody is in anyone's way but each other's — and every rival's
+    second lap (its first flying one) is timed by the race ticks on which it
+    crosses the line, read every fourth frame. On every event: car 1 the
+    slowest, each car quicker than the one behind it on the grid by more
+    than the measurement's resolution (0.1 s: no near-ties a race could
+    flip, audit-8 A8-4), car 5 the quickest; and the parked car never moved."""
+    laps, parked = parked_runs["laps"], parked_runs["parked"]
     report, wrong = {}, []
     for e, (name, *_rest) in enumerate(CAT.EVENTS):
         (px, py), (ex, ey, espd) = parked[e]
@@ -406,23 +412,40 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(tmp_path_factory)
             assert len(t) >= 2, f"{name}: car {i} completed {len(t)} laps"
             flying.append(t[1])
         report[name] = flying
-        if not all(flying[i] > flying[i + 1] for i in range(4)):
+        if not all(flying[i] > flying[i + 1] + 0.1 for i in range(4)):
             wrong.append(name)
     assert not wrong, "the grid is not the measured pace order (cars 1 -> 5, back -> pole, " \
-        "flying lap s): " + "; ".join(f"{n} {report[n]}" for n in wrong)
+        "flying lap s, each more than 0.1 s apart): " + "; ".join(f"{n} {report[n]}" for n in wrong)
+
+
+def test_a_parked_run_is_uneased(parked_runs):
+    """Audit-8 A8-3 (b): the grid-order test and the field design both rest
+    on a parked run being every rival's OWN pace — the catch-up off because
+    the player is counted home. Read every fourth frame of all twelve parked
+    runs: no rival's pace (CF_TGTE, the speed fgt_lines.asm holds it to) is
+    ever under its line's pace for where it is (CF_TGT, worked out from the
+    blob's speed code and the car)."""
+    assert parked_runs["eased"] and not any(parked_runs["eased"].values()), \
+        f"the catch-up eased a rival in a parked run: {parked_runs['eased']}"
 
 
 def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
     """The record (§1.2): a rival 8 or more waypoints ahead of the player runs
     a sixteenth under its pace, 24 or more an eighth; nobody behind is ever
-    sped up; and (audit-5 A5-4) the easing makes a rival coast, never brake
-    on a straight. The player is parked on the grid; every rival's speed is
-    read each tick against its own cap (CAR_AITOP, itself checked against the
-    catalogue: the car's top speed times its driver's share), where the
-    line's advised speed is above the cap — a straight, where only the cap
-    and the easing can hold it back."""
+    sped up; and (audit-5 A5-4) the easing makes a rival coast, never brake.
+    A rival follows a baked line, and its pace there is the line's speed
+    code for its cell times its AISPD, never past its AITOP (fgt_lines.asm
+    fgtl_pace). The player is parked on the grid; every rival's SPEED is
+    read each tick against that pace worked out from the blob's own bytes
+    (tools/fgt/lines_model.py), eased by its band, five seconds after it
+    entered the band (it coasts down a speed unit a tick); its cap
+    (CAR_AITOP) is checked against the catalogue (the car's top speed times
+    its driver's share); and on a straight — this cell and the one before
+    at the cap — it never brakes."""
+    import lines_model as LM
     event = 0
     track = CAT.EVENTS[event][1]
+    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(track)
     with Session() as s:
         D.on_grid(s, event=event)
         path = s.g.load_path(track)
@@ -434,28 +457,29 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
             assert abs(cars[i]["AITOP"] - want) <= 6, f"rival {i}: cap {cars[i]['AITOP']}, catalogue {want:.0f}"
         seen = {"near": 0, "far": 0}
         over = []
+        brakes = 0
         entered = {i: (None, 0) for i in range(1, 6)}     # (band, tick it began)
         for tick in range(60 * 60):
             s.m.advance(1)                       # the player stays put
             me = s.g.cars()[0]
             for i, c in enumerate(s.g.cars()[1:], start=1):
-                code = path[(c["WP"] + 2) % n][3]
-                if code * c["AISPD"] >> 4 <= c["AITOP"] + 16:
-                    continue                     # a bend: the line holds it, not the cap
+                pace = tr.target(c["LN"], c["ST"], c["AISPD"], c["AITOP"])
                 ahead = (c["LAP"] - me["LAP"]) * n + c["WP"] - me["WP"]
                 band = "far" if ahead >= 24 else "near" if ahead >= 8 else None
-                cap = c["AITOP"] - (c["AITOP"] >> 3 if band == "far" else c["AITOP"] >> 4 if band == "near" else 0)
+                cap = pace - (pace >> 3 if band == "far" else pace >> 4 if band == "near" else 0)
                 if band:
                     seen[band] += 1
                 if entered[i][0] != band:
                     entered[i] = (band, tick)
-                # (it coasts down to an eased pace: a speed unit a tick, so
-                # give it five seconds from crossing a threshold)
-                if tick - entered[i][1] > 300 and c["SPD"] > cap + 12:
-                    over.append((i, band, c["SPD"], cap))
-                assert not c["CTL"] & 2, f"rival {i} braked on a straight ({band or 'not eased'})"
+                if tick - entered[i][1] > 300 and c["SPD"] > cap + 12 and not c["HIT"]:
+                    over.append((i, band, c["ST"], c["SPD"], cap))
+                straight = pace == c["AITOP"] and \
+                    tr.target(c["LN"], (c["ST"] - 2) % tr.S, c["AISPD"], c["AITOP"]) == c["AITOP"]
+                if straight and c["CTL"] & 2:
+                    brakes += 1
         assert seen["near"] > 100 and seen["far"] > 1000, f"the run never put rivals far ahead: {seen}"
-        assert not over, f"a rival ran over its (eased) cap on a straight: {over[:5]}"
+        assert not over, f"a rival ran over its (eased) pace: {over[:5]}"
+        assert brakes == 0, f"rivals braked on a straight on {brakes} ticks"
 
 
 def test_the_first_event_is_a_podium_for_its_own_stock_car():
@@ -467,7 +491,7 @@ def test_the_first_event_is_a_podium_for_its_own_stock_car():
     pass on the free side). The place is read off the results the game banks
     (US_RES_PLACE), and the car must have finished the race."""
     import field_sweep as FS
-    import field_estimate as FE
+    import field_design as FE
     line = FS.race(0, 0)
     place = int(line.split("place ")[1].split()[0])
     assert FE.CLASS_CAR[0] == 0

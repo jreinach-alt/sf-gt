@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT / "tools" / "fgt"))
 sys.path.insert(0, str(ROOT / "vendor"))
 import field_sweep as FS  # noqa: E402
 import play  # noqa: E402
-from field_estimate import CLASS_CAR  # noqa: E402
+from field_design import CLASS_CAR  # noqa: E402
 from machine import Machine, MemoryType  # noqa: E402
 
 W = MemoryType.SnesWorkRam
@@ -128,6 +128,33 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
     return out
 
 
+def setup(event: int, frames: int = 40) -> dict:
+    """The race's SETUP: from the menu's A on the event, the race scene's
+    first `frames` frames — its enter runs over several frame periods under
+    forced blank (fgtr_arm, fgtl_arm: every rival onto its grid slot's
+    station), and the witness reads a wrapped stamp on its last period
+    (audit-7 A7-4), which the whole-race tests count as a frame. Returns
+    {"lines", "costs": [lines of work, a frame], "worst"}."""
+    with Machine(str(play.ROM)) as m:
+        m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+        g = play.Career(m)
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        lines = 312 if m.read_u16(W, g.sym("ES_RGN_PAL")["start"]) else 262
+        g.home_pick(0)
+        for _ in range(event):
+            g.tap("down")
+        m.advance(2, pad1={"a": True})
+        load = g.sym("US_LOAD_V")["start"]
+        costs = []
+        while len(costs) < frames:
+            m.advance(1)
+            if g.scene() == 2:
+                v = m.read_u16(W, load)
+                costs.append(v - 225 if v >= 225 else v + lines - 225)
+    return {"lines": lines, "costs": costs, "worst": max(costs)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("event", type=int)
@@ -139,11 +166,18 @@ def main() -> int:
     ap.add_argument("--frozen", type=Path, help="read the ROM, assets and symbol map from this copy")
     ap.add_argument("--noline", action="store_true",
                     help="the pack driver: never pulls out to pass (audit-8 A8-1)")
+    ap.add_argument("--setup", action="store_true",
+                    help="only the race's setup: its first forty frames from the menu's A")
     a = ap.parse_args()
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"
         play.ASSETS = a.frozen / "assets"
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
+    if a.setup:
+        r = setup(a.event)
+        print(f"event {a.event}, the race's setup (first {len(r['costs'])} frames): worst {r['worst']} of "
+              f"{r['lines']} lines ({100 * r['worst'] / r['lines']:.1f} %): {r['costs'][:12]}")
+        return 0
     r = scan(a.event, a.seconds, home=not a.to_flag, two_ticks_home=a.two_ticks_home, laps=a.laps,
              noline=a.noline)
     for pre, what in (("", "to the flag"), ("home_", "after the flag" + (", every frame two ticks" if a.two_ticks_home else ""))):
