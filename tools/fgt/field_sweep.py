@@ -65,7 +65,8 @@ SR = MemoryType.SnesSaveRam
 W = MemoryType.SnesWorkRam
 PASS_OFF = 18.0          # texels beside the line while passing...
 PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
-CUT_PER, CUT_MAX = 19 / 16, 24   # the rivals' cut correction (gen_game_data AI_CUT*)
+CUT_PER, CUT_MAX = 19 / 16, 24   # this driver's cut correction (the old steering AI's, kept
+                                 # for the driver: the rivals now follow baked lines)
 EV_RESCUE = 1 << 9
 # The bracket (audit-7 / audit-8's drivers, tools of their scratch, folded in
 # here so their results reproduce from the tree): name -> (braking share of
@@ -96,8 +97,9 @@ def pad_for(g, cars, path, state) -> tuple:
     wp = c["WP"]
     tx, ty = path[(wp + 2) % n][:2]
     # ---- aiming two waypoints ahead cuts a bend: move the aim out by what
-    # it cuts, as the rivals do (fgt_race.asm fgtr_line: 1.18 texels per 256th
-    # of turn across the target, counted to 24). Without it this driver ran
+    # it cuts (1.18 texels per 256th of turn across the target, counted to 24:
+    # the old steering AI's correction, before the rivals followed baked
+    # lines; the driver keeps it). Without it this driver ran
     # inside every bend, and a pass on the inside put it on the grass at speed
     # (fourth in STREET CUP 2, 6 % of the race off the road).
     th = path[(wp + 2) % n][2] * 2 * math.pi / 256
