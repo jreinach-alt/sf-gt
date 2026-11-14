@@ -316,9 +316,14 @@ str_name_h1:   .asciiz "UP / DOWN: LETTER"
 str_name_h2:   .asciiz "LEFT / RIGHT: MOVE"
 str_name_h3:   .asciiz "START: DONE   B: BACK"
 fgt_opt_names:
-    .word .loword(str_o_speed), .loword(str_o_gears)
+    .word .loword(str_o_speed), .loword(str_o_gears), .loword(str_o_level)
 str_o_speed:   .asciiz "SPEED"
 str_o_gears:   .asciiz "GEARS"
+str_o_level:   .asciiz "LEVEL"
+str_o_normal:  .asciiz "NORMAL"
+str_o_hard:    .asciiz "HARD"
+str_o_d1:      .asciiz "HARD: QUICKER RIVALS,"
+str_o_d2:      .asciiz "NO EASING, DEAR RESCUES"
 str_o_kmh:     .asciiz "KM/H"
 str_o_mph:     .asciiz "MPH"
 str_o_auto:    .asciiz "AUTO"

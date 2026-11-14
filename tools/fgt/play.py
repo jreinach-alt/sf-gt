@@ -43,8 +43,8 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "QX", "QY", "QDX", "QDY", "NX", "NY", "NDX", "NDY", "HH", "HD", "PASS", "HIT", "D16",
           "TGTE", "MFROM", "DD0", "DDD", "FOL", "PX0", "PY0", "PX1", "PY1", "TAN"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
-SV_NAME, SV_OPT, SV_SIZE = 48, 51, 64
-OPT_MPH, OPT_MANUAL = 1, 2
+SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 64
+OPT_MPH, OPT_MANUAL, OPT_HARD = 1, 2, 4
 MP_HOME, MP_FILE, MP_NAME, MP_OPTIONS = 0, 6, 7, 8
 HOME_OPTIONS, HOME_SAVE = 4, 5          # rows of the HOME list
 
@@ -152,12 +152,15 @@ class Career:
             self.tap("start", settle=20)
         assert self.g8("US_PAGE") == MP_HOME, "the career did not open on HOME"
 
-    def set_options(self, mph=None, manual=None):
+    def set_options(self, mph=None, manual=None, hard=None, last=None):
         """Write the career's options as the OPTIONS page would have (the
-        block in work RAM; the menu must be showing)."""
+        block in work RAM; the menu must be showing); `last`: the place of
+        the last race run (SV_LAST: the next grid's slot)."""
         s = self.sym("US_SAV")
         b = bytearray(self.sav())
-        for flag, want in ((OPT_MPH, mph), (OPT_MANUAL, manual)):
+        if last is not None:
+            b[SV_LAST] = last
+        for flag, want in ((OPT_MPH, mph), (OPT_MANUAL, manual), (OPT_HARD, hard)):
             if want is not None:
                 b[SV_OPT] = (b[SV_OPT] & ~flag) | (flag if want else 0)
         self.m.write_bytes(W, s["start"], bytes(b))

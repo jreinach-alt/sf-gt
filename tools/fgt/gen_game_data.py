@@ -88,6 +88,9 @@ SLIP_BACK_DEG = 1.5            # per tick: how fast a slide comes back to the
                                # held angle once the brake is released
 GRASS_CAP, GRASS_DRAG = 2.2, 0.020
 SAND_CAP, SAND_DRAG = 1.4, 0.040
+# HARD (an option, kept with the career): the player's car is held to less on
+# the run-off — 96 and 60 km/h instead of 132 and 84 (design §1.2 "Difficulty")
+GRASS_CAP_HARD, SAND_CAP_HARD = 1.6, 1.0
 AI_PACE = 0.94                 # a rival takes a corner at this share of the
                                # speed its tyres would allow: the margin a
                                # player's better line and later braking win
@@ -227,7 +230,16 @@ DRIVERS = [
     ("TIDY",      1.01, 0.95),     # 17
     ("KEEN",      1.016, 0.95),    # 18
     ("SHARP",     1.016, 0.98),    # 19
+    # (round 4: the owner's "those cars should go ALL out there, full speed,
+    # like I do" — drivers for an ALL-OUT circuit, who take every corner at
+    # the line's pace or more and use all of the car's top speed. Used only
+    # there: tools/fgt/field_design.py drivers_for)
+    ("FLATOUT",   1.00, 1.00),     # 20
+    ("FULL",      1.02, 1.00),     # 21
+    ("RUSH",      1.01, 1.00),     # 22
+    ("PUSH",      1.03, 1.00),     # 23
 ]
+ALL_OUT_DRIVERS = ("FLATOUT", "FULL", "RUSH", "PUSH")
 # --- the rivals' lines ------------------------------------------------------------
 # The rivals follow lines baked by the build (tools/fgt/lines_bake.py): its
 # LINE_BY_CAR puts the quicker cars inside and the slower wide, by grid place
@@ -240,6 +252,11 @@ DRIVERS = [
 # In waypoints of the racing line (about 48 texels each) and sixteenths of pace.
 CATCH_NEAR, CATCH_FAR = 8, 24      # ahead by this many waypoints...
 CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
+# ...except on an ALL-OUT circuit: there the rivals go flat out whatever the
+# player does — the owner's round 4: "those cars should go ALL out there, full
+# speed, like I do" (NEON HARBOR: docs/audit/forge_gt-round4-race-impl.md). And
+# never on HARD.
+ALL_OUT_TRACKS = (2,)
 
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
 # rivals: (model, tune 0..3, paint, driver) x 5 — nearest the front of the grid
@@ -275,6 +292,10 @@ EVENTS = [
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
      [(5, 3, 2, 18), (7, 0, 7, 12), (7, 0, 4, 5), (7, 0, 1, 12), (7, 3, 6, 17)]),
 ]
+# HARD: each event's field on that difficulty — the same five slots, slowest
+# first, designed with tools/fgt/field_design.py --hard against the stock
+# car's clean laps (design §1.2 "Difficulty").
+HARD_FIELDS = [list(e[5]) for e in EVENTS]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
 START_CREDITS = 12000
@@ -305,6 +326,9 @@ def game_inc(off: dict) -> str:
           f"FGT_GRASS_DRAG = {int(round(GRASS_DRAG * 256))}",
           f"FGT_SAND_CAP = {int(round(SAND_CAP * 256))}",
           f"FGT_SAND_DRAG = {int(round(SAND_DRAG * 256))}",
+          f"FGT_GRASS_CAP_HARD = {int(round(GRASS_CAP_HARD * 256))}",
+          f"FGT_SAND_CAP_HARD = {int(round(SAND_CAP_HARD * 256))}",
+          f"FGT_ALLOUT_MASK = {sum(1 << t for t in ALL_OUT_TRACKS)}",
           f"FGT_N_CAR_MODELS = {len(CARS)}", f"FGT_N_PARTS = {len(PARTS)}",
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
@@ -347,6 +371,16 @@ def game_inc(off: dict) -> str:
             L.append(f"    .byte {bcd4(p)}")
         for m, tune, paint, driver in rivals:
             assert 0 <= driver < len(DRIVERS)
+            L.append(f"    .byte {m}, {tune}, {paint}, {driver}")
+    L.append("; HARD: each event's five rivals on that difficulty (model, tune, paint, "
+             "driver), slowest first, as the event's own")
+    L.append("fgt_event_hard:")
+    assert len(HARD_FIELDS) == len(EVENTS)
+    for (name, *_r), rivals in zip(EVENTS, HARD_FIELDS):
+        assert len(rivals) == 5
+        L.append(f"    ; {name}")
+        for m, tune, paint, driver in rivals:
+            assert 0 <= driver < len(DRIVERS) and 0 <= m < len(CARS)
             L.append(f"    .byte {m}, {tune}, {paint}, {driver}")
     L.append("; drivers: corner pace (128 = the table's pace), share of top speed (256ths)")
     L.append("fgt_driver_tab:                        ; corner, top")

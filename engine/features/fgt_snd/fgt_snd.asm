@@ -151,6 +151,15 @@ fgsn_tick:
 @nopause:
     .a8
     .i16
+    ; ---- a rocket start: the tyres spin up (its first tick, the one after
+    ; the green — the green's own frame has the start's cue) ----------------
+    lda z:US_EV + 1
+    and #>EV_BOOST
+    beq :+
+    lda #SFX::tyre_squeal
+    jsr ::Tad_QueueSoundEffect
+:   .a8
+    .i16
     lda z:US_PAUSE
     bne @out
     lda z:US_PHASE

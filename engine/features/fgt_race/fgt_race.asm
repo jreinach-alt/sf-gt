@@ -346,6 +346,47 @@ fgtr_stats:
     sta a:CAR_STEERROW, x
     rts
 
+; --- fgtr_slot: the grid slot a car starts from ------------------------------
+; The player starts on the slot of the place it finished the last race in
+; (SV_LAST: place 1 = slot 0, pole); a career's first race — or a byte out of
+; range — the back (slot 5), as every race did before round 4. The rivals fill
+; the other five in pace order: car 5 (the quickest) the front-most free slot,
+; car 1 the rearmost. With the player at the back that is car c on slot 5 - c.
+; CONTRACT fgtr_slot
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2; US_SAV + SV_LAST
+;   out:      A = the car's grid slot, 0 (pole) .. 5
+;   clobbers: A, N, Z, C, RC_D0
+;   assumes:  nothing
+;   tail:     rts
+fgtr_slot:
+    .a16
+    .i16
+    lda a:US_SAV + SV_LAST
+    and #255
+    dec a                               ; place 1..6 -> slot 0..5 (0 -> $FFFF)
+    cmp #FGT_N_CARS
+    bcc :+
+    lda #(FGT_N_CARS - 1)               ; none yet, or out of range: the back
+:   .a16
+    .i16
+    sta z:RC_D0                         ; the player's slot
+    cpx #0
+    beq @out                            ; (car 0: A is its slot)
+    txa
+    lsr
+    eor #$FFFF
+    sec
+    adc #(FGT_N_CARS - 1)               ; 5 - c: its place in the pace order
+    cmp z:RC_D0
+    bcc @out                            ; ahead of the player's slot
+    inc a                               ; ...or one further back
+@out:
+    .a16
+    .i16
+    rts
+
 ; --- fgtr_arm: the track's tables and six cars on the grid (scene enter) ----
 ; CONTRACT fgtr_arm
 ;   entry:    A16 I16 DB=0
@@ -386,23 +427,31 @@ fgtr_arm:
     tax
     lda a:fgt_pathn_tab, x
     sta z:RC_PATHN
-    ; Y = track * 36 = track * 32 + track * 4: this track's grid records
-    lda z:FGT_TRACK
-    asl
-    asl
-    sta z:RC_T
-    asl
-    asl
-    asl
-    clc
-    adc z:RC_T
-    clc
-    adc #(5 * FGT_GRID_REC)             ; car 0 (the player) takes the LAST
-    tay                                 ; slot; cars 1..5 take slots 4..0
     ldx #0
 @car:
     .a16
     .i16
+    ; Y = track * 36 + slot * 6: this car's grid record (fgtr_slot: the
+    ; player where the last race finished, the rivals round it in pace order)
+    jsr fgtr_slot
+    sta z:RC_T
+    asl
+    clc
+    adc z:RC_T
+    asl
+    sta z:RC_T                          ; slot * 6
+    lda z:FGT_TRACK
+    asl
+    asl
+    sta z:RC_STEPX                      ; (scratch: set from the record below)
+    asl
+    asl
+    asl
+    clc
+    adc z:RC_STEPX                      ; track * 36
+    clc
+    adc z:RC_T
+    tay
     phx
     tyx
     lda f:fgt_grid_tab + 0, x
@@ -524,15 +573,41 @@ fgtr_arm:
     .a16
     .i16
     ply
-    tya
-    sec
-    sbc #FGT_GRID_REC
-    tay
     inx
     inx
     cpx #FGT_CAR_STRIDE
     bcs :+
     jmp @car                            ; (bcc is out of range)
+:   .a16
+    .i16
+    ; ---- no catch-up easing on an ALL-OUT circuit (gen_game_data.py
+    ; ALL_OUT_TRACKS) or on HARD; HARD's run-off holds the player's car to a
+    ; lower speed (design §1.2 "Difficulty"). Before fgtl_arm: its first
+    ; pace (fgtl_station) reads US_NOCATCH --------------------------------------
+    lda z:FGT_TRACK
+    and #7
+    tax
+    lda #FGT_ALLOUT_MASK
+:   dex
+    bmi :+
+    lsr
+    bra :-
+:   .a16
+    .i16
+    and #1
+    sta a:US_NOCATCH
+    lda #FGT_GRASS_CAP
+    sta a:US_GCAP
+    lda #FGT_SAND_CAP
+    sta a:US_SCAP
+    lda a:US_SAV + SV_OPT
+    and #OPT_HARD
+    beq :+
+    tsb a:US_NOCATCH
+    lda #FGT_GRASS_CAP_HARD
+    sta a:US_GCAP
+    lda #FGT_SAND_CAP_HARD
+    sta a:US_SCAP
 :   .a16
     .i16
     jsr fgtl_arm                        ; (the rivals on their lanes and lines:
@@ -553,11 +628,17 @@ fgtr_arm:
     stz z:US_WRONG
     stz a:US_PROGI
     stz a:US_MPULL
+    stz a:US_RKT                        ; (the rocket start: fgtr_rocket)
+    stz a:US_RKTB
+    stz a:US_BOOST
+    stz a:US_RHOLD
     lda #1
     sta z:US_GEAR
     sta z:US_REV                        ; idling (what the first tick would
                                         ; make it: the fade-in shows the HUD)
-    lda #FGT_N_CARS
+    ldx #0
+    jsr fgtr_slot                       ; the badge starts at the grid place
+    inc a
     sta z:US_PLACE
     stz a:US_PLN                        ; (the badge's tally)
     jsr fgtr_camera
@@ -613,6 +694,7 @@ fgtr_tick:
 @grid:
     .a16
     .i16
+    jsr fgtr_rocket
     jsr fgtr_engine
     jmp fgtr_camera
 @racing:
@@ -712,6 +794,55 @@ fgtr_tick:
     .i16
     rts
 
+; --- fgtr_rocket: the rocket start --------------------------------------------
+; The throttle FIRST PRESSED between the last start beep (US_TIMER 59: the
+; third light) and the green (US_TIMER 0), and still held at the green, earns
+; a short boost: FGT_BOOST_TICKS ticks of FGT_BOOST_ACC more pull (fgtr_speed).
+; B held since before that beep earns nothing (no press in the window); a
+; second press in the window spoils it (no reward for mashing). A level read
+; a tick (ES_INP_CUR): a PAL frame's second tick sees the same pad and so no
+; new press, and the window is 60 ticks — one second — on either console.
+; Called on every grid tick, the green's included. In/out A16 I16. Clobbers
+; A, RC_D0; X, Y kept.
+fgtr_rocket:
+    .a16
+    .i16
+    lda z:ES_INP_CUR
+    and #JOY_B
+    sta z:RC_D0                         ; the throttle this tick
+    lda z:US_TIMER
+    cmp #FGT_ROCKET_WIN
+    bcs @was                            ; before the last beep: no press counts
+    lda z:RC_D0
+    beq @was
+    lda a:US_RKTB
+    bne @was                            ; held, not pressed
+    lda a:US_RKT                        ; a press: the first (1), or one too
+    beq :+                              ; many (2: spoiled)
+    lda #1
+:   .a16
+    .i16
+    inc a
+    sta a:US_RKT
+@was:
+    .a16
+    .i16
+    lda z:RC_D0
+    sta a:US_RKTB
+    lda z:US_TIMER
+    bne @out                            ; (the green is US_TIMER 0)
+    lda a:US_RKT
+    cmp #1
+    bne @out
+    lda z:RC_D0
+    beq @out                            ; let go again before the green
+    lda #(FGT_BOOST_TICKS + 1)          ; (fgtr_speed counts it down first)
+    sta a:US_BOOST
+@out:
+    .a16
+    .i16
+    rts
+
 ; --- fgtr_car: one car, one frame -------------------------------------------
 ; In: RC_CAR = X = car * 2. In/out A16 I16.
 fgtr_car:
@@ -784,6 +915,14 @@ fgtr_pad:
     beq :+
     tya
     ora #CTL_HAND
+    tay
+:   .a16
+    .i16
+    lda a:US_RHOLD                      ; HARD, just rescued: no throttle yet
+    beq :+                              ; (fgtr_rescue_now)
+    dec a:US_RHOLD
+    tya
+    and #(CTL_GAS ^ $FFFF)
     tay
 :   .a16
     .i16
@@ -1271,6 +1410,18 @@ fgtr_grip:
 fgtr_speed:
     .a16
     .i16
+    lda a:US_BOOST                      ; a rocket start's boost (fgtr_rocket)
+    beq @boosted                        ; runs out whatever the pedals do
+    cmp #(FGT_BOOST_TICKS + 1)
+    bne :+
+    lda #EV_BOOST                       ; its first tick: the cue (fgt_snd)
+    tsb z:US_EV
+:   .a16
+    .i16
+    dec a:US_BOOST
+@boosted:
+    .a16
+    .i16
     lda a:CAR_CTL, x
     and #CTL_BRAKE
     bne @brake
@@ -1305,6 +1456,12 @@ fgtr_speed:
     bne :-
 @pull:
     .a16
+    .i16
+    ldy a:US_BOOST                      ; the rocket start: more pull for its
+    beq :+                              ; first FGT_BOOST_TICKS ticks
+    clc
+    adc #FGT_BOOST_ACC
+:   .a16
     .i16
     clc
     adc a:CAR_SPF, x                    ; + the fraction carried (0..255)
@@ -1361,7 +1518,7 @@ fgtr_speed:
     ldy a:CAR_SURF, x
     cpy #SURF_GRASS
     bne :+
-    cmp #FGT_GRASS_CAP
+    cmp a:US_GCAP                       ; (FGT_GRASS_CAP; lower on HARD: fgtr_arm)
     bcc @done
     sbc #FGT_GRASS_DRAG
     sta a:CAR_SPD, x
@@ -1370,7 +1527,7 @@ fgtr_speed:
     .i16
     cpy #SURF_SAND
     bne @done
-    cmp #FGT_SAND_CAP
+    cmp a:US_SCAP                       ; (FGT_SAND_CAP; lower on HARD)
     bcc @done
     sbc #FGT_SAND_DRAG
     sta a:CAR_SPD, x
@@ -1798,6 +1955,14 @@ fgtr_rescue_now:
     bne :+
     lda #EV_RESCUE
     tsb z:US_EV
+    lda a:US_SAV + SV_OPT               ; HARD: the rescued car is held at rest
+    and #OPT_HARD                       ; a while before it may pull away
+    beq :+                              ; (fgtr_pad)
+    lda #FGT_HARD_HOLD
+    sta a:US_RHOLD
+    lda a:CAR_CTL                       ; ...from this tick: a SELECT comes
+    and #(CTL_GAS ^ $FFFF)              ; before the pedals act (fgtr_pad)
+    sta a:CAR_CTL
 :   .a16
     .i16
     jmp fgtl_rescued                    ; (a follower: back on its own line)

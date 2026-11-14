@@ -55,7 +55,7 @@ SR = MemoryType.SnesSaveRam
 
 
 def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bool = False,
-         laps: int = 0, noline: bool = False) -> dict:
+         laps: int = 0, noline: bool = False, hard: bool = False) -> dict:
     """Race `event` in its stock class car on the console this process runs
     as. `seconds` > 0 stops after that much racing (and so before the flag);
     `home` scans on past the flag until the scene begins to leave;
@@ -74,6 +74,8 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
         g = play.Career(m)
         g.boot_to_home()
         g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        if hard:
+            g.set_options(hard=True)              # round 4: the HARD field
         g.enter_event(event, settle=1)
         lines = 312 if m.read_u16(W, g.sym("ES_RGN_PAL")["start"]) else 262
         fps = 50 if lines == 312 else 60
@@ -166,6 +168,7 @@ def main() -> int:
     ap.add_argument("--frozen", type=Path, help="read the ROM, assets and symbol map from this copy")
     ap.add_argument("--noline", action="store_true",
                     help="the pack driver: never pulls out to pass (audit-8 A8-1)")
+    ap.add_argument("--hard", action="store_true", help="the career on HARD (its field, no easing)")
     ap.add_argument("--setup", action="store_true",
                     help="only the race's setup: its first forty frames from the menu's A")
     a = ap.parse_args()
@@ -179,7 +182,7 @@ def main() -> int:
               f"{r['lines']} lines ({100 * r['worst'] / r['lines']:.1f} %): {r['costs'][:12]}")
         return 0
     r = scan(a.event, a.seconds, home=not a.to_flag, two_ticks_home=a.two_ticks_home, laps=a.laps,
-             noline=a.noline)
+             noline=a.noline, hard=a.hard)
     for pre, what in (("", "to the flag"), ("home_", "after the flag" + (", every frame two ticks" if a.two_ticks_home else ""))):
         if pre and not r["home_frames"]:
             continue

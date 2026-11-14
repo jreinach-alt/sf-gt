@@ -144,6 +144,22 @@ EV_SHIFT   = 1 << 7             ; the player's car changed gear
 EV_PAUSE   = 1 << 8             ; pause was switched on or off
 
 EV_RESCUE  = 1 << 9             ; the player's car was put back on the line
+EV_BOOST   = 1 << 10            ; a rocket start's boost began (fgtr_rocket)
+
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_HARD_HOLD   = 60            ; HARD: ticks a rescued player's car is held at
+                                ; rest before the throttle works (a second)
+
+; --- the rocket start (fgt_race.asm fgtr_rocket; design §1.1) ---------------
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_ROCKET_WIN  = 60            ; the window: US_TIMER below this, from the
+                                ; last beep (59) to the green (0) — one second
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_BOOST_TICKS = 30            ; the boost lasts this long (half a second)...
+; TICK: ok — a per-tick acceleration, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_BOOST_ACC   = 655           ; ...pulling this much more: 1/65536 texel a
+                                ; tick a tick (0.010; a HALCYON C pulls 0.022
+                                ; off the line)
 
 FGT_REV_STEPS  = 24             ; the engine ladder: rev steps (one sound each)
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
@@ -173,6 +189,11 @@ SV_NAME    = 48                 ; the driver's three initials (ASCII)
 SV_OPT     = 51                 ; the options (OPT_* bits)
 OPT_MPH    = 1 << 0             ; speeds in mph (and the parts in that spelling)
 OPT_MANUAL = 1 << 1             ; the player changes gear: L down, R up
+OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty")
+; (byte 52 is left alone: the title's secret-code work may claim it)
+SV_LAST    = 53                 ; the player's place in the last race run
+                                ; (1..6; 0 = none yet): the grid slot of the
+                                ; next race (fgtr_arm)
 FGT_SLOTS  = 3                  ; careers the battery holds
 SV_SIZE    = 64
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)

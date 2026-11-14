@@ -166,16 +166,15 @@ fgtl_trk:
     .word .ident(.sprintf("FGT_LN_T%d_WS", TI)), .ident(.sprintf("FGT_LN_T%d_C", TI))
     .word .ident(.sprintf("FGT_LN_T%d_S", TI))
 .endrepeat
-; per circuit and car (car c takes grid slot 5 - c; the player's row is
-; unused): its slot's station, fraction, lane and offset from the lane (8.8)
+; per circuit and grid slot (0 = pole; fgtr_slot says which car takes which):
+; the slot's station, fraction, lane and offset from the lane (8.8)
 fgtl_grid:
 .repeat ::FGT_N_TRACKS, TI
-    .word 0, 0, 0, 0
-  .repeat 5, CI
-    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_ST", TI, 4 - CI))
-    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_SF", TI, 4 - CI))
-    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_LANE", TI, 4 - CI))
-    .word .loword(.ident(.sprintf("FGT_LN_T%d_GRID%d_LAT", TI, 4 - CI)))
+  .repeat 6, GI
+    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_ST", TI, GI))
+    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_SF", TI, GI))
+    .word .ident(.sprintf("FGT_LN_T%d_GRID%d_LANE", TI, GI))
+    .word .loword(.ident(.sprintf("FGT_LN_T%d_GRID%d_LAT", TI, GI)))
   .endrepeat
 .endrepeat
 ; per car: the line it races on (its home)
@@ -375,8 +374,13 @@ fgtl_arm:
 @car:
     .a16
     .i16
-    ; this car's grid record: track * 48 + car * 8 (worked out each time:
-    ; fgtl_station spends RC_T)
+    ; this car's grid record: track * 48 + its slot * 8 (worked out each
+    ; time: fgtl_station spends RC_T)
+    jsr fgtr_slot                       ; (the slot fgtr_arm put it on)
+    asl
+    asl
+    asl
+    sta z:RC_D1                         ; slot * 8
     lda z:FGT_TRACK
     .repeat 4
         asl
@@ -385,12 +389,8 @@ fgtl_arm:
     asl
     clc
     adc z:RC_T                          ; * 48
-    sta z:RC_T
-    txa
-    asl
-    asl
     clc
-    adc z:RC_T
+    adc z:RC_D1
     tay
     lda a:fgtl_grid + 0, y
     sta a:CAR_ST, x
@@ -936,6 +936,8 @@ fgtl_pace:
     .i16
     lda a:CAR_TGT, x
     sta z:RC_T
+    lda a:US_NOCATCH
+    bne @paced                          ; HARD, or an all-out circuit: no easing
     lda a:CAR_PLACE
     bne @paced                          ; the player is home: race on
     lda a:CAR_LAP, x

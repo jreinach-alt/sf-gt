@@ -40,7 +40,7 @@ from fgt_drive import Session, W  # noqa: E402
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402
 
-SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST, SV_LAST = 4, 8, 9, 12, 36, 53
 EV = dict(COUNT=1, GO=2, LAP=4, FINAL=8, FINISH=16, WALL=32, CONTACT=64, SHIFT=128, PAUSE=256)
 PLACES = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"]
 SURF_ROAD, SURF_KERB, SURF_GRASS, SURF_SAND, SURF_WALL = range(5)
@@ -187,6 +187,7 @@ def check_race(s: Session, seen: dict, event: int):
     assert str(seen["credits0"] + prize) in rows[2]
     sav = s.g.sav()
     assert sav[SV_BEST + event] == place
+    assert sav[SV_LAST] == place, "round 4: the next grid's slot (SV_LAST) is not this race's place"
     podium = place <= 3
     assert sav[SV_PROG] == event + (1 if podium else 0)
     assert ("NEXT EVENT UNLOCKED" in detail) == podium

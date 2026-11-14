@@ -185,16 +185,21 @@ def park_rivals(m, g):
             m.write_bytes(W, base + f[name] + 2 * c, struct.pack("<H", v))
 
 
-def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False) -> str:
-    """One race of `event` in its stock class car with `driver`; `solo`: the
-    rivals parked away at the green (the driver's own clean laps; the race
-    ends at its flag)."""
+def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
+         model: int | None = None, parts: int = 0, hard: bool = False) -> str:
+    """One race of `event` in its stock class car (or `model` with the
+    `parts` mask) with `driver`; `solo`: the rivals parked away at the green
+    (the driver's own clean laps; the race ends at its flag); `hard`: the
+    career on HARD (design §1.2 "Difficulty")."""
+    car = CLASS_CAR[event] if model is None else model
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
         m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(size)))   # an unformatted battery
         g = play.Career(m)
         g.boot_to_home()
-        g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        g.poke_career(credits=500000, model=car, parts=parts, prog=11)
+        if hard:
+            g.set_options(hard=True)
         g.enter_event(event)
         path = g.load_path(g.g8("US_TRACK"))
         state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
@@ -238,7 +243,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
                           + " ".join(f"{r['LAP']}/{r['WP']:3d}:{r['SPD']:4d}" for r in cars[1:]), flush=True)
             m.advance(1, pad1=pad)
         place = g.g8("US_RES_PLACE") if not solo else 0
-        out = (f"event {event:2d} car {CLASS_CAR[event]} driver {driver}: place {place} in {frames / 60:6.1f} s, "
+        out = (f"event {event:2d} car {car} driver {driver}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
         if laps:
             # every lap each car completed, in seconds: the FIRST is the
@@ -346,7 +351,11 @@ def main() -> int:
                     help="the rivals parked away at the green: the driver's own clean laps (with --laps)")
     ap.add_argument("--driver", default="sweep", choices=sorted(DRIVERS),
                     help="the player's driver: the sweep's own, or a bracket driver (DRIVERS)")
+    ap.add_argument("--car", type=int, default=None, help="this model instead of the event's class car")
+    ap.add_argument("--parts", default="", help="parts fitted, by catalogue index: 9,10 (gen_game_data PARTS)")
+    ap.add_argument("--hard", action="store_true", help="the career on HARD")
     a = ap.parse_args()
+    mask = sum(1 << int(p) for p in a.parts.split(",") if p != "")
     if a.frozen:
         play.ROM = a.frozen / "forge_gt.sfc"
         play.ASSETS = a.frozen / "assets"
@@ -359,7 +368,9 @@ def main() -> int:
             for i, t in r["laps"].items():
                 print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
             continue
-        print(race(e, a.trace, a.laps, a.driver, a.solo), flush=True)
+        print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard)
+              + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"
+                 if (a.car is not None or mask or a.hard) else ""), flush=True)
     return 0
 
 

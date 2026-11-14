@@ -1743,10 +1743,31 @@ events_ok:
     rep #$20
     .a16
     ; ---- the five rivals: model, tune, paint -------------------------------
+    lda a:US_SAV + SV_OPT
+    and #OPT_HARD
+    beq @normal
+    lda z:US_MCUR                       ; HARD: the event's field from
+    asl                                 ; fgt_event_hard (20 bytes an event),
+    asl                                 ; read through the same fgt_event_tab
+    sta z:US_MT1                        ; offsets: Y is its distance from it
+    asl
+    asl
+    clc
+    adc z:US_MT1                        ; event * 20
+    clc
+    adc #.loword(::fgt_event_hard - ::fgt_event_tab)
+    tay
+    bra @rivals
+@normal:
+    .a16
+    .i16
     tya
     clc
     adc #28                             ; past track/laps and six prizes
     tay
+@rivals:
+    .a16
+    .i16
     ldx #GR_REC                         ; car 1's grid record
 @rival:
     .a16
@@ -1972,6 +1993,14 @@ res_apply:
     sta z:US_MPRIZE
     tay
     jsr mn_earn
+    ; ---- the last place: where the next race's grid puts the player
+    ; (fgt_race.asm fgtr_slot) ----------------------------------------------
+    sep #$20
+    .a8
+    lda z:US_MPLACE
+    sta a:US_SAV + SV_LAST
+    rep #$20
+    .a16
     ; ---- best place ---------------------------------------------------------
     ldx z:US_MCUR
     lda a:US_SAV + SV_BEST, x
@@ -2405,7 +2434,7 @@ name_ok:
 options_count:
     .a16
     .i16
-    lda #2
+    lda #3
     rts
 
 options_item:
@@ -2432,6 +2461,19 @@ options_item:
 @gears:
     .a16
     .i16
+    cmp #2
+    bne @auto
+    ldy #.loword(::str_o_normal)        ; the difficulty
+    lda a:US_SAV + SV_OPT
+    and #OPT_HARD
+    beq :+
+    ldy #.loword(::str_o_hard)
+:   .a16
+    .i16
+    jmp ::fgtt_puts
+@auto:
+    .a16
+    .i16
     ldy #.loword(::str_o_auto)
     lda a:US_SAV + SV_OPT
     and #OPT_MANUAL
@@ -2451,6 +2493,14 @@ options_detail:
     MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_s2
     bra @help
 @gears:
+    .a16
+    .i16
+    cmp #2
+    bne @gbox
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_d1
+    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_d2
+    bra @help
+@gbox:
     .a16
     .i16
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_g1
@@ -2478,8 +2528,8 @@ options_set:
     jsr menu_sfx
     jmp menu_draw
 
-; left / right CHOOSE: left the first value (KM/H, AUTO), right the second
-; (MPH, MANUAL); a press that changes nothing saves nothing.
+; left / right CHOOSE: left the first value (KM/H, AUTO, NORMAL), right the
+; second (MPH, MANUAL, HARD); a press that changes nothing saves nothing.
 options_lr:
     .a16
     .i16
@@ -2515,7 +2565,13 @@ options_bit:
     .i16
     lda z:US_MCUR
     beq :+
+    cmp #2
     lda #OPT_MANUAL
+    bcc @bit
+    lda #OPT_HARD
+@bit:
+    .a16
+    .i16
     rts
 :   .a16
     .i16

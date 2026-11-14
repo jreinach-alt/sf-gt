@@ -839,26 +839,30 @@ def test_options_are_kept_with_the_career_and_mph_respells_the_tyres():
         assert part_names(g, s) == uk
         g.home_pick(play.HOME_OPTIONS)
         assert "OPTIONS" in s.text_rows()[2]
-        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO"]
+        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO", "LEVEL   NORMAL"]
         g.tap("a")
-        assert list_rows(s) == [">SPEED   MPH", "GEARS   AUTO"]
+        assert list_rows(s) == [">SPEED   MPH", "GEARS   AUTO", "LEVEL   NORMAL"]
         assert g.sav()[SV_OPT] == play.OPT_MPH
         assert slot_block(s, 0) == g.sav(), "the option was not saved with the career"
         g.tap("down")
         g.tap("right")                           # left / right change it too
-        assert list_rows(s) == ["SPEED   MPH", ">GEARS   MANUAL"]
+        assert list_rows(s) == ["SPEED   MPH", ">GEARS   MANUAL", "LEVEL   NORMAL"]
         assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL and slot_block(s, 0) == g.sav()
+        g.tap("down")
+        g.tap("right")                           # round 4: the difficulty
+        assert list_rows(s) == ["SPEED   MPH", "GEARS   MANUAL", ">LEVEL   HARD"]
+        assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL | play.OPT_HARD and slot_block(s, 0) == g.sav()
         g.tap("b", settle=30)
         assert s.u8("US_PAGE") == play.MP_HOME
         assert part_names(g, s) == us
     with Session(battery="keep") as s:
         g = s.g
         g.boot_to_home()
-        assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL, "the options did not survive a power cycle"
+        assert g.sav()[SV_OPT] == play.OPT_MPH | play.OPT_MANUAL | play.OPT_HARD, "the options did not survive a power cycle"
         g.home_pick(play.HOME_OPTIONS)
-        assert list_rows(s) == [">SPEED   MPH", "GEARS   MANUAL"]
+        assert list_rows(s) == [">SPEED   MPH", "GEARS   MANUAL", "LEVEL   HARD"]
         g.tap("left")
-        assert g.sav()[SV_OPT] == play.OPT_MANUAL
+        assert g.sav()[SV_OPT] == play.OPT_MANUAL | play.OPT_HARD
         g.tap("b", settle=30)
         assert part_names(g, s) == uk
 
@@ -883,7 +887,7 @@ def test_the_new_pages_text_stays_inside_the_panels():
         g.tap("start", settle=20)
         g.poke_career(credits=99999999, model=7)
         g.home_pick(play.HOME_OPTIONS)
-        for i in range(2):
+        for i in range(3):
             check(s, f"OPTIONS item {i}")
             g.tap("a")
             check(s, f"OPTIONS item {i}, changed")
@@ -924,7 +928,7 @@ def test_a_career_saved_by_the_first_release_opens_as_driver_one():
         assert g.credits() == CAT.START_CREDITS - CAT.CARS[1][5]
         assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
         g.home_pick(play.HOME_OPTIONS)
-        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO"]
+        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO", "LEVEL   NORMAL"]
 
 
 def test_holding_left_or_right_on_options_chooses_once():
@@ -956,4 +960,4 @@ def test_holding_left_or_right_on_options_chooses_once():
         g.tap("down")
         s.m.advance(60, pad1={"right": True})
         s.m.advance(10)
-        assert g.sav()[SV_OPT] == play.OPT_MANUAL and list_rows(s) == ["SPEED   KM/H", ">GEARS   MANUAL"]
+        assert g.sav()[SV_OPT] == play.OPT_MANUAL and list_rows(s) == ["SPEED   KM/H", ">GEARS   MANUAL", "LEVEL   NORMAL"]

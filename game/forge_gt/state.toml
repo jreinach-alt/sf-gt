@@ -99,6 +99,24 @@ lnb     = "u16[17]"      # this circuit's sections of the baked lines (where
                          # its headings, offsets, speeds, passing windows,
                          # waypoints and checkpoints start; its stations):
                          # fgt_lines.asm fgtl_arm copies them from fgtl_trk
+rkt     = "u16"          # the rocket start (fgt_race.asm fgtr_rocket): 0 no
+                         # throttle pressed since the last beep, 1 pressed
+                         # once in the window, 2 spoiled (pressed again)
+                         # TICK: ok — a state, not a duration
+rktb    = "u16"          # ...the throttle as it was the tick before (JOY_B)
+                         # TICK: ok — a pad level, not a duration
+boost   = "u16"          # ticks of rocket-start boost still to run
+                         # TICK: ok — counted in race ticks, 1/60 s on either console (scenes/race.asm)
+rhold   = "u16"          # HARD: ticks a rescued player's car is still held
+                         # at rest before it may pull away
+                         # TICK: ok — counted in race ticks, 1/60 s on either console (scenes/race.asm)
+nocatch = "u16"          # non-zero: no catch-up easing this race (HARD, or
+                         # an all-out circuit: fgtr_arm)
+gcap    = "u16"          # the player's speed cap on grass this race (8.8:
+                         # FGT_GRASS_CAP, lower on HARD)
+                         # TICK: ok — a speed per race tick, and a race tick is 1/60 s on either console (scenes/race.asm)
+scap    = "u16"          # ...and on sand
+                         # TICK: ok — a speed per race tick, as gcap
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

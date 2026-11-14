@@ -1,0 +1,412 @@
+"""forge_gt (SUPERFORGE GT) — the owner's round 4, the race side: the grid by
+the last finish, the rocket start, the difficulty (NORMAL / HARD) and the
+all-out circuit (NEON HARBOR) with its longer dog-leg.
+
+runtime: about fifteen minutes (race starts on three circuits, two probes
+forked once per console region, a pole start driven for half a minute, a
+countdown sat through on three settings, the dog-leg driven both ways).
+
+What each test reads, and why it is the output (docs/audit/forge_gt-round4-
+race-impl.md §7 lists them with their fault plants):
+
+  * the grid: every car's world position on the grid against the
+    converter's own grid slots (build/fgt/fgt_tracks.inc), the place badge's
+    state, the battery's byte the results page writes;
+  * the rocket start: the player's speed, tick by tick, against the driving
+    model restated in Python (tests/fgt_model.py) with and without the boost,
+    and the same ticks on a PAL console;
+  * the difficulty: each rival's resolved car (model, stat rows, pace and top
+    speed) against the catalogue's NORMAL and HARD fields worked out in
+    Python, the eased pace against the line's pace, the player's speed on
+    the grass and after a rescue;
+  * the dog-leg: the player's car driven through it flat out and braking,
+    its time and the walls it touched.
+"""
+import json
+import os
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+
+import fgt_drive as D  # noqa: E402
+import fgt_model as M  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
+import play  # noqa: E402
+from fgt_drive import Session, W  # noqa: E402
+
+SV_LAST = 53
+EV_RESCUE, EV_WALL, EV_CONTACT = 1 << 9, 1 << 5, 1 << 6
+NL = 3                       # real lines; 3, 4 the lanes
+FIELD = {n: i for i, n in enumerate(play.FIELDS)}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+
+
+def grid_slots(track: int) -> list:
+    """The converter's six grid slots for a circuit (x, y), pole first."""
+    eq = D.equates(D.GEN / "fgt_tracks.inc")
+    return [(eq[f"FGT_TRACK{track}_GRID{g}_X"], eq[f"FGT_TRACK{track}_GRID{g}_Y"]) for g in range(6)]
+
+
+def onto_grid(s: Session, event: int, last=None, hard=False, model=2, parts=0):
+    s.g.boot_to_home()
+    s.g.poke_career(credits=500000, model=model, parts=parts, prog=11)
+    s.g.set_options(hard=hard, last=last)
+    s.g.enter_event(event)
+    assert s.g.scene() == D.SCENE_RACE
+
+
+# --- 3. the grid by the last finish -------------------------------------------
+@pytest.mark.parametrize("last", [0, 1, 2, 4, 6, 9])
+def test_the_player_starts_where_the_last_race_finished(last):
+    """SV_LAST = the place of the last race (0: none yet; 9: a byte out of
+    range). The player's car stands on that place's grid slot (the back for
+    0 and 9, as every race did before round 4), and the five rivals on the
+    other five in pace order — car 5 (the quickest) the front-most free slot.
+    Read: every car's world position on the grid against the converter's
+    slots; the badge's place."""
+    event = 0
+    with Session() as s:
+        onto_grid(s, event, last=last)
+        track = s.u8("US_TRACK")
+        slots = grid_slots(track)
+        p = last - 1 if 1 <= last <= 6 else 5
+        rest = [g for g in range(6) if g != p]          # front to back
+        want = {0: p}
+        for k in range(1, 6):
+            want[k] = rest[5 - k]                        # car 5 the front-most
+        cars = s.g.cars()
+        got = {i: (c["X"], c["Y"]) for i, c in enumerate(cars)}
+        for i in range(6):
+            assert got[i] == slots[want[i]], \
+                f"SV_LAST {last}: car {i} at {got[i]}, not on slot {want[i]} {slots[want[i]]}"
+        assert s.g.race("US_PLACE") == p + 1, "the badge does not start at the grid place"
+        # ...and the badge on the screen says so (its tiles in OBJ VRAM)
+        s.m.advance(90)
+        assert badge_shown(s) == p + 1, f"SV_LAST {last}: the badge shows {badge_shown(s)}"
+
+
+def badge_shown(s: Session):
+    """The place the HUD's badge shows, from the tiles in its cell (the
+    sheet's own place tiles), or None (test_forge_gt_race_view.py's reader)."""
+    robj = D.equates(D.GEN / "fgt_tracks.inc")
+    hud = D.equates(D.ASSETS / "fgt_hud_obj.inc")
+    sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
+    if not [o for o in s.oam()[6:8] if o["y"] < 224]:
+        return None
+    cell = D.slot_tiles_vram(s, s.at("ES_V_FGT_OBJ_CHR", "race"), robj["FGT_ROBJ_BADGE"], 4, 2)
+    for n in range(1, 7):
+        t = hud[f"FGT_HUD_POS_{n}"]
+        if cell == sheet[t * 32:(t + 4) * 32] + sheet[(t + 16) * 32:(t + 20) * 32]:
+            return n
+    raise AssertionError("the badge shows tiles that are no place of the sheet")
+
+
+def test_the_place_a_race_ends_in_is_saved_and_starts_the_next_grid():
+    """The results page writes the race's place to the career (SV_LAST) and
+    the battery, and the next race's grid puts the player there. The race is
+    ended by its own end-of-race path with a place set (a test aid: the place
+    itself is the running order's — a whole race's place and the battery byte
+    are checked by test_forge_gt_race_rules.py)."""
+    with Session() as s:
+        onto_grid(s, 0)
+        D.to_green(s)
+        s.m.advance(30)
+        s.m.write_bytes(W, s.at("US_PLACE", "race"), struct.pack("<H", 2))
+        s.m.write_bytes(W, s.at("US_PHASE", "race"), struct.pack("<H", 3))
+        s.g.wait_scene(D.SCENE_MENU, max_frames=600, settle=90)
+        assert s.g.sav()[SV_LAST] == 2, "the career did not keep the last place"
+        at = s.at("ES_S_FGT_SAVE_RAM")
+        assert s.battery_bytes()[at + SV_LAST] == 2, "the battery did not keep the last place"
+        s.g.tap("a", settle=70)                  # RESULTS -> EVENTS
+        for _ in range(8):
+            if s.u8("US_PAGE") == play.MP_HOME:
+                break
+            s.g.tap("b", settle=70)
+        s.g.enter_event(1)
+        slots = grid_slots(s.u8("US_TRACK"))
+        assert (s.g.cars()[0]["X"], s.g.cars()[0]["Y"]) == slots[1], "the next grid does not start the player second"
+        assert s.g.race("US_PLACE") == 2
+
+
+@pytest.mark.parametrize("event", [0, 3, 5])
+def test_a_player_on_pole_does_not_break_the_start(event):
+    """SV_LAST = 1: the player on pole, the five rivals behind in pace order,
+    each leaving the grid on its own column's lane (fgtl_form, fgtl_pass
+    unchanged). Driven by the sweep's script for 30 s: every rival leaves its
+    lane for its line, none is ever off the tarmac, none is rescued, every one
+    is past the line and round its lap; the player is not rescued."""
+    import field_sweep as FS
+    with Session() as s:
+        onto_grid(s, event, last=1)
+        path = s.g.load_path(s.u8("US_TRACK"))
+        D.to_green(s)
+        state = {"side": 0, "hold": 0, "flip": 0}
+        online = [False] * 6
+        off = [0] * 6
+        rescues = contacts = 0
+        st0 = [c["ST"] for c in s.g.cars()]
+        for t in range(30 * 60):
+            cars = s.g.cars()
+            pad, _ = FS.pad_for(s.g, cars, path, state)
+            s.m.advance(1, pad1=pad)
+            ev = s.g.race("US_EV")
+            rescues += bool(ev & EV_RESCUE)
+            contacts += bool(ev & EV_CONTACT)
+            for i, c in enumerate(s.g.cars()[1:], 1):
+                online[i] |= c["LN"] < NL
+                off[i] += c["SURF"] >= 2
+        cars = s.g.cars()
+        assert all(online[1:]), f"a rival never left its lane: {online}"
+        assert not any(off), f"rivals off the tarmac (ticks): {off}"
+        assert rescues == 0, "the player was rescued"
+        for i, c in enumerate(cars[1:], 1):
+            assert c["LAP"] >= 1 and c["WP"] > 20, f"rival {i} is not round its lap: lap {c['LAP']} wp {c['WP']}"
+            assert c["STUCK"] == 0, f"rival {i} is counting towards a rescue"
+        print(f"event {event}: pole start, {contacts} frames of contact in 30 s")
+
+
+# --- 2. the rocket start --------------------------------------------------------
+def probes():
+    out = {}
+    for region in ("ntsc", "pal"):
+        env = dict(os.environ, SF_REGION=region)
+        r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_rocket_probe.py")],
+                           capture_output=True, text=True, env=env, timeout=3600)
+        line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTRKT ")]
+        assert r.returncode == 0 and line, f"{region} probe failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+        out[region] = json.loads(line[-1][7:])
+    return out
+
+
+def model_speeds(boost: bool, n: int = 60) -> dict:
+    """The player's speed after each racing tick from rest on the throttle,
+    the driving model restated (tests/fgt_model.py) — with FGT_BOOST_ACC more
+    pull for FGT_BOOST_TICKS ticks if `boost`. Race tick 201 is the first
+    that moves (the green is tick 200)."""
+    inc = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
+    T = M.Rows(M.levels(2))
+    st = dict(SPD=0, SPF=0, H=0, VD=0, SURF=0)
+    out = {}
+    for k in range(n):
+        if boost and k < inc["FGT_BOOST_TICKS"]:
+            acc = list(T.acc)
+            T.acc = [a + inc["FGT_BOOST_ACC"] for a in acc]
+            st.update(M.mirror(st, M.JOY_B, T))
+            T.acc = acc
+        else:
+            st.update(M.mirror(st, M.JOY_B, T))
+        out[201 + k] = st["SPD"]
+    return out
+
+
+def test_the_rocket_start_is_a_press_between_the_last_beep_and_the_green():
+    """B first pressed in the window — from the last beep's tick to the
+    green's — and held: half a second of more pull, tick for tick what the
+    model says, cued on the first racing tick (EV_BOOST, which the sound
+    turns into the tyres spinning up). Held from before the beep, pressed
+    after the green, pressed twice in the window (mashing), or let go before
+    the green: nothing — the model's ordinary launch, tick for tick. And a
+    PAL console gives every case the same speed on every tick both show."""
+    p = probes()
+    plain, boosted = model_speeds(False), model_speeds(True)
+    for region in ("ntsc", "pal"):
+        r = p[region]
+        for case in ("inside", "beep", "green"):
+            c = r[case]
+            assert c["rkt"] == 1 and c["boost0"] > 0, f"{region} {case}: no boost ({c['rkt']}, {c['boost0']})"
+            assert c["ev_boost"] == 201, f"{region} {case}: the cue came on tick {c['ev_boost']}"
+            for t, v in zip(c["ticks"], c["spd"]):
+                assert v == boosted[t], f"{region} {case}: tick {t} speed {v}, the model says {boosted[t]}"
+        for case in ("before", "after", "mash", "letgo"):
+            c = r[case]
+            assert c["boost0"] == 0 and c["ev_boost"] is None, f"{region} {case}: a boost was given"
+            for t, v in zip(c["ticks"], c["spd"]):
+                assert v == plain[t], f"{region} {case}: tick {t} speed {v}, the model says {plain[t]}"
+        assert r["mash"]["rkt"] == 2 and r["before"]["rkt"] == 0
+    for case in p["ntsc"]:
+        if case == "region":
+            continue
+        n = dict(zip(p["ntsc"][case]["ticks"], p["ntsc"][case]["spd"]))
+        q = dict(zip(p["pal"][case]["ticks"], p["pal"][case]["spd"]))
+        common = sorted(set(n) & set(q))
+        assert len(common) >= 40
+        assert all(n[t] == q[t] for t in common), f"{case}: PAL and NTSC differ"
+    # small, noticeable: 30 ticks after the green the boosted car is this much quicker
+    gain = boosted[230] - plain[230]
+    assert 60 <= gain <= 90, f"the boost's gain at half a second: {gain} (8.8 texels a tick)"
+
+
+# --- 4. difficulty -----------------------------------------------------------------
+def resolved(model, tune, driver, hard=False):
+    """A rival's stat rows, pace and top speed as fgtr_arm resolves them,
+    worked out in Python from the catalogue (field_design.Tables)."""
+    import field_design as FD
+    r = FD.tables().car(model, tune, driver)
+    return {"MODEL": model, "ACCROW": r["ACCROW"], "AISPD": r["AISPD"], "AITOP": r["AITOP"]}
+
+
+@pytest.mark.parametrize("event,hard", [(0, False), (0, True), (3, False), (3, True), (11, True)])
+def test_each_setting_races_its_own_field(event, hard):
+    """NORMAL races the event's field (gen_game_data EVENTS), HARD its HARD
+    field (HARD_FIELDS): every rival's model, acceleration row, corner pace
+    and top speed as the race resolved them, against the catalogue worked
+    out in Python. And the catch-up switch: off on HARD and on the all-out
+    circuit (NEON HARBOR, event 3), on otherwise."""
+    field = (CAT.HARD_FIELDS if hard else [e[5] for e in CAT.EVENTS])[event]
+    with Session() as s:
+        onto_grid(s, event, hard=hard)
+        cars = s.g.cars()
+        for k, (m, tu, _p, d) in enumerate(field, 1):
+            want = resolved(m, tu, d)
+            got = {f: cars[k][f] for f in want}
+            got["MODEL"] &= 7
+            assert got == want, f"event {event} hard {hard}: rival {k} {got}, the catalogue says {want}"
+        nocatch = s.u16("US_NOCATCH", "race")
+        allout = CAT.EVENTS[event][1] in CAT.ALL_OUT_TRACKS
+        assert bool(nocatch) == (hard or allout), f"event {event} hard {hard}: US_NOCATCH {nocatch}"
+
+
+@pytest.mark.parametrize("event,hard,eases", [(0, False, True), (0, True, False), (3, False, False)])
+def test_the_leaders_ease_only_on_normal_off_the_all_out_circuit(event, hard, eases):
+    """The player sits on the grid after the green (no throttle: never
+    rescued) while the field drives away. A rival eight waypoints or more
+    ahead is eased (its CF_TGTE under its line's pace CF_TGT) on NORMAL; on
+    HARD and on NEON HARBOR on NORMAL its pace is never eased."""
+    with Session() as s:
+        onto_grid(s, event, hard=hard)
+        D.to_green(s)
+        eased = 0
+        for _ in range(25 * 60 // 4):
+            s.m.advance(4)
+            cars = s.g.cars()
+            eased += sum(c["TGTE"] != c["TGT"] for c in cars[1:])
+        ahead = max(c["WP"] for c in s.g.cars()[1:])
+        assert ahead >= 20, "the field did not get away"
+        assert (eased > 0) == eases, f"event {event} hard {hard}: {eased} eased reads"
+
+
+def test_hard_holds_a_rescued_car_and_the_run_off_holds_it_slower():
+    """HARD, the player's own penalties: after a rescue (SELECT) the car sits
+    at rest for FGT_HARD_HOLD ticks with B held, where NORMAL pulls away at
+    once; and on grass the car is held to FGT_GRASS_CAP_HARD, NORMAL to
+    FGT_GRASS_CAP. Read: the player's speed, tick by tick."""
+    inc = D.equates(D.GEN / "fgt_game.inc")
+    hold = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_HARD_HOLD"]
+    out = {}
+    for hard in (False, True):
+        with Session() as s:
+            onto_grid(s, 0, hard=hard)
+            D.rivals_away(s)
+            D.to_green(s, pad={})
+            s.m.advance(120, pad1={"b": True})
+            s.m.advance(2, pad1={"b": True, "select": True})
+            spd = []
+            for _ in range(hold + 20):
+                s.m.advance(1, pad1={"b": True})
+                spd.append(s.g.cars()[0]["SPD"])
+            out[hard] = spd
+            # ---- grass: the car put on a grass tile beside the road at speed
+            tr = D.Track(s.u8("US_TRACK"))
+            c = s.g.cars()[0]
+            gx, gy = tr.nearest(c["X"], c["Y"], 2)
+            base = s.at("US_CARS", "race")
+            for name, v in (("X", gx), ("OX", gx), ("Y", gy), ("OY", gy), ("SPD", 4 * 256), ("SURF", 2)):
+                s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
+            caps = []
+            for _ in range(60):
+                s.m.advance(1, pad1={"b": True})
+                c = s.g.cars()[0]
+                if c["SURF"] == 2:
+                    caps.append(c["SPD"])
+            out[("grass", hard)] = caps
+    first_move = {h: next(i for i, v in enumerate(out[h]) if v > 0) for h in (False, True)}
+    assert first_move[False] <= 2, f"NORMAL: the rescued car waited {first_move[False]} ticks"
+    assert hold - 2 <= first_move[True] <= hold + 2, f"HARD: the rescued car waited {first_move[True]} ticks, not {hold}"
+    for hard, cap in ((False, inc["FGT_GRASS_CAP"]), (True, inc["FGT_GRASS_CAP_HARD"])):
+        sp = out[("grass", hard)]
+        assert len(sp) >= 30, f"hard {hard}: the car was not held on the grass"
+        tail = sp[-10:]
+        assert max(tail) <= cap + inc["FGT_GRASS_DRAG"] and min(tail) >= cap - 2 * inc["FGT_GRASS_DRAG"], \
+            f"hard {hard}: on the grass at {tail}, the cap is {cap}"
+
+
+# --- 1. NEON HARBOR's dog-leg ----------------------------------------------------
+def dog_leg_waypoints() -> tuple:
+    """(W0, W1): the racing line's waypoints about 620 texels before the
+    dog-leg's first corner and about 430 past its second, from the circuit's
+    definition (art/fgt/tracks/track_defs.py through trackgeom)."""
+    sys.path.insert(0, str(SUPERFORGE / "art" / "fgt" / "tracks"))
+    import trackgeom as TG
+    import track_defs
+    cl = TG.from_def(track_defs.TRACKS[2])
+    n = int(round(cl.length / TG.PATH_STEP))
+    step = cl.length / n
+    arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
+    return int(round(arcs[7][0] / step)) - 13, int(round(arcs[8][1] / step)) + 9
+
+
+def through_the_dog_leg(s: Session, w0: int, w1: int, k: int, brake_at=None, brake_to=0) -> tuple:
+    """The player's car put on waypoint w0 at its top speed, facing along the
+    line, and driven to w1: steering at the waypoint k ahead, the throttle
+    held — or, from waypoint `brake_at` until w1, braking down to `brake_to`
+    and holding it. Returns (ticks to w1 or None, ticks with a wall event)."""
+    path = s.g.load_path(2)
+    n = len(path)
+    base = s.at("US_CARS", "race")
+    vmax = s.g.cars()[0]["VMAX"]
+    x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+    for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
+                    ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
+                    ("WP", (w0 - 1) % n), ("STUCK", 0), ("LOST", 0)):
+        s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
+    walls = 0
+    for t in range(1, 1500):
+        c = s.g.cars()[0]
+        if c["WP"] == w1:
+            return t, walls
+        tx, ty = path[(c["WP"] + k) % n][:2]
+        pad = D.steer_to(c, tx, ty, dead=1.2)
+        ahead = (c["WP"] - brake_at) % n if brake_at is not None else n
+        if ahead < n // 2 and c["SPD"] > brake_to:
+            pad["y"] = True
+        else:
+            pad["b"] = True
+        s.m.advance(1, pad1=pad)
+        walls += bool(s.g.race("US_EV") & EV_WALL)
+    return None, walls
+
+
+def test_the_dog_leg_cannot_be_taken_flat_out():
+    """The owner: lengthen NEON HARBOR's one short S-curve "just enough to
+    make slowing down there not optional". The event's own car (STREET CUP 1:
+    the HALCYON C, no parts) put on the line about 620 texels before the
+    dog-leg at its top speed, the rivals parked away, and driven through it
+    to a waypoint past it, timed in race ticks: flat out (the throttle held,
+    steering at the line 1, 2 or 3 waypoints ahead: its quickest) against
+    braking (to one of five speeds from one of three waypoints: its
+    quickest). Flat out is at least a quarter of a second slower. (Before
+    the change it was within 0.1 s of the quickest braked run: the record,
+    section 2.)"""
+    w0, w1 = dog_leg_waypoints()
+    with Session() as s:
+        onto_grid(s, 3, model=2)
+        D.to_green(s)
+        D.rivals_away(s)
+        flat = [through_the_dog_leg(s, w0, w1, k) for k in (1, 2, 3)]
+        braked = [through_the_dog_leg(s, w0, w1, 2, w0 + wb, vb)
+                  for wb in (6, 9, 12) for vb in (420, 540, 660, 780, 900)]
+    f = min(t for t, _w in flat if t)
+    b = min(t for t, _w in braked if t)
+    print(f"the dog-leg: flat out {f} ticks {flat}, braked {b} ticks")
+    assert f >= b + 15, f"flat out ({f} ticks) is not a quarter of a second slower than braking ({b})"
