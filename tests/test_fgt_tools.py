@@ -1,6 +1,7 @@
 """forge_gt (SUPERFORGE GT) — the build's own numbers, without a console.
 
-runtime: ~15 s. Pure Python over the generators' output and the ROM image.
+runtime: ~5 min (the fields' designer simulates every candidate's lap; the
+rest ~15 s). Pure Python over the generators' output and the ROM image.
 
   the image   every generated blob is in the ROM at the offset the allocator
               gave it, byte for byte (the art converters' files -> pack.py ->
@@ -17,6 +18,8 @@ runtime: ~15 s. Pure Python over the generators' output and the ROM image.
               only an earlier part of its own kind, fits the save's 24-bit
               mask; events name real circuits and cars and pay less down the
               order; the first car is affordable from a new career
+  the fields  every event's field is what tools/fgt/field_design.py designs
+              for it (--design --keep-leaders): no hand edits, no tables
   the packs   the minimap survives packing into 32 tiles; the race's OBJ
               sheet is laid out where the engine's equates say
 """
@@ -220,6 +223,27 @@ def test_the_catalogue_is_playable():
     firsts = [e[4][0] for e in CAT.EVENTS]
     assert firsts == sorted(firsts), "a later event pays its winner less than an earlier one"
     assert {e[1] for e in CAT.EVENTS} == set(range(6)), "a circuit is never raced"
+
+
+def test_every_field_is_the_designers_own():
+    """The twelve fields are reproducible from the committed tools and a
+    stated input (the baked-lines brief; audit-8 A8-3): with each event's
+    leader as it stands (placed by `field_design.py --adjust` from whole
+    races), `field_design.py --design --keep-leaders` designs cars 1..4 from
+    the rivals' exact laps (lines_model.py over the build's blobs) and the
+    stock car's measured clean laps (field_design_laps.json) — and gives
+    every field in the catalogue exactly. No correction table is involved.
+    (Minutes, not seconds: every candidate's lap is simulated.)"""
+    import field_design as FD
+    laps = FD.load_laps()["laps"]
+    wrong = []
+    for e, (name, *_r) in enumerate(CAT.EVENTS):
+        field = [tuple(x) for x in CAT.EVENTS[e][5]]
+        m, tu, _p, d = field[4]
+        got = FD.design(e, laps, (m, tu, d))
+        if got != field:
+            wrong.append(f"{name}: catalogue {field}, designer {got}")
+    assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
 
 
 def test_no_part_is_dominated_and_no_kind_reads_as_stages():

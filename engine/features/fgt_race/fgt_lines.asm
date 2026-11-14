@@ -1292,6 +1292,7 @@ fgtl_tick:
     and #3
     bne @man
     jsr fgtl_seek
+    jsr fgtl_form
     bra @man
 :   .a16
     .i16
@@ -1310,6 +1311,7 @@ fgtl_tick:
     and #3
     bne @put
     jsr fgtl_pass
+    jsr fgtl_form
     lda a:CAR_LAT, x
     beq @put
 @rej:
@@ -2111,6 +2113,49 @@ fgtl_seek:
     ldy a:LN_U0X                        ; (Z clear: Y the car)
     rts
 
+; --- fgtl_form: the start keeps the grid's order -----------------------------
+; From the grid to FGT_LN_FORM stations past the line, a car never gets level
+; with the car one place up the grid (the next quicker: every grid is its
+; field's pace order): with that car less than two stations ahead, it is
+; held a little under its speed (CAR_FOL, FL_CLOSE). Rivals of a field's
+; pace gaps seldom pass one another, and a car quicker off the line or on
+; the first straight that got ahead of the car in front at the start held
+; it up through the bends for the race (the parked runs: GRAND FINAL's car
+; 4 behind car 3, ROOKIE CUP 2's likewise). Car 5 (pole) is not held.
+; In: X = car * 2, on its turn, after fgtl_pass / fgtl_seek. In/out A16 I16.
+; Clobbers A, Y; X kept.
+FGT_LN_FORM = 48                        ; stations past the line
+fgtl_form:
+    .a16
+    .i16
+    txa
+    clc
+    adc #2
+    cmp #FGT_CAR_STRIDE
+    bcs @out                            ; (pole)
+    tay
+    lda a:CAR_LAP, x
+    beq @on                             ; (still behind the line)
+    cmp #2
+    bcs @out
+    lda a:CAR_ST, x
+    cmp #FGT_LN_FORM
+    bcs @out
+@on:
+    .a16
+    .i16
+    jsr fgtl_gap                        ; + = the car up the grid ahead
+    bmi @out                            ; (already behind this one: no)
+    cmp #2
+    bcs @out
+    tya
+    ora #(FL_ON | FL_CLOSE)
+    sta a:CAR_FOL, x
+@out:
+    .a16
+    .i16
+    rts
+
 ; --- fgtl_pass: who is in the way, and a pass to begin or carry on with -----
 ; ON A LANE (the start: every car leaves the grid on its column's lane):
 ; once FGT_LN_MERGE stations past the line, onto its own line — at once if
@@ -2182,15 +2227,20 @@ fgtl_pass:
     bcc @slower
     ; ---- the quicker car: near the line it holds its lane (it should get
     ; ahead); FGT_LN_HOLD stations on and still not ahead — a train it is
-    ; in holds it level with the slower car — it gives way after all, to a
-    ; car level with it or a station behind too ------------------------
+    ; in holds it level with the slower car — the SLOWER car gives way (a
+    ; pass's yield: it drops back to three stations behind this car, then
+    ; carries on), so the grid's order, the pace order, is the order on the
+    ; road: a quicker car that gave way itself was stuck behind the slower
+    ; one for the race (rival passes need a pace gap the fields do not
+    ; have). Busy (passing, giving way, in a maneuver) or still on its own
+    ; lane: this car gives way instead -------------------------------------
     lda a:CAR_ST, x
     cmp #(FGT_LN_MERGE + FGT_LN_HOLD)
     bcc @seek
     jsr fgtl_gap
     cmp #.loword(-1)
     bmi @seek                           ; (well behind: it is clear soon)
-    bra @giveway
+    jmp @letin
 @slower:
     .a16
     .i16
@@ -2325,6 +2375,26 @@ fgtl_pass:
     sta a:CAR_PASS, x
     lda a:LN_CX1
     jmp fgtl_switch
+@letin:
+    .a16
+    .i16
+    lda a:CAR_PASS, y                   ; (the slower car busy, in a maneuver
+    bne @gw                             ;  or on its lane: this car gives way)
+    lda a:CAR_LAT, y
+    bne @gw
+    lda a:CAR_LN, y
+    cmp #FGT_LN_NL
+    bcs @gw
+    txa                                 ; it drops back behind this car
+    ora #(PS_ON | PS_YIELD)
+    sta a:CAR_PASS, y
+    lda #0
+    sta a:CAR_FOL, y
+    jmp @seek
+@gw:
+    .a16
+    .i16
+    jmp @giveway
 @passing:
     .a16
     .i16

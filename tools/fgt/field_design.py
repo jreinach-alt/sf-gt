@@ -4,6 +4,14 @@
     python3 tools/fgt/field_design.py --parse LOG... > tools/fgt/field_design_laps.json
     python3 tools/fgt/field_design.py                    # every field as it stands, predicted
     python3 tools/fgt/field_design.py --design [--only 0,5]   # propose fields
+    python3 tools/fgt/field_design.py --design --adjust RACE_LOG...  # leaders from races
+    python3 tools/fgt/field_design.py --design --keep-leaders  # the tree's fields, exactly
+
+How the tree's fields were made: --design (cars 1..4 and a first leader),
+then --adjust over rounds of whole races (each leader moved in race time),
+then --design --keep-leaders (cars 1..4 again, against the leaders the
+rounds left). The last is a fixed point: run on the tree it prints the
+tree's fields (tests/test_fgt_tools.py holds that).
 
 The rivals FOLLOW lines baked by the build (tools/fgt/lines_bake.py), and a
 follower's lap alone is exact arithmetic: tools/fgt/lines_model.py repeats
@@ -284,6 +292,9 @@ def main() -> int:
     ap.add_argument("--parse", nargs="+", metavar="LOG")
     ap.add_argument("--laps", type=Path, default=LAPS_JSON)
     ap.add_argument("--design", action="store_true")
+    ap.add_argument("--keep-leaders", action="store_true",
+                    help="with --design: cars 1..4 designed against each event's leader as it stands "
+                         "in gen_game_data.py (the leaders --adjust placed): reproduces the tree's fields")
     ap.add_argument("--only", default=",".join(str(e) for e in range(len(C.EVENTS))))
     ap.add_argument("--adjust", nargs="+", metavar="RACE_LOG",
                     help="move each leader between the bracket's best and the sweep's driver, "
@@ -319,7 +330,11 @@ def main() -> int:
         return 0
     for e in (int(x) for x in a.only.split(",")):
         if a.design:
-            f = design(e, laps)
+            lead = None
+            if a.keep_leaders:
+                m, tu, _p, d = C.EVENTS[e][5][4]
+                lead = (m, tu, d)
+            f = design(e, laps, lead)
             show(e, laps, f)
             print("     [" + ", ".join(f"({m}, {tu}, {p}, {d})" for m, tu, p, d in f) + "]")
         else:

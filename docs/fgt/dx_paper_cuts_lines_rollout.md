@@ -78,3 +78,23 @@ Branch `claude/fgt-baked-lines`, after the spike (`0591f2ce`). Tags as
   follows on its turn, and a pass needs two stations' room. Every rule of
   the kind "a car does X until Y" needs the case where Y never comes; the
   six-circuit start test is what found all three.
+- **surprise, HIGH — a deadlock fix that quietly reorders the field.** The
+  first fix for the start's train deadlock had the QUICKER car give way
+  after FGT_LN_HOLD stations. The start test passed (nobody stuck, nobody
+  touching), but the next verification round's parked runs showed five
+  fields with a quicker rival a lap behind a slower one (lap times equal to
+  the hundredth): with a field's pace gaps of 1.5–3 % a rival almost never
+  passes another (FGT_LN_PASS_DV is 1/16 texel a tick, ~1.5 % at racing
+  speed, and a pass must complete inside a 640-texel window), so whoever
+  leaves the start ahead stays ahead. Now the slower car gives way. The test
+  that catches it is the grid-order test's PARKED laps, not the start test:
+  a rule that resolves a deadlock needs its outcome (who ends up ahead)
+  checked, not only that the deadlock is gone.
+- **surprise, MEDIUM — restoring a planted file with its old mtime leaves
+  the plant in the build.** The fault-plant script copied the backup back
+  with `shutil.copy2`, which keeps the backup's (older) modification time,
+  so `make` saw the generated blob newer than its restored source and kept
+  the PLANTED bake in every later build of the run; the "restored" ROM's md5
+  drifted from the clean one plant by plant. Caught by comparing the md5s
+  the script prints; the whole plant run was repeated with the restored
+  file touched. A plant harness must assert restored-md5 == before-md5.
