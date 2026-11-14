@@ -116,3 +116,13 @@ Branch `claude/fgt-baked-lines`, after the spike (`0591f2ce`). Tags as
   a baked line's pace steps down at a cell's edge and the follower comes
   down at FGT_LN_DECEL (26) a tick, two ticks over. The test now allows the
   kernel's own rate (read from the source), a tick's lag, nothing else.
+- **surprise, MEDIUM — two plants went green on the final build.** (1) The
+  catch-up test checked only that a rival is never OVER its eased pace, so
+  easing it four times harder passed; it now also checks the kernel's target
+  (CF_TGTE) is the line's pace eased by its band's own rate, and the plant
+  is red. (2) Narrowing the "same strip" width (FGT_LN_SEP, 14 → 2 texels)
+  left the passing test green on the final kernel (it was red on an earlier
+  one): in GRAND FINAL's slowed-pole scenario no two cars on neighbouring
+  lines meet. The pass test's plant is now "no passes at all"
+  (FGT_LN_PASS_DV huge: red, "only 0 passes"); nothing pins FGT_LN_SEP by
+  itself — a contact-free start test on six circuits covers it in part.

@@ -1,20 +1,21 @@
-# SUPERFORGE GT — handoff (updated 2026-11-13, round 3)
+# SUPERFORGE GT — handoff (updated 2026-11-13, the baked-lines rollout)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
 round) closed with this file; round 3 (the owner's second requests: the
 initials screen, rivals' lanes and lines, rebalancing; and the remediation
-of audit-5) updated it.
+of audit-5) updated it; the baked-lines rollout (the rivals follow lines
+baked by the build, every circuit) updated §§1–4.
 
 ## 1. Where everything is
 
 | | |
 |---|---|
-| Branch with the game | `claude/forge-gt` (worktree `.claude/worktrees/showcase-build`) and `claude/forge-gt-next` (worktree `.claude/worktrees/forge-gt-dev`) — the same commit; develop in `forge-gt-dev`, keep `showcase-build` frozen for long test runs and audits, fast-forward it when a verification starts |
+| Branch with the game | `claude/fgt-baked-lines` (the baked-lines spike and its rollout, from `claude/forge-gt-next` at `75d530d9`; not merged). `claude/forge-gt` (worktree `.claude/worktrees/showcase-build`) and `claude/forge-gt-next` (worktree `.claude/worktrees/forge-gt-dev`) hold round 3 and audit-8 — develop in a worktree of your own, keep one frozen for long test runs and audits |
 | Nothing is pushed | no remote branch, no PR. Pushing was never asked for |
 | The ROM | `make forge_gt` → `build/forge_gt.sfc`, 4 MB. `build/` is git-ignored; the build is deterministic. Round 3's final game: see the last commit message for its md5 |
 | Toolchain for every shell | `export PATH=$HOME/toolchains/src/cc65/bin:~/SuperForge/.venv/bin:$PATH`; give each emulator process its own `SF_MESEN_HOME` |
-| The record | `docs/fgt/design.md` (what the game is and every measured number), `docs/audit/forge_gt-audit-{1..4}.md` + `-remediation-{1..4}.md` (the first round), `docs/audit/forge_gt-gameplay-impl.md` (this round: the owner's requests quoted, what changed, what each test reads), `docs/fgt/dx_paper_cuts_*.md` |
+| The record | `docs/fgt/design.md` (what the game is and every measured number), `docs/audit/forge_gt-audit-{1..8}.md` + `-remediation-*.md`, `docs/audit/forge_gt-gameplay-impl.md` (round 2), `docs/fgt/baked_lines_spike.md` (the spike), `docs/audit/forge_gt-lines-impl.md` (the rollout: what changed, every measurement with its command, what each test reads), `docs/fgt/dx_paper_cuts_*.md` |
 | Not mine, do not commit | the main checkout (`~/SuperForge`, branch `claude/motif-library-build-eH4xg`) has two modified `reports/audio_agent/copilot/spike_multivoice/*.v2.json` files and untracked audio spike files: the owner's own work |
 
 ## 2. What the game is now
@@ -29,7 +30,8 @@ The gameplay round (three commits after it), from the owner's play-test:
   a slide is asked for with the handbrake (A). Softer grass and sand.
 - **Rivals**: a rival is a car and one of nine drivers (corner share, top-speed
   share); each event's field is designed against the class's stock car
-  (`tools/fgt/field_estimate.py --design`) and checked on the emulator
+  (then `tools/fgt/field_estimate.py --design`; since the baked-lines rollout
+  `tools/fgt/field_design.py`, the estimator deleted) and checked on the emulator
   (`tools/fgt/field_sweep.py`). One-way catch-up: a rival well ahead eases;
   nobody is sped up.
 - **Parts** in any order.
@@ -42,84 +44,67 @@ The gameplay round (three commits after it), from the owner's play-test:
 - **Rescue**: the stuck count leaks instead of clearing (a car held square to
   a flat wall was never rescued).
 
+The baked-lines rollout (this branch): the rivals no longer steer. On every
+circuit they FOLLOW one of three lines baked by the build (INSIDE for the
+two quickest, MIDDLE for the middle car, WIDE for the two slowest), each with
+its own speed profile; they leave the grid on their column's lane and take
+their line one at a time, in the grid's order (the pace order); a shoved rival eases back on an S-curve and keeps
+accelerating; a quicker rival passes on whichever other line stays apart
+long enough. The twelve fields were redesigned against them
+(`tools/fgt/field_design.py`). design §1.2 says how; the impl record says
+what was measured.
+
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
-On the build after audit-7's remediation (A7-1, A7-6, A7-2:
-`docs/audit/forge_gt-remediation-7.md`; the last commit message has the md5
-and the counts):
+On the baked-lines rollout's final build (branch `claude/fgt-baked-lines`;
+the last commit message has the md5 and the counts; the record of the work
+is `docs/audit/forge_gt-lines-impl.md`):
 
-- Every game suite, one module a process (299 tests).
-- `make width-check tick-check time-check cleanroom map-check register
-  rail-registered`: clean; `make microzero racer` md5s unchanged.
-- The sweep (`tools/fgt/field_sweep.py --laps`): the stock class car **2nd on
-  all twelve events**; the leader 1.4–2.5 s ahead at its flag on ten, 4.1 s
-  (WORLD GP 1) and 6.2 s (WORLD GP 2) on two. Audit-7 measured 12–15 s on the
-  four fields round 3 redesigned.
-- Every field's grid is its pace order as measured parked (`field_sweep.py
-  --parked`: the player out of the race, so nobody eases), all twelve,
-  asserted by `test_every_field_is_on_the_grid_in_its_measured_pace_order`.
-  Tight pairs: PRO TROPHY 3 cars 2 / 3 0.2 %, STREET CUP 1 cars 2 / 3 0.4 %.
-- The bracket: audit-7's `late` driver now WINS STREET CUP 1 and PRO TROPHY 3
-  (by 2.0 and 3.0 s); on GRAND CIRCUIT it is slower than the sweep's driver
-  (it corners too fast there), so it is second in STREET CUP 3 and the GRAND
-  FINAL. `noline` (never pulls out): 3rd, 4th, 2nd, 2nd on the four.
-- Frame cost: the run home after the flag is scanned now (`frame_scan.py`
-  runs to the scene's end); the podium sting loads 64 bytes a frame over five
-  frames instead of 276 in one (audit-7 A7-1: a PAL two-tick frame overran).
-  After the flag, PAL with every frame forced to two ticks: 227–240 of 312;
-  NTSC 156–182 of 262. Before the flag, on the A7-1-only build, WORLD GP 1 PAL
-  295/312 and NTSC 236 exactly as audit-7 measured; on the final build WORLD
-  GP 1's field changed and its worst fell to 275 / 213 — see the remediation
-  report for the dearest pre-flag frame now. None dropped.
-- Audit-7 (validation of remediation-6): PARTIAL, findings A7-1 … A7-6.
-  A7-1, A7-2, A7-6 remediated (`docs/audit/forge_gt-remediation-7.md`);
-  **the validation of that remediation (audit-8) is owed.** A7-3, A7-4, A7-5
-  are open (A7-4's text errors partly superseded where this remediation
-  rewrote §1.2).
+- Every rival on every circuit FOLLOWS a baked line (design §1.2): placed
+  every tick exactly where the ROM's bytes say (`test_rivals_drive_exactly_
+  where_their_lines_are`, six circuits); every line and lane on the floor's
+  tarmac with every surface patch counted as grass (`test_every_line_and_
+  lane_is_on_the_tarmac_with_a_margin`); off the grid on its lane and onto
+  its line one car at a time without touching (`test_the_field_leaves_the_
+  grid_…`); a shoved rival eases back on an S-curve and keeps its speed;
+  passes on another line without touching; PAL / NTSC tick-for-tick
+  identical.
+- The fields: the stock car with the sweep's driver 2nd on all twelve, the leader 0.3–1.3 s ahead; a better scripted driver wins six (incl. the GRAND FINAL on GRAND CIRCUIT); the pack driver on the podium in all twelve; every grid in its parked pace order (0.6 s a lap apart or more, within 0.07 s of `lines_model`), no rival eased; the fields reproducible (`field_design.py --design --keep-leaders`, held by `test_every_field_is_the_designers_own`).
+- Frame cost: 48 whole races scanned frame by frame (twelve events × two drivers × NTSC/PAL, through the run home): worst NTSC 239 of 262 (91.2 %), PAL 288 of 312 (92.3 %), none dropped; the setup frame 106 / 122; the rescue probe 173 / 210. The rivals 30–33 lines a tick on average (the old AI 50); their worst single tick dearer (impl record §6).
+- The suites, one module a process: 310 passed, 0 failed — frontend 31, race_view 26, tuning 22, race_rules 22, audio 7, region 11, lines 8, fgt_tools 13, cars 16, sky 30, ui 20, show 60, tracks 44; every new or changed test fault-planted red and restored (impl record §7).
+- Gates: `make width-check tick-check time-check cleanroom map-check register
+  rail-registered` clean; `make microzero racer` md5s unchanged
+  (`008b1904…`, `c6021c66…`).
+- ROM: 4 MB LoROM kept (the owner's approval to go to the next size was not needed: the lines fit with no repacking); 75,012 B free in linkable windows; the lines are 40,482 B in two claims.
 
 **Not verified:**
 
-- **`make gates`** (the kit's whole suite, ~1.6 h) on any commit after
-  `c9785fd9`. Outside `forge_gt` only `README.md` and one row of
-  `docs/09_feature_register.md` changed.
-- **Feel.** Nobody has judged by hand: the steering, running wide with the
-  d-pad held flat out (A5-3, deferred to the owner), the rivals' lines on
-  screen, passing an inside-holding rival.
+- **`make gates`** (the kit's whole suite) on any commit after `c9785fd9`.
+- **Feel.** Nobody has judged by hand: the rivals on their lines, the start
+  maneuver, passes, a shove and its rejoin, whether the leaders' margins
+  (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
 
-0. **The baked-lines spike** (branch `claude/fgt-baked-lines`, not merged):
-   rivals on GRAND CIRCUIT follow lines baked by the build; the record,
-   the measurements and a rollout plan are `docs/fgt/baked_lines_spike.md`
-   (recommendation: go with changes — ROM budget, field redesign, passing).
-
-1. **Audit-8** (validation of remediation-7), then A7-3, A7-4, A7-5 (open).
-2. **The owner's play-test** of round 3.
-3. **Inside lines on fast bends** (record §8): a rival holding the inside
-   takes the centre line's advised speed through a tighter radius; on GRAND
-   CIRCUIT the quick cars run wide onto the grass 5–6 % of the race. Fix:
-   scale the target speed by the line's radius (≈ 1 − d·κ/2) — a multiply
-   in every aim, on the frames that set the PAL budget (295/312), so it
-   needs a saving elsewhere first.
-4. **A5-3 (deferred):** a held d-pad flat out runs wide instead of scrubbing.
-5. **Rivals do not pass one another** (lane-swapping tried, taken out).
-6. **The estimate's corrections** (`EVENT_BIAS`, `PLAYER_BIAS`,
-   `LEADER_BIAS`) belong to the kernel and driver they were measured with:
-   after any AI or sweep-driver change, re-sweep all twelve with `--laps`
-   AND `--parked 3` (a race eases its leader: only parked laps are a
-   leader's pace), `--calibrate` with the race logs first and the parked
-   logs after, and redesign what misses (record §1.2) — then check the
-   order parked; `--design` alone bunched fields on NEON HARBOR and PINE
-   RIDGE.
-7. **`make gates`** on the head commit.
-8. Smaller, recorded (record §8): no slipstream; manual gears bare;
-   initials A–Z, and a first-release career has no way to get initials; one
-   copy of each career; the showroom car small; the sprite sliver limit in
-   packs; the badge trails by up to two seconds when cars are level.
-9. Owner's open choices: PyYAML; the smoother title/menu song alternates.
+0. **An independent audit of the baked-lines rollout** (this branch): the
+   record is `docs/audit/forge_gt-lines-impl.md`; what to check is its §8.
+1. **The owner's play-test** of the rivals (lines, start, passes, rejoins,
+   the fields' margins).
+2. **The fields' margins**: the leader's lead (0.3–1.3 s, aimed at 1.5–3) against "a better driver can win" (six of twelve now) is the owner's trade (impl record §4); deterministic but brittle — re-run the twelve-event round after any kernel or field change.
+3. **A5-3 (deferred):** a held d-pad flat out runs wide instead of scrubbing.
+4. **The surface patch** (`art/fgt/tracks/surface_patches.py`, GRAND CIRCUIT):
+   no rival needs it any more (every line is checked with it counted as
+   grass); it still makes those grass cells drive as road for the player —
+   keep or drop is a feel decision for the owner.
+5. **`make gates`** on the head commit.
+6. Smaller, recorded (design §8): no slipstream; manual gears bare; initials
+   A–Z, and a first-release career has no way to get initials; one copy of
+   each career; the showroom car small; the sprite sliver limit in packs; the
+   badge trails by up to two seconds when cars are level.
+7. Owner's open choices: PyYAML; the smoother title/menu song alternates.
 
 ## 5. How to work on it without losing an afternoon
 

@@ -479,6 +479,8 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
         decel = int(_re.search(r"^FGT_LN_DECEL = (\d+)", (SUPERFORGE / "engine" / "features" / "fgt_race"
                                 / "fgt_lines.asm").read_text(), _re.M).group(1))
         last = {i: (0, False) for i in range(1, 6)}
+        prev_st = {i: -1 for i in range(1, 6)}
+        rate = []
         for tick in range(60 * 60):
             s.m.advance(1)                       # the player stays put
             me = s.g.cars()[0]
@@ -496,12 +498,21 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
                 if bad and last[i][1]:           # (the step's own tick: not slowing yet)
                     over.append((i, band, c["ST"], c["SPD"], cap))
                 last[i] = (c["SPD"], bad)
+                # ...and the pace it is held to IS that eased pace, at the
+                # band's rate — not more eased (the kernel's target, CF_TGTE,
+                # free of a pass; worked out once a station, so not on the
+                # tick a station or a band begins)
+                if tick - entered[i][1] > 300 and not c["PASS"] and c["ST"] == prev_st[i] \
+                        and abs(c["TGTE"] - cap) > 2:
+                    rate.append((i, band, c["ST"], c["TGTE"], cap))
+                prev_st[i] = c["ST"]
                 straight = pace == c["AITOP"] and \
                     tr.target(c["LN"], (c["ST"] - 2) % tr.S, c["AISPD"], c["AITOP"]) == c["AITOP"]
                 if straight and c["CTL"] & 2:
                     brakes += 1
         assert seen["near"] > 100 and seen["far"] > 1000, f"the run never put rivals far ahead: {seen}"
         assert not over, f"a rival ran over its (eased) pace: {over[:5]}"
+        assert not rate, f"a rival's pace is not its line's, eased by its band's rate: {rate[:5]}"
         assert brakes == 0, f"rivals braked on a straight on {brakes} ticks"
 
 
