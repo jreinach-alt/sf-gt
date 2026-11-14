@@ -435,6 +435,23 @@ ROM's md5 back each time) and went red:
 | 7 | `test_passes_are_made_on_another_line_without_touching` | order along the lap, the pair's boxes and the floor, US_PASSN | the strip of road 2 texels wide, not 14 → "rivals touched for 229 ticks" |
 | 8 | `test_a_baked_race_is_tick_for_tick_the_same_on_either_console` | every car's whole state and US_PASSN per race tick, NTSC against PAL (`tests/fgt_lines_probe.py`) | the pass rule's turn on US_FRAMES not US_TICKS → "differ from tick 279 on" |
 
+### 3.11 The suites on the final ROM (`e2ed499d…`), one module a process
+
+    test_forge_gt_frontend.py    31 passed
+    test_forge_gt_race_view.py   26 passed
+    test_forge_gt_tuning.py      22 passed
+    test_forge_gt_race_rules.py  1 failed, 20 passed   (the grid-order test: §3.7)
+    test_forge_gt_audio.py        6 passed
+    test_forge_gt_region.py      11 passed
+    test_forge_gt_lines.py        8 passed
+    test_fgt_tools.py 12, test_fgt_cars_convert.py 16, test_fgt_sky_convert.py 30,
+    test_fgt_ui_convert.py 20, test_fgt_show_convert.py 60, test_fgt_tracks.py 44: passed
+
+Gates: `make width-check tick-check time-check cleanroom map-check register
+rail-registered` all exit 0. (There is no `zp-check` target in this tree;
+the spike claims no direct page — its state is work RAM declared in
+`state.toml`, and the allocator and `no_literals` ran clean in every build.)
+
 ## 4. What worked and what did not
 
 **Worked**
