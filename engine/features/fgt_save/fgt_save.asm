@@ -47,8 +47,10 @@ fgsv_base:
 ; CONTRACT fgsv_save
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_SLOT = the slot
+;   in:       US_SLOT = the slot; US_CODE (non-zero: a DEBUG session)
 ;   out:      the block's magic and checksum set; all of it copied to the slot
+;             — except in a DEBUG session (the title's code was entered this
+;             power-on), when the battery is not written at all
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing — SRAM is written through long addressing
 ;   tail:     rts
@@ -60,6 +62,9 @@ fgsv_save:
     sta f:US_SAV_LONG + SV_MAGIC
     jsr fgsv_sum
     sta f:US_SAV_LONG + SV_SUM
+    lda f:US_CODE_LONG                  ; a DEBUG session: the career lives in
+    and #255                            ; work RAM only (docs/fgt/design.md 3)
+    bne @out
     jsr fgsv_base
     ldy #0
 :   lda a:US_SAV, y
@@ -70,6 +75,9 @@ fgsv_save:
     iny
     cpy #SV_SIZE
     bcc :-
+@out:
+    .a16
+    .i16
     rts
 
 ; --- fgsv_read: a battery slot -> the block ----------------------------------
@@ -115,9 +123,11 @@ fgsv_read:
 ; CONTRACT fgsv_erase
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_SLOT = the slot
+;   in:       US_SLOT = the slot; US_CODE (non-zero: a DEBUG session)
 ;   out:      the slot's magic and checksum cleared in the battery copy: it
-;             reads as empty from now on. US_SAV is not touched.
+;             reads as empty from now on — except in a DEBUG session, when
+;             nothing is written (the menu refuses the erase first). US_SAV
+;             is not touched.
 ;   clobbers: A, X, N, Z, C
 ;   assumes:  nothing
 ;   tail:     rts
@@ -125,10 +135,16 @@ fgsv_erase:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsv_erase"
+    lda f:US_CODE_LONG
+    and #255
+    bne @out                            ; DEBUG: the battery is not written
     jsr fgsv_base
     lda #0
     sta f:ES_S_FGT_SAVE_RAM_LONG + SV_MAGIC, x
     sta f:ES_S_FGT_SAVE_RAM_LONG + SV_SUM, x
+@out:
+    .a16
+    .i16
     rts
 
 ; --- fgsv_new: a new career ---------------------------------------------------

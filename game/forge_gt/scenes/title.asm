@@ -101,9 +101,10 @@ tick:
 ; press starts the count again (from one, if it is the code's first press).
 ; None of the ten is START, A or B, the title's only keys, and the title is
 ; the only page that listens: no menu can enter it, and nothing on the title
-; is pressed but START / A / B in normal use. The effect is the menu's
-; (mn_open): the next career to reach HOME has every event open and at least
-; FGT_OPEN_CREDITS, saved at once. docs/fgt/design.md section 3.
+; is pressed but START / A / B in normal use. It starts a DEBUG session for
+; the rest of the power-on: every career chosen has every event open and at
+; least FGT_OPEN_CREDITS, in work RAM only (menu.asm mn_open), and nothing is
+; written to the battery (fgt_save). docs/fgt/design.md section 3.
 title_code:
     .word JOY_LEFT, JOY_UP, JOY_DOWN, JOY_RIGHT, JOY_UP
     .word JOY_DOWN, JOY_RIGHT, JOY_UP, JOY_L, JOY_R
@@ -139,7 +140,7 @@ title_code_tick:
     lda z:US_CODEI
     cmp #TITLE_CODE_LEN
     bne @out
-    ; ---- it lands: armed for the next career, a fanfare and a gold line ----
+    ; ---- it lands: a DEBUG session, a fanfare and a gold line -------------
     jsr fgti_burst                      ; ...a sweep and every glint at once
     sep #$20
     .a8

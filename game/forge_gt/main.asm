@@ -304,6 +304,7 @@ fgth_s_time:     .byte "0'00", 34, "00", 0
 str_press_start: .asciiz "PRESS START"
 str_press_blank: .asciiz "           "
 str_code_open:  .asciiz "ALL CARS AND CIRCUITS OPEN"
+str_debug:     .asciiz "DEBUG MODE"
 str_p_home:    .asciiz "HOME"
 str_p_garage:  .asciiz "GARAGE"
 str_p_dealer:  .asciiz "DEALER"

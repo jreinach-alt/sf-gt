@@ -166,30 +166,24 @@ menu_page_enter:
     jsr res_apply                       ; the race just run: prize, progress
 :   .a16
     .i16
-    jsr mn_open
     jmp menu_draw
 
-; mn_open: the title's code (scenes/title.asm), if it was entered this power-on,
-; opens the career that is reaching HOME: every event unlocked and the purse at
-; least FGT_OPEN_CREDITS (BCD compares as binary), SV_OPEN set, the career
-; saved to its slot at once, and the code spent — it opens ONE career, the
-; first played or begun after it. In/out A16 I16.
+; mn_open: in a DEBUG session (the title's code, scenes/title.asm, entered this
+; power-on) the career just chosen on DRIVERS — read from its slot, or begun on
+; NEW DRIVER — is opened in work RAM: every event unlocked and the purse at
+; least FGT_OPEN_CREDITS (BCD compares as binary). Nothing of it reaches the
+; battery (fgt_save writes nothing in a DEBUG session), so a career chosen
+; again opens afresh from its untouched battery copy: cars and parts are bought
+; anew each session. Outside a DEBUG session it does nothing. In/out A16 I16.
 mn_open:
     .a16
     .i16
     sep #$20
     .a8
-    lda f:US_PAGE_LONG
-    cmp #MP_HOME
-    bne @no
     lda f:US_CODE_LONG
     beq @no
-    lda #0
-    sta f:US_CODE_LONG
     lda #(FGT_N_EVENTS - 1)
     sta a:US_SAV + SV_PROG
-    lda #1
-    sta a:US_SAV + SV_OPEN
     rep #$20
     .a16
     lda a:US_SAV + SV_CREDITS + 2
@@ -201,7 +195,7 @@ mn_open:
     sta a:US_SAV + SV_CREDITS + 2
 :   .a16
     .i16
-    jmp ::fgsv_save
+    rts
 @no:
     .a8
     .i16
@@ -982,10 +976,19 @@ mn_earn:
 ; =============================================================================
 ; HOME
 ; =============================================================================
+HOME_SAVE = 5                           ; SAVE's row in the HOME list
+
 home_count:
     .a16
     .i16
-    lda #6
+    lda f:US_CODE_LONG
+    and #255
+    beq :+
+    lda #HOME_SAVE                      ; DEBUG: SAVE is out of the cursor's
+    rts                                 ; reach (home_page drew it grey)
+:   .a16
+    .i16
+    lda #(HOME_SAVE + 1)
     rts
 
 home_item:
@@ -996,6 +999,21 @@ home_item:
     ldx z:US_MCELL
     jmp mn_name
 
+; home_page: HOME's detail — and, in a DEBUG session (the title's code: the
+; battery is not written, fgt_save), its SAVE row greyed out, reading DEBUG
+; MODE (the list stops short of it). DRIVERS shares home_detail, not this.
+home_page:
+    .a16
+    .i16
+    lda f:US_CODE_LONG
+    and #255
+    beq home_detail
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((ML_ROW0 + 2 * HOME_SAVE) * 32 + ML_COL), ::str_debug
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    ; (falls into home_detail)
 home_detail:
     .a16
     .i16
@@ -1029,7 +1047,7 @@ home_ok:
     .a16
     .i16
     lda z:US_MCUR
-    cmp #5
+    cmp #HOME_SAVE
     beq @save
     cmp #0
     bne @go
@@ -1054,6 +1072,13 @@ home_ok:
     jmp menu_goto
 @save:
     .a16
+    .i16
+    lda f:US_CODE_LONG                  ; (DEBUG: out of reach; refused if
+    and #255                            ; ever reached)
+    beq :+
+    lda #SFX::menu_deny
+    jmp menu_sfx
+:   .a16
     .i16
     jsr ::fgsv_save
     lda #SFX::purchase
@@ -2248,6 +2273,7 @@ file_ok:
     jsr mn_slot_a
     jsr ::fgsv_read
     bcs @new
+    jsr mn_open                         ; (a DEBUG session opens it, in RAM)
     lda #SFX::menu_select
     jsr menu_sfx
     lda #MP_HOME
@@ -2261,15 +2287,22 @@ file_ok:
     lda #MP_NAME
     jmp menu_goto
 
-; Y: erase the career under the cursor — asked twice, like a sale.
+; Y: erase the career under the cursor — asked twice, like a sale. Refused in
+; a DEBUG session, which writes nothing to the battery.
 file_erase:
     .a16
     .i16
     lda z:US_MCUR
     jsr mn_slot_a
     jsr ::fgsv_read
-    bcc :+
-    stz z:US_MARM                       ; nothing there to erase
+    bcs @refuse                         ; nothing there to erase
+    lda f:US_CODE_LONG
+    and #255
+    beq :+                              ; (DEBUG: the battery is not written)
+@refuse:
+    .a16
+    .i16
+    stz z:US_MARM
     lda #SFX::menu_deny
     jmp menu_sfx
 :   .a16
@@ -2495,6 +2528,7 @@ name_input:
     .a16
     .i16
     jsr ::fgsv_save                     ; the career begins: saved to its slot
+    jsr mn_open                         ; (a DEBUG session: opened, in RAM only)
     lda #SFX::menu_select
     jsr menu_sfx
     lda #MP_HOME
@@ -2693,7 +2727,7 @@ mp_item:
     .word .loword(shop_item), .loword(events_item), .loword(results_item)
     .word .loword(file_item), .loword(name_item), .loword(options_item)
 mp_detail:
-    .word .loword(home_detail), .loword(garage_detail), .loword(dealer_detail)
+    .word .loword(home_page), .loword(garage_detail), .loword(dealer_detail)
     .word .loword(shop_detail), .loword(events_detail), .loword(results_detail)
     .word .loword(file_detail), .loword(name_detail), .loword(options_detail)
 mp_ok:

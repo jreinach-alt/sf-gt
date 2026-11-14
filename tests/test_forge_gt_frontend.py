@@ -962,9 +962,6 @@ def test_holding_left_or_right_on_options_chooses_once():
 # =============================================================================
 # round 4: weights in the career's units
 # =============================================================================
-SV_OPEN = 52
-
-
 def lb(kg: int) -> int:
     """The rule the record states, worked out here from its definition: a
     pound is 0.45359237 kg exactly; round to the nearest pound, a half up."""
@@ -1034,9 +1031,11 @@ def test_every_weight_on_the_menus_is_in_the_careers_units():
 
 
 # =============================================================================
-# round 4: the title's code
+# round 4: the title's code — a DEBUG session
 # =============================================================================
 CODE = ["left", "up", "down", "right", "up", "down", "right", "up", "l", "r"]
+MP_RESULTS = 5                                       # scenes/menu.asm
+SV_DAY, SVC_PARTS, SVC_REC, GARAGE = 10, 2, 6, 4
 
 
 def enter(s: Session, presses, settle=3):
@@ -1052,71 +1051,208 @@ def sfx_voices_live(s: Session) -> int:
 
 
 def opened(sav: bytes) -> bool:
-    """Every event open, and marked as opened by the code."""
-    return sav[SV_PROG] == len(CAT.EVENTS) - 1 and sav[SV_OPEN] == 1
+    """Every event open (the newest unlocked is the last) and the purse at
+    least 5,000,000 CR."""
+    return sav[SV_PROG] == len(CAT.EVENTS) - 1 and purse(sav) >= 5000000
 
 
 def purse(sav: bytes) -> int:
     return int("".join(f"{x:02x}" for x in reversed(sav[SV_CREDITS:SV_CREDITS + 4])))
 
 
-def test_the_title_code_opens_one_career_and_the_battery_keeps_it():
-    """The owner: "Something we can input that unlocks all cars and tracks."
-    Entered on the title: a fanfare on the audio DSP's effect voices and a
-    gold line on the text layer. The next career to reach HOME — here an
-    existing one — gets every event open and 5,000,000 CR, written to its
-    slot in cartridge RAM at once; the costliest car can be bought on the
-    spot; a second career begun in the same power-on is ordinary; and after a
-    power cycle the opened career is still open."""
-    with Session() as s:                              # an ordinary career in slot 0
+def garage(sav: bytes) -> list:
+    """(model, parts mask) of each occupied garage record."""
+    out = []
+    for i in range(GARAGE):
+        r = sav[SV_CARS + i * SVC_REC:SV_CARS + (i + 1) * SVC_REC]
+        if r[0] < len(CAT.CARS):
+            out.append((r[0], r[SVC_PARTS] | r[SVC_PARTS + 1] << 8 | r[SVC_PARTS + 2] << 16))
+    return out
+
+
+def stamped(block: bytes) -> bytes:
+    """The block with its checksum made good by the save's rule (believed())."""
+    words = list(struct.unpack("<32H", block))
+    words[1] = (0x4746 + sum(words[2:])) & 0xFFFF
+    return struct.pack("<32H", *words)
+
+
+def debug_round(s: Session, before: bytes, model: int, part: int, what: str):
+    """From HOME in a DEBUG session: buy a car, fit a part on it, race ROOKIE
+    CUP 1 to the results, back to HOME, change an option. After every step
+    ALL of cartridge RAM must still be `before`, byte for byte, while the
+    career in work RAM shows each change."""
+    g = s.g
+
+    def kept(step):
+        assert s.battery_bytes() == before, f"{what}: {step} wrote to the battery"
+    sav = g.sav()
+    assert opened(sav), f"{what}: the career was not opened"
+    assert f"{purse(sav)}" in s.text_rows()[2], f"{what}: the purse on screen"
+    kept("choosing the career")
+    g.buy_car(model)
+    assert model in [m for m, _p in garage(g.sav())], f"{what}: the car was not bought"
+    kept("buying a car")
+    g.buy_part(part)
+    assert any(m == model and p & (1 << part) for m, p in garage(g.sav())), f"{what}: no part fitted"
+    kept("fitting a part")
+    day = struct.unpack_from("<H", g.sav(), SV_DAY)[0]
+    cash = purse(g.sav())
+    g.enter_event(0)
+    place, _frames, _laps = g.drive()
+    g.wait_scene(D.SCENE_MENU)
+    assert s.u8("US_PAGE") == MP_RESULTS and "YOU FINISHED" in s.text(), f"{what}: no results"
+    sav = g.sav()
+    assert struct.unpack_from("<H", sav, SV_DAY)[0] == day + 1 and sav[SV_BEST] == place
+    assert purse(sav) == cash + CAT.EVENTS[0][4][place - 1], f"{what}: the prize was not banked in RAM"
+    kept("racing an event to the results")
+    g.tap("a", settle=70)                            # RESULTS -> EVENTS
+    g.tap("b", settle=70)                            # -> HOME
+    assert s.u8("US_PAGE") == play.MP_HOME
+    opt = g.sav()[SV_OPT]
+    g.home_pick(play.HOME_OPTIONS)
+    g.tap("a", settle=20)                            # SPEED changes over
+    assert g.sav()[SV_OPT] == opt ^ play.OPT_MPH, f"{what}: the option did not change"
+    kept("changing an option")
+    g.tap("b", settle=70)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    kept("the round")
+
+
+def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
+    """The owner: "Disable saving and don't save the career. That makes it
+    play like a true debug mode where you have to buy the car you want to
+    test out and upgrade it each time." With the code entered on the title
+    (a fanfare on the DSP's effect voices, the gold line on the text layer),
+    an existing career and a new one are each opened in work RAM (every
+    event, 5,000,000 CR) and driven through a purchase, a part, a race to the
+    results and an option, and an erase is tried on DRIVERS: after every step
+    ALL 8 KB of cartridge RAM are byte-identical to before the code. Chosen
+    again, the existing career opens afresh from its battery copy (nothing of
+    the session in it). After a power cycle the careers load exactly as they
+    were — one carrying round 4's old byte 52 — and saving works again."""
+    with Session() as s:                              # slot 1: an ordinary career with a car
         s.g.boot_to_home(slot=0, name="OWN")
-        assert not opened(s.g.sav())
-    with Session(battery="keep") as s:
+        s.g.buy_car(1)
+        raw = bytearray(s.battery_bytes())
+        at = s.at("ES_S_FGT_SAVE_RAM")
+    old = bytearray(raw[at:at + 64])
+    old[52] = 1                                       # as round 4's first build saved an opened career
+    raw[at:at + 64] = stamped(bytes(old))
+    own = bytes(raw[at:at + 64])
+    assert believed(own) and not opened(own)
+    with Session(battery=bytes(raw)) as s:
         g = s.g
+        before = s.battery_bytes()
         s.m.advance(120)
         assert sfx_voices_live(s) == 0, "the title plays no effect before the code"
-        assert "OPEN" not in s.text()
+        assert "OPEN" not in s.text() and s.u8("US_CODE") == 0
         enter(s, CODE)
         live = 0
         for _ in range(20):
             s.m.advance(1)
             live = max(live, sfx_voices_live(s))
         assert live >= 1, "the code landed in silence"
-        rows = s.text_rows()
-        assert "ALL CARS AND CIRCUITS OPEN" in rows[24]
+        assert "ALL CARS AND CIRCUITS OPEN" in s.text_rows()[24]
         assert s.text_attr(24, 3) == 1, "the line is not in the gold set"
         g.tap("start")
         g.wait_scene(D.SCENE_MENU)
+        # ---- DRIVERS: an erase is refused (asked for twice, nothing asked) --
+        g.tap("y", settle=20)
+        g.tap("y", settle=20)
+        assert "SURE?" not in s.text() and s.battery_bytes() == before, "an erase in a DEBUG session"
+        assert list_rows(s)[0] == ">1  OWN"
+        # ---- the existing career ------------------------------------------
         g.pick_driver(0)
         sav = g.sav()
-        assert opened(sav) and purse(sav) == 5000000 and bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN"
-        assert slot_block(s, 0) == sav and believed(slot_block(s, 0)), "not saved at once"
-        assert "5000000" in s.text_rows()[2]
-        g.buy_car(7)                                   # the 250,000 CR car, at once
-        assert g.sav()[SV_CARS] == 7 and g.credits() == 5000000 - CAT.CARS[7][5]
-        g.home_pick(0)                                 # EVENTS: every one open
-        for ev in range(len(CAT.EVENTS)):
-            s.m.advance(4)
-            detail = "\n".join(s.text_rows()[21:27])
-            assert "A: RACE" in detail and "LOCKED" not in detail, f"event {ev}: {detail}"
-            g.tap("down")
+        assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN" and garage(sav) == [(1, 0)]
+        assert purse(sav) == 5000000
+        debug_round(s, before, model=7, part=3, what="existing career")
+        g.tap("b", settle=70)                         # HOME -> DRIVERS (a save, normally)
+        assert s.u8("US_PAGE") == play.MP_FILE and s.battery_bytes() == before
+        g.pick_driver(0)                              # ...and back: nothing of the session
+        sav = g.sav()
+        assert garage(sav) == [(1, 0)] and sav[SV_BEST] == 0 and sav[SV_OPT] == own[SV_OPT], \
+            "the session's cars, results or options outlived it"
+        assert opened(sav) and purse(sav) == 5000000, "opened afresh"
         g.tap("b", settle=70)
-        g.tap("b", settle=70)                          # DRIVERS: a new career in slot 1
+        # ---- a new career: opened, and its slot left as it was ---------------
         g.pick_driver(1, name="NEW")
-        assert not opened(g.sav()) and g.sav()[SV_OPEN] == 0, "the code opened a second career"
-    with Session(battery="keep") as s:
+        assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"NEW" and garage(g.sav()) == []
+        debug_round(s, before, model=6, part=16, what="new career")
+        g.tap("b", settle=70)
+        assert list_rows(s)[1:] == ["2  NEW GAME", "3  NEW GAME"], "the new career reached DRIVERS"
+        assert s.battery_bytes() == before
+    with Session(battery="keep") as s:                # power off and on
         g = s.g
-        g.boot_to_home(slot=0)
-        assert opened(g.sav()) and g.sav()[SV_CARS] == 7 and purse(g.sav()) == 5000000 - CAT.CARS[7][5], \
-            "the opened career did not survive"
+        assert s.battery_bytes() == before, "cartridge RAM changed across the power cycle"
+        to_drivers(s)
         assert s.u8("US_CODE") == 0
+        assert list_rows(s) == [">1  OWN", "2  NEW GAME", "3  NEW GAME"]
+        g.pick_driver(0)
+        assert g.sav() == own, "the career does not load as it was before the code"
+        assert "DEBUG MODE" not in s.text() and "SAVE" in s.text_rows()[16]
+        g.home_pick(play.HOME_OPTIONS)                # an ordinary session saves again
+        g.tap("a", settle=20)
+        assert slot_block(s, 0) == g.sav() and believed(slot_block(s, 0))
+        assert slot_block(s, 0)[SV_OPT] == own[SV_OPT] ^ play.OPT_MPH and slot_block(s, 0)[52] == 1
+
+
+def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
+    """The owner: "Gray out the save option and have it say debug mode." The
+    HOME list's last row, read from the text layer in VRAM (glyphs and each
+    cell's palette field): in an ordinary session SAVE in white, reachable by
+    the cursor, and A saves; in a DEBUG session DEBUG MODE in the dim set
+    (the one locked events use), the cursor never lands on it, and nothing
+    else on the menus says so."""
+    dim = D.equates(D.ASSETS / "fgt_ui_pal.inc")["FGT_TEXT_DIM"]
+    for debug in (False, True):
+        with Session() as s:
+            g = s.g
+            s.m.advance(90)
+            if debug:
+                enter(s, CODE)
+                s.m.advance(20)
+            g.tap("start")
+            g.wait_scene(D.SCENE_MENU)
+            g.pick_driver(0)
+            before = s.battery_bytes()
+            row = s.text_rows()[16]
+            attrs = [s.text_attr(16, c) for c in range(16, 26)]
+            reached = set()
+            for _ in range(13):
+                g.tap("down")
+                reached.add(s.u16("US_MCUR", "menu"))
+                if debug:
+                    assert s.text_rows()[16] == row, "the cursor reached the greyed row"
+            if debug:
+                assert row[15:].rstrip() == " DEBUG MODE", row
+                assert attrs == [dim] * 10, f"DEBUG MODE is not greyed: {attrs}"
+                assert reached == {0, 1, 2, 3, 4}, f"the cursor reached {sorted(reached)}"
+                assert "SAVE" not in s.text()
+                text = s.text()
+                assert text.count("DEBUG") == 1, "a second notice"
+                assert s.battery_bytes() == before
+            else:
+                assert row[15:].rstrip() == " SAVE", row
+                assert attrs[:4] == [0] * 4 and "DEBUG" not in s.text()
+                assert reached == {0, 1, 2, 3, 4, 5}
+                while s.u16("US_MCUR", "menu") != 0:
+                    g.tap("down")
+                g.poke_career(credits=777777)          # (taps down, up: back on RACE)
+                while s.u16("US_MCUR", "menu") != play.HOME_SAVE:
+                    g.tap("down")
+                assert s.text_rows()[16][15:20] == ">SAVE" and s.text_attr(16, 16) == 1
+                g.tap("a", settle=20)
+                assert "SAVED" in s.text_rows()[26]
+                assert slot_block(s, 0) == g.sav() and purse(slot_block(s, 0)) == 777777
 
 
 def test_a_wrong_or_partial_code_opens_nothing():
     """Nine of the ten; the ten with one wrong press inside; the ten with the
     paddles swapped; the ten after two strays: none arms the code (work RAM),
     shows the line (VRAM) or opens the career begun after it (the save
-    block)."""
+    block) — and that career is saved to its slot as ever (cartridge RAM)."""
     for seq in (CODE[:9], CODE[:5] + ["left"] + CODE[5:], CODE[:8] + ["r", "l"],
                 ["x"] + CODE[:3] + ["y"] + CODE[3:]):
         with Session() as s:
@@ -1128,13 +1264,14 @@ def test_a_wrong_or_partial_code_opens_nothing():
             s.g.wait_scene(D.SCENE_MENU)
             s.g.pick_driver(0)
             assert not opened(s.g.sav()) and s.g.credits() == CAT.START_CREDITS, seq
+            assert slot_block(s, 0) == s.g.sav(), seq
 
 
 def test_normal_title_and_menu_use_never_open_a_career():
     """START at once; 400 presses of every other button on the title, at
     random (a seeded script that does not contain the code); and the code's
     own presses made on DRIVERS, HOME and OPTIONS — the title is the only
-    page that listens. Nothing arms, nothing opens."""
+    page that listens. Nothing arms, nothing opens, and the career is saved."""
     import random
     rnd = random.Random(4)
     keys = ["up", "down", "left", "right", "l", "r", "x", "y", "select"]
@@ -1153,7 +1290,7 @@ def test_normal_title_and_menu_use_never_open_a_career():
         s.g.home_pick(play.HOME_OPTIONS)
         enter(s, ["l", "r", "up", "down"])
         assert s.u8("US_CODE") == 0 and not opened(s.g.sav())
-        assert slot_block(s, 0)[SV_OPEN] == 0
+        assert slot_block(s, 0) == s.g.sav() and believed(slot_block(s, 0))
 
 
 # =============================================================================
