@@ -124,7 +124,7 @@ FGT_LN_FAST = 4 * 256                   ; at this speed and over a rejoin is GEN
                                         ; under it FIRM (lines_bake.py MAN_FAST)
 FGT_LN_PASS_DV = 16                     ; 8.8: a follower passes a car only when its
                                         ; own pace is at least this much over
-                                        ; that car's speed
+                                        ; that car's pace at the same place
 FGT_LN_PASS_WIN = 20                    ; ...and the two lines stay apart for this
                                         ; many cells ahead (the bake's window)
 FGT_LN_ABORT = 8                        ; still not by with this few cells of
@@ -2113,6 +2113,60 @@ fgtl_seek:
     ldy a:LN_U0X                        ; (Z clear: Y the car)
     rts
 
+; --- fgtl_here: that car's pace where this car is ---------------------------
+; The pass rule's "quicker": this car's pace against the other car's at the
+; SAME place — this car's line and cell (the cell's code times that car's
+; AISPD, never past its AITOP), less what the catch-up takes off it now.
+; Not its speed (a car slowed by a train it follows is no slower a car), and
+; not its pace where IT is (a car a few stations ahead is braking for a bend
+; this one has not reached): ROOKIE CUP 1's back car, 1 % quicker than the
+; car ahead on the straights only, sat half a lap on the inside line beside
+; it on either reading.
+; In: X = this car * 2, Y = that car * 2. Out: A = the pace (8.8).
+; In/out A16 I16. Clobbers A, LN_T0, the multiplier; X, Y kept.
+fgtl_here:
+    .a16
+    .i16
+    phy
+    lda a:CAR_ST, x
+    lsr
+    sta a:LN_T0                         ; this car's cell
+    lda a:CAR_LN, x
+    asl
+    tay
+    lda a:LB_V, y
+    clc
+    adc a:LN_T0
+    phx
+    tax
+    lda f:FGTL_CELL, x                  ; its line's code there
+    plx
+    ply
+    sep #$20
+    .a8
+    sta a:$4202
+    lda a:CAR_AISPD, y                  ; ...times that car's share
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 4
+        lsr
+    .endrepeat
+    cmp a:CAR_AITOP, y
+    bcc :+
+    lda a:CAR_AITOP, y
+:   .a16
+    .i16
+    clc
+    adc a:CAR_TGTE, y                   ; less its easing now
+    sec
+    sbc a:CAR_TGT, y
+    rts
+
 ; --- fgtl_form: the start keeps the grid's order -----------------------------
 ; From the grid to FGT_LN_FORM stations past the line, a car never gets level
 ; with the car one place up the grid (the next quicker: every grid is its
@@ -2165,7 +2219,8 @@ fgtl_form:
 ; whoever is in its way.
 ; ON A LINE: the nearest follower one to three stations ahead in the same
 ; strip of road (fgtl_across: within FGT_LN_SEP, whatever its line). If
-; this car's pace is not FGT_LN_PASS_DV over that car's speed, it FOLLOWS it
+; this car's pace is not FGT_LN_PASS_DV over that car's pace here (fgtl_here)
+; it FOLLOWS it
 ; (CAR_FOL: fgtl_tick holds it to that car's speed, and a little under when
 ; it is only a station behind). If it is quicker it passes — on whichever
 ; other line stays apart from the slower car's longest from here
@@ -2300,7 +2355,7 @@ fgtl_pass:
 :   .a16
     .i16
     sta a:LN_U1X                        ; the slower car's line
-    lda a:CAR_SPD, y                    ; quicker than it is going?
+    jsr fgtl_here                       ; quicker than that car would be HERE?
     clc
     adc #FGT_LN_PASS_DV
     cmp a:CAR_TGTE, x

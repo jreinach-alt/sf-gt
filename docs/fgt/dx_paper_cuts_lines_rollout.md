@@ -98,3 +98,21 @@ Branch `claude/fgt-baked-lines`, after the spike (`0591f2ce`). Tags as
   drifted from the clean one plant by plant. Caught by comparing the md5s
   the script prints; the whole plant run was repeated with the restored
   file touched. A plant harness must assert restored-md5 == before-md5.
+- **surprise, MEDIUM — keeping the order exposed a pass that never ends.**
+  Once the start kept the grid's order, ROOKIE CUP 1's back car (1 % quicker
+  on the straights than the car ahead, much slower in the bends) caught it
+  while it was following a third car, took that as "quicker" (the pass
+  rule compared its PACE with the other car's SPEED) and sat half a lap on
+  the INSIDE line beside it — the lines-by-pace test failed on the next
+  full suite. Comparing pace with the other car's pace where IT is did the
+  same at the next bend (the car ahead brakes first). The rule now compares
+  this car's pace with the other car's at the SAME place (`fgtl_here`: this
+  car's line and cell, that car's share and top speed, a multiply). Each kernel fix in
+  this rollout moved a failure to a test that had not been run against it:
+  run the whole race_rules module (45 minutes) after every kernel change,
+  not only the test the change was for.
+- **surprise, LOW — a test's tolerance written against the old pace
+  profile.** The catch-up test allowed a rival 12 units over its eased pace;
+  a baked line's pace steps down at a cell's edge and the follower comes
+  down at FGT_LN_DECEL (26) a tick, two ticks over. The test now allows the
+  kernel's own rate (read from the source), a tick's lag, nothing else.

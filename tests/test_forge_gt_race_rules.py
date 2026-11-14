@@ -342,11 +342,22 @@ def test_the_quick_cars_hold_the_inside_and_the_slow_ones_go_wide():
         off = sum(1 for _l, _t, x, y in v if T.surface(x, y) >= SURF_GRASS)
         assert off <= len(v) // 100, f"car {i} ({drivers[i - 1][0]}) off the road {off} ticks of {len(v)}"
     report = {i: (drivers[i - 1][0], round(inside[i], 1)) for i in range(1, 6)}
-    # the grid's order, back to front, is the bends' order, outside to inside
-    # (a texel of slack between neighbours: the two at the front share the
-    # inside line, the two at the back the wide one)
-    for i in range(1, 5):
-        assert inside[i] < inside[i + 1] + 1.0, f"car {i} is further inside than car {i + 1}: {report}"
+    # the grid's order, back to front, is the bends' order, outside to inside,
+    # LINE BY LINE: the two at the back share the WIDE line and the two at
+    # the front the INSIDE one (lines_bake.py LINE_BY_CAR), and which of two
+    # cars on one line averages a texel further in is where each was
+    # sampled, not the rule — every car on a line outside every car on the
+    # next line in
+    import lines_bake as LB
+    by_line = {}
+    for i in range(1, 6):
+        by_line.setdefault(LB.LINE_BY_CAR[i], []).append(i)
+    order = sorted(by_line, reverse=True)            # WIDE (2), MIDDLE (1), INSIDE (0)
+    for a, b in zip(order, order[1:]):
+        out_most = max(inside[i] for i in by_line[a])
+        in_least = min(inside[i] for i in by_line[b])
+        assert out_most < in_least, \
+            f"cars {by_line[a]} (line {a}) not outside cars {by_line[b]} (line {b}): {report}"
     assert max(inside[1], inside[2]) <= 0, f"the slowest cars do not go wide: {report}"
     assert min(inside[4], inside[5]) >= 6, f"the quickest cars do not hold the inside: {report}"
     assert min(inside[4], inside[5]) - max(inside[1], inside[2]) >= 12, \
@@ -441,7 +452,9 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
     entered the band (it coasts down a speed unit a tick); its cap
     (CAR_AITOP) is checked against the catalogue (the car's top speed times
     its driver's share); and on a straight — this cell and the one before
-    at the cap — it never brakes."""
+    at the cap — it never brakes. Over its pace only while coming down to it
+    at the kernel's own rate (FGT_LN_DECEL a tick: a pace steps down at a
+    cell's edge, and a follower slows to it, it does not jump)."""
     import lines_model as LM
     event = 0
     track = CAT.EVENTS[event][1]
@@ -459,6 +472,13 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
         over = []
         brakes = 0
         entered = {i: (None, 0) for i in range(1, 6)}     # (band, tick it began)
+        # a pace steps down at a cell's edge; a follower over it comes down at
+        # the kernel's own rate, so a car over its pace and slowing at that
+        # rate is not running over it
+        import re as _re
+        decel = int(_re.search(r"^FGT_LN_DECEL = (\d+)", (SUPERFORGE / "engine" / "features" / "fgt_race"
+                                / "fgt_lines.asm").read_text(), _re.M).group(1))
+        last = {i: (0, False) for i in range(1, 6)}
         for tick in range(60 * 60):
             s.m.advance(1)                       # the player stays put
             me = s.g.cars()[0]
@@ -471,8 +491,11 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
                     seen[band] += 1
                 if entered[i][0] != band:
                     entered[i] = (band, tick)
-                if tick - entered[i][1] > 300 and c["SPD"] > cap + 12 and not c["HIT"]:
+                bad = tick - entered[i][1] > 300 and c["SPD"] > cap + 12 and not c["HIT"] \
+                    and c["SPD"] > last[i][0] - decel + 4
+                if bad and last[i][1]:           # (the step's own tick: not slowing yet)
                     over.append((i, band, c["ST"], c["SPD"], cap))
+                last[i] = (c["SPD"], bad)
                 straight = pace == c["AITOP"] and \
                     tr.target(c["LN"], (c["ST"] - 2) % tr.S, c["AISPD"], c["AITOP"]) == c["AITOP"]
                 if straight and c["CTL"] & 2:
