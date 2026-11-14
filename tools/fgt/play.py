@@ -122,11 +122,43 @@ class Career:
         raise AssertionError(f"scene {sid} never arrived")
 
     # ---- the front end -----------------------------------------------------
+    def intro_frame(self):
+        """The power-on intro's frame (fgt_intro.asm IN_F); FGIN_FRAMES once
+        the title has settled."""
+        return int.from_bytes(self.m.read_bytes(W, self.sym("ES_FGT_TIN", "title")["start"], 2), "little")
+
+    def intro_frames(self):
+        """FGIN_FRAMES, from the generated include the ROM was built with."""
+        for line in (ASSETS / "fgt_intro.inc").read_text().splitlines():
+            if line.startswith("FGIN_FRAMES"):
+                return int(line.split("=")[1].split(";")[0])
+        raise AssertionError("FGIN_FRAMES not in fgt_intro.inc")
+
+    def pass_intro(self, at=4):
+        """Power-on, then START `at` frames in: the intro skipped, the title
+        settled as it opened before the intro existed (PRESS START from the
+        top of its blink, the effects from their first frame). Returns with
+        the settle frame shown; if the intro is already over by then, only
+        the `at` frames pass."""
+        self.m.advance(at)
+        if self.scene() == 0 and self.intro_frame() == self.intro_frames():
+            return                          # (already over: nothing to skip)
+        for _ in range(60):                 # the title's ticks running (before
+            n = self.intro_frame()          # its enter, work RAM is noise)
+            if self.scene() == 0 and 8 <= n < self.intro_frames():
+                break
+            self.m.advance(1)
+        self.m.advance(2, pad1={"start": True})
+        self.m.advance(1)
+        assert self.scene() == 0 and self.intro_frame() == self.intro_frames(), \
+            "START did not skip the intro"
+
     def boot_to_home(self, slot=0, name=None):
         """Title -> DRIVERS -> the career in `slot` (0..2) -> HOME. An empty
         slot starts a new career: `name` (three letters; AAA if not given)
         is entered on the NEW DRIVER page."""
-        self.m.advance(90)
+        self.pass_intro(at=60)
+        self.m.advance(28)
         self.tap("start")
         self.wait_scene(1)
         self.pick_driver(slot, name)

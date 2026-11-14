@@ -161,6 +161,7 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
                     the load begins only after the level has fallen to a
                     quarter. In both, the next scene's music then comes up."""
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(240)                         # the title song is playing
         full = music_level(s)
         assert full > 100, "no music on the title screen"

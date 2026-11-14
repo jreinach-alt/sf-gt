@@ -27,8 +27,16 @@ words = 0x400
 name = "fgt_pan_chr"
 kind = "chr"
 layers = ["bg2"]
-tiles = 64
+tiles = 160              # 64 panel tiles, then the title's intro card's
+                         # (tools/fgt/intro_fx.py: 89 today)
 tile_bytes = 32
+
+[[claims.vram]]
+name = "fgt_card_map"
+kind = "tilemap"
+words = 0x400            # the title's intro card on BG2 (BG2SC points here
+                         # until the card has faded out, then back to the
+                         # panel map)
 
 [[claims.vram]]
 name = "fgt_pan_map"
@@ -52,9 +60,36 @@ bytes = 82               # five stat bars of eight panel-tile words, and a
                          # dirty word: built during the frame, written to the
                          # panel map in VBlank (fgsc_bars_nmi)
 
+[[claims.wram]]
+name = "fgt_scr_pbuf"
+bytes = 256              # the BG palettes at a level (the title's intro:
+                         # the card's, then the picture's, fading in), built
+                         # in the frame and copied to CGRAM 0..127 in VBlank
+dma_source = true
+
+[[claims.hdma]]
+name = "fgt_scrq"
+registers = ["CGDATA"]
+mode = 0
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 256         # the palette buffer, when it changed
+vblank_transfers_per_frame = 1
+
+[[claims.dp]]
+name = "fgt_scrv"
+bytes = 4                # +0 the palette buffer is waiting for VBlank
+                         # +2 a BG2SC value waiting for VBlank (0: none)
+
 [[claims.dp]]
 name = "fgt_scr"
 bytes = 12               # box-drawing scratch; written before read per call
+
+[init]
+zero = ["fgt_scrv"]
 
 [[claims.reg]]
 name = "fgt_scr_regs"

@@ -6,6 +6,8 @@
     .include "fgt_screen.asm"
     .include "fgt_text_bg.asm"
     .include "fgt_title.asm"
+    .include "fgt_screen_fade.asm"
+    .include "fgt_intro.asm"
 
 TITLE_PROMPT = 21 * 32 + 10             ; PRESS START's first cell
 TITLE_OPEN   = 24 * 32 + 3              ; the code's message: first cell
@@ -16,8 +18,10 @@ enter:
     .i16
     lda #FGSC_TITLE
     jsr fgsc_load
+    jsr fgsc_card_arm                   ; the intro's card on BG2, CGRAM black
     jsr fgtb_arm
     jsr fgti_arm
+    jsr fgin_arm                        ; the intro from its first frame
     sep #$20
     .a8
     .repeat 4                           ; the (blank) text surface, now, while
@@ -39,9 +43,33 @@ enter:
 exit:
     .a16
     .i16
+    jsr fgin_park
     jmp fgti_disarm
 
+; title_settle: the intro is over — the title from here is the title as it
+; opened before the intro existed: PRESS START from the top of its blink, the
+; code from its first press, the effects from their first frame. The picture,
+; BG2 and the emblem are fgin_tick's (already staged). In/out A16 I16.
+title_settle:
+    .a16
+    .i16
+    stz z:US_BLINK
+    stz z:US_CODEI
+    jmp fgti_restart
+
 tick:
+    .a16
+    .i16
+    lda z:IN_F                          ; the power-on intro first (fgt_intro)
+    cmp #FGIN_FRAMES
+    bcs @title
+    jsr fgin_tick
+    bcc :+
+    jsr title_settle                    ; over (or skipped): the title, settled
+:   .a16
+    .i16
+    rts
+@title:
     .a16
     .i16
     lda z:US_BLINK                      ; the effects, with the prompt's state

@@ -28,7 +28,9 @@ depends = ["oam_sprites", "fgt_ui_rom"]
 name = "fgt_ti_chr"
 kind = "chr"
 obj = true
-tiles = 256              # one OBJ name table: the 16-tile-wide grid the tool lays out
+tiles = 512              # two OBJ name tables: the effects' 16-tile-wide
+                         # grid (tools/fgt/title_fx.py), then the intro's
+                         # emblem frames, streamed (tools/fgt/intro_fx.py)
 tile_bytes = 32
 
 [[claims.cgram]]
@@ -40,6 +42,35 @@ at = 128                 # OBJ palettes 0 (sweep), 1 (glints), 2 (glow)
 name = "fgt_ti_oam"
 sprites = 58             # 6 glow, 4 glints, 48 sweep
 at = 0
+
+[[claims.cgram]]
+name = "fgt_ti_ipal"
+words = 80
+at = 176                 # OBJ palettes 3..6 (the emblem's ring and disc k),
+                         # 7 (all white: the flash)
+
+[[claims.oam]]
+name = "fgt_ti_ioam"
+sprites = 8              # the intro's emblem: four discs, the ring's four
+at = 60                  # quadrants (a whole OAM high byte each)
+
+[[claims.hdma]]
+name = "fgt_tiq"
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 640         # a ring frame (4 rows x 128 B) and a
+vblank_transfers_per_frame = 6       # disc frame (2 x 64 B)
+
+[[claims.dp]]
+name = "fgt_tin"
+bytes = 28               # the intro's frame, the frames loaded and pending,
+                         # the levels shown, the placing scratch; written
+                         # by fgin_arm before anything reads it
 
 [[claims.dma_init]]
 name = "fgt_ti_up"

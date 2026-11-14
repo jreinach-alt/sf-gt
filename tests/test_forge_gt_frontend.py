@@ -91,7 +91,9 @@ def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
     in VRAM and all eight BG palettes in CGRAM equal the interface converter's
     files; and the frame really shows the picture."""
     with Session() as s:
-        s.m.advance(150)                     # past the fade-in
+        # the whole power-on intro, not skipped: the picture it settles on
+        s.m.advance(s.g.intro_frames() + 150)
+        assert s.g.intro_frame() == s.g.intro_frames()
         assert s.g.scene() == D.SCENE_TITLE
         chr_src = (D.ASSETS / "fgt_ui_title_chr.bin").read_bytes()
         got = s.vram(s.at("ES_V_FGT_SCR_CHR", "title"), len(chr_src))
@@ -111,6 +113,7 @@ def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
 
 def test_press_start_blinks_in_vram_and_start_opens_the_career():
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(70)
         seen = []
         for _ in range(140):                 # more than two whole blinks
@@ -178,6 +181,8 @@ def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
     def home_after_start_at(frame, name):
         with Session() as s:
             s.m.advance(frame)
+            s.g.tap("start")                     # (the intro: skipped)
+            assert s.g.intro_frame() == s.g.intro_frames()
             s.g.tap("start")
             s.g.wait_scene(D.SCENE_MENU)
             s.g.pick_driver(0)                   # a new career, through to HOME
@@ -655,6 +660,7 @@ def believed(block: bytes) -> bool:
 
 
 def to_drivers(s: Session):
+    s.g.pass_intro()
     s.m.advance(90)
     s.g.tap("start")
     s.g.wait_scene(D.SCENE_MENU)
@@ -1144,6 +1150,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
     with Session(battery=bytes(raw)) as s:
         g = s.g
         before = s.battery_bytes()
+        g.pass_intro()
         s.m.advance(120)
         assert sfx_voices_live(s) == 0, "the title plays no effect before the code"
         assert "OPEN" not in s.text() and s.u8("US_CODE") == 0
@@ -1209,6 +1216,7 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
     for debug in (False, True):
         with Session() as s:
             g = s.g
+            g.pass_intro()
             s.m.advance(90)
             if debug:
                 enter(s, CODE)
@@ -1256,6 +1264,7 @@ def test_a_wrong_or_partial_code_opens_nothing():
     for seq in (CODE[:9], CODE[:5] + ["left"] + CODE[5:], CODE[:8] + ["r", "l"],
                 ["x"] + CODE[:3] + ["y"] + CODE[3:]):
         with Session() as s:
+            s.g.pass_intro()
             s.m.advance(90)
             enter(s, seq)
             s.m.advance(10)
@@ -1278,6 +1287,7 @@ def test_normal_title_and_menu_use_never_open_a_career():
     junk = [rnd.choice(keys) for _ in range(400)]
     assert ",".join(CODE) not in ",".join(junk)
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(30)
         enter(s, junk, settle=1)
         assert s.u8("US_CODE") == 0 and "OPEN" not in s.text()
@@ -1342,6 +1352,7 @@ def test_the_title_sweep_lights_the_letters_in_a_moving_slanted_band(tmp_path):
     top, lines = 6, 64                                 # the letters' rows, 6..69
     assert let[:top].sum() == 0 and let[top + lines:].sum() == 0
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(40)
         assert s.vram(s.at("ES_V_FGT_TI_CHR", "title"), 8192) == (D.ASSETS / "fgt_title_fx.bin").read_bytes()
         pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
@@ -1386,6 +1397,7 @@ def test_glints_pop_on_the_headlights_in_turn():
     lamps = [centroid(40, 75, 110, 140), centroid(90, 125, 110, 140)]
     runs = {k: [] for k in range(4)}
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(30)
         for f in range(256):
             s.m.advance(1)
@@ -1420,6 +1432,7 @@ def test_press_start_glows_with_the_prompt_and_its_glow_turns(tmp_path):
     pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
     wave = list(pal[33:41])
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(70)
         turns = set()
         for f in range(130):
@@ -1454,6 +1467,7 @@ def test_the_title_effects_fit_the_frame():
     before the effects, 16)."""
     with Session() as s:
         s.m.advance(8)                                  # past the enter frame
+        s.g.pass_intro()                                # (the intro's own: test_forge_gt_intro)
         t0 = s.u16("ES_FGT_TI", "title")
         late = []
         for _ in range(600):

@@ -112,3 +112,33 @@ dma_source = false
 name = "fgt_title_band"
 bytes = 2816             # the title sweep's OBJ window, every line at every
                          # band position (2,756 B), read by indirect HDMA
+
+# --- the power-on intro (tools/fgt/intro_fx.py) --------------------------------
+[[claims.rom]]
+name = "fgt_intro_obj"
+bytes = 16384            # the emblem's frames: ring quadrants (512 B each, 27
+                         # today) then discs (128 B each, 16), streamed to OBJ
+                         # VRAM in VBlank when the drawn size changes
+
+[[claims.rom]]
+name = "fgt_intro_pal"
+bytes = 160              # OBJ palettes 3..7 for them
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_intro_tl"
+bytes = 4864             # a 16-byte record a frame (289 today, room for 304)
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_intro_card_chr"
+bytes = 3072             # the SuperForge card's 4bpp BG2 tiles (89 today, 96)
+
+[[claims.rom]]
+name = "fgt_intro_card_map"
+bytes = 1792             # its 32 x 28 map words
+
+[[claims.rom]]
+name = "fgt_intro_card_pal"
+bytes = 32               # its sixteen colours
+dma_source = false

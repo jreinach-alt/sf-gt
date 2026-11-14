@@ -118,11 +118,30 @@ fgti_arm:
     sta a:$2125                         ; WOBJSEL: OBJ windows 1 and 2, both inverted
     lda #$01
     sta a:$212B                         ; WOBJLOG: OBJ = AND (outside 1 AND outside 2)
-    lda #(1 << 4)
-    sta a:$212E                         ; TMW: the window masks OBJ on the main screen
     rep #$20
     .a16
     jsr fgti_tabs
+    jsr fgti_restart
+    jmp fgti_park
+
+; --- fgti_restart: the effects' clock from its first frame --------------------
+; The title enters with the power-on intro (fgt_intro.asm) and calls this
+; again when the intro is over, so the settled title's effects run from their
+; first frame exactly as they did when the title opened on them.
+; CONTRACT fgti_restart
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      the frame count, glow turn and burst zeroed, the glow palette
+;             due, the first sweep FGTI_INTRO frames on, table 0 on screen
+;             first; TMW back to the OBJ window on the main screen
+;   clobbers: A, N, Z, C
+;   assumes:  the window tables as fgti_tabs built them (nothing moves them
+;             until fgti_tick runs)
+;   tail:     rts
+fgti_restart:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "fgti_restart"
     stz z:TI_T
     stz z:TI_ROT
     stz z:TI_BURST
@@ -132,7 +151,13 @@ fgti_arm:
     sta z:TI_S0
     lda #FGTI_TAB
     sta z:TI_BUF                        ; table 0 is on screen first
-    jmp fgti_park
+    sep #$20
+    .a8
+    lda #(1 << 4)
+    sta a:$212E                         ; TMW: the window masks OBJ on the main screen
+    rep #$20
+    .a16
+    rts
 
 ; fgti_tabs: both window tables, their run on the band blob's first record
 ; (position QMAX: both bands past the right edge on every line); the channel

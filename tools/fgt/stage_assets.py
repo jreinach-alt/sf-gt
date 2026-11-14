@@ -73,6 +73,9 @@ def main() -> int:
     # the title's effect sprites, made from the converted title picture
     run(TOOLS / "title_fx.py", "--out", out)
     report.append("title effects")
+    # the power-on intro: the SuperForge emblem's frames and card
+    run(TOOLS / "intro_fx.py", "--out", out)
+    report.append("intro")
 
     print("stage_assets: " + "; ".join(report))
     return 0
