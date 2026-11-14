@@ -243,20 +243,25 @@ CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
 
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
 # rivals: (model, tune 0..3, paint, driver) x 5 — nearest the front of the grid
-# LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole)
+# LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole).
+# Designed with tools/fgt/field_design.py (the baked-lines rollout): cars 1..4
+# from the rivals' exact laps (lines_model.py) against the stock car's clean
+# laps (field_design_laps.json); each leader placed in race time from whole
+# races (field_design.py --adjust): docs/fgt/design.md §1.2 "The field" and
+# docs/audit/forge_gt-lines-impl.md §4 say which bracket driver wins where.
 EVENTS = [
     ("ROOKIE CUP 1",   0, 2, "",  (1500, 900, 600, 400, 250, 150),
-     [(0, 0, 1, 4), (0, 0, 6, 7), (0, 0, 3, 3), (0, 0, 0, 2), (1, 0, 5, 16)]),
+     [(0, 1, 1, 8), (0, 0, 6, 15), (0, 0, 3, 5), (0, 0, 0, 12), (1, 0, 5, 16)]),
     ("ROOKIE CUP 2",   1, 2, "",  (1800, 1100, 700, 450, 300, 150),
-     [(0, 0, 4, 2), (0, 0, 1, 5), (0, 0, 6, 2), (0, 0, 3, 5), (4, 0, 0, 8)]),
+     [(1, 0, 4, 8), (0, 0, 1, 18), (0, 0, 6, 10), (0, 0, 3, 5), (4, 0, 0, 8)]),
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
      [(0, 0, 7, 6), (1, 1, 4, 8), (0, 1, 1, 5), (1, 0, 6, 2), (1, 2, 3, 4)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(0, 3, 2, 5), (4, 0, 7, 5), (1, 2, 4, 5), (4, 0, 1, 5), (3, 2, 6, 9)]),
+     [(1, 2, 2, 18), (4, 0, 7, 12), (4, 0, 4, 5), (4, 0, 1, 12), (4, 3, 6, 6)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
      [(2, 1, 5, 2), (1, 3, 2, 1), (5, 0, 7, 4), (4, 2, 4, 2), (4, 3, 1, 3)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(0, 3, 0, 5), (4, 0, 5, 5), (1, 2, 2, 5), (4, 0, 7, 5), (3, 2, 4, 9)]),
+     [(1, 2, 0, 18), (4, 0, 5, 12), (4, 0, 2, 5), (4, 0, 7, 12), (3, 2, 4, 9)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
      [(5, 0, 3, 3), (4, 1, 0, 0), (2, 2, 5, 1), (4, 2, 2, 1), (6, 0, 7, 7)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
@@ -264,13 +269,10 @@ EVENTS = [
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
      [(4, 3, 1, 0), (7, 0, 6, 7), (5, 2, 3, 5), (7, 0, 0, 7), (7, 2, 5, 18)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(3, 2, 4, 0), (6, 0, 1, 5), (5, 2, 6, 2), (7, 0, 3, 7), (7, 1, 0, 3)]),
+     [(3, 2, 4, 0), (6, 0, 1, 5), (5, 2, 6, 2), (7, 0, 3, 7), (7, 0, 0, 10)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(5, 2, 7, 0), (7, 0, 4, 5), (7, 1, 1, 7), (7, 0, 6, 5), (7, 3, 3, 7)]),
+     [(5, 2, 7, 0), (7, 0, 4, 12), (5, 3, 1, 5), (7, 0, 6, 12), (7, 3, 3, 7)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     # (audit-7: every field's grid is in its pace order as measured parked,
-     # tools/fgt/field_sweep.py --parked; the leaders of the four fields
-     # redesigned in round 3 were slowed to about 2 % quicker than the stock car)
      [(5, 2, 2, 0), (7, 0, 7, 5), (7, 1, 4, 7), (7, 0, 1, 5), (7, 3, 6, 18)]),
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",

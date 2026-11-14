@@ -198,13 +198,21 @@ def design(e: int, laps: dict, lead=None) -> list:
         line = LINE_BY_CAR[k]
         want = sweep * (1 + TARGETS[k - 1])
         floor = times[k + 1] * (1 + SPACE)
+        # a FIELD (tests/test_fgt_tools.py): at least three different cars
+        # or tunes and four different drivers in the five — with k - 1
+        # picks left after this one, a repeat here is allowed only if they
+        # can still make up the count
+        need_car = len(used_cars) + (k - 1) < 3
+        need_drv = len(used_drv) + (k - 1) < 4
         best_c, best_cost = None, None
         for c in cands:
+            if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
+                continue
             tt = flying(tr, *c, line)
             if tt < floor or tables().car(*c)["AITOP"] > PASSABLE * vstock:
                 continue
-            cost = abs(tt / want - 1) + 0.004 * ((c[0], c[1]) in used_cars) \
-                + 0.002 * used_drv.get(c[2], 0) + 0.0005 * c[1]
+            cost = abs(tt / want - 1) + 0.006 * ((c[0], c[1]) in used_cars) \
+                + 0.004 * used_drv.get(c[2], 0) + 0.0005 * c[1]
             if best_cost is None or cost < best_cost:
                 best_c, best_cost = c, cost
         picks[k] = best_c

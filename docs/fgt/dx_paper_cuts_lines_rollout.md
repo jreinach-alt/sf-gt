@@ -39,3 +39,29 @@ Branch `claude/fgt-baked-lines`, after the spike (`0591f2ce`). Tags as
   which spends `RC_T` (the pace's scratch): cars 2–5 read their slots from
   garbage. Caught at once by the first boot (stations of 49980). The race's
   direct page has no spare word; recompute per iteration.
+- **surprise, MEDIUM — the test a fixture holds can be the wrong car.** The
+  knock test put the player beside rival 3; with the redesigned fields rival
+  3 is a quicker car (on the MIDDLE line) the stock car cannot stay beside in
+  GRAND CIRCUIT's R 200 bend, and the test read "the player never moved the
+  rival" — a fixture, not a kernel, failing. The knock is now on rival 1 (the
+  field's slowest, the car a player catches). A test that picks a rival by
+  index silently changes subject whenever a field is redesigned.
+- **clunky, MEDIUM — the catalogue's rules live only in a test.** "At least
+  three different cars or tunes and four different drivers in a field"
+  (`test_fgt_tools.py::test_the_catalogue_is_playable`) was not in the field
+  designer; five designed fields broke it and a forty-minute verification
+  round had to be thrown away. `field_design.py --design` now enforces it.
+- **surprise, HIGH — the bracket's "better" drivers are better by fractions
+  of a per cent, and traffic eats it.** Clean laps (`field_sweep.py --solo`):
+  the best of `late` / `late3` / `brake` is 0.15–3 % quicker than the sweep's
+  driver, and on STREET CUP 3 none is quicker at all. In a race from the back
+  of the grid the order of the three and the sweep's driver changes with the
+  traffic (WORLD GP 2: `brake` 0.7 s ahead of the sweep's driver with one
+  field, 0.3 s behind with the next). The leader has to sit in a window of a
+  second or less between them; deterministic, so exact, but brittle to any
+  change of field or kernel. A bracket driver meaningfully better than the
+  sweep's (a real racing line, not a corner share) would make the design
+  robust.
+- **clunky, LOW — a long foreground wait becomes a background task.** Any
+  shell call past 180 s is moved to the background; polling a long queue
+  needs a background waiter and its notification, not a foreground loop.
