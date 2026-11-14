@@ -524,3 +524,188 @@ same branch the masked word did, and they never enter the code.
 `tick-check` 0 new (352 held by the baseline); `time-check` 0 new;
 `cleanroom` clean; `map-check` 0 new (1,593 accessor sites); `register` OK
 (208 dirs); `rail-registered` OK.
+
+## Intro, round 2 (the owner's changes, and the intro audit's findings)
+
+**The owner** (on round 1's intro): *"Alright, that's fantastic. A couple
+changes. When the diagonal lines fade in at first, can we have them animated
+so it's scrolling down and to the left, at the same angle as the lines? Then,
+can we adjust the timing of the logo's fade in and wheel move towards the car
+so that the logo reaches the position of the tire on the car, then
+transitions into a wheel at the same time as when the car splash screen
+starts to appear. Dont bring in the car graphics until the logo has reached
+the position of the tire."* Branch `claude/fgt-round4-intro2` from
+`9280fcbc`; the intro audit of `9280fcbc`
+(`docs/audit/forge_gt-round4-intro-audit.md`, committed alone first) asked
+for A-1, A-2 and A-3 to be fixed here and A-5 checked.
+
+**The invariants re-derived:** (1) during the card, the lines' pixels move
+one left and one down every frame and nothing else on the card moves; (2)
+until the emblem is on the wheel — drawn there, to the pixel — the screen
+outside it is black; (3) the frame it is first drawn there is the title's
+first frame of colour and the emblem's first frame of turning into the
+wheel; (4) what it all arrives at is today's title, to the pixel.
+
+### What was built (file:line at the round-2 code commit, `e367629a`)
+
+- `tools/fgt/intro_fx.py`: `line_pattern` (:353, 45-degree lines every
+  24 px as dashes: 24 line px from dash to dash, 6 off, neighbours staggered
+  12 — asserted to repeat 24 down-left); `card_split` (:366, the words cut
+  from the committed PNG, word pixels that sat on a line re-blended over the
+  panel); `card` (:395, one palette: 0 transparent, 1 panel, 2 line — the
+  SVG's stroke at full strength, `LINE_OPACITY` :126 — 3..15 the words; a
+  blank tile, the words' tiles, the lines'; the words' 32x28 map then the
+  lines' 64x32); the timeline `model` (:178: FL_SCROLL on 110..213; the move
+  over black; from the arrival the title's level `ceil(16 k / 40)`, white,
+  the dissolve); `ARRIVE` (:262, the first frame the emblem is drawn on the
+  wheel); `dissolve` (:295, k/8 of a frame's pixels cleared in a fixed
+  hashed order).
+- `engine/features/fgt_screen/fgt_screen_fade.asm`: `fgsc_card_arm` (:64,
+  both maps; BG1SC / BG2SC / BG12NBA at the card; BG2 scroll at step 0),
+  `fgsc_card_off` (:122, stages the title's layers back), `fgsc_card_scroll`
+  (:142, step + 1 mod 24), `fgsc_fade_image` (:206, level 16 copied, :215),
+  `fgsc_fade_nmi` (:315, the scroll, then the restore, then the palette).
+- `engine/features/fgt_title/fgt_intro.asm:218`: FL_SCROLL -> the scroll.
+- Claims: `fgt_title` `fgt_ti_lines_map` (VRAM, 64x32, 2,048 words: the
+  title only, so the menu does not pay for it — cf. the audit's A-6);
+  `fgt_screen` `fgt_scrv` 4 -> 6 B and its chr claim's `layers` + bg1;
+  `fgt_ui_rom` `fgt_intro_obj` 16,384 -> 19,456 B, `fgt_intro_card_map`
+  1,792 -> 5,888 B. `tools/fgt/blob_order.py --write` re-sorted main.asm's
+  claim sites; the allocator moved five title VRAM bases (`design.md` §2.5).
+  `docs/09` census regenerated, two serves rows.
+
+### Decisions
+
+- **The lines are dashes.** They run bottom-left to top-right, so "down and
+  to the left, at the same angle as the lines" is motion along them, and an
+  unbroken line moved along itself does not change a pixel. Dashes (18 on,
+  6 off) make the motion show; the stagger between neighbours was chosen by
+  eye from three (aligned gaps read as a band sweeping across; quarter-dash
+  as noise; half-dash as rain), and half-dash also gives the fewest tiles
+  (92 card tiles of the 96 the claim holds).
+- **Speed: one pixel left and one down a frame** (60 px/s each way NTSC,
+  85 px/s along the line; 50 / 71 PAL) — the smallest whole step, no
+  strobing, and the dashes visibly travel in the 1.7 s the card is up.
+- **Seamless:** the pattern repeats every 24 px down-left; 24 does not
+  divide 256, so the step wraps at 24 and the layer is 64x32 (the window
+  never reaches the map's edge). The round-1 spacing the owner approved is
+  kept.
+- **Layers:** lines BG2 (opaque, priority), words BG1 over transparent
+  (priority; BG1 is in front of BG2 at equal priority in mode 1). BG1 is the
+  picture's layer, but the picture is black until the move is done, so BG1
+  is free for the card's words; one VBlank writes BG1SC, BG2SC, BG12NBA and
+  BG2's scroll back on the move's first frame. Cost: VRAM 2,048 words (the
+  lines' map) — 32,256 of 32,768 in the title; CGRAM nothing (the card's
+  palette 1 serves both layers); ROM +7,168 B of claims.
+- **The transition:** white on arrival, then a dissolve — the white logo
+  breaks up into the rim and spokes as the picture brightens beneath it
+  (looked at, `beats.png`: it reads as the logo becoming the wheel). A
+  dissolve rather than a crossfade because the sprites are opaque: any
+  colour they fade to hides the wheel.
+- **Timing:** the card unchanged; the move 46 frames over black (round 1's
+  morph was 72 frames with the picture fading in under it); the title's fade
+  40 frames from the arrival. 300 frames, 5.0 s NTSC, 6.0 s PAL (289
+  before). Beat table: `design.md` §3, "The power-on intro".
+- **A-5:** the lines were 41,33,49 on 16,16,24; now the SVG's stroke colour
+  at full strength, 66,49,82 (5-bit 8,6,10 on 2,2,3) — same hue, about
+  twice the contrast, still a background. A stated deviation from the SVG's
+  50 %.
+
+### Audit findings taken (A-1, A-2, A-3, A-5)
+
+- **A-1** (the flash was two frames): no flash record is the timeline's last
+  now (the last is the wheel alone at full level), and the test counts, from
+  OAM and the ring's tiles in VRAM, exactly F_FLASH = 3 white whole frames
+  and then exactly F_DIS = 3 frames of each of the seven dissolve steps.
+- **A-2:** a B case (`("b", 200)`) in the skip test.
+- **A-3:** level 16 is the blob copied, not scaled (`fgsc_fade_image:215`);
+  the probe presses START at intro frames 1, 12, 30, 45, 56, 100, 150, 220,
+  262 and 285, and the test requires the main loop's write to US_LOAD_V
+  exactly once in the press frame and the seven after (and in every
+  played-through frame). Measured: a skip during the song's load ends at
+  184–186 / 182–184 lines of 262 / 312 (it ran over 262 on NTSC); after it,
+  26.
+- A-4, A-6..A-8 not taken (optional; the new lines' map claim is
+  title-only).
+
+### Tests (`tests/test_forge_gt_intro.py`, 19; new and changed ones fault-planted)
+
+| test | reads | plant (one line, in a copy of the tree) -> result (copy's ROM md5) |
+|---|---|---|
+| `test_the_logos_card_with_its_diagonal_lines_fades_in_behind_it_and_out` (changed) | CGRAM 0..127 every card frame (levels in, hold, out); OAM (the emblem still); card tiles, the words' map and the lines' 64x32 map in VRAM vs the files and a fresh `build()`; the lines' layer decoded = `line_pattern` | `fgsc_card_arm`: the lines' map DMA source without `+ FGIN_WORDS_MAP_BYTES` -> `At index 1792 diff` (`62b0e605…`) |
+| `test_the_cards_lines_scroll_down_left_along_their_angle_and_only_they_move` (new) | every card frame's SCREENSHOT: the line pixels outside the words' cells and the emblem == the ideal pattern at exactly one step s (no seam anywhere); s + 1 mod 24 every frame (one left, one down) on 100+ consecutive frames; consecutive frames differ; at the hold every pixel outside the emblem == the words (where VRAM puts them) over the lines | `fgsc_fade_nmi`: `sbc z:FS_S` -> `sbc #0` (left only) -> `frame 112: the lines on screen are not the pattern at one step: []` (`585a291d…`) |
+| `test_the_emblem_moves_onto_the_wheel_over_black_and_the_title_waits_for_it` (new) | every frame from the card dark to the arrival (the first frame OAM puts the emblem's centre on the rim measured from the picture, its ring the rim's size from VRAM, drawn the same for the next two frames): CGRAM 0..127 all zero; the screenshot black outside the emblem; the centre closing, the ring shrinking from 27 x 27, moving on 40+ frames | `fgin_tick`: the picture's level read 8 records ahead -> `frame 254: BG colours before the emblem arrived` (`cbdd2e61…`) |
+| `test_the_title_appears_and_the_emblem_becomes_the_wheel_from_the_frame_it_arrives` (replaces the swap test) | on the arrival frame CGRAM 0..127 = the picture's palette at a level > 0 and all eight sprites palette 7, the frame before neither; then levels climbing to 16, the emblem white and on the wheel, the ring's opaque pixels (VRAM) never rising — white whole for exactly 3 frames, then 7 steps of exactly 3; parked; settled picture to the pixel; whole vs skipped intro at four effect frames | `fgin_place`: `and #FGIN_FL_FLASH` -> `and #0` -> `the emblem did not turn white on the arrival frame` (`7bf9985b…`) |
+| `test_start_skips_the_intro_from_any_point_to_the_settled_title` (x9: START at 2, 45, 95, 150, 230, 262, 280; A at 120; B at 200) | as round 1 | the skip mask without JOY_B -> `b at 200 did not skip` (the eight others pass) (`ee849b65…`) |
+| `test_every_frame_of_the_intro_fits_the_frame` (x2; probe extended) | as round 1, plus the main loop's writes to US_LOAD_V once a frame, played through and around START at ten points | `fgsc_fade_image`: the level-16 copy bypassed (`bcc @c` -> `bra @c`) -> `START at 1: the main loop ran over: [[300, 40, 0], …]` (`f399133c…`) |
+
+A first EARLY plant in `intro_fx.py` (the title from 6 frames before the
+arrival) broke the generator (a negative level byte) rather than reaching
+the ROM, and was replaced by the ASM one above. Each plant ran in an
+`rsync` copy of the worktree (the tree itself never planted); every planted
+ROM's md5 differs from the unplanted `ab89f03c…`.
+
+### Measured
+
+**Frame cost** (`<scratch>/r4intro2/cost.py` and the committed probe agree;
+lines of work after VBlank began; missed frames by the intro / effects
+counters and by the main loop's writes to US_LOAD_V):
+
+| | NTSC (of 262) | PAL (of 312) |
+|---|---|---|
+| black (the song loading), 0–29 | 170–172 | 169–171 |
+| roll + still, 30–109 | 19–184 | 19–182 |
+| the card, its lines scrolling, 110–213 | 19–45 | 19–45 |
+| the move over black, 214–259 | 19–25 | 19–25 |
+| arrival, white, dissolve, the title fading in, 260–299 | 12–123 | 12–122 |
+| settled title (600 frames) | 13–28 | 13–28 |
+| a skip frame during the song's load / after it | 184–186 / 26 | 182–184 / 26 |
+| frames missed | 0 | 0 |
+
+**Visual check (looked at).** Every frame of power-on to the settled title,
+real emulator frames (`<scratch>/r4intro2/cap2/`: `seq.gif` every frame,
+`seq_half.gif` every other at real speed, `sheet.png`, `beats.png`, and 3x
+crops `z2_hold.png`, `z2_arr.png`). The dashes travel down-left at the
+lines' angle under still words; the card fades to black and the emblem
+rolls and shrinks onto the wheel over black; on the frame it lands the car
+starts to come up and the emblem goes white and breaks up into the rim and
+spokes; the title settles as before. Judged against the owner's words: yes
+on each sentence. The lines are faint by design (a background), now plainly
+visible.
+
+### Suites and gates
+
+On `e367629a` (ROM md5 `ab89f03c73599c7ad5b92203619bf188`; the later
+commit changes a comment and docs, and rebuilds to the same md5), one module
+a process, five at a time, in a frozen copy of the tree:
+
+    test_forge_gt_intro.py       19 passed in 626.92s
+    test_forge_gt_frontend.py    40 passed in 2542.67s
+    test_forge_gt_race_view.py   26 passed in 2375.31s
+    test_forge_gt_tuning.py      22 passed in 2336.85s
+    test_forge_gt_race_rules.py  21 passed in 6528.78s
+    test_forge_gt_audio.py        6 passed in 681.02s
+    test_forge_gt_region.py      11 passed in 2903.94s
+    test_fgt_tools.py            12 passed in 18.55s
+    test_fgt_cars_convert.py     16 passed in 36.40s
+    test_fgt_sky_convert.py      30 passed in 35.57s
+    test_fgt_ui_convert.py       20 passed in 19.73s
+    test_fgt_show_convert.py     60 passed in 79.58s
+    test_fgt_tracks.py           44 passed in 183.68s
+
+327 tests (round 1's 324, the intro module 16 -> 19), none skipped.
+
+**Gates**, all exit 0: `make width-check` (0 findings, 290 files),
+`tick-check`, `time-check`, `cleanroom`, `map-check`, `register` (after
+`make register-write`: the census row for `fgt_title` gained a `vram`
+claim), `rail-registered`.
+
+### Not done / open
+
+- The lines are dashes (a deviation from the SVG's solid lines, for the
+  reason above) at full stroke colour (from its 50 %): the owner's eye.
+- A-4 (the card's fade passes through hue casts at its lowest levels) and
+  the other optional audit notes not taken.
+- No sound on the arrival (as round 1).
+- `make gates` and `make microzero racer` not run.
+

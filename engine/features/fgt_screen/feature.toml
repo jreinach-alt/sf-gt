@@ -26,17 +26,19 @@ words = 0x400
 [[claims.vram]]
 name = "fgt_pan_chr"
 kind = "chr"
-layers = ["bg2"]
+layers = ["bg2", "bg1"]
 tiles = 160              # 64 panel tiles, then the title's intro card's
-                         # (tools/fgt/intro_fx.py: 89 today)
+                         # (tools/fgt/intro_fx.py: 92 today; BG1 fetches
+                         # them too while the card's words are on it)
 tile_bytes = 32
 
 [[claims.vram]]
 name = "fgt_card_map"
 kind = "tilemap"
-words = 0x400            # the title's intro card on BG2 (BG2SC points here
-                         # until the card has faded out, then back to the
-                         # panel map)
+words = 0x400            # the title's intro card's words, on BG1 (BG1SC and
+                         # BG1's tiles point at the card until it has faded
+                         # out, then back at the picture); its scrolling
+                         # lines are on BG2, fgt_title's fgt_ti_lines_map
 
 [[claims.vram]]
 name = "fgt_pan_map"
@@ -81,8 +83,10 @@ vblank_transfers_per_frame = 1
 
 [[claims.dp]]
 name = "fgt_scrv"
-bytes = 4                # +0 the palette buffer is waiting for VBlank
-                         # +2 a BG2SC value waiting for VBlank (0: none)
+bytes = 6                # +0 the palette buffer is waiting for VBlank
+                         # +2 the card's layers: bit 0 a scroll step and
+                         # bit 1 the title's BG1/BG2 back, waiting for VBlank
+                         # +4 the lines' scroll step, 0..23
 
 [[claims.dp]]
 name = "fgt_scr"

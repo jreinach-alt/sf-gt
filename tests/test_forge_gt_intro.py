@@ -5,9 +5,11 @@ and two region probes in their own processes).
 
 The owner's storyboard: black; the SuperForge logo rolls in from off screen
 like a tyre and comes to rest; a background layer with the logo's diagonal
-lines fades in behind it; that fades out and the logo shrinks onto the
-wheel in the centre of the title's key art while the title fades in round
-it; in the last frames the logo is swapped for the real wheel; then the
+lines fades in behind it — the lines scrolling down and to the left along
+their own angle (round 2); that fades out and, over black, the logo shrinks
+onto the wheel in the centre of the title's key art; only when it is there
+does the title start to appear, and on that frame the logo starts to become
+the wheel (white, then dissolving into it as the picture fades in); then the
 title's effects and PRESS START. START skips; the code works on the settled
 title; only at power-on. tools/fgt/intro_fx.py is the timeline.
 
@@ -19,15 +21,19 @@ What each test READS (CLAUDE.md "a test name is a contract"):
     ring's radius), not a replay of the tool's table; and the emblem's tiles
     in OBJ VRAM and its palettes in CGRAM against the tool's files;
   * the card: CGRAM every frame (the card's palette at exact levels, every
-    other BG colour black), its tiles and map in VRAM against the files, and
-    a screenshot against the card decoded from those files — and the
-    diagonal lines found in the screenshot's pixels;
-  * the morph: OAM (the centre), the ring's drawn size decoded from its
-    tiles in VRAM every frame, against the rim measured HERE from the
-    converted title picture; CGRAM 0..127 against the picture's palette at
-    exact levels;
-  * the swap and the settled title: OAM (parked), screenshot pixels against
-    the converted picture, and settled frames of the whole intro against
+    other BG colour black), its tiles and two maps in VRAM against the files;
+    the lines' scroll from the SCREENSHOT every frame — the line pixels
+    against the ideal dashed pattern at one step, the step +1 a frame (one
+    left, one down), no seam; at the hold every pixel outside the emblem is
+    the words (where VRAM puts them) over the lines;
+  * the move: CGRAM 0..127 zero and the screenshot black outside the emblem
+    on every frame until the emblem's centre (OAM) and ring size (its tiles
+    in VRAM) are the rim's, measured HERE from the converted title picture;
+  * the arrival: on that frame CGRAM 0..127 is the picture's palette at a
+    level above 0 and OAM shows all eight sprites white; then the level
+    climbs to 16 while the ring's opaque pixels in VRAM fall step by step;
+  * the settled title: OAM (parked), screenshot pixels against the
+    converted picture, and settled frames of the whole intro against
     settled frames of a skipped one at the same effect frame;
   * the frame cost: US_LOAD_V every frame, and the frame counters (a missed
     frame shows as a counter that did not move by one).
@@ -143,8 +149,10 @@ def wait_t(s, t):
 @pytest.fixture(scope="module")
 def intro(tmp_path_factory):
     """The whole intro from power-on, every frame: the intro's frame, the
-    emblem in OAM, the BG palettes, the emblem's tiles; screenshots at rest,
-    at the card's hold and on the settled title."""
+    emblem in OAM, the BG palettes, the emblem's tiles — and, from just
+    before the card to the end, the screenshot of each frame (a capture
+    shows the state read just before it, and spends the frame); a
+    screenshot at rest and on the settled title."""
     tmp = tmp_path_factory.mktemp("intro")
     rec = []
     shots = {}
@@ -152,20 +160,23 @@ def intro(tmp_path_factory):
         n = s.g.intro_frames()
         wait_title(s)
         shots["obj_pal"] = s.cgram(176, 80)
-        shots["card_chr"] = s.vram(s.at("ES_V_FGT_PAN_CHR", "title") + I.PANEL_TILES * 16,
-                                   len((D.ASSETS / "fgt_intro_card_chr.bin").read_bytes()))
-        shots["card_map"] = s.vram(s.at("ES_V_FGT_CARD_MAP", "title"), 32 * 28 * 2)
+        nchr = len((D.ASSETS / "fgt_intro_card_chr.bin").read_bytes())
+        shots["card_chr"] = s.vram(s.at("ES_V_FGT_PAN_CHR", "title") + I.PANEL_TILES * 16, nchr)
+        shots["words_map"] = s.vram(s.at("ES_V_FGT_CARD_MAP", "title"), I.WORDS_MAP_BYTES)
+        shots["lines_map"] = s.vram(s.at("ES_V_FGT_TI_LINES_MAP", "title"), I.LINES_MAP_BYTES)
         while True:
-            s.m.advance(1)
             f = s.g.intro_frame()
             e = emblem(s)
-            rec.append(dict(f=f, e=e, cg=s.cgram(0, 128),
-                            ring=obj_tiles(s, 256, 4, 4) if e else None,
-                            disc=obj_tiles(s, 260, 2, 2) if e else None))
+            r = dict(f=f, e=e, cg=s.cgram(0, 128),
+                     ring=obj_tiles(s, 256, 4, 4) if e else None,
+                     disc=obj_tiles(s, 260, 2, 2) if e else None, img=None)
             if f == I.CARD0 - 3:
-                shots["rest"] = (five(s.screenshot(tmp / "rest.png")), emblem(s))
-            if f == I.HOLD0 + 30:
-                shots["hold"] = (five(s.screenshot(tmp / "hold.png")), emblem(s))
+                shots["rest"] = (five(s.screenshot(tmp / "rest.png")), e)
+            elif I.CARD0 - 2 <= f < n:
+                r["img"] = five(s.screenshot(tmp / "f.png")).astype(np.uint8)
+            else:
+                s.m.advance(1)
+            rec.append(r)
             if f >= n:
                 break
         after = []
@@ -271,24 +282,38 @@ def test_the_emblem_is_the_svgs_ring_and_discs_in_vram_cgram_and_on_screen(intro
 # =============================================================================
 # the card
 # =============================================================================
+def card_layers(intro):
+    """the card's two layers as VRAM holds them: (the words' palette-index
+    picture, 224x256, 0 = transparent; the lines' 256x512 picture)."""
+    tiles = U.decode_tiles(intro["shots"]["card_chr"], 4)
+    words_map = np.frombuffer(intro["shots"]["words_map"], dtype="<u2")
+    lines_map = np.frombuffer(intro["shots"]["lines_map"], dtype="<u2")
+    for w in list(words_map) + list(lines_map):
+        assert (w >> 10) & 7 == I.CARD_PAL and w & (1 << 13), f"map word {w:04X}: not the card's palette, priority"
+    words = U.join_tiles(tiles[(words_map.astype(int) & 0x3FF) - I.PANEL_TILES], 32)
+    t = (lines_map.astype(int) & 0x3FF) - I.PANEL_TILES
+    left, right = U.join_tiles(tiles[t[:1024]], 32), U.join_tiles(tiles[t[1024:]], 32)
+    return words, np.concatenate([left, right], axis=1)
+
+
 def test_the_logos_card_with_its_diagonal_lines_fades_in_behind_it_and_out(intro):
     """CGRAM every frame: while the emblem waits, the BG palettes are black
     but for the card's, at an exact level that climbs 0 -> 16, holds a second
     and falls back to 0 — and the emblem does not move. The card's tiles and
-    map in VRAM are the tool's files; at the hold the screenshot is the card
-    as those files draw it everywhere outside the emblem, and its plain rows
-    carry the diagonal lines: one-pixel 45-degree lines every 24 px."""
-    words = card_pal()
+    its two maps (the words', the lines' 64x32) in VRAM are the tool's files;
+    the words' layer is transparent but for the words, and the lines' layer
+    is the panel and the dashed 45-degree lines every 24 px."""
+    words_pal = card_pal()
     p = I.CARD_PAL
     # (CGRAM and OAM as read show the record two frames back: the frame's
     # data reaches the PPU in the next VBlank)
-    phase = [r for r in intro["rec"] if I.CARD0 - 4 <= r["f"] <= I.MORPH0 + 1]
+    phase = [r for r in intro["rec"] if I.CARD0 - 4 <= r["f"] <= I.MOVE0 + 1]
     lv = []
     for r in phase:
         cg = r["cg"]
         assert all(v == 0 for i, v in enumerate(cg) if not p * 16 <= i < p * 16 + 16), \
             f"frame {r['f']}: BG colours outside the card's palette are not black"
-        l = level_of(cg[p * 16:p * 16 + 16], words)
+        l = level_of(cg[p * 16:p * 16 + 16], words_pal)
         assert l is not None, f"frame {r['f']}: the card's palette is not the card's at any level"
         lv.append(l)
         assert r["e"] and r["e"]["c"] == (I.REST_X, I.REST_Y), f"frame {r['f']}: the emblem moved"
@@ -299,35 +324,92 @@ def test_the_logos_card_with_its_diagonal_lines_fades_in_behind_it_and_out(intro
     assert all(b >= a for a, b in zip(lv[:top], lv[1:top + 1])) and len(set(lv[:top])) >= 12, f"in: {lv[:top + 1]}"
     assert all(b <= a for a, b in zip(lv[end:], lv[end + 1:])) and len(set(lv[end:])) >= 12, f"out: {lv[end:]}"
     assert end - top >= 55 and set(lv[top:end + 1]) == {16}, "the card does not hold a second"
-    chr_b = (D.ASSETS / "fgt_intro_card_chr.bin").read_bytes()
-    map_b = (D.ASSETS / "fgt_intro_card_map.bin").read_bytes()
-    assert intro["shots"]["card_chr"] == chr_b and intro["shots"]["card_map"] == map_b
-    tiles = U.decode_tiles(chr_b, 4)
-    mw = np.frombuffer(map_b, dtype="<u2")
-    p5 = np.array([(w & 31, (w >> 5) & 31, (w >> 10) & 31) for w in words])
-    want = np.zeros((224, 256, 3), dtype=int)
-    for t, w in enumerate(mw):
-        assert (w >> 10) & 7 == p
-        px = tiles[(w & 0x3FF) - I.PANEL_TILES]
-        want[(t // 32) * 8:(t // 32) * 8 + 8, (t % 32) * 8:(t % 32) * 8 + 8] = p5[px]
-    img, e = intro["shots"]["hold"]
-    cx, cy = e["c"]
-    box = np.zeros((224, 256), dtype=bool)
-    box[cy - 32:cy + 32, cx - 32:cx + 32] = True
-    bad = np.any(img != want, axis=2) & ~box
-    assert not bad.any(), f"{bad.sum()} pixels differ from the card, e.g. {list(zip(*np.nonzero(bad)))[:4]}"
-    bg = tuple(p5[1])                                   # the panel: the commonest
-    plain = img[:56]                                    # rows above the words
-    line = {tuple(v) for v in plain.reshape(-1, 3)} - {bg}
-    assert len(line) == 1, f"the plain rows hold {len(line) + 1} colours"
-    yy, xx = np.nonzero(np.any(plain != bg, axis=2))
-    phases = {int((x + y) % 24) for x, y in zip(xx, yy)}
-    assert len(yy) > 400 and len(phases) == 1, f"the lines are not 45-degree lines every 24 px: {phases}"
-    assert all(np.any(plain[y] != bg) for y in range(56)), "a plain row with no line"
+    files = I.build()[0]
+    m = files["fgt_intro_card_map.bin"]
+    assert intro["shots"]["card_chr"] == (D.ASSETS / "fgt_intro_card_chr.bin").read_bytes() == files["fgt_intro_card_chr.bin"]
+    assert intro["shots"]["words_map"] + intro["shots"]["lines_map"] == m == \
+        (D.ASSETS / "fgt_intro_card_map.bin").read_bytes()
+    words, lines = card_layers(intro)
+    assert 1500 < np.count_nonzero(words) < 4000, "the words' layer is not the words over transparent"
+    yy, xx = np.mgrid[0:256, 0:512]
+    assert np.array_equal(lines == 2, I.line_pattern(xx, yy)) and set(np.unique(lines)) == {1, 2}, \
+        "the lines' layer is not the panel and the dashed lines"
+    on = (xx + yy) % 24 == I.LINE_PHASE
+    assert np.array_equal(on & (lines == 2), lines == 2) and 0.6 < (lines == 2).sum() / on.sum() < 0.9, \
+        "the lines are not 45-degree lines every 24 px, in dashes"
+
+
+def plain_colours(img, box):
+    """the panel (the commonest colour outside `box`) and the line colour
+    (the next, in the rows above the words), or None while they are one."""
+    flat = img[~box]
+    cols, counts = np.unique(flat.reshape(-1, 3), axis=0, return_counts=True)
+    panel = tuple(cols[counts.argmax()])
+    top = img[:80][~box[:80]].reshape(-1, 3)
+    rest = [tuple(c) for c in np.unique(top, axis=0) if tuple(c) != panel]
+    return panel, (rest[0] if len(rest) == 1 else None)
+
+
+def test_the_cards_lines_scroll_down_left_along_their_angle_and_only_they_move(intro):
+    """The owner: the diagonal lines, as they fade in, scroll down and to the
+    left at the lines' own angle. Every frame of the card, from the
+    screenshot: the line pixels (everywhere outside the words' cells and the
+    emblem) are exactly the lines' pattern — 45-degree dashed lines every
+    24 px — shifted by (-s, +s) for one step s, with no seam anywhere on
+    screen; s goes up by one EVERY frame (one pixel left and one down: equal
+    steps, down-left) from the card's first visible frame to its last,
+    wrapping at 24 where the pattern repeats; and the picture really moves
+    (no two consecutive frames' lines are the same). At the hold the whole
+    frame outside the emblem is the words (fixed: their pixels where VRAM's
+    words layer puts them, every frame) over the lines at that step."""
+    words, _lines = card_layers(intro)
+    wcell = np.zeros((224, 256), dtype=bool)
+    for ty in range(28):
+        for tx in range(32):
+            if words[ty * 8:ty * 8 + 8, tx * 8:tx * 8 + 8].any():
+                wcell[ty * 8:ty * 8 + 8, tx * 8:tx * 8 + 8] = True
+    yy, xx = np.mgrid[0:224, 0:256]
+    ideal = [I.line_pattern(xx + s, yy + I.LINE_PERIOD - s) for s in range(I.LINE_PERIOD)]
+    words_pal = card_pal()
+    p5 = np.array([(w & 31, (w >> 5) & 31, (w >> 10) & 31) for w in words_pal])
+    steps, moved, held = [], 0, 0
+    prev_mask = None
+    for r in intro["rec"]:
+        if r["img"] is None or not (I.CARD0 - 2 <= r["f"] <= I.MOVE0 + 2) or not r["e"]:
+            continue
+        img = r["img"].astype(int)
+        cx, cy = r["e"]["c"]
+        box = np.zeros((224, 256), dtype=bool)
+        box[cy - 32:cy + 32, cx - 32:cx + 32] = True
+        panel, line = plain_colours(img, box | wcell)
+        if line is None:
+            continue                                    # (the lines and panel one colour)
+        mask = np.all(img == line, axis=2)
+        out = ~(box | wcell)
+        hits = [s for s in range(I.LINE_PERIOD) if np.array_equal(mask[out], ideal[s][out])]
+        assert len(hits) == 1, f"frame {r['f']}: the lines on screen are not the pattern at one step: {hits}"
+        steps.append((r["f"], hits[0]))
+        if prev_mask is not None:
+            moved += not np.array_equal(prev_mask, mask[out])
+        prev_mask = mask[out]
+        if level_of(r["cg"][I.CARD_PAL * 16:I.CARD_PAL * 16 + 16], words_pal) == 16:
+            # the hold: words over the lines, exactly, outside the emblem
+            held += 1
+            want = np.where(ideal[hits[0]][..., None], p5[2], p5[1])
+            want = np.where((words > 0)[..., None], p5[words], want)
+            bad = np.any(img != want, axis=2) & ~box
+            assert not bad.any(), f"frame {r['f']}: {bad.sum()} pixels are not the words over the lines"
+    assert len(steps) >= I.MOVE0 - I.CARD0 - 12, f"the lines were seen on {len(steps)} frames"
+    assert held >= 55, f"{held} hold frames compared"
+    fs = [f for f, _s in steps]
+    assert fs == list(range(fs[0], fs[0] + len(fs))), f"frames with the lines: {fs}"
+    for (f0, a), (f1, b) in zip(steps, steps[1:]):
+        assert b == (a + 1) % I.LINE_PERIOD, f"frame {f1}: the lines stepped {a} -> {b}, not one left and one down"
+    assert moved == len(steps) - 1, f"the lines moved on {moved} of {len(steps) - 1} frames"
 
 
 # =============================================================================
-# the morph, the swap, the settled title
+# the move, the arrival, the swap, the settled title
 # =============================================================================
 def rim():
     """The front wheel's rim in the converted title picture: the bright
@@ -341,52 +423,112 @@ def rim():
     return ((x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2), ((x1 - x0 + 1) / 2, (y1 - y0 + 1) / 2)
 
 
-def test_the_emblem_shrinks_onto_the_front_wheel_while_the_title_fades_in(intro):
-    """Every frame of the morph: the emblem's centre (OAM) closes on the rim
-    measured from the title picture and ends on it; the ring's drawn size,
-    decoded from its tiles in VRAM, shrinks from the emblem's to the rim's;
-    and all through it the BG palettes are the title picture's at an exact
-    level climbing 0 -> 16 — the title fading in round the moving emblem."""
+def ring_size(r):
+    ys, xs = np.nonzero(r["ring"])
+    return (32 - xs.min(), 32 - ys.min())
+
+
+def same_shape(a, b):
+    """two frames' emblems drawn alike: centre, discs' places, tiles."""
+    return a["e"] and b["e"] and a["e"]["c"] == b["e"]["c"] and a["e"]["offs"] == b["e"]["offs"] and \
+        np.array_equal(a["ring"], b["ring"]) and np.array_equal(a["disc"], b["disc"])
+
+
+def arrival(intro):
+    """the index in the record of the first frame the emblem is on the wheel
+    — its centre on the rim's, its ring the rim's size — and done moving
+    and shrinking (drawn the same on the next two frames)."""
+    (rx0, ry0), (rrx, rry) = rim()
+    rec = intro["rec"]
+    for i, r in enumerate(rec[:-2]):
+        if r["f"] > I.MOVE0 and r["e"] and abs(r["e"]["c"][0] - rx0) <= 0.5 and r["e"]["c"][1] == ry0 and \
+                abs(ring_size(r)[0] - rrx) <= 0.5 and abs(ring_size(r)[1] - rry) <= 1 and \
+                same_shape(r, rec[i + 1]) and same_shape(r, rec[i + 2]):
+            return i
+    raise AssertionError("the emblem never arrived on the wheel")
+
+
+def test_the_emblem_moves_onto_the_wheel_over_black_and_the_title_waits_for_it(intro):
+    """The owner: 'Dont bring in the car graphics until the logo has reached
+    the position of the tire.' Every frame from the card gone to the emblem's
+    arrival: CGRAM 0..127 all zero (the title's colours, and the card's,
+    black) and the screenshot black everywhere outside the emblem; the
+    emblem's centre (OAM) closes on the rim measured from the title picture
+    and its ring's drawn size, decoded from its tiles in VRAM, shrinks from
+    the emblem's to the rim's — all of it moving (40 frames and more) over
+    black — and the frame it is first on the wheel is the first the title
+    has any colour."""
     (rx0, ry0), (rrx, rry) = rim()
     assert abs(rx0 - 145) <= 1 and abs(ry0 - 132) <= 1, f"the rim is not where the tool says: {rx0, ry0}"
-    words = title_pal()
-    rows = [r for r in intro["rec"] if I.MORPH0 < r["f"] <= I.FRAMES - 1 and r["e"]]
-    assert len(rows) >= I.F_MORPH, f"the morph was shown on {len(rows)} frames"
-    dist, size, lv, moving = [], [], [], 0
-    prev = None
+    a = arrival(intro)
+    rows = [r for r in intro["rec"][:a] if r["f"] > I.MOVE0 + 1]
+    assert len(rows) >= I.F_MOVE - 4, f"the move was shown on {len(rows)} frames"
+    dist, size, moving, prev = [], [], 0, None
     for r in rows:
+        assert all(v == 0 for v in r["cg"]), f"frame {r['f']}: BG colours before the emblem arrived"
         cx, cy = r["e"]["c"]
+        box = np.zeros((224, 256), dtype=bool)
+        box[max(0, cy - 32):cy + 32, max(0, cx - 32):cx + 32] = True
+        lit = np.any(r["img"] > 0, axis=2) & ~box
+        assert not lit.any(), f"frame {r['f']}: {lit.sum()} lit pixels outside the emblem before it arrived"
         dist.append(math.hypot(cx - rx0, cy - ry0))
-        q = r["ring"]
-        ys, xs = np.nonzero(q)
-        size.append((32 - xs.min(), 32 - ys.min()))
+        size.append(ring_size(r))
+        moving += prev is not None and prev != (cx, cy)
+        prev = (cx, cy)
+    assert all(b <= a_ + 0.01 for a_, b in zip(dist, dist[1:])) and dist[0] > 50, f"the emblem did not close on the wheel: {dist}"
+    assert all(b[0] <= a_[0] and b[1] <= a_[1] for a_, b in zip(size, size[1:])), f"the ring grew: {size}"
+    assert size[0] == (27, 27), f"the ring began at {size[0]}"
+    assert moving >= 40, f"the emblem moved on {moving} frames over black"
+
+
+def test_the_title_appears_and_the_emblem_becomes_the_wheel_from_the_frame_it_arrives(intro, tmp_path):
+    """The owner: the logo 'transitions into a wheel at the same time as when
+    the car splash screen starts to appear'. On the frame the emblem is
+    first on the wheel (and not before — the test above): CGRAM 0..127 is
+    the title picture's palette at a level above 0 and all eight sprites turn
+    white (OBJ palette 7); from there the picture's level climbs every few
+    frames to 16 while the white emblem dissolves — its ring's opaque pixels
+    in VRAM fewer at each step, at least five steps, inside the fade — until
+    it is gone (OAM parked) and stays gone (100 frames). The settled title,
+    at an effect frame with nothing over the picture, is the converted
+    picture to the pixel — the wheel is the art's own; and its later frames
+    are pixel for pixel those of a title whose intro was skipped."""
+    words = title_pal()
+    a = arrival(intro)
+    rec = intro["rec"]
+    assert all(v == 0 for v in rec[a - 1]["cg"]), "the title had colour before the emblem arrived"
+    l0 = level_of(rec[a]["cg"], words)
+    assert l0 is not None and l0 > 0, f"the title did not start to appear on the arrival frame (level {l0})"
+    assert all(o["pal"] == 7 for o in rec[a]["e"]["discs"] + rec[a]["e"]["quads"]), \
+        "the emblem did not turn white on the arrival frame"
+    assert not any(o["pal"] == 7 for o in rec[a - 1]["e"]["discs"]), "the emblem was white before it arrived"
+    lv, counts = [], []
+    for r in rec[a:]:
         l = level_of(r["cg"], words)
         assert l is not None, f"frame {r['f']}: CGRAM 0..127 is not the title's palette at any level"
         lv.append(l)
-        if prev and prev != (cx, cy) and 0 < l < 16:
-            moving += 1
-        prev = (cx, cy)
-    assert all(b <= a + 0.01 for a, b in zip(dist, dist[1:])), f"the emblem did not close on the wheel: {dist}"
-    assert dist[0] > 50 and dist[-1] <= 0.75, f"the emblem ended {dist[-1]:.1f} px from the rim"
-    assert all(b[0] <= a[0] and b[1] <= a[1] for a, b in zip(size, size[1:])), f"the ring grew: {size}"
-    assert size[0] == (27, 27), f"the ring began at {size[0]}"
-    assert abs(size[-1][0] - rrx) <= 1 and abs(size[-1][1] - rry) <= 1, \
-        f"the ring ended {size[-1]}, the rim is {(rrx, rry)}"
-    assert lv[0] <= 1 and lv[-1] == 16 and all(b >= a for a, b in zip(lv, lv[1:])), f"the title's levels: {lv}"
-    assert len(set(lv)) >= 15 and moving >= 40, f"{moving} frames of the emblem moving while the title fades in"
-
-
-def test_the_emblem_is_swapped_for_the_wheel_and_the_title_is_todays(intro, tmp_path):
-    """The last frames: the emblem flashes white (OBJ palette 7, all eight
-    sprites), then it is gone (OAM parked) and stays gone (100 frames); the settled title,
-    at an effect frame with nothing over the picture, is the converted
-    picture to the pixel — the wheel is the art's own; and its later frames,
-    with the sweep, glints and prompt running, are pixel for pixel the frames
-    of a title whose intro was skipped (test_start_skips...: that one is
-    compared with the picture too)."""
-    tail = [r for r in intro["rec"] if r["f"] >= I.FLASH0 - 2]
-    flash = [r for r in tail if r["e"] and all(o["pal"] == 7 for o in r["e"]["discs"] + r["e"]["quads"])]
-    assert len(flash) >= 2, "no white flash before the swap"
+        if r["e"]:
+            assert r["e"]["c"] == rec[a]["e"]["c"], f"frame {r['f']}: the emblem left the wheel"
+            assert all(o["pal"] == 7 for o in r["e"]["discs"] + r["e"]["quads"]), f"frame {r['f']}: not white"
+            counts.append((l, int(np.count_nonzero(r["ring"]))))
+    assert all(b >= a_ for a_, b in zip(lv, lv[1:])) and lv[-1] == 16 and len(set(lv)) >= 14, f"the title's levels: {lv}"
+    assert all(b[1] <= a_[1] for a_, b in zip(counts, counts[1:])), f"the dissolve went back: {counts}"
+    steps = {c for l, c in counts if 0 < l < 16}
+    assert len(steps) >= 6 and counts[-1][1] < counts[0][1] / 4, f"the emblem did not dissolve in the fade: {counts}"
+    # the white emblem whole for exactly F_FLASH frames, then each dissolve
+    # step for exactly F_DIS frames, as OAM and VRAM show them (audit A-1:
+    # a last record parked in its own tick never reaches the PPU)
+    whole = int(np.count_nonzero(I.ring_quadrant(*I.q_ring(I.WHEEL_RX, I.WHEEL_RY))))
+    assert counts[0][1] == whole, f"the white emblem is not the whole ring: {counts[0][1]} of {whole} pixels"
+    runs = []
+    for _l, c in counts:
+        if runs and runs[-1][0] == c:
+            runs[-1][1] += 1
+        else:
+            runs.append([c, 1])
+    assert [n for _c, n in runs] == [I.F_FLASH] + [I.F_DIS] * (I.DIS_STEPS - 1), \
+        f"white then the dissolve's steps, frames each: {[n for _c, n in runs]}"
+    assert rec[-1]["e"] is None, "the emblem was never parked"
     # (OAM as the PPU has it is the tick before's: the settle frame's
     # parking reaches it in the next VBlank)
     assert all(e is None for e in intro["after"]), "the emblem is still in OAM"
@@ -406,10 +548,12 @@ def test_the_emblem_is_swapped_for_the_wheel_and_the_title_is_todays(intro, tmp_
 # START, the code, power-on only
 # =============================================================================
 @pytest.mark.parametrize("button,at", [("start", 2), ("start", 45), ("start", 95), ("start", 150),
-                                       ("start", 230), ("start", 286), ("a", 120)])
+                                       ("start", 230), ("start", 262), ("start", 280), ("a", 120),
+                                       ("b", 200)])
 def test_start_skips_the_intro_from_any_point_to_the_settled_title(button, at, tmp_path):
     """START (and the title's other keys) at any stage — black, the roll,
-    the card, the morph, the flash — goes straight to the settled title: the
+    the card (its lines scrolling, its words on BG1), the move over black,
+    the arrival's white, the dissolve — goes straight to the settled title: the
     emblem out of OAM, CGRAM 0..127 the picture's palette exactly, the
     picture on screen to the pixel at a clean effect frame; the press does
     not also leave the title; a second START does."""
@@ -499,18 +643,27 @@ def probes(tmp_path_factory):
 def test_every_frame_of_the_intro_fits_the_frame(probes, region):
     """US_LOAD_V every frame from the title's first to 300 frames after the
     intro, on each console: the intro's frame counter moves exactly one a
-    frame and then the effects' does (a missed frame would hold one); no
-    frame's work ends later than 95% of the frame after VBlank begins; the
-    settled title's frames stay within the 40 lines they took before the
-    intro existed."""
+    frame and then the effects' does (a missed frame would hold one), and
+    the main loop writes its stamp exactly once in every frame; no frame's
+    work ends later than 95% of the frame after VBlank begins; the settled
+    title's frames stay within the 40 lines they took before the intro
+    existed. And START pressed at ten points from the title song's load to
+    the dissolve: the press frame and those after it all finish in their
+    frame."""
     p = probes[region]
     lines = 312 if region == "pal" else 262
     assert p["pal_flag"] == (region == "pal")
-    fs = [f for f, _v in p["intro"]]
+    fs = [f for f, _v, _w in p["intro"]]
     assert fs == list(range(fs[0], fs[0] + len(fs))) and fs[-1] == I.FRAMES, f"intro frames: {fs[:5]}..{fs[-5:]}"
-    ts = [t for t, _v in p["settled"]]
+    ts = [t for t, _v, _w in p["settled"]]
     assert ts == list(range(ts[0], ts[0] + len(ts))), "a settled frame was missed"
-    late = [(v - 225) % lines for _f, v in p["intro"]]
+    assert all(w == 1 for _f, _v, w in p["intro"] + p["settled"]), "the main loop ran over a frame"
+    late = [(v - 225) % lines for _f, v, _w in p["intro"]]
     assert max(late) < 0.95 * lines, f"an intro frame ended {max(late)} lines after VBlank began"
-    settled = [(v - 225) % lines for _t, v in p["settled"]]
+    settled = [(v - 225) % lines for _t, v, _w in p["settled"]]
     assert max(settled) <= 40, f"a settled title frame took {max(settled)} lines"
+    # START at every stage, the title song's load included (audit A-3): the
+    # press frame and the frames after it each finish in their frame
+    for at, rows in p["skips"].items():
+        assert rows[-1][0] == I.FRAMES, f"START at {at} did not skip: {rows}"
+        assert all(w == 1 for _f, _v, w in rows), f"START at {at}: the main loop ran over: {rows}"
