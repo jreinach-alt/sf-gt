@@ -61,8 +61,14 @@ def measure(event: int, seconds: float, noline: bool = False) -> dict:
             if g.race("US_PHASE") != 1:
                 continue
             p = [m.read_u16(W, prof + 2 * k) for k in range(16 if wide else 9)]
-            costs.append((p[8] - p[7]) % lines)
             kern.append((p[1] - p[0]) % lines)
+            # the rivals' stamps count only when this frame's race tick wrote
+            # them: inside its own window, stamps 0..1 (the race's first frame
+            # carries the setup frame's stamps 7 and 8 — a stale pair read as
+            # a 183-line tick, audit-1 A1-10)
+            win = (p[1] - p[0]) % lines
+            if (p[7] - p[0]) % lines <= win and (p[8] - p[0]) % lines <= win:
+                costs.append(((p[8] - p[7]) % lines, racing, g.race("US_TICKS")))
             if wide and p[9]:
                 # car 5's tick, by part (the profiling build's FGT_PROF5 stamps):
                 # 9 in, 13 speed done, 14 a station step done (stale when none),
@@ -73,10 +79,12 @@ def measure(event: int, seconds: float, noline: bool = False) -> dict:
                 parts["speed"].append((p[13] - p[9]) % lines)
                 parts["to_place"].append((p[15] - p[13]) % lines)
                 parts["place"].append((p[10] - p[15]) % lines)
-    s = sorted(costs)
+    s = sorted(c for c, _f, _t in costs)
+    worst = max(costs, default=(0, 0, 0))
     pm = {k: (sum(v) / len(v), max(v)) for k, v in parts.items() if v}
-    return {"parts": pm, "lines": lines, "n": len(costs), "mean": sum(costs) / max(len(costs), 1),
+    return {"parts": pm, "lines": lines, "n": len(costs), "mean": sum(s) / max(len(s), 1),
             "p99": s[int(0.99 * (len(s) - 1))] if s else 0, "max": s[-1] if s else 0,
+            "max_at": {"racing_frame": worst[1], "race_tick": worst[2]},
             "kernel_mean": sum(kern) / max(len(kern), 1), "kernel_max": max(kern) if kern else 0}
 
 
@@ -93,7 +101,8 @@ def main() -> int:
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
     r = measure(a.event, a.seconds, a.noline)
     print(f"event {a.event} ({r['lines']} lines): {r['n']} racing frames; the rivals a tick: "
-          f"mean {r['mean']:.1f} lines, p99 {r['p99']}, worst {r['max']}; "
+          f"mean {r['mean']:.1f} lines, p99 {r['p99']}, worst {r['max']} "
+          f"(racing frame {r['max_at']['racing_frame']}, race tick {r['max_at']['race_tick']}); "
           f"race tick + sound (stamps 0..1): mean {r['kernel_mean']:.1f}, worst {r['kernel_max']}")
     if r["parts"]:
         print("  car 5's tick by part (mean, worst lines): " +

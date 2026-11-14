@@ -15,10 +15,23 @@ circuit's own floor (the map and surface table the ROM was built from):
     being tested, so it cannot be the evidence);
   * passes: every change of order between two rivals along the lap that
     lasts two seconds, where it happened (the station, and whether the
-    centre line bends there), and whether the pair touched (their boxes
-    overlapped, fgtr_collide's test) or either left the road within two
-    seconds of it; plus the kernel's own pass count (US_PASSN);
-  * contacts: ticks a rival touched another rival, or the player;
+    centre line bends there), and whether the pair touched (the kernel's
+    contact hold, below) or either left the road within two seconds of it;
+    plus the kernel's own pass count (US_PASSN), and every pass the kernel
+    began (CF_PASS set on a line, not a merge) with how it ended: by (the
+    passer ahead of the passed car when CF_PASS clears) or dropped back;
+  * contacts: read from the kernel's own contact hold — fgtl_bump re-arms a
+    rival's CF_HIT to FGT_LN_HIT on every tick fgtr_collide finds it touching
+    a car (HIT rising, or held, against its once-a-tick count down) — and
+    given to the pair when both rivals' holds were re-armed with their boxes
+    within a push of touching; NOT a box overlap at the frame's end, which
+    fgtr_collide has already pushed apart (audit-1 A1-3: 34 contact ticks,
+    0 overlaps); the overlaps are kept as `overlap_rr` for comparison;
+  * yields and slow spans: each rival's spans giving way (CF_PASS's yield
+    bit), and its longest span more than a texel a tick under both its own
+    pace (CF_TGTE) and the speed of every car up to eight stations ahead of
+    it, not gaining speed, on the road, free of contact (a crawl: audit-1
+    A1-2; a car accelerating to its pace gains speed every tick);
   * laps: each car's lap times (--driver parked: the player parked off the
     circuit, as field_sweep.py --parked, so nobody eases) against
     tools/fgt/lines_model.py's prediction for a car alone on its line.
@@ -93,6 +106,31 @@ def _put(m, g, car, name, value):
     m.write_bytes(W, base + fi * N * 2 + car * 2, struct.pack("<H", value & 0xFFFF))
 
 
+def kernel_contacts(prev: list, cars: list, dt: int) -> list:
+    """The contacts the kernel registered over `dt` race ticks between two
+    reads of the cars: a rival whose contact hold (CF_HIT, counted down once
+    a tick, set to FGT_LN_HIT by fgtl_bump on a contact tick) is higher than
+    its count down from `prev` allows was in contact. Returns (i, j) for each:
+    j the other rival when both were re-armed and their boxes are within a
+    push of touching, 0 the player when it is that near, -1 unknown."""
+    hit = [i for i in range(1, len(cars))
+           if cars[i]["HIT"] and cars[i]["HIT"] > prev[i]["HIT"] - max(dt, 1)]
+    near = RADIUS + 3                       # boxes touching, then a texel's push each
+
+    def close(a, b):
+        return abs(wrap(cars[a]["X"] - cars[b]["X"])) <= near and abs(wrap(cars[a]["Y"] - cars[b]["Y"])) <= near
+    out = []
+    for i in hit:
+        rr = [j for j in hit if j != i and close(i, j)]
+        if rr:
+            out.extend((i, j) for j in rr if j > i)
+        elif close(i, 0):
+            out.append((i, 0))
+        else:
+            out.append((i, -1))
+    return out
+
+
 def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int = 0,
           trace: int = 0, slow_car: int = 0, slow_top: int = 0, pass_window: bool = True) -> dict:
     """Race `event` with the sweep's driver ("sweep"), the pack driver
@@ -127,8 +165,16 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 _put(m, g, 0, nm, v)
         off = {i: 0 for i in range(1, N)}
         off_where = {i: [] for i in range(1, N)}
-        touch_rr = 0
+        overlap_rr = 0
         touch_pl = 0
+        contacts = []       # (tick, i, j): the kernel's contact hold (kernel_contacts)
+        yields = {i: [] for i in range(1, N)}
+        ystart = {i: None for i in range(1, N)}
+        slow = {i: 0 for i in range(1, N)}
+        slow_max = {i: (0, None) for i in range(1, N)}
+        episodes = []       # passes the kernel began: passer, passed, start, end, by
+        ep_open = {}
+        prev = cars
         crossed = {i: [] for i in range(N)}
         seen = [c["LAP"] for c in cars]
         order = {}          # (a, b) -> (sign, since tick, candidate sign)
@@ -147,9 +193,48 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
             phase = g.race("US_PHASE")
             if phase not in (1, 2):
                 break
+            now0 = ticks
             now = g.race("US_TICKS")
+            ticks = now
             cars = g.cars()
             racing += 1
+            for i, j in kernel_contacts(prev, cars, now - now0):
+                contacts.append((now, i, j))
+            for i in range(1, N):
+                c = cars[i]
+                # ---- the yield spans; a crawl: more than a texel a tick under its
+                # pace and under every car up to eight stations ahead, on the road
+                if c["PASS"] & 128:
+                    if ystart[i] is None:
+                        ystart[i] = [now, c["SPD"]]
+                    ystart[i][1] = min(ystart[i][1], c["SPD"])
+                elif ystart[i] is not None:
+                    yields[i].append((ystart[i][0], now, ystart[i][1]))
+                    ystart[i] = None
+                lim = c["TGTE"]
+                for j in range(1, N):
+                    gap = (cars[j]["ST"] - c["ST"]) % S
+                    if j != i and 0 < gap <= 8:
+                        lim = min(lim, cars[j]["SPD"])
+                if c["SPD"] + 256 < lim and c["SPD"] <= prev[i]["SPD"] and c["HIT"] == 0 \
+                        and not offroad(floor.surf(c["X"], c["Y"])):
+                    slow[i] += 1
+                    if slow[i] > slow_max[i][0]:
+                        slow_max[i] = (slow[i], now)
+                else:
+                    slow[i] = 0
+                # ---- a pass the kernel began (on a line, not a merge), and how it ended
+                ps, pq = c["PASS"], prev[i]["PASS"]
+                if i not in ep_open and ps and not (ps & 32) and c["LN"] < 3:
+                    ep_open[i] = {"passer": i, "passed": (ps & 14) >> 1, "start": now}
+                elif i in ep_open and not ps:
+                    e = ep_open.pop(i)
+                    j = e["passed"]
+                    pi = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
+                    pj = (cars[j]["LAP"] * S + cars[j]["ST"]) * 4096 + cars[j]["SF"]
+                    e.update(end=now, by=pi > pj)
+                    episodes.append(e)
+            prev = cars
             for i, c in enumerate(cars):
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
@@ -176,7 +261,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 for b in range(a + 1, N):
                     cb = cars[b]
                     if abs(wrap(ca["X"] - cb["X"])) <= RADIUS and abs(wrap(ca["Y"] - cb["Y"])) <= RADIUS:
-                        touch_rr += 1
+                        overlap_rr += 1
                     pa = row[a - 1][3]
                     pb = row[b - 1][3]
                     sg = 1 if pa > pb else -1
@@ -190,9 +275,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                         passer, passed = (a, b) if sg > 0 else (b, a)
                         t0 = st[3]
                         win = [(t, rw) for t, rw in hist if t0 - 600 <= t <= t0 + 120]
-                        touched = any(abs(wrap(rw[a - 1][0] - rw[b - 1][0])) <= RADIUS
-                                      and abs(wrap(rw[a - 1][1] - rw[b - 1][1])) <= RADIUS
-                                      for _t, rw in win)
+                        touched = any(t0 - 600 <= t <= now and {i, j} == {a, b} for t, i, j in contacts)
                         offr = any(rw[a - 1][2] or rw[b - 1][2] for _t, rw in win)
                         at = next((rw for t, rw in win if t >= t0), row)
                         passes.append({"tick": t0, "passer": passer, "passed": passed,
@@ -209,6 +292,10 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
             if driver != "parked" and phase == 2 and g.race("US_DONE") >= N:
                 break
         passn = m.read_u16(W, passn_at)
+        for i in range(1, N):
+            if ystart[i] is not None:
+                yields[i].append((ystart[i][0], None, ystart[i][1]))
+    contact_rr = [(t, i, j) for t, i, j in contacts if j > 0]
     # ---- each pass: contact or off-road within two seconds of it? ----------
     # (re-read from a second pass over nothing: the window check is done from
     # the per-pass record below, kept simple: contact counts are global)
@@ -218,7 +305,11 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
         pl = LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=3)
         pred[i] = [t / 60.0 for t in pl]
     return {"event": event, "driver": driver, "frames": racing,
-            "off": off, "off_where": off_where, "touch_rr": touch_rr, "touch_pl": touch_pl,
+            "off": off, "off_where": off_where, "contact_rr": len(contact_rr), "contact_rr_at": contact_rr[:40],
+            "contact_pl": sum(1 for _t, _i, j in contacts if j == 0),
+            "contact_unknown": sum(1 for _t, _i, j in contacts if j < 0),
+            "overlap_rr": overlap_rr, "touch_pl": touch_pl,
+            "yields": yields, "slow_max": slow_max, "episodes": episodes, "episodes_open": list(ep_open.values()),
             "passes": passes, "passn": passn, "laps": lapt, "pred": pred, "params": params,
             "place": None}
 
@@ -355,6 +446,80 @@ def analyse_knock(trace: list, where: str) -> dict:
             "offroad_ticks": sum(1 for t in trace if offroad(t["surf"])), "trace": trace}
 
 
+def asm_const(name: str) -> int:
+    """An equate of fgt_lines.asm (`NAME = a * b` or `NAME = n`), evaluated."""
+    import re
+    src = (ROOT / "engine" / "features" / "fgt_race" / "fgt_lines.asm").read_text()
+    mt = re.search(rf"^{name}\s*=\s*([0-9 *]+)", src, re.M)
+    v = 1
+    for part in mt.group(1).split("*"):
+        v *= int(part)
+    return v
+
+
+def push_max(event: int, cars=(1, 5), sides=(1, -1), settle: float = 25.0) -> list:
+    """The furthest a push can leave a rival off its line, and its rejoin
+    from there (audit-1 A1-0). The player parked off the circuit; `settle`
+    seconds after the green, each rival of `cars` in turn, once it is on its
+    own line with nothing running, is put where fgtl_bump's bound leaves a
+    car pushed toward `side` (+1 the right of travel): its offset from the
+    centre line one sixteenth of a texel inside FGT_LN_ROOM, so its offset
+    from its own line is ROOM plus or less the line's there (up to 40 texels:
+    an INSIDE car pushed out, a WIDE car pushed in) — CF_LAT, with the
+    contact hold (CF_HIT) at FGT_LN_HIT as a push leaves it. Then every tick
+    until it is back on its line: its world position, offset, speed. Returns
+    one record per push: `trace` from the first tick placed there."""
+    room = asm_const("FGT_LN_ROOM")
+    hit = asm_const("FGT_LN_HIT")
+    out = []
+    with Machine(str(play.ROM)) as m:
+        g = _boot(m, event)
+        track = g.g8("US_TRACK")
+        floor = Floor(track, play.ASSETS)
+        path = g.load_path(track)
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        clear, px, py = FS._far_from(path)
+        _put(m, g, 0, "PLACE", N)
+        _put(m, g, 0, "AITOP", 0)
+        _put(m, g, 0, "SPD", 0)
+        for nm, v in (("X", px), ("OX", px), ("Y", py), ("OY", py)):
+            _put(m, g, 0, nm, v)
+        m.advance(int(settle * 60))
+        for car in cars:
+            for side in sides:
+                n = 0
+                while n < 3000:
+                    r = g.cars()[car]
+                    if r["LN"] == r["HOME"] and r["LAT"] == 0 and r["MK"] == 0 and r["PASS"] == 0 \
+                            and r["HIT"] == 0:
+                        break
+                    m.advance(1)
+                    n += 1
+                r = g.cars()[car]
+                d16 = s16(r["D16"])                       # the line's offset here, 1/16 texel
+                lat = side * (room - 16) - d16 * 16       # D16 * 16 + LAT just inside ROOM
+                _put(m, g, car, "LAT", lat)
+                _put(m, g, car, "HIT", hit)
+                _put(m, g, car, "MK", 0)
+                _put(m, g, car, "MFROM", 0)
+                trace = []
+                k = 0
+                while k < 900:
+                    m.advance(1)
+                    k += 1
+                    c = g.cars()[car]
+                    trace.append({"t": g.race("US_TICKS"), "x": c["X"] * 16 + (c["FX"] >> 4),
+                                  "y": c["Y"] * 16 + (c["FY"] >> 4), "lat": s16(c["LAT"]) / 256,
+                                  "spd": c["SPD"], "mk": c["MK"], "hit": c["HIT"], "st": c["ST"],
+                                  "surf": floor.surf(c["X"], c["Y"])})
+                    if c["LAT"] == 0 and c["MK"] == 0 and c["HIT"] == 0:
+                        break
+                out.append({"car": car, "side": side, "line": r["HOME"], "d16": d16,
+                            "lat0": lat / 256, "station": r["ST"], "trace": trace})
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("event", type=int)
@@ -396,7 +561,11 @@ def main() -> int:
         if r["off_where"][i]:
             print(f"    off at {r['off_where'][i][:5]}")
     print(f"  player laps " + " ".join(f"{t:.2f}" for t in r["laps"][0]))
-    print(f"  rival-rival contact ticks {r['touch_rr']}, player-rival {r['touch_pl']}")
+    print(f"  rival-rival contacts (the kernel's hold) {r['contact_rr']} {r['contact_rr_at'][:10]}; "
+          f"player-rival {r['contact_pl']}; unattributed {r['contact_unknown']}; "
+          f"frame-end box overlaps rival-rival {r['overlap_rr']}")
+    print(f"  yields {r['yields']}; longest slow span (ticks, at) {r['slow_max']}")
+    print(f"  passes the kernel began: {r['episodes']} open {r['episodes_open']}")
     print(f"  passes (order changes held 2 s): {len(r['passes'])}; the kernel's count {r['passn']}")
     for p in r["passes"]:
         print(f"    t {p['tick'] / 60:6.1f}: car {p['passer']} by car {p['passed']} at station {p['station']} "

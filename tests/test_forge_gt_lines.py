@@ -162,7 +162,9 @@ def race_start(t: int, seconds: float, driver: bool) -> dict:
     import field_sweep as FS
     ev = FIRST_EVENT[t]
     tr = model().track(t)
+    import lines_watch as LW
     rows = []
+    contacts = []           # (frame, i, j): the kernel's own contact hold (LW.kernel_contacts)
     with Session() as s:
         D.on_grid(s, event=ev, model=FS.CLASS_CAR[ev], settle=1)
         assert s.u8("US_TRACK") == t
@@ -171,12 +173,16 @@ def race_start(t: int, seconds: float, driver: bool) -> dict:
         grid = s.g.cars()
         while s.g.race("US_PHASE") == 0:
             s.m.advance(1)
-        for _ in range(int(seconds * 60)):
+        prev, tick = s.g.cars(), s.g.race("US_TICKS")
+        for k in range(int(seconds * 60)):
             pad = FS.pad_for(s.g, s.g.cars(), path, state)[0] if driver else {}
             s.m.advance(1, pad1=pad)
             cars = s.g.cars()
+            now = s.g.race("US_TICKS")
+            contacts.extend((k, i, j) for i, j in LW.kernel_contacts(prev, cars, now - tick))
+            prev, tick = cars, now
             rows.append([(c, tr.point(c["LN"], c["ST"], c["SF"], c["LAT"])) for c in cars[1:]])
-    return {"tr": tr, "rows": rows, "grid": grid}
+    return {"tr": tr, "rows": rows, "grid": grid, "contacts": contacts}
 
 
 @pytest.fixture(scope="module")
@@ -241,7 +247,11 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
     at a time as its strip of road is clear (a car with another level with
     it or just ahead on that strip drops back behind it first): every rival
     is on its own line (CF_LN its home, nothing off it) within twenty
-    seconds, and no two rivals' boxes touch on the way."""
+    seconds, and no two rivals touch on the way — read from the kernel's own
+    contact hold (every rival's CF_HIT, which fgtl_bump re-arms on each tick
+    fgtr_collide finds it touching a car: lines_watch.kernel_contacts), not
+    from the boxes at the frame's end, which fgtr_collide has pushed apart
+    by then (audit-1 A1-3)."""
     for t, r in clean_starts.items():
         tr = r["tr"]
         grid = r["grid"]
@@ -258,12 +268,8 @@ def test_the_field_leaves_the_grid_on_its_lanes_and_takes_its_lines_in_turn(clea
                         f"before it was past the line (station {c['ST']})"
                 if i not in home_at and c["LN"] == grid[i]["HOME"] and c["LAT"] == 0 and c["MK"] == 0:
                     home_at[i] = k
-            for i in range(5):
-                for j in range(i + 1, 5):
-                    a, b = row[i][0], row[j][0]
-                    assert not (abs(((a["X"] - b["X"] + 2048) % 4096) - 2048) <= RADIUS
-                                and abs(((a["Y"] - b["Y"] + 2048) % 4096) - 2048) <= RADIUS), \
-                        f"track {t}: rivals {i + 1} and {j + 1} touched at tick {k} of the start"
+        assert not r["contacts"], \
+            f"track {t}: rivals touched in the start (frame, rival, other; 0 the player): {r['contacts'][:8]}"
         assert sorted(home_at) == [1, 2, 3, 4, 5], \
             f"track {t}: rivals still not on their own lines after twenty seconds: " \
             f"{sorted(set(range(1, 6)) - set(home_at))}"
@@ -306,24 +312,111 @@ def test_a_rival_shoved_off_its_line_eases_back_and_keeps_its_speed(knocks, wher
     assert not k["unasked_drops"], f"{where}: slowed under its pace: {k['unasked_drops'][:5]}"
 
 
-def test_passes_are_made_on_another_line_without_touching():
-    """The player parked off the circuit (field_sweep.py --parked), GRAND
-    FINAL's pole car is made slow (its top speed cut to 3.5 texels a tick at
-    the green) so the field behind must get by it. Every rival that does —
-    an order change along the lap that holds two seconds — passes without
-    the two cars' boxes ever overlapping (fgtr_collide's own test) from ten
-    seconds before to two after, and without either on grass, sand or a wall
-    then; the kernel counts its own passes (US_PASSN, each counted when the
-    passer is back on its line), at least two; and no two rivals touch at
-    all."""
+PUSH_EVENTS = (5, 0, 1, 3)     # GRAND CIRCUIT, SUNSET BAY, PINE RIDGE, NEON HARBOR
+
+
+@pytest.fixture(scope="module")
+def pushes():
     import lines_watch as LW
-    r = LW.watch(11, "parked", laps=1, slow_car=5, slow_top=3 * 256 + 128, pass_window=True)
+    return {ev: LW.push_max(ev) for ev in PUSH_EVENTS}
+
+
+def test_a_rival_pushed_as_far_as_a_push_goes_rejoins_without_a_jump(pushes):
+    """Audit-1 A1-0: a rival pushed more than 32 texels off its line jumped
+    64 texels across the road when its rejoin began (the maneuver's offset,
+    a 16-bit signed product, overflowed). On four circuits, the player parked
+    off the circuit, the slowest rival (WIDE) and the pole car (INSIDE) are
+    each put where a push toward either side leaves a car at the most — its
+    offset from the centre line a sixteenth inside FGT_LN_ROOM, so up to 40
+    texels off its own line (fgtl_bump's bound), with the contact hold a push
+    leaves. Every tick from there until it is back on its line, read from its
+    world position (CAR_X/FX, CAR_Y/FY) and CF_LAT: it never moves across the
+    road more than a quarter of a texel a texel of its run (the FIRM curve's
+    steepest is 0.13; a tick's step of the curve table is up to twice its
+    mean), its world position never steps more than a texel beyond its speed
+    in a tick (a jump is tens of texels), and it is back on its line within
+    six seconds."""
+    deepest = 0.0
+    for ev, res in pushes.items():
+        assert len(res) == 4, f"event {ev}: {len(res)} pushes"
+        for p in res:
+            tr = p["trace"]
+            assert abs(p["lat0"]) >= 15.0, f"event {ev} car {p['car']}: placed only {p['lat0']:.1f} off its line"
+            deepest = max(deepest, abs(tr[0]["lat"]))
+            for q, r in zip(tr, tr[1:]):
+                run = max(r["spd"], 64) / 256.0
+                dl = abs(r["lat"] - q["lat"])
+                assert dl <= 0.25 * run + 0.01, \
+                    f"event {ev} car {p['car']} side {p['side']}: offset {q['lat']:+.2f} -> {r['lat']:+.2f} " \
+                    f"in a tick at {r['spd'] / 256:.2f} texels a tick (tick {r['t']})"
+                dx = ((r["x"] - q["x"] + 32768) % 65536) - 32768
+                dy = ((r["y"] - q["y"] + 32768) % 65536) - 32768
+                step = math.hypot(dx, dy) / 16.0
+                assert step <= r["spd"] / 256.0 + 1.0, \
+                    f"event {ev} car {p['car']} side {p['side']}: moved {step:.1f} texels in a tick at " \
+                    f"{r['spd'] / 256:.2f} (tick {r['t']}, offset {q['lat']:+.2f} -> {r['lat']:+.2f})"
+            back = next((i for i, r in enumerate(tr) if r["lat"] == 0 and r["mk"] == 0), None)
+            assert back is not None and back < 360, \
+                f"event {ev} car {p['car']} side {p['side']}: not back on its line ({back})"
+    assert deepest > 34.0, f"no push went past 34 texels off a line (deepest {deepest:.1f})"
+
+
+SLOW_SPAN = 90            # ticks: the longest a rival may run a texel a tick under both
+                          # its pace and every car ahead of it (a yield's drop-back is shorter)
+
+
+@pytest.fixture(scope="module")
+def passing():
+    """The player parked off the circuit (field_sweep.py --parked), GRAND
+    FINAL's pole car made slow (its top speed cut to 3.5 texels a tick at the
+    green) so the field behind must get by it; a lap of every rival."""
+    import lines_watch as LW
+    return LW.watch(11, "parked", laps=1, slow_car=5, slow_top=3 * 256 + 128, pass_window=True)
+
+
+def test_passes_are_made_on_another_line_without_touching(passing):
+    """With the field held up by a slow pole car: rivals get by it — order
+    changes along the lap that hold two seconds, at least three — and the
+    kernel counts the passes it made on another line (US_PASSN), at least
+    one, and ONLY those that got by: as many as the passes it began (CF_PASS
+    set on a line) that ended with the passer ahead of the passed car — one
+    it dropped back from is not a pass (audit-1 A1-9). No two rivals touch at
+    any time, read from the kernel's own contact hold (every rival's CF_HIT,
+    re-armed by fgtl_bump on each contact tick: lines_watch.kernel_contacts),
+    not from frame-end box overlaps, which fgtr_collide has resolved by then
+    (audit-1 A1-3: 34 contact ticks, 0 overlaps); neither car of a pass is on
+    grass, sand or a wall from ten seconds before it to two after."""
+    r = passing
     assert len(r["passes"]) >= 3, f"only {len(r['passes'])} changes of order"
-    assert r["passn"] >= 2, f"only {r['passn']} passes made on another line"
-    assert r["touch_rr"] == 0, f"rivals touched for {r['touch_rr']} ticks"
+    assert r["passn"] >= 1, "no pass made on another line"
+    by = [e for e in r["episodes"] if e["by"]]
+    assert r["passn"] == len(by), \
+        f"US_PASSN {r['passn']}, but {len(by)} of the kernel's passes got by: {r['episodes']}"
+    assert r["contact_rr"] == 0, f"rivals touched on {r['contact_rr']} ticks: {r['contact_rr_at'][:10]}"
+    assert r["contact_unknown"] == 0, f"{r['contact_unknown']} contacts with nobody near"
     for p in r["passes"]:
         assert not p["touched"], f"pass {p}: the two cars touched"
         assert not p["offroad"], f"pass {p}: off the road"
+
+
+def test_a_rival_held_up_never_crawls(passing):
+    """Audit-1 A1-2: a rival that gave up a pass stayed in its yield — the
+    passed car's speed less a texel a tick, never under 1.5 — until its own
+    line's strip was clear, and crawled at 1.5 texels a tick for up to 14 s
+    with the car it gave way to far up the road. In the slow-pole race every
+    rival, every tick, from its own CAR_SPD, CF_TGTE and the speeds of the
+    cars up to eight stations ahead of it: it never runs more than a texel a
+    tick under both its pace and every car ahead of it for more than 1.5 s
+    (on the road and free of contact: a drop-back behind a car is shorter);
+    and no span of giving way (CF_PASS's yield bit) lasts more than three
+    seconds."""
+    r = passing
+    for i, (n, at) in r["slow_max"].items():
+        assert n <= SLOW_SPAN, f"rival {i} crawled {n} ticks under its pace and the cars ahead (to tick {at})"
+    for i, spans in r["yields"].items():
+        for t0, t1, low in spans:
+            assert t1 is not None and t1 - t0 <= 180, \
+                f"rival {i} gave way from tick {t0} to {t1} (lowest speed {low / 256:.2f})"
 
 
 @pytest.fixture(scope="module")
