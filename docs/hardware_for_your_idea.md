@@ -268,9 +268,9 @@ change.
 | 64 KB VRAM; Mode 7 plane = 32 KB | the visible world is small — stream it | `docs/01_substrate_reference.md` |
 | 256 colours, 5 bits/channel | palette animation is the mood instrument | `docs/01_substrate_reference.md` |
 | 64 KiB sound RAM, own CPU | audio fits at build time or fails the build | `allocator/substrate.toml` |
-| 524,288 B cart | worlds are cheap in ROM; bake, then stream | `README.md` |
+| 524,288 B cart | worlds are cheap in ROM; bake, then stream | `KIT.md` |
 
-Where to go next: `README.md` tours the showcase games;
+Where to go next: `KIT.md` tours the showcase games;
 `docs/09_feature_register.md` is the inventory of what exists and what each
 piece claims; `docs/01_substrate_reference.md` is the raw budget behind every
 number above.
