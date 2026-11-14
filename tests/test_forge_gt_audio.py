@@ -366,7 +366,7 @@ def test_the_race_hands_the_menu_its_song_slice_back():
         path = s.g.load_path(s.u8("US_TRACK"))
         state = {"side": 0, "hold": 0, "flip": 0}
         D.to_green(s)
-        s.m.write_bytes(W, s.at("US_LAPS", "race"), bytes((1,)))
+        s.m.write_bytes(W, s.at("US_LAPS"), bytes((1,)))
         while s.g.race("US_PHASE") == 1:
             s.m.advance(1, pad1=FS.pad_for(s.g, s.g.cars(), path, state)[0])
         s.m.advance(8)

@@ -65,3 +65,16 @@ Branch `claude/fgt-baked-lines`, after the spike (`0591f2ce`). Tags as
 - **clunky, LOW — a long foreground wait becomes a background task.** Any
   shell call past 180 s is moved to the background; polling a long queue
   needs a background waiter and its notification, not a foreground loop.
+- **surprise, HIGH — three start-maneuver deadlocks, each found only by a
+  test on a circuit the earlier fix was not tried on.** (1) SUNSET BAY: a
+  quicker car on its lane, level with a slower one on its target strip and
+  both held in a train by a third, never got ahead — it now gives way after
+  FGT_LN_HOLD stations. (2) PINE RIDGE: three cars each giving way to the
+  next while the third followed the first slowed one another to the crawl
+  floor — a merge's yield is now under the other car's PACE, not its speed.
+  (3) NEON HARBOR: a car finishing its merge (a maneuver: the follow rules
+  were not looked at) ran into the back of a slower car on its new strip,
+  then began a pass from a station behind it — a car mid-maneuver now
+  follows on its turn, and a pass needs two stations' room. Every rule of
+  the kind "a car does X until Y" needs the case where Y never comes; the
+  six-circuit start test is what found all three.

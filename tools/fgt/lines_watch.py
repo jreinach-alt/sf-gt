@@ -390,7 +390,7 @@ def main() -> int:
     print(f"event {a.event} driver {a.driver}: {r['frames']} racing frames")
     for i in range(1, N):
         p = r["params"][i]
-        print(f"  car {i} line {p['LN']} AISPD {p['AISPD']} AITOP {p['AITOP']} ACCROW {p['ACCROW']}: "
+        print(f"  car {i} line {p['HOME']} AISPD {p['AISPD']} AITOP {p['AITOP']} ACCROW {p['ACCROW']}: "
               f"off the road {r['off'][i]} ticks; laps " + " ".join(f"{t:.2f}" for t in r["laps"][i])
               + "; predicted alone " + " ".join(f"{t:.2f}" for t in r["pred"][i]))
         if r["off_where"][i]:

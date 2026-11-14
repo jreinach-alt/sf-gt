@@ -5,10 +5,10 @@ test module (the emulator's region is fixed for the life of a process:
 tests/fgt_region_probe.py).
 
 Fifteen seconds of STREET CUP 3 (GRAND CIRCUIT) and of ROOKIE CUP 1 (SUNSET
-BAY) from the green with the throttle held and nothing else (the same pad
-on every tick of either console; from the back of the grid the player's car
-runs into the pack as the rivals take their lines, so the contact path is
-driven): after every frame, a digest of the
+BAY) from the green in the quickest car (the AEGIR LM) with the throttle held
+and nothing else (the same pad on every tick of either console; from the
+back of the grid the player's car runs into the pack as the rivals take
+their lines, so the contact path is driven): after every frame, a digest of the
 whole cars block (but CF_PROG, measured on a different tick of a PAL
 two-tick frame by design) and the kernel's pass count, keyed by the race
 tick the frame ended on. Prints one `FGTLN {json}` line.
@@ -37,7 +37,7 @@ def main() -> int:
     for event in (5, 0):
         r = out["races"][str(event)] = {"ticks": {}, "contacts": 0}
         with Session() as s:
-            D.on_grid(s, event=event, model=0, settle=1)
+            D.on_grid(s, event=event, model=7, settle=1)
             fps = 50 if s.u16("ES_RGN_PAL") else 60
             while s.g.race("US_PHASE") == 0:
                 s.m.advance(1)

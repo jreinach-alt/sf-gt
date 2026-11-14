@@ -138,6 +138,9 @@ FGT_LN_SEP = 14 * 16                    ; 1/16 texel: two cars nearer than this
                                         ; car is 18 texels; boxes of 9 either way)
 FGT_LN_CLOSE = 64                       ; 8.8: following a car only a station
                                         ; ahead, this much under its speed
+FGT_LN_HOLD = 32                        ; stations past FGT_LN_MERGE a quicker car
+                                        ; holds its lane for a slower one level
+                                        ; with it before giving way
 FGT_LN_WSLOOK = 8                       ; stations: a waypoint is reached at its
                                         ; station or up to this many past it
 FL_ON    = 1                            ; CAR_FOL: following (| that car * 2)
@@ -1092,23 +1095,26 @@ fgtl_tick:
     lda a:CAR_PASS, x
     and #PS_YIELD
     beq @fol
-    lda a:CAR_PASS, x
-    and #PS_MERGE
-    beq :+
-    lda #FGT_LN_CLOSE                   ; (a merge drops back gently)
-    bra :++
-:   .a16
-    .i16
-    lda #FGT_LN_YIELD
-:   .a16
-    .i16
-    sta z:RC_D2
+    ; (a merge drops back gently, under the other car's PACE: under its
+    ; speed, three cars each giving way to the next while one follows the
+    ; first slowed one another to a crawl — found on PINE RIDGE's start)
     lda a:CAR_PASS, x
     and #PS_CAR
     tay
+    lda a:CAR_PASS, x
+    and #PS_MERGE
+    beq :+
+    lda a:CAR_TGTE, y
+    sec
+    sbc #FGT_LN_CLOSE
+    bra :++
+:   .a16
+    .i16
     lda a:CAR_SPD, y
     sec
-    sbc z:RC_D2
+    sbc #FGT_LN_YIELD
+:   .a16
+    .i16
     bcc :+
     cmp #FGT_LN_CRAWL
     bcs :++
@@ -1275,7 +1281,20 @@ fgtl_tick:
     ; or on it, on this car's turn (one tick in four), a pass to begin or end
     stz z:RC_D2                         ; (the maneuver's heading: none)
     lda a:CAR_MK, x
+    beq :+
+    ; ---- a maneuver running: on its turn it still follows whoever is
+    ; ahead on the strip it is in (a car merging or passing ran into the
+    ; back of a slower one it did not know was there — NEON HARBOR's start)
+    txa
+    lsr
+    clc
+    adc z:US_TICKS
+    and #3
     bne @man
+    jsr fgtl_seek
+    bra @man
+:   .a16
+    .i16
     lda a:CAR_LAT, x
     beq @online
     lda a:CAR_HIT, x
@@ -2156,13 +2175,30 @@ fgtl_pass:
     ; drop back behind it (the pass's yield, gentler), then take the line. A
     ; slower car there, or one behind: hold the lane until the strip is
     ; clear (a quicker car gets ahead of a slower one, and the order of the
-    ; grid stays the order on the road). Not to a car giving way to this one
-    ; (two cars each yielding to the other stop) ----------------------------
+    ; grid stays the order on the road) — for FGT_LN_HOLD stations. Not to a
+    ; car giving way to this one (two cars each yielding to the other stop)
     sty a:LN_T1
     cpx a:LN_T1
-    bcs @seek                           ; (this car is the quicker)
+    bcc @slower
+    ; ---- the quicker car: near the line it holds its lane (it should get
+    ; ahead); FGT_LN_HOLD stations on and still not ahead — a train it is
+    ; in holds it level with the slower car — it gives way after all, to a
+    ; car level with it or a station behind too ------------------------
+    lda a:CAR_ST, x
+    cmp #(FGT_LN_MERGE + FGT_LN_HOLD)
+    bcc @seek
+    jsr fgtl_gap
+    cmp #.loword(-1)
+    bmi @seek                           ; (well behind: it is clear soon)
+    bra @giveway
+@slower:
+    .a16
+    .i16
     jsr fgtl_gap
     bmi @seek
+@giveway:
+    .a16
+    .i16
     lda a:CAR_PASS, y
     and #(PS_YIELD | PS_CAR)
     sta a:LN_T0
@@ -2192,6 +2228,12 @@ fgtl_pass:
     jsr fgtl_seek
     bne :+
     rts                                 ; (nobody in the way)
+:   .a16
+    .i16
+    lda a:LN_T0                         ; (only a station behind it: drop back
+    cmp #2                              ;  first — a move across takes 4..32
+    bcs :+                              ;  stations, and it would be in its back)
+    rts
 :   .a16
     .i16
     lda a:CAR_LN, x                     ; (on a lane: follow only)
@@ -2336,9 +2378,11 @@ fgtl_pass:
     .a16
     .i16
     lda a:CAR_PASS, x                   ; three stations behind it (a merge:
-    and #PS_MERGE                       ;  two)?
-    beq :+
-    lda a:LN_T1
+    and #PS_MERGE                       ;  two — or three ahead of it: a car
+    beq :+                              ;  slowed under its pace could not
+    lda a:LN_T1                         ;  drop behind it, and it is clear)?
+    cmp #.loword(-2)
+    bmi @home
     inc a
     bra :++
 :   .a16
