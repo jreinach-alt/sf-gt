@@ -367,8 +367,11 @@ fgtr_arm:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtr_arm"
+    ; (the steering fields only: the race's first frame is a dear one —
+    ; clearing the followers' fields too took the setup frame of a race on
+    ; SUNSET BAY to 255 of 262 lines. fgtl_arm sets a follower's own.)
     lda #0
-    ldx #(US_CARS_SIZE - 2)
+    ldx #(CF_ST * FGT_CAR_STRIDE - 2)
 :   sta a:US_CARS, x
     dex
     dex

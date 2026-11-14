@@ -206,20 +206,21 @@ def test_rivals_drive_exactly_where_their_lines_are():
 
 
 def test_a_circuit_without_lines_keeps_the_steering_rivals():
-    """ROOKIE CUP 1 (SUNSET BAY, no baked lines): US_BAKED is clear and five
-    seconds into the race every rival's follower fields are still zero —
-    they steered there (their headings turned and their positions moved by
-    the physics, not along a station)."""
+    """ROOKIE CUP 1 (SUNSET BAY, no baked lines): US_BAKED is clear, and over
+    five seconds of the race no rival's follower fields change (nothing
+    follows a line there: they are a previous race's leftovers, never read)
+    while every rival moves off the grid under the physics."""
     import play
     with Session() as s:
         D.on_grid(s, event=PLAIN_EVENT, model=0, settle=1)
         assert s.u16("US_BAKED", "race") == 0
         while s.g.race("US_PHASE") == 0:
             s.m.advance(1)
-        s.m.advance(300, pad1={"b": True})
         follower = play.FIELDS[play.FIELDS.index("ST"):]
-        for c in s.g.cars()[1:]:
-            assert all(c[f] == 0 for f in follower), {f: c[f] for f in follower}
+        before = [{f: c[f] for f in follower} for c in s.g.cars()[1:]]
+        s.m.advance(300, pad1={"b": True})
+        for b, c in zip(before, s.g.cars()[1:]):
+            assert {f: c[f] for f in follower} == b, "a follower field changed on a circuit without lines"
             assert c["SPD"] > 256, "a rival on SUNSET BAY is not moving"
 
 

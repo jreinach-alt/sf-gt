@@ -91,6 +91,11 @@ and the counts):
 
 ## 4. Open items, in order
 
+0. **The baked-lines spike** (branch `claude/fgt-baked-lines`, not merged):
+   rivals on GRAND CIRCUIT follow lines baked by the build; the record,
+   the measurements and a rollout plan are `docs/fgt/baked_lines_spike.md`
+   (recommendation: go with changes — ROM budget, field redesign, passing).
+
 1. **Audit-8** (validation of remediation-7), then A7-3, A7-4, A7-5 (open).
 2. **The owner's play-test** of round 3.
 3. **Inside lines on fast bends** (record §8): a rival holding the inside

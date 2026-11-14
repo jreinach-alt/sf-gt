@@ -166,7 +166,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 if o:
                     off[i] += 1
                     if len(off_where[i]) < 20:
-                        off_where[i].append((now, c["X"], c["Y"], c["ST"], c["LN"], s16(c["LAT"]) / 256))
+                        off_where[i].append((now, c["X"], c["Y"], c.get("ST", c["WP"]), c.get("LN", 0), s16(c.get("LAT", 0)) / 256))
                 if baked:
                     prog = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
                 else:                              # a steering rival: by waypoint

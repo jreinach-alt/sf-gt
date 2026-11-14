@@ -55,3 +55,14 @@ Severity rubric as `docs/dx_paper_cuts.md`: HIGH ≥ 1 h or misleading; MEDIUM
   Python heredoc that patched an `.asm` file was refused as "too complex to
   verify" twice; writing the patch script with the Write tool and running it
   works. (Known from the brief; cost a few minutes each time anyway.)
+
+- **surprise / MEDIUM — `Machine.take_screenshot` runs the console a frame.**
+  A rejoin traced with screenshots every third frame showed the offset
+  jumping twice as far on the frame after each screenshot (a "hard" 0.25
+  slope that the test, run without screenshots, never saw: 0.156). One
+  check settles it: `US_TICKS` steps by one across a `take_screenshot`
+  call. Any tool that measures per-frame motion while taking screenshots
+  (this spike's `lines_watch.py --shots`; other tools that take pictures
+  mid-race were not checked) measures a different race from the one without.
+  Fix: document it on `Machine.take_screenshot`, or capture without
+  stepping; meanwhile, never take numbers from a run that took pictures.

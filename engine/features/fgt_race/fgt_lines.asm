@@ -347,7 +347,7 @@ fgtl_m16:
 ; --- fgtl_arm: the per-circuit switch, and each follower on its grid slot ---
 ; Called by fgtr_arm once every car is on the grid. On a circuit without
 ; baked lines US_BAKED stays 0 and nothing else is touched (the follower
-; fields are zero: fgtr_arm cleared the block).
+; fields are not read there: US_BAKED gates every use).
 ; In/out A16 I16. Clobbers A, X, Y and the scratch.
 ;
 ; CONTRACT fgtl_arm
@@ -383,6 +383,12 @@ fgtl_arm:
     sta a:CAR_SF, x
     lda a:fgtl_grid_lat, x
     sta a:CAR_LAT, x
+    stz a:CAR_MK, x                     ; (fgtr_arm clears the steering
+    stz a:CAR_MP, x                     ;  fields only: these are a race's
+    stz a:CAR_PASS, x                   ;  leftovers until set here)
+    stz a:CAR_HIT, x
+    stz a:CAR_MFROM, x
+    stz a:CAR_FOL, x
     lda #$FFFF
     sta a:CAR_CELL, x                   ; (no pace worked out yet)
     jsr fgtl_station
@@ -1410,29 +1416,27 @@ fgtl_maneuver:
 ;   exit:     A16 I16
 ;   in:       X = car * 2, pushed a texel toward +x by fgtr_collide
 ;   out:      a follower's CAR_LAT, CAR_MK, CAR_MFROM, CAR_HIT
-;   clobbers: A, N, Z, C, V, LN_T0; X, Y kept
+;   clobbers: A, N, Z, C, V, LN_T0, LN_T1; X, Y kept
 ;   assumes:  fgtl_arm has run this race (US_BAKED)
 ;   tail:     bra fgtl_bump
 fgtl_px:
     .a16
     .i16
-    lda a:CAR_NX, x
-    bra fgtl_bump
+    lda #0                              ; (+x: the push's code; the right of
+    bra fgtl_bump                       ;  travel is read only for a follower)
 ;
 ; CONTRACT fgtl_mx
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = car * 2, pushed a texel toward -x by fgtr_collide
 ;   out:      a follower's CAR_LAT, CAR_MK, CAR_MFROM, CAR_HIT
-;   clobbers: A, N, Z, C, V, LN_T0; X, Y kept
+;   clobbers: A, N, Z, C, V, LN_T0, LN_T1; X, Y kept
 ;   assumes:  fgtl_arm has run this race (US_BAKED)
 ;   tail:     bra fgtl_bump
 fgtl_mx:
     .a16
     .i16
-    lda #0
-    sec
-    sbc a:CAR_NX, x
+    lda #2                              ; (-x)
     bra fgtl_bump
 ;
 ; CONTRACT fgtl_py
@@ -1440,13 +1444,13 @@ fgtl_mx:
 ;   exit:     A16 I16
 ;   in:       X = car * 2, pushed a texel toward +y by fgtr_collide
 ;   out:      a follower's CAR_LAT, CAR_MK, CAR_MFROM, CAR_HIT
-;   clobbers: A, N, Z, C, V, LN_T0; X, Y kept
+;   clobbers: A, N, Z, C, V, LN_T0, LN_T1; X, Y kept
 ;   assumes:  fgtl_arm has run this race (US_BAKED)
 ;   tail:     bra fgtl_bump
 fgtl_py:
     .a16
     .i16
-    lda a:CAR_NY, x
+    lda #4                              ; (+y)
     bra fgtl_bump
 ;
 ; CONTRACT fgtl_my
@@ -1454,24 +1458,42 @@ fgtl_py:
 ;   exit:     A16 I16
 ;   in:       X = car * 2, pushed a texel toward -y by fgtr_collide
 ;   out:      a follower's CAR_LAT, CAR_MK, CAR_MFROM, CAR_HIT
-;   clobbers: A, N, Z, C, V, LN_T0; X, Y kept
+;   clobbers: A, N, Z, C, V, LN_T0, LN_T1; X, Y kept
 ;   assumes:  fgtl_arm has run this race (US_BAKED)
 ;   tail:     falls into fgtl_bump
 fgtl_my:
     .a16
     .i16
-    lda #0
-    sec
-    sbc a:CAR_NY, x
+    lda #6                              ; (-y)
 fgtl_bump:
     .a16
     .i16
     cpx #0
     beq @no
-    sta a:LN_T0
+    sta a:LN_T0                         ; the push: 0 +x, 2 -x, 4 +y, 6 -y
     lda a:US_BAKED
-    beq @no
+    beq @no                             ; (not a follower: its follower fields
+    lda a:LN_T0                         ;  are a previous race's, never read —
+    cmp #4                              ;  the frontend's uninitialised-read
+    bcs :+                              ;  check caught the first build reading
+    lda a:CAR_NX, x                     ;  them here on SUNSET BAY)
+    bra :++
+:   .a16
+    .i16
+    lda a:CAR_NY, x
+:   .a16
+    .i16
+    sta a:LN_T1                         ; the push across the road, 8.8
     lda a:LN_T0
+    and #2
+    beq :+
+    lda #0
+    sec
+    sbc a:LN_T1
+    sta a:LN_T1
+:   .a16
+    .i16
+    lda a:LN_T1
     clc
     adc a:CAR_LAT, x
     sta a:LN_T0                         ; the offset it would have
