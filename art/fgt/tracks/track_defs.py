@@ -67,8 +67,8 @@ TRACKS = [
             (680, 1840, 80),      # 5
             (680, 720, 100),      # 6 Signal Tower
             (2200, 720, 90),      # 7 the Dog-Leg chicane, in
-            (2200, 1040, 72),     # 8 the Dog-Leg chicane, out
-            (3400, 1040, 100),    # 9 Crane Row
+            (2200, 1200, 72),     # 8 the Dog-Leg chicane, out
+            (3400, 1200, 100),    # 9 Crane Row
             (3400, 2000, 80),     # 10
             (2720, 2000, 80),     # 11 Container Square
             (2720, 2640, 80),     # 12
