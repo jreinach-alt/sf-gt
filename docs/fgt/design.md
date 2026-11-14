@@ -124,6 +124,24 @@ pulls nothing; in too high a gear it labours, its pull halved for each gear
 too many (twice at most). There is no bonus for changing gear yourself; it
 is there to be driven. A press is one gear on either console (§4).
 
+**The rocket start** (round 4; the owner: "a short acceleration boost if
+you hit start accelerating between the last beep and start"). The throttle
+FIRST PRESSED in the window from the last start beep (the third light, 59
+ticks before the green) to the green, and still held at the green, gives
+the car half a second (30 ticks) of 0.010 texel a tick² more pull
+(`FGT_BOOST_ACC`; a HALCYON C pulls 0.022 off the line): 75/256 texel a
+tick (18 km/h) more at half a second in a HALCYON C, and about a quarter of
+a second (14 ticks, ~45 texels: two grid rows) gained by 300 texels down
+the road, which it keeps. B held since before the beep earns
+nothing (it is not a press in the window), a second press in the window
+spoils it (no reward for mashing), and letting go before the green loses
+it. It is read as a level each race tick (`fgtr_rocket`), so a PAL frame's
+second tick sees no new press and the window is 60 ticks — one second — on
+either console; the boost is tick-for-tick the same on both. The cue is the
+tyres spinning up (`tyre_squeal`, on the first racing tick: the green's own
+frame has the start's cue). Cost: a dozen cycles a grid tick and a test of
+`US_BOOST` in the player's tick.
+
 ### 1.2 What the rivals do
 
 The rivals do not steer. On every circuit the build bakes three racing lines
@@ -276,6 +294,64 @@ Nobody behind the player is ever sped up, and a leader the player closes on
 stops easing. Rivals do not buy parts as the career goes on: an event's
 field is fixed, so money spent on the car is always felt.
 
+**Difficulty: NORMAL / HARD** (round 4; the owner: "a hard mode that will
+definitely try your patience"). An option kept with the career (OPTIONS,
+LEVEL: NORMAL / HARD; `OPT_HARD` in the options byte). NORMAL is the game
+as it was. HARD is four things, none of them a run-time cost beyond a test:
+
+- **A faster field.** Each event has a HARD field of its own
+  (`gen_game_data.py HARD_FIELDS`, the same five slots and paints, designed
+  by `tools/fgt/field_design.py --hard` from the same exact laps): the pole
+  car a lap 2.5 % quicker than the best of the bracket's drivers in the
+  stock car (and, on NEON HARBOR, than the reachable car), and of cars 1..4
+  three quicker than the sweep's driver (targets +2, +0.5, -1, -2 % a lap,
+  no two within 0.8 %), so the stock car is off the podium and the class
+  car with no parts cannot win. Measured (whole races, the round-4 impl
+  record §5): the stock car with the sweep's driver 4th or 5th on all
+  twelve; the class car with six cheap parts (SPORT ECU, RACE MANIFOLD,
+  WIDE WHEELS, SPORT TYRES, SPORT SPRINGS, SPORT PADS: 12,400 CR) and the
+  full-brakes driver wins ten (4th on WORLD GP 2 and the GRAND FINAL). A HARD
+  rival may be tuned past the catalogue's 0..3 (to 5; the levels stop at 15)
+  so the last events' pole cars can be quicker than an AEGIR LM at tune 3.
+- **No catch-up.** Nobody is eased, however far ahead (`US_NOCATCH`).
+- **Run-off that bites.** The player's car is held to 96 km/h on grass and
+  60 on sand (132 and 84 on NORMAL).
+- **A rescue that costs.** After a rescue (SELECT or the automatic one) the
+  car is held at rest for a second (`FGT_HARD_HOLD`) before the throttle
+  works.
+
+**The all-out circuit** (round 4; the owner on NEON HARBOR, the fourth
+circuit a career meets: "those cars should go ALL out there, full speed,
+like I do"). On a circuit listed in `ALL_OUT_TRACKS` (NEON HARBOR) the
+rivals are never eased (the catch-up is off on NORMAL too) and every
+rival's driver takes the line's corners at its pace or more and uses all of
+the car's top speed (corners / top: `FLATOUT` 100 / 100 %, `RUSH` 101,
+`FULL` 102, `PUSH` 103, `ACE` 104, all at 100 % of the top speed:
+`field_design.py drivers_for`). The fields there: the pole car at least
+1 % a lap quicker than the best of the stock car's bracket drivers AND a
+new career's reachable car (`ALLOUT_LEAD`; the reachable car for STREET
+CUP 1 is the SPARRA RS with TURBO KIT + WIDE WHEELS, 7,900 CR — as quick
+as the stock HALCYON C; for PRO TROPHY 3 the MERIDIAN GT with the same
+two parts), cars 1..4 against the stock car's sweep laps as elsewhere but
+allowed 106 % of its top speed (`PASSABLE_ALLOUT`). Measured: the
+reachable car with the late-braking driver, which WON STREET CUP 1 before
+(by 1.02 s), is 2nd (leader 3.6 s up); the stock car 2nd for every
+scripted driver (the leader 3.7–11.6 s up). This drops, there only, the
+rule that a better driver in the stock car can win (round 4 impl record
+§2). And the Dog-Leg's middle leg is 480 texels (was 320): flat out
+through it is a quarter of a second slower than braking in STREET CUP
+1's car (it was as quick).
+
+**The grid by the last finish** (round 4: "track the last finish position
+of the player's car, and place them there on the starting grid"). The
+results page writes the place to the career (`SV_LAST`, byte 53 of the
+save block; the checksum covers it); the next race (any event) puts the
+player on that place's slot (1 = pole), and the five rivals on the other
+five in pace order, the quickest the front-most free slot (`fgtr_slot`). A
+career's first race, and a save from before round 4 (byte 53 is 0), start
+at the back as before. The rivals' lines go by car (pace order), as before;
+their lanes by their slot's column. The badge starts at the grid place.
+
 **The field.** Each event's five rivals are chosen against the car the event
 is meant for — the class's cheapest, with no parts — with
 `tools/fgt/field_design.py`. A rival's lap alone is exact arithmetic
@@ -319,15 +395,19 @@ player taken off the circuit at the green, every rival's first flying lap):
 | ROOKIE CUP 1 (SUNSET BAY) | LEARNER, CLUBMAN, BRAKER, HOTSHOT, ROLLER | 60.20, 59.20, 57.33, 56.07, 55.00 | 2nd, 112.7 s, leader +0.53 s | 2nd late3, 112.2 s, leader +0.02 s | 3rd, 114.9 s, leader +0.92 s |
 | ROOKIE CUP 2 (PINE RIDGE) | LEARNER, KEEN, VETERAN, BRAKER, LEARNER | 83.07, 78.00, 75.87, 74.47, 72.40 | 2nd, 147.8 s, leader +0.93 s | 2nd brake, 147.9 s, leader +0.65 s | 2nd, 148.4 s, leader +1.05 s |
 | ROOKIE CUP 3 (SAKURA RING) | CHARGER, TOURER, KEEN, HOTSHOT, NOVICE | 52.20, 51.20, 50.33, 49.40, 46.93 | 2nd, 143.2 s, leader +0.32 s | **1st** late, 142.4 s, by 0.37 s | 2nd, 144.9 s, leader +1.00 s |
-| STREET CUP 1 (NEON HARBOR) | KEEN, HOTSHOT, BRAKER, HOTSHOT, SPRINTER | 83.47, 81.33, 78.80, 77.33, 74.33 | 2nd, 226.2 s, leader +0.52 s | **1st** late, 221.7 s, by 3.57 s | **1st**, 225.5 s, by 0.85 s |
+| STREET CUP 1 (NEON HARBOR, all out; round 4) | ACE, FLATOUT, ACE, PUSH, FULL | lines_model: 81.32, 78.97, 77.72, 75.75, 71.02 | 2nd, 226.4 s, leader +11.55 s | 2nd late, leader +3.70 s | 2nd, leader +9.13 s |
 | STREET CUP 2 (RED MESA) | ROLLER, VETERAN, KEEN, STEADY, TOURER | 45.73, 44.73, 43.60, 42.60, 41.53 | 2nd, 128.0 s, leader +0.95 s | 2nd brake, 127.9 s, leader +0.77 s | 2nd, 127.3 s, leader +0.85 s |
 | STREET CUP 3 (GRAND CIRCUIT) | KEEN, HOTSHOT, BRAKER, HOTSHOT, RACER | 82.13, 80.13, 77.73, 76.33, 72.80 | 2nd, 221.9 s, leader +1.12 s, 1 % off | 2nd late3, 224.4 s, leader +1.55 s, 2 % off | 2nd, 222.1 s, leader +0.92 s |
 | PRO TROPHY 1 (SUNSET BAY) | TIDY, ACE, STEADY, KEEN, CRUISER | 47.00, 45.73, 44.73, 43.73, 42.87 | 2nd, 175.1 s, leader +1.33 s, 1 % off | **1st** late3, 171.7 s, by 1.43 s, 1 % off | 2nd, 174.6 s, leader +0.22 s |
 | PRO TROPHY 2 (SAKURA RING) | SPRINTER, NOVICE, PILOT, HOTSHOT, BRAKER | 40.27, 39.67, 39.00, 38.20, 36.40 | 2nd, 148.6 s, leader +0.93 s | **1st** late3, 147.4 s, by 0.15 s, 1 % off | 2nd, 148.8 s, leader +0.88 s |
-| PRO TROPHY 3 (NEON HARBOR) | ACE, CRUISER, HOTSHOT, CRUISER, KEEN | 72.27, 71.07, 68.87, 67.67, 61.93 | 2nd, 252.5 s, leader +1.15 s | **1st** late3, 248.6 s, by 0.97 s | 2nd, 251.9 s, leader +1.13 s |
+| PRO TROPHY 3 (NEON HARBOR, all out; round 4) | FLATOUT, FULL, PUSH, ACE, ACE | lines_model: 70.32, 68.42, 65.75, 64.48, 59.70 | 2nd, 253.4 s, leader +13.02 s | 2nd late, leader +3.77 s | not run |
 | WORLD GP 1 (RED MESA) | ACE, CRUISER, SMOOTH, HOTSHOT, VETERAN | 40.07, 39.07, 38.33, 37.53, 36.40 | 2nd, 185.1 s, leader +0.82 s | 2nd late, 186.5 s, leader +0.48 s, 2 % off | 2nd, 184.8 s, leader +0.73 s |
 | WORLD GP 2 (PINE RIDGE) | ACE, HOTSHOT, BRAKER, HOTSHOT, CRUISER | 57.93, 56.33, 55.07, 53.73, 52.07 | 2nd, 263.3 s, leader +0.68 s | 2nd brake, 263.5 s, leader +1.13 s, 1 % off | 2nd, 264.6 s, leader +0.72 s |
 | GRAND FINAL (GRAND CIRCUIT) | KEEN, HOTSHOT, BRAKER, HOTSHOT, TIDY | 69.00, 67.47, 65.20, 64.20, 60.07 | 2nd, 363.5 s, leader +0.65 s, 1 % off | **1st** brake, 359.3 s, by 3.23 s | 2nd, 363.6 s, leader +0.58 s |
+
+(Round 4: the two NEON HARBOR rows are the all-out fields — §1.2 "The
+all-out circuit" and the round-4 impl record §2 — measured on that build;
+the text below is the rollout's, for the other ten.)
 
 The stock car with the sweep's driver is SECOND on all twelve, the leader
 0.3–1.3 s ahead at its flag (the design's aim was 1.5–3 s: the catch-up
@@ -532,8 +612,9 @@ The corner arrow stays up through a change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
-event progress and best places, the driver's three initials and the options
-byte. The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
+event progress and best places, the driver's three initials, the options
+byte and (round 4) the place of the last race run (`SV_LAST`, byte 53: the
+next grid's slot; byte 52 is left for the title's work). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
 each with its own magic word and checksum, and the block is written to its
 slot on every purchase, sale, change of car, change of option and result. A
 slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
@@ -553,10 +634,12 @@ battery until then, so B from that page leaves the slot empty. (The first
 version had three list rows turned with left / right; the owner: "a simple
 entry screen where up-down changes the letter and left-right changes your
 position with Start to continue is standard fare for this.") OPTIONS
-(from HOME) holds two switches, saved with the career: SPEED, km/h or mph
+(from HOME) holds three switches, saved with the career: SPEED, km/h or mph
 — the HUD's digits become km/h × 159 / 256 and its label MPH, and the tune
 shop's catalogue is read from a second name table in which TYRES are TIRES
-— and GEARS, automatic or manual (§1.1).
+— GEARS, automatic or manual (§1.1), and (round 4) LEVEL, NORMAL or HARD
+(§1.2 "Difficulty"). Left chooses the first value, right the second, A
+changes the one under the cursor.
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on
@@ -619,6 +702,7 @@ profiling build is named. The tests cited re-measure them.
 | **The baked-lines rollout's final build: whole races, frame by frame** (`frame_scan.py`, all twelve events, the sweep's driver and the pack driver, NTSC and PAL, lights to flag and on through the run home) | worst frame before the flag NTSC **239 of 262 (91.2 %)** (WORLD GP 2, pack), PAL **288 of 312 (92.3 %)** (ROOKIE CUP 3, pack); after the flag 181 and 234; none dropped in 48 races. The race's first frames from the menu's A (`--setup`, six circuits): worst 106 of 262 and 122 of 312. The frames after a SELECT rescue (two circuits): 173 of 262 and 210 of 312 | `tools/fgt/frame_scan.py`, `tools/fgt/rescue_load.py`; the table per event is `docs/audit/forge_gt-lines-impl.md` §6 |
 | What the five rivals cost a tick (the baked lines) | profiling build, whole races of STREET CUP 3 and GRAND FINAL, both drivers, both consoles: mean 29.8–33.0 lines, 99th centile 48–52 (the old steering AI: 49.6–50.0 and 53–54; the spike on one circuit 30.4–32.7 and 46–50); the race tick with sound mean 55.5–62.9 lines, worst 93–111 NTSC and 153–160 PAL (two ticks) — the worst single tick is dearer than the old AI's (82 NTSC) (on which tick is not recorded); no frame of a race is over 92.3 % (row above) | `tools/fgt/rival_cost.py` on the profiling build (`FGT_DEFS="-D FGT_PROFILE"`) |
 | A rival where its line's bytes say | every tick of 12 s on all six circuits, exactly; a rival's clear lap against `lines_model.py`'s arithmetic: within 0.07 s (parked runs), to the hundredth in `lines_watch.py` | `test_rivals_drive_exactly_where_their_lines_are`; the parked runs |
+| **Round 4** (the grid by the last finish, the rocket start, HARD, NEON HARBOR all out; ROM `44bfb025`) | NORMAL: ten of twelve sweep races the base ROM's to the tick (place, every car's laps, the flags; NEON HARBOR's two changed by design); HARD: the stock car with the sweep's driver off the podium on all twelve, the class car with six cheap parts first on ten; frame scans of NEON HARBOR, RED MESA and SAKURA RING, both drivers, NORMAL and HARD, NTSC and PAL (24 races): worst NTSC 226 of 262 (86.3 %), PAL 288 of 312 (92.3 %), none dropped | `docs/audit/forge_gt-round4-race-impl.md` §2–§6 |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
 The frame budget is the tightest thing in the game. The binding case found
@@ -679,6 +763,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_audio.py` (7) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads; the race hands the menu its song slice back — TAD's own transfer size 512 before the green, 64 after the flag, 512 on the menu's first frame (audit-8 A8-3 a) |
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
 | `test_forge_gt_lines.py` (8) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no two rivals touching; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); passes on another line without touching or leaving the road (at least two, the slowed pole car of the GRAND FINAL); a race tick-for-tick the same on either console (two circuits) |
+| `test_forge_gt_round4.py` (21) | round 4: every car on the grid on the converter's slot for the last place (six SV_LAST values) and the badge's tiles saying it; the place a race ends in kept in the career and the battery and the next grid starting there; a pole start on three circuits (no two cars on one slot; every rival onto its line, on the tarmac, not stuck, round its lap); the rocket start's speed every tick against the driving model, inside / on the beep / on the green / before / after / twice / let go, NTSC and PAL tick for tick; each setting's field as the race resolved it against the catalogue, the catch-up switch, the easing; HARD's rescue hold and grass cap; the Dog-Leg flat out against braked |
 | `test_fgt_tools.py` (13) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; every field what `field_design.py --design --keep-leaders` gives (no hand edits, no correction tables); the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
@@ -777,7 +862,9 @@ melody is taken from an existing game.
   line, eight ticks held, and a rejoin. A player who barges through the
   field (the pack driver, which never pulls out) is not slowed by it more
   than by passing cleanly: it is on the podium in all twelve, and wins STREET
-  CUP 1 (§1.2). There is no difficulty setting.
+  CUP 1 (§1.2: before round 4; NEON HARBOR's fields are all out now).
+  HARD (§1.2 "Difficulty") is a faster field, no easing, slower run-off
+  and a dearer rescue — not cleverer racing.
 - **The start can hold a rival on its lane** for up to about twenty seconds
   while the strip of road its line takes is not clear (a car crossing from
   one column to the other waits for a gap). A lane is a constant offset 11

@@ -150,6 +150,12 @@ def test_a_player_on_pole_does_not_break_the_start(event):
     with Session() as s:
         onto_grid(s, event, last=1)
         path = s.g.load_path(s.u8("US_TRACK"))
+        # six cars on six slots: no two boxes touch on the grid (FGT_CAR_RADIUS)
+        grid = [(c["X"], c["Y"]) for c in s.g.cars()]
+        for i in range(6):
+            for j in range(i + 1, 6):
+                assert max(abs(grid[i][0] - grid[j][0]), abs(grid[i][1] - grid[j][1])) >= 9, \
+                    f"event {event}: cars {i} and {j} share the grid at {grid[i]} / {grid[j]}"
         D.to_green(s)
         state = {"side": 0, "hold": 0, "flip": 0}
         online = [False] * 6
