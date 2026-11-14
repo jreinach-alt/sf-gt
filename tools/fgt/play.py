@@ -82,7 +82,8 @@ class Career:
         s = self.sym("US_CARS", "race")
         raw = self.m.read_bytes(W, s["start"], s["size"])
         words = struct.unpack(f"<{len(raw) // 2}H", raw)
-        return [{f: words[i * N_CARS + c] for i, f in enumerate(FIELDS)}
+        fields = FIELDS[:len(words) // N_CARS]      # (a ROM before the followers' fields)
+        return [{f: words[i * N_CARS + c] for i, f in enumerate(fields)}
                 for c in range(N_CARS)]
 
     def race(self, name):

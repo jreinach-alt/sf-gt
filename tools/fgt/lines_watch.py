@@ -107,15 +107,20 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
         track = g.g8("US_TRACK")
         floor = Floor(track, play.ASSETS)
         path = g.load_path(track)
-        d = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS))
-        S = d.S
+        have = (play.ASSETS / "fgt_lines.bin").exists()
+        d = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)) if have else None
+        S = d.S if d else 1
         state = {"side": 0, "hold": 0, "flip": 0, "noline": driver == "noline"}
-        baked = m.read_u16(W, g.sym("US_BAKED", "race")["start"])
-        passn_at = g.sym("US_PASSN", "race")["start"]
+        # (a ROM from before the spike has neither: its rivals steer)
+        syms = {p["sym"] for p in g.map["scenes"]["race"]["placements"]}
+        baked = m.read_u16(W, g.sym("US_BAKED", "race")["start"]) if "US_BAKED" in syms else 0
+        passn_at = g.sym("US_PASSN", "race")["start"] if "US_PASSN" in syms else None
+        npath = len(path)
         while g.race("US_PHASE") == 0:
             m.advance(1)
         cars = g.cars()
-        params = {i: {k: cars[i][k] for k in ("AISPD", "AITOP", "ACCROW", "LN", "MODEL")} for i in range(1, N)}
+        params = {i: {k: cars[i].get(k, 0) for k in ("AISPD", "AITOP", "ACCROW", "LN", "MODEL")}
+                  for i in range(1, N)}
         if slow_car:
             _put(m, g, slow_car, "AITOP", slow_top)
         if driver == "parked":
@@ -162,8 +167,12 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                     off[i] += 1
                     if len(off_where[i]) < 20:
                         off_where[i].append((now, c["X"], c["Y"], c["ST"], c["LN"], s16(c["LAT"]) / 256))
-                prog = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
-                row.append((c["X"], c["Y"], o, prog, c["ST"], c["PASS"], c["LN"]))
+                if baked:
+                    prog = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
+                else:                              # a steering rival: by waypoint
+                    prog = (c["LAP"] * npath + c["WP"]) * 65536 + c["PROG"]
+                row.append((c["X"], c["Y"], o, prog, c.get("ST", c["WP"]), c.get("PASS", 0),
+                            c.get("LN", 0)))
             hist.append((now, row))
             if len(hist) > 800:
                 hist.pop(0)
@@ -207,14 +216,14 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 break
             if driver != "parked" and phase == 2 and g.race("US_DONE") >= N:
                 break
-        passn = m.read_u16(W, passn_at)
+        passn = m.read_u16(W, passn_at) if passn_at is not None else 0
     # ---- each pass: contact or off-road within two seconds of it? ----------
     # (re-read from a second pass over nothing: the window check is done from
     # the per-pass record below, kept simple: contact counts are global)
     lapt = {i: [(b - a) / 60.0 for a, b in zip(at, at[1:])] for i, at in crossed.items()}
     pred = {}
     for i, p in params.items():
-        pl = LM.predict(d, p["AISPD"], p["AITOP"], p["ACCROW"], p["LN"], laps=3)
+        pl = LM.predict(d, p["AISPD"], p["AITOP"], p["ACCROW"], p["LN"], laps=3) if baked else []
         pred[i] = [t / 60.0 for t in pl]
     return {"event": event, "driver": driver, "baked": baked, "frames": racing,
             "off": off, "off_where": off_where, "touch_rr": touch_rr, "touch_pl": touch_pl,
@@ -330,6 +339,7 @@ def analyse_knock(trace: list, where: str) -> dict:
     def dh(a, b):
         return ((a - b + 32768) % 65536) - 32768
     turn = [abs(dh(b["h"], a["h"])) * 360 / 65536 for a, b in zip(rej, rej[1:])]
+    lturn = [abs(dh(b["line_h"], a["line_h"])) * 360 / 65536 for a, b in zip(rej, rej[1:])]
     rel = [abs(dh(t["h"], t["line_h"])) * 360 / 65536 for t in rej]
     relstep = [abs(dh(b["h"], b["line_h"]) - dh(a["h"], a["line_h"])) * 360 / 65536
                for a, b in zip(rej, rej[1:])]
@@ -342,7 +352,8 @@ def analyse_knock(trace: list, where: str) -> dict:
     back = next((i for i, t in enumerate(rej) if t["lat"] == 0 and t["mk"] == 0), None)
     return {"where": where, "pushed": True, "lat0": rej[0]["lat"] if rej else 0,
             "max_lat": max(abs(t["lat"]) for t in trace), "ticks_to_line": back,
-            "max_turn_deg": max(turn) if turn else 0.0, "max_off_line_deg": max(rel) if rel else 0.0,
+            "max_turn_deg": max(turn) if turn else 0.0, "max_line_turn_deg": max(lturn) if lturn else 0.0,
+            "max_off_line_deg": max(rel) if rel else 0.0,
             "max_off_line_step_deg": max(relstep) if relstep else 0.0,
             "spd_free": spd[0] if spd else 0, "spd_back": spd[back] if back is not None else None,
             "spd_min": min(spd) if spd else 0, "unasked_drops": drops,

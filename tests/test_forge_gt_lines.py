@@ -238,8 +238,10 @@ def test_a_rival_shoved_off_its_line_eases_back_and_keeps_its_speed(knocks, wher
     it until the contact has pushed it (or for four seconds). From the tick
     the rival is free: it is back on its line within six seconds; its heading
     never moves against its line's by more than a degree in a tick (the
-    rejoin's S-curve, not a steer) nor turns more than three degrees in a
-    tick at all; and its speed never falls while it is under its pace and on
+    rejoin's S-curve, not a steer), is never more than eight degrees off its
+    line's (the FIRM curve's steepest is atan 0.13, 7.4 degrees), and never
+    turns in a tick more than a degree beyond what its line itself turns
+    there; and its speed never falls while it is under its pace and on
     the road (it keeps accelerating; it only slows where its line's pace
     does, or where grass drags it as it drags every car)."""
     k = knocks[where]
@@ -248,7 +250,9 @@ def test_a_rival_shoved_off_its_line_eases_back_and_keeps_its_speed(knocks, wher
     assert k["ticks_to_line"] is not None and k["ticks_to_line"] < 360, \
         f"{where}: not back on its line ({k['ticks_to_line']})"
     assert k["max_off_line_step_deg"] <= 1.0, f"{where}: a {k['max_off_line_step_deg']:.2f} degree jerk"
-    assert k["max_turn_deg"] <= 3.0, f"{where}: turned {k['max_turn_deg']:.2f} degrees in a tick"
+    assert k["max_off_line_deg"] <= 8.0, f"{where}: {k['max_off_line_deg']:.2f} degrees off its line"
+    assert k["max_turn_deg"] <= k["max_line_turn_deg"] + 1.0, \
+        f"{where}: turned {k['max_turn_deg']:.2f} degrees in a tick (its line {k['max_line_turn_deg']:.2f})"
     assert not k["unasked_drops"], f"{where}: slowed under its pace: {k['unasked_drops'][:5]}"
 
 
@@ -259,12 +263,15 @@ def test_passes_are_made_on_another_line_without_touching():
     an order change along the lap that holds two seconds — passes without
     the two cars' boxes ever overlapping (fgtr_collide's own test) from ten
     seconds before to two after, and without either on grass, sand or a wall
-    then; and the kernel counts its own passes (US_PASSN, each counted when
-    the passer is back on its line)."""
+    then; the kernel counts its own passes (US_PASSN, each counted when the
+    passer is back on its line), at least one; and no two rivals touch at
+    all. (The slowed car is still quick through the bends on the inside line,
+    so the order changes many times, mostly on lines already apart.)"""
     import lines_watch as LW
     r = LW.watch(11, "parked", laps=1, slow_car=5, slow_top=3 * 256 + 128, pass_window=True)
-    assert len(r["passes"]) >= 3, f"only {len(r['passes'])} passes of the slowed car"
-    assert r["passn"] >= 3
+    assert len(r["passes"]) >= 3, f"only {len(r['passes'])} changes of order"
+    assert r["passn"] >= 1, "no follower made a pass on another line"
+    assert r["touch_rr"] == 0, f"rivals touched for {r['touch_rr']} ticks"
     for p in r["passes"]:
         assert not p["touched"], f"pass {p}: the two cars touched"
         assert not p["offroad"], f"pass {p}: off the road"

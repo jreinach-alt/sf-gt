@@ -102,6 +102,7 @@ FGT_LN_PASS_WIN = 20                    ; ...and the lines stay apart for this m
 FGT_LN_ABORT = 8                        ; still not by with this few cells of
                                         ; window left: it drops back behind
 FGT_LN_YIELD = 256                      ; ...at the passed car's speed less this
+FGT_LN_CRAWL = 384                      ; ...but never slower than this (8.8)
 FGT_LN_NEAR = 64                        ; texels: no pass begins with the player
                                         ; this near
 FGT_LN_SEP = 14 * 16                    ; 1/16 texel: two cars nearer than this
@@ -441,6 +442,7 @@ fgtl_station:
     sta a:CAR_QY, x
     bra fgtl_step1
 
+; TICK: ok — a step from one station of the line to the next (16 texels of road), not a step of time
 ; --- fgtl_step: a follower has run into its next station ---------------------
 ; The point and right of travel it was heading for are now its own (exactly:
 ; the next station's were worked out the same way); the next ones come from
@@ -768,26 +770,6 @@ fgtl_pace:
 @paced:
     .a16
     .i16
-    ; ---- dropping back from a pass: under the passed car's speed ---------
-    lda a:CAR_PASS, x
-    and #PS_YIELD
-    beq @own
-    lda a:CAR_PASS, x
-    and #$0E
-    tay
-    lda a:CAR_SPD, y
-    sec
-    sbc #FGT_LN_YIELD
-    bcs :+
-    lda #0
-:   .a16
-    .i16
-    cmp z:RC_T
-    bcs @own
-    sta z:RC_T
-@own:
-    .a16
-    .i16
     lda z:RC_T
     sta a:CAR_TGTE, x
     rts
@@ -858,6 +840,7 @@ fgtl_car:
     FGT_PROF5 12
     rts
 
+; TICK: ok — one race tick is 1/60 s on either console: a PAL machine runs a sixth tick in every fifth frame (scenes/race.asm)
 ; --- fgtl_tick: a follower's tick --------------------------------------------
 ; Its speed toward its pace (CAR_TGTE, set once a station by fgtl_pace), the
 ; run along the line (a station step: fgtl_step), a maneuver, a rejoin or a
@@ -887,6 +870,33 @@ fgtl_tick:
     ; down at FGT_LN_DECEL to the pace and no further ------------------------
     lda a:CAR_TGTE, x
     sta z:RC_D1                         ; the pace, or the car followed's speed
+    ; ---- dropping back from a pass: under the passed car's speed, but never
+    ; under FGT_LN_CRAWL (a car it yields to may be held by it in turn: two
+    ; cars each matching the other's speed came to a stop, found in the
+    ; spike's passing scenario) ----------------------------------------------
+    lda a:CAR_PASS, x
+    and #PS_YIELD
+    beq @fol
+    lda a:CAR_PASS, x
+    and #$0E
+    tay
+    lda a:CAR_SPD, y
+    sec
+    sbc #FGT_LN_YIELD
+    bcc :+
+    cmp #FGT_LN_CRAWL
+    bcs :++
+:   .a16
+    .i16
+    lda #FGT_LN_CRAWL
+:   .a16
+    .i16
+    cmp z:RC_D1
+    bcs @fol
+    sta z:RC_D1
+@fol:
+    .a16
+    .i16
     lda a:CAR_FOL, x
     beq @tgt
     pha
@@ -1745,6 +1755,11 @@ fgtl_pass:
     .a16
     .i16
     cpy a:LN_CAR
+    beq @nj
+    lda a:CAR_PASS, y                   ; (passing this car: not in its way —
+    and #$0F                            ;  it is the one to give way)
+    dec a
+    cmp a:LN_CAR
     beq @nj
     jsr fgtl_gap
     beq @nj

@@ -103,8 +103,9 @@ baked   = "u16"          # non-zero: this circuit has baked lines and the
 passn   = "u16"          # passes the followers have completed this race
                          # (fgt_lines.asm: a pass is counted when the car is
                          # back on its own line)
-ls      = "u16[16]"       # a follower's working words for one tick
-                         # (fgt_lines.asm: the race's direct page is full)
+ls      = "u16[16]"       # a follower's working words (fgt_lines.asm: the
+                         # race's direct page is full)
+                         # TICK: ok — scratch, not a duration
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
