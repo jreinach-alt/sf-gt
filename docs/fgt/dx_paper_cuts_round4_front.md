@@ -45,3 +45,26 @@ min), LOW (< 15 min). Sprint record: `docs/audit/forge_gt-round4-front-impl.md`.
   adding three ROM blobs a two-command job, and the allocator's
   `ES_H_*_DMAP` naming the mode and indirection settled the HDMA encoding
   without a lookup.
+
+## Debug mode (the code's change, after audit-1)
+
+- **clunky / LOW — width_lint conflated two routines' `@no` again** (the
+  second time this round: a new `@no` in `file_erase` was reported as reached
+  in A8 from `mn_open`'s `@no` 2,100 lines earlier). Renamed it `@refuse`.
+  Cheap-local scope in the linter is per file, not per non-cheap label; it
+  will keep biting `menu.asm`, which reuses `@no` / `@out` / `@save`.
+- **surprise / LOW — a "falls into" comment is not checked by anything.**
+  `home_page` was written to fall into `home_detail`, but inserted above
+  `home_item`, so it fell into the wrong routine: the HOME list printed SAVE
+  over the new row and the detail strip vanished. The build, width-check and
+  the probe's text dump were the only signals; the dump caught it at once.
+  Placing a fall-through routine directly above its target, with the target
+  label on the next line, is the safe habit.
+- **clunky / LOW — `play.Career.buy_car` does not say when the dealer refused.**
+  A test that bought a car the career could not afford ran on and failed four
+  steps later on a garage it never had (one 4-minute rerun). `buy_car` could
+  assert the garage changed (or return whether it did).
+- **easy — the owner's redirect replaced a design choice cleanly.** A mid-sprint
+  message settled the on-screen notice ("gray out the save option and have it
+  say debug mode"); the existing dim text set and the list's own count made it
+  a few lines, with no new UI element.

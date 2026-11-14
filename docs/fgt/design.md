@@ -51,8 +51,9 @@ to the dealer or the tune shop → the next event.
 **The title** (round 4) is the key art with three sprite effects on it — a
 light sweeping the logo, glints on the car's headlights and paint, a warm
 glow running round PRESS START (§3, "The title's effects") — and it takes a
-code, entered on the pad, that opens a career: every event unlocked and
-5,000,000 CR to buy any car with (§3, "The code").
+code, entered on the pad, that starts a DEBUG session for that power-on:
+every career chosen has every event unlocked and 5,000,000 CR to buy any car
+with, and nothing is written to the battery (§3, "The code").
 
 ### 1.1 What a part does
 
@@ -498,10 +499,12 @@ The corner arrow stays up through a change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
-event progress and best places, the driver's three initials, the options
-byte, and whether the title's code opened it (SV_OPEN, byte 52; 53..63 spare). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
+event progress and best places, the driver's three initials and the options
+byte; bytes 52..63 are spare (52 was round 4's SV_OPEN in the code's first
+build, read by nothing: a save with it set loads as any other). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
 each with its own magic word and checksum, and the block is written to its
-slot on every purchase, sale, change of car, change of option and result. A
+slot on every purchase, sale, change of car, change of option and result —
+except in a DEBUG session ("The code"), when nothing is. A
 slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
 — never a half-read career. There is one copy of each: a write torn by a
 power cut loses that career (accepted; see §8).
@@ -550,15 +553,40 @@ starts the count again (from one, if it is the code's first press), START,
 A or B leave the title as always (none of them is in the code), and no other
 page listens, so it cannot happen in ordinary use of the title or the menus.
 When it lands the final-lap fanfare plays, ALL CARS AND CIRCUITS OPEN appears
-in gold under the prompt, the logo sweeps and every glint pops at once. Its
-effect: the NEXT career to reach HOME in that power-on — one played from
-DRIVERS or one begun on NEW DRIVER — has every event unlocked (SV_PROG = 11),
-its purse raised to 5,000,000 CR if it held less (enough for every car ten
-times over: any car can be bought at once, and parts too), and SV_OPEN (save
-byte 52) set to 1; the career is written to its battery slot at once, so it
-survives a power cycle. It opens one career: the code is spent (US_CODE),
-and a second career begun in the same power-on is an ordinary one. Nothing
-else changes — prices, prizes and the cars' handling are the game's own.
+in gold under the prompt, the logo sweeps and every glint pops at once.
+
+Its effect (the owner, after the first build saved an opened career: *"Disable
+saving and don't save the career. That makes it play like a true debug mode
+where you have to buy the car you want to test out and upgrade it each
+time."*): a **DEBUG session** for the rest of that power-on (US_CODE, cleared
+only at power-on/reset; there is no other way out).
+
+- **Nothing is written to the battery.** `fgt_save`'s `fgsv_save` and
+  `fgsv_erase` write no cartridge RAM while US_CODE is set — every save point
+  (a purchase, a sale, a part, a change of car, an option, a result, a new
+  driver's initials, HOME's SAVE, HOME → DRIVERS) keeps the career in work
+  RAM only. All 8 KB of cartridge RAM stay byte for byte as they were before
+  the code; after a power-off or reset every career loads exactly as before
+  and nothing of the session remains.
+- **Every career chosen is opened, in RAM** (`menu.asm mn_open`, from
+  DRIVERS' A on a career and from NEW DRIVER's finish): every event unlocked
+  (SV_PROG = 11) and the purse raised to 5,000,000 CR if it held less (every
+  car ten times over). An existing career is its battery copy plus that
+  opening — its own cars, parts, options and best places as saved; its
+  battery copy is untouched. A new career is a debug career that never
+  reaches the battery: its slot stays as it was (NEW GAME on DRIVERS). Leaving
+  HOME for DRIVERS drops the session's career (DRIVERS reads the slots into
+  the block), so a career chosen again opens afresh from its battery copy:
+  cars and parts are bought anew each time, as the owner asked.
+- **On screen:** HOME's SAVE row is greyed out (the dim text set locked
+  events use) and reads DEBUG MODE, and the cursor never lands on it (the
+  list stops one short; A on SAVE is refused too, should it ever be reached).
+  Nothing else on the menus announces it (the owner: *"Gray out the save
+  option and have it say debug mode. That's all you need to do for on screen
+  notice."*). Y (erase) on DRIVERS is refused with the deny sound, as on an
+  empty slot.
+
+Prices, prizes and the cars' handling are the game's own.
 
 **The title's effects** (`engine/features/fgt_title`, data from
 `tools/fgt/title_fx.py`, made from the converted title picture so the
@@ -573,18 +601,20 @@ sprites sit on the pixels the PPU draws). All sprites, opaque, OBJ palettes
   position, so moving the bands is one pointer a frame, written into the
   back one of two 16-byte tables and swapped in through the scene manager's
   channel shadow. The bands cross in 105 frames of every 256, the first as
-  the fade-in ends. (Measured: the HDMA's first entry count is the picture
+  the fade-in ends — counted in frames, so every 4.3 s for 1.75 s on NTSC
+  and every 5.1 s for 2.1 s on PAL. (Measured: the HDMA's first entry count is the picture
   row the run starts on.)
 - *The glints.* A four-point star in three sizes (16x16, 16x16, 32x32) pops
   for 18 frames on the left headlight, the right headlight, the rear rim and
   the rear wing, 32 frames apart, after each sweep.
 - *The glow.* A two-pixel ring round PRESS START's glyphs in eight colour
-  bands; the eight colours are turned one step every four frames in VBlank,
-  a warm wave; the ring blinks with the prompt.
+  bands; the eight colours are turned one step every four frames in VBlank
+  (15 a second on NTSC, 12.5 on PAL), a warm wave; the ring blinks with the prompt.
 
-Cost, measured with the frame-cost stamp (US_LOAD_V): the title's work ends
-13–27 lines into the frame's 262 (10–16 before), the song-loading frames 173
-lines (168 before), no frame missed. The scene leaves the OBJ window off and
+Cost, measured with the frame-cost stamp (US_LOAD_V; audit-1's figures over
+900 title frames, NTSC and PAL alike): the title's settled work ends 13–28
+lines into the frame (10–16 before), the song-loading frames 171–174 lines
+(167–168 before), the frame a code press lands on 34; no frame missed. The scene leaves the OBJ window off and
 its sprites parked for the menu. Other ideas, built and not:
 [`title_ideas.md`](title_ideas.md).
 
