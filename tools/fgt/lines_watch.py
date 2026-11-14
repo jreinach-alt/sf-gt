@@ -349,11 +349,14 @@ def analyse_knock(trace: list, where: str) -> dict:
     drops = [(a["spd"], b["spd"], b["tgt"]) for a, b in zip(rej, rej[1:])
              if b["spd"] < a["spd"] and a["spd"] < a["tgt"]
              and not offroad(a["surf"]) and not offroad(b["surf"])]
+    # the rejoin's own measure: texels across the road per texel along (its
+    # steepest slope; a "hard turn" is a steep one), from the offset itself
+    slope = [abs(b["lat"] - a["lat"]) / max(b["spd"] / 256.0, 0.25) for a, b in zip(rej, rej[1:])]
     back = next((i for i, t in enumerate(rej) if t["lat"] == 0 and t["mk"] == 0), None)
     return {"where": where, "pushed": True, "lat0": rej[0]["lat"] if rej else 0,
             "max_lat": max(abs(t["lat"]) for t in trace), "ticks_to_line": back,
             "max_turn_deg": max(turn) if turn else 0.0, "max_line_turn_deg": max(lturn) if lturn else 0.0,
-            "max_off_line_deg": max(rel) if rel else 0.0,
+            "max_off_line_deg": max(rel) if rel else 0.0, "max_slope": max(slope) if slope else 0.0,
             "max_off_line_step_deg": max(relstep) if relstep else 0.0,
             "spd_free": spd[0] if spd else 0, "spd_back": spd[back] if back is not None else None,
             "spd_min": min(spd) if spd else 0, "unasked_drops": drops,

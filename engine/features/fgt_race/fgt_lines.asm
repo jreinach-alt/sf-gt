@@ -1296,6 +1296,11 @@ fgtl_rejoin:
     bne :-
 :   .a16
     .i16
+    cmp #256                            ; (a byte for the multiplier: within
+    bcc :+                              ;  the slope limits it is at most 170)
+    lda #255
+:   .a16
+    .i16
     sta a:CAR_MHA, x
     rts
 

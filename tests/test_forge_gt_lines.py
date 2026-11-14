@@ -238,7 +238,9 @@ def test_a_rival_shoved_off_its_line_eases_back_and_keeps_its_speed(knocks, wher
     it until the contact has pushed it (or for four seconds). From the tick
     the rival is free: it is back on its line within six seconds; its heading
     never moves against its line's by more than a degree in a tick (the
-    rejoin's S-curve, not a steer), is never more than eight degrees off its
+    rejoin's S-curve, not a steer), its offset never crosses the road faster
+    than 0.16 texel a texel of travel (the FIRM curve's steepest is 0.13), it
+    is never more than eight degrees off its
     line's (the FIRM curve's steepest is atan 0.13, 7.4 degrees), and never
     turns in a tick more than a degree beyond what its line itself turns
     there; and its speed never falls while it is under its pace and on
@@ -249,6 +251,7 @@ def test_a_rival_shoved_off_its_line_eases_back_and_keeps_its_speed(knocks, wher
     assert k["max_lat"] >= 2.0, f"{where}: the push moved it only {k['max_lat']:.2f} texels"
     assert k["ticks_to_line"] is not None and k["ticks_to_line"] < 360, \
         f"{where}: not back on its line ({k['ticks_to_line']})"
+    assert k["max_slope"] <= 0.16, f"{where}: crossed the road at {k['max_slope']:.3f} texel a texel"
     assert k["max_off_line_step_deg"] <= 1.0, f"{where}: a {k['max_off_line_step_deg']:.2f} degree jerk"
     assert k["max_off_line_deg"] <= 8.0, f"{where}: {k['max_off_line_deg']:.2f} degrees off its line"
     assert k["max_turn_deg"] <= k["max_line_turn_deg"] + 1.0, \
