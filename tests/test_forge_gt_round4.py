@@ -321,7 +321,9 @@ def test_hard_holds_a_rescued_car_and_the_run_off_holds_it_slower():
             c = s.g.cars()[0]
             gx, gy = tr.nearest(c["X"], c["Y"], 2)
             base = s.at("US_CARS", "race")
-            for name, v in (("X", gx), ("OX", gx), ("Y", gy), ("OY", gy), ("SPD", 4 * 256), ("SURF", 2)):
+            cap = inc["FGT_GRASS_CAP_HARD" if hard else "FGT_GRASS_CAP"]
+            # (put on it a little over its cap: the drag takes 0.02 a tick)
+            for name, v in (("X", gx), ("OX", gx), ("Y", gy), ("OY", gy), ("SPD", cap + 48), ("SURF", 2)):
                 s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
             caps = []
             for _ in range(60):

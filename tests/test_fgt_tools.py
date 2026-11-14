@@ -246,6 +246,35 @@ def test_every_field_is_the_designers_own():
     assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
 
 
+def test_every_hard_field_is_the_designers_own_and_a_field():
+    """Round 4: HARD's twelve fields (gen_game_data.py HARD_FIELDS) are what
+    `field_design.py --hard` designs from the same input (design_hard: the
+    rivals' exact laps, the stock car's measured clean laps) — no hand
+    edits — and each is a field as the NORMAL ones are (three cars or tunes,
+    four drivers, five paints, the event's own paints); a HARD rival may be
+    tuned to 5, not past. On the all-out circuit every driver, on either
+    setting, uses all of the car's top speed and at least the line's corner
+    pace. (Minutes: every candidate's lap is simulated.)"""
+    import field_design as FD
+    laps = FD.load_laps()["laps"]
+    wrong = []
+    for e, (name, track, _l, _c, _p, rivals) in enumerate(CAT.EVENTS):
+        hard = [tuple(x) for x in CAT.HARD_FIELDS[e]]
+        assert len({(m, t) for m, t, _p, _d in hard}) >= 3, f"{name} HARD: the field is one car"
+        assert len({d for _m, _t, _p, d in hard}) >= 4, f"{name} HARD: the field is one driver"
+        assert [p for _m, _t, p, _d in hard] == [p for _m, _t, p, _d in rivals], f"{name} HARD: not its paints"
+        assert all(0 <= t < FD.HARD_TUNES for _m, t, _p, _d in hard)
+        if track in CAT.ALL_OUT_TRACKS:
+            for field in (rivals, hard):
+                for _m, _t, _p, d in field:
+                    _n, corner, top = CAT.DRIVERS[d]
+                    assert corner >= 1.0 and top >= 1.0, f"{name}: {_n} does not go all out"
+        got = FD.design_hard(e, laps)
+        if got != hard:
+            wrong.append(f"{name}: catalogue {hard}, designer {got}")
+    assert not wrong, "HARD fields the designer does not give:\n" + "\n".join(wrong)
+
+
 def test_no_part_is_dominated_and_no_kind_reads_as_stages():
     """Audit-5 A5-7 / A5-8: with the parts bought in any order, a part that
     another gives at least as much as on every stat for no more money is never

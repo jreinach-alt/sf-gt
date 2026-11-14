@@ -75,6 +75,11 @@ BEAT_RACE = 0.3          # s: the bracket's best ahead of the leader at its flag
 SWEEP_RACE = 0.3         # ...and the leader ahead of the sweep's driver at its flag by this
 SPACE = 0.015            # no two rivals within this of each other a lap
 PASSABLE = 0.97          # of the stock car's top speed, at most (the leader apart)
+PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit (round 4): its drivers use all
+                         # of a car's top speed, so at 97 % only the two
+                         # cheapest cars were left, 11-19 % a lap slower than
+                         # the stock car — no race. As fast on the straights
+                         # as the stock car at most: passed in the corners.
 ALLOUT_LEAD = 0.01       # an ALL-OUT circuit's leader: this much quicker a lap than
                          # the best of the stock car's and the reachable car's
                          # bracket laps (round 4)
@@ -205,6 +210,7 @@ def design(e: int, laps: dict, lead=None) -> list:
     tr = i["track"]
     sweep, best, n = i["sweep"], i["best"], i["laps"]
     vstock = i["stock_vmax"]
+    passable = PASSABLE_ALLOUT if tr in C.ALL_OUT_TRACKS else PASSABLE
     cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(4) for dr in drivers_for(tr)]
     # the leader: aimed LEAD_AIM s ahead of the sweep's driver at the flag,
     # at least LEAD_MIN a lap quicker than it and BEAT slower than the best
@@ -244,7 +250,7 @@ def design(e: int, laps: dict, lead=None) -> list:
             if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
                 continue
             tt = flying(tr, *c, line)
-            if tt < floor or tables().car(*c)["AITOP"] > PASSABLE * vstock:
+            if tt < floor or tables().car(*c)["AITOP"] > passable * vstock:
                 continue
             cost = abs(tt / want - 1) + 0.006 * ((c[0], c[1]) in used_cars) \
                 + 0.004 * used_drv.get(c[2], 0) + 0.0005 * c[1]
@@ -281,7 +287,7 @@ def design_hard(e: int, laps: dict) -> list:
     """the HARD field of event e: (model, tune, paint, driver) x 5, slowest
     first (gen_game_data.py HARD_FIELDS)."""
     i = event_info(e, laps)
-    tr, sweep, best = i["track"], i["sweep"], min(i["best"], i["sweep"])
+    tr, sweep, best = i["track"], i["sweep"], min(i["best"], i["sweep"], i["reach"] or i["sweep"])
     cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(HARD_TUNES)
              for dr in drivers_for(tr)]
     picks, times = {}, {}

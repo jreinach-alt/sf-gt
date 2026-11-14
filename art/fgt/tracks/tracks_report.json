@@ -18,6 +18,8 @@
   "name": "SUNSET BAY",
   "path_n": 215,
   "speed_min": 3.5496478698597693,
+  "surface_patch_cells": 0,
+  "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -51,6 +53,8 @@
   "name": "PINE RIDGE",
   "path_n": 257,
   "speed_min": 2.32379000772445,
+  "surface_patch_cells": 0,
+  "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -75,15 +79,17 @@
   "err_mean_changed": 0.0,
   "err_mean_track": 0.0,
   "lap_seconds_at_4_5": 47.88292304273896,
-  "lap_seconds_fast": 48.351003633438445,
+  "lap_seconds_fast": 48.365377464944245,
   "laps": 4,
   "length": 12928.389221539519,
   "map_tiles_changed": 0,
   "map_tiles_changed_pct": 0.0,
-  "min_gap": 208.54388062482963,
+  "min_gap": 208.54394937787038,
   "name": "NEON HARBOR",
   "path_n": 269,
   "speed_min": 2.078460969082653,
+  "surface_patch_cells": 0,
+  "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -117,6 +123,8 @@
   "name": "RED MESA",
   "path_n": 207,
   "speed_min": 2.04939015319192,
+  "surface_patch_cells": 0,
+  "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -150,6 +158,8 @@
   "name": "SAKURA RING",
   "path_n": 190,
   "speed_min": 1.8973665961010275,
+  "surface_patch_cells": 0,
+  "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -183,6 +193,16 @@
   "name": "GRAND CIRCUIT",
   "path_n": 280,
   "speed_min": 1.9595917942265424,
+  "surface_patch_cells": 383,
+  "surface_patch_ids": [
+   203,
+   204,
+   205,
+   206,
+   207,
+   208,
+   209
+  ],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
@@ -194,7 +214,7 @@
    3,
    2
   ],
-  "tiles_after": 203,
+  "tiles_after": 210,
   "tiles_before": 203
  }
 }
