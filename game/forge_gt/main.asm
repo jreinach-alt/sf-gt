@@ -19,6 +19,7 @@ SF_HDR_TITLE_SET = 1
 .include "forge_gt.inc"
 .include "fgt_hud_obj.inc"              ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_fx.inc"                   ; GENERATED (tools/fgt/ui_convert.py)
+.include "fgt_title_fx.inc"             ; GENERATED (tools/fgt/title_fx.py)
 .include "tad-audio.inc"                ; vendor/tad — the TAD API imports
 .include "tad_audio_enums.inc"          ; GENERATED — Song:: / SFX:: ids
 .include "header.inc"
@@ -164,8 +165,8 @@ FGT_BLOB fgt_font_pal_bin, "fgt/fgt_font_pal.bin", ES_R_FGT_FONT_PAL_BANK, ES_R_
 FGT_BLOB fgt_hud_obj_pal_bin, "fgt/fgt_hud_obj_pal.bin", ES_R_FGT_HUD_OBJ_PAL_BANK, ES_R_FGT_HUD_OBJ_PAL_ADDR, ES_R_FGT_HUD_OBJ_PAL_SIZE
 FGT_BLOB fgt_ui_event_chr_bin, "fgt/fgt_ui_event_chr.bin", ES_R_FGT_UI_EVENT_CHR_BANK, ES_R_FGT_UI_EVENT_CHR_ADDR, ES_R_FGT_UI_EVENT_CHR_SIZE
 FGT_BLOB fgt_stats_bin, "fgt/fgt_stats.bin", ES_R_FGT_STATS_BANK, ES_R_FGT_STATS_ADDR, ES_R_FGT_STATS_SIZE
-FGT_BLOB fgt_sin_bin, "fgt/fgt_sin.bin", ES_R_FGT_SIN_BANK, ES_R_FGT_SIN_ADDR, ES_R_FGT_SIN_SIZE
-FGT_BLOB fgt_proj_t_bin, "fgt/fgt_proj_t.bin", ES_R_FGT_PROJ_T_BANK, ES_R_FGT_PROJ_T_ADDR, ES_R_FGT_PROJ_T_SIZE
+FGT_BLOB fgt_title_band_bin, "fgt/fgt_title_band.bin", ES_R_FGT_TITLE_BAND_BANK, ES_R_FGT_TITLE_BAND_ADDR, ES_R_FGT_TITLE_BAND_SIZE
+FGT_BLOB fgt_title_fx_pal_bin, "fgt/fgt_title_fx_pal.bin", ES_R_FGT_TITLE_FX_PAL_BANK, ES_R_FGT_TITLE_FX_PAL_ADDR, ES_R_FGT_TITLE_FX_PAL_SIZE
 FGT_BLOB fgt_icons_pal_bin, "fgt/fgt_icons_pal.bin", ES_R_FGT_ICONS_PAL_BANK, ES_R_FGT_ICONS_PAL_ADDR, ES_R_FGT_ICONS_PAL_SIZE
 FGT_BLOB fgt_sky_bd_bin, "fgt/fgt_sky_bd.bin", ES_R_FGT_SKY_BD_BANK, ES_R_FGT_SKY_BD_ADDR, ES_R_FGT_SKY_BD_SIZE
 FGT_BLOB fgt_ui_home_chr_bin, "fgt/fgt_ui_home_chr.bin", ES_R_FGT_UI_HOME_CHR_BANK, ES_R_FGT_UI_HOME_CHR_ADDR, ES_R_FGT_UI_HOME_CHR_SIZE
@@ -177,11 +178,12 @@ FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS
 FGT_BLOB fgt_sky_pal_bin, "fgt/fgt_sky_pal.bin", ES_R_FGT_SKY_PAL_BANK, ES_R_FGT_SKY_PAL_ADDR, ES_R_FGT_SKY_PAL_SIZE
 FGT_BLOB fgt_bear_bin, "fgt/fgt_bear.bin", ES_R_FGT_BEAR_BANK, ES_R_FGT_BEAR_ADDR, ES_R_FGT_BEAR_SIZE
 FGT_BLOB fgt_paths_bin, "fgt/fgt_paths.bin", ES_R_FGT_PATHS_BANK, ES_R_FGT_PATHS_ADDR, ES_R_FGT_PATHS_SIZE
+FGT_BLOB fgt_title_fx_bin, "fgt/fgt_title_fx.bin", ES_R_FGT_TITLE_FX_BANK, ES_R_FGT_TITLE_FX_ADDR, ES_R_FGT_TITLE_FX_SIZE
 FGT_BLOB fgt_car_dir_bin, "fgt/fgt_car_dir.bin", ES_R_FGT_CAR_DIR_BANK, ES_R_FGT_CAR_DIR_ADDR, ES_R_FGT_CAR_DIR_SIZE
-FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
-FGT_BLOB fgt_ui_panels_bin, "fgt/fgt_ui_panels.bin", ES_R_FGT_UI_PANELS_BANK, ES_R_FGT_UI_PANELS_ADDR, ES_R_FGT_UI_PANELS_SIZE
-FGT_BLOB fgt_proj_y_bin, "fgt/fgt_proj_y.bin", ES_R_FGT_PROJ_Y_BANK, ES_R_FGT_PROJ_Y_ADDR, ES_R_FGT_PROJ_Y_SIZE
 FGT_BLOB fgt_ui_event_map_bin, "fgt/fgt_ui_event_map.bin", ES_R_FGT_UI_EVENT_MAP_BANK, ES_R_FGT_UI_EVENT_MAP_ADDR, ES_R_FGT_UI_EVENT_MAP_SIZE
+FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
+FGT_BLOB fgt_sin_bin, "fgt/fgt_sin.bin", ES_R_FGT_SIN_BANK, ES_R_FGT_SIN_ADDR, ES_R_FGT_SIN_SIZE
+FGT_BLOB fgt_ui_panels_bin, "fgt/fgt_ui_panels.bin", ES_R_FGT_UI_PANELS_BANK, ES_R_FGT_UI_PANELS_ADDR, ES_R_FGT_UI_PANELS_SIZE
 FGT_BLOB fgt_ui_home_map_bin, "fgt/fgt_ui_home_map.bin", ES_R_FGT_UI_HOME_MAP_BANK, ES_R_FGT_UI_HOME_MAP_ADDR, ES_R_FGT_UI_HOME_MAP_SIZE
 FGT_BLOB fgt_ui_shop_map_bin, "fgt/fgt_ui_shop_map.bin", ES_R_FGT_UI_SHOP_MAP_BANK, ES_R_FGT_UI_SHOP_MAP_ADDR, ES_R_FGT_UI_SHOP_MAP_SIZE
 FGT_BLOB fgt_ui_title_map_bin, "fgt/fgt_ui_title_map.bin", ES_R_FGT_UI_TITLE_MAP_BANK, ES_R_FGT_UI_TITLE_MAP_ADDR, ES_R_FGT_UI_TITLE_MAP_SIZE
@@ -189,6 +191,8 @@ FGT_BLOB fgt_proj_k_bin, "fgt/fgt_proj_k.bin", ES_R_FGT_PROJ_K_BANK, ES_R_FGT_PR
 FGT_BLOB fgt_font_bin, "fgt/fgt_font.bin", ES_R_FGT_FONT_BANK, ES_R_FGT_FONT_ADDR, ES_R_FGT_FONT_SIZE
 FGT_BLOB fgt_surfaces_bin, "fgt/fgt_surfaces.bin", ES_R_FGT_SURFACES_BANK, ES_R_FGT_SURFACES_ADDR, ES_R_FGT_SURFACES_SIZE
 FGT_BLOB fgt_floor_pals_bin, "fgt/fgt_floor_pals.bin", ES_R_FGT_FLOOR_PALS_BANK, ES_R_FGT_FLOOR_PALS_ADDR, ES_R_FGT_FLOOR_PALS_SIZE
+FGT_BLOB fgt_proj_t_bin, "fgt/fgt_proj_t.bin", ES_R_FGT_PROJ_T_BANK, ES_R_FGT_PROJ_T_ADDR, ES_R_FGT_PROJ_T_SIZE
+FGT_BLOB fgt_proj_y_bin, "fgt/fgt_proj_y.bin", ES_R_FGT_PROJ_Y_BANK, ES_R_FGT_PROJ_Y_ADDR, ES_R_FGT_PROJ_Y_SIZE
 FGT_BLOB fgt_car_paints_bin, "fgt/fgt_car_paints.bin", ES_R_FGT_CAR_PAINTS_BANK, ES_R_FGT_CAR_PAINTS_ADDR, ES_R_FGT_CAR_PAINTS_SIZE
 FGT_BLOB fgt_ui_event_pal_bin, "fgt/fgt_ui_event_pal.bin", ES_R_FGT_UI_EVENT_PAL_BANK, ES_R_FGT_UI_EVENT_PAL_ADDR, ES_R_FGT_UI_EVENT_PAL_SIZE
 FGT_BLOB fgt_ui_home_pal_bin, "fgt/fgt_ui_home_pal.bin", ES_R_FGT_UI_HOME_PAL_BANK, ES_R_FGT_UI_HOME_PAL_ADDR, ES_R_FGT_UI_HOME_PAL_SIZE
@@ -252,6 +256,11 @@ sm_nmi_hook:
     jsr oam_nmi_dma
     jsr fgtt_nmi
     lda z:ES_SM_CTL                     ; the running scene
+    cmp #FGT_SCENE_TITLE
+    bne :+
+    jmp title::fgti_nmi
+:   .a8
+    .i16
     cmp #FGT_SCENE_MENU
     bne :+
     jsr menu::fgsh_nmi

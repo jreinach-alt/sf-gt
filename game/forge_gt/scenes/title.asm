@@ -5,6 +5,7 @@
     .include "engine_state_title.inc"
     .include "fgt_screen.asm"
     .include "fgt_text_bg.asm"
+    .include "fgt_title.asm"
 
 TITLE_PROMPT = 21 * 32 + 10             ; PRESS START's first cell
 TITLE_OPEN   = 24 * 32 + 3              ; the code's message: first cell
@@ -16,6 +17,7 @@ enter:
     lda #FGSC_TITLE
     jsr fgsc_load
     jsr fgtb_arm
+    jsr fgti_arm
     sep #$20
     .a8
     .repeat 4                           ; the (blank) text surface, now, while
@@ -37,11 +39,19 @@ enter:
 exit:
     .a16
     .i16
-    rts
+    jmp fgti_disarm
 
 tick:
     .a16
     .i16
+    lda z:US_BLINK                      ; the effects, with the prompt's state
+    cmp #40                             ; this frame (on for blink 0..39)
+    lda #0
+    bcs :+
+    inc a
+:   .a16
+    .i16
+    jsr fgti_tick
     ; ---- PRESS START, on for 40 frames and off for 24 ----------------------
     lda z:US_BLINK
     bne :+
@@ -129,6 +139,7 @@ title_code_tick:
     cmp #TITLE_CODE_LEN
     bne @out
     ; ---- it lands: armed for the next career, a fanfare and a gold line ----
+    jsr fgti_burst                      ; ...a sweep and every glint at once
     sep #$20
     .a8
     lda #1

@@ -97,3 +97,18 @@ name = "fgt_race_obj"
 bytes = 7168             # the race's non-car OBJ tiles, laid out as they sit
                          # in VRAM (tools/fgt/pack.py pack_race_obj): 64 tiles
                          # of the HUD's dynamic strip + 160 fixed tiles
+
+[[claims.rom]]
+name = "fgt_title_fx"
+bytes = 8192             # the title's effect sprites (tools/fgt/title_fx.py):
+                         # one OBJ name table, 256 tiles
+
+[[claims.rom]]
+name = "fgt_title_fx_pal"
+bytes = 96               # OBJ palettes 0..2 for them
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_title_band"
+bytes = 2816             # the title sweep's OBJ window, every line at every
+                         # band position (2,756 B), read by indirect HDMA

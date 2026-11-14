@@ -70,6 +70,9 @@ def main() -> int:
     # front end drawn from stand-in panels would not be worth building)
     run(TOOLS / "ui_convert.py", "--out", out)
     report.append("interface: art")
+    # the title's effect sprites, made from the converted title picture
+    run(TOOLS / "title_fx.py", "--out", out)
+    report.append("title effects")
 
     print("stage_assets: " + "; ".join(report))
     return 0

@@ -12,7 +12,7 @@ globals = ["scene_mgr", "input", "fade", "oam_sprites",
 
 [[scene]]
 id = "title"
-features = ["fgt_screen", "fgt_text_bg"]
+features = ["fgt_screen", "fgt_text_bg", "fgt_title"]
 
 [[scene]]
 id = "menu"
