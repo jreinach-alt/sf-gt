@@ -166,7 +166,48 @@ menu_page_enter:
     jsr res_apply                       ; the race just run: prize, progress
 :   .a16
     .i16
+    jsr mn_open
     jmp menu_draw
+
+; mn_open: the title's code (scenes/title.asm), if it was entered this power-on,
+; opens the career that is reaching HOME: every event unlocked and the purse at
+; least FGT_OPEN_CREDITS (BCD compares as binary), SV_OPEN set, the career
+; saved to its slot at once, and the code spent — it opens ONE career, the
+; first played or begun after it. In/out A16 I16.
+mn_open:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_HOME
+    bne @no
+    lda f:US_CODE_LONG
+    beq @no
+    lda #0
+    sta f:US_CODE_LONG
+    lda #(FGT_N_EVENTS - 1)
+    sta a:US_SAV + SV_PROG
+    lda #1
+    sta a:US_SAV + SV_OPEN
+    rep #$20
+    .a16
+    lda a:US_SAV + SV_CREDITS + 2
+    cmp #.hiword(FGT_OPEN_CREDITS)
+    bcs :+
+    lda #.loword(FGT_OPEN_CREDITS)
+    sta a:US_SAV + SV_CREDITS
+    lda #.hiword(FGT_OPEN_CREDITS)
+    sta a:US_SAV + SV_CREDITS + 2
+:   .a16
+    .i16
+    jmp ::fgsv_save
+@no:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rts
 
 tick:
     .a16
@@ -718,6 +759,80 @@ md_same:
     sta a:US_MKG
     rts
 
+; mn_wt: a weight in the career's units. In: A = kilograms (0..4095). Out:
+; A = the same, or with OPT_MPH pounds: kg / 0.45359237 rounded to the nearest
+; pound (a half up), computed as 2 kg + ((kg * 429125 + 2^20) >> 21) — exact
+; for every kg below 4096 (tests/test_forge_gt_frontend.py checks the rule;
+; the heaviest car with every heavy part is 1604 kg). Every weight on screen is
+; a TOTAL converted this way, so a preview's "after" is the figure the garage
+; shows once the part is on. A shift-and-add on the stack: the hardware
+; multiplier belongs to whichever feature claims the ALU (fgt_text's note).
+; In/out A16 I16. Clobbers A only (and N, Z, C, V).
+MN_LB_MUL = 429125                      ; (2.20462262 - 2) * 2^21, rounded
+mn_wt:
+    .a16
+    .i16
+    pha                                 ; 1,s: kg
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    bne :+
+    pla                                 ; km/h careers weigh in kilograms
+    rts
+:   .a16
+    .i16
+    lda 1,s
+    pha                                 ; 9,s: kg, shifted out a bit a turn
+    pea .hiword(MN_LB_MUL)              ; 7,s: the multiplier's high word
+    pea .loword(MN_LB_MUL)              ; 5,s: ...and low
+    pea 0                               ; 3,s: the sum's high word
+    pea 0                               ; 1,s: ...and low
+@bit:
+    .a16
+    .i16
+    lda 9,s
+    beq @done
+    lsr
+    sta 9,s
+    bcc @shift
+    lda 1,s
+    clc
+    adc 5,s
+    sta 1,s
+    lda 3,s
+    adc 7,s
+    sta 3,s
+@shift:
+    .a16
+    .i16
+    lda 5,s
+    asl
+    sta 5,s
+    lda 7,s
+    rol
+    sta 7,s
+    bra @bit
+@done:
+    .a16
+    .i16
+    lda 3,s                             ; + 2^20, the half: $10 in the high
+    clc                                 ; word (its low word is nought)
+    adc #(1 << 4)
+    .repeat 5
+        lsr                             ; >> 21: the high word >> 5
+    .endrepeat
+    sta 3,s
+    lda 11,s                            ; kg
+    asl                                 ; 2 kg
+    clc
+    adc 3,s
+    sta 11,s                            ; the answer, where kg was
+    tsc
+    clc
+    adc #10
+    tcs                                 ; drop the five words above it
+    pla
+    rts
+
 ; md_stats: power, weight and the five stat bars — the car as it is (US_LV /
 ; US_LVHP / US_LVKG) and, where it differs, as it would be (US_MLV / US_MHP /
 ; US_MKG). In/out A16 I16.
@@ -731,8 +846,17 @@ md_stats:
     ldx #((MD_ROW + 1) * 32 + MD_COL + 6)
     ldy #3
     jsr ::fgtt_put_dec
-    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_wt
+    ldy #.loword(::str_wt)              ; the weight in the career's units
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    ldy #.loword(::str_wt_lb)
+:   .a16
+    .i16
+    ldx #((MD_ROW + 2) * 32 + MD_COL)
+    jsr ::fgtt_puts
     lda a:US_LVKG
+    jsr mn_wt
     ldx #((MD_ROW + 2) * 32 + MD_COL + 6)
     ldy #4
     jsr ::fgtt_put_dec
@@ -760,6 +884,8 @@ md_stats:
     ldx #((MD_ROW + 2) * 32 + MD_COL + 10)
     jsr ::fgtt_putc
     lda a:US_MKG
+    jsr mn_wt                           ; (the total converted, never the part:
+                                        ; this is what the garage will show)
     ldx #((MD_ROW + 2) * 32 + MD_COL + 14)
     ldy #4
     jsr ::fgtt_put_dec
@@ -2449,6 +2575,7 @@ options_detail:
     bne @gears
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_s1
     MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_s2
+    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_o_s3
     bra @help
 @gears:
     .a16

@@ -294,6 +294,7 @@ fgth_s_time:     .byte "0'00", 34, "00", 0
 
 str_press_start: .asciiz "PRESS START"
 str_press_blank: .asciiz "           "
+str_code_open:  .asciiz "ALL CARS AND CIRCUITS OPEN"
 str_p_home:    .asciiz "HOME"
 str_p_garage:  .asciiz "GARAGE"
 str_p_dealer:  .asciiz "DEALER"
@@ -322,6 +323,7 @@ str_o_auto:    .asciiz "AUTO"
 str_o_manual:  .asciiz "MANUAL"
 str_o_s1:      .asciiz "THE SPEED ON THE DASH"
 str_o_s2:      .asciiz "MPH ALSO SPELLS IT TIRES"
+str_o_s3:      .asciiz "AND WEIGHS CARS IN LB"
 str_o_g1:      .asciiz "MANUAL: YOU CHANGE GEAR"
 str_o_g2:      .asciiz "L: DOWN   R: UP"
 str_o_h:       .asciiz "A: CHANGE   B: BACK"
@@ -329,6 +331,7 @@ str_o_lr:      .asciiz "LEFT / RIGHT: CHOOSE"
 str_nocar:     .asciiz "NO CAR - VISIT THE DEALER"
 str_pwr:       .asciiz "PWR    HP"
 str_wt:        .asciiz "WT     KG"
+str_wt_lb:     .asciiz "WT     LB"
 str_short:     .asciiz "NOT ENOUGH CR"
 str_abuy:      .asciiz "A: BUY"
 str_ause:      .asciiz "A: USE"
@@ -546,6 +549,7 @@ MAIN:
     jsr Tad_SetTransferSize
     lda #0
     sta f:US_TRACK_LONG
+    sta f:US_CODE_LONG                  ; the title's code: not entered
     sta f:US_RES_PLACE_LONG
     sta f:US_PAGE_LONG
     rep #$20

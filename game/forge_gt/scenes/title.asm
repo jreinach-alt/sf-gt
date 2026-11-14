@@ -7,6 +7,8 @@
     .include "fgt_text_bg.asm"
 
 TITLE_PROMPT = 21 * 32 + 10             ; PRESS START's first cell
+TITLE_OPEN   = 24 * 32 + 3              ; the code's message: first cell
+TITLE_GOLD   = (FGT_TEXT_GOLD << 10) | FGTT_PRIO
 
 enter:
     .a16
@@ -22,6 +24,7 @@ enter:
     rep #$20
     .a16
     stz z:US_BLINK
+    stz z:US_CODEI
     sep #$20
     .a8
     lda #Song::title
@@ -63,6 +66,7 @@ tick:
 :   .a16
     .i16
     sta z:US_BLINK
+    jsr title_code_tick
     lda z:ES_INP_PRESS
     and #(JOY_START | JOY_A | JOY_B)
     beq @stay
@@ -76,6 +80,71 @@ tick:
     rep #$20
     .a16
 @stay:
+    .a16
+    .i16
+    rts
+
+; --- the code ---------------------------------------------------------------
+; Ten presses on the title, each alone in its frame: the five gears of an H
+; gate on the d-pad — left, up (first); down (second); right, up (third);
+; down (fourth); right, up (fifth) — then the paddles, L and R. Any other
+; press starts the count again (from one, if it is the code's first press).
+; None of the ten is START, A or B, the title's only keys, and the title is
+; the only page that listens: no menu can enter it, and nothing on the title
+; is pressed but START / A / B in normal use. The effect is the menu's
+; (mn_open): the next career to reach HOME has every event open and at least
+; FGT_OPEN_CREDITS, saved at once. docs/fgt/design.md section 3.
+title_code:
+    .word JOY_LEFT, JOY_UP, JOY_DOWN, JOY_RIGHT, JOY_UP
+    .word JOY_DOWN, JOY_RIGHT, JOY_UP, JOY_L, JOY_R
+TITLE_CODE_LEN = (* - title_code) / 2
+
+; title_code_tick: this frame's presses against the code. In/out A16 I16.
+title_code_tick:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    beq @out
+    lda z:US_CODEI
+    cmp #TITLE_CODE_LEN
+    bcs @out                            ; landed already: nothing more to match
+    asl
+    tax
+    lda z:ES_INP_PRESS
+    cmp a:title_code, x
+    beq @match
+    ldx #0                              ; a miss: start again — from one, if this
+    cmp a:title_code                    ; press is itself the code's first
+    bne :+
+    inx
+:   .a16
+    .i16
+    stx z:US_CODEI
+    rts
+@match:
+    .a16
+    .i16
+    inc z:US_CODEI
+    lda z:US_CODEI
+    cmp #TITLE_CODE_LEN
+    bne @out
+    ; ---- it lands: armed for the next career, a fanfare and a gold line ----
+    sep #$20
+    .a8
+    lda #1
+    sta f:US_CODE_LONG
+    lda #SFX::final_lap
+    jsr ::Tad_QueueSoundEffect
+    rep #$20
+    .a16
+    lda #TITLE_GOLD
+    sta z:FGTT_ATTR
+    ldx #TITLE_OPEN
+    ldy #.loword(::str_code_open)
+    jsr ::fgtt_puts
+    lda #FGTT_PRIO                      ; (PRESS START stays white)
+    sta z:FGTT_ATTR
+@out:
     .a16
     .i16
     rts

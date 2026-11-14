@@ -128,6 +128,10 @@ SV_NAME    = 48                 ; the driver's three initials (ASCII)
 SV_OPT     = 51                 ; the options (OPT_* bits)
 OPT_MPH    = 1 << 0             ; speeds in mph (and the parts in that spelling)
 OPT_MANUAL = 1 << 1             ; the player changes gear: L down, R up
+SV_OPEN    = 52                 ; 1: the title's code opened this career (every
+                                ; event, FGT_OPEN_CREDITS); 0 an ordinary one
+FGT_OPEN_CREDITS = $05000000    ; the purse the code tops a career up to (BCD:
+                                ; 5,000,000 CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
 SV_SIZE    = 64
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
