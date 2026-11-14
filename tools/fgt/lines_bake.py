@@ -80,6 +80,7 @@ PASS_MIN_CELLS = 12          # a pass starts only with this many cells of window
 MAN_SLOPE = {"gentle": 0.075, "firm": 0.13}
 MAN_FAST = 4 * 256
 MAN_RUNS = (6, 7, 8, 9)      # log2 of the runs: 64 .. 512 texels
+WP_REACH = 40                # forge_gt.inc FGT_WP_REACH
 
 # name, bend (texels toward the inside; - = out wide), lane (texels on a
 # straight, on the nearest bend's inside side), how a past bend counts against
@@ -318,6 +319,14 @@ def bake(t: int) -> Baked:
     # ---- waypoints -> stations (a rescue puts a car back at one) ------------
     pts = cl.path_points()
     b.wp_st = np.array([int(round(cl.s[j] / (L / S))) % S for j in pts])
+    # ...and stations -> the waypoint reached there: the last whose arc is
+    # within WP_REACH ahead (fgtr_track's box finds a waypoint that near)
+    swp = cl.s[pts]
+    b.st_wp = np.zeros(S, dtype=int)
+    for i in range(S):
+        ahead = (st_s[i] + WP_REACH) % L
+        cand = [w for w in range(len(pts)) if swp[w] <= ahead]
+        b.st_wp[i] = cand[-1] if cand else len(pts) - 1
     # ---- the grid: each slot's station, fraction and lateral offset --------
     b.grid = []
     for (x, y, h) in cl.grid_slots():
@@ -379,6 +388,7 @@ def emit(b: Baked, outdir: Path, incdir: Path):
     for li in range(NL):
         put(f"P{li}", bytes(int(w) << 2 | int(o) for w, o in zip(b.pass_win[li], b.pass_to[li])))
     put("WPST", struct.pack(f"<{len(b.wp_st)}H", *[int(v) for v in b.wp_st]))
+    put("STWP", struct.pack(f"<{S}H", *[int(v) for v in b.st_wp]))
     curve, slope = curve_tables()
     put("CURVE", bytes(int(v) for v in curve))
     put("SLOPE", bytes(int(v) for v in slope))

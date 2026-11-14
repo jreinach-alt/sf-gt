@@ -1,7 +1,7 @@
 # forge_gt user game state.
 [global]
 track = "u8"             # the circuit being raced, 0..5
-prof = "u16[9]"          # profiling stamps (FGT_PROFILE builds only): the
+prof = "u16[16]"          # profiling stamps (FGT_PROFILE builds only): the
                          # scanline at each FGT_PROF point of the race tick
                          # TICK: ok — scanline numbers, not durations
 load_v = "u16"           # the scanline the main loop finished this frame's
@@ -100,18 +100,21 @@ lineb   = "u16"          # non-zero: no rival may work out its line this tick
 baked   = "u16"          # non-zero: this circuit has baked lines and the
                          # rivals FOLLOW them (fgt_lines.asm); zero: they steer
                          # (fgtr_ai)
+passn   = "u16"          # passes the followers have completed this race
+                         # (fgt_lines.asm: a pass is counted when the car is
+                         # back on its own line)
 ls      = "u16[16]"       # a follower's working words for one tick
                          # (fgt_lines.asm: the race's direct page is full)
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
-# The six cars, structure-of-arrays: FGT_CAR_FIELDS (57) fields of six u16,
+# The six cars, structure-of-arrays: FGT_CAR_FIELDS (62) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so
 # the field strides are guaranteed: the kernels reach "the same field of the
 # y axis" as "this field + 12".
 # TICK: ok — positions, speeds and counters of the race's own 1/60 s time base (scenes/race.asm runs a sixth tick in every fifth PAL frame)
-cars    = "u16[342]"
+cars    = "u16[372]"
 
 [scene.title]
 blink = "u16@dp"         # PRESS START's blink counter

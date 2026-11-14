@@ -47,6 +47,8 @@ def measure(event: int, seconds: float, noline: bool = False) -> dict:
         if g.sym("US_PROF")["size"] < 18:
             raise SystemExit("rival_cost: this ROM's US_PROF has no stamps 7 and 8")
         costs, kern = [], []
+        parts = {k: [] for k in ("tick", "track", "rescue", "speed", "station", "to_place", "place")}
+        wide = g.sym("US_PROF")["size"] >= 32
         racing = 0
         while g.scene() == 2 and g.race("US_PHASE") < 2:
             pad = {}
@@ -58,11 +60,22 @@ def measure(event: int, seconds: float, noline: bool = False) -> dict:
             m.advance(1, pad1=pad)
             if g.race("US_PHASE") != 1:
                 continue
-            p = [m.read_u16(W, prof + 2 * k) for k in range(9)]
+            p = [m.read_u16(W, prof + 2 * k) for k in range(16 if wide else 9)]
             costs.append((p[8] - p[7]) % lines)
             kern.append((p[1] - p[0]) % lines)
+            if wide and p[9]:
+                # car 5's tick, by part (the profiling build's FGT_PROF5 stamps):
+                # 9 in, 13 speed done, 14 a station step done (stale when none),
+                # 15 maneuver/pass done, 10 placed, 11 tracked, 12 rescued
+                parts["tick"].append((p[10] - p[9]) % lines)
+                parts["track"].append((p[11] - p[10]) % lines)
+                parts["rescue"].append((p[12] - p[11]) % lines)
+                parts["speed"].append((p[13] - p[9]) % lines)
+                parts["to_place"].append((p[15] - p[13]) % lines)
+                parts["place"].append((p[10] - p[15]) % lines)
     s = sorted(costs)
-    return {"lines": lines, "n": len(costs), "mean": sum(costs) / max(len(costs), 1),
+    pm = {k: (sum(v) / len(v), max(v)) for k, v in parts.items() if v}
+    return {"parts": pm, "lines": lines, "n": len(costs), "mean": sum(costs) / max(len(costs), 1),
             "p99": s[int(0.99 * (len(s) - 1))] if s else 0, "max": s[-1] if s else 0,
             "kernel_mean": sum(kern) / max(len(kern), 1), "kernel_max": max(kern) if kern else 0}
 
@@ -82,6 +95,9 @@ def main() -> int:
     print(f"event {a.event} ({r['lines']} lines): {r['n']} racing frames; the rivals a tick: "
           f"mean {r['mean']:.1f} lines, p99 {r['p99']}, worst {r['max']}; "
           f"race tick + sound (stamps 0..1): mean {r['kernel_mean']:.1f}, worst {r['kernel_max']}")
+    if r["parts"]:
+        print("  car 5's tick by part (mean, worst lines): " +
+              ", ".join(f"{k} {v[0]:.2f}/{v[1]}" for k, v in r["parts"].items()))
     return 0
 
 

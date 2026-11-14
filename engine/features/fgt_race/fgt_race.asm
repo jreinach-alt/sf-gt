@@ -791,10 +791,7 @@ fgtr_car:
     beq @steer
     lda a:US_BAKED
     beq @steer
-    jsr fgtl_tick
-    ldx z:RC_CAR
-    jsr fgtr_track
-    jmp fgtr_rescue
+    jmp fgtl_car
 @steer:
     .a16
     .i16
@@ -2128,6 +2125,15 @@ fgtr_track:
 ; fourth tick and its count stays at nothing.
 ; In: X = car * 2. In/out A16 I16. Clobbers A, Y, the RC_D* / RC_T / RC_STEP*
 ; scratch and the multiplier's; X kept.
+;
+; CONTRACT fgtr_rescue
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2; its controls, speed, position and last position
+;   out:      CAR_STUCK; a stuck car back on the line (fgtr_rescue_now)
+;   clobbers: A, Y, N, Z, C, V, the RC scratch and the multiplier; X kept
+;   assumes:  fgtr_arm has set the track's tables
+;   tail:     rts, or fgtr_rescue_now's
 fgtr_rescue:
     .a16
     .i16

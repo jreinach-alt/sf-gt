@@ -22,6 +22,19 @@
   .endif
 .endmacro
 
+; FGT_PROF5 n: FGT_PROF n for car 5 alone (X = car * 2 = 10) — the profiling
+; build's view inside one rival's tick (tools/fgt/rival_cost.py --parts).
+; Nothing in a normal build. Clobbers A; flags.
+; WIDTH-RISK: entry and exit A16/I16 (FGT_PROF's balanced A8 window).
+.macro FGT_PROF5 n
+  .ifdef FGT_PROFILE
+    cpx #10
+    bne :+
+    FGT_PROF n
+:
+  .endif
+.endmacro
+
 ; joypad bit masks ($4218 auto-read layout; shifts, not addresses)
 JOY_B      = 1 << 15
 JOY_Y      = 1 << 14
@@ -39,7 +52,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 57
+FGT_CAR_FIELDS = 62
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -87,8 +100,8 @@ FGT_CAR_FIELDS = 57
     CF_LAT                      ; how far it is off that line: 8.8 texels, + right
     CF_MP                       ; a maneuver's run done, 1/16 texel
     CF_MK                       ; the maneuver's run, log2 texels (0: none)
-    CF_ML0                      ; ...and the offset it began from (8.8)
-    CF_MHA                      ; ...and its steepest heading change (65536ths)
+    CF_ML0                      ; ...and its size (quarter texels, signed)
+    CF_MHA                      ; ...and its steepest turn (65536ths / 8)
     CF_TGT                      ; the line's pace for this car at this cell (8.8)
     CF_CELL                     ; the cell and line CF_TGT is for (line * 512 + cell)
     CF_QX                       ; the line's point at this station (12.4 texels)
@@ -105,8 +118,13 @@ FGT_CAR_FIELDS = 57
                                 ; yielding (0: on its own line)
     CF_HIT                      ; ticks since a contact still to run before it may rejoin
     CF_D16                      ; its line's offset at this station (1/16 texel)
+    CF_TGTE                     ; ...its pace, eased by the catch-up (8.8)
+    CF_MFROM                    ; changing line: the old line + 1 (0: a rejoin)
+    CF_DD0                      ; ...the old line less the new at this station
+    CF_DDD                      ;   (quarter texels), and its change to the next
+    CF_FOL                      ; following a car it cannot pass: that car * 2 | 1
 .endenum
-.assert CF_D16 + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_FOL + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0

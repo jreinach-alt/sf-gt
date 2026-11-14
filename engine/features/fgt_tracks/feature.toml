@@ -49,7 +49,7 @@ dma_source = false
 # window a cell of two), waypoint -> station, and the maneuver curves.
 [[claims.rom]]
 name = "fgt_lines"
-bytes = 12288
+bytes = 14336
 dma_source = false
 
 # --- the six horizons (docs/fgt/art_bible.md section 4), one per track -------

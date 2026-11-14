@@ -41,7 +41,8 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "LANE", "LINE", "LWP", "LDX", "LDY",
           # a follower's (baked lines: fgt_lines.asm)
           "ST", "SF", "LN", "HOME", "LAT", "MP", "MK", "ML0", "MHA", "TGT", "CELL",
-          "QX", "QY", "QDX", "QDY", "NX", "NY", "NDX", "NDY", "HH", "HD", "PASS", "HIT", "D16"]
+          "QX", "QY", "QDX", "QDY", "NX", "NY", "NDX", "NDY", "HH", "HD", "PASS", "HIT", "D16",
+          "TGTE", "MFROM", "DD0", "DDD", "FOL"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 SV_NAME, SV_OPT, SV_SIZE = 48, 51, 64
 OPT_MPH, OPT_MANUAL = 1, 2
