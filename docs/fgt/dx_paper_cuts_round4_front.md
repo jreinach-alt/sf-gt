@@ -1,0 +1,47 @@
+# DX paper cuts — round 4, front end (units, title effects, the code)
+
+Rubric: clunky / easy / surprise; HIGH (≥ 1 h or misled), MEDIUM (15–60
+min), LOW (< 15 min). Sprint record: `docs/audit/forge_gt-round4-front-impl.md`.
+
+- **surprise / MEDIUM — importing numpy before MesenCore segfaults.** A
+  scratch script that imported `numpy` (via a tools module) before
+  `tests/fgt_drive.py` died with SIGSEGV inside `vendor/mesen_runner.py`'s
+  eager `ctypes` load of `MesenCore.so`, and because MesenCore swallows
+  stdout the script printed nothing at all — it looked like a silent hang
+  / empty result. `python -X faulthandler` showed it. Import `fgt_drive`
+  (or `machine`) first; test modules already do. Worth a guard in
+  `mesen_runner.py` that says so instead of crashing.
+- **surprise / LOW — a sprite's OAM y is its picture row.** The first build
+  put the sweep's sprites at `y - 1` ("OAM y is the line above"), and every
+  lit pixel landed one row high; measured against the converted picture,
+  OAM y = the picture row the sprite's first line is drawn on (the
+  screenshot's picture starts at FG.PICTURE_TOP). Likewise an HDMA table's
+  first entry count N starts the next entry on picture row N. Neither fact
+  is written down where a front-end author would look (`docs/fgt/design.md`
+  §3 now says the HDMA one).
+- **clunky / MEDIUM — the title's screen/blend vocabulary is blocked by a raw
+  TM claim.** An additive glint or headlight beam wants `[[claims.blend]]`
+  (add OBJ to the sub screen) and a sub-screen designation; but
+  `fgt_screen` writes TM through a raw `[[claims.reg]]`, and the allocator
+  refuses a screen claim beside a raw TM claim in one scene. Every effect
+  was therefore made opaque. Moving `fgt_screen` (title and menu) to
+  `[[claims.screen]]` would open colour math to both scenes.
+- **clunky / LOW — `.local` labels inside a ca65 macro end the caller's
+  cheap-local scope.** A clamp macro with `.local empty, done` broke the
+  `@pair` loop it was expanded in (`@pair` undefined). Made it a subroutine.
+- **clunky / LOW — width_lint conflated two routines' `@out`.** It reported
+  a `.a16` label as reached in A8 from another routine's `@out` in the same
+  file; renaming one label cleared it. Cheap-local scoping in the linter
+  seems to be per file, not per non-cheap label.
+- **clunky / LOW — CLAUDE.md rule 6 points at `/tmp/Mesen2/Core/SNES/...`,
+  which is not on this machine**, and `find /` for it ran past two minutes.
+  The core here is the cached `MesenCore.so`; the source path should say
+  where it actually is, or that it may be absent.
+- **clunky / LOW — the shell guard refused a heredoc that appended Python
+  test code** ("too complex to verify that it stays inside the worktree"),
+  apparently on its content. Writing the block with the Write tool and
+  `cat >>` worked.
+- **easy — `tools/fgt/blob_order.py --write` + the FGT_BLOB asserts** made
+  adding three ROM blobs a two-command job, and the allocator's
+  `ES_H_*_DMAP` naming the mode and indirection settled the HDMA encoding
+  without a lookup.

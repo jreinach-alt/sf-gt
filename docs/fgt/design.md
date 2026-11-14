@@ -48,6 +48,12 @@ save) → an event
 → lights, laps, flag → results (place, prize, time, unlock) → the money goes
 to the dealer or the tune shop → the next event.
 
+**The title** (round 4) is the key art with three sprite effects on it — a
+light sweeping the logo, glints on the car's headlights and paint, a warm
+glow running round PRESS START (§3, "The title's effects") — and it takes a
+code, entered on the pad, that opens a career: every event unlocked and
+5,000,000 CR to buy any car with (§3, "The code").
+
 ### 1.1 What a part does
 
 A car is five **stat levels**, 0..15 each: ACC, TOP, GRIP, BRK, HND. The
@@ -492,8 +498,8 @@ The corner arrow stays up through a change of grade the same way.
 
 **The career.** A 64-byte block: credits (BCD, added in decimal mode), four
 garage slots each with a model, a paint and a 24-bit mask of fitted parts,
-event progress and best places, the driver's three initials and the options
-byte. The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
+event progress and best places, the driver's three initials, the options
+byte, and whether the title's code opened it (SV_OPEN, byte 52; 53..63 spare). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
 each with its own magic word and checksum, and the block is written to its
 slot on every purchase, sale, change of car, change of option and result. A
 slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
@@ -514,9 +520,73 @@ version had three list rows turned with left / right; the owner: "a simple
 entry screen where up-down changes the letter and left-right changes your
 position with Start to continue is standard fare for this.") OPTIONS
 (from HOME) holds two switches, saved with the career: SPEED, km/h or mph
-— the HUD's digits become km/h × 159 / 256 and its label MPH, and the tune
-shop's catalogue is read from a second name table in which TYRES are TIRES
-— and GEARS, automatic or manual (§1.1).
+— the HUD's digits become km/h × 159 / 256 and its label MPH, the tune
+shop's catalogue is read from a second name table in which TYRES are TIRES,
+and every weight on the menus is in pounds (round 4; the owner: "Switching
+to mph should also change from kg to lb on the weight menu") — and GEARS,
+automatic or manual (§1.1).
+
+**Weights in pounds.** The menus show a weight in one place, the detail
+strip's WT line (`md_stats`: the dealer, the garage, the tune shop, and
+DRIVERS through HOME's car), as a total and, where a part is on offer, the
+total it would make (`WT 3439LB >3399`). With mph each total is converted
+on its own: kg ÷ 0.45359237 (the pound's definition), rounded to the nearest
+pound with a half up — in the ROM 2 kg + ((kg × 429125 + 2²⁰) >> 21), a
+shift-and-add on the stack (`menu.asm mn_wt`), checked equal to the exact
+rule for every kg from 0 to 4,095 (the heaviest car with every heavy part is
+1,604 kg). Because the preview's "after" is the after-total converted, not
+the before-total plus a converted part, it is exactly the figure the garage
+shows once the part is on; the difference of two shown pounds can be a pound
+off a part's own weight in pounds, and no part's own weight is shown.
+
+**The code.** On the title screen, ten presses, each on its own:
+
+    ←  ↑  ↓  →  ↑  ↓  →  ↑  L  R
+
+— the five gears of an H gate on the d-pad (first: left, up; second: down;
+third: right, up; fourth: down; fifth: right, up), then the two paddles. It
+is checked press by press (`title.asm title_code_tick`): any other press
+starts the count again (from one, if it is the code's first press), START,
+A or B leave the title as always (none of them is in the code), and no other
+page listens, so it cannot happen in ordinary use of the title or the menus.
+When it lands the final-lap fanfare plays, ALL CARS AND CIRCUITS OPEN appears
+in gold under the prompt, the logo sweeps and every glint pops at once. Its
+effect: the NEXT career to reach HOME in that power-on — one played from
+DRIVERS or one begun on NEW DRIVER — has every event unlocked (SV_PROG = 11),
+its purse raised to 5,000,000 CR if it held less (enough for every car ten
+times over: any car can be bought at once, and parts too), and SV_OPEN (save
+byte 52) set to 1; the career is written to its battery slot at once, so it
+survives a power cycle. It opens one career: the code is spent (US_CODE),
+and a second career begun in the same power-on is an ordinary one. Nothing
+else changes — prices, prizes and the cars' handling are the game's own.
+
+**The title's effects** (`engine/features/fgt_title`, data from
+`tools/fgt/title_fx.py`, made from the converted title picture so the
+sprites sit on the pixels the PPU draws). All sprites, opaque, OBJ palettes
+0..2; OAM 0..5 the glow, 6..9 the glints, 10..57 the sweep:
+
+- *The sweep.* 48 16x16 sprites hold every coloured pixel of the logo's
+  letters lit within its own colour. The OBJ window hides them except inside
+  two slanted bands (12 px, a 4-px gap, 4 px; a pixel left every two lines).
+  The window comes from one indirect HDMA channel (WH0..WH3, mode 4) that
+  reads a ROM blob holding the window words of every line at every band
+  position, so moving the bands is one pointer a frame, written into the
+  back one of two 16-byte tables and swapped in through the scene manager's
+  channel shadow. The bands cross in 105 frames of every 256, the first as
+  the fade-in ends. (Measured: the HDMA's first entry count is the picture
+  row the run starts on.)
+- *The glints.* A four-point star in three sizes (16x16, 16x16, 32x32) pops
+  for 18 frames on the left headlight, the right headlight, the rear rim and
+  the rear wing, 32 frames apart, after each sweep.
+- *The glow.* A two-pixel ring round PRESS START's glyphs in eight colour
+  bands; the eight colours are turned one step every four frames in VBlank,
+  a warm wave; the ring blinks with the prompt.
+
+Cost, measured with the frame-cost stamp (US_LOAD_V): the title's work ends
+13–27 lines into the frame's 262 (10–16 before), the song-loading frames 173
+lines (168 before), no frame missed. The scene leaves the OBJ window off and
+its sprites parked for the menu. Other ideas, built and not:
+[`title_ideas.md`](title_ideas.md).
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on
@@ -629,7 +699,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 
 | module | what it pins |
 |---|---|
-| `test_forge_gt_frontend.py` (31) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS) |
+| `test_forge_gt_frontend.py` (39) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS); round 4: **every weight on the dealer, tune shop and garage in kg and in lb** against the catalogue converted by the pound's definition, the preview's after-figure the garage's; **the title's code** — the fanfare on the DSP's effect voices, the gold line in VRAM, one career opened in cartridge RAM (every event, 5,000,000 CR, the dearest car bought, a power cycle), and a partial, wrong, random or menu-side entry opening nothing; **the title's effects** — the sweep's screenshot pixels exactly the logo's letters inside two bands at one position, 3 px a frame further each frame, the effect tiles and palettes in VRAM / CGRAM the tool's files; the glints' OAM runs centred on the headlights found in the picture; the glow's OAM with the prompt and its CGRAM wave; the title's frame cost (US_LOAD_V), no frame missed |
 | `test_forge_gt_race_view.py` (26) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots |
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_race_rules.py` (21) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the rivals keep their lanes and take their drivers' lines through bends (positions against the converter's centre line); every field's grid in its pace order, measured on the emulator with the player parked (all twelve events, each rival's first flying lap from its line crossings); the catch-up slows only a rival far ahead, by its rates, and never brakes it; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |

@@ -42,6 +42,13 @@ The gameplay round (three commits after it), from the owner's play-test:
 - **Rescue**: the stuck count leaks instead of clearing (a car held square to
   a flat wall was never rescued).
 
+Round 4, front end (branch `claude/fgt-round4-front`, record
+`docs/audit/forge_gt-round4-front-impl.md`): weights in lb with mph; the
+title's sweep, glints and glowing prompt (`engine/features/fgt_title`, ideas
+not built in `docs/fgt/title_ideas.md`); the title's code `← ↑ ↓ → ↑ ↓ → ↑ L R`
+opens the next career to reach HOME (every event, 5,000,000 CR; design.md §3).
+Its audit is owed.
+
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
@@ -131,8 +138,8 @@ and the counts):
   (three times this session, the last one while writing this).
 - Race state has no spare direct page: new race variables go in work RAM
   (`state.toml`, no `@dp`) and are read with `a:`.
-- The save block's layout is `forge_gt.inc` `SV_*`; bytes 52..63 are still
-  spare. The checksum covers them.
+- The save block's layout is `forge_gt.inc` `SV_*`; byte 52 is SV_OPEN (round
+  4, the title's code), bytes 53..63 are still spare. The checksum covers them.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
   wrong side of the road, or cuts bends, takes to the grass. When the AI's
