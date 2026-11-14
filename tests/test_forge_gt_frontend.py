@@ -957,3 +957,371 @@ def test_holding_left_or_right_on_options_chooses_once():
         s.m.advance(60, pad1={"right": True})
         s.m.advance(10)
         assert g.sav()[SV_OPT] == play.OPT_MANUAL and list_rows(s) == ["SPEED   KM/H", ">GEARS   MANUAL"]
+
+
+# =============================================================================
+# round 4: weights in the career's units
+# =============================================================================
+SV_OPEN = 52
+
+
+def lb(kg: int) -> int:
+    """The rule the record states, worked out here from its definition: a
+    pound is 0.45359237 kg exactly; round to the nearest pound, a half up."""
+    from fractions import Fraction
+    return int(Fraction(kg) / Fraction("0.45359237") + Fraction(1, 2))
+
+
+def weight_line(s: Session):
+    """(total, unit, preview total or None) off the detail strip's weight row
+    as the PPU will draw it (BG3 in VRAM): `WT 1560KG >1578`."""
+    import re
+    row = s.text_rows()[24][:18]
+    m = re.fullmatch(r"\s*WT\s*(\d+)(KG|LB)\s*(?:>\s*(\d+))?\s*", row)
+    assert m, f"no weight on the detail strip: {row!r}"
+    return int(m.group(1)), m.group(2), (int(m.group(3)) if m.group(3) else None)
+
+
+def test_every_weight_on_the_menus_is_in_the_careers_units():
+    """The owner: "Switching to mph should also change from kg to lb on the
+    weight menu." Every weight the menus show — the dealer's eight cars, the
+    garage's car with parts on it, the tune shop's twenty previews — read off
+    the text layer in both units, against weights summed from the catalogue
+    source (tools/fgt/gen_game_data.py) and converted here by the stated rule.
+    A preview's 'after' must be the very figure the garage shows once the
+    part is on."""
+    fitted = (3, 16)                                  # TURBO KIT +18 kg, LIGHT SEATS -55 kg
+    mask = sum(1 << p for p in fitted)
+    model = 3                                         # BISON V8, the heaviest car
+    base = CAT.CARS[model][3] + sum(CAT.PARTS[p][5] for p in fitted)
+    for mph in (False, True):
+        unit, conv = ("LB", lb) if mph else ("KG", lambda k: k)
+        with Session() as s:
+            g = s.g
+            g.boot_to_home()
+            g.set_options(mph=mph)
+            # ---- the dealer: each car's own weight ---------------------------
+            g.home_pick(2)
+            for car in CAT.CARS:
+                s.m.advance(4)
+                assert weight_line(s) == (conv(car[3]), unit, None), \
+                    f"dealer, {car[0]} ({car[3]} kg), {unit}"
+                g.tap("down")
+            g.tap("b", settle=70)
+            # ---- the tune shop: before, and the preview of each part ---------
+            g.poke_career(credits=900000, model=model, parts=mask)
+            g.home_pick(3)
+            for p, part in enumerate(CAT.PARTS):
+                s.m.advance(4)
+                want_after = None if p in fitted or part[5] == 0 else conv(base + part[5])
+                assert weight_line(s) == (conv(base), unit, want_after), \
+                    f"tune shop, {part[0]} ({part[5]:+d} kg) on a {base} kg car, {unit}"
+                g.tap("down")
+            # ---- buy the biggest saving; the garage shows what was previewed -
+            for _ in range(len(CAT.PARTS)):
+                g.tap("up")
+            for _ in range(18):                       # STRIPPED SHELL, -120 kg
+                g.tap("down")
+            s.m.advance(4)
+            previewed = weight_line(s)[2]
+            g.tap("a", settle=20)
+            g.tap("b", settle=70)
+            g.home_pick(1)
+            s.m.advance(4)
+            after = base + CAT.PARTS[18][5]
+            assert weight_line(s) == (conv(after), unit, None) and previewed == conv(after), \
+                f"garage after STRIPPED SHELL: {weight_line(s)}, previewed {previewed}"
+
+
+# =============================================================================
+# round 4: the title's code
+# =============================================================================
+CODE = ["left", "up", "down", "right", "up", "down", "right", "up", "l", "r"]
+
+
+def enter(s: Session, presses, settle=3):
+    for b in presses:
+        s.g.tap(b, settle=settle)
+
+
+def sfx_voices_live(s: Session) -> int:
+    """How many of the two sound-effect voices have a live envelope (the audio
+    DSP's own registers)."""
+    r = s.m.read_bytes(D.MemoryType.SpcDspRegisters, 0, 128)
+    return sum(1 for v in (6, 7) if r[v * 16 + 8] > 0)
+
+
+def opened(sav: bytes) -> bool:
+    """Every event open, and marked as opened by the code."""
+    return sav[SV_PROG] == len(CAT.EVENTS) - 1 and sav[SV_OPEN] == 1
+
+
+def purse(sav: bytes) -> int:
+    return int("".join(f"{x:02x}" for x in reversed(sav[SV_CREDITS:SV_CREDITS + 4])))
+
+
+def test_the_title_code_opens_one_career_and_the_battery_keeps_it():
+    """The owner: "Something we can input that unlocks all cars and tracks."
+    Entered on the title: a fanfare on the audio DSP's effect voices and a
+    gold line on the text layer. The next career to reach HOME — here an
+    existing one — gets every event open and 5,000,000 CR, written to its
+    slot in cartridge RAM at once; the costliest car can be bought on the
+    spot; a second career begun in the same power-on is ordinary; and after a
+    power cycle the opened career is still open."""
+    with Session() as s:                              # an ordinary career in slot 0
+        s.g.boot_to_home(slot=0, name="OWN")
+        assert not opened(s.g.sav())
+    with Session(battery="keep") as s:
+        g = s.g
+        s.m.advance(120)
+        assert sfx_voices_live(s) == 0, "the title plays no effect before the code"
+        assert "OPEN" not in s.text()
+        enter(s, CODE)
+        live = 0
+        for _ in range(20):
+            s.m.advance(1)
+            live = max(live, sfx_voices_live(s))
+        assert live >= 1, "the code landed in silence"
+        rows = s.text_rows()
+        assert "ALL CARS AND CIRCUITS OPEN" in rows[24]
+        assert s.text_attr(24, 3) == 1, "the line is not in the gold set"
+        g.tap("start")
+        g.wait_scene(D.SCENE_MENU)
+        g.pick_driver(0)
+        sav = g.sav()
+        assert opened(sav) and purse(sav) == 5000000 and bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN"
+        assert slot_block(s, 0) == sav and believed(slot_block(s, 0)), "not saved at once"
+        assert "5000000" in s.text_rows()[2]
+        g.buy_car(7)                                   # the 250,000 CR car, at once
+        assert g.sav()[SV_CARS] == 7 and g.credits() == 5000000 - CAT.CARS[7][5]
+        g.home_pick(0)                                 # EVENTS: every one open
+        for ev in range(len(CAT.EVENTS)):
+            s.m.advance(4)
+            detail = "\n".join(s.text_rows()[21:27])
+            assert "A: RACE" in detail and "LOCKED" not in detail, f"event {ev}: {detail}"
+            g.tap("down")
+        g.tap("b", settle=70)
+        g.tap("b", settle=70)                          # DRIVERS: a new career in slot 1
+        g.pick_driver(1, name="NEW")
+        assert not opened(g.sav()) and g.sav()[SV_OPEN] == 0, "the code opened a second career"
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home(slot=0)
+        assert opened(g.sav()) and g.sav()[SV_CARS] == 7 and purse(g.sav()) == 5000000 - CAT.CARS[7][5], \
+            "the opened career did not survive"
+        assert s.u8("US_CODE") == 0
+
+
+def test_a_wrong_or_partial_code_opens_nothing():
+    """Nine of the ten; the ten with one wrong press inside; the ten with the
+    paddles swapped; the ten after two strays: none arms the code (work RAM),
+    shows the line (VRAM) or opens the career begun after it (the save
+    block)."""
+    for seq in (CODE[:9], CODE[:5] + ["left"] + CODE[5:], CODE[:8] + ["r", "l"],
+                ["x"] + CODE[:3] + ["y"] + CODE[3:]):
+        with Session() as s:
+            s.m.advance(90)
+            enter(s, seq)
+            s.m.advance(10)
+            assert s.u8("US_CODE") == 0 and "OPEN" not in s.text(), seq
+            s.g.tap("start")
+            s.g.wait_scene(D.SCENE_MENU)
+            s.g.pick_driver(0)
+            assert not opened(s.g.sav()) and s.g.credits() == CAT.START_CREDITS, seq
+
+
+def test_normal_title_and_menu_use_never_open_a_career():
+    """START at once; 400 presses of every other button on the title, at
+    random (a seeded script that does not contain the code); and the code's
+    own presses made on DRIVERS, HOME and OPTIONS — the title is the only
+    page that listens. Nothing arms, nothing opens."""
+    import random
+    rnd = random.Random(4)
+    keys = ["up", "down", "left", "right", "l", "r", "x", "y", "select"]
+    junk = [rnd.choice(keys) for _ in range(400)]
+    assert ",".join(CODE) not in ",".join(junk)
+    with Session() as s:
+        s.m.advance(30)
+        enter(s, junk, settle=1)
+        assert s.u8("US_CODE") == 0 and "OPEN" not in s.text()
+        s.g.tap("start")
+        s.g.wait_scene(D.SCENE_MENU)
+        enter(s, CODE)                                 # on DRIVERS
+        enter(s, ["up"] * s.u16("US_MCUR", "menu"))   # (back to the first slot)
+        s.g.pick_driver(0)
+        enter(s, ["l", "r"] * 3)                       # on HOME
+        s.g.home_pick(play.HOME_OPTIONS)
+        enter(s, ["l", "r", "up", "down"])
+        assert s.u8("US_CODE") == 0 and not opened(s.g.sav())
+        assert slot_block(s, 0)[SV_OPEN] == 0
+
+
+# =============================================================================
+# round 4: the title's effects
+# =============================================================================
+import title_fx as TF  # noqa: E402  (the effects' spec numbers and the art's logo)
+import numpy as np  # noqa: E402
+
+
+def title_picture():
+    """The title as the converted art says the PPU draws it, 5-bit RGB."""
+    return TF.picture_from(D.ASSETS)
+
+
+def letters(pic5):
+    """The logo's coloured letter pixels by the art's own logo module (what it
+    painted, less its black outline) that the shine changes."""
+    canvas = np.zeros((224, 256, 3), dtype=np.uint8)
+    touched = TF.logo.draw(canvas, top=TF.LOGO_TOP)
+    keys = np.zeros(touched.shape, dtype=bool)
+    for c, lit in TF.SHINE_RAMP.items():
+        if lit != c:                                   # (white stays white: no change to see)
+            keys |= np.all(pic5 == np.array(c), axis=2)
+    return touched & keys
+
+
+def band(p0: int, top: int, lines: int):
+    """The two bands' pixels, by the spec numbers: line top + i at position
+    p0 - i // 2, a 12-px band, a 4-px gap, a 4-px band."""
+    m = np.zeros((224, 256), dtype=bool)
+    for i in range(lines):
+        p = p0 - i // TF.BAND_SLOPE
+        for a, w in ((p, TF.BAND_W1), (p + TF.BAND_W1 + TF.BAND_GAP, TF.BAND_W2)):
+            lo, hi = max(a, 0), min(a + w, 256)
+            if lo < hi:
+                m[top + i, lo:hi] = True
+    return m
+
+
+def test_the_title_sweep_lights_the_letters_in_a_moving_slanted_band(tmp_path):
+    """Screenshot pixels against the converted picture: through one sweep,
+    every pixel of the logo's rows that differs is a letter pixel lit to its
+    ramp colour, and the lit set is EXACTLY the letters inside the two bands
+    at one position — a position that moves right 3 px a frame; after the
+    sweep the rows are the picture's own. And the uploads: the OBJ tiles in
+    VRAM and the OBJ palettes in CGRAM are the tool's files."""
+    pic = title_picture()
+    let = letters(pic)
+    top, lines = 6, 64                                 # the letters' rows, 6..69
+    assert let[:top].sum() == 0 and let[top + lines:].sum() == 0
+    with Session() as s:
+        s.m.advance(40)
+        assert s.vram(s.at("ES_V_FGT_TI_CHR", "title"), 8192) == (D.ASSETS / "fgt_title_fx.bin").read_bytes()
+        pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
+        assert s.cgram(128, 32) == pal[:32]
+        positions = []
+        for k in range(14):
+            img = np.array(s.screenshot(tmp_path / f"sw{k}.png")).astype(int) >> 3
+            lit = np.zeros((224, 256), dtype=bool)
+            lit[:90] = np.any(img[:90] != pic[:90], axis=2)
+            if k == 13:
+                assert not lit.any(), "the logo is not its own after the sweep"
+                break
+            s.m.advance(6)
+            if not lit.any():
+                positions.append(None)
+                continue
+            assert not (lit & ~let).any(), f"frame {k}: light off the letters"
+            for y, x in zip(*np.nonzero(lit)):
+                assert tuple(img[y, x]) == TF.SHINE_RAMP[tuple(pic[y, x])], \
+                    f"frame {k}: ({x},{y}) is not its ramp colour"
+            fits = [p for p in range(-80, 320) if np.array_equal(lit, let & band(p, top, lines))]
+            assert fits, f"frame {k}: the lit pixels are not the letters inside two bands"
+            positions.append(fits[0])
+        seen = [p for p in positions if p is not None]
+        assert len(seen) >= 8, f"the sweep was seen on {len(seen)} frames: {positions}"
+        assert all(b - a == 7 * TF.SWEEP_STEP for a, b in zip(seen, seen[1:])), \
+            f"the band does not move {TF.SWEEP_STEP} px a frame: {positions}"
+
+
+def test_glints_pop_on_the_headlights_in_turn():
+    """OAM over a whole cycle: four glints, each shown for one run of 18
+    frames — small, medium, large (32x32), medium, small — 32 frames after the
+    one before, centred where it belongs; the first two on the headlights,
+    found here as the brightest clusters of the converted picture."""
+    pic = title_picture()
+    lum = pic.sum(axis=2)
+
+    def centroid(x0, x1, y0, y1):
+        reg = lum[y0:y1, x0:x1]
+        ys, xs = np.nonzero(reg >= reg.max() - 7)
+        return xs.mean() + x0, ys.mean() + y0
+    lamps = [centroid(40, 75, 110, 140), centroid(90, 125, 110, 140)]
+    runs = {k: [] for k in range(4)}
+    with Session() as s:
+        s.m.advance(30)
+        for f in range(256):
+            s.m.advance(1)
+            o = s.oam()
+            for k in range(4):
+                e = o[6 + k]
+                if e["y"] < 224:
+                    half = 15 if e["large"] else 7
+                    runs[k].append((f, e["tile"], e["large"], e["x"] + half, e["y"] + half))
+        seq = ([TF.T_STAR_S] * 3 + [TF.T_STAR_M] * 3 + [TF.T_STAR_L] * 6
+               + [TF.T_STAR_M] * 3 + [TF.T_STAR_S] * 3)
+        starts = []
+        for k, r in runs.items():
+            frames = [f for f, *_ in r]
+            assert frames and frames == list(range(frames[0], frames[0] + 18)), f"glint {k} shown on {frames}"
+            assert [t for _f, t, *_ in r] == seq
+            assert all(lg == (t == TF.T_STAR_L) for _f, t, lg, *_ in r)
+            assert {(cx, cy) for *_x, cx, cy in r} == {TF.GLINT_SPOTS[k]}, f"glint {k} not centred"
+            starts.append(frames[0])
+        assert [b - a for a, b in zip(starts, starts[1:])] == [32, 32, 32]
+        for k in (0, 1):
+            cx, cy = TF.GLINT_SPOTS[k]
+            assert abs(cx - lamps[k][0]) <= 2 and abs(cy - lamps[k][1]) <= 2, \
+                f"glint {k} at {(cx, cy)}, the headlight at {lamps[k]}"
+
+
+def test_press_start_glows_with_the_prompt_and_its_glow_turns(tmp_path):
+    """The glow's six sprites are in OAM exactly on the frames the prompt is
+    in VRAM; its eight colours in CGRAM are the wave turned, through all
+    eight turns; and on screen the ring around the letters is drawn in those
+    colours, and gone with the prompt."""
+    pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
+    wave = list(pal[33:41])
+    with Session() as s:
+        s.m.advance(70)
+        turns = set()
+        for f in range(130):
+            s.m.advance(1)
+            on = "PRESS START" in s.text()
+            glow = [e for e in s.oam()[0:6] if e["y"] < 224]
+            assert len(glow) == (6 if on else 0), f"frame {f}: prompt {on}, glow sprites {len(glow)}"
+            cg = list(s.cgram(161, 8))
+            r = [k for k in range(8) if cg == wave[k:] + wave[:k]]
+            assert r, f"frame {f}: the glow colours are not the wave turned"
+            turns.add(r[0])
+        assert turns == set(range(8)), f"the wave took only turns {sorted(turns)}"
+        cols = {(w & 31, (w >> 5) & 31, w >> 10) for w in wave}
+        seen, prev = {}, None
+        for _ in range(70):
+            on = "PRESS START" in s.text()
+            img = np.array(s.screenshot(tmp_path / "g.png")).astype(int) >> 3
+            box = img[164:180, 76:172].reshape(-1, 3)
+            if on == prev:                             # (not the frame it changes on:
+                seen.setdefault(on, []).append(        #  the picture lags VRAM by one)
+                    sum(1 for c in box if tuple(c) in cols))
+            prev = on
+        assert min(seen[True]) >= 100 and max(seen[False]) == 0, seen
+
+
+def test_the_title_effects_fit_the_frame():
+    """The frame-cost instrument (US_LOAD_V, the line the main loop finished
+    on): 600 frames of the title, the song's load included, every effect
+    running. No frame is missed (the effects' own frame count advances one a
+    frame), and the work ends under 95% of a frame after VBlank begins; once
+    the song is in, within 40 lines (round 4 measured 27 at most; the title
+    before the effects, 16)."""
+    with Session() as s:
+        s.m.advance(8)                                  # past the enter frame
+        t0 = s.u16("ES_FGT_TI", "title")
+        late = []
+        for _ in range(600):
+            s.m.advance(1)
+            late.append((s.u16("US_LOAD_V") - 225) % 262)
+        assert s.u16("ES_FGT_TI", "title") - t0 == 600, "a title frame was missed"
+        assert max(late) < 249, f"a title frame ended {max(late)} lines after VBlank began"
+        assert max(late[60:]) <= 40, f"a settled title frame took {max(late[60:])} lines"

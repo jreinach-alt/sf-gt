@@ -669,7 +669,7 @@ with — a timing contract is not a resource claim.
 > are outside it. See `tools/gen_register.py`'s KNOWN LIMIT.
 
 <!-- BEGIN GENERATED: census -->
-**All 207 dirs under `engine/features/` accounted for.** 105 feature &middot; 55 blob &middot; 5 companion &middot; 31 consumer &middot; 11 game_logic.
+**All 208 dirs under `engine/features/` accounted for.** 106 feature &middot; 55 blob &middot; 5 companion &middot; 31 consumer &middot; 11 game_logic.
 
 Generated from the tree by `tools/gen_register.py`; `make register` fails when this block and the tree disagree. Every column here is a fact a `feature.toml` states -- including `role`, which is declared rather than inferred because nothing in the claims distinguishes a blob from a feature. The judgement columns live in §3.1, which is hand-owned.
 
@@ -725,8 +725,9 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_text` | **feature** | unused | `dp`, `wram`&times;2, `hdma`, `dma_init`, `dma` | `fgt_ui_rom` |
 | `fgt_text_bg` | **companion** | unused | `vram`&times;2, `reg` | `fgt_text` |
 | `fgt_text_pal` | **companion** | unused | `cgram` | `fgt_ui_rom` |
+| `fgt_title` | **feature** | unused | `vram`, `cgram`, `oam`, `dp`, `wram`, `hdma`, `dma_init`, `reg` | `oam_sprites`, `fgt_ui_rom` |
 | `fgt_tracks` | **blob** | unused | `rom`&times;11 | &mdash; |
-| `fgt_ui_rom` | **blob** | unused | `rom`&times;20 | &mdash; |
+| `fgt_ui_rom` | **blob** | unused | `rom`&times;23 | &mdash; |
 | `font_rom` | **blob** | global | `rom` | &mdash; |
 | `haze` | **feature** | unused | `dp`&times;2, `hdma`&times;2, `reg` | `hz_rom` |
 | `hero_rom` | **blob** | unused | `rom`&times;2 | &mdash; |
@@ -951,6 +952,7 @@ machine-written.
 | `fgt_save` | **Three careers on battery RAM** — a 64-byte block (credits in BCD, four garage slots with a 24-bit fitted-parts mask each, event progress, best places, the driver's initials, the options) and three SRAM slots that each hold one with a two-byte magic and a checksum; a slot that fails either is an empty slot, never a half-read career. Global: every scene reads the career |
 | `fgt_screen` | **A front-end screen: image, panels, stat bars** — a full-screen 4bpp BG1 image with eight palettes (title or a menu backdrop, by image id), a BG2 layer of nine-slice panels drawn at load, and five stat bars built into a buffer during the frame and written to the panel map in VBlank — a level 0..15 as 1..16 segments, with what a purchase would change shown in green or red. Owns the scene's mode and layer enables |
 | `fgt_show` | **The showroom turntable** — `fgt_cars`' streaming idea with one slot and no camera: the menu's car, tier 0, turning through its 64 view angles, its palette swapped in VBlank when the model or paint changes |
+| `fgt_title` | **The title screen's effects** — three sprite effects over `fgt_screen`'s key art, from `tools/fgt/title_fx.py`'s data: a light sweeping the logo (sprites of the letters lit within their own colours, shown through two slanted OBJ-window bands that an indirect HDMA channel reads per line from a ROM blob of every band position — a frame of the sweep is one pointer), four-point glints on the car, and a glow around PRESS START whose palette turns in VBlank |
 | `fgt_sky` | **Sky band: a parallax panorama over a gradient that is also the haze** — a 512-px horizon on BG2 scrolled from the heading in two bands (BG2HOFS by HDMA, the far rows at half rate) over three indirect COLDATA planes straight out of ROM: above the seam the gradient is the sky behind the panorama, below it the same register fogs the far rows of the Mode 7 floor. Four channels |
 | `fgt_snd` | **The race's sound scheduler** — the driver takes one queued effect a frame and plays two at once, so the engine note is a ladder of 24 one-grain effects re-queued on a cadence (a tenth of a second on either console), surface loops behind it, cues ahead of it; the flag loads a sting, pause holds the driver. The protocol is the sound designer's (`assets/fgt_audio/README.md`) |
 | `fgt_stream` | **Tile streaming for a torus world into the 128&times;128 Mode 7 map** — as the camera origin moves, the rows and columns entering the window are read from the ROM world (bank-tiled, six worlds) into WRAM and written at their wrapped map position in VBlank, two per axis a frame. The `mode7_stream` idea with a multi-bank, runtime-selected source |
@@ -959,7 +961,7 @@ machine-written.
 | `fgt_text_bg` | `fgt_text` — the scene-scoped half: the BG3 CHR and map regions and the BG3 registers (global code cannot name a scene-scoped claim) |
 | `fgt_text_pal` | `fgt_text` — the text colours (CGRAM 1..15) for a scene with no front-end image to bring them: the race |
 | `fgt_tracks` | `fgt_floor`, `fgt_stream`, `fgt_race`, `fgt_sky`, `fgt_hud` — six circuits at fixed strides (`tools/fgt/pack.py`): 256 KB world maps, tile sets, floor palettes, surface tables, racing lines with advised speeds, minimaps; and six sky themes (panorama CHR + map, palette, three gradient planes, backdrop). Tracks are built in Blender, rendered top-down and converted by `tools/fgt/tracks_convert.py`; skies by `sky_convert.py` |
-| `fgt_ui_rom` | `fgt_text`, `fgt_screen`, `fgt_hud`, `fgt_fx` — the interface art (`tools/fgt/ui_convert.py`): the font, the title and three backdrops, the panel tiles, and the race's OBJ sheets (HUD pieces as a patch source, plus the non-car OBJ tiles laid out as they sit in VRAM) |
+| `fgt_ui_rom` | `fgt_text`, `fgt_screen`, `fgt_hud`, `fgt_fx`, `fgt_title` — the interface art (`tools/fgt/ui_convert.py`): the font, the title and three backdrops, the panel tiles, and the race's OBJ sheets (HUD pieces as a patch source, plus the non-car OBJ tiles laid out as they sit in VRAM); and the title's effect sprites, their palettes and the sweep's window blob (`tools/fgt/title_fx.py`) |
 | `font_rom` | `bg_text` |
 | `hero_rom` | `room_hero` |
 | `hud_obj` | `hud_game`'s player (one 8x8 OBJ); SPR consumer — the smallest OBJ feature in the tree, and the one that shows the hi-table-byte rule at its floor: it claims FOUR sprites for ONE player so the draw can rebuild the byte from the player's own X rather than read-modify-write around three slots it does not own (`breaker_obj`'s and `split_v_obj`'s argument, minimum size) |

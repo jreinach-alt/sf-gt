@@ -110,6 +110,7 @@ title_code:
 TITLE_CODE_LEN = (* - title_code) / 2
 
 ; title_code_tick: this frame's presses against the code. In/out A16 I16.
+; TICK: ok — reads this frame's presses (an edge is one press on either console); counts presses, not time
 title_code_tick:
     .a16
     .i16

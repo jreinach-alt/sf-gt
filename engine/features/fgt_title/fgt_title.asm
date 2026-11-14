@@ -8,13 +8,16 @@
 ;
 ; Three effects, all sprites over fgt_screen's picture (feature.toml says
 ; what each is). OAM: 0..5 the glow, 6..9 the glints, 10..57 the sweep.
+; TICK: ok — frames of a title-screen look, on either console; drives nothing
 TI_T     = ES_FGT_TI + 0                ; frames since the scene began
 TI_BUF   = ES_FGT_TI + 2                ; the back window table: 0 or FGTI_TAB
 TI_ROT   = ES_FGT_TI + 4                ; the glow palette's turn, 0..7
 TI_PALP  = ES_FGT_TI + 6                ; non-zero: write the glow palette
 TI_S0    = ES_FGT_TI + 8                ; TI_T when the sweep's cycle began
+; TICK: ok — frames of a title-screen look, on either console; drives nothing
 TI_BURST = ES_FGT_TI + 10               ; frames left of every glint at once
 TI_P     = ES_FGT_TI + 12               ; scratch: the band's position / a glint's frame
+; TICK: ok — frames of a title-screen look, on either console; drives nothing
 TI_I     = ES_FGT_TI + 14               ; scratch: frames from one glint to the next
 TI_T0    = ES_FGT_TI + 16               ; scratch
 TI_T1    = ES_FGT_TI + 18
@@ -125,7 +128,7 @@ fgti_arm:
     stz z:TI_BURST
     lda #1
     sta z:TI_PALP
-    lda #(FGTI_CYCLE - FGTI_INTRO)
+    lda #FGTI_INTRO                     ; the first sweep begins on frame FGTI_INTRO
     sta z:TI_S0
     lda #FGTI_TAB
     sta z:TI_BUF                        ; table 0 is on screen first
