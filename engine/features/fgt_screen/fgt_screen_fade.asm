@@ -6,10 +6,16 @@
 ; power-on intro (fgt_title's fgt_intro.asm drives it) needs three things of
 ; them, and they are here so the layers keep one owner:
 ;
-;   the card     the SuperForge logo's card (its panel, diagonal lines and
-;                words — tools/fgt/intro_fx.py) on BG2: its tiles after the
-;                panel tiles, its map in its own tilemap, BG2SC pointed at it
-;                at enter and back at the (cleared) panel map when it is done
+;   the card     the SuperForge logo's card (tools/fgt/intro_fx.py) on two
+;                layers, so that only its lines move: the lines (the panel and
+;                the dashed diagonals) on BG2, a 64x32 map (fgt_title's
+;                fgt_ti_lines_map) scrolled one pixel left and one down a
+;                frame; the words on BG1, over transparent, in the card map.
+;                Both layers' tiles are the card's, after the panel tiles
+;                (BG12NBA points BG1 at them too). At enter BG1SC / BG2SC /
+;                BG12NBA point at the card; when it has gone dark they go
+;                back to the title's — the picture on BG1, the (cleared)
+;                panel map on BG2, unscrolled — in one VBlank
 ;   the levels   the BG palettes at a level 0..16 — the card's palette alone
 ;                (everything else black), or the title picture's — built in
 ;                the frame into fgt_scr_pbuf and copied to CGRAM 0..127 in
@@ -18,7 +24,10 @@
 ; The including ROM supplies fgt_intro_card_chr_bin / _map_bin / _pal_bin and
 ; fgt_ui_title_pal_bin at global scope, and fgt_intro.inc.
 FS_DIRTY = ES_FGT_SCRV + 0              ; non-zero: copy the buffer in VBlank
-FS_BG2SC = ES_FGT_SCRV + 2              ; non-zero: write this to BG2SC in VBlank
+FS_CARD  = ES_FGT_SCRV + 2              ; for VBlank: bit 0 the lines' scroll,
+FS_CARD_SCROLL  = 1                     ; bit 1 the title's layers back
+FS_CARD_RESTORE = 2
+FS_S     = ES_FGT_SCRV + 4              ; the lines' scroll step, 0..FGIN_LINE_PERIOD-1
 FS_REGS  = $4300 + ES_H_FGT_SCRQ_CH * 16
 FS_L     = SC_T                         ; scratch (fgt_scr's): the level * 32
 FS_C     = SC_W                         ; scratch: the colour being scaled
@@ -26,6 +35,11 @@ FS_O     = SC_H                         ; scratch: the scaled colour
 .assert (FGIN_PANEL_TILES + FGIN_CARD_TILES) * 16 <= ES_V_FGT_PAN_CHR_WORDS, error, "fgt_screen_fade: the card's tiles do not fit after the panels"
 .assert ES_R_FGT_UI_PANELS_SIZE <= FGIN_PANEL_TILES * 32, error, "fgt_screen_fade: the panel tiles run into the card's"
 .assert ES_FGT_SCR_PBUF_SIZE = ES_C_FGT_SCR_PAL_WORDS * 2, error, "fgt_screen_fade: the buffer is not the BG palettes"
+.assert FS_S + 2 - ES_FGT_SCRV = ES_FGT_SCRV_SIZE, error, "fgt_screen_fade: the state layout does not fill its DP claim"
+.assert FGIN_WORDS_MAP_BYTES + FGIN_LINES_MAP_BYTES <= ES_R_FGT_INTRO_CARD_MAP_SIZE && FGIN_LINES_MAP_BYTES = ES_V_FGT_TI_LINES_MAP_WORDS * 2, error, "fgt_screen_fade: the card's two maps are not the blob and the lines' claim"
+.assert .loword(fgt_intro_card_map_bin) + FGIN_WORDS_MAP_BYTES + FGIN_LINES_MAP_BYTES <= $10000, error, "fgt_screen_fade: the card's maps cross a bank"
+.assert ES_V_FGT_TI_LINES_MAP_SC_BASE & 3 = 1, error, "fgt_screen_fade: the lines' map is not 64x32"
+.assert FGIN_LINE_PERIOD <= 32, error, "fgt_screen_fade: the lines' scroll would show a row past the map's 256"
 
 ; level * 32 + v -> round(v * level / 16), v a 5-bit channel, level 0..16
 fgsc_lvl_tab:
@@ -39,9 +53,11 @@ fgsc_lvl_tab:
 ; CONTRACT fgsc_card_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      the card's tiles after the panel tiles, its map in fgt_card_map,
-;             BG2SC on that map; CGRAM 0..127 and the buffer all black; no
-;             VBlank work pending
+;   out:      the card's tiles after the panel tiles; the words' map in
+;             fgt_card_map on BG1 (BG1SC, and BG12NBA's BG1 half at the
+;             card's tiles), the lines' 64x32 map on BG2 (BG2SC) at scroll
+;             step 0; CGRAM 0..127 and the buffer all black; no VBlank work
+;             pending
 ;   clobbers: A, X, Y, N, Z, C, V
 ;   assumes:  forced blank and the NMI masked; after fgsc_load
 ;   tail:     rts
@@ -55,7 +71,11 @@ fgsc_card_arm:
     FGSC_DMA #^fgt_intro_card_chr_bin
     ldx #.loword(fgt_intro_card_map_bin)
     ldy #ES_V_FGT_CARD_MAP
-    lda #FGSC_MAP_BYTES
+    lda #FGIN_WORDS_MAP_BYTES
+    FGSC_DMA #^fgt_intro_card_map_bin
+    ldx #.loword(fgt_intro_card_map_bin + FGIN_WORDS_MAP_BYTES)
+    ldy #ES_V_FGT_TI_LINES_MAP
+    lda #FGIN_LINES_MAP_BYTES
     FGSC_DMA #^fgt_intro_card_map_bin
     ldx #0
 :   lda #0
@@ -65,11 +85,21 @@ fgsc_card_arm:
     cpx #ES_FGT_SCR_PBUF_SIZE
     bcc :-
     stz z:FS_DIRTY
-    stz z:FS_BG2SC
+    stz z:FS_CARD
+    stz z:FS_S
     sep #$20
     .a8
     lda #ES_V_FGT_CARD_MAP_SC_BASE
-    sta a:$2108                         ; BG2SC: the card
+    sta a:$2107                         ; BG1SC: the card's words
+    lda #ES_V_FGT_TI_LINES_MAP_SC_BASE
+    sta a:$2108                         ; BG2SC: its lines, 64x32
+    lda #(ES_V_FGT_PAN_CHR_NBA | (ES_V_FGT_PAN_CHR_NBA << 4))
+    sta a:$210B                         ; BG12NBA: both on the card's tiles
+    stz a:$210F
+    stz a:$210F                         ; BG2HOFS = 0 (step 0)
+    lda #(FGIN_LINE_PERIOD - 1)
+    sta a:$2110
+    stz a:$2110                         ; BG2VOFS: map row 24 on the first line
     stz a:$2121
     ldx #(ES_C_FGT_SCR_PAL_WORDS * 2)
 :   stz a:$2122                         ; CGRAM 0..127: black
@@ -79,21 +109,50 @@ fgsc_card_arm:
     .a16
     rts
 
-; --- fgsc_card_off: BG2 back on the panel map (in the next VBlank) ------------
+; --- fgsc_card_off: the title's layers back (in the next VBlank) --------------
 ; CONTRACT fgsc_card_off
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      BG2SC staged: the panel map (fgsc_load cleared it), so BG2 is
-;             as fgt_screen leaves it for the title
+;   out:      staged: BG1 on the picture (BG1SC, BG12NBA), BG2 on the panel
+;             map (fgsc_load cleared it) and unscrolled — the layers as
+;             fgsc_load leaves them for the title
 ;   clobbers: A
-;   assumes:  nothing
+;   assumes:  the card is dark (or the picture is staged at full level)
 ;   tail:     rts
 fgsc_card_off:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsc_card_off"
-    lda #ES_V_FGT_PAN_MAP_SC_BASE
-    sta z:FS_BG2SC
+    lda #FS_CARD_RESTORE
+    tsb z:FS_CARD
+    rts
+
+; --- fgsc_card_scroll: the lines a step down-left (in the next VBlank) --------
+; One pixel left and one down a frame, along the lines' own 45 degrees. The
+; pattern repeats 24 px down-left (intro_fx.py line_pattern), so the step
+; wraps at FGIN_LINE_PERIOD: HOFS 0..23 and the map row on the first line
+; 24..1 stay inside the 64x32 map — no edge, no seam.
+; CONTRACT fgsc_card_scroll
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      FS_S advanced (mod FGIN_LINE_PERIOD) and staged
+;   clobbers: A, N, Z, C
+;   assumes:  the card's layers are armed (fgsc_card_arm, not yet restored)
+;   tail:     rts
+fgsc_card_scroll:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "fgsc_card_scroll"
+    lda z:FS_S
+    inc a
+    cmp #FGIN_LINE_PERIOD
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    sta z:FS_S
+    lda #FS_CARD_SCROLL
+    tsb z:FS_CARD
     rts
 
 ; --- fgsc_fade_card: the BG palettes: the card's at level A, the rest black ---
@@ -137,7 +196,10 @@ fgsc_fade_card:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       A = the level, 0..16 (16: the palette blob exactly)
-;   out:      the buffer: CGRAM 0..127 of the title picture, scaled; staged
+;   out:      the buffer: CGRAM 0..127 of the title picture, scaled; staged.
+;             Level 16 is the blob copied, not scaled (~2 lines, not ~100:
+;             a skip pressed while the title song loads, ~170 lines of the
+;             frame already, fits — audit A-3)
 ;   clobbers: A, X, Y, N, Z, C, V, the fgt_scr scratch
 ;   assumes:  the main thread
 ;   tail:     rts
@@ -147,6 +209,20 @@ fgsc_fade_image:
     SF_ASSERT_WIDTH 16, 16, "fgsc_fade_image"
     jsr fgsc_level
     ldx #0
+    lda z:FS_L
+    cmp #(16 * 32)
+    bcc @c
+@copy:
+    .a16
+    .i16
+    lda f:fgt_ui_title_pal_bin, x
+    sta f:ES_FGT_SCR_PBUF_LONG, x
+    inx
+    inx
+    cpx #ES_FGT_SCR_PBUF_SIZE
+    bcc @copy
+    inc z:FS_DIRTY
+    rts
 @c:
     .a16
     .i16
@@ -222,14 +298,17 @@ fgsc_scale:
     ora z:FS_O
     rts
 
-; --- fgsc_fade_nmi: the staged palette and BG2SC (VBlank) --------------------
+; --- fgsc_fade_nmi: the staged palette and card layers (VBlank) --------------
 ; WIDTH-RISK: entered and left A8 (the NMI hook's width); one balanced A16
-; window for the DMA's word registers.
+; window for the DMA's word registers. FS_CARD and FS_S are words whose high
+; bytes are always 0 (read and cleared here by their low bytes).
 ; CONTRACT fgsc_fade_nmi
 ;   entry:    A8 I16 DB=0
 ;   exit:     A8 I16
-;   out:      a staged buffer copied to CGRAM 0..127 (one GP-DMA, 256 B); a
-;             staged BG2SC written; both cleared
+;   out:      a staged scroll step written to BG2HOFS/VOFS; a staged restore
+;             (the title's BG1SC, BG2SC, BG12NBA, BG2 unscrolled) written
+;             after it; a staged buffer copied to CGRAM 0..127 (one GP-DMA,
+;             256 B); all cleared
 ;   clobbers: A, N, Z, C
 ;   assumes:  VBlank
 ;   tail:     rts
@@ -237,11 +316,42 @@ fgsc_fade_nmi:
     .a8
     .i16
     SF_ASSERT_WIDTH 8, 16, "fgsc_fade_nmi"
-    lda z:FS_BG2SC
-    beq :+
-    sta a:$2108                         ; BG2SC
-    stz z:FS_BG2SC
-:   .a8
+    lda z:FS_CARD
+    beq @pal
+    and #FS_CARD_SCROLL
+    beq @rest
+    lda z:FS_S
+    sta a:$210F
+    stz a:$210F                         ; BG2HOFS = s: the lines s px left...
+    lda #(FGIN_LINE_PERIOD - 1)
+    sec
+    sbc z:FS_S
+    sta a:$2110
+    stz a:$2110                         ; ...and s px down (VOFS 23 - s)
+@rest:
+    .a8
+    .i16
+    lda z:FS_CARD
+    and #FS_CARD_RESTORE
+    beq @clr
+    lda #ES_V_FGT_SCR_MAP_SC_BASE
+    sta a:$2107                         ; BG1SC: the picture (as fgsc_load)
+    lda #ES_V_FGT_PAN_MAP_SC_BASE
+    sta a:$2108                         ; BG2SC: the empty panel map
+    lda #(ES_V_FGT_SCR_CHR_NBA | (ES_V_FGT_PAN_CHR_NBA << 4))
+    sta a:$210B                         ; BG12NBA
+    stz a:$210F
+    stz a:$210F                         ; BG2HOFS = 0
+    lda #255
+    sta a:$2110
+    lda #3
+    sta a:$2110                         ; BG2VOFS = -1 (fgsc_load's)
+@clr:
+    .a8
+    .i16
+    stz z:FS_CARD
+@pal:
+    .a8
     .i16
     lda z:FS_DIRTY
     beq @out

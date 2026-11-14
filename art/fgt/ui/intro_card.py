@@ -23,6 +23,13 @@ slot is where the roll stops, and extended to the whole screen:
     (font, weight, size, spacing and colour as written there) and laid over
     the lines.
 
+Since round 2 the intro shows the card as two layers (tools/fgt/intro_fx.py):
+the words, cut from this PNG (every pixel that is not the panel or one of
+these lines), stay put on BG1, and the lines are drawn again by intro_fx.py
+as dashes in the SVG's stroke colour at full strength, scrolling down-left on
+BG2. The PNG's own lines (and their 50 % colour) are only what the cut
+recognises as "not the words".
+
 The output, src/intro_card.png (256x224 RGB), is the COMMITTED source the
 build reads: the text depends on the fonts the rasterising machine resolves
 for the SVG's font list, so the build does not re-rasterise. Made with

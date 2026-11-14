@@ -4,9 +4,31 @@
 The owner's storyboard: black; the SuperForge logo rolls in from off screen
 like a tyre and comes to rest; a background layer of the logo's diagonal
 lines fades in behind it; that fades out and the logo shrinks and moves onto
-the car's wheel in the title picture while the title fades in around it; in
-the last frames the logo is swapped for the real wheel, and the title is
-today's title, settled, with its effects and PRESS START.
+the car's wheel in the title picture; the title appears as the logo becomes
+the real wheel, and the title is today's title, settled, with its effects
+and PRESS START.
+
+Round 2 (the owner: "When the diagonal lines fade in at first, can we have
+them animated so it's scrolling down and to the left, at the same angle as
+the lines? ... adjust the timing ... so that the logo reaches the position
+of the tire on the car, then transitions into a wheel at the same time as
+when the car splash screen starts to appear. Dont bring in the car graphics
+until the logo has reached the position of the tire."):
+
+  * THE LINES SCROLL down-left along their own 45 degrees, one pixel left
+    and one down a frame, from the card's first frame until it has gone.
+    A line moving along itself does not look like it moves, so the lines
+    are long dashes (DASH line pixels: DASH - GAP on, GAP off, the dashes of
+    neighbouring lines staggered by STEP): the dashes travel down-left. The
+    lines are their own layer, BG2 (a 64x32 map: the pattern repeats every
+    24 px, so a scroll kept to 0..23 along the diagonal never reaches the
+    map's edge — no seam), and the card's words are BG1 (its own map, over
+    transparent; BG1's tiles and map re-pointed at the card's until the card
+    has gone), so only the lines move.
+  * THE MOVE is over black: the card gone, the emblem rolls and shrinks onto
+    the wheel with the title's colours all zero. On the frame it arrives the
+    title starts to fade in and the emblem turns white; the white emblem
+    then dissolves, pixel by pixel, into the wheel coming up beneath it.
 
 THE ROUND PART ROLLS. The SuperForge logo (art/fgt/ui/src/superforge-logo.svg,
 the kit's own) is a 400x140 card: the word SuperForge and a tagline on the
@@ -42,8 +64,11 @@ Outputs (ASSETDIR):
   fgt_intro_pal.bin       OBJ palettes 3..7 (80 words): 3..6 = the ring's
                           shades + disc k's shades, 7 = all white (the flash)
   fgt_intro_tl.bin        a 16-byte record per frame of the intro
-  fgt_intro_card_chr.bin  the card's 4bpp tiles (BG2, after the panel tiles)
-  fgt_intro_card_map.bin  its 32x28 map words (tile, palette, priority)
+  fgt_intro_card_chr.bin  the card's 4bpp tiles (after the panel tiles): a
+                          blank tile, the words' tiles (over transparent),
+                          the lines' tiles
+  fgt_intro_card_map.bin  the words' 32x28 map words (BG1), then the lines'
+                          64x32 map (BG2: two 32x32 screens, left then right)
   fgt_intro_card_pal.bin  its 16 colours (BG palette FGIN_CARD_PAL)
   fgt_intro.inc           the frame counts and the record layout
 
@@ -77,16 +102,32 @@ F_PAUSE = 8
 F_CARD_IN = 24                  # the card's colours ramp 0 -> 16
 F_HOLD = 60
 F_CARD_OUT = 20                 # 16 -> 0
-F_MORPH = 72                    # onto the wheel; the title's colours 0 -> 16
-F_FLASH = 3                     # the emblem white, then the wheel
+F_MOVE = 48                     # over black, onto the wheel (the last frame on it)
+F_FADE = 40                     # the title's colours 0 -> 16, from the arrival
+F_FLASH = 3                     # the emblem white on the wheel...
+F_DIS = 3                       # ...then a dissolve step every F_DIS frames
+DIS_STEPS = 8                   # step k: k/8 of its pixels gone (8: all)
 ROLL0 = F_BLACK
 CARD0 = ROLL0 + F_ROLL + F_PAUSE
 HOLD0 = CARD0 + F_CARD_IN
 OUT0 = HOLD0 + F_HOLD
-MORPH0 = OUT0 + F_CARD_OUT
-FLASH0 = MORPH0 + F_MORPH
-FRAMES = FLASH0 + F_FLASH       # the settled title's first frame
+MOVE0 = OUT0 + F_CARD_OUT       # the card dark: BG1/BG2 back to the title's
+# ARRIVE (the first frame the emblem is ON the wheel, to the pixel: the
+# title's first colour), DIS0, GONE and FRAMES follow q_dot below
 REVS = 2                        # whole turns in the roll: it stops upright
+# --- the card's lines (art/fgt/ui/intro_card.py draws them in the PNG) ---------
+LINE_PERIOD = 24                # a line where (x + y) % 24 == LINE_PHASE
+LINE_PHASE = 5
+DASH = 24                       # line pixels from one dash to the next
+GAP = 6                         # of which off
+STEP = 12                       # each line's dashes half a dash on from the last's
+WORDS_MAP_BYTES = 32 * 28 * 2   # the card map blob: the words' map (BG1)...
+LINES_MAP_BYTES = 64 * 32 * 2   # ...then the lines' (BG2)
+LINE_OPACITY = 1.0              # the lines in the SVG's stroke colour at full
+                                # strength over the panel (the SVG, and the PNG,
+                                # have it at 50 %: 41,33,49 on 16,16,24 on screen,
+                                # too faint for a TV — audit A-5); same hue
+TEXT_SPLIT_Y = 121              # rows above: SuperForge's colour; below: the tagline's
 # --- the wheel (rim ellipse, mid-stroke) -----------------------------------------
 WHEEL_CX, WHEEL_CY = 145, 132   # a pixel CORNER: the quadrants mirror about it
 WHEEL_RX, WHEEL_RY = 8.0, 15.5
@@ -99,8 +140,9 @@ CARD_PAL = 1                    # the BG palette the card uses
 PANEL_TILES = 64                # fgt_screen's panel tiles come first in its claim
 REC = 16                        # bytes in a timeline record
 HIDDEN = 0xFF                   # a record's ring frame when nothing is shown
-FL_FLASH = 1                    # record flags
-FL_CLEAR = 2
+FL_FLASH = 1                    # record flags: the emblem white
+FL_CLEAR = 2                    # the card's layers back to the title's
+FL_SCROLL = 4                   # the lines a step down-left
 
 
 def svg_emblem():
@@ -135,11 +177,14 @@ def smooth(u):
 
 def model(f):
     """the emblem at frame f (exact, before rounding): centre x, y, ring radii,
-    rotation (radians, clockwise on screen), disc radius scale; the card's and
+    rotation (radians, clockwise on screen), dissolve step; the card's and
     the title's colour levels (0..16); flags."""
     lvl_card = lvl_img = 0
     flags = 0
-    shown = f >= ROLL0 and f < FRAMES
+    dis = 0
+    shown = ROLL0 <= f < GONE
+    if CARD0 <= f < MOVE0:
+        flags |= FL_SCROLL                    # the lines move while the card shows
     if f < ROLL0:
         x, y, rx, ry, th = START_X, REST_Y, R0, R0, 0.0
     elif f < ROLL0 + F_ROLL:
@@ -147,37 +192,40 @@ def model(f):
         x = START_X + (REST_X - START_X) * (1 - (1 - u) ** 2)
         y, rx, ry = REST_Y, R0, R0
         th = (x - REST_X) / R0                # rolling without slipping
-    elif f < MORPH0:
+    elif f < MOVE0:
         x, y, rx, ry, th = REST_X, REST_Y, R0, R0, 0.0
         if CARD0 <= f < HOLD0:
             lvl_card = round(16 * (f - CARD0 + 1) / F_CARD_IN)
         elif HOLD0 <= f < OUT0:
             lvl_card = 16
-        elif OUT0 <= f < MORPH0:
-            lvl_card = round(16 * (MORPH0 - 1 - f) / F_CARD_OUT)
+        elif OUT0 <= f < MOVE0:
+            lvl_card = round(16 * (MOVE0 - 1 - f) / F_CARD_OUT)
     else:
-        u = smooth(min(1.0, (f - MORPH0 + 1) / F_MORPH))
+        # the move (over black) ends ON the wheel at ARRIVE and stays there
+        u = 1.0 if f >= ARRIVE else move_u(f)
         x = REST_X + (WHEEL_CX - REST_X) * u
         y = REST_Y + (WHEEL_CY - REST_Y) * u
         rx = R0 + (WHEEL_RX - R0) * u
         ry = R0 + (WHEEL_RY - R0) * u
         th = morph_angle(f)
-        lvl_img = round(16 * min(1.0, (f - MORPH0 + 1) / F_MORPH))
-        if f == MORPH0:
+        if f == MOVE0:
             flags |= FL_CLEAR
-        if f >= FLASH0:
+        if f >= ARRIVE:                       # the title from the arrival, never before
+            lvl_img = min(16, math.ceil(16 * (f - ARRIVE + 1) / F_FADE))
             flags |= FL_FLASH
+        if f >= DIS0:
+            dis = 1 + (f - DIS0) // F_DIS
     return dict(x=x, y=y, rx=rx, ry=ry, th=th, card=lvl_card, img=lvl_img,
-                flags=flags, shown=shown)
+                flags=flags, shown=shown, dis=dis)
 
 
 def morph_angle(f):
-    """the morph keeps rolling: each frame's step left turns the emblem back
+    """the move keeps rolling: each frame's step left turns the emblem back
     by the step over the ring's mean radius."""
     th = 0.0
     px = REST_X
-    for g in range(MORPH0, min(f, FLASH0 - 1) + 1):
-        u = smooth(min(1.0, (g - MORPH0 + 1) / F_MORPH))
+    for g in range(MOVE0, min(f, ARRIVE) + 1):
+        u = 1.0 if g >= ARRIVE else move_u(g)
         x = REST_X + (WHEEL_CX - REST_X) * u
         r = R0 + ((WHEEL_RX + WHEEL_RY) / 2 - R0) * u
         th += (x - px) / r
@@ -191,6 +239,30 @@ def q_ring(rx, ry):
 
 def q_dot(rx, ry):
     return (round(rx * 2) / 2, round(ry * 2) / 2)
+
+
+def move_u(f):
+    """the move's progress at frame f (smoothstep over F_MOVE frames)."""
+    return smooth(min(1.0, (f - MOVE0 + 1) / F_MOVE))
+
+
+def _drawn(u):
+    """the emblem as drawn at move progress u: centre and ring / disc sizes."""
+    x = REST_X + (WHEEL_CX - REST_X) * u
+    y = REST_Y + (WHEEL_CY - REST_Y) * u
+    rx, ry = R0 + (WHEEL_RX - R0) * u, R0 + (WHEEL_RY - R0) * u
+    d = E["dots"][0][1]
+    return (round(x), round(y), q_ring(rx, ry), q_dot(d * rx / R0, d * ry / R0))
+
+
+# the smoothstep's last frames move less than a pixel: the emblem is ON the
+# wheel (centre and sizes, as drawn) a frame or two before u reaches 1. That
+# frame is the arrival — the move snaps the rest of the way there — so the
+# title never waits on an emblem that has visibly arrived.
+ARRIVE = next(f for f in range(MOVE0, MOVE0 + F_MOVE) if _drawn(move_u(f)) == _drawn(1.0))
+DIS0 = ARRIVE + F_FLASH         # the dissolve's first step
+GONE = DIS0 + (DIS_STEPS - 1) * F_DIS   # the emblem gone
+FRAMES = ARRIVE + F_FADE        # the settled title's first frame
 
 
 def coverage(w, h, inside):
@@ -212,9 +284,31 @@ def shade(cov, base):
     return out
 
 
-def ring_quadrant(rx, ry):
+def _hash(x, y):
+    """a fixed pseudo-random 32-bit value per pixel (the dissolve's order)."""
+    v = ((x * 73856093) ^ (y * 19349663) ^ 0x5BD1E995) & 0xFFFFFFFF
+    v = ((v ^ (v >> 15)) * 0x2C1B3C6D) & 0xFFFFFFFF
+    v = ((v ^ (v >> 12)) * 0x297A2D39) & 0xFFFFFFFF
+    return v ^ (v >> 15)
+
+
+def dissolve(px, k):
+    """px with k/DIS_STEPS of its opaque pixels cleared, in a fixed scattered
+    order (each step clears more of the same pixels: a dissolve)."""
+    if k == 0:
+        return px
+    ys, xs = np.nonzero(px)
+    order = sorted(range(len(ys)), key=lambda i: _hash(int(xs[i]), int(ys[i])))
+    n = (len(order) * k) // DIS_STEPS
+    out = px.copy()
+    for i in order[:n]:
+        out[ys[i], xs[i]] = 0
+    return out
+
+
+def ring_quadrant(rx, ry, k=0):
     """the ring's top-left quadrant, 32x32, its centre at the box's
-    bottom-right corner. Palette indices 1..3."""
+    bottom-right corner, at dissolve step k. Palette indices 1..3."""
     w = max(MIN_STROKE, E["stroke"])
 
     def inside(x, y):
@@ -222,14 +316,15 @@ def ring_quadrant(rx, ry):
         ro = (dx / (rx + w / 2)) ** 2 + (dy / (ry + w / 2)) ** 2
         ri = (dx / (rx - w / 2)) ** 2 + (dy / (ry - w / 2)) ** 2
         return (ro <= 1) & (ri > 1)
-    return shade(coverage(QUAD, QUAD, inside), 1)
+    return dissolve(shade(coverage(QUAD, QUAD, inside), 1), k)
 
 
-def disc(rx, ry):
-    """a disc centred on the 16x16 box's middle corner. Indices 4..6."""
+def disc(rx, ry, k=0):
+    """a disc centred on the 16x16 box's middle corner, at dissolve step k.
+    Indices 4..6."""
     def inside(x, y):
         return ((x - DOT / 2) / rx) ** 2 + ((y - DOT / 2) / ry) ** 2 <= 1
-    return shade(coverage(DOT, DOT, inside), 4)
+    return dissolve(shade(coverage(DOT, DOT, inside), 4), k)
 
 
 def sprite_rows(px):
@@ -255,21 +350,65 @@ def palettes():
     return np.array(words, dtype="<u2")
 
 
-def card():
-    """the card PNG -> (tiles bytes, map words, palette words, tile count)."""
+def line_pattern(x, y):
+    """True where the lines layer has a line pixel (x, y >= 0, layer
+    coordinates): 45-degree lines every LINE_PERIOD px, in dashes along
+    them. P(x, y + 24) == P(x + 24, y): a scroll of 24 down-left is the
+    same picture, so the scroll is kept to 0..23 (fgsc_card_scroll)."""
+    x = np.asarray(x)
+    y = np.asarray(y)
+    on = (x + y) % LINE_PERIOD == LINE_PHASE
+    k = (x + y - LINE_PHASE) // LINE_PERIOD           # which line
+    u = ((x - y - LINE_PHASE) // 2 + k * STEP) % DASH  # where along it
+    return on & (u >= GAP)
+
+
+def card_split():
+    """the card PNG -> the words alone: (rgb, mask) — every pixel that is not
+    the panel or a line where intro_card.py drew them; a word pixel that sat
+    on a line is re-blended over the panel (its coverage of the text's
+    colour recovered from the line it was blended over), since the lines
+    now move under the words. Also the panel and line colours."""
     from PIL import Image
-    img = np.asarray(Image.open(CARD_PNG).convert("RGB"))
+    img = np.asarray(Image.open(CARD_PNG).convert("RGB")).astype(np.float64)
     if img.shape != (224, 256, 3):
         raise SystemExit(f"{CARD_PNG.name}: {img.shape[1]}x{img.shape[0]}, not 256x224")
-    w = U.rgb_to_bgr555(img.reshape(-1, 3)).reshape(224, 256)
-    cols, counts = np.unique(w, return_counts=True)
-    # fifteen colours: the panel and the line exactly (the two commonest),
-    # the text's coverage ramps by k-means over the rest, in 5-bit RGB
+    cols, counts = np.unique(img.reshape(-1, 3), axis=0, return_counts=True)
     order = np.argsort(-counts)
-    fixed = [int(cols[i]) for i in order[:2]]
+    panel, line = cols[order[0]], cols[order[1]]
+    yy, xx = np.mgrid[0:224, 0:256]
+    online = (xx + yy) % LINE_PERIOD == LINE_PHASE
+    bg = np.where(online[..., None], line, panel)
+    mask = np.any(img != bg, axis=2)
+    root = ET.parse(SVG).getroot()
+    fills = [np.array([int(t.get("fill").lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64)
+             for t in root.iter(f"{NS}text")]
+    out = img.copy()
+    for y, x in zip(*np.nonzero(mask & online)):
+        f = fills[0] if y < TEXT_SPLIT_Y else fills[1]
+        d = f - line
+        a = float(np.clip(np.dot(img[y, x] - line, d) / np.dot(d, d), 0, 1))
+        out[y, x] = panel + a * (f - panel)
+    return np.clip(np.round(out), 0, 255).astype(np.uint8), mask, panel, line
+
+
+def card():
+    """the card -> (tiles bytes, map bytes: the words' 32x28 then the lines'
+    64x32, palette words, tile count). One palette: 0 transparent, 1 the
+    panel, 2 the line, 3..15 the words' coverage ramps."""
+    rgb, mask, panel, _png_line = card_split()
+    w = U.rgb_to_bgr555(rgb.reshape(-1, 3)).reshape(224, 256)
+    stroke = [e for e in ET.parse(SVG).getroot().iter(f"{NS}g") if e.get("stroke")][0].get("stroke")
+    stroke = np.array([int(stroke.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64)
+    line = np.round(stroke * LINE_OPACITY + panel * (1 - LINE_OPACITY))
+    fixed = [int(v) for v in U.rgb_to_bgr555(np.array([panel, line], dtype=np.uint8))]
+    cols, counts = np.unique(w[mask], return_counts=True)
+    # fifteen colours: the panel and the line exactly, the words' coverage
+    # ramps by k-means over the words' own colours, in 5-bit RGB
     rgb5 = lambda v: np.stack([v & 31, (v >> 5) & 31, (v >> 10) & 31], -1).astype(np.float64)  # noqa: E731
-    rest = np.array([int(c) for c in cols if int(c) not in fixed])
-    wts = np.array([counts[list(cols).index(c)] for c in rest], dtype=np.float64)
+    keep = [i for i, c in enumerate(cols) if int(c) not in fixed]
+    rest = np.array([int(cols[i]) for i in keep])
+    wts = np.array([counts[i] for i in keep], dtype=np.float64)
     pts = rgb5(rest)
     k = 13
     cent = pts[np.linspace(0, len(pts) - 1, k).astype(int)]
@@ -283,18 +422,31 @@ def card():
     cent = np.clip(np.round(cent), 0, 31).astype(int)
     pal5 = [rgb5(np.array([c]))[0].astype(int) for c in fixed] + list(cent)
     palw = [0] + [int(c[0] | (c[1] << 5) | (c[2] << 10)) for c in pal5]
+    # the words: each word pixel -> the nearest of the panel and the words'
+    # colours (never the line's: a line pixel that stood still would show)
     allp = rgb5(w.reshape(-1))
-    d = ((allp[:, None, :] - np.array(pal5, dtype=np.float64)[None]) ** 2).sum(-1)
-    idx = (d.argmin(1) + 1).reshape(224, 256).astype(np.uint8)
-    tiles = U.cut_tiles(idx)
-    uniq, mapw = [], []
-    seen = {}
-    for t in tiles:
+    cand = np.array([pal5[0]] + list(pal5[2:]), dtype=np.float64)
+    d = ((allp[:, None, :] - cand[None]) ** 2).sum(-1)
+    near = np.array([1] + list(range(3, 16)))[d.argmin(1)].reshape(224, 256)
+    words = np.where(mask, near, 0).astype(np.uint8)
+    # the lines: the panel (1) and the dashes (2) over a 512x256 layer
+    yy, xx = np.mgrid[0:256, 0:512]
+    lines = np.where(line_pattern(xx, yy), 2, 1).astype(np.uint8)
+    assert np.array_equal(line_pattern(xx[:-24, :-24], yy[24:, :-24]),
+                          line_pattern(xx[:-24, 24:], yy[:-24, :-24])), "the lines do not repeat 24 down-left"
+    uniq, seen = [np.zeros((8, 8), dtype=np.uint8)], {}    # tile 0: blank (transparent)
+    seen[uniq[0].tobytes()] = 0
+
+    def tile_no(t):
         key = t.tobytes()
         if key not in seen:
             seen[key] = len(uniq)
             uniq.append(t)
-        mapw.append((PANEL_TILES + seen[key]) | (CARD_PAL << 10) | (1 << 13))
+        return (PANEL_TILES + seen[key]) | (CARD_PAL << 10) | (1 << 13)
+    mapw = [tile_no(t) for t in U.cut_tiles(words)]
+    lt = U.cut_tiles(lines).reshape(32, 64, 8, 8)
+    for half in (0, 1):                     # 64x32: the left screen, then the right
+        mapw += [tile_no(lt[r, half * 32 + c]) for r in range(32) for c in range(32)]
     chr_bytes = U.encode_tiles(np.array(uniq), 4)
     return chr_bytes, np.array(mapw, dtype="<u2"), np.array(palw, dtype="<u2"), len(uniq)
 
@@ -305,9 +457,11 @@ def build():
     frames = []
     for f in range(FRAMES):
         m = model(f)
-        rq = q_ring(m["rx"], m["ry"])
+        rq = q_ring(m["rx"], m["ry"]) + (m["dis"],)
         s = m["rx"] / R0, m["ry"] / R0
-        dr = q_dot(E["dots"][0][1] * s[0], E["dots"][0][1] * s[1])
+        dr = q_dot(E["dots"][0][1] * s[0], E["dots"][0][1] * s[1]) + (m["dis"],)
+        if not m["shown"]:                      # (nothing streamed: the first frames)
+            rq, dr = rings[0] if rings else rq, dots[0] if dots else dr
         if rq not in rings:
             rings.append(rq)
         if dr not in dots:
@@ -350,12 +504,14 @@ def build():
         f"FGIN_FRAMES = {FRAMES}           ; the settled title's first frame",
         f"FGIN_ROLL0 = {ROLL0}",
         f"FGIN_CARD0 = {CARD0}",
-        f"FGIN_MORPH0 = {MORPH0}",
-        f"FGIN_FLASH0 = {FLASH0}",
+        f"FGIN_MOVE0 = {MOVE0}            ; the card dark: BG1/BG2 back to the title's",
+        f"FGIN_ARRIVE = {ARRIVE}           ; the emblem on the wheel; the title's first colour",
         f"FGIN_REC = {REC}",
         f"FGIN_HIDDEN = ${HIDDEN:02X}",
         f"FGIN_FL_FLASH = {FL_FLASH}",
         f"FGIN_FL_CLEAR = {FL_CLEAR}",
+        f"FGIN_FL_SCROLL = {FL_SCROLL}",
+        f"FGIN_LINE_PERIOD = {LINE_PERIOD}     ; the lines' scroll wraps here (down-left)",
         f"FGIN_RINGS = {len(rings)}          ; ring quadrant frames, 512 B each",
         f"FGIN_DOTS = {len(dots)}            ; disc frames, 128 B each",
         f"FGIN_RING_BYTES = {QUAD * QUAD // 2}",
@@ -364,6 +520,8 @@ def build():
         f"FGIN_CARD_PAL = {CARD_PAL}",
         f"FGIN_CARD_TILES = {ntiles}",
         f"FGIN_PANEL_TILES = {PANEL_TILES}",
+        f"FGIN_WORDS_MAP_BYTES = {WORDS_MAP_BYTES}    ; the card map blob: the words' map (BG1)...",
+        f"FGIN_LINES_MAP_BYTES = {LINES_MAP_BYTES}    ; ...then the lines' 64x32 (BG2)",
     ]
     return files, inc, frames, rings, dots
 

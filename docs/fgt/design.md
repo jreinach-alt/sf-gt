@@ -421,20 +421,24 @@ drops are worked out by its rule, their rows read from the tiles in VRAM).
 The title is one 4bpp BG1 picture (896 tiles, eight palettes) with BG3 text
 and sprites over it (§3, "The title's effects"); BG2 is the menus' panel
 layer and is empty on the settled title. The power-on intro (§3, "The
-power-on intro") borrows BG2 for the SuperForge card and puts the emblem on
-sprites in the second OBJ name table. Its VRAM (words), as allocated:
+power-on intro") borrows BG1 and BG2 for the SuperForge card — its scrolling
+lines on BG2, its words on BG1 (BG1's map and tiles pointed at the card's
+until the card has gone dark) — and puts the emblem on sprites in the second
+OBJ name table. Its VRAM (words), as allocated:
 
 | VRAM (words) | |
 |---|---|
 | `$0000` 8,192 | OBJ: the effects' name table (256 tiles), then the intro's (the emblem's ring quadrant at tile 256, its disc at 260, streamed) |
 | `$2000` 14,336 | the picture's tiles (BG1) |
-| `$5800` 1,024 | the SuperForge card's map (BG2 during the intro) |
-| `$5C00` 1,024 | the panel map (BG2: empty on the title) |
-| `$6000` 2,560 | panel tiles (64) and the card's (89) |
-| `$6C00` 1,024 | the picture's map |
-| `$7000` / `$7400` | text tiles / map (BG3) |
+| `$5800` 2,048 | the card's lines, a 64 x 32 map (BG2 during the card; `fgt_title`'s claim) |
+| `$6000` 2,560 | panel tiles (64) and the card's (92: a blank, the words', the lines'; BG1's tiles too during the card) |
+| `$6C00` 1,024 | the card's words' map (BG1 during the card) |
+| `$7000` | text tiles (BG3) |
+| `$7400` 1,024 | the panel map (BG2: empty on the title) |
+| `$7800` 1,024 | the picture's map |
+| `$7C00` 1,024 | the text map (BG3) |
 
-30,208 of 32,768 words. CGRAM: 0..127 the picture's palettes (during the
+32,256 of 32,768 words. CGRAM: 0..127 the picture's palettes (during the
 intro: black, the card's palette 1, or the picture's at a level), 128..175 the
 effects', 176..255 the emblem's (palettes 3..6 the ring and disc k, 7 all
 white for the flash). OAM: 0..57 the effects, 60..67 the emblem.
@@ -651,23 +655,32 @@ background layer with our diagonal lines. Then fade that out and animate or
 transform the logo so it morphs into the size of the tire's space in the
 center of our splash screen while we fade in the rest of the SuperForge GT
 title screen, then in the last frames, swap out the logo for the
-tire/rims."* The title opens on it at power-on and reset; no scene goes back
-to the title, so it is seen nowhere else. Frames, NTSC (PAL plays the same
-frames: 1.2x as long):
+tire/rims."* Round 2 (the owner, on seeing it): *"When the diagonal lines
+fade in at first, can we have them animated so it's scrolling down and to the
+left, at the same angle as the lines? Then, can we adjust the timing of the
+logo's fade in and wheel move towards the car so that the logo reaches the
+position of the tire on the car, then transitions into a wheel at the same
+time as when the car splash screen starts to appear. Dont bring in the car
+graphics until the logo has reached the position of the tire."* The title
+opens on it at power-on and reset; no scene goes back to the title, so it is
+seen nowhere else. Frames, NTSC (PAL plays the same frames: 1.2x as long):
 
-| frames | s (NTSC) | |
-|---|---|---|
-| 0–29 | 0.50 | black (the title song loads) |
-| 30–101 | 1.20 | the emblem rolls in from off the left edge and stops in its slot, (206, 112): two whole turns, decelerating evenly (a car's roll to a stop) |
-| 102–109 | 0.13 | still |
-| 110–133 | 0.40 | the card fades in behind it: the dark panel with the diagonal lines across the whole screen, SuperForge and BUILD WORLDS IN 16 BITS — the whole logo as the SVG draws it |
-| 134–193 | 1.00 | held |
-| 194–213 | 0.33 | the card fades out; the emblem stays |
-| 214–285 | 1.20 | the emblem rolls left onto the car's front wheel, shrinking to the rim (an upright ellipse 17 x 32 px centred at (145, 132)), while the title fades in round it |
-| 286–288 | 0.05 | the emblem white |
-| 289 | | the emblem gone: the wheel; the settled title, exactly as it opened before the intro existed (PRESS START from the top of its blink, the effects from their first frame) |
+| frames | s (NTSC) | s (PAL) | |
+|---|---|---|---|
+| 0–29 | 0.50 | 0.60 | black (the title song loads) |
+| 30–101 | 1.20 | 1.44 | the emblem rolls in from off the left edge and stops in its slot, (206, 112): two whole turns, decelerating evenly (a car's roll to a stop) |
+| 102–109 | 0.13 | 0.16 | still |
+| 110–133 | 0.40 | 0.48 | the card fades in behind it: the dark panel with the diagonal lines across the whole screen, SuperForge and BUILD WORLDS IN 16 BITS. The lines scroll down and to the left along their own 45 degrees, one pixel left and one down every frame, from this frame until the card has gone |
+| 134–193 | 1.00 | 1.20 | held (the lines still scrolling) |
+| 194–213 | 0.33 | 0.40 | the card fades out; the emblem stays |
+| 214–259 | 0.77 | 0.92 | over black — no picture — the emblem rolls left onto the car's front wheel, shrinking to the rim (an upright ellipse 17 x 32 px centred at (145, 132)) |
+| 260 | | | the emblem is on the wheel (the first frame it is drawn there, to the pixel) and, on this frame, the title starts to fade in (level 1 of 16) and the emblem turns white |
+| 260–262 | 0.05 | 0.06 | the emblem white, whole |
+| 263–283 | 0.35 | 0.42 | the white emblem dissolves into the wheel: seven steps of three frames, each clearing another eighth of its pixels, as the picture comes up beneath it |
+| 260–299 | 0.67 | 0.80 | the title fades in, 0 -> 16 (the emblem gone from 284) |
+| 300 | | | the settled title, exactly as it opened before the intro existed (PRESS START from the top of its blink, the effects from their first frame) |
 
-4.8 s on NTSC, 5.8 s on PAL. START (or A or B, the title's keys) at any
+5.0 s on NTSC, 6.0 s on PAL (round 1: 289 frames, 4.8 / 5.8 s). START (or A or B, the title's keys) at any
 frame goes straight to the settled title; that press does nothing else, and
 the next one leaves the title as before. The code is entered on the settled
 title only (its presses during the intro are not counted and do not skip it).
@@ -689,9 +702,21 @@ its near-black panel. That is the clearest match for "a background layer
 with our diagonal lines" behind the logo (the GT logo's speed bars are
 horizontal, and they are the title's, which fades in later). The card is
 extended to the whole screen; the lines are drawn one pixel wide at 45
-degrees every 24 px in the SVG's stroke colour at its 50 % opacity (the
-SVG's are 0.4 px at this scale — the SNES's pixels would lose them — at 44
-degrees, 27 px apart), so a screen of them is nine tiles. The words are
+degrees every 24 px (the SVG's are 0.4 px at this scale — the SNES's pixels
+would lose them — at 44 degrees, 27 px apart), in the SVG's stroke colour at
+full strength (the SVG has it at 50 % opacity: 41,33,49 on the panel's
+16,16,24 on screen, which a television would lose; the audit's A-5).
+
+*The lines scroll* down and to the left at their own angle: one pixel left
+and one down a frame (60 px/s each way on NTSC, 85 px/s along the line; 50
+and 71 on PAL). A line moving along itself does not look as if it moves, so
+the lines are long dashes — 24 line pixels from one dash to the next, 18 on
+and 6 off, each line's dashes half a dash on from its neighbour's — and it
+is the dashes that travel down-left. The pattern repeats 24 px down-left, so
+the scroll step wraps at 24 (HOFS 0..23, the map row on the first line
+24..1) and the layer's map is 64 x 32: the visible window never reaches the
+map's edge, so there is no seam (24 does not divide 256, so a 32 x 32 map
+would show one). The words are
 rendered from the SVG's own text elements (cairosvg 2.7.1; the PNG is the
 committed source, because the text depends on the fonts of the machine that
 rasterises it).
@@ -701,27 +726,48 @@ its rim is the bright ellipse centred on the corner (145, 132), 17 px across
 and 32 high (the effects' glint list calls the highlight on it "the rear
 rim"; the car's nose, with both headlights, is to its left). The emblem's
 ring ends at radii 8 x 15.5 (mid-stroke, a 1.3-px line), its discs scaled
-with it; then the flash, and the sprites are parked over the art's own
-wheel.
+with it. The move eases in and out (a smoothstep), so its last frames move
+less than a pixel: the frame it is first drawn on the wheel is the arrival,
+and the move snaps the rest of the way there — the title never waits on an
+emblem that has visibly arrived. *The logo becomes the wheel:* from the
+arrival the emblem is white (OBJ palette 7) for three frames, then dissolves
+— seven ring and disc frames of its own, each with another eighth of its
+pixels cleared in a fixed scattered order — while the picture fades in
+beneath it, so the white logo breaks up into the rim and spokes as they
+brighten; then the sprites are parked over the art's own wheel.
 
-*Layers.* The card is on BG2 (its tiles after the panel tiles, its map in a
-tilemap of its own; BG2SC points at it from the enter and back at the empty
-panel map, in VBlank, on the frame the card has gone dark). The BG palettes
-are rebuilt at a level 0..16 whenever the level changes — the card's palette
-alone, everything else black, or the picture's (each channel × level / 16,
-rounded; level 16 is the blob) — and copied to CGRAM in VBlank (256 B). The
+*Layers.* The card is two layers, so that only the lines move: the lines (the
+panel and the dashes, two colours) on BG2, a 64 x 32 map of their own,
+scrolled in VBlank; the words on BG1, over transparent, in the card's map —
+BG12NBA points BG1 at the card's tiles (after the panel tiles, where BG2's
+already are) and BG1SC at the words' map from the enter. One BG palette (1)
+serves both: 0 transparent, 1 the panel, 2 the line, 3..15 the words'
+coverage. On the frame the card has gone dark (the move's first) BG1SC,
+BG2SC and BG12NBA go back to the title's and BG2's scroll to 0 / -1, all in
+one VBlank — the picture on BG1, still black, and the empty panel map on
+BG2. The words are cut from the committed card PNG (every pixel that is not
+the panel or a line where `intro_card.py` drew them; a word pixel that sat
+on a line is re-blended over the panel). The BG palettes are rebuilt at a
+level 0..16 whenever the level changes — the card's palette alone,
+everything else black, or the picture's (each channel × level / 16,
+rounded; level 16 is the blob, copied unscaled) — and copied to CGRAM in
+VBlank (256 B). The
 emblem is drawn at 27 ring sizes and 16 disc sizes; each time the size
 changes the new ring quadrant (512 B) or disc (128 B) is streamed in VBlank. During the intro the effects' OBJ window
 is off (TMW 0); the settle turns it back on and restarts the effects' clock.
-ROM: 26.3 KB of claims (emblem frames 16 KB, timeline 4.75 KB, card 4.9 KB).
+ROM: 33.5 KB of claims (emblem frames 19 KB, timeline 4.75 KB, card 9.0 KB).
 
 *Cost* (US_LOAD_V, every frame, NTSC / PAL, lines of work after VBlank
-began; no frame missed — the intro's frame counter moves one a frame): black
-(the song loading) 170 / 169 of 262 / 312; the roll 19–184 / 19–182 (184
-on its first frame, the song's load and the first ring upload); the card
-19–44; the morph 19–122 (a frame that rebuilds the picture's 128 colours
-at a new level costs ~100 lines); the flash 19–20; the settled title 13–28,
-as before. `tests/test_forge_gt_intro.py`.
+began; no frame missed — the intro's frame counter moves one a frame and the
+main loop writes its stamp once in every frame): black (the song loading)
+170–172 / 169–171 of 262 / 312; the roll 19–184 / 19–182 (184 on its first
+frame, the song's load and the first ring upload); the card, its lines
+scrolling, 19–45; the move over black 19–25; the arrival and the title's
+fade 12–123 / 12–122 (a frame that rebuilds the picture's 128 colours at a
+new level costs ~100 lines); the settled title 13–28, as before. A skip
+(START, A or B) costs one palette copy (level 16 is the blob unscaled, ~2
+lines): pressed at any of ten points from the song's load to the dissolve,
+no frame runs over, NTSC or PAL. `tests/test_forge_gt_intro.py`.
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on

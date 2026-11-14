@@ -7,10 +7,12 @@
 ;
 ;   black -> the SuperForge emblem rolls in from off screen (rotation =
 ;   distance / radius) and stops in its slot -> the rest of the SuperForge
-;   card (BG2: panel, diagonal lines, words) fades in behind it, holds, fades
-;   out -> the emblem shrinks and rolls onto the car's front wheel while the
-;   title picture fades in round it -> a white flash and the emblem is gone:
-;   the wheel, and the title as it always was (title.asm's settle).
+;   card (its lines on BG2, scrolling down-left a pixel a frame; its words
+;   on BG1) fades in behind it, holds, fades out -> over black, the emblem
+;   shrinks and rolls onto the car's front wheel -> on the frame it arrives
+;   the title picture starts to fade in and the emblem turns white, then
+;   dissolves into the wheel beneath it: the title as it always was
+;   (title.asm's settle).
 ;
 ; The emblem is eight sprites over everything: four discs (16x16, OAM
 ; +0..3, OBJ palette 3 + disc) and the ring's four 32x32 quadrants (OAM
@@ -21,8 +23,10 @@
 ;
 ; A record (FGIN_REC bytes): +0 the centre's x (signed word, a pixel corner)
 ; +2 its y, +3 the ring frame (FGIN_HIDDEN: nothing shown), +4 the disc
-; frame, +5 the card's level, +6 the picture's level, +7 flags, +8 four
-; discs' (x, y) offsets from the centre, signed bytes.
+; frame, +5 the card's level, +6 the picture's level, +7 flags (FL_FLASH the
+; emblem white, FL_CLEAR the card's layers back to the title's, FL_SCROLL the
+; lines a step down-left), +8 four discs' (x, y) offsets from the centre,
+; signed bytes. A dissolve step is a ring / disc frame of its own.
 ; TICK: ok — frames of a title-screen look, on either console; drives nothing
 IN_F    = ES_FGT_TIN + 0                ; the intro's frame (FGIN_FRAMES: done)
 IN_LR   = ES_FGT_TIN + 2                ; the ring frame in VRAM ($FFFF: none)
@@ -127,11 +131,13 @@ fgin_park:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      C clear: the frame's record shown (the emblem placed, frames
-;             staged for VBlank, the levels and BG2 staged by fgt_screen).
+;             staged for VBlank, the levels, the lines' scroll and the
+;             layers staged by fgt_screen_fade).
 ;             C set: the intro is over — its last frame passed, or START / A
 ;             / B skipped it (the press is spent here) — and the emblem is
-;             parked, the picture staged at full level and BG2 back on the
-;             panel map; IN_F = FGIN_FRAMES. The caller settles the title.
+;             parked, the picture staged at full level and the title's
+;             layers staged back; IN_F = FGIN_FRAMES. The caller settles the
+;             title.
 ;   clobbers: A, X, Y, N, Z, C, V, the fgt_scr scratch
 ;   assumes:  once a frame from the title's tick, IN_F < FGIN_FRAMES
 ;   tail:     rts
@@ -204,7 +210,14 @@ fgin_tick:
     lda f:FGIN_TL + 7, x
     and #FGIN_FL_CLEAR
     beq :+
-    jsr fgsc_card_off                   ; the card is dark: BG2 back to the panels
+    jsr fgsc_card_off                   ; the card is dark: the title's layers back
+:   .a16
+    .i16
+    ldx z:IN_X
+    lda f:FGIN_TL + 7, x
+    and #FGIN_FL_SCROLL
+    beq :+
+    jsr fgsc_card_scroll                ; the card's lines a step down-left
 :   .a16
     .i16
     inc z:IN_F
