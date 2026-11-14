@@ -981,8 +981,11 @@ HOME_SAVE = 5                           ; SAVE's row in the HOME list
 home_count:
     .a16
     .i16
+    sep #$20
+    .a8
     lda f:US_CODE_LONG
-    and #255
+    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    .a16
     beq :+
     lda #HOME_SAVE                      ; DEBUG: SAVE is out of the cursor's
     rts                                 ; reach (home_page drew it grey)
@@ -1005,8 +1008,11 @@ home_item:
 home_page:
     .a16
     .i16
+    sep #$20
+    .a8
     lda f:US_CODE_LONG
-    and #255
+    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    .a16
     beq home_detail
     lda #MT_DIM
     sta z:FGTT_ATTR
@@ -1073,8 +1079,11 @@ home_ok:
 @save:
     .a16
     .i16
+    sep #$20
+    .a8
     lda f:US_CODE_LONG                  ; (DEBUG: out of reach; refused if
-    and #255                            ; ever reached)
+    rep #$20                            ; ever reached)
+    .a16
     beq :+
     lda #SFX::menu_deny
     jmp menu_sfx
@@ -2296,8 +2305,11 @@ file_erase:
     jsr mn_slot_a
     jsr ::fgsv_read
     bcs @refuse                         ; nothing there to erase
+    sep #$20
+    .a8
     lda f:US_CODE_LONG
-    and #255
+    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    .a16
     beq :+                              ; (DEBUG: the battery is not written)
 @refuse:
     .a16

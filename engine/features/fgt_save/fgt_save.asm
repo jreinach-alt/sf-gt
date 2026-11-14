@@ -62,8 +62,11 @@ fgsv_save:
     sta f:US_SAV_LONG + SV_MAGIC
     jsr fgsv_sum
     sta f:US_SAV_LONG + SV_SUM
+    sep #$20
+    .a8
     lda f:US_CODE_LONG                  ; a DEBUG session: the career lives in
-    and #255                            ; work RAM only (docs/fgt/design.md 3)
+    rep #$20                            ; work RAM only (docs/fgt/design.md 3)
+    .a16
     bne @out
     jsr fgsv_base
     ldy #0
@@ -135,8 +138,11 @@ fgsv_erase:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsv_erase"
+    sep #$20
+    .a8
     lda f:US_CODE_LONG
-    and #255
+    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    .a16
     bne @out                            ; DEBUG: the battery is not written
     jsr fgsv_base
     lda #0

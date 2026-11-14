@@ -144,10 +144,14 @@ def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
     proof): title; every menu page BEFORE a car is owned — the tune shop with
     no car read uninitialised work RAM (audit-1 finding 8) —; dealer, garage,
     tune shop and SAVE with one; the events page; race enter, the lights and
-    seven seconds of racing with all six cars."""
+    seven seconds of racing with all six cars. The detector counts a byte as
+    read-before-write only while nothing has written it, so it is asked at
+    HOME too, before an event is entered (writing US_EVENT would hide a read
+    of it on the way — the debug-session audit's A-1)."""
     with Session(uninit=True) as s:
         g = s.g
         g.boot_to_home()
+        assert not uninit_reads(s), f"uninitialised reads on the way to HOME: {uninit_reads(s)}"
         for row in (3, 1, 2):                    # TUNE SHOP, GARAGE, DEALER: no car
             g.home_pick(row)
             g.tap("down")
@@ -168,8 +172,14 @@ def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
         g.tap("down")                            # ...and wraps back to RACE
         g.enter_event(0)
         s.m.advance(600, pad1={"b": True})
-        bad = {k: sorted(v)[:8] for k, v in s.m.get_uninitialized_reads().items() if v}
+        bad = uninit_reads(s)
         assert not bad, f"uninitialised reads: {bad}"
+
+
+def uninit_reads(s: Session) -> dict:
+    """Addresses read so far that nothing had written first (per memory type,
+    the first eight) — as of now: a byte written later drops out."""
+    return {k: sorted(v)[:8] for k, v in s.m.get_uninitialized_reads().items() if v}
 
 
 def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
@@ -1133,7 +1143,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
     an existing career and a new one are each opened in work RAM (every
     event, 5,000,000 CR) and driven through a purchase, a part, a race to the
     results and an option, and an erase is tried on DRIVERS: after every step
-    ALL 8 KB of cartridge RAM are byte-identical to before the code. Chosen
+    all of cartridge RAM (2 KB) is byte-identical to before the code. Chosen
     again, the existing career opens afresh from its battery copy (nothing of
     the session in it). After a power cycle the careers load exactly as they
     were — one carrying round 4's old byte 52 — and saving works again."""
@@ -1164,8 +1174,11 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         assert s.text_attr(24, 3) == 1, "the line is not in the gold set"
         g.tap("start")
         g.wait_scene(D.SCENE_MENU)
-        # ---- DRIVERS: an erase is refused (asked for twice, nothing asked) --
+        # ---- DRIVERS: an erase is refused at the FIRST Y — never asked ------
+        # (after two, fgsv_erase's own gate would hide a menu that asked)
         g.tap("y", settle=20)
+        assert "SURE?" not in s.text(), "a DEBUG session asked SURE? Y: ERASE"
+        assert s.u16("US_MARM", "menu") == 0, "a DEBUG session armed the erase question"
         g.tap("y", settle=20)
         assert "SURE?" not in s.text() and s.battery_bytes() == before, "an erase in a DEBUG session"
         assert list_rows(s)[0] == ">1  OWN"
@@ -1254,6 +1267,36 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
                 g.tap("a", settle=20)
                 assert "SAVED" in s.text_rows()[26]
                 assert slot_block(s, 0) == g.sav() and purse(slot_block(s, 0)) == 777777
+
+
+def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session():
+    """The kit's power-on rule in a DEBUG session (the walk test above holds
+    it without the code): the code on the title, DRIVERS with a career on it
+    and a Y there (refused), the career opened, HOME drawn with DEBUG MODE and
+    its cursor run round — every place that asks whether this is a DEBUG
+    session — and no byte of work RAM, cartridge RAM or video memory read
+    that nothing had written. Asked at HOME, before an event is entered
+    (US_EVENT, the byte after US_CODE, is first written there)."""
+    with Session() as s:
+        s.g.boot_to_home(slot=0, name="OWN")
+        s.g.tap("b", settle=70)                       # HOME -> DRIVERS: saved
+        bat = s.battery_bytes()
+    with Session(battery=bat, uninit=True) as s:
+        g = s.g
+        g.pass_intro()
+        s.m.advance(90)
+        enter(s, CODE)
+        s.m.advance(20)
+        assert s.u8("US_CODE") == 1
+        g.tap("start")
+        g.wait_scene(D.SCENE_MENU)
+        g.tap("y", settle=20)                         # file_erase: refused
+        g.pick_driver(0)
+        assert s.u8("US_PAGE") == play.MP_HOME and "DEBUG MODE" in s.text_rows()[16]
+        for _ in range(6):                            # home_count, round the list
+            g.tap("down")
+        bad = uninit_reads(s)
+        assert not bad, f"uninitialised reads in a DEBUG session: {bad}"
 
 
 def test_a_wrong_or_partial_code_opens_nothing():
