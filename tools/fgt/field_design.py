@@ -78,8 +78,10 @@ PASSABLE = 0.97          # of the stock car's top speed, at most (the leader apa
 PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit (round 4): its drivers use all
                          # of a car's top speed, so at 97 % only the two
                          # cheapest cars were left, 11-19 % a lap slower than
-                         # the stock car — no race. As fast on the straights
-                         # as the stock car at most: passed in the corners.
+                         # the stock car (at 100 %, 4-18 %) — no race. At
+                         # 106 % cars 1..4 sit at 2.7-12.9 %, near TARGETS:
+                         # a little quicker on the straights, passed in the
+                         # corners (round 4; the races are in the impl record).
 ALLOUT_LEAD = 0.01       # an ALL-OUT circuit's leader: this much quicker a lap than
                          # the best of the stock car's and the reachable car's
                          # bracket laps (round 4)
