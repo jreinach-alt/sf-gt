@@ -588,7 +588,7 @@ only at power-on/reset; there is no other way out).
   `fgsv_erase` write no cartridge RAM while US_CODE is set — every save point
   (a purchase, a sale, a part, a change of car, an option, a result, a new
   driver's initials, HOME's SAVE, HOME → DRIVERS) keeps the career in work
-  RAM only. All 8 KB of cartridge RAM stay byte for byte as they were before
+  RAM only. All of cartridge RAM (2 KB) stays byte for byte as it was before
   the code; after a power-off or reset every career loads exactly as before
   and nothing of the session remains.
 - **Every career chosen is opened, in RAM** (`menu.asm mn_open`, from

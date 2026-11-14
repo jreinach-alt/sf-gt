@@ -224,7 +224,7 @@ way out).
 
 | test | reads | plant (one line) → result |
 |---|---|---|
-| `test_the_code_starts_a_debug_session_that_never_writes_the_battery` (new) | ALL 8 KB of cartridge RAM after every step vs a snapshot taken before the code; the save block in work RAM (purse, progress, garage records and part masks, best place, races run, options); BG3 text in VRAM (the gold line and its palette field, the purse, DRIVERS' rows, RESULTS); the DSP's effect voices. Driven: an existing career (saved with byte 52 = 1 and a good checksum) and a new one, each through buying a car, fitting a part, ROOKIE CUP 1 raced to the results (prize banked in RAM), an option changed; an erase tried on DRIVERS; the existing career chosen again (opens afresh: its one car, no results, its options); a power cycle (battery identical, the careers load byte-for-byte as before, `US_CODE` 0, SAVE back) and an ordinary save working again (the slot written, byte 52 kept) | `fgsv_save`'s `bne @out` → `nop` (PLANT_SAVES) → **RED** `existing career: buying a car wrote to the battery` |
+| `test_the_code_starts_a_debug_session_that_never_writes_the_battery` (new) | all of cartridge RAM (2 KB) after every step vs a snapshot taken before the code; the save block in work RAM (purse, progress, garage records and part masks, best place, races run, options); BG3 text in VRAM (the gold line and its palette field, the purse, DRIVERS' rows, RESULTS); the DSP's effect voices. Driven: an existing career (saved with byte 52 = 1 and a good checksum) and a new one, each through buying a car, fitting a part, ROOKIE CUP 1 raced to the results (prize banked in RAM), an option changed; an erase tried on DRIVERS; the existing career chosen again (opens afresh: its one car, no results, its options); a power cycle (battery identical, the careers load byte-for-byte as before, `US_CODE` 0, SAVE back) and an ordinary save working again (the slot written, byte 52 kept) | `fgsv_save`'s `bne @out` → `nop` (PLANT_SAVES) → **RED** `existing career: buying a car wrote to the battery` |
 | `test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session` (new) | HOME's row 16 glyphs and every cell's palette field in VRAM; the cursor (`US_MCUR`) over 13 downs; the whole text layer; the battery — in an ordinary session (SAVE white, reachable, `>SAVE` gold, A saves: SAVED on row 26 and the slot holds the block) and a DEBUG one (DEBUG MODE, all ten cells the dim set, the cursor only 0..4 and the row never redrawn, no SAVE and no second DEBUG on screen, the battery unchanged) | `home_page`'s `lda #MT_DIM` → `lda #MT_WHITE` (PLANT_GREY) → **RED** `DEBUG MODE is not greyed: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]` |
 | `test_a_wrong_or_partial_code_opens_nothing` (changed) | as before, `opened()` now "every event and ≥ 5,000,000" (no byte 52); plus the career is in its slot as ever | — |
 | `test_normal_title_and_menu_use_never_open_a_career` (changed) | as before; the byte-52 check replaced by "the slot holds the career, believed" | — |
@@ -464,3 +464,63 @@ intro's per-frame routine stamped `TICK: ok`); `time-check` 0 new;
 - `make gates` and `make microzero racer` not run (the kit files touched are
   the Makefile's FGT lines and `docs/09`).
 
+
+## Debug-mode audit follow-ups
+
+Audit: `docs/audit/forge_gt-round4-debug-audit.md` (verdict SHIP; A-1..A-3
+fixed here, A-4 and A-5 left as recorded there). File:line at this commit.
+
+- **A-1 (MEDIUM) — US_CODE is read as one byte everywhere.** The five sites
+  that read it as a word and masked it (`and #255`) — which also read
+  US_EVENT, `$7E:0D89`, before anything wrote it — now read it in A8 and
+  return to A16 before the branch (`rep #$20` leaves Z as the byte load set
+  it), as `mn_open` (`menu.asm` :183) already did: `fgt_save.asm` :67
+  (`fgsv_save`), :143 (`fgsv_erase`); `menu.asm` :986 (`home_count`), :1013
+  (`home_page`), :1084 (HOME's `@save`), :2310 (`file_erase`). Every
+  branch target after them was already annotated `.a16 .i16`; nothing reads
+  A's high byte afterwards (each path loads A anew, or returns with A
+  declared clobbered). No other 16-bit read of US_CODE exists (the title
+  writes it in A8).
+- **A-2 (MEDIUM) — the erase refusal is checked at the first Y.**
+  `test_the_code_starts_a_debug_session_that_never_writes_the_battery`
+  (`tests/test_forge_gt_frontend.py` :1178–1183) now presses Y once on
+  DRIVERS over the career and asserts no `SURE?` on the text layer and
+  `US_MARM` 0 (the erase question not armed) before the second Y and the
+  battery comparison.
+- **A-3 (LOW) — 2 KB, not 8 KB.** The test's docstring (:1146), this record's
+  test table (:227) and `design.md` (:591) now say "all of cartridge RAM
+  (2 KB)".
+- **The detector, asked at HOME.** `get_uninitialized_reads()` reports only
+  bytes that are still unwritten when it is asked, so the walk test, asking
+  after `enter_event` (which writes US_EVENT), could not see A-1.
+  `test_no_uninitialised_memory_is_read_on_this_walk_through_every_page`
+  (:142) now also asks right after `boot_to_home`, before any event (no
+  code); the new
+  `test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session`
+  (:1272) asks at HOME in a DEBUG session after the code, a refused Y on
+  DRIVERS over a career, the career opened (DEBUG MODE on row 16) and six
+  downs round HOME's list. Shared helper `uninit_reads` (:179).
+
+**Falsified** (each in a scratch `git archive` export of HEAD with this
+commit's test file copied in; the worktree untouched):
+
+| variant | tests | result |
+|---|---|---|
+| HEAD's assembly (16-bit reads) | the walk test; the new DEBUG uninit test | **RED, both**: `uninitialised reads on the way to HOME: {SnesWorkRam: [3465]}` (:154) and `uninitialised reads in a DEBUG session: {SnesWorkRam: [3465]}` (:1299) — 3465 = `$0D89`, US_EVENT. 2 failed |
+| fixed assembly, `file_erase`'s `beq :+` → `bra :+` (the menu's refusal removed) | `test_the_code_starts_a_debug_session_that_never_writes_the_battery` | **RED** `a DEBUG session asked SURE? Y: ERASE` (:1180) — the audit's plant B, green before |
+| fixed assembly, as committed | the three tests above | 3 passed (ROM md5 `a37f8e4e5c06962236aa868d4d6c9302`, the worktree's) |
+
+**Suites** (worktree, one module a process, each with its own Mesen home):
+
+    test_forge_gt_frontend.py   41 passed in 3924.59s (1:05:24)
+    test_forge_gt_intro.py      16 passed in 451.57s (0:07:31)
+
+Frontend 40 → 41 (the new DEBUG uninit test). ROM md5
+`a37f8e4e5c06962236aa868d4d6c9302`. The race-rules and tuning modules cross
+the save routines but were not rerun: with US_CODE 0 the byte read takes the
+same branch the masked word did, and they never enter the code.
+
+**Gates**, all exit 0: `width-check` 0 findings across 290 files;
+`tick-check` 0 new (352 held by the baseline); `time-check` 0 new;
+`cleanroom` clean; `map-check` 0 new (1,593 accessor sites); `register` OK
+(208 dirs); `rail-registered` OK.

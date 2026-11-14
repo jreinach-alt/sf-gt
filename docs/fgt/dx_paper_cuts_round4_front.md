@@ -106,3 +106,21 @@ min), LOW (< 15 min). Sprint record: `docs/audit/forge_gt-round4-front-impl.md`.
   (work RAM is noise; no tick reads the pad): five frontend tests failed on
   their first run. It now waits until the intro's own frame counter is
   running (8..288) before pressing.
+
+## Debug-mode audit follow-ups (A-1, A-2, A-3)
+
+- **surprise / MEDIUM — a `u8` read in A16 is invisible to every lint.**
+  `state.toml` declares `code = "u8"`, and the generated
+  `engine_state_globals.inc` carries the size, but nothing compares it with
+  the width at the load: five `lda f:US_CODE_LONG` / `and #255` sites read
+  US_EVENT, the next byte, before anything wrote it (audit A-1). The mask made
+  it harmless and `width-check` cannot see it (it tracks the CPU's width, not
+  the operand's size). A check "16-bit load or store of a symbol declared u8"
+  over the state map's sizes would catch the whole class; until then the
+  uninitialised-read detector catches it only when asked before the
+  neighbour is first written — the frontend suite now asks at HOME, with and
+  without the code.
+- **easy — red-on-old in a `git archive` export with the new test file
+  copied in.** Running the new tests against HEAD's assembly (and the A-2
+  plant against the fixed one) in scratch exports kept the worktree free for
+  the full suites in parallel; nothing to restore.
