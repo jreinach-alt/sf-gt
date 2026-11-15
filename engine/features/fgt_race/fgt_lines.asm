@@ -181,6 +181,8 @@ FGT_LN_GAIN = 64                        ; turns (4.3 s) a pass may run without g
                                         ; round-4 race audit-2 N2)
 FGT_LN_PLEVEL = 12 * 256                ; 1/4096 station (12 texels): the player this
                                         ; far behind a follower or less is level with it
+FGT_LN_PLEN = 18 * 256                  ; 1/4096 station (18 texels, a car's length): the
+                                        ; player's car nearer ahead than this is beside
 FGT_LN_POFF = 2 * 256                   ; 8.8: a follower this far off its line or more
                                         ; (pushed, or rejoining) looks for the player
                                         ; in the strip it will cross (not a car on its
@@ -203,8 +205,10 @@ PS_BACK  = 256                          ; ...dropped back: no longer under the p
                                         ; car's speed, it follows whoever is ahead
                                         ; and goes home when its own strip is clear
 ABRT_PUSH = 16                          ; CAR_ABRT: the pass given up on was asked for
-FL_PBACK = FL_ON | FL_BACK              ; ...the player's car (car 0), level: dropping behind
-FL_PBMASK = FL_PBACK | $0E              ; (the car's bits and FL_BACK)
+FL_PWAIT = 128                          ; ...the player's car (car 0) level in the strip this
+                                        ; car's rejoin crosses: it holds its rejoin (no cap
+                                        ; on its speed: a car knocked off its line keeps
+                                        ; accelerating, the owner's rule)
 PS_PUSH  = PS_BACK << 1                 ; ...a pass asked for (held up FGT_LN_PATIENCE):
                                         ; the passed car lifts while it lasts
 
@@ -1236,6 +1240,8 @@ fgtl_tick:
     ; rivals level on converging lines ground together, audit-1 A1-1) ------
     lda a:CAR_FOL, x
     beq @tgt
+    bit #FL_PWAIT                       ; (waiting to rejoin beside the player:
+    bne @tgt                            ;  no cap — it keeps its speed)
     pha
     and #$0E
     tay
@@ -1449,14 +1455,13 @@ fgtl_tick:
     .i16
     ; ---- free of the contact, off its line: it rejoins — unless the
     ; player's car is level with it in the strip the rejoin crosses
-    ; (fgtl_seek: FL_BACK on car 0). Then it waits, dropping behind the
-    ; player, and looks again on its turns (it rejoined into the player
+    ; (fgtl_seek: FL_PWAIT on car 0). Then it waits — at its own speed, it
+    ; does not slow — and looks again on its turns (it rejoined into the player
     ; beside it, was pushed again and again and onto the grass: the round-4
     ; race audit-2 N4, 96 contact ticks)
     lda a:CAR_FOL, x
-    and #FL_PBMASK
-    cmp #FL_PBACK
-    bne @rej
+    and #FL_PWAIT
+    beq @rej
     txa
     lsr
     clc
@@ -1465,9 +1470,8 @@ fgtl_tick:
     bne @put
     jsr fgtl_seek
     lda a:CAR_FOL, x
-    and #FL_PBMASK
-    cmp #FL_PBACK
-    beq @put
+    and #FL_PWAIT
+    bne @put
     bra @rej
 @online:
     .a16
@@ -2364,12 +2368,15 @@ fgtl_prel:
 ; The rivals see the player's car as they see each other (the owner, round
 ; 4: they drove into it — the race audit-2 N4): in X's strip of road
 ; (within FGT_LN_SEP across) and 0..3 stations ahead, nearer than the
-; nearest rival found (LN_T0), it is followed as a rival would be (level:
-; FL_BACK, three quarters of its speed; a station on: FL_CLOSE); and with X
+; nearest rival found (LN_T0) and a car's length ahead or more
+; (FGT_LN_PLEN), it is followed as a rival would be (within two stations:
+; FL_CLOSE, a little under its speed); and with X
 ; off its line (pushed, or rejoining), level with it (from FGT_LN_PLEVEL
 ; behind to two stations ahead) anywhere in the strip X's rejoin crosses —
-; from where X is to its line here, FGT_LN_SEP either side — X drops behind
-; it (FL_BACK) and fgtl_tick holds its rejoin until it is behind (off its
+; from where X is to its line here, FGT_LN_SEP either side — FL_PWAIT:
+; fgtl_tick holds its rejoin, at its own speed (no cap: a cap of three
+; quarters of the player's slowed a knocked car under its pace, against the
+; owner's "continue to accelerate"), until the player is clear (off its
 ; line: FGT_LN_POFF or more, on a line, not a lane). On its
 ; line, a player beside it in another strip is not in its way (a rival does
 ; not lift for a car alongside on a straight). In: X = car * 2, LN_U0Y = X
@@ -2395,13 +2402,19 @@ fgtl_pway:
     .i16
     cmp #FGT_LN_SEP
     bcs @off
-    ; ---- in this car's strip: ahead, and nearer than any rival? ------------
+    ; ---- in this car's strip: a car's length ahead or more, and nearer
+    ; than any rival? (beside it — overlapping — is not ahead: this car
+    ; holds its line and its speed, and the contact pushes them apart; one
+    ; dropping back from a player beside it slowed under its pace, against
+    ; the owner's "continue to accelerate", the knock test)
     lda a:LN_D1
     bpl :+
     clc                                 ; (behind in this strip: the player's
     rts                                 ;  to look at — dropping back in front
 :   .a16                                ;  of it held them both down: a jam)
     .i16
+    cmp #FGT_LN_PLEN
+    bcc @off                            ; (beside it)
     xba
     and #255
     lsr
@@ -2412,11 +2425,9 @@ fgtl_pway:
     bcs @no
     tay
     lda #FL_ON
-    cpy #0
-    beq @back                           ; level: drop behind it
-    cpy #1
-    bne @set
-    ora #FL_CLOSE                       ; a station on: a little under its speed
+    cpy #2
+    bcs @set
+    ora #FL_CLOSE                       ; within two stations: a little under its speed
     bra @set
 @off:
     .a16
@@ -2467,11 +2478,7 @@ fgtl_pway:
     sec
     sbc a:LN_D0
     bmi @no                             ; (over it)
-    lda #FL_ON
-@back:
-    .a16
-    .i16
-    ora #FL_BACK
+    lda #(FL_ON | FL_PWAIT)             ; (it holds its rejoin: fgtl_tick)
 @set:
     .a16
     .i16
