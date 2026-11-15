@@ -573,7 +573,9 @@ pitch, each car with its own range.
    cents at 15 Hz dying to ±14, the flutter; exhaust: a 54-cent dip and an
    irregular crackle; both: the dip, then the flutter; stock: nothing).
 3. LAST in the frame, after the music's level and every event: the effect
-   channels' status (which effect each plays, `Tad_GetSfxIds`). If neither
+   channels' status (which effect each plays, `Tad_GetSfxIds` — read only
+   when a pitch is due, a restart or the release is asked for, or every
+   eighth frame, so a frame with nothing to do costs a few dozen cycles). If neither
    plays the engine and one is free, queue it (an event queued that frame
    wins: lower id). Otherwise, if the pitch moved by 1/256 of itself (6.8
    cents) or more, send it — through `Tad_QueueCommandIfIdle`, which queues

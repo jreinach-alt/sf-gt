@@ -550,8 +550,13 @@ fgt_music_tick:
 ;           the pitch if it moved by at least 1/256 of itself (6.8 cents) or
 ;           the effect changed channel.
 ;   mode 2: release it (SET_SFX_PITCH, release bit), then mode 0.
+; A frame with no pitch due reads nothing from the driver (the report is
+; looked at every FGT_ENG_POLL + 1 frames to notice a displaced engine), so
+; it costs a few dozen cycles; a frame that sends costs a couple of hundred
+; (docs/audit/forge_gt-engine-audio-impl.md has the measurement).
 ; TICK: ok — a retry back-off counted in frames: how soon to ask the driver again, not a rate anything is heard at
 FGT_ENG_RETRY   = 8                     ; frames between two starts of the engine effect
+FGT_ENG_POLL    = 7                     ; ...and between two looks at the driver's report with nothing to send
 FGT_ENG_RELEASE = $80                   ; SET_SFX_PITCH parameter 1: release the effect
 FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
 .assert N_SOUND_EFFECTS < $44, error, "forge_gt: 68+ effects would let the driver's sfx status ports alias the loader's ready word (vendor/tad/patches/0002)"
@@ -579,7 +584,55 @@ fgt_engine_send:
     sep #$20
     .a8
     lda a:US_ENG_MODE
-    beq @quit
+    beq @none
+    ; ---- most frames: nothing to send, nothing to look at. The driver's
+    ; report is read only when a pitch is due, a restart or release is
+    ; asked for, or every FGT_ENG_POLL frames (to see an engine an event
+    ; has displaced): a few dozen cycles otherwise ---------------------------
+    cmp #1
+    bne @look
+    lda a:US_ENG_KICK
+    bne @look
+    dec a:US_ENG_POLL
+    bmi @repoll
+    rep #$20
+    .a16
+    lda a:US_ENG_SENT
+    beq @look16                         ; (never sent: send)
+    xba
+    and #$00FF                          ; the threshold: 1/256 of what was sent
+    pha
+    lda a:US_ENG_WANT
+    sec
+    sbc a:US_ENG_SENT
+    bpl :+
+    eor #$FFFF
+    inc a                               ; |want - sent|
+:   .a16
+    .i16
+    cmp 1, s
+    pla                                 ; (the carry is the compare's)
+    bcs @look16
+    jmp @idle
+@none:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    jmp @idle
+@repoll:
+    .a8
+    .i16
+    lda #FGT_ENG_POLL
+    sta a:US_ENG_POLL
+    bra @look
+@look16:
+    .a16
+    .i16
+    sep #$20
+@look:
+    .a8
+    .i16
     jsr Tad_GetSfxIds                   ; X = channel 8's effect | channel 9's << 8
     bcc @quit                           ; (not current: the last command unacknowledged)
     rep #$20
@@ -735,6 +788,9 @@ fgt_engine_send:
     .i16
     rep #$20
     .a16
+@idle:
+    .a16
+    .i16
     FGT_HPROF 3, 16
     rts
 ; each circuit's own song (assets/fgt_audio/README.md has the reasons): the

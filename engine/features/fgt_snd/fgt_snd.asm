@@ -146,6 +146,7 @@ fgsn_arm:
     lda #0
     sta a:US_ENG_KICK
     sta a:US_ENG_WAIT
+    sta a:US_ENG_POLL                   ; (the first frame looks at the driver's report)
     lda #1
     sta a:US_ENG_MODE                   ; fgt_engine_send starts it
     rep #$20
