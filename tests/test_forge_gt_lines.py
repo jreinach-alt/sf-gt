@@ -600,3 +600,125 @@ def test_a_give_way_in_a_reversed_grid_neither_grinds_nor_crawls():
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
     assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
+
+
+# --- the round-4 race remediation-2: passing when genuinely held up (audit-2 N2, N3, N8) --
+HELD_UP = 1.015          # the owner's "genuinely held up": a lap alone (lines_model) at least
+                         # this much quicker than the car ahead (decision 2: ~1.5 %)
+OFF_PUSHED = 30          # ticks: a rival the player's car shoved toward the edge, waiting
+
+
+def genuine(r) -> list:
+    """(j, i): rival j at least HELD_UP quicker alone than rival i, which it
+    started behind (a higher number is further up the grid) and was held
+    behind — it followed i (CF_FOL named i) at some point."""
+    alone = {int(k): v for k, v in r["alone"].items()}
+    return [(j, i) for j in alone for i in alone
+            if i > j and alone[i] >= alone[j] * HELD_UP and f"{j}-{i}" in r["fol"]]
+
+
+def stuck_spells(r, j, i) -> tuple:
+    """How long rival j was stuck behind rival i: each spell from when it was
+    directly behind it in the order along the lap held two seconds (and had
+    caught it: from its first CF_FOL naming it) to when it got ahead of it
+    (s); and the spell still running at the end (s, or None)."""
+    tl = [(r["green"], r["changes"][0][1])] + [(t, new) for t, _old, new in r["changes"]] \
+        if r["changes"] else [(r["green"], r["held_order"])]
+    caught = r["green"] + r["fol"][f"{j}-{i}"][0] * 60
+    start, spells = None, []
+    for t, o in tl:
+        a, b = o.index(j), o.index(i)
+        if a == b + 1 and start is None:
+            start = t
+        elif a < b and start is not None:
+            spells.append((t - max(start, caught)) / 60.0)
+            start = None
+        elif a > b + 1:
+            start = None
+    end = r["green"] + r["seconds"] * 60
+    return spells, (None if start is None else max(0.0, (end - max(start, caught)) / 60.0))
+
+
+@pytest.mark.parametrize("event,laps", [(9, 5), (5, 3)])      # RED MESA (WORLD GP 1), GRAND CIRCUIT (STREET CUP 3)
+def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
+    """The owner: rivals "pass each other when needed"; decision 2 (the
+    round-4 race audit-2 N2): a rival whose lap alone is at least 1.5 %
+    quicker than the car it is stuck behind gets past it within about two
+    laps. The auditor's constructions (fgt_lines_cases.py swap: the field's
+    pace reversed at the green, the player parked): on RED MESA the quickest
+    car, 4.5 % quicker than the car ahead of it, never got by in six laps;
+    on GRAND CIRCUIT a 1.6 %-quicker car sat behind for three. Read: the
+    order along the lap held two seconds (CF_LAP / ST / SF): every spell
+    such a car spends directly behind the slower one, from when it has
+    caught it (CF_FOL named it), to when it is ahead — none longer than two
+    of the slower car's laps alone, and none left running that long at the
+    end; the quickest car ahead of every car it was held behind; no
+    rival-rival contact (the kernel's hold), no wheel off the road, no
+    give-way over 3 s, no crawl over 1.5 s."""
+    r = case("swap", event, "parked", laps)
+    alone = {int(k): v for k, v in r["alone"].items()}
+    pairs = genuine(r)
+    print(f"alone {alone}; held order {r['held_order']}; changes {r['changes']}; fol {r['fol']}; "
+          f"aborts {r['aborts']}; lets {r['lets']}")
+    assert len(pairs) >= 2, f"the swap held too few cars up: {pairs}"
+    assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
+    assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
+    assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
+    assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
+    for j, i in pairs:
+        spells, still = stuck_spells(r, j, i)
+        print(f"rival {j} ({alone[j]:.2f} s) stuck behind {i} ({alone[i]:.2f} s): spells {spells}, "
+              f"at the end {still}")
+        for sp in spells + ([still] if still is not None else []):
+            assert sp <= 2 * alone[i], \
+                f"rival {j} (alone {alone[j]:.2f} s) stuck {sp:.1f} s behind rival {i} ({alone[i]:.2f} s: " \
+                f"two of its laps {2 * alone[i]:.1f} s)"
+    # and the quickest car, held behind more than one, is ahead of every one
+    j = min(alone, key=alone.get)
+    for i in {i for jj, i in pairs if jj == j}:
+        assert r["held_order"].index(j) < r["held_order"].index(i), \
+            f"rival {j}, the quickest, is behind rival {i} at the end: {r['held_order']}"
+
+
+@pytest.mark.parametrize("event,laps", [(11, 4), (1, 2)])     # GRAND FINAL, ROOKIE CUP 2
+def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(event, laps):
+    """Decision 2 (the round-4 race audit-2 N2, N3, N8), the reversed-pace
+    field with the sweep's driver racing in it. Before: on the GRAND FINAL a
+    0.7 %-quicker car pulled alongside, made the car ahead lift for 4.5 s and
+    dropped back — every lap; on ROOKIE CUP 2 a car 2.9 % SLOWER asked the
+    car ahead to let it by and that car lifted for 19 s. Read, every frame:
+    each let-by (a rival lifting: CF_LET) and who asked it (the passer whose
+    CF_PASS names it) — the asker quicker alone than the car lifting (the
+    kernel asks only when it is 1.56 % quicker at the same places on the
+    asker's line: fgtl_meas; a lap alone is on each car's own line), the
+    lift no longer than 8 s, and never with the player's car
+    just behind the lifting car (within 64 texels behind it, along its
+    heading, and 28 across: no more than a turn and a lift's run-out, 12
+    ticks, N8); each pass given up (CF_PASS taking the yield bit): no more
+    than one on any one car; the genuinely quicker cars (1.5 %, held behind)
+    ahead at the end on the GRAND FINAL; no rival-rival contact; a rival off
+    the road OFF_PUSHED ticks at most (the sweep's driver, passing a field
+    it is far quicker than, shoves a rival beside it toward the edge, and
+    the rival now waits there for the player's car to be clear instead of
+    rejoining into it: 16 ticks on ROOKIE CUP 2)."""
+    r = case("swap", event, "sweep", laps)
+    alone = {int(k): v for k, v in r["alone"].items()}
+    print(f"alone {alone}; held order {r['held_order']}; lets {r['lets']}; aborts {r['aborts']}; "
+          f"fol {r['fol']}; player-behind runs {r['let_behind']}")
+    assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
+    assert max(r["off"].values()) <= OFF_PUSHED, f"rivals off the road (ticks): {r['off']}"
+    for car, by, t0, ticks, _near in r["lets"]:
+        assert by, f"rival {car} lifted at {t0 / 60:.1f} s with nobody passing it"
+        for b in by:
+            assert alone[b] < alone[car], \
+                f"rival {b} ({alone[b]:.2f} s) asked rival {car} ({alone[car]:.2f} s) to let it by"
+        assert ticks <= 8 * 60, f"rival {car} lifted for {ticks} ticks at {t0 / 60:.1f} s"
+    assert max(r["let_behind"], default=0) <= 12, \
+        f"a rival lifted with the player's car just behind it for {max(r['let_behind'])} ticks"
+    assert max(r["aborts"].values(), default=0) <= 1, f"passes given up again and again: {r['aborts']}"
+    if event == 11:
+        pairs = genuine(r)
+        assert pairs, "the swap held nobody up"
+        for j, i in pairs:
+            assert r["held_order"].index(j) < r["held_order"].index(i), \
+                f"rival {j} ({alone[j]:.2f} s) did not get by rival {i} ({alone[i]:.2f} s): {r['held_order']}"

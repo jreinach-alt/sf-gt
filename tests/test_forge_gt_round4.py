@@ -45,6 +45,7 @@ SV_LAST = 53
 EV_RESCUE, EV_WALL, EV_CONTACT = 1 << 9, 1 << 5, 1 << 6
 NL = 3                       # real lines; 3, 4 the lanes
 FIELD = {n: i for i, n in enumerate(play.FIELDS)}
+PLAYER_CONTACT = 10          # rival ticks touching the player's car in a start's 30 s (N4)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -139,9 +140,14 @@ def test_the_place_a_race_ends_in_is_saved_and_starts_the_next_grid():
         assert s.g.race("US_PLACE") == 2
 
 
-@pytest.mark.parametrize("event,last,rocket", [(0, 1, False), (3, 1, True), (5, 1, False),
-                                               (1, 3, True), (9, 4, False), (3, 3, False)])
-def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rocket):
+# (the last, PRO TROPHY 2 on HARD from mid-grid: the player's car and rival 3
+# side by side for four seconds, 96 contact ticks and the rival shoved onto
+# the grass for 156 — the round-4 race audit-2 N4)
+@pytest.mark.parametrize("event,last,rocket,hard", [(0, 1, False, False), (3, 1, True, False),
+                                                    (5, 1, False, False), (1, 3, True, False),
+                                                    (9, 4, False, False), (3, 3, False, False),
+                                                    (7, 3, False, True)])
+def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rocket, hard):
     """SV_LAST = `last`: the player on pole (1) or in mid-grid (the slots
     for 3rd and 4th), the five rivals round it in pace order, each leaving
     the grid on its own column's lane (fgtl_form, fgtl_pass: the rival-AI
@@ -152,12 +158,15 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
     its line, none is ever off the tarmac (its CF_SURF and the floor map
     under it), none is put back (a step of more than 24 texels in a frame)
     or counting towards it, every one is past the line and round its lap;
-    the player is not rescued. Contact with the player is counted and
-    printed: the rivals do not steer round the player (they never did)."""
+    the player is not rescued. And the rivals see the player's car as
+    they see each other (decision 4, N4: they follow it, wait to rejoin
+    until it is clear, and do not merge or cut back in across it): rival
+    ticks of contact with the player — the kernel's hold with the player's
+    box within a push of the rival's — PLAYER_CONTACT at most."""
     import field_sweep as FS
     import lines_watch as LW
     with Session() as s:
-        onto_grid(s, event, last=last)
+        onto_grid(s, event, last=last, hard=hard)
         assert s.g.race("US_PLACE") == last
         track = s.u8("US_TRACK")
         path = s.g.load_path(track)
@@ -201,8 +210,10 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
         for i, c in enumerate(cars[1:], 1):
             assert c["LAP"] >= 1 and c["WP"] > 20, f"rival {i} is not round its lap: lap {c['LAP']} wp {c['WP']}"
             assert c["STUCK"] == 0, f"rival {i} is counting towards a rescue"
-        print(f"event {event} last {last} rocket {rocket}: {with_player} rival ticks of contact "
-              f"with the player in 30 s")
+        print(f"event {event} last {last} rocket {rocket} hard {hard}: {with_player} rival ticks of "
+              f"contact with the player in 30 s")
+        assert with_player <= PLAYER_CONTACT, \
+            f"event {event}: {with_player} rival ticks of contact with the player in 30 s"
 
 
 # --- 2. the rocket start --------------------------------------------------------

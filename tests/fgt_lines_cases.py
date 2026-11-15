@@ -384,6 +384,16 @@ def swap(event: int, driver: str, laps: int) -> dict:
         crawl_run = {i: 0 for i in range(1, N)}
         crawl_max = {i: 0 for i in range(1, N)}
         orders, frames, trace = [], 0, []
+        green = g.race("US_TICKS")
+        # the round-4 race remediation-2: every let-by (a rival lifting: CF_LET),
+        # who asked it (the passer whose CF_PASS names it), how near the
+        # player's car was to the lifting car (the largest axis, texels);
+        # every pass given up on (a rival's CF_PASS taking the yield bit, not
+        # a merge's), by (passer, passed); rival-player contact ticks
+        lets, open_lets, aborts, rp = [], {}, {}, 0
+        fol = {}                             # (a, b): [first tick a followed b (s), ticks it did]
+        was_yield = {i: False for i in range(1, N)}
+        let_behind, behind_run = [], {i: 0 for i in range(1, N)}   # the player just behind a lifting car
         while frames < 60 * 600 and g.scene() == 2:
             pad = FS.pad_for(g, prev, path, state)[0] if driver != "parked" and g.race("US_PHASE") == 1 else {}
             m.advance(1, pad1=pad)
@@ -392,8 +402,45 @@ def swap(event: int, driver: str, laps: int) -> dict:
             for i, j in LW.kernel_contacts(prev, cars, now - tick):
                 if j != 0:
                     rr.append((now, i, j))
+                else:
+                    rp += 1
+            c0 = cars[0]
             for i in range(1, N):
                 c = cars[i]
+                pd = max(abs(LW.wrap(c["X"] - c0["X"])), abs(LW.wrap(c["Y"] - c0["Y"])))
+                if c["LET"] and i not in open_lets:
+                    by = [k for k in range(1, N) if k != i and (cars[k]["PASS"] & 0x0F) == i * 2 + 1]
+                    open_lets[i] = [i, by, now - green, 0, pd]
+                # the player's car behind this one along its heading (the right
+                # of travel NX/NY's tangent) within 64 texels, 28 across
+                if c["LET"]:
+                    s16 = lambda v: v - 65536 if v >= 32768 else v
+                    nx, ny = s16(c["NX"]) / 256.0, s16(c["NY"]) / 256.0
+                    dx, dy = LW.wrap(c0["X"] - c["X"]), LW.wrap(c0["Y"] - c["Y"])
+                    along, across = dx * ny - dy * nx, dx * nx + dy * ny
+                    if -64 < along < 0 and abs(across) < 28:
+                        behind_run[i] += now - tick
+                    elif behind_run[i]:
+                        let_behind.append(behind_run[i])
+                        behind_run[i] = 0
+                elif behind_run[i]:
+                    let_behind.append(behind_run[i])
+                    behind_run[i] = 0
+                if i in open_lets:
+                    e = open_lets[i]
+                    e[3] = now - green - e[2]
+                    e[4] = min(e[4], pd)
+                    if not c["LET"]:
+                        lets.append(open_lets.pop(i))
+                if c["FOL"] & 1 and c["FOL"] & 14:
+                    key = f"{i}-{(c['FOL'] & 14) // 2}"
+                    e = fol.setdefault(key, [round((now - green) / 60.0, 2), 0])
+                    e[1] += now - tick
+                y = bool(c["PASS"] & 128) and not c["PASS"] & 32
+                if y and not was_yield[i]:
+                    key = f"{i}-{(c['PASS'] & 14) // 2}"
+                    aborts[key] = aborts.get(key, 0) + 1
+                was_yield[i] = y
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
                     crossed[i].append(now)
@@ -419,19 +466,30 @@ def swap(event: int, driver: str, laps: int) -> dict:
             prev, tick = cars, now
             if all(len(v) > laps for v in crossed.values()):
                 break
-        # the order along the lap, held two seconds (8 reads): its changes
-        held, last, changes = None, None, []
+        # the order along the lap, held two seconds (8 reads): its changes;
+        # and each pair (a, b): the last time (s from the green) a was behind
+        # b in a held order (the raw order at the end mixes cars that have
+        # finished with cars that have not)
+        held, last, changes, behind = None, None, [], {}
         for k in range(len(orders)):
             o = tuple(orders[k][1])
             if k >= 8 and all(tuple(orders[k - d][1]) == o for d in range(8)):
                 if held is not None and o != held:
                     changes.append((orders[k][0], list(held), list(o)))
                 held = o
+            if held is not None:
+                for ia, a in enumerate(held):
+                    for b in held[:ia]:
+                        behind[f"{a}-{b}"] = round((orders[k][0] - green) / 60.0, 2)
         return {"event": event, "driver": driver, "alone": alone,
                 "laps": {i: [(b - a) / 60.0 for a, b in zip(v, v[1:])] for i, v in crossed.items()},
                 "rr": rr[:40], "rr_ticks": len(rr), "off": off, "yield_max": yield_max, "crawl_max": crawl_max,
                 "changes": changes, "final_order": orders[-1][1] if orders else None,
-                "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace}
+                "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace,
+                "lets": lets + list(open_lets.values()), "aborts": aborts, "rp_ticks": rp,
+                "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
+                "held_order": list(held) if held else None, "green": green,
+                "let_behind": let_behind + [v for v in behind_run.values() if v]}
 
 
 def main() -> int:
