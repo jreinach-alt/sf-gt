@@ -229,9 +229,9 @@ def test_a_podium_pays_the_purse_and_opens_the_next_event(art):
         assert s.text_attr(r, c) != 2, "the unlocked event is still drawn dim"
         r3 = next(i for i, row in enumerate(rows) if CAT.EVENTS[2][0] in row)
         assert s.text_attr(r3, rows[r3].index(CAT.EVENTS[2][0])) == 2, "event 3 should be locked"
-        s.g.tap("b", settle=70)                  # HOME: the turntable's car, only
-        s.m.advance(12)
-        assert {o["pal"] for o in s.shown()} == {0} and len(s.shown()) == 2
+        s.g.tap("b", settle=70)                  # HOME: the turntable's car and its
+        s.m.advance(12)                          # class badge (tuning phase 1), only
+        assert [(o["i"], o["pal"]) for o in s.shown()] == [(0, 0), (1, 0), (2, 1)], s.shown()
 
 
 def test_a_place_off_the_podium_pays_less_and_opens_nothing(art):

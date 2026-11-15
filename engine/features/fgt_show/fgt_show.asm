@@ -52,7 +52,7 @@ FGSH_PAL_PDIM  = 4 << 9
 FGSH_BADGE_XY  = 8 | (36 << 8)          ; the car's class badge, top left of the showroom
 FGSH_PART_XY   = 60 | (36 << 8)         ; the part's picture, over its classes
 FGSH_MINI_XY   = 44 | (70 << 8)         ; the four classes, C B A S, under the picture
-FGSH_PARK_LG   = 224 << 8               ; a parked 32x32: below the picture (224..255)
+FGSH_PARK      = 240 << 8               ; a parked sprite: small, past the picture
 FGSH_UP = $4300 + ES_D_FGT_SH_UP_CH * 16
 .assert ES_O_FGT_SH_OAM = 0, error, "fgt_show: the OAM block must start at slot 0"
 FGSH_REGS   = $4300 + ES_H_FGT_SHQ_CH * 16
@@ -328,8 +328,21 @@ fgsh_tags:
 @hi:
     .a16
     .i16
-    lda #$00AA                          ; OAM 0..3 large (the car, the badge,
-    sta a:FGSH_OAM_HI + 0               ; the picture), 4..7 small, x < 256
+    ; the high table of OAM 0..7: large only where a 32x32 is drawn (a parked
+    ; sprite is small at line 240: a parked 32x32 would wrap onto the top
+    ; lines); 4..7 small; x < 256. The car's bits go in after (fgsh_tick).
+    lda #0
+    ldx z:SH_BADGE
+    cpx #4
+    bcs :+
+    ora #(1 << 5)                       ; OAM 2 large
+:   ldx z:SH_PART
+    cpx #FGT_N_PARTS
+    bcs :+
+    ora #(1 << 7)                       ; OAM 3 large
+:   .a16
+    .i16
+    sta a:FGSH_OAM_HI + 0
     rts
 
 ; fgsh_put: OAM entry at Y = position X (x | y << 8), tile word A (tile in
@@ -343,12 +356,12 @@ fgsh_put:
     sta a:FGSH_OAM + 0, y
     rts
 
-; fgsh_park: OAM entry at Y off the picture (a 32x32 at line 224 shows none of
-; its 32 lines). In/out A16 I16.
+; fgsh_park: OAM entry at Y off the picture (small, at line 240: its sixteen
+; lines are past the picture's last). In/out A16 I16.
 fgsh_park:
     .a16
     .i16
-    lda #FGSH_PARK_LG
+    lda #FGSH_PARK
     sta a:FGSH_OAM + 0, y
     lda #0
     sta a:FGSH_OAM + 2, y
@@ -493,15 +506,17 @@ fgsh_tick:
     inx
     cpx #(2 * 4)
     bcc @spr
-    rts                                 ; (fgsh_tags wrote the high table:
-                                        ; sprites 0 and 1 are large)
+    lda a:FGSH_OAM_HI + 0               ; sprites 0 and 1 are the large ones
+    ora #((1 << 1) | (1 << 3))          ; (fgsh_tags wrote the rest of the
+    sta a:FGSH_OAM_HI + 0               ; byte, small for these two)
+    rts
 
-; fgsh_park_car: OAM 0 and 1 off the picture (no car, or its frame not in yet).
-; In/out A16 I16.
+; fgsh_park_car: OAM 0 and 1 off the picture (no car, or its frame not in yet),
+; small (fgsh_tags left their size bits clear). In/out A16 I16.
 fgsh_park_car:
     .a16
     .i16
-    lda #FGSH_PARK_LG
+    lda #FGSH_PARK
     sta a:FGSH_OAM + 0
     sta a:FGSH_OAM + 4
     stz a:FGSH_OAM + 2
