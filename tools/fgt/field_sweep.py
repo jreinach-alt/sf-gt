@@ -45,6 +45,10 @@ the grid-order test reads them.
 --solo: the rivals parked away at the green — the driver's own clean laps,
 the one measured input of tools/fgt/field_design.py (field_design_laps.json).
 --driver: the sweep's own driver or one of the bracket (DRIVERS).
+--last N: the career's last place N (SV_LAST: the player starts on that
+place's grid slot, 1 = pole; 0, the default, the back of the grid).
+--rocket: the throttle pressed ROCKET_AT ticks before the green and held (a
+rocket start: design §1.1); the race's `start` line says whether it was given.
 """
 from __future__ import annotations
 
@@ -68,6 +72,7 @@ PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
 CUT_PER, CUT_MAX = 19 / 16, 24   # this driver's cut correction (the old steering AI's, kept
                                  # for the driver: the rivals now follow baked lines)
 EV_RESCUE = 1 << 9
+ROCKET_AT = 30           # --rocket: B pressed this many ticks before the green (in the window)
 # The bracket (audit-7 / audit-8's drivers, tools of their scratch, folded in
 # here so their results reproduce from the tree): name -> (braking share of
 # the car's brakes, share of the line's advised corner speed, pulls out to
@@ -80,7 +85,11 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # variants tried on STREET CUP 3 for a driver quicker than the sweep's
            # there in the class car (none was: docs/audit/forge_gt-lines-impl.md)
            "x90": (0.9, 1.00, True), "x8c2": (0.8, 1.02, True), "x85c1": (0.85, 1.01, True),
-           "x70": (0.7, 1.00, True), "x8c98": (0.8, 0.98, True), "x75c1": (0.75, 1.01, True)}
+           "x70": (0.7, 1.00, True), "x8c98": (0.8, 0.98, True), "x75c1": (0.75, 1.01, True),
+           # round 4 remediation: "flat" never brakes and never lifts (the
+           # advised speed nine times over is never reached) — the owner's own
+           # way round NEON HARBOR ("full speed, like I do"), riding its walls
+           "flat": (1.0, 9.00, True)}
 
 
 def wrap(d: float) -> float:
@@ -187,12 +196,20 @@ def park_rivals(m, g):
             m.write_bytes(W, base + f[name] + 2 * c, struct.pack("<H", v))
 
 
+def countdown_pad(g, rocket: bool) -> dict:
+    """The pad on a grid tick: with `rocket`, B from ROCKET_AT ticks before
+    the green on (one press in the window, held through it: a rocket start)."""
+    return {"b": True} if rocket and g.race("US_TIMER") - 1 <= ROCKET_AT else {}
+
+
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
-         model: int | None = None, parts: int = 0, hard: bool = False) -> str:
+         model: int | None = None, parts: int = 0, hard: bool = False, last: int = 0,
+         rocket: bool = False) -> str:
     """One race of `event` in its stock class car (or `model` with the
     `parts` mask) with `driver`; `solo`: the rivals parked away at the green
     (the driver's own clean laps; the race ends at its flag); `hard`: the
-    career on HARD (design §1.2 "Difficulty")."""
+    career on HARD (design §1.2 "Difficulty"); `last`: the career's last
+    place (the grid slot: 1 = pole; 0 the back); `rocket`: a rocket start."""
     car = CLASS_CAR[event] if model is None else model
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
@@ -200,9 +217,9 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         g = play.Career(m)
         g.boot_to_home()
         g.poke_career(credits=500000, model=car, parts=parts, prog=11)
-        if hard:
-            g.set_options(hard=True)
+        g.set_options(hard=hard, last=last)
         g.enter_event(event)
+        grid_place = g.race("US_PLACE")
         path = g.load_path(g.g8("US_TRACK"))
         state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
         frames = off = rescues = 0
@@ -232,6 +249,8 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
                 park_rivals(m, g)
             if solo and phase == 2:
                 break
+            if phase == 0:
+                pad = countdown_pad(g, rocket)
             if phase == 1:
                 pad, blocked = pad_for(g, cars, path, state)
                 c = cars[0]
@@ -247,6 +266,9 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         place = g.g8("US_RES_PLACE") if not solo else 0
         out = (f"event {event:2d} car {car} driver {driver}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
+        if last or rocket:
+            out += (f"\n  start {event} grid place {grid_place} (last {last}) rocket {int(rocket)}: "
+                    f"US_RKT {g.race('US_RKT')}")
         if laps:
             # every lap each car completed, in seconds: the FIRST is the
             # standing lap (from the crossing a few ticks after the green, at
@@ -356,6 +378,10 @@ def main() -> int:
     ap.add_argument("--car", type=int, default=None, help="this model instead of the event's class car")
     ap.add_argument("--parts", default="", help="parts fitted, by catalogue index: 9,10 (gen_game_data PARTS)")
     ap.add_argument("--hard", action="store_true", help="the career on HARD")
+    ap.add_argument("--last", type=int, default=0,
+                    help="the career's last place (SV_LAST): the grid slot, 1 = pole (0: the back)")
+    ap.add_argument("--rocket", action="store_true",
+                    help=f"a rocket start: B pressed {ROCKET_AT} ticks before the green and held")
     a = ap.parse_args()
     mask = sum(1 << int(p) for p in a.parts.split(",") if p != "")
     if a.frozen:
@@ -370,7 +396,7 @@ def main() -> int:
             for i, t in r["laps"].items():
                 print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
             continue
-        print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard)
+        print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket)
               + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"
                  if (a.car is not None or mask or a.hard) else ""), flush=True)
     return 0

@@ -173,12 +173,21 @@ def event_info(e: int, laps: dict) -> dict:
     sweep = sum(d["sweep"]) / len(d["sweep"])
     best = min(sum(d[b]) / len(d[b]) for b in BRACKET if b in d)
     stock = tables().car(CLASS_CAR[e], 0, None)
-    # round 4, an ALL-OUT circuit: the quickest a new career's reachable car
-    # laps it with a bracket driver ("reach_<parts>_<driver>" in the laps
-    # file: docs/audit/forge_gt-round4-race-impl.md section 4)
+    # round 4, an ALL-OUT circuit: the quickest any car a new career can have
+    # by then laps it, with one or two parts and any driver of the bracket
+    # ("reach_c<model>_p<parts>_<driver>" in the laps file; the remediation:
+    # every car of the event's class or below, its best two parts, and the
+    # flat-out driver too — docs/audit/forge_gt-round4-race-remediation-1.md)
     reach = [sum(v) / len(v) for k, v in d.items() if k.startswith("reach")]
+    # ...and on HARD's first events, the quickest a new career's 12,000 CR
+    # buys ("purse_c<model>_p<parts>_<driver>": the remediation, A1-4)
+    purse = [sum(v) / len(v) for k, v in d.items() if k.startswith("purse")]
+    # the stock car's quickest with any driver measured (the bracket, and on
+    # an ALL-OUT circuit the flat-out driver: the owner's "like I do")
+    stock_best = min(sum(v) / len(v) for k, v in d.items() if "_" not in k)
     return {"name": name, "track": track, "laps": nlaps, "sweep": sweep, "best": best,
-            "stock_vmax": stock["VMAX"], "rivals": rivals, "reach": min(reach) if reach else None}
+            "stock_vmax": stock["VMAX"], "rivals": rivals, "reach": min(reach) if reach else None,
+            "purse": min(purse) if purse else None, "stock_best": stock_best}
 
 
 def show(e: int, laps: dict, rivals=None):
@@ -223,11 +232,11 @@ def design(e: int, laps: dict, lead=None) -> list:
         lo = hi = (best + sweep) / 2
     aim = min(hi, max(lo, sweep - LEAD_AIM / n))
     if lead is None and tr in C.ALL_OUT_TRACKS:
-        # round 4, the owner: on this circuit a new career's reachable car (a
-        # cheap car with a part or two) may NOT win, and neither may the
-        # stock car's better drivers: the leader at least ALLOUT_LEAD a lap
-        # quicker than the best of both (the slowest candidate that is)
-        ref = min(best, i["reach"] or best) * (1 - ALLOUT_LEAD)
+        # round 4, the owner: on this circuit no car a new career can have by
+        # then with a part or two may win, and neither may the stock car with
+        # any driver measured: the leader at least ALLOUT_LEAD a lap quicker
+        # than the best of them all (the slowest candidate that is)
+        ref = min(i["stock_best"], i["reach"] or best) * (1 - ALLOUT_LEAD)
         quick = [c for c in cands if flying(tr, *c, 0) <= ref]
         lead = max(quick, key=lambda c: (flying(tr, *c, 0), -c[1]))
     if lead is None:
@@ -289,7 +298,12 @@ def design_hard(e: int, laps: dict) -> list:
     """the HARD field of event e: (model, tune, paint, driver) x 5, slowest
     first (gen_game_data.py HARD_FIELDS)."""
     i = event_info(e, laps)
-    tr, sweep, best = i["track"], i["sweep"], min(i["best"], i["sweep"], i["reach"] or i["sweep"])
+    # the pole car beats the stock car with every driver measured, the
+    # reachable car on an ALL-OUT circuit, and on the first events what a new
+    # career's purse buys (the remediation, A1-4: "a hard mode that will
+    # definitely try your patience" — the 12,000 CR's best buy won before)
+    tr, sweep = i["track"], i["sweep"]
+    best = min(i["best"], i["stock_best"], i["reach"] or sweep, i["purse"] or sweep)
     cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(HARD_TUNES)
              for dr in drivers_for(tr)]
     picks, times = {}, {}

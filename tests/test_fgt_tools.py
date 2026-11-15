@@ -275,6 +275,53 @@ def test_every_hard_field_is_the_designers_own_and_a_field():
     assert not wrong, "HARD fields the designer does not give:\n" + "\n".join(wrong)
 
 
+def test_the_leaders_beat_what_a_new_career_can_bring():
+    """The round-4 remediation's two design rules, against the catalogue and
+    the measured laps (field_design_laps.json), the leaders' laps exact
+    (lines_model):
+
+      * NEON HARBOR (an ALL-OUT circuit), the owner: no car a new career can
+        have by then with one or two parts may win. The laps file holds a
+        measured lap for every car of the event's class or a lower one (the
+        cars a new career reaches with a few replays of the events before:
+        the remediation record), and the leader's lap is ALLOUT_LEAD quicker
+        than the quickest lap measured there — any of those cars, its best
+        parts, any driver of the bracket and the flat-out one, and the
+        event's own stock car;
+      * HARD's first three events, "a hard mode that will definitely try
+        your patience": the laps file holds what a new career's 12,000 CR
+        buys (both cars it can afford), and the pole car's lap is at least
+        1.5 % quicker than the quickest of them (design_hard aims at
+        HARD_LEAD, 2.5 %, as nearly as the catalogue allows).
+
+    The whole races that show it hold on the emulator are in
+    test_forge_gt_round4.py."""
+    import field_design as FD
+    laps = FD.load_laps()["laps"]
+    rank = "CBAS"
+    mean = lambda v: sum(v) / len(v)  # noqa: E731
+    for e, (name, track, *_r) in enumerate(CAT.EVENTS):
+        d = laps[str(e)]
+        if track in CAT.ALL_OUT_TRACKS:
+            top = rank.index(CAT.CARS[FD.CLASS_CAR[e]][1])
+            for m, car in enumerate(CAT.CARS):
+                if rank.index(car[1]) <= top:
+                    assert any(k.startswith(f"reach_c{m}_") for k in d), f"{name}: no lap for the {car[0]}"
+            m, tu, _p, dr = CAT.EVENTS[e][5][4]
+            lead = FD.flying(track, m, tu, dr, 0)
+            quickest = min(mean(v) for v in d.values())
+            assert lead <= quickest * (1 - FD.ALLOUT_LEAD), \
+                f"{name}: the leader laps {lead:.2f}, the quickest a new career brings {quickest:.2f}"
+        if e < 3:
+            for m in (0, 1):
+                assert any(k.startswith(f"purse_c{m}_") for k in d), f"{name}: no purse lap for car {m}"
+            m, tu, _p, dr = CAT.HARD_FIELDS[e][4]
+            lead = FD.flying(track, m, tu, dr, 0)
+            purse = min(mean(v) for k, v in d.items() if k.startswith("purse"))
+            assert lead <= purse * (1 - 0.015), \
+                f"{name} HARD: the pole car laps {lead:.2f}, the starting purse's best {purse:.2f}"
+
+
 def test_no_part_is_dominated_and_no_kind_reads_as_stages():
     """Audit-5 A5-7 / A5-8: with the parts bought in any order, a part that
     another gives at least as much as on every stat for no more money is never

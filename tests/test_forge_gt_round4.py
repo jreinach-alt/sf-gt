@@ -139,47 +139,70 @@ def test_the_place_a_race_ends_in_is_saved_and_starts_the_next_grid():
         assert s.g.race("US_PLACE") == 2
 
 
-@pytest.mark.parametrize("event", [0, 3, 5])
-def test_a_player_on_pole_does_not_break_the_start(event):
-    """SV_LAST = 1: the player on pole, the five rivals behind in pace order,
-    each leaving the grid on its own column's lane (fgtl_form, fgtl_pass
-    unchanged). Driven by the sweep's script for 30 s: every rival leaves its
-    lane for its line, none is ever off the tarmac, none is rescued, every one
-    is past the line and round its lap; the player is not rescued."""
+@pytest.mark.parametrize("event,last,rocket", [(0, 1, False), (3, 1, True), (5, 1, False),
+                                               (1, 3, True), (9, 4, False), (3, 3, False)])
+def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rocket):
+    """SV_LAST = `last`: the player on pole (1) or in mid-grid (the slots
+    for 3rd and 4th), the five rivals round it in pace order, each leaving
+    the grid on its own column's lane (fgtl_form, fgtl_pass: the rival-AI
+    remediation's start maneuver, written with the player at the back).
+    Driven by the sweep's script for 30 s, a rocket start on some: no two
+    rivals touch — read from the kernel's own contact hold (every rival's
+    CF_HIT: lines_watch.kernel_contacts) — every rival leaves its lane for
+    its line, none is ever off the tarmac (its CF_SURF and the floor map
+    under it), none is put back (a step of more than 24 texels in a frame)
+    or counting towards it, every one is past the line and round its lap;
+    the player is not rescued. Contact with the player is counted and
+    printed: the rivals do not steer round the player (they never did)."""
     import field_sweep as FS
+    import lines_watch as LW
     with Session() as s:
-        onto_grid(s, event, last=1)
-        path = s.g.load_path(s.u8("US_TRACK"))
+        onto_grid(s, event, last=last)
+        assert s.g.race("US_PLACE") == last
+        track = s.u8("US_TRACK")
+        path = s.g.load_path(track)
+        floor = LW.Floor(track, play.ASSETS)
         # six cars on six slots: no two boxes touch on the grid (FGT_CAR_RADIUS)
         grid = [(c["X"], c["Y"]) for c in s.g.cars()]
         for i in range(6):
             for j in range(i + 1, 6):
                 assert max(abs(grid[i][0] - grid[j][0]), abs(grid[i][1] - grid[j][1])) >= 9, \
                     f"event {event}: cars {i} and {j} share the grid at {grid[i]} / {grid[j]}"
-        D.to_green(s)
+        while s.g.race("US_PHASE") == 0:
+            s.m.advance(1, pad1=FS.countdown_pad(s.g, rocket))
+        assert s.u16("US_RKT", "race") == (1 if rocket else 0)
         state = {"side": 0, "hold": 0, "flip": 0}
         online = [False] * 6
-        off = [0] * 6
-        rescues = contacts = 0
-        st0 = [c["ST"] for c in s.g.cars()]
+        off, jumps = [0] * 6, [0] * 6
+        rivals_touch, with_player, rescues = [], 0, 0
+        prev, tick = s.g.cars(), s.g.race("US_TICKS")
         for t in range(30 * 60):
-            cars = s.g.cars()
-            pad, _ = FS.pad_for(s.g, cars, path, state)
+            pad, _ = FS.pad_for(s.g, prev, path, state)
             s.m.advance(1, pad1=pad)
-            ev = s.g.race("US_EV")
-            rescues += bool(ev & EV_RESCUE)
-            contacts += bool(ev & EV_CONTACT)
-            for i, c in enumerate(s.g.cars()[1:], 1):
+            cars, now = s.g.cars(), s.g.race("US_TICKS")
+            for i, j in LW.kernel_contacts(prev, cars, now - tick):
+                if j:
+                    rivals_touch.append((t, i, j))
+                else:
+                    with_player += 1
+            rescues += bool(s.g.race("US_EV") & EV_RESCUE)
+            for i in range(1, 6):
+                c, p = cars[i], prev[i]
                 online[i] |= c["LN"] < NL
-                off[i] += c["SURF"] >= 2
+                off[i] += c["SURF"] >= 2 or LW.offroad(floor.surf(c["X"], c["Y"]))
+                jumps[i] += abs(LW.wrap(c["X"] - p["X"])) > 24 or abs(LW.wrap(c["Y"] - p["Y"])) > 24
+            prev, tick = cars, now
         cars = s.g.cars()
+        assert not rivals_touch, f"rivals touched (frame, car, other; -1 unattributed): {rivals_touch[:8]}"
         assert all(online[1:]), f"a rival never left its lane: {online}"
         assert not any(off), f"rivals off the tarmac (ticks): {off}"
+        assert not any(jumps), f"rivals put back (frames): {jumps}"
         assert rescues == 0, "the player was rescued"
         for i, c in enumerate(cars[1:], 1):
             assert c["LAP"] >= 1 and c["WP"] > 20, f"rival {i} is not round its lap: lap {c['LAP']} wp {c['WP']}"
             assert c["STUCK"] == 0, f"rival {i} is counting towards a rescue"
-        print(f"event {event}: pole start, {contacts} frames of contact in 30 s")
+        print(f"event {event} last {last} rocket {rocket}: {with_player} rival ticks of contact "
+              f"with the player in 30 s")
 
 
 # --- 2. the rocket start --------------------------------------------------------
@@ -216,29 +239,58 @@ def model_speeds(boost: bool, n: int = 60) -> dict:
     return out
 
 
+def squeal_pitch() -> int:
+    """rocket_squeal's first pitch (VxPITCH), from the sound effects' source
+    (assets/fgt_audio/sound-effects.txt) — not from anything the game wrote."""
+    text = (SUPERFORGE / "assets" / "fgt_audio" / "sound-effects.txt").read_text()
+    body = text.split("=== rocket_squeal ===", 1)[1].split("===", 1)[0]
+    return int(body.split("play_pitch $", 1)[1].split()[0], 16)
+
+
 def test_the_rocket_start_is_a_press_between_the_last_beep_and_the_green():
     """B first pressed in the window — from the last beep's tick to the
-    green's — and held: half a second of more pull, tick for tick what the
-    model says, cued on the first racing tick (EV_BOOST, which the sound
-    turns into the tyres spinning up). Held from before the beep, pressed
-    after the green, pressed twice in the window (mashing), or let go before
-    the green: nothing — the model's ordinary launch, tick for tick. And a
-    PAL console gives every case the same speed on every tick both show."""
+    green's — and held: three quarters of a second of more pull, tick for
+    tick what the model says, cued on the first racing tick: EV_BOOST, and
+    the SOUND — an effect voice of the S-DSP starts rocket_squeal (its pitch
+    from the effect's source) on that frame or the next and holds it at
+    least a fifth of a second, where the low-priority squeal used to wait
+    for the start's cue to end and sound after the boost (audit-1 A1-2).
+    Held from before the beep, pressed after the green, pressed twice in the
+    window (mashing), or let go before the green: nothing — the model's
+    ordinary launch, tick for tick, and no squeal. And a PAL console gives
+    every case the same speed on every tick both show."""
     p = probes()
     plain, boosted = model_speeds(False), model_speeds(True)
+    pitch = squeal_pitch()
     for region in ("ntsc", "pal"):
         r = p[region]
+        srcs = set()
         for case in ("inside", "beep", "green"):
             c = r[case]
             assert c["rkt"] == 1 and c["boost0"] > 0, f"{region} {case}: no boost ({c['rkt']}, {c['boost0']})"
             assert c["ev_boost"] == 201, f"{region} {case}: the cue came on tick {c['ev_boost']}"
             for t, v in zip(c["ticks"], c["spd"]):
                 assert v == boosted[t], f"{region} {case}: tick {t} speed {v}, the model says {boosted[t]}"
+            f0 = c["ev_frame"] - 1                       # index of EV_BOOST's frame
+            onset = [(k, vi) for k in (f0, f0 + 1) for vi, (_s, pt, env) in enumerate(c["voices"][k])
+                     if pt == pitch and env > 0]
+            assert onset, f"{region} {case}: no effect voice took up the squeal by the frame after " \
+                          f"the cue: {c['voices'][f0:f0 + 3]}"
+            k, vi = onset[0]
+            src = c["voices"][k][vi][0]
+            srcs.add(src)
+            held = next((j for j in range(k, len(c["voices"])) if c["voices"][j][vi][0] != src
+                         or c["voices"][j][vi][2] == 0), len(c["voices"])) - k
+            fps = 50 if region == "pal" else 60
+            assert held >= fps // 5, f"{region} {case}: the squeal held its voice {held} frames"
+        assert len(srcs) == 1
         for case in ("before", "after", "mash", "letgo"):
             c = r[case]
             assert c["boost0"] == 0 and c["ev_boost"] is None, f"{region} {case}: a boost was given"
             for t, v in zip(c["ticks"], c["spd"]):
                 assert v == plain[t], f"{region} {case}: tick {t} speed {v}, the model says {plain[t]}"
+            assert not any(s in srcs and env > 0 for fr in c["voices"] for s, _p, env in fr), \
+                f"{region} {case}: a squeal with no boost"
         assert r["mash"]["rkt"] == 2 and r["before"]["rkt"] == 0
     for case in p["ntsc"]:
         if case == "region":
@@ -248,9 +300,60 @@ def test_the_rocket_start_is_a_press_between_the_last_beep_and_the_green():
         common = sorted(set(n) & set(q))
         assert len(common) >= 40
         assert all(n[t] == q[t] for t in common), f"{case}: PAL and NTSC differ"
-    # small, noticeable: 30 ticks after the green the boosted car is this much quicker
+    # obvious: half a second after the green the boosted car is this much
+    # quicker (8.8 texels a tick: 29 ticks of FGT_BOOST_ACC, about 54 km/h)
     gain = boosted[230] - plain[230]
-    assert 60 <= gain <= 90, f"the boost's gain at half a second: {gain} (8.8 texels a tick)"
+    assert 130 <= gain <= 160, f"the boost's gain at half a second: {gain} (8.8 texels a tick)"
+
+
+def start_lead(event: int, last: int, rocket: bool) -> dict:
+    """A real start (the event's field on the grid, the player on the slot
+    for last place `last`), the throttle pressed 30 ticks before the green
+    (`rocket`) or on the green's tick, held, steered by the sweep's script:
+    every car's progress along the grid's heading (texels from the player's
+    slot) at race tick 200 + t for each t in 30..180."""
+    import field_sweep as FS
+    import math
+    with Session() as s:
+        onto_grid(s, event, last=last, model=FS.CLASS_CAR[event])
+        path = s.g.load_path(s.u8("US_TRACK"))
+        c0 = s.g.cars()[0]
+        h = c0["H"] / 65536.0 * 2 * math.pi
+        fx, fy = math.sin(h), -math.cos(h)
+        while s.g.race("US_PHASE") == 0:
+            s.m.advance(1, pad1={"b": True} if rocket and s.g.race("US_TIMER") - 1 <= 30 else {})
+        state = {"side": 0, "hold": 0, "flip": 0}
+        out = {"rkt": s.u16("US_RKT", "race")}
+        while s.g.race("US_TICKS") < 200 + 180:
+            pad, _ = FS.pad_for(s.g, s.g.cars(), path, state)
+            pad["b"], _ = True, pad.pop("y", None)
+            s.m.advance(1, pad1=pad)
+            out[s.g.race("US_TICKS") - 200] = [
+                (((c["X"] - c0["X"] + 2048) % 4096 - 2048) * fx + ((c["Y"] - c0["Y"] + 2048) % 4096 - 2048) * fy)
+                for c in s.g.cars()]
+        return out
+
+
+@pytest.mark.parametrize("event", [0, 9])
+def test_a_nailed_start_pulls_away_from_the_cars_beside(event):
+    """The owner: "it should be pretty obvious when you nail the start time
+    as you accelerate away from the pack". From mid-grid (the slot for 3rd)
+    with the event's field: the car beside and a row ahead (slot 2nd, the
+    field's second quickest, rival 4) stays ahead of a plain start through
+    the first second; a rocket start is ahead of it by more than a car's
+    length (2 x FGT_CAR_RADIUS) at one second, and the player is at least
+    40 texels (two grid rows) further up the road than from a plain start
+    at two seconds. Read: every car's world position, both starts."""
+    radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
+    plain, rocket = start_lead(event, 3, False), start_lead(event, 3, True)
+    assert plain["rkt"] == 0 and rocket["rkt"] == 1
+    lead = {k: {t: r[t][0] - r[t][4] for t in (60, 120)} for k, r in (("plain", plain), ("rocket", rocket))}
+    print(f"event {event}: lead over rival 4 (texels) at 1 s / 2 s: {lead}; "
+          f"gain at 1 s / 2 s: {rocket[60][0] - plain[60][0]:+.0f} / {rocket[120][0] - plain[120][0]:+.0f}")
+    assert lead["plain"][60] < 0, f"a plain start was past rival 4 at one second ({lead['plain'][60]:+.0f})"
+    assert lead["rocket"][60] > 2 * radius, f"the rocket start is {lead['rocket'][60]:+.0f} texels on rival 4 at one second"
+    assert rocket[120][0] - plain[120][0] >= 40, \
+        f"the rocket start gained {rocket[120][0] - plain[120][0]:+.0f} texels in two seconds"
 
 
 # --- 4. difficulty -----------------------------------------------------------------
@@ -405,7 +508,10 @@ def test_the_dog_leg_cannot_be_taken_flat_out():
     braking (to one of five speeds from one of three waypoints: its
     quickest). Flat out is at least a quarter of a second slower. (Before
     the change it was within 0.1 s of the quickest braked run: the record,
-    section 2.)"""
+    section 2.) What this does NOT claim (audit-1 A1-1, the scope the owner
+    kept: no change to the walls): in a quicker car — PRO TROPHY 3's NOVALUX
+    S, a MERIDIAN GT, a fully upgraded HALCYON — flat out riding the walls is
+    still the quicker way through; this test is the event's own car's."""
     w0, w1 = dog_leg_waypoints()
     with Session() as s:
         onto_grid(s, 3, model=2)
@@ -418,3 +524,61 @@ def test_the_dog_leg_cannot_be_taken_flat_out():
     b = min(t for t, _w in braked if t)
     print(f"the dog-leg: flat out {f} ticks {flat}, braked {b} ticks")
     assert f >= b + 15, f"flat out ({f} ticks) is not a quarter of a second slower than braking ({b})"
+
+
+# --- the round-4 remediation: what a new career can bring ---------------------------
+# (filled from the measured laps: docs/audit/forge_gt-round4-race-remediation-1.md)
+# NEON HARBOR: the quickest car a new career can have by then with two parts
+# and the driver of the bracket quickest in it: (model, parts, driver)
+ALLOUT_REACH = {3: (4, (2, 4), "late"), 8: (6, (4, 11), "late")}   # GLACIER X4 + INTERCOOLER + RACE CAMS; NOVALUX S + INTERCOOLER + RACE COMPOUND
+# HARD ROOKIE CUP 1: the quickest the starting 12,000 CR buys, and its driver;
+# and a car a HARD career has after a few podiums' money, which wins
+HARD_PURSE = (0, (5, 7), "late3")             # PICO 13 + SPORT EXHAUST + CLOSE RATIOS (11,400 CR)
+HARD_UPGRADED = (1, (0, 5, 6, 7, 9), "late3")  # SPARRA RS + ECU, EXHAUST, MANIFOLD, CLOSE RATIOS, WIDE WHEELS (+9,900 CR)
+
+
+def sweep_race(event: int, model: int, parts: tuple, driver: str, hard: bool = False) -> tuple:
+    """A whole race on the emulator (tools/fgt/field_sweep.py --laps, its own
+    process): the player's place (US_RES_PLACE) and each rival's flag
+    against the player's (s; + = ahead of it)."""
+    cmd = [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), str(event), "--laps",
+           "--driver", driver, "--car", str(model), "--parts", ",".join(str(p) for p in parts)]
+    if hard:
+        cmd.append("--hard")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, cwd=SUPERFORGE)
+    assert r.returncode == 0, f"field_sweep failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+    head = [ln for ln in r.stdout.splitlines() if ln.startswith("event ")][-1]
+    flag = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("flag ")][-1].split()[2:]
+    return int(head.split("place ")[1].split()[0]), flag
+
+
+@pytest.mark.parametrize("event", [3, 8])
+def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
+    """The owner: on NEON HARBOR "a 2nd tier car with a couple upgrades" must
+    not win — no car a new career can have by then with one or two parts.
+    The quickest of them (ALLOUT_REACH: the measured laps of every car of
+    the event's class or a lower one, each with its best two parts, every
+    driver of the bracket) raced whole, by its quickest driver: it finishes
+    behind the leader (US_RES_PLACE 2 or worse, the pole car's flag ahead)."""
+    model, parts, driver = ALLOUT_REACH[event]
+    place, flag = sweep_race(event, model, parts, driver)
+    print(f"event {event}: {CAT.CARS[model][0]} + parts {parts}, {driver}: place {place}, flags {flag}")
+    assert place >= 2, f"event {event}: the {CAT.CARS[model][0]} with parts {parts} won"
+    assert flag[4] != "-" and float(flag[4]) > 0, f"event {event}: the leader was not ahead ({flag})"
+
+
+def test_hard_is_not_won_with_the_starting_purse_but_is_with_upgrades():
+    """HARD, "a hard mode that will definitely try your patience": the best
+    a new career's 12,000 CR buys (HARD_PURSE, the quickest of every car
+    and parts it can afford, by its quickest driver) does not win HARD's
+    first event — but is on the podium, so the career goes on — and a car a
+    HARD career has after a few podiums' money (HARD_UPGRADED) wins it.
+    Read: US_RES_PLACE of two whole races."""
+    model, parts, driver = HARD_PURSE
+    place, flag = sweep_race(0, model, parts, driver, hard=True)
+    print(f"HARD ROOKIE CUP 1, the purse's {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")
+    assert 2 <= place <= 3, f"the starting purse's car finished {place}"
+    model, parts, driver = HARD_UPGRADED
+    place, flag = sweep_race(0, model, parts, driver, hard=True)
+    print(f"HARD ROOKIE CUP 1, {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")
+    assert place == 1, f"the upgraded car finished {place}"

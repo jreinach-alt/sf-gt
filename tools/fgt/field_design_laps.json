@@ -1,5 +1,6 @@
 {
  "how": "python3 tools/fgt/field_sweep.py E --solo --laps --driver D --frozen DIR, E 0..11, D sweep/brake/late/late3; the logs parsed with field_design.py --parse (flying laps, the standing lap dropped)",
+ "how_remediation": "round-4 remediation: NEON HARBOR (events 3 and 8 share the circuit, and a solo lap is the circuit's) \u2014 every car of the event's class or a lower one with its best two parts, the late-braking driver and the flat-out one (field_sweep.py --driver flat), measured with field_sweep.py E --solo --laps --driver D --car M --parts P --frozen DIR, the race cut to two laps at the green (one flying lap), under both events; HARD's first three events: purse_c<model>_p<parts>_<driver>, what a new career's 12,000 CR buys, the same way with --hard. measured on ROMs 388fe861 and 66daa916 (the player's physics as in rom_md5's; the rivals parked): docs/audit/forge_gt-round4-race-remediation-1.md",
  "how_round4": "round 4: events 3 and 8 (NEON HARBOR, the dog-leg 160 texels longer) re-measured on the round-4 build: python3 tools/fgt/field_sweep.py E --solo --laps --driver D [--car M --parts P] --frozen DIR; reach_c<model>_p<parts>_<driver>: a new career's reachable car (docs/audit/forge_gt-round4-race-impl.md section 4)",
  "laps": {
   "0": {
@@ -11,6 +12,51 @@
    ],
    "late3": [
     54.35
+   ],
+   "purse_c0_p0-5-6-16_brake": [
+    50.02
+   ],
+   "purse_c0_p0-5-6-16_late3": [
+    49.57
+   ],
+   "purse_c0_p0-5-9-16_brake": [
+    51.32
+   ],
+   "purse_c0_p0-5-9-16_late3": [
+    51.13
+   ],
+   "purse_c0_p0-7_late3": [
+    49.72
+   ],
+   "purse_c0_p5-7_late3": [
+    48.47
+   ],
+   "purse_c0_p7-16_late3": [
+    49.72
+   ],
+   "purse_c1_p0-16_brake": [
+    51.5
+   ],
+   "purse_c1_p0-16_late3": [
+    51.23
+   ],
+   "purse_c1_p12_brake": [
+    51.37
+   ],
+   "purse_c1_p12_late3": [
+    51.17
+   ],
+   "purse_c1_p5-16_brake": [
+    49.45
+   ],
+   "purse_c1_p5-16_late3": [
+    49.03
+   ],
+   "purse_c1_p9_brake": [
+    51.1
+   ],
+   "purse_c1_p9_late3": [
+    50.83
    ],
    "sweep": [
     54.63
@@ -25,6 +71,48 @@
    ],
    "late3": [
     72.48
+   ],
+   "purse_c0_p0-5-6-16_brake": [
+    66.95
+   ],
+   "purse_c0_p0-5-6-16_sweep": [
+    67.38
+   ],
+   "purse_c0_p0-5-9-16_brake": [
+    68.68
+   ],
+   "purse_c0_p0-5-9-16_sweep": [
+    68.12
+   ],
+   "purse_c0_p5-7_brake": [
+    66.67
+   ],
+   "purse_c0_p5-7_sweep": [
+    67.18
+   ],
+   "purse_c1_p0-16_brake": [
+    71.73
+   ],
+   "purse_c1_p0-16_sweep": [
+    68.3
+   ],
+   "purse_c1_p12_brake": [
+    68.03
+   ],
+   "purse_c1_p12_sweep": [
+    68.4
+   ],
+   "purse_c1_p5-16_brake": [
+    70.07
+   ],
+   "purse_c1_p5-16_sweep": [
+    66.52
+   ],
+   "purse_c1_p9_brake": [
+    66.88
+   ],
+   "purse_c1_p9_sweep": [
+    67.37
    ],
    "sweep": [
     71.95
@@ -99,6 +187,51 @@
     46.5,
     46.5
    ],
+   "purse_c0_p0-5-6-16_late": [
+    43.88
+   ],
+   "purse_c0_p0-5-6-16_late3": [
+    43.97
+   ],
+   "purse_c0_p0-5-9-16_late": [
+    46.27
+   ],
+   "purse_c0_p0-5-9-16_late3": [
+    46.35
+   ],
+   "purse_c0_p5-7_late": [
+    42.25
+   ],
+   "purse_c0_p5-7_late3": [
+    42.37
+   ],
+   "purse_c0_p7-16_late": [
+    44.12
+   ],
+   "purse_c1_p0-16_late": [
+    46.22
+   ],
+   "purse_c1_p0-16_late3": [
+    46.3
+   ],
+   "purse_c1_p12_late": [
+    46.35
+   ],
+   "purse_c1_p12_late3": [
+    46.45
+   ],
+   "purse_c1_p5-16_late": [
+    43.85
+   ],
+   "purse_c1_p5-16_late3": [
+    43.93
+   ],
+   "purse_c1_p9_late": [
+    46.23
+   ],
+   "purse_c1_p9_late3": [
+    46.33
+   ],
    "sweep": [
     46.75,
     46.75
@@ -109,13 +242,21 @@
     73.17,
     73.13
    ],
+   "flat": [
+    80.42
+   ],
    "late": [
-    71.78,
-    71.77
+    71.78
    ],
    "late3": [
     72.43,
     72.43
+   ],
+   "reach_c0_p4-11_late": [
+    72.57
+   ],
+   "reach_c0_p4-8_late": [
+    71.98
    ],
    "reach_c1_p3-9_late": [
     71.75,
@@ -125,6 +266,12 @@
     72.42,
     72.38
    ],
+   "reach_c1_p4-11_late": [
+    69.62
+   ],
+   "reach_c1_p4-8_late": [
+    69.22
+   ],
    "reach_c1_p9-10_late": [
     73.92,
     73.93
@@ -132,6 +279,66 @@
    "reach_c1_p9-10_late3": [
     74.55,
     74.53
+   ],
+   "reach_c2_p2-4_flat": [
+    72.15
+   ],
+   "reach_c2_p2-4_late": [
+    65.25
+   ],
+   "reach_c2_p3-9_flat": [
+    75.27
+   ],
+   "reach_c2_p3-9_late": [
+    67.45
+   ],
+   "reach_c2_p4-11_flat": [
+    73.6
+   ],
+   "reach_c2_p4-11_late": [
+    65.4
+   ],
+   "reach_c2_p4-8_flat": [
+    72.23
+   ],
+   "reach_c2_p4-8_late": [
+    65.65
+   ],
+   "reach_c2_p8-11_flat": [
+    74.4
+   ],
+   "reach_c2_p8-11_late": [
+    66.73
+   ],
+   "reach_c3_p2-4_late": [
+    63.47
+   ],
+   "reach_c3_p3-9_late": [
+    64.77
+   ],
+   "reach_c3_p4-11_late": [
+    63.2
+   ],
+   "reach_c3_p4-8_late": [
+    63.7
+   ],
+   "reach_c3_p8-11_late": [
+    64.17
+   ],
+   "reach_c4_p2-4_late": [
+    62.57
+   ],
+   "reach_c4_p3-9_late": [
+    65.2
+   ],
+   "reach_c4_p4-11_late": [
+    63.35
+   ],
+   "reach_c4_p4-8_late": [
+    63.2
+   ],
+   "reach_c4_p8-11_late": [
+    64.73
    ],
    "sweep": [
     73.73,
@@ -234,6 +441,84 @@
     60.98,
     60.97
    ],
+   "reach_c0_p4-11_late": [
+    72.57
+   ],
+   "reach_c0_p4-8_late": [
+    71.98
+   ],
+   "reach_c1_p4-11_late": [
+    69.62
+   ],
+   "reach_c1_p4-8_late": [
+    69.22
+   ],
+   "reach_c2_p2-4_flat": [
+    72.15
+   ],
+   "reach_c2_p2-4_late": [
+    65.25
+   ],
+   "reach_c2_p3-9_flat": [
+    75.27
+   ],
+   "reach_c2_p3-9_late": [
+    67.45
+   ],
+   "reach_c2_p4-11_flat": [
+    73.6
+   ],
+   "reach_c2_p4-11_late": [
+    65.4
+   ],
+   "reach_c2_p4-8_flat": [
+    72.23
+   ],
+   "reach_c2_p4-8_late": [
+    65.65
+   ],
+   "reach_c2_p8-11_flat": [
+    74.4
+   ],
+   "reach_c2_p8-11_late": [
+    66.73
+   ],
+   "reach_c2_pnone_flat": [
+    80.42
+   ],
+   "reach_c2_pnone_late": [
+    71.78
+   ],
+   "reach_c3_p2-4_late": [
+    63.47
+   ],
+   "reach_c3_p3-9_late": [
+    64.77
+   ],
+   "reach_c3_p4-11_late": [
+    63.2
+   ],
+   "reach_c3_p4-8_late": [
+    63.7
+   ],
+   "reach_c3_p8-11_late": [
+    64.17
+   ],
+   "reach_c4_p2-4_late": [
+    62.57
+   ],
+   "reach_c4_p3-9_late": [
+    65.2
+   ],
+   "reach_c4_p4-11_late": [
+    63.35
+   ],
+   "reach_c4_p4-8_late": [
+    63.2
+   ],
+   "reach_c4_p8-11_late": [
+    64.73
+   ],
    "reach_c5_p3-9_late": [
     60.62,
     60.58,
@@ -243,6 +528,27 @@
     61.1,
     61.13,
     61.13
+   ],
+   "reach_c5_p4-11_late": [
+    59.35
+   ],
+   "reach_c5_p4-8_late": [
+    59.32
+   ],
+   "reach_c6_p2-4_late": [
+    56.52
+   ],
+   "reach_c6_p3-9_late": [
+    57.57
+   ],
+   "reach_c6_p4-11_late": [
+    56.52
+   ],
+   "reach_c6_p4-8_late": [
+    56.68
+   ],
+   "reach_c6_p8-11_late": [
+    57.12
    ],
    "sweep": [
     62.27,
