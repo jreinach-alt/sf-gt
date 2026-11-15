@@ -118,9 +118,75 @@ the line's end.
 A part is a signed delta on the five levels (plus horsepower and kilograms
 for the readout). Fitting WIDE WHEELS moves the car two GRIP rows up — and
 the tune shop shows that as green segments on the stat bar before the money
-is spent. No part needs another first: the twenty can be bought in any
-order, parts of one kind add up, and a level stops at 15 — so a career can
-spend on acceleration and top speed alone, or on tyres alone.
+is spent. No part needs another first: a car's parts can be bought in any
+order and parts of one kind add up — so a career can spend on acceleration
+and top speed alone, or on tyres alone.
+
+**Parts by class, and ceilings** (tuning phase 1). The owner: *"we could
+theoretically take the first car, keep throwing upgrades at it, and it could
+perform better than the best car … there should be a cap on upgrades you can
+slap in before you have to go to the next class of car. … Despite our best
+wishes, in real life, there's no way to turn your Honda Civic into a
+Ferrari."* And: *"The next class of car in real life comes with some race
+parts already, like a turbo, ecu, etc., so, for that class, the cheap parts
+don't apply."* Before it, every part fitted every car and only 15 bounded a
+level: a PICO 13 with all twenty parts made 15/10/15/12/15 (67), above a
+stock AEGIR LM (54) on every stat. Now:
+
+- Each part has a **tier**, by price and by what a factory fits
+  (`gen_game_data.py` PARTS' last field, which was `needs`):
+  STREET 900–1,800 CR (SPORT ECU, SPORT EXHAUST, LIGHT SEATS, SPORT PADS,
+  WIDE WHEELS, SPORT SPRINGS); SPORT 2,600–6,400 CR, the engine and tyre
+  pieces a class-B car leaves the factory with (RACE MANIFOLD, PORT +
+  POLISH, CLOSE RATIOS, SPORT TYRES, TURBO KIT); CHASSIS (upper sport)
+  3,600–5,600 CR, chassis work no factory does (AERO KIT, CARBON PANELS,
+  BIG DISCS, RACE DAMPERS); RACE 8,500 CR and up (RACE CAMS, LIGHT
+  FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, INTERCOOLER).
+- A class's list starts where its factory spec ends (`TIERS`): **C** street
+  + sport + chassis (15 parts); **B** chassis + race (9 — it has the sport
+  tier's turbo, head, gearbox and tyres, and no street part applies);
+  **A** and **S** race only (5). The ROM carries it in each part record's
+  byte 6, a bit per class (`fgt_part_tab`), and each car's class index in
+  its record's byte 7 (`fgt_car_tab`).
+- Each car has a **ceiling** per stat (`fgt_car_ceil`), derived in the
+  generator by two stated rules (`target_total`, `ceilings`): a car fully
+  upgraded within its list lands among the next class's stock cars — the
+  class's cars, slowest first, spread evenly across the next class's stock
+  totals (k-th of n at lo + (hi − lo)(k + 1)/(n + 1), half up); class S
+  takes everything its list gives up to 15 — and the gain from stock to
+  that total goes where the car is already strong (each stat's share of the
+  stock total, no more than the list can add, largest remainder). The
+  ceiling IS the level the maxed car reaches:
+
+| car | class | stock | maxed within its list = ceiling | list |
+|---|---|---|---|---|
+| PICO 13 | C | 2/1/3/3/5 (14) | 4/2/5/5/9 (25) | 15 parts |
+| SPARRA RS | C | 3/2/4/4/7 (20) | 4/3/5/5/10 (27) | 15 |
+| HALCYON C | B | 4/4/5/5/6 (24) | 7/7/8/8/10 (40) | 9 |
+| BISON V8 | B | 6/6/4/4/3 (23) | 10/10/7/7/5 (39) | 9 |
+| GLACIER X4 | B | 6/4/7/6/6 (29) | 9/6/10/9/8 (42) | 9 |
+| MERIDIAN GT | A | 7/7/8/7/8 (37) | 12/12/12/8/10 (54) | 5 |
+| NOVALUX S | A | 9/9/9/8/8 (43) | 12/12/11/9/10 (54) | 5 |
+| AEGIR LM | S | 11/10/12/11/10 (54) | 15/15/15/12/12 (69) | 5 |
+
+  (ACC/TOP/GRP/BRK/HND.) A maxed C (25, 27) sits among stock B (23–29),
+  a maxed B (39–42) among stock A (37–43), a maxed A on the AEGIR's 54 —
+  in a different shape (the MERIDIAN's 12/12 power and top beat the
+  AEGIR's stock 11/10; its 8 brakes do not). Only the AEGIR nears 15.
+  `tests/test_fgt_tools.py` holds the invariants: no maxed class-X car
+  beats the best stock car of the next class on total or passes the next
+  class's highest ceiling on any stat, every one reaches the slowest stock
+  car of the next class, and each car's strongest and weakest stock stats
+  stay its strongest and weakest maxed.
+- **The rule** (`menu.asm mn_mask_levels`, the one place a player car's
+  levels are made — the garage, the shop's preview, the race's orders):
+  levels = clamp(stock + every fitted part the car's class takes, 0,
+  ceiling). The shop greys a part the car cannot take and will not sell it
+  for that car, so a mask never holds one; the clamp after the sum keeps
+  the preview exact (the preview is the car worked out again with the
+  part's bit set). The rivals are unchanged (stock + their tune step, up to
+  15): their fields are phase 2's.
+- The driving tables are unchanged: the five levels still select the rows.
 
 **Manual gears** (an option, kept with the career). The automatic box picks
 the gear from the speed as 64ths of the car's top speed (second from 17,
@@ -672,6 +738,30 @@ intro: black, the card's palette 1, or the picture's at a level), 128..175 the
 effects', 176..255 the emblem's (palettes 3..6 the ring and disc k, 7 all
 white for the flash). OAM: 0..57 the effects, 60..67 the emblem.
 
+**The menus** (tuning phase 1 gave `fgt_show` both OBJ name tables, for the
+class badges and the parts' pictures; the allocator laid the scene out as the
+title's):
+
+| VRAM (words) | |
+|---|---|
+| `$0000` 8,192 | OBJ (`fgt_sh_chr`, 512 tiles): the turntable's 64 x 32 slot (rows 0..3, streamed), the class badges (rows 4..9: four 32 x 32, four 16 x 16), the twenty parts' 32 x 32 pictures (rows 12..15 of the first table, 0..15 of the second — no 32 x 32 straddles the two) |
+| `$2000` 14,336 | the backdrop's tiles (BG1) |
+| `$5800` 1,024 | the title's card map (claimed in both scenes by `fgt_screen`; unused here) |
+| `$5C00` 1,024 | the panel map (BG2) |
+| `$6000` 2,560 | panel tiles (56 used of 64, the bars' ceiling ticks included) |
+| `$6C00` 1,024 | the backdrop's map |
+| `$7000` 1,024 | text tiles (BG3) |
+| `$7400` 1,024 | the text map |
+
+30,208 of 32,768 words. CGRAM: 0..127 the backdrop, text sets and panels;
+128..143 the turntable's car; 144..207 the tags' four palettes (`fgt_sh_tpal`:
+the badges, the badges dimmed, the parts, the parts dimmed); 208..255 free.
+OAM: 0..1 the car, 2 its class badge, 3 the tune shop's part picture, 4..7
+the four small class badges; nothing else in the menus. The tags' art
+(13,312 B) and palettes (128 B) are uploaded once at the scene's enter,
+under forced blank with the NMI masked (`fgsh_upload`), never streamed;
+ROM: `fgt_badges` 3,072 B, `fgt_parts` 10,240 B, `fgt_tags_pal` 128 B.
+
 ---
 
 ## 3. The program
@@ -753,20 +843,33 @@ out — audit-3 A1); a tally weighted by the count's distance hopped between
 places two apart while two rivals ran level with the player (audit-4 B1).
 The corner arrow stays up through a change of grade the same way.
 
-**The career.** A 64-byte block: credits (BCD, added in decimal mode), four
-garage slots each with a model, a paint and a 24-bit mask of fitted parts,
-event progress and best places, the driver's three initials, the options
-byte and (round 4) the place of the last race run (`SV_LAST`, byte 53: the
-next grid's slot; byte 52 is left for the title's work). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
-event progress and best places, the driver's three initials and the options
-byte; bytes 52..63 are spare (52 was round 4's SV_OPEN in the code's first
-build, read by nothing: a save with it set loads as any other). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
-each with its own magic word and checksum, and the block is written to its
-slot on every purchase, sale, change of car, change of option and result —
-except in a DEBUG session ("The code"), when nothing is. A
-slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
-— never a half-read career. There is one copy of each: a write torn by a
-power cut loses that career (accepted; see §8).
+**The career.** A 64-byte block (`forge_gt.inc` SV_*): the magic word, a
+checksum, credits (BCD, added in decimal mode), four garage slots each with
+a model, a paint and a 24-bit mask of fitted parts, event progress and best
+places, the driver's three initials, the options byte and (round 4) the
+place of the last race run (`SV_LAST`, byte 53: the next grid's slot); bytes
+52 and 54..63 are spare. The battery holds **three** of them (192 bytes;
+slot *s* at *s* × 64), each with its own magic word and checksum, and the
+block is written to its slot on every purchase, sale, change of car, change
+of option and result — except in a DEBUG session ("The code"), when nothing
+is. A slot that fails either check is an empty slot — NEW GAME on the
+DRIVERS page — never a half-read career. There is one copy of each: a write
+torn by a power cut loses that career (accepted; see §8).
+
+**The save format's version** (tuning phase 1; the owner: drop backward
+compatibility). The magic word is 'F' and then the format's version
+(`SV_VER`, byte 1; `FGT_SAVE_VERSION`, now **2**; the formats before it had
+'G' there, "FG"), and the checksum is seeded with the whole word. A slot of
+any other version fails the magic check and is an ordinary empty slot: NEW
+GAME, the NEW DRIVER page, and the first save writes the slot in the
+current format. There is no migration and no path that reads old data
+(the first release's career without initials, round 4's byte 52 and a parts
+mask from before the class lists all went with it).
+**Rule: bump `FGT_SAVE_VERSION` whenever the save format or the meaning of
+any of its bytes changes** — a new field, a moved one, or a value read
+differently (the parts mask was bumped for because a part's meaning for a
+car changed). `test_a_slot_saved_by_the_previous_format_reads_as_new_game_and_is_overwritten`
+holds the rule's behaviour.
 
 **DRIVERS, NEW DRIVER, OPTIONS.** Three more pages of the same list-and-
 detail menu. DRIVERS is where the scene now opens: it reads each slot into
@@ -1014,6 +1117,41 @@ asks (SURE? Y:), a second Y sells, any other press takes it back. The ONLY
 car is never for sale (YOUR ONLY CAR): 60 % of a cheap car, after a part or
 two, is less than any car costs, and a career with no car and no way to buy
 one could not go on — the first sell rule allowed exactly that (audit-2 N1).
+
+**Class on screen: the badge, the parts' pictures, the cap** (tuning phase
+1; the owner: *"the player can feel but not see what [the class] is …
+show sprites for what that component looks like, and add a class
+indicator to the display that shows what class of car it works for … the
+class display to the dealer window as well … a fancier font styling for the
+class letter, not just our base font."*). All of it is OBJ over the
+showroom's left side (`fgt_show` draws it, `menu.asm` says what):
+
+- **The class badge** (32 x 32, OAM 2, at (8, 36)): a chrome italic racing
+  letter — a bold face drawn for this game, sheared a quarter, coloured as
+  airbrushed chrome (sky white, a dark horizon, warm ground), outlined and
+  drop-shadowed — on a slanted plate with a chrome rim in the class's colour
+  (C green, B blue, A red, S gold). It goes with the car on the turntable
+  (`mn_show`), so it is on the dealer (the car on display), the garage (the
+  car in the slot shown), the tune shop (the current car), HOME and
+  DRIVERS; a page with no car shows none.
+- **The part's picture** (32 x 32, OAM 3, at (60, 36), tune shop only): what
+  the component looks like — the ECU's box and loom, a valve over its
+  polished port, a camshaft, the turbo's snail, the intercooler's core, a
+  silencer, a four-into-one manifold, two gears, a drilled flywheel, a wheel
+  on a wide tyre, a treaded tyre, a slick, a coil spring, a coilover with
+  its reservoir, two brake pads, a drilled disc and caliper, a bucket seat,
+  a carbon bonnet, a roll cage, a rear wing — pixel art drawn in code
+  (`art/fgt/ui/gen_tuning.py`, the 16 x 16 category icons' palette).
+- **Which classes it fits** (four 16 x 16 badges C B A S, OAM 4..7, under the
+  picture): lit where the part fits, the badge palette dimmed where not.
+- **What the car cannot take** is on the list — so a player sees what the
+  next class opens — but in the dim text set, its picture in the dimmed
+  palette, the detail strip's last line NOT FOR CLASS C (the car's class),
+  no preview on the bars, and A refused with the deny sound.
+- **The cap** on each stat bar: the segment of the car's ceiling carries a
+  gold tick in the gap after it, and the segments past it are closed (a dark
+  hatch) — so a bar visibly stops, and why. The dealer shows each car's
+  ceilings too: how far that car can be taken.
 
 ---
 

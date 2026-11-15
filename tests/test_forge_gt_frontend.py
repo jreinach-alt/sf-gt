@@ -284,7 +284,7 @@ def test_buying_a_car_takes_its_price_and_puts_it_on_the_turntable():
             and f"{kg}KG" in detail.replace(" ", "")
         # ---- the turntable: two sprites, one SHOWROOM frame, its own palette ---
         s.m.advance(12)
-        car = s.shown(0, 8)
+        car = s.shown(0, 2)
         assert len(car) == 2 and all(c["large"] for c in car), f"turntable sprites: {car}"
         meta = D.show_meta()
         gx, gy = meta["screen"]["home"]                  # the turntable's centre (the art's)
@@ -329,10 +329,10 @@ def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(page, m
         for _ in range(64 * 4 + 16):
             s.m.advance(1)
             have = s.u16("ES_FGT_SH", "menu", 6)
-            if have == 0xFFFF or not s.shown(0, 8):
+            if have == 0xFFFF or not s.shown(0, 2):
                 continue
             staged = s.u16("ES_FGT_SH", "menu", 8) or s.u16("ES_FGT_SH", "menu", 16)
-            car = s.shown(0, 8)
+            car = s.shown(0, 2)
             flips |= {c["hflip"] for c in car}
             vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_SH_CHR", "menu"), 0, 8, 4)
             if vram != D.show_frame_art(model, have & 0x7F):

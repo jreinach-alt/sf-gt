@@ -188,7 +188,9 @@ def test_engine_parts_shorten_the_sprint_off_the_line():
     stock = run(0, [], [(260, {"b": True})])
     tuned = run(0, ENGINE, [(260, {"b": True})])
     a, b = frames_to(stock, 400), frames_to(tuned, 400)
-    assert b < a * 0.85, f"400 texels: {a} ticks stock, {b} with the engine parts"
+    # (tuning phase 1: the PICO 13 takes three of the five engine parts and its
+    # ACC stops at its ceiling, 4 — a tenth quicker, where it was a third)
+    assert b < a * 0.92, f"400 texels: {a} ticks stock, {b} with the engine parts"
     # and the distance really is the speed, integrated
     assert abs(path_length(stock) - sum(t["SPD"] for t in stock) / 256.0) < 4.0
 
@@ -235,7 +237,7 @@ def test_gearing_raises_the_top_speed_the_hud_shows():
     assert stock == want([]), f"stock top speed reads {stock}, its row says {want([])}"
     assert geared == want(GEARING), \
         f"geared top speed reads {geared}, its row says {want(GEARING)}"
-    assert geared >= stock + 20
+    assert geared >= stock + 10                  # (TOP 1 -> 2: its ceiling, phase 1)
 
 
 def test_brake_parts_shorten_the_stop():
@@ -246,7 +248,7 @@ def test_brake_parts_shorten_the_stop():
         return v0, path_length(tr[i:])
     (v_a, d_a), (v_b, d_b) = stop_distance([]), stop_distance(BRAKES)
     assert v_a == v_b, "the two cars were not doing the same speed when they braked"
-    assert d_b < d_a * 0.85, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
+    assert d_b < d_a * 0.90, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
 
 
 LEAD_IN = 240          # ticks of throttle from the grid of the oval before the corner
@@ -358,6 +360,13 @@ def test_the_handbrake_starts_a_slide_and_letting_it_go_ends_it():
     assert after[-1] <= hold, f"off the handbrake the nose still leads by {after[-1]} (held angle {hold})"
 
 
+# (Tuning phase 1: a PICO 13 takes tyres and suspension up to the same GRIP
+# ceiling, 5, so the three would no longer differ on it. A HALCYON C, class
+# B, takes RACE COMPOUND (GRIP 5 -> 8) and RACE DAMPERS (GRIP 6, HND 6 -> 9):
+# smaller gains than the old unlimited ones, hence the lower margins.)
+TUNE_CAR = 2
+
+
 def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
     """Holding full lock at speed (an arc at the tyres' limit: see above).
 
@@ -367,10 +376,10 @@ def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
                 heading has turned further. (The suspension parts also carry a
                 grip level each in the catalogue.)"""
     def corner(parts):
-        tr, n = corner_from_the_grid(0, parts, [(70, {"b": True, "left": True})])
+        tr, n = corner_from_the_grid(TUNE_CAR, parts, [(70, {"b": True, "left": True})])
         assert n >= 40, f"only {n} ticks of the corner on the road"
         nose = (tr[LEAD_IN - 1]["H"] - tr[LEAD_IN + 5]["H"]) & 0xFFFF
-        return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(0, parts)[2])
+        return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(TUNE_CAR, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
     assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
     half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
@@ -378,14 +387,16 @@ def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
         limit = CAT.a_lat(car["level"])
         assert abs(car["grip"] - limit) < half_a_level, \
             f"{name}: the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
-    assert slicks["grip"] > stock["grip"] * 1.15, f"slicks {slicks} against stock {stock}"
-    assert susp["nose"] > stock["nose"] * 1.10, \
+    assert slicks["grip"] > stock["grip"] * 1.12, f"slicks {slicks} against stock {stock}"
+    assert susp["nose"] > stock["nose"] * 1.06, \
         f"six ticks of lock turned the nose {stock['nose']} units stock, {susp['nose']} with suspension"
 
 
 def test_a_tuned_car_covers_the_same_road_in_less_time():
     """The scripted driver takes each car through the same third of a lap of
-    SUNSET BAY; the car with every part fitted gets there sooner."""
+    SUNSET BAY; the car with every part fitted gets there sooner. (Phase 1:
+    a PICO 13 with every part it takes is at its ceilings, 4/2/5/5/9 — a
+    few per cent quicker, not the fifth it was with every part on it.)"""
     def sector(parts):
         with Session() as s:
             on_the_grid(s, 0, parts, event=0)
@@ -397,7 +408,7 @@ def test_a_tuned_car_covers_the_same_road_in_less_time():
                 s.m.advance(1, pad1=autopilot(s, path, c))
             raise AssertionError("the sector was never completed")
     stock, tuned = sector([]), sector(EVERYTHING)
-    assert tuned < stock * 0.80, f"the sector took {stock} ticks stock and {tuned} fully tuned"
+    assert tuned < stock * 0.95, f"the sector took {stock} ticks stock and {tuned} fully tuned"
 
 
 # ---------------------------------------------------------------------------
