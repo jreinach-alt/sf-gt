@@ -69,7 +69,10 @@ def measure(event: int, seconds: float, noline: bool = False) -> dict:
             win = (p[1] - p[0]) % lines
             if (p[7] - p[0]) % lines <= win and (p[8] - p[0]) % lines <= win:
                 costs.append(((p[8] - p[7]) % lines, racing, g.race("US_TICKS")))
-            if wide and p[9]:
+            # car 5's part stamps count on the same rule: only a frame whose
+            # race tick wrote every one of them (audit-2 A2-6: unchecked, a
+            # stale stamp read as a 248-line part of a 56-line tick)
+            if wide and p[9] and all((p[k] - p[0]) % lines <= win for k in (9, 10, 11, 12, 13, 15)):
                 # car 5's tick, by part (the profiling build's FGT_PROF5 stamps):
                 # 9 in, 13 speed done, 14 a station step done (stale when none),
                 # 15 maneuver/pass done, 10 placed, 11 tracked, 12 rescued

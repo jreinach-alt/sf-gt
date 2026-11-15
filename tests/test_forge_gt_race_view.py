@@ -692,6 +692,15 @@ def test_rivals_are_drawn_where_the_camera_projects_them_and_at_the_right_size()
                     assert (b[2] - b[0], b[3] - b[1]) == (hw, hh), \
                         f"car {n} waiting for its upload is drawn {b[2]-b[0]}x{b[3]-b[1]}, " \
                         f"its slot holds tier {have >> 8} ({hw}x{hh})"
+                    # ...and where the camera puts it, by the held frame's
+                    # anchor (the projection does not depend on the frame
+                    # held: audit-2 A2-5)
+                    gx = b[0] + meta[f"FGT_CAR_T{have >> 8}_ANCHOR_X"]
+                    gy = b[1] + meta[f"FGT_CAR_T{have >> 8}_ANCHOR_Y"]
+                    tol = 3 if v > 90 else 5
+                    assert abs(gx - sx) <= tol and abs(gy - sy) <= tol, \
+                        f"car {n} (waiting for its upload): drawn at ({gx},{gy}), " \
+                        f"the camera puts it at ({sx:.1f},{sy:.1f})"
                     pending += 1
                     continue
                 w, hgt, _body = G.TIERS[tier]

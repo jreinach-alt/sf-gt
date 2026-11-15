@@ -362,10 +362,11 @@ def test_a_rival_pushed_as_far_as_a_push_goes_rejoins_without_a_jump(pushes):
     offset from the centre line a sixteenth inside FGT_LN_ROOM, so up to 40
     texels off its own line (fgtl_bump's bound), with the contact hold a push
     leaves. Every tick from there until it is back on its line, read from its
-    world position (CAR_X/FX, CAR_Y/FY) and CF_LAT: it never moves across the
-    road more than a quarter of a texel a texel of its run (the FIRM curve's
-    steepest is 0.13; a tick's step of the curve table is up to twice its
-    mean), its world position never steps more than a texel beyond its speed
+    world position (CAR_X/FX, CAR_Y/FY) and CF_LAT: over any three ticks it
+    never moves across the road more than 0.16 of a texel a texel of its run
+    (the FIRM curve's steepest is 0.13), nor 0.30 in one (a tick's step of
+    the curve table is up to twice its mean: 0.257 at the true maximum push,
+    audit-2 A2-4), its world position never steps more than a texel beyond its speed
     in a tick (a jump is tens of texels), and it is back on its line within
     six seconds."""
     deepest = 0.0
@@ -375,10 +376,19 @@ def test_a_rival_pushed_as_far_as_a_push_goes_rejoins_without_a_jump(pushes):
             tr = p["trace"]
             assert abs(p["lat0"]) >= 15.0, f"event {ev} car {p['car']}: placed only {p['lat0']:.1f} off its line"
             deepest = max(deepest, abs(tr[0]["lat"]))
+            for k3 in range(3, len(tr)):
+                # over three ticks (audit-2 A2-4: one tick's step of the curve
+                # table at the true maximum push reaches 0.257 a texel run; over
+                # three the rejoin is 0.157 at most, the FIRM curve 0.13)
+                run3 = sum(max(tr[k]["spd"], 64) / 256.0 for k in range(k3 - 2, k3 + 1))
+                dl3 = abs(tr[k3]["lat"] - tr[k3 - 3]["lat"])
+                assert dl3 <= 0.16 * run3 + 0.01, \
+                    f"event {ev} car {p['car']} side {p['side']}: offset {tr[k3 - 3]['lat']:+.2f} -> " \
+                    f"{tr[k3]['lat']:+.2f} in three ticks at {run3 / 3:.2f} texels a tick (tick {tr[k3]['t']})"
             for q, r in zip(tr, tr[1:]):
                 run = max(r["spd"], 64) / 256.0
                 dl = abs(r["lat"] - q["lat"])
-                assert dl <= 0.25 * run + 0.01, \
+                assert dl <= 0.30 * run + 0.01, \
                     f"event {ev} car {p['car']} side {p['side']}: offset {q['lat']:+.2f} -> {r['lat']:+.2f} " \
                     f"in a tick at {r['spd'] / 256:.2f} texels a tick (tick {r['t']})"
                 dx = ((r["x"] - q["x"] + 32768) % 65536) - 32768
@@ -484,3 +494,103 @@ def test_a_race_is_tick_for_tick_the_same_on_either_console(regions):
                         f"({len(bad)} of {len(common)})"
         assert regions["ntsc"]["races"][ev]["contacts"] > 0, \
             f"event {ev}: the player never touched a rival: the bump path was not driven"
+
+
+# --- the baked-lines audit-2's constructions (A2-1, A2-2, A2-3, passing) --------------
+def case(*args) -> dict:
+    """tests/fgt_lines_cases.py in its own process (one emulator a process)."""
+    r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_lines_cases.py"), *map(str, args)],
+                       cwd=SUPERFORGE, capture_output=True, text=True, timeout=3600)
+    line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTCASE ")]
+    assert r.returncode == 0 and line, f"case {args} failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+    return json.loads(line[-1][8:])
+
+
+@pytest.mark.parametrize("track", [5, 1])     # GRAND CIRCUIT, PINE RIDGE
+def test_two_rivals_released_level_on_meeting_lines_do_not_grind(track):
+    """Audit-2 A2-1 (A1-1 untested): two rivals put level, from rest, by the
+    kernel's own rescue, a few or 20-40 stations before a place where the
+    INSIDE and WIDE lines (more than 18 texels apart) meet, and released on
+    one frame — four placements a circuit, both ways round. Read from the
+    kernel's own contact hold (lines_watch.kernel_contacts): the pair never
+    grinds — at most one contact tick between them in any placement (the
+    rule that drops the one behind back: without it, 25 and 38 ticks on
+    GRAND CIRCUIT, boxes 10 texels apart)."""
+    r = case("level", track)
+    sc = r["scenarios"]
+    assert sum(s["placed"] for s in sc) >= 3, f"track {track}: only {sum(s['placed'] for s in sc)} placements"
+    for s in sc:
+        if s["placed"]:
+            assert s["pair_contacts"] <= 1, \
+                f"track {track}, waypoint {s['w']} lines {s['lines']}: the pair touched on " \
+                f"{s['pair_contacts']} ticks ({s['rival_contacts'][:6]})"
+
+
+def test_a_rival_in_a_contact_hold_still_follows_the_car_ahead():
+    """Audit-2 A2-2: a contact used to blind a rival for its eight-tick hold
+    (fgtl_bump cleared its CF_FOL and the hold skipped fgtl_seek), so one
+    that touched a slower car from behind drove on toward its own pace into
+    it, touched again, re-armed the hold — 71 contact ticks on end in the
+    auditor's construction. GRAND CIRCUIT, the player parked, the pole car
+    cut to 3.0 texels a tick so the field queues behind it; a rival one to
+    three stations behind it in its strip is given what a contact leaves
+    (the hold, a texel off its line, no car followed) at the pole car's
+    speed (fgt_lines_cases.py bump). Through the hold it sees the car ahead
+    (its CF_FOL names it by its second turn) and never runs more than a
+    sixteenth of a texel a tick faster than it; and in the four seconds that
+    follow no run of contact ticks between the two (the kernel's hold)."""
+    r = case("bump", 5)
+    sc = r["scenarios"]
+    assert len(sc) >= 2, f"only {len(sc)} placements"
+    for s in sc:
+        hold = s["hold"]
+        assert len(hold) >= 7, f"rival {s['b']}: a hold of {len(hold)} ticks"
+        assert any((f & 0x0F) == (5 * 2 | 1) for _d, f in hold[:8]), \
+            f"rival {s['b']} at station {s['station']}: blind through the hold (CF_FOL {[f for _d, f in hold]})"
+        assert max(d for d, _f in hold[4:]) <= 16, \
+            f"rival {s['b']}: {max(d for d, _f in hold[4:]) / 256:.2f} texels a tick faster than the car " \
+            f"ahead in the hold"
+        assert s["pair_run"] <= 2, f"rival {s['b']}: {s['pair_ticks']} contact ticks, {s['pair_run']} on end"
+
+
+def test_a_rival_held_up_by_a_slower_one_gets_by():
+    """The owner: rivals "pass each other when needed". A reversed-pace grid
+    (fgt_lines_cases.py swap: the pace of rivals 1 and 5, and 2 and 4,
+    swapped at the green — the slowest car's pace on the second slot from
+    pole, the quickest's at the back) on GRAND CIRCUIT (the GRAND FINAL's
+    field), the player parked, three laps. Before (audit-2 §7) the quicker
+    cars ran as a train behind slower ones for laps. Now the quickest car
+    (its own lap alone, lines_model, at least 2 % quicker than every car it
+    started behind) is ahead of all of them at the end, its last lap within
+    1 % of that lap alone — with no rival-rival contact (the kernel's hold),
+    no wheel off the road, no give-way over 3 s and no crawl over 1.5 s
+    (more than a texel a tick under its pace and every car ahead)."""
+    r = case("swap", 11, "parked", 3)
+    alone = {int(k): v for k, v in r["alone"].items()}
+    q = min(alone, key=alone.get)
+    slower = [i for i in alone if i > q and alone[i] >= alone[q] * 1.02]   # ahead of it on the grid
+    print(f"alone {alone}; laps {r['laps']}; order {r['final_order']}; changes {r['changes']}")
+    assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
+    assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
+    assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
+    assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
+    order = r["final_order"]
+    assert slower and all(order.index(q) < order.index(i) for i in slower), \
+        f"rival {q} (alone {alone[q]:.2f} s) did not get by {slower}: order {order}"
+    last = r["laps"][str(q)][-1]
+    assert last <= alone[q] * 1.01, f"rival {q}'s last lap {last:.2f} s, alone {alone[q]:.2f} s"
+
+
+def test_a_give_way_in_a_reversed_grid_neither_grinds_nor_crawls():
+    """Audit-2 A2-3: a give-way level with (or ahead of) the car it gave way
+    to was not looked at by that car (fgtl_inway skipped any car whose pass
+    named it), the two ground together and the give-way crawled at 1.5
+    texels a tick; in a train it could not drop back and held the give-way.
+    The reversed-pace grid of ROOKIE CUP 2 with the sweep's driver racing
+    in it: no rival-rival contact (the kernel's hold), no give-way over 3 s,
+    no crawl over 1.5 s."""
+    r = case("swap", 1, "sweep", 2)
+    print(f"yield {r['yield_max']} crawl {r['crawl_max']} order {r['final_order']} changes {r['changes']}")
+    assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
+    assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
+    assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"

@@ -99,6 +99,8 @@ CAR_PY0   = US_CARS + CF_PY0 * FGT_CAR_STRIDE
 CAR_PX1   = US_CARS + CF_PX1 * FGT_CAR_STRIDE
 CAR_PY1   = US_CARS + CF_PY1 * FGT_CAR_STRIDE
 CAR_TAN   = US_CARS + CF_TAN * FGT_CAR_STRIDE
+CAR_HELD  = US_CARS + CF_HELD * FGT_CAR_STRIDE
+CAR_LET   = US_CARS + CF_LET * FGT_CAR_STRIDE
 FGTL_ST   = fgt_lines_st_bin
 FGTL_CELL = fgt_lines_cell_bin
 FGTL_CURVE = fgt_lines_st_bin + FGT_LN_CURVE
@@ -131,7 +133,9 @@ FGT_LN_PASS_WIN = 12                    ; ...and the two lines stay apart for th
                                         ; the pace it has over that car (fgtl_reach)
 FGT_LN_ABORT = 8                        ; still not by with this few cells of
                                         ; window left: it drops back behind
-FGT_LN_YIELD = 256                      ; ...at the passed car's speed less this
+FGT_LN_YIELD = 256                      ; ...at the passed car's PACE less this (its
+                                        ; speed, scrubbed by contact, held the two
+                                        ; side by side: audit-2 A2-3)
 FGT_LN_CRAWL = 384                      ; ...but never slower than this (8.8)
 FGT_LN_NEAR = 64                        ; texels: no pass or merge begins with the
                                         ; player this near
@@ -149,7 +153,20 @@ FGT_LN_CONV = 6                         ; cells: two cars on lines that come wit
                                         ; 15 texels of each other in fewer than
                                         ; this many (the bake's passing window),
                                         ; the one level or behind drops back
-FL_ON    = 1                            ; CAR_FOL: following (| that car * 2)
+; TICK: ok — counted in a car's turns, one race tick in four, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_LN_PATIENCE = 45                    ; turns (3 s) a quicker car follows a
+                                        ; slower one before it asks to be let by:
+                                        ; a pass may then begin on a window long
+                                        ; enough at its pace over the other car
+                                        ; PLUS the eighth that car lifts by, and
+                                        ; that car lifts (CAR_LET) while it is
+                                        ; passed (the owner: "pass each other when
+                                        ; needed" — a 2-3 % quicker car never had
+                                        ; a window long enough: audit-2 §7)
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_LN_LET = 8                          ; ticks a passed car lifts for each turn of
+                                        ; the car asking (refreshed while it asks)
+FL_ON    = 1                           ; CAR_FOL: following (| that car * 2)
 FL_CLOSE = 16                           ; ...a station behind it: a little under its speed
 FL_BACK  = 32                           ; ...level with it, or a station behind on a
                                         ; line meeting this one's: three quarters
@@ -166,6 +183,8 @@ PS_YIELD = 128                          ; ...dropping back behind
 PS_BACK  = 256                          ; ...dropped back: no longer under the passed
                                         ; car's speed, it follows whoever is ahead
                                         ; and goes home when its own strip is clear
+PS_PUSH  = PS_BACK << 1                 ; ...a pass asked for (held up FGT_LN_PATIENCE):
+                                        ; the passed car lifts while it lasts
 
 ; per circuit: its sections (LB_*), copied to US_LNB at race setup
 fgtl_trk:
@@ -424,6 +443,8 @@ fgtl_arm:
     stz a:CAR_HIT, x
     stz a:CAR_MFROM, x
     stz a:CAR_FOL, x
+    stz a:CAR_HELD, x
+    stz a:CAR_LET, x
     lda #$FFFF
     sta a:CAR_CELL, x                   ; (no pace worked out yet)
     jsr fgtl_station
@@ -1108,8 +1129,25 @@ fgtl_tick:
     ; down at FGT_LN_DECEL to the pace and no further ------------------------
     lda a:CAR_TGTE, x
     sta z:RC_D1                         ; the pace, or the car followed's speed
-    ; ---- dropping back from a pass: under the passed car's speed, but never
-    ; under FGT_LN_CRAWL (a car it yields to may be held by it in turn: two
+    ; ---- letting a held-up car by (it asked: fgtl_pass, PS_PUSH): an eighth
+    ; under its pace while that car's pass lasts -----------------------------
+    lda a:CAR_LET, x
+    beq @nolet
+    dec a
+    sta a:CAR_LET, x
+    lda z:RC_D1
+    lsr
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc z:RC_D1                         ; its pace less an eighth
+    sta z:RC_D1
+@nolet:
+    .a16
+    .i16
+    ; ---- dropping back from a pass: under the passed car (its speed or its
+    ; pace: below), but never under FGT_LN_CRAWL (a car it yields to may be held by it in turn: two
     ; cars each matching the other's speed came to a stop, found in the
     ; spike's passing scenario) ----------------------------------------------
     lda a:CAR_PASS, x
@@ -1130,7 +1168,24 @@ fgtl_tick:
     bra :++
 :   .a16
     .i16
+    ; (a pass's give-way: under the passed car's SPEED while that car is
+    ; ahead of it — the passed car does not look behind; level with it or
+    ; ahead of it, under its PACE: the passed car now drops back behind a
+    ; give-way there (fgtl_inway), and under its speed the two would hold
+    ; each other down; its speed, scrubbed by contact, held the give-way
+    ; beside it down to a crawl, audit-2 A2-3)
+    jsr fgtl_gap                        ; + = the passed car ahead of this one
+    beq @ylvl
+    bmi @ylvl
     lda a:CAR_SPD, y
+    bra @ysub
+@ylvl:
+    .a16
+    .i16
+    lda a:CAR_TGTE, y
+@ysub:
+    .a16
+    .i16
     sec
     sbc #FGT_LN_YIELD
 :   .a16
@@ -1337,8 +1392,19 @@ fgtl_tick:
     lda a:CAR_LAT, x
     beq @online
     lda a:CAR_HIT, x
-    bne @put                            ; (held where a contact put it)
-    bra @rej
+    beq @rej
+    ; ---- held where a contact put it: on its turn it still sees the car in
+    ; its way and follows it (blind for the hold, a car that ran into the
+    ; back of a slower one drove into it again and again: 71 contact ticks
+    ; on end, audit-2 A2-2) ---------------------------------------------------
+    txa
+    lsr
+    clc
+    adc z:US_TICKS
+    and #3
+    bne @put
+    jsr fgtl_seek
+    bra @put
 @online:
     .a16
     .i16
@@ -1829,7 +1895,10 @@ fgtl_bump:
     .i16
     stz a:CAR_MK, x
     stz a:CAR_MFROM, x
-    stz a:CAR_FOL, x
+    ; (CAR_FOL kept: the car it was following is still ahead of it — cleared
+    ; here, a car that touched the back of a slower one ran into it again
+    ; for the hold, and re-armed it: audit-2 A2-2; fgtl_seek renews it on
+    ; the car's turns through the hold)
     lda #FGT_LN_HIT
     sta a:CAR_HIT, x
 @no:
@@ -2200,10 +2269,14 @@ fgtl_inway:
     .a16
     .i16
     lda a:CAR_PASS, y                   ; (passing this car: not in its way —
-    and #$0F                            ;  it is the one to give way)
-    dec a
-    cmp a:LN_CAR
+    bit #(PS_YIELD | PS_BACK | PS_HOME) ;  it is the one to give way. But a car
+    bne :+                              ;  GIVING way, dropped back or going home
+    and #$0F                            ;  is in its way like any other: one level
+    dec a                               ;  with this car, unseen, ground against
+    cmp a:LN_CAR                        ;  it, audit-2 A2-3)
     beq @no
+:   .a16
+    .i16
     jsr fgtl_gap
     bmi @no
     bne @ahd
@@ -2550,9 +2623,23 @@ fgtl_pass:
     .a16
     .i16
     jsr fgtl_seek
+    bne @someone
+    ; ---- nobody in the way: the count of turns held up runs down, a turn
+    ; in four (a slower car on the same line pulls three to five stations
+    ; clear on every straight and is caught in every bend: cleared there,
+    ; the count never reached FGT_LN_PATIENCE behind a car 2 % slower for
+    ; three laps — the reversed-pace grid)
+    lda a:CAR_HELD, x
+    beq :+
+    lda z:US_TICKS
+    and #12
     bne :+
-    rts                                 ; (nobody in the way)
+    dec a:CAR_HELD, x
 :   .a16
+    .i16
+    rts
+@someone:
+    .a16
     .i16
     lda a:CAR_FOL, x                    ; (in another strip, its line meeting
     and #FL_CONV                        ;  this one's: follow only)
@@ -2588,12 +2675,37 @@ fgtl_pass:
     adc #FGT_LN_PASS_DV
     cmp a:CAR_TGTE, x
     bcc :+
-    rts
+    rts                                 ; (no quicker HERE — a bend both take
+                                        ;  at the line's speed: still held up,
+                                        ;  the count kept)
+:   .a16
+    .i16
+    lda a:CAR_HELD, x                   ; held up behind it another turn
+    cmp #255
+    bcs :+
+    inc a
+    sta a:CAR_HELD, x
+:   .a16
+    .i16
+    ; ---- held up FGT_LN_PATIENCE turns: it asks to be let by — the other car
+    ; will lift by an eighth of its pace through the pass (CAR_LET), so the
+    ; window needed is the one at its pace over that car PLUS that eighth
+    lda a:LN_CY0
+    lsr
+    lsr
+    lsr
+    sta a:LN_T0                         ; the eighth the other car lifts by
+    lda a:CAR_HELD, x
+    cmp #FGT_LN_PATIENCE
+    bcs :+
+    stz a:LN_T0                         ; (not yet: no lift)
 :   .a16
     .i16
     lda a:CAR_TGTE, x                   ; by how much (64ths of a texel a tick,
     sec                                 ;  a byte: fgtl_reach)
     sbc a:LN_CY0
+    clc
+    adc a:LN_T0
     lsr
     lsr
     cmp #256
@@ -2620,6 +2732,28 @@ fgtl_pass:
     cmp a:LN_U1Y
     bcc @nc
     beq @nc
+    ; ---- a longer window, taken only if that line's strip is clear here: a
+    ; quicker car behind a slower one on INSIDE, the next car of the train
+    ; on MIDDLE, looked only at MIDDLE (its longest) and never passed — WIDE
+    ; was free (the reversed-pace grid, audit-2 §7). (fgtl_dat and
+    ; fgtl_clear spend LN_U1X and LN_U1Y: kept on the stack, word for word;
+    ; pla / ply leave C, fgtl_clear's answer)
+    pha                                 ; its window
+    phy                                 ; the line
+    lda a:LN_U1X
+    pha
+    lda a:LN_U1Y
+    pha
+    tya
+    jsr fgtl_dat
+    jsr fgtl_clear
+    pla
+    sta a:LN_U1Y
+    pla
+    sta a:LN_U1X
+    ply
+    pla
+    bcc @nc                             ; (taken: the next line)
     sta a:LN_U1Y
     sty a:LN_CX1                        ; ...on this line
 @nc:
@@ -2671,7 +2805,14 @@ fgtl_pass:
     stz a:CAR_FOL, x
     lda a:LN_U0X
     ora #PS_ON
+    ldy a:CAR_HELD, x
+    cpy #FGT_LN_PATIENCE
+    bcc :+
+    ora #PS_PUSH                        ; (asked for: the other car lifts)
+:   .a16
+    .i16
     sta a:CAR_PASS, x
+    stz a:CAR_HELD, x
     lda a:LN_CX1
     jmp fgtl_switch
 @letin:
@@ -2709,6 +2850,14 @@ fgtl_pass:
     lda a:CAR_PASS, x
     and #$0E
     tay
+    lda a:CAR_PASS, x                   ; a pass asked for, still on: the passed
+    and #(PS_PUSH | PS_YIELD | PS_BACK) ;  car lifts another turn (it runs out
+    cmp #PS_PUSH                        ;  FGT_LN_LET ticks after the pass ends
+    bne :+                              ;  or gives way)
+    lda #FGT_LN_LET
+    sta a:CAR_LET, y
+:   .a16
+    .i16
     jsr fgtl_gap                        ; + = the passed car is ahead
     sta a:LN_T1
     lda a:CAR_PASS, x
@@ -2760,7 +2909,11 @@ fgtl_pass:
     bra :++
 :   .a16
     .i16
-    lda a:LN_T1
+    lda a:LN_T1                         ; (a pass's: a station or more AHEAD of
+    bmi @dropped                        ;  the passed car — under its pace there
+                                        ;  it gets ahead — nothing to drop back
+                                        ;  from: in a train it held the give-way
+                                        ;  for 7 s, audit-2 A2-3's remedy)
 :   .a16
     .i16
     cmp #3

@@ -52,7 +52,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 62
+FGT_CAR_FIELDS = 64
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -123,8 +123,11 @@ FGT_CAR_FIELDS = 62
     CF_PY1
     CF_TAN                      ; the tangent's heading at the next station
                                 ; (fgt_sin byte offset: 2048 a turn)
+    CF_HELD                     ; its turns spent held up behind a slower car
+                                ; (fgt_lines.asm fgtl_pass: FGT_LN_PATIENCE)
+    CF_LET                      ; ticks left lifting to let a held-up car by
 .endenum
-.assert CF_TAN + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_LET + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0
@@ -155,11 +158,21 @@ FGT_HARD_HOLD   = 60            ; HARD: ticks a rescued player's car is held at
 FGT_ROCKET_WIN  = 60            ; the window: US_TIMER below this, from the
                                 ; last beep (59) to the green (0) — one second
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
-FGT_BOOST_TICKS = 30            ; the boost lasts this long (half a second)...
+FGT_BOOST_TICKS = 45            ; the boost lasts this long (three quarters of a second)...
 ; TICK: ok — a per-tick acceleration, and a race tick is 1/60 s on either console (scenes/race.asm)
-FGT_BOOST_ACC   = 655           ; ...pulling this much more: 1/65536 texel a
-                                ; tick a tick (0.010; a HALCYON C pulls 0.022
-                                ; off the line)
+FGT_BOOST_ACC   = 1311          ; ...pulling this much more: 1/65536 texel a
+                                ; tick a tick (0.020; a HALCYON C pulls 0.022
+                                ; off the line, so about twice its own pull).
+                                ; Round-4 remediation (the owner: "it should
+                                ; be pretty obvious when you nail the start
+                                ; time"): from mid-grid a nailed start passes
+                                ; the car beside within the first second (+21
+                                ; to +31 texels on three circuits, a plain
+                                ; start -3 to -12) and is 57-75 texels up on
+                                ; a plain one at two seconds (it was 0.010 for
+                                ; 30 ticks: +13 to +15 at one second, level
+                                ; with that car). docs/audit/forge_gt-round4-
+                                ; race-remediation-1.md
 
 FGT_REV_STEPS  = 24             ; the engine ladder: rev steps (one sound each)
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
