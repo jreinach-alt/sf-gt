@@ -97,3 +97,51 @@ name = "fgt_race_obj"
 bytes = 7168             # the race's non-car OBJ tiles, laid out as they sit
                          # in VRAM (tools/fgt/pack.py pack_race_obj): 64 tiles
                          # of the HUD's dynamic strip + 160 fixed tiles
+
+[[claims.rom]]
+name = "fgt_title_fx"
+bytes = 8192             # the title's effect sprites (tools/fgt/title_fx.py):
+                         # one OBJ name table, 256 tiles
+
+[[claims.rom]]
+name = "fgt_title_fx_pal"
+bytes = 96               # OBJ palettes 0..2 for them
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_title_band"
+bytes = 2816             # the title sweep's OBJ window, every line at every
+                         # band position (2,756 B), read by indirect HDMA
+
+# --- the power-on intro (tools/fgt/intro_fx.py) --------------------------------
+[[claims.rom]]
+name = "fgt_intro_obj"
+bytes = 19456            # the emblem's frames: ring quadrants (512 B each, 31
+                         # today: sizes, and the dissolve's steps) then discs
+                         # (128 B each, 23), streamed to OBJ VRAM in VBlank
+                         # when the drawn frame changes
+
+[[claims.rom]]
+name = "fgt_intro_pal"
+bytes = 160              # OBJ palettes 3..7 for them
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_intro_tl"
+bytes = 4864             # a 16-byte record a frame (301 today, room for 304)
+dma_source = false
+
+[[claims.rom]]
+name = "fgt_intro_card_chr"
+bytes = 3072             # the SuperForge card's 4bpp tiles: a blank, the
+                         # words', the lines' (92 today, 96)
+
+[[claims.rom]]
+name = "fgt_intro_card_map"
+bytes = 5888             # the words' 32 x 28 map words (BG1), then the
+                         # lines' 64 x 32 (BG2)
+
+[[claims.rom]]
+name = "fgt_intro_card_pal"
+bytes = 32               # its sixteen colours
+dma_source = false

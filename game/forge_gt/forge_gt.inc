@@ -203,10 +203,14 @@ SV_OPT     = 51                 ; the options (OPT_* bits)
 OPT_MPH    = 1 << 0             ; speeds in mph (and the parts in that spelling)
 OPT_MANUAL = 1 << 1             ; the player changes gear: L down, R up
 OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty")
-; (byte 52 is left alone: the title's secret-code work may claim it)
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
+                                ; bytes 52 and 54..63: spare (summed; 52 was round 4's
+                                ; SV_OPEN, written by its first build and read by
+                                ; nothing: a save with it set loads as any other)
+FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
+                                ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
 SV_SIZE    = 64
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)

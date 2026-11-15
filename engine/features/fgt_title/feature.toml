@@ -1,0 +1,115 @@
+# fgt_title — SUPERFORGE GT's title-screen effects (scene-scoped, the title):
+# a light sweeping across the logo, glints on the car, a glow around PRESS
+# START. All three are sprites over fgt_screen's BG1 picture; the data is
+# tools/fgt/title_fx.py's, made from the converted picture so the sprites sit
+# on the pixels the PPU draws.
+#
+#   the sweep    48 16x16 sprites hold the logo's letters one step brighter
+#                each in its own colour. The OBJ window hides them except in
+#                two slanted bands, set per scanline by an indirect HDMA
+#                channel (WH0..WH3) reading tools/fgt/title_fx.py's band blob
+#                in ROM: a frame of the sweep is one pointer, written into one
+#                of two tiny tables while the other is on screen. The bands
+#                cross the logo in 105 frames out of every 256. Rows below the
+#                logo get a full-width window: the other sprites show there.
+#   the glints   a four-point star in three sizes, popping on the headlights,
+#                the rear rim and the rear wing in turn.
+#   the glow     a two-pixel ring around PRESS START, coloured in bands; the
+#                glow palette rotates in VBlank, a warm wave through it. It
+#                blinks with the prompt.
+#
+# No colour math: every effect sprite is opaque, its colours chosen so it
+# reads as light. The scene's TM (fgt_screen) already has OBJ on.
+name = "fgt_title"
+role = "feature"
+depends = ["oam_sprites", "fgt_ui_rom"]
+
+[[claims.vram]]
+name = "fgt_ti_chr"
+kind = "chr"
+obj = true
+tiles = 512              # two OBJ name tables: the effects' 16-tile-wide
+                         # grid (tools/fgt/title_fx.py), then the intro's
+                         # emblem frames, streamed (tools/fgt/intro_fx.py)
+tile_bytes = 32
+
+[[claims.vram]]
+name = "fgt_ti_lines_map"
+kind = "tilemap"
+shape = "64x32"
+words = 0x800            # the intro card's lines on BG2 (fgt_screen_fade.asm):
+                         # 64 x 32 so the scroll, kept to 0..23 along the
+                         # diagonal, never reaches the map's edge — the
+                         # lines' 24-px pattern does not divide 256
+
+[[claims.cgram]]
+name = "fgt_ti_pal"
+words = 48
+at = 128                 # OBJ palettes 0 (sweep), 1 (glints), 2 (glow)
+
+[[claims.oam]]
+name = "fgt_ti_oam"
+sprites = 58             # 6 glow, 4 glints, 48 sweep
+at = 0
+
+[[claims.cgram]]
+name = "fgt_ti_ipal"
+words = 80
+at = 176                 # OBJ palettes 3..6 (the emblem's ring and disc k),
+                         # 7 (all white: the flash)
+
+[[claims.oam]]
+name = "fgt_ti_ioam"
+sprites = 8              # the intro's emblem: four discs, the ring's four
+at = 60                  # quadrants (a whole OAM high byte each)
+
+[[claims.hdma]]
+name = "fgt_tiq"
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+band = "scene"
+phase = "vblank"
+channels = 1
+
+[claims.dma]
+vblank_bytes_per_frame = 640         # a ring frame (4 rows x 128 B) and a
+vblank_transfers_per_frame = 6       # disc frame (2 x 64 B)
+
+[[claims.dp]]
+name = "fgt_tin"
+bytes = 28               # the intro's frame, the frames loaded and pending,
+                         # the levels shown, the placing scratch; written
+                         # by fgin_arm before anything reads it
+
+[[claims.dma_init]]
+name = "fgt_ti_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1
+
+[[claims.hdma]]
+name = "fgt_ti_win"
+registers = ["WH0", "WH1", "WH2", "WH3"]
+mode = 4                 # four ports, one byte each, per line
+indirect = true          # the data is fgt_title_band.bin, in ROM
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.wram]]
+name = "fgt_ti_tabs"
+bytes = 32               # two 16-B indirect tables: [top, ->] [repeat 64,
+                         # ->] [1, ->] [0] — the tick points one while the
+                         # other is on screen
+dma_source = true
+
+[[claims.dp]]
+name = "fgt_ti"
+bytes = 22               # the frame count, the back table, the glow's turn,
+                         # a pending palette, the burst, the glints' size
+                         # bits and scratch; the state is written by fgti_arm,
+                         # the scratch by the tick, before anything reads them
+
+[[claims.reg]]
+name = "fgt_ti_regs"
+registers = ["OBSEL", "WOBJSEL", "WOBJLOG", "TMW"]

@@ -487,7 +487,7 @@ Gates, `make <gate>`, every one exit 0: `width-check` (`width_lint: 0
 finding(s) across 288 file(s)`), `tick-check` (`0 NEW finding(s) across 922
 file(s); 352 held by the baseline`), `time-check` (`0 NEW finding(s) across
 344 file(s)`), `cleanroom` (`clean`; a first run caught a test named
-"…leaders_out_run…" — renamed), `map-check` (`0 NEW finding(s) across 344
+a test name containing a retail title — renamed), `map-check` (`0 NEW finding(s) across 344
 file(s); 1610 accessor call site(s)`), `register` (`register OK`),
 `rail-registered` (`rail-registered OK: 43 rail(s)`). `make microzero racer`:
 `008b19045c002c1026f87696e9350472`, `c6021c66b674d3a88c89db16f4708c26` —

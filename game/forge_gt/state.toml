@@ -29,6 +29,10 @@ mvol = "u8"              # the music volume the audio driver was last sent
                          # (main.asm fgt_music_tick)
 song_next = "u8"         # a song to load once the fade-out has silenced the
                          # one playing: its id + 1 (0: none)
+code = "u8"              # non-zero: the title's code was entered this power-on
+                         # (scenes/title.asm): a DEBUG session until power-off.
+                         # Each career chosen is opened in RAM (scenes/menu.asm
+                         # mn_open) and the battery is never written (fgt_save)
 res_place = "u8"         # the last race's result: the player's place (1..6)
 res_time = "u16[3]"      # ...and race time: frames (0..59), seconds, minutes
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
@@ -131,6 +135,7 @@ cars    = "u16[384]"
 [scene.title]
 blink = "u16@dp"         # PRESS START's blink counter
                          # TICK: ok — a cosmetic blink, drives nothing
+codei = "u16@dp"         # presses of the title's code matched so far (0..10)
 
 [scene.menu]
 mtick   = "u16@dp"       # frames since the page was drawn

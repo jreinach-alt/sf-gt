@@ -2033,7 +2033,7 @@ FGT_A      := $(BUILD)/assets/fgt
 FGT_KIT    := scene_mgr input fade oam_sprites split_band region
 FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
               fgt_text_bg fgt_text_pal fgt_cars fgt_hud fgt_fx fgt_screen \
-              fgt_save fgt_show
+              fgt_save fgt_show fgt_title
 FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
               $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
 FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
@@ -2050,7 +2050,9 @@ $(FGT_GAME) &: tools/fgt/gen_game_data.py | $(BUILD)
 $(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
 		tools/fgt/placeholder_sky.py tools/fgt/placeholder_cars.py \
 		tools/fgt/stage_assets.py tools/gen_font.py \
-		$(wildcard tools/fgt/*_convert.py) \
+		$(wildcard tools/fgt/*_convert.py) tools/fgt/title_fx.py \
+		tools/fgt/intro_fx.py art/fgt/ui/src/superforge-logo.svg \
+		art/fgt/ui/logo.py \
 		$(wildcard art/fgt/sky/*.png art/fgt/sky/*.json) \
 		$(wildcard art/fgt/tracks/*.png art/fgt/tracks/*.py art/fgt/tracks/*.json) \
 		$(wildcard art/fgt/cars/frames/*.png art/fgt/cars/*.json) \

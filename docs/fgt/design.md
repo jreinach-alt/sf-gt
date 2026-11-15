@@ -48,6 +48,13 @@ save) → an event
 → lights, laps, flag → results (place, prize, time, unlock) → the money goes
 to the dealer or the tune shop → the next event.
 
+**The title** (round 4) is the key art with three sprite effects on it — a
+light sweeping the logo, glints on the car's headlights and paint, a warm
+glow running round PRESS START (§3, "The title's effects") — and it takes a
+code, entered on the pad, that starts a DEBUG session for that power-on:
+every career chosen has every event unlocked and 5,000,000 CR to buy any car
+with, and nothing is written to the battery (§3, "The code").
+
 ### 1.1 What a part does
 
 A car is five **stat levels**, 0..15 each: ACC, TOP, GRIP, BRK, HND. The
@@ -638,6 +645,33 @@ frame: the effects' OAM block is in front of the cars', and of the slivers
 the PPU drops on an over-full line not one pixel is opaque (the sprites it
 drops are worked out by its rule, their rows read from the tiles in VRAM).
 
+### 2.5 The title and its power-on intro
+
+The title is one 4bpp BG1 picture (896 tiles, eight palettes) with BG3 text
+and sprites over it (§3, "The title's effects"); BG2 is the menus' panel
+layer and is empty on the settled title. The power-on intro (§3, "The
+power-on intro") borrows BG1 and BG2 for the SuperForge card — its scrolling
+lines on BG2, its words on BG1 (BG1's map and tiles pointed at the card's
+until the card has gone dark) — and puts the emblem on sprites in the second
+OBJ name table. Its VRAM (words), as allocated:
+
+| VRAM (words) | |
+|---|---|
+| `$0000` 8,192 | OBJ: the effects' name table (256 tiles), then the intro's (the emblem's ring quadrant at tile 256, its disc at 260, streamed) |
+| `$2000` 14,336 | the picture's tiles (BG1) |
+| `$5800` 2,048 | the card's lines, a 64 x 32 map (BG2 during the card; `fgt_title`'s claim) |
+| `$6000` 2,560 | panel tiles (64) and the card's (92: a blank, the words', the lines'; BG1's tiles too during the card) |
+| `$6C00` 1,024 | the card's words' map (BG1 during the card) |
+| `$7000` | text tiles (BG3) |
+| `$7400` 1,024 | the panel map (BG2: empty on the title) |
+| `$7800` 1,024 | the picture's map |
+| `$7C00` 1,024 | the text map (BG3) |
+
+32,256 of 32,768 words. CGRAM: 0..127 the picture's palettes (during the
+intro: black, the card's palette 1, or the picture's at a level), 128..175 the
+effects', 176..255 the emblem's (palettes 3..6 the ring and disc k, 7 all
+white for the flash). OAM: 0..57 the effects, 60..67 the emblem.
+
 ---
 
 ## 3. The program
@@ -649,7 +683,7 @@ allocator across 125 32 KB windows (`vendor/rom/lorom_4m.cfg`).
 
 | scene | features |
 |---|---|
-| title | `fgt_screen`, `fgt_text_bg` |
+| title | `fgt_screen`, `fgt_text_bg`, `fgt_title` (the effects and the power-on intro) |
 | menu | `fgt_screen` (image, panels, stat bars), `fgt_text_bg`, `fgt_show` (turntable) |
 | race | `fgt_floor`, `fgt_persp`, `fgt_stream`, `split_band`, `fgt_sky`, `fgt_text_bg`, `fgt_text_pal`, `fgt_race`, `fgt_snd`, `fgt_cars`, `fgt_hud`, `fgt_fx` |
 | global | `fgt_text` (the BG3 surface), `fgt_save`, ROM blob features |
@@ -724,8 +758,12 @@ garage slots each with a model, a paint and a 24-bit mask of fitted parts,
 event progress and best places, the driver's three initials, the options
 byte and (round 4) the place of the last race run (`SV_LAST`, byte 53: the
 next grid's slot; byte 52 is left for the title's work). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
+event progress and best places, the driver's three initials and the options
+byte; bytes 52..63 are spare (52 was round 4's SV_OPEN in the code's first
+build, read by nothing: a save with it set loads as any other). The battery holds **three** of them (192 bytes; slot *s* at *s* × 64),
 each with its own magic word and checksum, and the block is written to its
-slot on every purchase, sale, change of car, change of option and result. A
+slot on every purchase, sale, change of car, change of option and result —
+except in a DEBUG session ("The code"), when nothing is. A
 slot that fails either check is an empty slot — NEW GAME on the DRIVERS page
 — never a half-read career. There is one copy of each: a write torn by a
 power cut loses that career (accepted; see §8).
@@ -749,6 +787,225 @@ shop's catalogue is read from a second name table in which TYRES are TIRES
 — GEARS, automatic or manual (§1.1), and (round 4) LEVEL, NORMAL or HARD
 (§1.2 "Difficulty"). Left chooses the first value, right the second, A
 changes the one under the cursor.
+(from HOME) holds two switches, saved with the career: SPEED, km/h or mph
+— the HUD's digits become km/h × 159 / 256 and its label MPH, the tune
+shop's catalogue is read from a second name table in which TYRES are TIRES,
+and every weight on the menus is in pounds (round 4; the owner: "Switching
+to mph should also change from kg to lb on the weight menu") — and GEARS,
+automatic or manual (§1.1).
+
+**Weights in pounds.** The menus show a weight in one place, the detail
+strip's WT line (`md_stats`: the dealer, the garage, the tune shop, and
+DRIVERS through HOME's car), as a total and, where a part is on offer, the
+total it would make (`WT 3439LB >3399`). With mph each total is converted
+on its own: kg ÷ 0.45359237 (the pound's definition), rounded to the nearest
+pound with a half up — in the ROM 2 kg + ((kg × 429125 + 2²⁰) >> 21), a
+shift-and-add on the stack (`menu.asm mn_wt`), checked equal to the exact
+rule for every kg from 0 to 4,095 (the heaviest car with every heavy part is
+1,604 kg). Because the preview's "after" is the after-total converted, not
+the before-total plus a converted part, it is exactly the figure the garage
+shows once the part is on; the difference of two shown pounds can be a pound
+off a part's own weight in pounds, and no part's own weight is shown.
+
+**The code.** On the title screen, ten presses, each on its own:
+
+    ←  ↑  ↓  →  ↑  ↓  →  ↑  L  R
+
+— the five gears of an H gate on the d-pad (first: left, up; second: down;
+third: right, up; fourth: down; fifth: right, up), then the two paddles. It
+is checked press by press (`title.asm title_code_tick`): any other press
+starts the count again (from one, if it is the code's first press), START,
+A or B leave the title as always (none of them is in the code), and no other
+page listens, so it cannot happen in ordinary use of the title or the menus.
+When it lands the final-lap fanfare plays, ALL CARS AND CIRCUITS OPEN appears
+in gold under the prompt, the logo sweeps and every glint pops at once.
+
+Its effect (the owner, after the first build saved an opened career: *"Disable
+saving and don't save the career. That makes it play like a true debug mode
+where you have to buy the car you want to test out and upgrade it each
+time."*): a **DEBUG session** for the rest of that power-on (US_CODE, cleared
+only at power-on/reset; there is no other way out).
+
+- **Nothing is written to the battery.** `fgt_save`'s `fgsv_save` and
+  `fgsv_erase` write no cartridge RAM while US_CODE is set — every save point
+  (a purchase, a sale, a part, a change of car, an option, a result, a new
+  driver's initials, HOME's SAVE, HOME → DRIVERS) keeps the career in work
+  RAM only. All of cartridge RAM (2 KB) stays byte for byte as it was before
+  the code; after a power-off or reset every career loads exactly as before
+  and nothing of the session remains.
+- **Every career chosen is opened, in RAM** (`menu.asm mn_open`, from
+  DRIVERS' A on a career and from NEW DRIVER's finish): every event unlocked
+  (SV_PROG = 11) and the purse raised to 5,000,000 CR if it held less (every
+  car ten times over). An existing career is its battery copy plus that
+  opening — its own cars, parts, options and best places as saved; its
+  battery copy is untouched. A new career is a debug career that never
+  reaches the battery: its slot stays as it was (NEW GAME on DRIVERS). Leaving
+  HOME for DRIVERS drops the session's career (DRIVERS reads the slots into
+  the block), so a career chosen again opens afresh from its battery copy:
+  cars and parts are bought anew each time, as the owner asked.
+- **On screen:** HOME's SAVE row is greyed out (the dim text set locked
+  events use) and reads DEBUG MODE, and the cursor never lands on it (the
+  list stops one short; A on SAVE is refused too, should it ever be reached).
+  Nothing else on the menus announces it (the owner: *"Gray out the save
+  option and have it say debug mode. That's all you need to do for on screen
+  notice."*). Y (erase) on DRIVERS is refused with the deny sound, as on an
+  empty slot.
+
+Prices, prizes and the cars' handling are the game's own.
+
+**The title's effects** (`engine/features/fgt_title`, data from
+`tools/fgt/title_fx.py`, made from the converted title picture so the
+sprites sit on the pixels the PPU draws). All sprites, opaque, OBJ palettes
+0..2; OAM 0..5 the glow, 6..9 the glints, 10..57 the sweep:
+
+- *The sweep.* 48 16x16 sprites hold every coloured pixel of the logo's
+  letters lit within its own colour. The OBJ window hides them except inside
+  two slanted bands (12 px, a 4-px gap, 4 px; a pixel left every two lines).
+  The window comes from one indirect HDMA channel (WH0..WH3, mode 4) that
+  reads a ROM blob holding the window words of every line at every band
+  position, so moving the bands is one pointer a frame, written into the
+  back one of two 16-byte tables and swapped in through the scene manager's
+  channel shadow. The bands cross in 105 frames of every 256, the first as
+  the fade-in ends — counted in frames, so every 4.3 s for 1.75 s on NTSC
+  and every 5.1 s for 2.1 s on PAL. (Measured: the HDMA's first entry count is the picture
+  row the run starts on.)
+- *The glints.* A four-point star in three sizes (16x16, 16x16, 32x32) pops
+  for 18 frames on the left headlight, the right headlight, the rear rim and
+  the rear wing, 32 frames apart, after each sweep.
+- *The glow.* A two-pixel ring round PRESS START's glyphs in eight colour
+  bands; the eight colours are turned one step every four frames in VBlank
+  (15 a second on NTSC, 12.5 on PAL), a warm wave; the ring blinks with the prompt.
+
+Cost, measured with the frame-cost stamp (US_LOAD_V; audit-1's figures over
+900 title frames, NTSC and PAL alike): the title's settled work ends 13–28
+lines into the frame (10–16 before), the song-loading frames 171–174 lines
+(167–168 before), the frame a code press lands on 34; no frame missed. The scene leaves the OBJ window off and
+its sprites parked for the menu. Other ideas, built and not:
+[`title_ideas.md`](title_ideas.md).
+
+**The power-on intro** (`engine/features/fgt_title/fgt_intro.asm`, the
+card's layers `engine/features/fgt_screen/fgt_screen_fade.asm`, data
+`tools/fgt/intro_fx.py`; the SuperForge card rasterised once by
+`art/fgt/ui/intro_card.py` from the kit's own logo,
+`art/fgt/ui/src/superforge-logo.svg`). The owner (round 4): *"Black screen,
+roll in the SuperForge logo like it's a tire from off screen, then fade in a
+background layer with our diagonal lines. Then fade that out and animate or
+transform the logo so it morphs into the size of the tire's space in the
+center of our splash screen while we fade in the rest of the SuperForge GT
+title screen, then in the last frames, swap out the logo for the
+tire/rims."* Round 2 (the owner, on seeing it): *"When the diagonal lines
+fade in at first, can we have them animated so it's scrolling down and to the
+left, at the same angle as the lines? Then, can we adjust the timing of the
+logo's fade in and wheel move towards the car so that the logo reaches the
+position of the tire on the car, then transitions into a wheel at the same
+time as when the car splash screen starts to appear. Dont bring in the car
+graphics until the logo has reached the position of the tire."* The title
+opens on it at power-on and reset; no scene goes back to the title, so it is
+seen nowhere else. Frames, NTSC (PAL plays the same frames: 1.2x as long):
+
+| frames | s (NTSC) | s (PAL) | |
+|---|---|---|---|
+| 0–29 | 0.50 | 0.60 | black (the title song loads) |
+| 30–101 | 1.20 | 1.44 | the emblem rolls in from off the left edge and stops in its slot, (206, 112): two whole turns, decelerating evenly (a car's roll to a stop) |
+| 102–109 | 0.13 | 0.16 | still |
+| 110–133 | 0.40 | 0.48 | the card fades in behind it: the dark panel with the diagonal lines across the whole screen, SuperForge and BUILD WORLDS IN 16 BITS. The lines scroll down and to the left along their own 45 degrees, one pixel left and one down every frame, from this frame until the card has gone |
+| 134–193 | 1.00 | 1.20 | held (the lines still scrolling) |
+| 194–213 | 0.33 | 0.40 | the card fades out; the emblem stays |
+| 214–259 | 0.77 | 0.92 | over black — no picture — the emblem rolls left onto the car's front wheel, shrinking to the rim (an upright ellipse 17 x 32 px centred at (145, 132)) |
+| 260 | | | the emblem is on the wheel (the first frame it is drawn there, to the pixel) and, on this frame, the title starts to fade in (level 1 of 16) and the emblem turns white |
+| 260–262 | 0.05 | 0.06 | the emblem white, whole |
+| 263–283 | 0.35 | 0.42 | the white emblem dissolves into the wheel: seven steps of three frames, each clearing another eighth of its pixels, as the picture comes up beneath it |
+| 260–299 | 0.67 | 0.80 | the title fades in, 0 -> 16 (the emblem gone from 284) |
+| 300 | | | the settled title, exactly as it opened before the intro existed (PRESS START from the top of its blink, the effects from their first frame) |
+
+5.0 s on NTSC, 6.0 s on PAL (round 1: 289 frames, 4.8 / 5.8 s). START (or A or B, the title's keys) at any
+frame goes straight to the settled title; that press does nothing else, and
+the next one leaves the title as before. The code is entered on the settled
+title only (its presses during the intro are not counted and do not skip it).
+
+*What rolls.* The SuperForge logo is a 400 x 140 card: the words on the left
+and a round emblem on the right — a ring and four coloured discs. The card
+is not round and would not read as a tyre; the emblem is, and it rolls. Its
+ring is the same at every angle and so is a disc, so turning the emblem is
+moving the four discs round its centre: the emblem is eight sprites (the
+ring's top-left quadrant as a 32 x 32, flipped for the other three; a 16 x
+16 disc, one palette a disc) and rotation = distance rolled / radius
+exactly, at any angle, with no rotated art. Rejected: Mode 7 (one layer, so
+the picture could not fade in round the emblem on its lines), and
+pre-rendered rotations (ROM; 7.5 KB was free in the allocator's windows when
+this was built, ~100 KB counting the three windows still unopened).
+
+*"Our diagonal lines."* The SVG's own background: faint diagonal lines over
+its near-black panel. That is the clearest match for "a background layer
+with our diagonal lines" behind the logo (the GT logo's speed bars are
+horizontal, and they are the title's, which fades in later). The card is
+extended to the whole screen; the lines are drawn one pixel wide at 45
+degrees every 24 px (the SVG's are 0.4 px at this scale — the SNES's pixels
+would lose them — at 44 degrees, 27 px apart), in the SVG's stroke colour at
+full strength (the SVG has it at 50 % opacity: 41,33,49 on the panel's
+16,16,24 on screen, which a television would lose; the audit's A-5).
+
+*The lines scroll* down and to the left at their own angle: one pixel left
+and one down a frame (60 px/s each way on NTSC, 85 px/s along the line; 50
+and 71 on PAL). A line moving along itself does not look as if it moves, so
+the lines are long dashes — 24 line pixels from one dash to the next, 18 on
+and 6 off, each line's dashes half a dash on from its neighbour's — and it
+is the dashes that travel down-left. The pattern repeats 24 px down-left, so
+the scroll step wraps at 24 (HOFS 0..23, the map row on the first line
+24..1) and the layer's map is 64 x 32: the visible window never reaches the
+map's edge, so there is no seam (24 does not divide 256, so a 32 x 32 map
+would show one). The words are
+rendered from the SVG's own text elements (cairosvg 2.7.1; the PNG is the
+committed source, because the text depends on the fonts of the machine that
+rasterises it).
+
+*The wheel.* The car's front wheel, under the flank at the picture's centre:
+its rim is the bright ellipse centred on the corner (145, 132), 17 px across
+and 32 high (the effects' glint list calls the highlight on it "the rear
+rim"; the car's nose, with both headlights, is to its left). The emblem's
+ring ends at radii 8 x 15.5 (mid-stroke, a 1.3-px line), its discs scaled
+with it. The move eases in and out (a smoothstep), so its last frames move
+less than a pixel: the frame it is first drawn on the wheel is the arrival,
+and the move snaps the rest of the way there — the title never waits on an
+emblem that has visibly arrived. *The logo becomes the wheel:* from the
+arrival the emblem is white (OBJ palette 7) for three frames, then dissolves
+— seven ring and disc frames of its own, each with another eighth of its
+pixels cleared in a fixed scattered order — while the picture fades in
+beneath it, so the white logo breaks up into the rim and spokes as they
+brighten; then the sprites are parked over the art's own wheel.
+
+*Layers.* The card is two layers, so that only the lines move: the lines (the
+panel and the dashes, two colours) on BG2, a 64 x 32 map of their own,
+scrolled in VBlank; the words on BG1, over transparent, in the card's map —
+BG12NBA points BG1 at the card's tiles (after the panel tiles, where BG2's
+already are) and BG1SC at the words' map from the enter. One BG palette (1)
+serves both: 0 transparent, 1 the panel, 2 the line, 3..15 the words'
+coverage. On the frame the card has gone dark (the move's first) BG1SC,
+BG2SC and BG12NBA go back to the title's and BG2's scroll to 0 / -1, all in
+one VBlank — the picture on BG1, still black, and the empty panel map on
+BG2. The words are cut from the committed card PNG (every pixel that is not
+the panel or a line where `intro_card.py` drew them; a word pixel that sat
+on a line is re-blended over the panel). The BG palettes are rebuilt at a
+level 0..16 whenever the level changes — the card's palette alone,
+everything else black, or the picture's (each channel × level / 16,
+rounded; level 16 is the blob, copied unscaled) — and copied to CGRAM in
+VBlank (256 B). The
+emblem is drawn at 27 ring sizes and 16 disc sizes; each time the size
+changes the new ring quadrant (512 B) or disc (128 B) is streamed in VBlank. During the intro the effects' OBJ window
+is off (TMW 0); the settle turns it back on and restarts the effects' clock.
+ROM: 33.5 KB of claims (emblem frames 19 KB, timeline 4.75 KB, card 9.0 KB).
+
+*Cost* (US_LOAD_V, every frame, NTSC / PAL, lines of work after VBlank
+began; no frame missed — the intro's frame counter moves one a frame and the
+main loop writes its stamp once in every frame): black (the song loading)
+170–172 / 169–171 of 262 / 312; the roll 19–184 / 19–182 (184 on its first
+frame, the song's load and the first ring upload); the card, its lines
+scrolling, 19–45; the move over black 19–25; the arrival and the title's
+fade 12–123 / 12–122 (a frame that rebuilds the picture's 128 colours at a
+new level costs ~100 lines); the settled title 13–28, as before. A skip
+(START, A or B) costs one palette copy (level 16 is the blob unscaled, ~2
+lines): pressed at any of ten points from the song's load to the dissolve,
+no frame runs over, NTSC or PAL. `tests/test_forge_gt_intro.py`.
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price. The parts on
@@ -867,7 +1124,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 
 | module | what it pins |
 |---|---|
-| `test_forge_gt_frontend.py` (31) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS) |
+| `test_forge_gt_frontend.py` (39) | the image; title upload against the art files; the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and a save from the first release taken as driver 1; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's twenty names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS); round 4: **every weight on the dealer, tune shop and garage in kg and in lb** against the catalogue converted by the pound's definition, the preview's after-figure the garage's; **the title's code** — the fanfare on the DSP's effect voices, the gold line in VRAM, one career opened in cartridge RAM (every event, 5,000,000 CR, the dearest car bought, a power cycle), and a partial, wrong, random or menu-side entry opening nothing; **the title's effects** — the sweep's screenshot pixels exactly the logo's letters inside two bands at one position, 3 px a frame further each frame, the effect tiles and palettes in VRAM / CGRAM the tool's files; the glints' OAM runs centred on the headlights found in the picture; the glow's OAM with the prompt and its CGRAM wave; the title's frame cost (US_LOAD_V), no frame missed |
 | `test_forge_gt_race_view.py` (26) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots |
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |

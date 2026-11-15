@@ -53,6 +53,19 @@ accelerating; a quicker rival passes on whichever other line stays apart
 long enough. The twelve fields were redesigned against them
 (`tools/fgt/field_design.py`). design §1.2 says how; the impl record says
 what was measured.
+Round 4, front end (branch `claude/fgt-round4-front`, record
+`docs/audit/forge_gt-round4-front-impl.md`): weights in lb with mph; the
+title's sweep, glints and glowing prompt (`engine/features/fgt_title`, ideas
+not built in `docs/fgt/title_ideas.md`); the title's code `← ↑ ↓ → ↑ ↓ → ↑ L R`
+starts a DEBUG session for the power-on: each career chosen opens with every
+event and 5,000,000 CR in RAM only, and nothing is written to the battery;
+HOME's SAVE reads DEBUG MODE, greyed (design.md §3). Then the owner's
+power-on intro: the SuperForge emblem rolls in like a tyre, the logo's card
+with its diagonal lines fades in and out behind it, the emblem shrinks onto
+the car's front wheel as the title fades in, and is swapped for the wheel;
+START skips (design.md §3 "The power-on intro", `tests/test_forge_gt_intro.py`;
+every test that passes the title now skips it first: `play.Career.pass_intro`).
+Its audit is owed.
 
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
@@ -137,6 +150,9 @@ events, and rivals asking to be let by. The items below are the rollout's.)
 - The save block's layout is `forge_gt.inc` `SV_*`; byte 53 is the last
   race's place (`SV_LAST`, round 4: the next grid's slot); bytes 52 and
   54..63 are still spare. The checksum covers them all.
+- The save block's layout is `forge_gt.inc` `SV_*`; bytes 52..63 are spare
+  (52 was round 4's first-build SV_OPEN; saves with it set load as any other).
+  The checksum covers them.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
   wrong side of the road, or cuts bends, takes to the grass. When the AI's

@@ -91,7 +91,9 @@ def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
     in VRAM and all eight BG palettes in CGRAM equal the interface converter's
     files; and the frame really shows the picture."""
     with Session() as s:
-        s.m.advance(150)                     # past the fade-in
+        # the whole power-on intro, not skipped: the picture it settles on
+        s.m.advance(s.g.intro_frames() + 150)
+        assert s.g.intro_frame() == s.g.intro_frames()
         assert s.g.scene() == D.SCENE_TITLE
         chr_src = (D.ASSETS / "fgt_ui_title_chr.bin").read_bytes()
         got = s.vram(s.at("ES_V_FGT_SCR_CHR", "title"), len(chr_src))
@@ -111,6 +113,7 @@ def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
 
 def test_press_start_blinks_in_vram_and_start_opens_the_career():
     with Session() as s:
+        s.g.pass_intro()
         s.m.advance(70)
         seen = []
         for _ in range(140):                 # more than two whole blinks
@@ -141,10 +144,14 @@ def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
     proof): title; every menu page BEFORE a car is owned — the tune shop with
     no car read uninitialised work RAM (audit-1 finding 8) —; dealer, garage,
     tune shop and SAVE with one; the events page; race enter, the lights and
-    seven seconds of racing with all six cars."""
+    seven seconds of racing with all six cars. The detector counts a byte as
+    read-before-write only while nothing has written it, so it is asked at
+    HOME too, before an event is entered (writing US_EVENT would hide a read
+    of it on the way — the debug-session audit's A-1)."""
     with Session(uninit=True) as s:
         g = s.g
         g.boot_to_home()
+        assert not uninit_reads(s), f"uninitialised reads on the way to HOME: {uninit_reads(s)}"
         for row in (3, 1, 2):                    # TUNE SHOP, GARAGE, DEALER: no car
             g.home_pick(row)
             g.tap("down")
@@ -165,8 +172,14 @@ def test_no_uninitialised_memory_is_read_on_this_walk_through_every_page():
         g.tap("down")                            # ...and wraps back to RACE
         g.enter_event(0)
         s.m.advance(600, pad1={"b": True})
-        bad = {k: sorted(v)[:8] for k, v in s.m.get_uninitialized_reads().items() if v}
+        bad = uninit_reads(s)
         assert not bad, f"uninitialised reads: {bad}"
+
+
+def uninit_reads(s: Session) -> dict:
+    """Addresses read so far that nothing had written first (per memory type,
+    the first eight) — as of now: a byte written later drops out."""
+    return {k: sorted(v)[:8] for k, v in s.m.get_uninitialized_reads().items() if v}
 
 
 def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
@@ -178,6 +191,8 @@ def test_start_pressed_while_the_title_song_loads_gives_the_same_menu(tmp_path):
     def home_after_start_at(frame, name):
         with Session() as s:
             s.m.advance(frame)
+            s.g.tap("start")                     # (the intro: skipped)
+            assert s.g.intro_frame() == s.g.intro_frames()
             s.g.tap("start")
             s.g.wait_scene(D.SCENE_MENU)
             s.g.pick_driver(0)                   # a new career, through to HOME
@@ -655,6 +670,7 @@ def believed(block: bytes) -> bool:
 
 
 def to_drivers(s: Session):
+    s.g.pass_intro()
     s.m.advance(90)
     s.g.tap("start")
     s.g.wait_scene(D.SCENE_MENU)
@@ -961,3 +977,549 @@ def test_holding_left_or_right_on_options_chooses_once():
         s.m.advance(60, pad1={"right": True})
         s.m.advance(10)
         assert g.sav()[SV_OPT] == play.OPT_MANUAL and list_rows(s) == ["SPEED   KM/H", ">GEARS   MANUAL", "LEVEL   NORMAL"]
+
+
+# =============================================================================
+# round 4: weights in the career's units
+# =============================================================================
+def lb(kg: int) -> int:
+    """The rule the record states, worked out here from its definition: a
+    pound is 0.45359237 kg exactly; round to the nearest pound, a half up."""
+    from fractions import Fraction
+    return int(Fraction(kg) / Fraction("0.45359237") + Fraction(1, 2))
+
+
+def weight_line(s: Session):
+    """(total, unit, preview total or None) off the detail strip's weight row
+    as the PPU will draw it (BG3 in VRAM): `WT 1560KG >1578`."""
+    import re
+    row = s.text_rows()[24][:18]
+    m = re.fullmatch(r"\s*WT\s*(\d+)(KG|LB)\s*(?:>\s*(\d+))?\s*", row)
+    assert m, f"no weight on the detail strip: {row!r}"
+    return int(m.group(1)), m.group(2), (int(m.group(3)) if m.group(3) else None)
+
+
+def test_every_weight_on_the_menus_is_in_the_careers_units():
+    """The owner: "Switching to mph should also change from kg to lb on the
+    weight menu." Every weight the menus show — the dealer's eight cars, the
+    garage's car with parts on it, the tune shop's twenty previews — read off
+    the text layer in both units, against weights summed from the catalogue
+    source (tools/fgt/gen_game_data.py) and converted here by the stated rule.
+    A preview's 'after' must be the very figure the garage shows once the
+    part is on."""
+    fitted = (3, 16)                                  # TURBO KIT +18 kg, LIGHT SEATS -55 kg
+    mask = sum(1 << p for p in fitted)
+    model = 3                                         # BISON V8, the heaviest car
+    base = CAT.CARS[model][3] + sum(CAT.PARTS[p][5] for p in fitted)
+    for mph in (False, True):
+        unit, conv = ("LB", lb) if mph else ("KG", lambda k: k)
+        with Session() as s:
+            g = s.g
+            g.boot_to_home()
+            g.set_options(mph=mph)
+            # ---- the dealer: each car's own weight ---------------------------
+            g.home_pick(2)
+            for car in CAT.CARS:
+                s.m.advance(4)
+                assert weight_line(s) == (conv(car[3]), unit, None), \
+                    f"dealer, {car[0]} ({car[3]} kg), {unit}"
+                g.tap("down")
+            g.tap("b", settle=70)
+            # ---- the tune shop: before, and the preview of each part ---------
+            g.poke_career(credits=900000, model=model, parts=mask)
+            g.home_pick(3)
+            for p, part in enumerate(CAT.PARTS):
+                s.m.advance(4)
+                want_after = None if p in fitted or part[5] == 0 else conv(base + part[5])
+                assert weight_line(s) == (conv(base), unit, want_after), \
+                    f"tune shop, {part[0]} ({part[5]:+d} kg) on a {base} kg car, {unit}"
+                g.tap("down")
+            # ---- buy the biggest saving; the garage shows what was previewed -
+            for _ in range(len(CAT.PARTS)):
+                g.tap("up")
+            for _ in range(18):                       # STRIPPED SHELL, -120 kg
+                g.tap("down")
+            s.m.advance(4)
+            previewed = weight_line(s)[2]
+            g.tap("a", settle=20)
+            g.tap("b", settle=70)
+            g.home_pick(1)
+            s.m.advance(4)
+            after = base + CAT.PARTS[18][5]
+            assert weight_line(s) == (conv(after), unit, None) and previewed == conv(after), \
+                f"garage after STRIPPED SHELL: {weight_line(s)}, previewed {previewed}"
+
+
+# =============================================================================
+# round 4: the title's code — a DEBUG session
+# =============================================================================
+CODE = ["left", "up", "down", "right", "up", "down", "right", "up", "l", "r"]
+MP_RESULTS = 5                                       # scenes/menu.asm
+SV_DAY, SVC_PARTS, SVC_REC, GARAGE = 10, 2, 6, 4
+
+
+def enter(s: Session, presses, settle=3):
+    for b in presses:
+        s.g.tap(b, settle=settle)
+
+
+def sfx_voices_live(s: Session) -> int:
+    """How many of the two sound-effect voices have a live envelope (the audio
+    DSP's own registers)."""
+    r = s.m.read_bytes(D.MemoryType.SpcDspRegisters, 0, 128)
+    return sum(1 for v in (6, 7) if r[v * 16 + 8] > 0)
+
+
+def opened(sav: bytes) -> bool:
+    """Every event open (the newest unlocked is the last) and the purse at
+    least 5,000,000 CR."""
+    return sav[SV_PROG] == len(CAT.EVENTS) - 1 and purse(sav) >= 5000000
+
+
+def purse(sav: bytes) -> int:
+    return int("".join(f"{x:02x}" for x in reversed(sav[SV_CREDITS:SV_CREDITS + 4])))
+
+
+def garage(sav: bytes) -> list:
+    """(model, parts mask) of each occupied garage record."""
+    out = []
+    for i in range(GARAGE):
+        r = sav[SV_CARS + i * SVC_REC:SV_CARS + (i + 1) * SVC_REC]
+        if r[0] < len(CAT.CARS):
+            out.append((r[0], r[SVC_PARTS] | r[SVC_PARTS + 1] << 8 | r[SVC_PARTS + 2] << 16))
+    return out
+
+
+def stamped(block: bytes) -> bytes:
+    """The block with its checksum made good by the save's rule (believed())."""
+    words = list(struct.unpack("<32H", block))
+    words[1] = (0x4746 + sum(words[2:])) & 0xFFFF
+    return struct.pack("<32H", *words)
+
+
+def debug_round(s: Session, before: bytes, model: int, part: int, what: str):
+    """From HOME in a DEBUG session: buy a car, fit a part on it, race ROOKIE
+    CUP 1 to the results, back to HOME, change an option. After every step
+    ALL of cartridge RAM must still be `before`, byte for byte, while the
+    career in work RAM shows each change."""
+    g = s.g
+
+    def kept(step):
+        assert s.battery_bytes() == before, f"{what}: {step} wrote to the battery"
+    sav = g.sav()
+    assert opened(sav), f"{what}: the career was not opened"
+    assert f"{purse(sav)}" in s.text_rows()[2], f"{what}: the purse on screen"
+    kept("choosing the career")
+    g.buy_car(model)
+    assert model in [m for m, _p in garage(g.sav())], f"{what}: the car was not bought"
+    kept("buying a car")
+    g.buy_part(part)
+    assert any(m == model and p & (1 << part) for m, p in garage(g.sav())), f"{what}: no part fitted"
+    kept("fitting a part")
+    day = struct.unpack_from("<H", g.sav(), SV_DAY)[0]
+    cash = purse(g.sav())
+    g.enter_event(0)
+    place, _frames, _laps = g.drive()
+    g.wait_scene(D.SCENE_MENU)
+    assert s.u8("US_PAGE") == MP_RESULTS and "YOU FINISHED" in s.text(), f"{what}: no results"
+    sav = g.sav()
+    assert struct.unpack_from("<H", sav, SV_DAY)[0] == day + 1 and sav[SV_BEST] == place
+    assert purse(sav) == cash + CAT.EVENTS[0][4][place - 1], f"{what}: the prize was not banked in RAM"
+    kept("racing an event to the results")
+    g.tap("a", settle=70)                            # RESULTS -> EVENTS
+    g.tap("b", settle=70)                            # -> HOME
+    assert s.u8("US_PAGE") == play.MP_HOME
+    opt = g.sav()[SV_OPT]
+    g.home_pick(play.HOME_OPTIONS)
+    g.tap("a", settle=20)                            # SPEED changes over
+    assert g.sav()[SV_OPT] == opt ^ play.OPT_MPH, f"{what}: the option did not change"
+    kept("changing an option")
+    g.tap("b", settle=70)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    kept("the round")
+
+
+def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
+    """The owner: "Disable saving and don't save the career. That makes it
+    play like a true debug mode where you have to buy the car you want to
+    test out and upgrade it each time." With the code entered on the title
+    (a fanfare on the DSP's effect voices, the gold line on the text layer),
+    an existing career and a new one are each opened in work RAM (every
+    event, 5,000,000 CR) and driven through a purchase, a part, a race to the
+    results and an option, and an erase is tried on DRIVERS: after every step
+    all of cartridge RAM (2 KB) is byte-identical to before the code. Chosen
+    again, the existing career opens afresh from its battery copy (nothing of
+    the session in it). After a power cycle the careers load exactly as they
+    were — one carrying round 4's old byte 52 — and saving works again."""
+    with Session() as s:                              # slot 1: an ordinary career with a car
+        s.g.boot_to_home(slot=0, name="OWN")
+        s.g.buy_car(1)
+        raw = bytearray(s.battery_bytes())
+        at = s.at("ES_S_FGT_SAVE_RAM")
+    old = bytearray(raw[at:at + 64])
+    old[52] = 1                                       # as round 4's first build saved an opened career
+    raw[at:at + 64] = stamped(bytes(old))
+    own = bytes(raw[at:at + 64])
+    assert believed(own) and not opened(own)
+    with Session(battery=bytes(raw)) as s:
+        g = s.g
+        before = s.battery_bytes()
+        g.pass_intro()
+        s.m.advance(120)
+        assert sfx_voices_live(s) == 0, "the title plays no effect before the code"
+        assert "OPEN" not in s.text() and s.u8("US_CODE") == 0
+        enter(s, CODE)
+        live = 0
+        for _ in range(20):
+            s.m.advance(1)
+            live = max(live, sfx_voices_live(s))
+        assert live >= 1, "the code landed in silence"
+        assert "ALL CARS AND CIRCUITS OPEN" in s.text_rows()[24]
+        assert s.text_attr(24, 3) == 1, "the line is not in the gold set"
+        g.tap("start")
+        g.wait_scene(D.SCENE_MENU)
+        # ---- DRIVERS: an erase is refused at the FIRST Y — never asked ------
+        # (after two, fgsv_erase's own gate would hide a menu that asked)
+        g.tap("y", settle=20)
+        assert "SURE?" not in s.text(), "a DEBUG session asked SURE? Y: ERASE"
+        assert s.u16("US_MARM", "menu") == 0, "a DEBUG session armed the erase question"
+        g.tap("y", settle=20)
+        assert "SURE?" not in s.text() and s.battery_bytes() == before, "an erase in a DEBUG session"
+        assert list_rows(s)[0] == ">1  OWN"
+        # ---- the existing career ------------------------------------------
+        g.pick_driver(0)
+        sav = g.sav()
+        assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN" and garage(sav) == [(1, 0)]
+        assert purse(sav) == 5000000
+        debug_round(s, before, model=7, part=3, what="existing career")
+        g.tap("b", settle=70)                         # HOME -> DRIVERS (a save, normally)
+        assert s.u8("US_PAGE") == play.MP_FILE and s.battery_bytes() == before
+        g.pick_driver(0)                              # ...and back: nothing of the session
+        sav = g.sav()
+        assert garage(sav) == [(1, 0)] and sav[SV_BEST] == 0 and sav[SV_OPT] == own[SV_OPT], \
+            "the session's cars, results or options outlived it"
+        assert opened(sav) and purse(sav) == 5000000, "opened afresh"
+        g.tap("b", settle=70)
+        # ---- a new career: opened, and its slot left as it was ---------------
+        g.pick_driver(1, name="NEW")
+        assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"NEW" and garage(g.sav()) == []
+        debug_round(s, before, model=6, part=16, what="new career")
+        g.tap("b", settle=70)
+        assert list_rows(s)[1:] == ["2  NEW GAME", "3  NEW GAME"], "the new career reached DRIVERS"
+        assert s.battery_bytes() == before
+    with Session(battery="keep") as s:                # power off and on
+        g = s.g
+        assert s.battery_bytes() == before, "cartridge RAM changed across the power cycle"
+        to_drivers(s)
+        assert s.u8("US_CODE") == 0
+        assert list_rows(s) == [">1  OWN", "2  NEW GAME", "3  NEW GAME"]
+        g.pick_driver(0)
+        assert g.sav() == own, "the career does not load as it was before the code"
+        assert "DEBUG MODE" not in s.text() and "SAVE" in s.text_rows()[16]
+        g.home_pick(play.HOME_OPTIONS)                # an ordinary session saves again
+        g.tap("a", settle=20)
+        assert slot_block(s, 0) == g.sav() and believed(slot_block(s, 0))
+        assert slot_block(s, 0)[SV_OPT] == own[SV_OPT] ^ play.OPT_MPH and slot_block(s, 0)[52] == 1
+
+
+def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
+    """The owner: "Gray out the save option and have it say debug mode." The
+    HOME list's last row, read from the text layer in VRAM (glyphs and each
+    cell's palette field): in an ordinary session SAVE in white, reachable by
+    the cursor, and A saves; in a DEBUG session DEBUG MODE in the dim set
+    (the one locked events use), the cursor never lands on it, and nothing
+    else on the menus says so."""
+    dim = D.equates(D.ASSETS / "fgt_ui_pal.inc")["FGT_TEXT_DIM"]
+    for debug in (False, True):
+        with Session() as s:
+            g = s.g
+            g.pass_intro()
+            s.m.advance(90)
+            if debug:
+                enter(s, CODE)
+                s.m.advance(20)
+            g.tap("start")
+            g.wait_scene(D.SCENE_MENU)
+            g.pick_driver(0)
+            before = s.battery_bytes()
+            row = s.text_rows()[16]
+            attrs = [s.text_attr(16, c) for c in range(16, 26)]
+            reached = set()
+            for _ in range(13):
+                g.tap("down")
+                reached.add(s.u16("US_MCUR", "menu"))
+                if debug:
+                    assert s.text_rows()[16] == row, "the cursor reached the greyed row"
+            if debug:
+                assert row[15:].rstrip() == " DEBUG MODE", row
+                assert attrs == [dim] * 10, f"DEBUG MODE is not greyed: {attrs}"
+                assert reached == {0, 1, 2, 3, 4}, f"the cursor reached {sorted(reached)}"
+                assert "SAVE" not in s.text()
+                text = s.text()
+                assert text.count("DEBUG") == 1, "a second notice"
+                assert s.battery_bytes() == before
+            else:
+                assert row[15:].rstrip() == " SAVE", row
+                assert attrs[:4] == [0] * 4 and "DEBUG" not in s.text()
+                assert reached == {0, 1, 2, 3, 4, 5}
+                while s.u16("US_MCUR", "menu") != 0:
+                    g.tap("down")
+                g.poke_career(credits=777777)          # (taps down, up: back on RACE)
+                while s.u16("US_MCUR", "menu") != play.HOME_SAVE:
+                    g.tap("down")
+                assert s.text_rows()[16][15:20] == ">SAVE" and s.text_attr(16, 16) == 1
+                g.tap("a", settle=20)
+                assert "SAVED" in s.text_rows()[26]
+                assert slot_block(s, 0) == g.sav() and purse(slot_block(s, 0)) == 777777
+
+
+def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session():
+    """The kit's power-on rule in a DEBUG session (the walk test above holds
+    it without the code): the code on the title, DRIVERS with a career on it
+    and a Y there (refused), the career opened, HOME drawn with DEBUG MODE and
+    its cursor run round — every place that asks whether this is a DEBUG
+    session — and no byte of work RAM, cartridge RAM or video memory read
+    that nothing had written. Asked at HOME, before an event is entered
+    (US_EVENT, the byte after US_CODE, is first written there)."""
+    with Session() as s:
+        s.g.boot_to_home(slot=0, name="OWN")
+        s.g.tap("b", settle=70)                       # HOME -> DRIVERS: saved
+        bat = s.battery_bytes()
+    with Session(battery=bat, uninit=True) as s:
+        g = s.g
+        g.pass_intro()
+        s.m.advance(90)
+        enter(s, CODE)
+        s.m.advance(20)
+        assert s.u8("US_CODE") == 1
+        g.tap("start")
+        g.wait_scene(D.SCENE_MENU)
+        g.tap("y", settle=20)                         # file_erase: refused
+        g.pick_driver(0)
+        assert s.u8("US_PAGE") == play.MP_HOME and "DEBUG MODE" in s.text_rows()[16]
+        for _ in range(6):                            # home_count, round the list
+            g.tap("down")
+        bad = uninit_reads(s)
+        assert not bad, f"uninitialised reads in a DEBUG session: {bad}"
+
+
+def test_a_wrong_or_partial_code_opens_nothing():
+    """Nine of the ten; the ten with one wrong press inside; the ten with the
+    paddles swapped; the ten after two strays: none arms the code (work RAM),
+    shows the line (VRAM) or opens the career begun after it (the save
+    block) — and that career is saved to its slot as ever (cartridge RAM)."""
+    for seq in (CODE[:9], CODE[:5] + ["left"] + CODE[5:], CODE[:8] + ["r", "l"],
+                ["x"] + CODE[:3] + ["y"] + CODE[3:]):
+        with Session() as s:
+            s.g.pass_intro()
+            s.m.advance(90)
+            enter(s, seq)
+            s.m.advance(10)
+            assert s.u8("US_CODE") == 0 and "OPEN" not in s.text(), seq
+            s.g.tap("start")
+            s.g.wait_scene(D.SCENE_MENU)
+            s.g.pick_driver(0)
+            assert not opened(s.g.sav()) and s.g.credits() == CAT.START_CREDITS, seq
+            assert slot_block(s, 0) == s.g.sav(), seq
+
+
+def test_normal_title_and_menu_use_never_open_a_career():
+    """START at once; 400 presses of every other button on the title, at
+    random (a seeded script that does not contain the code); and the code's
+    own presses made on DRIVERS, HOME and OPTIONS — the title is the only
+    page that listens. Nothing arms, nothing opens, and the career is saved."""
+    import random
+    rnd = random.Random(4)
+    keys = ["up", "down", "left", "right", "l", "r", "x", "y", "select"]
+    junk = [rnd.choice(keys) for _ in range(400)]
+    assert ",".join(CODE) not in ",".join(junk)
+    with Session() as s:
+        s.g.pass_intro()
+        s.m.advance(30)
+        enter(s, junk, settle=1)
+        assert s.u8("US_CODE") == 0 and "OPEN" not in s.text()
+        s.g.tap("start")
+        s.g.wait_scene(D.SCENE_MENU)
+        enter(s, CODE)                                 # on DRIVERS
+        enter(s, ["up"] * s.u16("US_MCUR", "menu"))   # (back to the first slot)
+        s.g.pick_driver(0)
+        enter(s, ["l", "r"] * 3)                       # on HOME
+        s.g.home_pick(play.HOME_OPTIONS)
+        enter(s, ["l", "r", "up", "down"])
+        assert s.u8("US_CODE") == 0 and not opened(s.g.sav())
+        assert slot_block(s, 0) == s.g.sav() and believed(slot_block(s, 0))
+
+
+# =============================================================================
+# round 4: the title's effects
+# =============================================================================
+import title_fx as TF  # noqa: E402  (the effects' spec numbers and the art's logo)
+import numpy as np  # noqa: E402
+
+
+def title_picture():
+    """The title as the converted art says the PPU draws it, 5-bit RGB."""
+    return TF.picture_from(D.ASSETS)
+
+
+def letters(pic5):
+    """The logo's coloured letter pixels by the art's own logo module (what it
+    painted, less its black outline) that the shine changes."""
+    canvas = np.zeros((224, 256, 3), dtype=np.uint8)
+    touched = TF.logo.draw(canvas, top=TF.LOGO_TOP)
+    keys = np.zeros(touched.shape, dtype=bool)
+    for c, lit in TF.SHINE_RAMP.items():
+        if lit != c:                                   # (white stays white: no change to see)
+            keys |= np.all(pic5 == np.array(c), axis=2)
+    return touched & keys
+
+
+def band(p0: int, top: int, lines: int):
+    """The two bands' pixels, by the spec numbers: line top + i at position
+    p0 - i // 2, a 12-px band, a 4-px gap, a 4-px band."""
+    m = np.zeros((224, 256), dtype=bool)
+    for i in range(lines):
+        p = p0 - i // TF.BAND_SLOPE
+        for a, w in ((p, TF.BAND_W1), (p + TF.BAND_W1 + TF.BAND_GAP, TF.BAND_W2)):
+            lo, hi = max(a, 0), min(a + w, 256)
+            if lo < hi:
+                m[top + i, lo:hi] = True
+    return m
+
+
+def test_the_title_sweep_lights_the_letters_in_a_moving_slanted_band(tmp_path):
+    """Screenshot pixels against the converted picture: through one sweep,
+    every pixel of the logo's rows that differs is a letter pixel lit to its
+    ramp colour, and the lit set is EXACTLY the letters inside the two bands
+    at one position — a position that moves right 3 px a frame; after the
+    sweep the rows are the picture's own. And the uploads: the OBJ tiles in
+    VRAM and the OBJ palettes in CGRAM are the tool's files."""
+    pic = title_picture()
+    let = letters(pic)
+    top, lines = 6, 64                                 # the letters' rows, 6..69
+    assert let[:top].sum() == 0 and let[top + lines:].sum() == 0
+    with Session() as s:
+        s.g.pass_intro()
+        s.m.advance(40)
+        assert s.vram(s.at("ES_V_FGT_TI_CHR", "title"), 8192) == (D.ASSETS / "fgt_title_fx.bin").read_bytes()
+        pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
+        assert s.cgram(128, 32) == pal[:32]
+        positions = []
+        for k in range(14):
+            img = np.array(s.screenshot(tmp_path / f"sw{k}.png")).astype(int) >> 3
+            lit = np.zeros((224, 256), dtype=bool)
+            lit[:90] = np.any(img[:90] != pic[:90], axis=2)
+            if k == 13:
+                assert not lit.any(), "the logo is not its own after the sweep"
+                break
+            s.m.advance(6)
+            if not lit.any():
+                positions.append(None)
+                continue
+            assert not (lit & ~let).any(), f"frame {k}: light off the letters"
+            for y, x in zip(*np.nonzero(lit)):
+                assert tuple(img[y, x]) == TF.SHINE_RAMP[tuple(pic[y, x])], \
+                    f"frame {k}: ({x},{y}) is not its ramp colour"
+            fits = [p for p in range(-80, 320) if np.array_equal(lit, let & band(p, top, lines))]
+            assert fits, f"frame {k}: the lit pixels are not the letters inside two bands"
+            positions.append(fits[0])
+        seen = [p for p in positions if p is not None]
+        assert len(seen) >= 8, f"the sweep was seen on {len(seen)} frames: {positions}"
+        assert all(b - a == 7 * TF.SWEEP_STEP for a, b in zip(seen, seen[1:])), \
+            f"the band does not move {TF.SWEEP_STEP} px a frame: {positions}"
+
+
+def test_glints_pop_on_the_headlights_in_turn():
+    """OAM over a whole cycle: four glints, each shown for one run of 18
+    frames — small, medium, large (32x32), medium, small — 32 frames after the
+    one before, centred where it belongs; the first two on the headlights,
+    found here as the brightest clusters of the converted picture."""
+    pic = title_picture()
+    lum = pic.sum(axis=2)
+
+    def centroid(x0, x1, y0, y1):
+        reg = lum[y0:y1, x0:x1]
+        ys, xs = np.nonzero(reg >= reg.max() - 7)
+        return xs.mean() + x0, ys.mean() + y0
+    lamps = [centroid(40, 75, 110, 140), centroid(90, 125, 110, 140)]
+    runs = {k: [] for k in range(4)}
+    with Session() as s:
+        s.g.pass_intro()
+        s.m.advance(30)
+        for f in range(256):
+            s.m.advance(1)
+            o = s.oam()
+            for k in range(4):
+                e = o[6 + k]
+                if e["y"] < 224:
+                    half = 15 if e["large"] else 7
+                    runs[k].append((f, e["tile"], e["large"], e["x"] + half, e["y"] + half))
+        seq = ([TF.T_STAR_S] * 3 + [TF.T_STAR_M] * 3 + [TF.T_STAR_L] * 6
+               + [TF.T_STAR_M] * 3 + [TF.T_STAR_S] * 3)
+        starts = []
+        for k, r in runs.items():
+            frames = [f for f, *_ in r]
+            assert frames and frames == list(range(frames[0], frames[0] + 18)), f"glint {k} shown on {frames}"
+            assert [t for _f, t, *_ in r] == seq
+            assert all(lg == (t == TF.T_STAR_L) for _f, t, lg, *_ in r)
+            assert {(cx, cy) for *_x, cx, cy in r} == {TF.GLINT_SPOTS[k]}, f"glint {k} not centred"
+            starts.append(frames[0])
+        assert [b - a for a, b in zip(starts, starts[1:])] == [32, 32, 32]
+        for k in (0, 1):
+            cx, cy = TF.GLINT_SPOTS[k]
+            assert abs(cx - lamps[k][0]) <= 2 and abs(cy - lamps[k][1]) <= 2, \
+                f"glint {k} at {(cx, cy)}, the headlight at {lamps[k]}"
+
+
+def test_press_start_glows_with_the_prompt_and_its_glow_turns(tmp_path):
+    """The glow's six sprites are in OAM exactly on the frames the prompt is
+    in VRAM; its eight colours in CGRAM are the wave turned, through all
+    eight turns; and on screen the ring around the letters is drawn in those
+    colours, and gone with the prompt."""
+    pal = struct.unpack("<48H", (D.ASSETS / "fgt_title_fx_pal.bin").read_bytes())
+    wave = list(pal[33:41])
+    with Session() as s:
+        s.g.pass_intro()
+        s.m.advance(70)
+        turns = set()
+        for f in range(130):
+            s.m.advance(1)
+            on = "PRESS START" in s.text()
+            glow = [e for e in s.oam()[0:6] if e["y"] < 224]
+            assert len(glow) == (6 if on else 0), f"frame {f}: prompt {on}, glow sprites {len(glow)}"
+            cg = list(s.cgram(161, 8))
+            r = [k for k in range(8) if cg == wave[k:] + wave[:k]]
+            assert r, f"frame {f}: the glow colours are not the wave turned"
+            turns.add(r[0])
+        assert turns == set(range(8)), f"the wave took only turns {sorted(turns)}"
+        cols = {(w & 31, (w >> 5) & 31, w >> 10) for w in wave}
+        seen, prev = {}, None
+        for _ in range(70):
+            on = "PRESS START" in s.text()
+            img = np.array(s.screenshot(tmp_path / "g.png")).astype(int) >> 3
+            box = img[164:180, 76:172].reshape(-1, 3)
+            if on == prev:                             # (not the frame it changes on:
+                seen.setdefault(on, []).append(        #  the picture lags VRAM by one)
+                    sum(1 for c in box if tuple(c) in cols))
+            prev = on
+        assert min(seen[True]) >= 100 and max(seen[False]) == 0, seen
+
+
+def test_the_title_effects_fit_the_frame():
+    """The frame-cost instrument (US_LOAD_V, the line the main loop finished
+    on): 600 frames of the title, the song's load included, every effect
+    running. No frame is missed (the effects' own frame count advances one a
+    frame), and the work ends under 95% of a frame after VBlank begins; once
+    the song is in, within 40 lines (round 4 measured 27 at most; the title
+    before the effects, 16)."""
+    with Session() as s:
+        s.m.advance(8)                                  # past the enter frame
+        s.g.pass_intro()                                # (the intro's own: test_forge_gt_intro)
+        t0 = s.u16("ES_FGT_TI", "title")
+        late = []
+        for _ in range(600):
+            s.m.advance(1)
+            late.append((s.u16("US_LOAD_V") - 225) % 262)
+        assert s.u16("ES_FGT_TI", "title") - t0 == 600, "a title frame was missed"
+        assert max(late) < 249, f"a title frame ended {max(late)} lines after VBlank began"
+        assert max(late[60:]) <= 40, f"a settled title frame took {max(late[60:])} lines"

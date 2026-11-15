@@ -5,15 +5,23 @@
     .include "engine_state_title.inc"
     .include "fgt_screen.asm"
     .include "fgt_text_bg.asm"
+    .include "fgt_title.asm"
+    .include "fgt_screen_fade.asm"
+    .include "fgt_intro.asm"
 
 TITLE_PROMPT = 21 * 32 + 10             ; PRESS START's first cell
+TITLE_OPEN   = 24 * 32 + 3              ; the code's message: first cell
+TITLE_GOLD   = (FGT_TEXT_GOLD << 10) | FGTT_PRIO
 
 enter:
     .a16
     .i16
     lda #FGSC_TITLE
     jsr fgsc_load
+    jsr fgsc_card_arm                   ; the intro's card on BG2, CGRAM black
     jsr fgtb_arm
+    jsr fgti_arm
+    jsr fgin_arm                        ; the intro from its first frame
     sep #$20
     .a8
     .repeat 4                           ; the (blank) text surface, now, while
@@ -22,6 +30,7 @@ enter:
     rep #$20
     .a16
     stz z:US_BLINK
+    stz z:US_CODEI
     sep #$20
     .a8
     lda #Song::title
@@ -34,11 +43,43 @@ enter:
 exit:
     .a16
     .i16
-    rts
+    jsr fgin_park
+    jmp fgti_disarm
+
+; title_settle: the intro is over — the title from here is the title as it
+; opened before the intro existed: PRESS START from the top of its blink, the
+; code from its first press, the effects from their first frame. The picture,
+; BG2 and the emblem are fgin_tick's (already staged). In/out A16 I16.
+title_settle:
+    .a16
+    .i16
+    stz z:US_BLINK
+    stz z:US_CODEI
+    jmp fgti_restart
 
 tick:
     .a16
     .i16
+    lda z:IN_F                          ; the power-on intro first (fgt_intro)
+    cmp #FGIN_FRAMES
+    bcs @title
+    jsr fgin_tick
+    bcc :+
+    jsr title_settle                    ; over (or skipped): the title, settled
+:   .a16
+    .i16
+    rts
+@title:
+    .a16
+    .i16
+    lda z:US_BLINK                      ; the effects, with the prompt's state
+    cmp #40                             ; this frame (on for blink 0..39)
+    lda #0
+    bcs :+
+    inc a
+:   .a16
+    .i16
+    jsr fgti_tick
     ; ---- PRESS START, on for 40 frames and off for 24 ----------------------
     lda z:US_BLINK
     bne :+
@@ -63,6 +104,7 @@ tick:
 :   .a16
     .i16
     sta z:US_BLINK
+    jsr title_code_tick
     lda z:ES_INP_PRESS
     and #(JOY_START | JOY_A | JOY_B)
     beq @stay
@@ -76,6 +118,74 @@ tick:
     rep #$20
     .a16
 @stay:
+    .a16
+    .i16
+    rts
+
+; --- the code ---------------------------------------------------------------
+; Ten presses on the title, each alone in its frame: the five gears of an H
+; gate on the d-pad — left, up (first); down (second); right, up (third);
+; down (fourth); right, up (fifth) — then the paddles, L and R. Any other
+; press starts the count again (from one, if it is the code's first press).
+; None of the ten is START, A or B, the title's only keys, and the title is
+; the only page that listens: no menu can enter it, and nothing on the title
+; is pressed but START / A / B in normal use. It starts a DEBUG session for
+; the rest of the power-on: every career chosen has every event open and at
+; least FGT_OPEN_CREDITS, in work RAM only (menu.asm mn_open), and nothing is
+; written to the battery (fgt_save). docs/fgt/design.md section 3.
+title_code:
+    .word JOY_LEFT, JOY_UP, JOY_DOWN, JOY_RIGHT, JOY_UP
+    .word JOY_DOWN, JOY_RIGHT, JOY_UP, JOY_L, JOY_R
+TITLE_CODE_LEN = (* - title_code) / 2
+
+; title_code_tick: this frame's presses against the code. In/out A16 I16.
+; TICK: ok — reads this frame's presses (an edge is one press on either console); counts presses, not time
+title_code_tick:
+    .a16
+    .i16
+    lda z:ES_INP_PRESS
+    beq @out
+    lda z:US_CODEI
+    cmp #TITLE_CODE_LEN
+    bcs @out                            ; landed already: nothing more to match
+    asl
+    tax
+    lda z:ES_INP_PRESS
+    cmp a:title_code, x
+    beq @match
+    ldx #0                              ; a miss: start again — from one, if this
+    cmp a:title_code                    ; press is itself the code's first
+    bne :+
+    inx
+:   .a16
+    .i16
+    stx z:US_CODEI
+    rts
+@match:
+    .a16
+    .i16
+    inc z:US_CODEI
+    lda z:US_CODEI
+    cmp #TITLE_CODE_LEN
+    bne @out
+    ; ---- it lands: a DEBUG session, a fanfare and a gold line -------------
+    jsr fgti_burst                      ; ...a sweep and every glint at once
+    sep #$20
+    .a8
+    lda #1
+    sta f:US_CODE_LONG
+    lda #SFX::final_lap
+    jsr ::Tad_QueueSoundEffect
+    rep #$20
+    .a16
+    lda #TITLE_GOLD
+    sta z:FGTT_ATTR
+    ldx #TITLE_OPEN
+    ldy #.loword(::str_code_open)
+    jsr ::fgtt_puts
+    lda #FGTT_PRIO                      ; (PRESS START stays white)
+    sta z:FGTT_ATTR
+@out:
     .a16
     .i16
     rts
