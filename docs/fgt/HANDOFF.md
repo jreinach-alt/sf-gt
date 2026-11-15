@@ -97,6 +97,11 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+(Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`
+— an independent audit of it first; then the owner's play-test of the
+rocket start's size and squeal, NEON HARBOR's runaway leader, HARD's first
+events, and rivals asking to be let by. The items below are the rollout's.)
+
 0. **An independent audit of the baked-lines rollout** (this branch): the
    record is `docs/audit/forge_gt-lines-impl.md`; what to check is its §8.
 1. **The owner's play-test** of the rivals (lines, start, passes, rejoins,
@@ -129,8 +134,9 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (three times this session, the last one while writing this).
 - Race state has no spare direct page: new race variables go in work RAM
   (`state.toml`, no `@dp`) and are read with `a:`.
-- The save block's layout is `forge_gt.inc` `SV_*`; bytes 52..63 are still
-  spare. The checksum covers them.
+- The save block's layout is `forge_gt.inc` `SV_*`; byte 53 is the last
+  race's place (`SV_LAST`, round 4: the next grid's slot); bytes 52 and
+  54..63 are still spare. The checksum covers them all.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
   wrong side of the road, or cuts bends, takes to the grass. When the AI's
