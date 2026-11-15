@@ -226,33 +226,61 @@ follows whoever is ahead on the strip it is crossing, on its turn.
 
 **Knocked off the line** (contact: `fgtr_collide` → `fgtl_px/mx/py/my`). A
 texel's push across the road moves the car's offset by the right of
-travel's component (never more than 28 texels from the centre); a running
-maneuver is dropped and the car is held where it was pushed for 8 ticks,
-then rejoins: one S-curve run over 64, 128, 256 or 512 texels of its own
-travel, the shortest whose steepest slope across the road (πM / 2 run) is
-within 0.075 (GENTLE, 4.3°) at 4 texels a tick and over or 0.13 (FIRM,
-7.4°) under. Its pace target does not change through it: it keeps
-accelerating.
+travel's component (never more than 28 texels from the centre, so never more
+than 28 + 12.25 = 40.25 texels from its own line — the bake's largest line
+offset is `FGT_LN_DMAX`, 49 quarter texels, and the kernel asserts the sum
+fits the maneuver's byte multiply); a running maneuver is dropped and the car
+is held where it was pushed for 8 ticks, then rejoins: one S-curve run over
+64, 128, 256 or 512 texels of its own travel, the shortest whose steepest
+slope across the road (πM / 2 run) is within 0.075 (GENTLE, 4.3°) at 4
+texels a tick and over or 0.13 (FIRM, 7.4°) under (a move of more than 32
+texels takes the 512-texel run). The curve's offset is the move's size times
+the curve, an unsigned product shifted before its sign goes on (it was a
+signed 16-bit product: a car pushed more than 32 texels off its line jumped
+64 texels to the other side of the road when its rejoin began — audit-1
+A1-0). Its pace target does not change through it: it keeps accelerating.
 
 **Passing and following** (a follower's turn, one tick in four). The car in
-the way: the nearest follower 1–3 stations ahead in the same strip of road
-(within 14 texels across, whatever its line). Its own pace not 1/16 texel
-a tick over the pace THAT car would have here — on this car's line and
+the way (`fgtl_seek`): the nearest follower level with it or 1–3 stations
+ahead in the same strip of road (within 14 texels across, whatever its
+line); or, level or 1–2 stations ahead in another strip, one whose line comes
+within 15 texels of this car's in fewer than 6 cells (the bake's passing
+window for the pair — the same line: one of them is off it, going back) —
+LEVEL meaning the same station, the car further into it ahead (as far: the
+one further up the grid). A car passing this one is not in its way (it gives
+way). FOLLOW it: its speed; a station behind in the same strip, 0.25 texel a
+tick under it; level with it, or a station behind on a line that meets this
+one's, three quarters of its speed — so that where the lines meet it is
+behind, not beside (two rivals level on converging lines ground together
+for 1.5 s, audit-1 A1-1). A car in another strip is followed, never passed.
+In the same strip and two stations or more behind: its own pace not 1/16
+texel a tick over the pace THAT car would have here — on this car's line and
 cell, its own share of the code and its own top speed, less its easing
 (`fgtl_here`): not its speed (a car slowed by a train it follows is no
 slower a car), nor its pace where it is (a car a few stations ahead is
-braking for a bend this one has not reached) — or only a station behind
-it: FOLLOW it (its speed, and 64 under a station behind). Quicker, and two stations or more
-behind: PASS on whichever OTHER line stays apart from the slower
-car's longest from here, when that window is 20 cells (≥ 640 texels) or
-more, the line's strip is clear of the slower car and of everyone from 3
-stations behind to 5 ahead, and the player is not within 64 texels — onto
-that line on the FIRM change-of-line curve, carried between the two lines
-as they are where the car is. Four stations clear ahead: back home. Fewer
-than 8 cells of window left and not by: drop back (1 texel a tick under the
-other car's speed, never under 1.5) to 3 stations behind, then home. Every
-pair of the three lines has its own windows: on a straight a pass is a move
-to the other side of the road, in a bend taking the other line through it.
+braking for a bend this one has not reached) — FOLLOW. Quicker: PASS on
+whichever OTHER line stays apart from the slower car's longest from here,
+when that window W is 12 cells or more AND long enough to get by in at the
+pace it has over that car, d: d × (W − 8) × 2 ≥ (gap + 4) × its pace
+(`fgtl_reach`, one byte multiply: a car barely quicker does not begin a pass
+it could not finish, a much quicker one takes a shorter window), the line's
+strip is clear of the slower car and of everyone from 3 stations behind to 5
+ahead, and the player is not within 64 texels — onto that line on the FIRM
+change-of-line curve, carried between the two lines as they are where the
+car is. A passer, and a car dropping back or waiting to go home, follows
+whoever is in its way on the strip it is in, as any car does. Four stations
+clear ahead: back home (cutting in where the strip is clear from 3 behind to
+5 ahead) — a PASS, counted in `US_PASSN` when the move home ends. Fewer than
+8 cells of window left and not by: drop back (1 texel a tick under the other
+car's speed, never under 1.5) to 3 stations behind it; then it is no longer
+held under that car's speed (it follows whoever is ahead) and goes home as
+soon as its own line's strip is clear from 2 stations behind to 2 ahead — a
+car further ahead on it is followed (it waited for the strip to clear from 3
+behind to 5 ahead, at the passed car's speed less a texel a tick, and
+crawled at 1.5 texels a tick for up to 14 s — audit-1 A1-2). A pass dropped
+back from is not counted (audit-1 A1-9). Every pair of the three lines has
+its own windows: on a straight a pass is a move to the other side of the
+road, in a bend taking the other line through it.
 
 **Pace you can predict.** `tools/fgt/lines_model.py` repeats a follower's
 speed arithmetic tick for tick from the ROM's own bytes and the car's
@@ -700,7 +728,8 @@ profiling build is named. The tests cited re-measure them.
 | ROM tick-for-tick against the Python driving model | exact, 10 car/part sets × ~390 ticks | `test_forge_gt_tuning.py` |
 | Where the event's own stock car finishes, driven by a script (`field_sweep.py --laps`: follows the converter's line, brakes for its advised speeds, pulls out to pass on the side of the road the other car is not on; no parts) | the baked-lines rollout's final build: **2nd on all twelve**, the leader 0.3–1.3 s ahead at the flag, at most 1 % of a race off the road, no rescues. The bracket (`brake`, `late`, `late3`: later braking, more corner speed) wins six (ROOKIE CUP 3, STREET CUP 1, PRO TROPHY 1–3, the GRAND FINAL) by 0.15–3.6 s; the pack driver (never pulls out) is on the podium in all twelve. Every rival's own pace (`--parked`): every grid in its pace order, each car 0.6 s a lap or more quicker than the one behind, within 0.07 s of `lines_model.py`, no rival eased. The table is §1.2 "The field"; the earlier rounds' numbers (round 3, audit-7) are in the audit records | `tools/fgt/field_sweep.py --laps`, `--parked`; `test_every_field_is_on_the_grid_in_its_measured_pace_order`, `test_a_parked_run_is_uneased`; `docs/audit/forge_gt-lines-impl.md` §4 |
 | **The baked-lines rollout's final build: whole races, frame by frame** (`frame_scan.py`, all twelve events, the sweep's driver and the pack driver, NTSC and PAL, lights to flag and on through the run home) | worst frame before the flag NTSC **239 of 262 (91.2 %)** (WORLD GP 2, pack), PAL **288 of 312 (92.3 %)** (ROOKIE CUP 3, pack); after the flag 181 and 234; none dropped in 48 races. The race's first frames from the menu's A (`--setup`, six circuits): worst 106 of 262 and 122 of 312. The frames after a SELECT rescue (two circuits): 173 of 262 and 210 of 312 | `tools/fgt/frame_scan.py`, `tools/fgt/rescue_load.py`; the table per event is `docs/audit/forge_gt-lines-impl.md` §6 |
-| What the five rivals cost a tick (the baked lines) | profiling build, whole races of STREET CUP 3 and GRAND FINAL, both drivers, both consoles: mean 29.8–33.0 lines, 99th centile 48–52 (the old steering AI: 49.6–50.0 and 53–54; the spike on one circuit 30.4–32.7 and 46–50); the race tick with sound mean 55.5–62.9 lines, worst 93–111 NTSC and 153–160 PAL (two ticks) — the worst single tick is dearer than the old AI's (82 NTSC) (on which tick is not recorded); no frame of a race is over 92.3 % (row above) | `tools/fgt/rival_cost.py` on the profiling build (`FGT_DEFS="-D FGT_PROFILE"`) |
+| **After remediation-1** (the same 48 whole races, scratch `races.py`, every frame; and the start with the player driving into the merging field, B + LEFT / RIGHT held from the green, PINE RIDGE and WORLD GP 2, the PAL frame phase poked 0–4) | whole races: worst before the flag NTSC **240 of 262 (91.6 %)** (WORLD GP 2, pack), PAL **289 of 312 (92.6 %)** (ROOKIE CUP 3, pack); after the flag 189 and 229; none dropped. The start into the merging field: **PAL 293 of 312 (93.9 %)** (PINE RIDGE, car 2, B + LEFT, frame phase 2; and the region probe's B + LEFT with SELECTs, the same 293), NTSC 238 of 262; none dropped | scratch `races.py`, `fscan.py`, `e6_region.py`; `docs/audit/forge_gt-lines-remediation-1.md` §4 |
+| What the five rivals cost a tick (the baked lines) | profiling build, whole races of STREET CUP 3 and GRAND FINAL, both drivers, both consoles: mean 29.8–33.0 lines, 99th centile 48–52 (the old steering AI: 49.6–50.0 and 53–54; the spike on one circuit 30.4–32.7 and 46–50); the race tick with sound mean 55.5–62.9 lines. The dearest race tick is the START: 1.4–2.3 s after the green, all five rivals mid-merge from lane to line — 105 lines NTSC (the rivals 80–81 of it; PAL two-tick frames 155–161); mid-race 85 (the rivals 62: all five stepping a station on one tick), against the old AI's 79–82. (The rollout's record had "183 NTSC / 119 PAL" as the rivals' worst tick: a stale pair of stamps on the race's first frame, not a tick — audit-1 A1-10; `rival_cost.py` now drops stamps outside the frame's own race-tick window.) After remediation-1 (the level / converging check, the pass feasibility test): STREET CUP 3 sweep NTSC mean 32.2, worst 81 at race tick 339 | `tools/fgt/rival_cost.py`, scratch `prof_probe.py` on the profiling build (`FGT_DEFS="-D FGT_PROFILE"`); `docs/audit/forge_gt-lines-remediation-1.md` §4 |
 | A rival where its line's bytes say | every tick of 12 s on all six circuits, exactly; a rival's clear lap against `lines_model.py`'s arithmetic: within 0.07 s (parked runs), to the hundredth in `lines_watch.py` | `test_rivals_drive_exactly_where_their_lines_are`; the parked runs |
 | **Round 4** (the grid by the last finish, the rocket start, HARD, NEON HARBOR all out; ROM `44bfb025`) | NORMAL: ten of twelve sweep races the base ROM's to the tick (place, every car's laps, the flags; NEON HARBOR's two changed by design); HARD: the stock car with the sweep's driver off the podium on all twelve, the class car with six cheap parts first on ten; frame scans of NEON HARBOR, RED MESA and SAKURA RING, both drivers, NORMAL and HARD, NTSC and PAL (24 races): worst NTSC 226 of 262 (86.3 %), PAL 288 of 312 (92.3 %), none dropped | `docs/audit/forge_gt-round4-race-impl.md` §2–§6 |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
@@ -762,7 +791,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
 | `test_forge_gt_audio.py` (7) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads; the race hands the menu its song slice back — TAD's own transfer size 512 before the green, 64 after the flag, 512 on the menu's first frame (audit-8 A8-3 a) |
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
-| `test_forge_gt_lines.py` (8) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no two rivals touching; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); passes on another line without touching or leaving the road (at least two, the slowed pole car of the GRAND FINAL); a race tick-for-tick the same on either console (two circuits) |
+| `test_forge_gt_lines.py` (10) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no contact — read from the kernel's own contact hold, CF_HIT; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); a rival put as far off its line as a push can leave it (up to 40 texels, four circuits, both sides) rejoins with no jump; passes on another line with no contact (the kernel's hold) and no wheel off the road, `US_PASSN` equal to the passes that got by (the slowed pole car of the GRAND FINAL); a rival held up never crawls and never gives way for more than 3 s; a race tick-for-tick the same on either console (two circuits) |
 | `test_forge_gt_round4.py` (21) | round 4: every car on the grid on the converter's slot for the last place (six SV_LAST values) and the badge's tiles saying it; the place a race ends in kept in the career and the battery and the next grid starting there; a pole start on three circuits (no two cars on one slot; every rival onto its line, on the tarmac, not stuck, round its lap); the rocket start's speed every tick against the driving model, inside / on the beep / on the green / before / after / twice / let go, NTSC and PAL tick for tick; each setting's field as the race resolved it against the catalogue, the catch-up switch, the easing; HARD's rescue hold and grass cap; the Dog-Leg flat out against braked |
 | `test_fgt_tools.py` (13) | every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; every field what `field_design.py --design --keep-leaders` gives (no hand edits, no correction tables); the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
@@ -823,13 +852,16 @@ melody is taken from an existing game.
   construction; what is left comes off the top rows of the player's own car
   for a frame or two. In a captured frame of that race the car looks whole
   to the eye; nobody has yet looked for the flicker in play.
-- **Frame budget.** On the baked-lines rollout's final build the dearest
-  frame found by scanning all twelve races frame by frame (two drivers,
-  both consoles, through the run home) is a PAL two-tick frame on ROOKIE
-  CUP 3 with the pack driver: 288 of 312 lines (92.3 %), 24 to spare; on
-  NTSC 239 of 262 (WORLD GP 2). The rivals cost less a tick than the old
-  steering AI on average (30–33 lines against 50) but their worst single
-  tick is dearer (which tick is not recorded). The
+- **Frame budget.** On the remediated build the dearest frame found is
+  the START with the player driving into the merging field (B + LEFT held
+  from the green on PINE RIDGE, PAL): 293 of 312 lines (93.9 %), 3 lines
+  inside the 95 % line — the five rivals leaving their lanes for their
+  lines while the player's car presses into them (audit-1 found 291 on the
+  rollout's build, A1-13). Whole races with the sweep's or the pack driver:
+  PAL 289 of 312 (ROOKIE CUP 3, pack), NTSC 240 of 262 (WORLD GP 2, pack).
+  The rivals cost less a tick than the old steering AI on average (30–33
+  lines against 50); the dearest race tick is the start's merges, 105 lines
+  NTSC against the old AI's 79–82 (mid-race 85). The
   probes, `test_the_dearest_mid_race_frames_fit_too` and
   `test_the_run_home_after_the_flag_fits_too` cover the start, the frames
   after a rescue, twenty seconds of WORLD GP 1 and one run home; a human
@@ -854,11 +886,17 @@ melody is taken from an existing game.
   the limiter or the labouring engine, and a rescue leaves the gear where it
   was (in fifth, from rest, the car is slow until the driver changes down).
 - **The rivals' racing is what the bake gives them.** They follow three
-  lines and two lanes (§1.2); a pass needs two lines 15 texels apart for 20
-  cells (640 texels) from where it starts, so two rivals of nearly the same
-  pace follow rather than pass, and a pass begun where the lines then close
-  is abandoned (the passer drops back). They do not defend or react to the
-  player beside them; contact is the push-apart, a sideways shove off the
+  lines and two lanes (§1.2); a pass needs two lines 15 texels apart for a
+  window long enough to get by in at the pace one car has over the other
+  (12 cells, 384 texels, at the least), so two rivals of nearly the same
+  pace — every field's neighbours, 1.5–3 % apart — follow rather than pass:
+  in the 48 whole races of remediation-1 no rival was ever held behind a
+  slower one, and the only changes of order between rivals were the two
+  slowest swapping after the player disturbed them (PRO TROPHY 1). Behind
+  a car much slower (one the player put on the grass, or a test's slowed
+  pole) they pass, on the line that stays apart longest, without touching.
+  A car level with another where their lines meet drops behind it. They do
+  not defend or react to the player beside them; contact is the push-apart, a sideways shove off the
   line, eight ticks held, and a rejoin. A player who barges through the
   field (the pack driver, which never pulls out) is not slowed by it more
   than by passing cleanly: it is on the podium in all twelve, and wins STREET

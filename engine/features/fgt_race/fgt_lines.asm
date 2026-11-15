@@ -125,8 +125,10 @@ FGT_LN_FAST = 4 * 256                   ; at this speed and over a rejoin is GEN
 FGT_LN_PASS_DV = 16                     ; 8.8: a follower passes a car only when its
                                         ; own pace is at least this much over
                                         ; that car's pace at the same place
-FGT_LN_PASS_WIN = 20                    ; ...and the two lines stay apart for this
-                                        ; many cells ahead (the bake's window)
+FGT_LN_PASS_WIN = 12                    ; ...and the two lines stay apart for this
+                                        ; many cells ahead (the bake's window) at
+                                        ; least — and long enough to get by in at
+                                        ; the pace it has over that car (fgtl_reach)
 FGT_LN_ABORT = 8                        ; still not by with this few cells of
                                         ; window left: it drops back behind
 FGT_LN_YIELD = 256                      ; ...at the passed car's speed less this
@@ -143,14 +145,27 @@ FGT_LN_HOLD = 32                        ; stations past FGT_LN_MERGE a quicker c
                                         ; with it before giving way
 FGT_LN_WSLOOK = 8                       ; stations: a waypoint is reached at its
                                         ; station or up to this many past it
+FGT_LN_CONV = 6                         ; cells: two cars on lines that come within
+                                        ; 15 texels of each other in fewer than
+                                        ; this many (the bake's passing window),
+                                        ; the one level or behind drops back
 FL_ON    = 1                            ; CAR_FOL: following (| that car * 2)
-FL_CLOSE = 16                           ; ...a station behind it
+FL_CLOSE = 16                           ; ...a station behind it: a little under its speed
+FL_BACK  = 32                           ; ...level with it, or a station behind on a
+                                        ; line meeting this one's: three quarters
+                                        ; of its speed, to be behind it where they meet
+FL_CONV  = 64                           ; ...in another strip of road, on a line
+                                        ; meeting this one's (follow only: no pass)
 PS_ON    = 1                            ; CAR_PASS: a pass (| the passed car * 2)
 PS_CAR   = 14                           ; ...the passed car's bits
+PS_GOT   = 16                           ; ...got by it (counted in US_PASSN when home)
 PS_MERGE = 32                           ; ...leaving its lane at the start (not a
                                         ; pass: not counted in US_PASSN)
 PS_HOME  = 64                           ; ...on its way back to its own line
 PS_YIELD = 128                          ; ...dropping back behind
+PS_BACK  = 256                          ; ...dropped back: no longer under the passed
+                                        ; car's speed, it follows whoever is ahead
+                                        ; and goes home when its own strip is clear
 
 ; per circuit: its sections (LB_*), copied to US_LNB at race setup
 fgtl_trk:
@@ -228,7 +243,7 @@ fgtl_lerp:
     rts
 
 ; --- fgtl_dn: an offset across the road as a world step ---------------------
-; (|d| * |n|) >> 6, signed: d in quarter texels (|d| <= 127), n a right-of-
+; (|d| * |n|) >> 6, signed: d in quarter texels (|d| < 256), n a right-of-
 ; travel component (8.8, |n| <= 256); the step in sixteenths of a texel.
 ; One byte multiply. In: A = d, Y = n. Out: A. In/out A16 I16. Clobbers Y,
 ; RC_MAG, RC_SGN; X kept.
@@ -291,12 +306,13 @@ fgtl_dn:
     tya
     rts
 
-; --- fgtl_qmul: (q * c) >> s for a signed q (|q| <= 127) and c 0..255 --------
+; --- fgtl_qmul: (q * c) >> s for a signed q (|q| < 256) and c 0..255 ---------
 ; The maneuver's two products: its offset (q quarter texels, c the curve, >>
 ; 2: 8.8 texels) and its heading (q its steepest turn / 8, c the slope, >> 8,
 ; then * 8). In: A = q, Y = c, X kept; the shift is the caller's (it gets the
-; 16-bit product |q| * c, signed). Out: A. In/out A16 I16. Clobbers Y,
-; RC_SGN.
+; 16-bit product |q| * c, negated for a negative q: up to 65,025, so a
+; caller wanting a signed result passes |q| and puts the sign on after its
+; shift, as both callers do). Out: A. In/out A16 I16. Clobbers Y, RC_SGN.
 ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced sep/rep);
 ; `tya` in it moves c's low byte, which is all of it.
 fgtl_qmul:
@@ -910,6 +926,8 @@ fgtl_pace:
     lda f:FGTL_CELL, x
     plx
     ; target = code * pace >> 4, as fgtr_ai's (code: 32nds of a texel a tick)
+    ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced
+    ; sep/rep); X is the car throughout (I16), the A8 loads are bytes
     sep #$20
     .a8
     sta a:$4202
@@ -1131,24 +1149,42 @@ fgtl_tick:
 @fol:
     .a16
     .i16
+    ; ---- following: that car's speed; a station behind it, a little under;
+    ; level with it, or a station behind on a line that meets this one's,
+    ; three quarters of it (fgtl_seek: to be behind it where they meet — two
+    ; rivals level on converging lines ground together, audit-1 A1-1) ------
     lda a:CAR_FOL, x
     beq @tgt
     pha
     and #$0E
     tay
     pla
-    and #FL_CLOSE
-    beq :+
+    and #(FL_CLOSE | FL_BACK)
+    beq @fsame
+    and #FL_BACK
+    bne @fback
     lda a:CAR_SPD, y
     sec
     sbc #FGT_LN_CLOSE
-    bcs :++
+    bcs @fcap
     lda #0
-    bra :++
-:   .a16
+    bra @fcap
+@fback:
+    .a16
     .i16
     lda a:CAR_SPD, y
-:   .a16
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc a:CAR_SPD, y                    ; its speed less a quarter of it
+    bra @fcap
+@fsame:
+    .a16
+    .i16
+    lda a:CAR_SPD, y
+@fcap:
+    .a16
     .i16
     cmp z:RC_D1
     bcs @tgt
@@ -1370,8 +1406,8 @@ fgtl_place:
     lda a:CAR_LAT, x
     beq @put
     ; ---- off the line: the right of travel here, and the offset along it ---
-    cmp #$8000                          ; LAT -> quarter texels, kept signed,
-    ror                                 ; no more than 127 either way
+    cmp #$8000                          ; LAT -> quarter texels, kept signed
+    ror                                 ; (under 256 either way: fgtl_bump)
     cmp #$8000
     ror
     cmp #$8000
@@ -1596,11 +1632,7 @@ fgtl_maneuver:
     lda a:CAR_PASS, x
     and #PS_HOME
     beq @done
-    lda a:CAR_PASS, x
-    stz a:CAR_PASS, x                   ; a pass (or a merge), done and home
-    and #PS_MERGE
-    bne @done
-    inc a:US_PASSN
+    jmp fgtl_homed                      ; a pass (or a merge), done and home
 @done:
     .a16
     .i16
@@ -1627,12 +1659,28 @@ fgtl_maneuver:
     plx
     and #255
     tay
+    ; |size| * curve, unsigned (quarter texels * 256), shifted >> 2 to 8.8
+    ; texels BEFORE the sign goes on: the product of a size over 128 quarter
+    ; texels and a curve over 255 * 128 / size is past 32,767, and taken as
+    ; signed it flipped the offset to the other side of the road (audit-1
+    ; A1-0: a rival pushed 36 texels off its line jumped 64 texels across).
+    ; |size| <= FGT_LN_ROOM / 64 + FGT_LN_DMAX (asserted below fgtl_bump)
+    ; < 256, so the product is under 65,536 and the shifted one under 16,384
     lda a:CAR_ML0, x
-    jsr fgtl_qmul                       ; size * curve (quarter texels * 256)
-    cmp #$8000
-    ror
-    cmp #$8000
-    ror                                 ; >> 2: 8.8 texels
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    jsr fgtl_qmul                       ; (|size| in: no sign to put on)
+    lsr
+    lsr                                 ; >> 2: 8.8 texels
+    ldy a:CAR_ML0, x
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
     sta a:CAR_LAT, x
     ldy a:LN_T1
     lda a:CAR_MHA, x
@@ -1649,6 +1697,24 @@ fgtl_maneuver:
 :   .a16
     .i16
     sta z:RC_D2
+    rts
+
+; --- fgtl_homed: a pass, a give-way or a merge over, the car on its own line -
+; CAR_PASS cleared; a pass that got by the car it passed (PS_GOT: four
+; stations clear ahead of it) is counted in US_PASSN — not one dropped back
+; from, nor a merge or a give-way (audit-1 A1-9). In: X = car * 2. In/out
+; A16 I16. Clobbers A; X, Y kept.
+fgtl_homed:
+    .a16
+    .i16
+    stz a:CAR_MFROM, x
+    lda a:CAR_PASS, x
+    stz a:CAR_PASS, x
+    and #PS_GOT
+    beq :+
+    inc a:US_PASSN
+:   .a16
+    .i16
     rts
 
 ; --- fgtl_px / _mx / _py / _my: a contact pushed follower X a texel ----------
@@ -1770,9 +1836,15 @@ fgtl_bump:
     .a16
     .i16
     rts
+; A push leaves a follower under FGT_LN_ROOM from the centre line, so under
+; ROOM + FGT_LN_DMAX (the bake's largest line or lane offset) from its own
+; line: the rejoin's size CAR_ML0 (CAR_LAT >> 6, quarter texels) and the
+; offset fgtl_place moves it by are under that, and fgtl_maneuver's and
+; fgtl_dn's byte multiplies take a size of up to 255 (audit-1 A1-0).
+.assert FGT_LN_ROOM / 64 + FGT_LN_DMAX < 256, error, "fgt_lines: a push can leave a follower further off its line than the maneuver's byte multiply"
 
 ; --- fgtl_rescued: a follower the rescue put back at waypoint CAR_WP ----------
-; Back on its own line at that waypoint's station (lines_bake.py's WPST), at
+; Back on its own line at that waypoint's station (lines_bake.py's WS), at
 ; rest, with nothing running. Not a follower: nothing. In: X = car * 2.
 ; In/out A16 I16. Clobbers A, Y, the scratch; X kept.
 fgtl_rescued:
@@ -2042,19 +2114,30 @@ fgtl_pnear:
     rts
 
 ; --- fgtl_seek: who is in this follower's way, and follow it ----------------
-; The nearest follower one to three stations ahead in the same strip of road
-; (fgtl_across: within FGT_LN_SEP, whatever its line) — but not one passing
-; this car (it is the one to give way). Sets CAR_FOL: that car, | FL_CLOSE
-; when it is only a station ahead (fgtl_tick holds this car to its speed,
-; and a little under when that close); nobody: 0. In: X = car * 2. Out: Y =
-; the car in the way * 2 (Z clear), or 0 (Z set); LN_T0 its gap, LN_U0X it.
-; In/out A16 I16. Clobbers A, LN_T0, LN_T1, LN_U0X, LN_U0Y, LN_CAR; X kept.
+; The nearest follower level with it or one to three stations ahead in the
+; same strip of road (fgtl_across: within FGT_LN_SEP, whatever its line); or,
+; level or up to two stations ahead in another strip, on a line that comes
+; within 15 texels of this car's in fewer than FGT_LN_CONV cells (the bake's
+; passing window for the pair; the same line: one of the two is off it and
+; going back) — not one passing this car (it is the one to give way). LEVEL is
+; the same station: the other car further into it (or as far and further up
+; the grid) is ahead. Sets CAR_FOL: that car, | FL_CONV in another strip;
+; | FL_BACK level with it, or a station behind it in another strip (fgtl_tick
+; holds this car to three quarters of its speed: behind it where they meet);
+; | FL_CLOSE a station behind it in the same strip (a little under its
+; speed); else its speed. Nobody: 0. (A car saw only cars one to three
+; stations ahead in its own strip: two rivals level on converging lines
+; ground together for 34 ticks, audit-1 A1-1.)
+; In: X = car * 2. Out: Y = the car in the way * 2 (Z clear), or 0 (Z set);
+; LN_T0 its gap (0..3), LN_U0X it. In/out A16 I16. Clobbers A, LN_T0, LN_T1,
+; LN_U0X, LN_U0Y, LN_U1X, LN_CX0, LN_CAR; X kept.
 fgtl_seek:
     .a16
     .i16
     lda #4
-    sta a:LN_T0                         ; the nearest gap so far (1..3)
-    stz a:LN_U0X                        ; ...and whose (0: nobody)
+    sta a:LN_T0                         ; the nearest gap so far (0..3)
+    stz a:LN_U0X                        ; ...whose (0: nobody)
+    stz a:LN_CX0                        ; ...and FL_CONV if in another strip
     stx a:LN_CAR
     ldy a:LN_CAR
     jsr fgtl_across
@@ -2065,27 +2148,9 @@ fgtl_seek:
     .i16
     cpy a:LN_CAR
     beq @snj
-    lda a:CAR_PASS, y                   ; (passing this car: not in its way —
-    and #$0F                            ;  it is the one to give way)
-    dec a
-    cmp a:LN_CAR
-    beq @snj
-    jsr fgtl_gap
-    beq @snj
-    bmi @snj
-    cmp a:LN_T0
-    bcs @snj
-    sta a:LN_T1
-    jsr fgtl_across
-    sec
-    sbc a:LN_U0Y
-    bpl :+
-    eor #$FFFF
-    inc a
-:   .a16
-    .i16
-    cmp #FGT_LN_SEP
-    bcs @snj
+    jsr fgtl_inway
+    bcc @snj
+    sta a:LN_CX0
     lda a:LN_T1
     sta a:LN_T0
     sty a:LN_U0X
@@ -2105,14 +2170,161 @@ fgtl_seek:
     ; ---- somebody: follow it ------------------------------------------------
     tya
     ora #FL_ON
+    ora a:LN_CX0
     ldy a:LN_T0
+    beq @fb                             ; level: drop behind it
     cpy #1
-    bne :+
-    ora #FL_CLOSE                       ; (a station behind: under its speed)
-:   .a16
+    bne @fs
+    bit #FL_CONV
+    bne @fb                             ; a station behind, lines meeting
+    ora #FL_CLOSE                       ; a station behind: under its speed
+    bra @fs
+@fb:
+    .a16
+    .i16
+    ora #FL_BACK
+@fs:
+    .a16
     .i16
     sta a:CAR_FOL, x
     ldy a:LN_U0X                        ; (Z clear: Y the car)
+    rts
+
+; --- fgtl_inway: is follower Y in follower X's way (fgtl_seek's test)? ------
+; In: X, Y = car * 2 (two different cars), LN_CAR = X, LN_U0Y = X across the
+; road, LN_T0 the nearest gap found so far. Out: C set = in the way and
+; nearer: LN_T1 its gap (0..3), A = 0 (the same strip) or FL_CONV (another
+; strip, its line meeting this one's); C clear = not. In/out A16 I16.
+; Clobbers A, LN_T1, LN_U1X; X, Y kept.
+fgtl_inway:
+    .a16
+    .i16
+    lda a:CAR_PASS, y                   ; (passing this car: not in its way —
+    and #$0F                            ;  it is the one to give way)
+    dec a
+    cmp a:LN_CAR
+    beq @no
+    jsr fgtl_gap
+    bmi @no
+    bne @ahd
+    ; ---- the same station: ahead only if further into it, or as far and
+    ; further up the grid (behind or level: that car's to look at)
+    lda a:CAR_SF, y
+    cmp a:CAR_SF, x
+    bcc @no
+    bne @lvl
+    cpy a:LN_CAR
+    bcc @no
+@lvl:
+    .a16
+    .i16
+    lda #0
+@ahd:
+    .a16
+    .i16
+    cmp a:LN_T0
+    bcs @no
+    sta a:LN_T1                         ; its gap
+    jsr fgtl_across
+    sec
+    sbc a:LN_U0Y
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp #FGT_LN_SEP
+    bcs @conv
+    lda #0                              ; the same strip
+    sec
+    rts
+@no:
+    .a16
+    .i16
+    clc
+    rts
+@conv:
+    .a16
+    .i16
+    ; ---- another strip: level or up to two stations ahead, on a line that
+    ; meets this car's soon (lanes: the start's own rules) -------------------
+    lda a:LN_T1
+    cmp #3
+    bcs @no
+    lda a:CAR_LN, x
+    cmp #FGT_LN_NL
+    bcs @no
+    lda a:CAR_LN, y
+    cmp #FGT_LN_NL
+    bcs @no
+    cmp a:CAR_LN, x
+    beq @cm                             ; (one line: one of them is off it)
+    sta a:LN_U1X
+    lda a:CAR_LN, x
+    phy
+    jsr fgtl_window
+    ply
+    cmp #FGT_LN_CONV
+    bcs @no
+@cm:
+    .a16
+    .i16
+    lda #FL_CONV
+    sec
+    rts
+
+; --- fgtl_reach: can a pass be made in the window? ---------------------------
+; A pass starts its gap g stations behind the slower car and is by four
+; stations ahead of it; it is abandoned with FGT_LN_ABORT cells of window
+; left. With this car's pace v over the other's by d (both 8.8 texels a
+; tick) it gains d texels a tick for (W - ABORT) cells * 32 texels / v ticks:
+; by when d * (W - ABORT) * 2 >= (g + 4) * v, i.e. (d / 4) * (W - ABORT) >=
+; (g + 4) * v / 8. A quicker car takes a shorter window, a car barely quicker
+; than the one ahead does not begin a pass it could not finish (each such
+; pass ended in a drop back: four in a lap of GRAND CIRCUIT behind a slowed
+; pole car, audit-1 A1-4). One byte multiply, on a car's turn, only when a
+; quicker car has a line to pass on. In: X = car * 2, LN_U1Y = W (cells,
+; > FGT_LN_ABORT), LN_CY0 = d / 4 (a byte), LN_CX0 = g. Out: C set = it can.
+; In/out A16 I16. Clobbers A, Y, LN_T0, LN_T1; X kept.
+fgtl_reach:
+    .a16
+    .i16
+    lda a:LN_U1Y
+    sec
+    sbc #FGT_LN_ABORT                   ; cells to get by in (under 256)
+    ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced
+    ; sep/rep); both factors are bytes, the product is read in A16
+    sep #$20
+    .a8
+    sta a:$4202
+    lda a:LN_CY0
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    sta a:LN_T1                         ; what it gains in the window
+    lda a:CAR_TGTE, x
+    lsr
+    lsr
+    lsr
+    sta a:LN_T0                         ; v / 8
+    lda a:LN_CX0
+    clc
+    adc #4
+    tay                                 ; g + 4 (6 or 7)
+    lda #0
+:   .a16
+    .i16
+    clc
+    adc a:LN_T0
+    dey
+    bne :-
+    sta a:LN_T0                         ; what it needs
+    lda a:LN_T1
+    cmp a:LN_T0                         ; (C set: gains at least that)
     rts
 
 ; --- fgtl_here: that car's pace where this car is ---------------------------
@@ -2144,6 +2356,8 @@ fgtl_here:
     lda f:FGTL_CELL, x                  ; its line's code there
     plx
     ply
+    ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced
+    ; sep/rep); Y is that car throughout (I16), the A8 loads are bytes
     sep #$20
     .a8
     sta a:$4202
@@ -2200,6 +2414,9 @@ fgtl_form:
 @on:
     .a16
     .i16
+    lda a:CAR_FOL, x                    ; (dropping behind a car level with it
+    and #FL_BACK                        ;  already, fgtl_seek: that holds)
+    bne @out
     jsr fgtl_gap                        ; + = the car up the grid ahead
     bmi @out                            ; (already behind this one: no)
     cmp #2
@@ -2337,9 +2554,15 @@ fgtl_pass:
     rts                                 ; (nobody in the way)
 :   .a16
     .i16
-    lda a:LN_T0                         ; (only a station behind it: drop back
-    cmp #2                              ;  first — a move across takes 4..32
-    bcs :+                              ;  stations, and it would be in its back)
+    lda a:CAR_FOL, x                    ; (in another strip, its line meeting
+    and #FL_CONV                        ;  this one's: follow only)
+    beq :+
+    rts
+:   .a16
+    .i16
+    lda a:LN_T0                         ; (level or only a station behind it:
+    cmp #2                              ;  drop back first — a move across takes
+    bcs :+                              ;  4..32 stations, and it would be in its back)
     rts
 :   .a16
     .i16
@@ -2357,7 +2580,10 @@ fgtl_pass:
 :   .a16
     .i16
     sta a:LN_U1X                        ; the slower car's line
+    lda a:LN_T0
+    sta a:LN_CX0                        ; (its gap: fgtl_here spends LN_T0)
     jsr fgtl_here                       ; quicker than that car would be HERE?
+    sta a:LN_CY0
     clc
     adc #FGT_LN_PASS_DV
     cmp a:CAR_TGTE, x
@@ -2365,6 +2591,17 @@ fgtl_pass:
     rts
 :   .a16
     .i16
+    lda a:CAR_TGTE, x                   ; by how much (64ths of a texel a tick,
+    sec                                 ;  a byte: fgtl_reach)
+    sbc a:LN_CY0
+    lsr
+    lsr
+    cmp #256
+    bcc :+
+    lda #255
+:   .a16
+    .i16
+    sta a:LN_CY0
     ; ---- the line to pass on: of the other lines, the one that stays apart
     ; from the slower car's longest from here --------------------------------
     stz a:LN_U1Y                        ; the longest window so far
@@ -2394,6 +2631,11 @@ fgtl_pass:
     lda a:LN_U1Y
     cmp #FGT_LN_PASS_WIN
     bcs :+
+    rts
+:   .a16
+    .i16
+    jsr fgtl_reach                      ; ...long enough to get by in, at this
+    bcs :+                              ;  car's pace over the other's?
     rts
 :   .a16
     .i16
@@ -2457,26 +2699,30 @@ fgtl_pass:
     .i16
     and #PS_HOME
     beq :+
-    rts                                 ; (on its way home: the rejoin ends it)
+    jmp fgtl_homed                      ; (home, and nothing running: there —
+                                        ;  the move home was no move: done)
 :   .a16
     .i16
-    lda a:CAR_PASS, x                   ; (giving way at the start, still on
-    and #PS_MERGE                       ;  its lane: it follows whoever is
-    beq :+                              ;  ahead on its strip too)
+    ; ---- passing, dropping back or waiting to go home: it follows whoever is
+    ; in its way on the strip it is in, on its turn, as any car does ------
     jsr fgtl_seek
-:   .a16
-    .i16
     lda a:CAR_PASS, x
     and #$0E
     tay
     jsr fgtl_gap                        ; + = the passed car is ahead
     sta a:LN_T1
     lda a:CAR_PASS, x
+    bit #PS_BACK
+    bne @back
     and #PS_YIELD
     bne @yielding
     lda a:LN_T1
     cmp #.loword(-3)                    ; four stations clear (gap <= -4)?
-    bmi @home
+    bpl :+
+    lda #PS_GOT                         ; (by: counted when home)
+    jmp @home
+:   .a16
+    .i16
     ; ---- the lines meet soon: drop back. The window of this car's line and
     ; the passed car's (none if they are the same line, or that one a lane)
     lda a:CAR_PASS, x
@@ -2509,7 +2755,7 @@ fgtl_pass:
     beq :+                              ;  slowed under its pace could not
     lda a:LN_T1                         ;  drop behind it, and it is clear)?
     cmp #.loword(-2)
-    bmi @home
+    bmi @dropped
     inc a
     bra :++
 :   .a16
@@ -2518,28 +2764,57 @@ fgtl_pass:
 :   .a16
     .i16
     cmp #3
-    bmi :+
+    bpl @dropped
+    rts
+@dropped:
+    .a16
+    .i16
+    ; ---- dropped back: no longer held under the passed car's speed (a car
+    ; held there until its own line's strip was clear crawled for seconds at
+    ; 1.5 texels a tick, audit-1 A1-2): it follows whoever is ahead of it
+    ; (fgtl_seek, above, on every turn) and goes home when its strip is clear
+    lda a:CAR_PASS, x
+    and #.loword(~PS_YIELD)
+    ora #PS_BACK
+    sta a:CAR_PASS, x
+@back:
+    .a16
+    .i16
+    lda a:CAR_PASS, x                   ; (a merge is never a pass)
+    and #PS_MERGE
+    bne :+
+    lda a:LN_T1                         ; (got four stations clear of it after
+    cmp #.loword(-3)                    ;  all, on the line it is on: by)
+    bpl :+
+    lda #PS_GOT
     bra @home
 :   .a16
     .i16
-    rts
+    lda #0
 @home:
     .a16
+    .i16
+    sta a:LN_U0Y                        ; PS_GOT, or 0: home behind it
+    lda a:CAR_LN, x
+    cmp a:CAR_HOME, x
+    bne :+
+    jmp fgtl_homed                      ; (on its own line already: a car that
+                                        ;  let a quicker one by at the start)
+:   .a16
     .i16
     lda a:CAR_HOME, x
     jsr fgtl_dat                        ; its own line, here
     sta a:LN_CY1
-    lda a:CAR_PASS, x
-    and #PS_MERGE
-    bne :+
-    lda a:LN_CY1
-    jsr fgtl_clear
+    lda a:LN_U0Y
+    beq :+
+    lda a:LN_CY1                        ; (by: clear from three behind to five
+    jsr fgtl_clear                      ;  ahead — the passed car is behind)
     bra :++
 :   .a16
     .i16
-    lda a:LN_CY1
-    jsr fgtl_clearm                     ; (from a lane: the merge's window)
-:   .a16
+    lda a:LN_CY1                        ; (behind a car, or from a lane: the
+    jsr fgtl_clearm                     ;  merge's window, two either way —
+:   .a16                                ;  a car ahead of that is followed)
     .i16
     bcs :+
     rts                                 ; (taken: on, beside)
@@ -2548,6 +2823,7 @@ fgtl_pass:
     lda a:CAR_PASS, x
     and #(PS_CAR | PS_MERGE)
     ora #(PS_ON | PS_HOME)
+    ora a:LN_U0Y
     sta a:CAR_PASS, x
     lda a:CAR_HOME, x
     jmp fgtl_switch

@@ -563,7 +563,12 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
          f"FGT_LN_SMAX = {smax}",
          f"FGT_LN_SMIN = {min(b.S for b in bs)}",
          f"FGT_LN_ST_SIZE = {len(A)}",
-         f"FGT_LN_CELL_SIZE = {len(B)}"]
+         f"FGT_LN_CELL_SIZE = {len(B)}",
+         # the largest |offset| of any line or lane on any circuit, quarter
+         # texels: a push leaves a follower under FGT_LN_ROOM from the centre,
+         # so under ROOM + this from its own line (fgt_lines.asm asserts the
+         # sum fits the maneuver's byte multiply)
+         f"FGT_LN_DMAX = {max([abs(int(v)) for b in bs for li in range(NL) for v in b.D[li]] + [abs(int(round(off * 4))) for _n, off in LANES])}"]
     for k, v in eq.items():
         L.append(f"FGT_LN_{k} = {v}")
     for b in bs:
