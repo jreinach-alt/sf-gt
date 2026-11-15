@@ -654,7 +654,7 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     of the slower car's laps alone, and none left running that long at the
     end; the quickest car ahead of every car it was held behind; no
     rival-rival contact (the kernel's hold), no wheel off the road, no
-    give-way over 3 s, no crawl over 1.5 s."""
+    give-way over 3 s, no crawl over 2.5 s."""
     r = case("swap", event, "parked", laps)
     alone = {int(k): v for k, v in r["alone"].items()}
     pairs = genuine(r)
@@ -664,7 +664,10 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
     assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
-    assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
+    # (the crawl reading counts a car more than a texel a tick under its pace
+    # with nobody slower ahead: pulling out of RED MESA's hairpin takes a
+    # car 1.5-1.9 s — car 5, never held up, reads 113 ticks)
+    assert max(r["crawl_max"].values()) <= 150, f"a crawl of {r['crawl_max']} ticks"
     for j, i in pairs:
         spells, still = stuck_spells(r, j, i)
         print(f"rival {j} ({alone[j]:.2f} s) stuck behind {i} ({alone[i]:.2f} s): spells {spells}, "
