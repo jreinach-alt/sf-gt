@@ -34,10 +34,13 @@ The gameplay round (three commits after it), from the owner's play-test:
   `tools/fgt/field_design.py`, the estimator deleted) and checked on the emulator
   (`tools/fgt/field_sweep.py`). One-way catch-up: a rival well ahead eases;
   nobody is sped up.
-- **Parts** in any order.
+- **Parts** in any order — since tuning phase 1 only the parts the car's class
+  takes, each stat up to the car's ceiling, with the class shown as a badge
+  (design §1.1, §3; `docs/audit/forge_gt-tuning-phase1-impl.md`).
 - **Three careers** on the battery under three initials (DRIVERS and NEW
-  DRIVER pages; erase asked twice; a save from the first release opens as
-  driver 1).
+  DRIVER pages; erase asked twice). Since tuning phase 1 the save block
+  carries its format's version: a slot of any other version is empty
+  (design §3; no migration).
 - **OPTIONS**, saved per career: km/h ↔ mph (HUD digits, label, and TYRES →
   TIRES in the tune shop); automatic ↔ manual gears on R / L. The gear is on
   the HUD in both modes.
@@ -127,7 +130,7 @@ events, and rivals asking to be let by. The items below are the rollout's.)
    keep or drop is a feel decision for the owner.
 5. **`make gates`** on the head commit.
 6. Smaller, recorded (design §8): no slipstream; manual gears bare; initials
-   A–Z, and a first-release career has no way to get initials; one copy of
+   A–Z; one copy of
    each career; the showroom car small; the sprite sliver limit in packs; the
    badge trails by up to two seconds when cars are level.
 7. Owner's open choices: PyYAML; the smoother title/menu song alternates.
