@@ -2254,6 +2254,8 @@ fgtl_window:
 ; behind it) and within two strips across of it. In: Y = car * 2. Out: C
 ; set = it is. In/out A16 I16. Clobbers A, LN_H0, LN_H1, LN_D0, LN_D1,
 ; RC_MAG, RC_SGN; X, Y kept.
+; WIDTH-RISK: Y and X pushed as words (I16) and pulled on each path out
+; (the far / not-behind one and the across one)
 fgtl_pfront:
     .a16
     .i16
@@ -2261,11 +2263,12 @@ fgtl_pfront:
     phx
     tyx
     jsr fgtl_prel
+    bcc @pop                            ; (far)
+    lda a:LN_D1
+    bpl @pop                            ; (level with it or ahead: no)
+    jsr fgtl_prelc
     plx
     ply
-    bcc @no
-    lda a:LN_D1
-    bpl @no                             ; (level with it or ahead: no)
     jsr fgtl_across
     sec
     sbc a:LN_D0
@@ -2278,6 +2281,11 @@ fgtl_pfront:
     bcs @no
     sec
     rts
+@pop:
+    .a16
+    .i16
+    plx
+    ply
 @no:
     .a16
     .i16
@@ -2290,11 +2298,11 @@ fgtl_pfront:
 ; (CAR_PX0, 12.4), across the road on the right of travel there (CAR_NX/NY)
 ; and along it on the tangent (NY, -NX), two byte multiplies an axis
 ; (fgtl_dn). Only within 64 texels of that point (a box; the byte multiply's
-; range). In: X = car * 2. Out: C set = within the box, and then LN_D0 = the
-; player's car across the road (1/16 texel from the centre line, as
-; fgtl_across), LN_D1 = how far it is along the road from this car (1/4096
-; station, + ahead: CAR_SF's unit). In/out A16 I16. Clobbers A, Y, LN_H0,
-; LN_H1, LN_D0, LN_D1, RC_MAG, RC_SGN; X kept.
+; range). This works out the run along the road; fgtl_prelc the place across
+; it. In: X = car * 2. Out: C set = within the box, and then LN_D1 = how far
+; it is along the road from this car (1/4096 station, + ahead: CAR_SF's
+; unit), LN_H0/LN_H1 for fgtl_prelc. In/out A16 I16. Clobbers A, Y, LN_H0,
+; LN_H1, LN_D1, RC_MAG, RC_SGN; X kept.
 fgtl_prel:
     .a16
     .i16
@@ -2330,16 +2338,6 @@ fgtl_prel:
         ror
     .endrepeat
     sta a:LN_H1
-    ldy a:CAR_NX, x
-    lda a:LN_H0
-    jsr fgtl_dn                         ; dx * nx, 1/16 texel
-    sta a:LN_D0
-    ldy a:CAR_NY, x
-    lda a:LN_H1
-    jsr fgtl_dn                         ; dy * ny
-    clc
-    adc a:LN_D0
-    sta a:LN_D0                         ; across, from the centre line
     ldy a:CAR_NY, x
     lda a:LN_H0
     jsr fgtl_dn                         ; dx * ny
@@ -2362,6 +2360,28 @@ fgtl_prel:
     .a16
     .i16
     clc
+    rts
+
+; --- fgtl_prelc: ...and across the road (after fgtl_prel, C set) ------------
+; Its callers look at the run first (two byte multiplies), and at this only
+; when the run is one that matters (the frame cost: a PAL two-tick frame at
+; the start, the pack round the player, ran to 298 of 312 lines).
+; In: X = the car fgtl_prel was given, LN_H0/LN_H1 from it. Out: LN_D0 = the
+; player's car across the road (1/16 texel from the centre line, as
+; fgtl_across). In/out A16 I16. Clobbers A, Y, RC_MAG, RC_SGN; X kept.
+fgtl_prelc:
+    .a16
+    .i16
+    ldy a:CAR_NX, x
+    lda a:LN_H0
+    jsr fgtl_dn                         ; dx * nx, 1/16 texel
+    sta a:LN_D0
+    ldy a:CAR_NY, x
+    lda a:LN_H1
+    jsr fgtl_dn                         ; dy * ny
+    clc
+    adc a:LN_D0
+    sta a:LN_D0                         ; across, from the centre line
     rts
 
 ; --- fgtl_pway: is the player's car in follower X's way? (fgtl_seek's) -----
@@ -2387,11 +2407,37 @@ fgtl_prel:
 fgtl_pway:
     .a16
     .i16
+    lda a:LN_T0                         ; (a rival found a station ahead or
+    cmp #2                              ;  nearer, and this car on its line or
+    bcs @look                           ;  on a lane: the player's car, a car's
+    lda a:CAR_LN, x                     ;  length ahead at least, could not be
+    cmp #FGT_LN_NL                      ;  nearer, and the off-line rule is
+    bcs @skip                           ;  not a lane's — fgtl_prel is the
+    lda a:CAR_LAT, x                    ;  dear part)
+    bne @look
+@skip:
+    .a16
+    .i16
+    clc
+    rts
+@look:
+    .a16
+    .i16
     jsr fgtl_prel
     bcs :+
     rts                                 ; (C clear: far)
 :   .a16
     .i16
+    lda a:LN_D1                         ; (12 texels behind to four stations
+    clc                                 ;  ahead, or it matters neither way)
+    adc #FGT_LN_PLEVEL
+    cmp #(FGT_LN_PLEVEL + 4 * FGT_LN_SF_ONE)
+    bcc :+
+    clc
+    rts
+:   .a16
+    .i16
+    jsr fgtl_prelc
     lda a:LN_D0
     sec
     sbc a:LN_U0Y
@@ -2509,6 +2555,7 @@ fgtl_pstrip:
     adc #(3 * FGT_LN_SF_ONE)
     cmp #(8 * FGT_LN_SF_ONE)
     bcs @no                             ; (not from 3 behind to 5 ahead)
+    jsr fgtl_prelc
     lda a:LN_D0
     sec
     sbc a:LN_T1
@@ -2532,12 +2579,12 @@ fgtl_pstrip:
 ; than the one it is held behind. The pass rule's "quicker" is at one place
 ; (fgtl_here), and a car quicker in one bend and slower down the straight
 ; after it asked to be let by (the round-4 race audit-2 N3: 2.9 % slower a
-; lap, it made the car ahead lift for 19 s). So each turn a car measures its
+; lap, it made the car ahead lift for 19 s). So every other turn a car measures its
 ; pace against the car directly ahead of it — the nearest rival 0..
 ; FGT_LN_MEAS stations ahead on the lap, whatever its strip (CF_PCAR) — at
 ; the place it is (this car's pace less that car's pace here, fgtl_here,
 ; held to +-127): CF_PACC += d - CF_PACC / 128, a running mean over the road
-; it covers 128 turns (8.5 s) deep, 128 times d's mean. A new car ahead
+; it covers 128 measures (every other turn: 17 s) deep, 128 times d's mean. A new car ahead
 ; starts it again (and the turns held up, CF_HELD); nobody: 0. A pass given
 ; up on (CF_ABRT) is forgotten once that car is out of touch (not within two
 ; stations behind to FGT_LN_MEAS ahead): things have changed.
@@ -2630,11 +2677,14 @@ fgtl_meas:
     .a16
     .i16
     sta a:LN_T1                         ; d
-    lda a:CAR_PACC, x
-    .repeat 7
-        cmp #$8000
-        ror                             ; PACC / 128 (arithmetic)
-    .endrepeat
+    lda a:CAR_PACC, x                   ; PACC / 128 (arithmetic): bits 14..7
+    asl                                 ;  to the low byte, the sign (C, the
+    xba                                 ;  old bit 15) filled above them
+    and #255
+    bcc :+
+    ora #$FF00
+:   .a16
+    .i16
     eor #$FFFF
     sec
     adc a:CAR_PACC, x
@@ -2732,7 +2782,22 @@ fgtl_seek:
     cpy #FGT_CAR_STRIDE
     bcc @sj
     ; ---- the player's car, seen as a rival is (fgtl_pway): followed, and
-    ; nobody to pass (Z set: a pass never begins with the player near)
+    ; nobody to pass (Z set: a pass never begins with the player near).
+    ; Looked at on every other turn (the turns fgtl_meas does not run: the
+    ; two together took a PAL two-tick frame at the start to 298 of 312
+    ; lines); on the others a car following the player's car keeps it
+    lda z:US_TICKS
+    and #4
+    bne @pw
+    lda a:CAR_FOL, x
+    and #$0F
+    cmp #FL_ON                          ; (car 0, the player's)
+    bne :+
+    ldy #0
+    rts                                 ; (Z set)
+@pw:
+    .a16
+    .i16
     jsr fgtl_pway
     bcc :+
     ldy #0
@@ -3133,8 +3198,11 @@ fgtl_pass:
     .a16
     .i16
     lda a:CAR_LN, x                     ; (on a line: its pace over the car
-    cmp #FGT_LN_NL                      ;  ahead, fgtl_meas)
-    bcs :+
+    cmp #FGT_LN_NL                      ;  ahead, fgtl_meas — on every other
+    bcs :+                              ;  turn: its cost and fgtl_prel's took
+    lda z:US_TICKS                      ;  a PAL two-tick frame in the pack to
+    and #4                              ;  298 of 312 lines, over 95 %)
+    bne :+
     jsr fgtl_meas
 :   .a16
     .i16

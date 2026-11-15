@@ -390,7 +390,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
         # player's car was to the lifting car (the largest axis, texels);
         # every pass given up on (a rival's CF_PASS taking the yield bit, not
         # a merge's), by (passer, passed); rival-player contact ticks
-        lets, open_lets, aborts, rp = [], {}, {}, 0
+        lets, open_lets, aborts, rp, abort_list = [], {}, {}, 0, []
         fol = {}                             # (a, b): [first tick a followed b (s), ticks it did]
         was_yield = {i: False for i in range(1, N)}
         let_behind, behind_run = [], {i: 0 for i in range(1, N)}   # the player just behind a lifting car
@@ -438,8 +438,13 @@ def swap(event: int, driver: str, laps: int) -> dict:
                     e[1] += now - tick
                 y = bool(c["PASS"] & 128) and not c["PASS"] & 32
                 if y and not was_yield[i]:
-                    key = f"{i}-{(c['PASS'] & 14) // 2}"
+                    passed = (c["PASS"] & 14) // 2
+                    key = f"{i}-{passed}"
                     aborts[key] = aborts.get(key, 0) + 1
+                    # given up behind a third car on the passing line (its
+                    # CF_FOL names another car, 0 the player's) or not (None)
+                    third = (c["FOL"] & 14) // 2 if c["FOL"] & 1 else None
+                    abort_list.append([i, passed, None if third == passed else third, now - green])
                 was_yield[i] = y
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
@@ -489,7 +494,8 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 "lets": lets + list(open_lets.values()), "aborts": aborts, "rp_ticks": rp,
                 "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
                 "held_order": list(held) if held else None, "green": green,
-                "let_behind": let_behind + [v for v in behind_run.values() if v]}
+                "let_behind": let_behind + [v for v in behind_run.values() if v],
+                "abort_list": abort_list}
 
 
 def main() -> int:

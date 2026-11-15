@@ -697,8 +697,10 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     lift no longer than 8 s, and never with the player's car
     just behind the lifting car (within 64 texels behind it, along its
     heading, and 28 across: no more than a turn and a lift's run-out, 12
-    ticks, N8); each pass given up (CF_PASS taking the yield bit): no more
-    than one on any one car; the genuinely quicker cars (1.5 %, held behind)
+    ticks, N8); each pass given up (CF_PASS taking the yield bit): with
+    the road clear, no more than one on any one car, and behind a third car
+    on the passing line (its CF_FOL names another car), never twice running
+    behind the same one (that is traffic, and traffic moves on); the genuinely quicker cars (1.5 %, held behind)
     ahead at the end on the GRAND FINAL; no rival-rival contact; a rival off
     the road OFF_PUSHED ticks at most (the sweep's driver, passing a field
     it is far quicker than, shoves a rival beside it toward the edge, and
@@ -718,7 +720,19 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
         assert ticks <= 8 * 60, f"rival {car} lifted for {ticks} ticks at {t0 / 60:.1f} s"
     assert max(r["let_behind"], default=0) <= 12, \
         f"a rival lifted with the player's car just behind it for {max(r['let_behind'])} ticks"
-    assert max(r["aborts"].values(), default=0) <= 1, f"passes given up again and again: {r['aborts']}"
+    # a pass given up on with the road clear is not tried again (on a window
+    # no longer, unasked); one given up behind a third car on the passing
+    # line is, once that car has gone — but not behind the same third car
+    clean, behind = {}, {}
+    for passer, passed, third, _t in r["abort_list"]:
+        key = (passer, passed)
+        if third is None:
+            clean[key] = clean.get(key, 0) + 1
+        else:
+            assert behind.get(key) != third, \
+                f"rival {passer} gave up on rival {passed} behind car {third} twice running: {r['abort_list']}"
+            behind[key] = third
+    assert max(clean.values(), default=0) <= 1, f"passes given up again and again: {r['abort_list']}"
     if event == 11:
         pairs = genuine(r)
         assert pairs, "the swap held nobody up"
