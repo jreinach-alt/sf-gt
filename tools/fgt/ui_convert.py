@@ -246,6 +246,18 @@ def sheet_palette(pal: np.ndarray) -> np.ndarray:
     return w
 
 
+def dim_palette(words: np.ndarray) -> np.ndarray:
+    """A palette's 'not for this car' copy: every colour to its luminance at
+    a little over a third, tinted toward the panels' blue — shapes still read,
+    nothing looks on offer. Word 0 (transparent) stays 0."""
+    rgb = bgr555_to_rgb(words).astype(np.float64)
+    y = rgb @ np.array([0.299, 0.587, 0.114])
+    out = np.stack([y * 0.42 + 14, y * 0.44 + 18, y * 0.48 + 34], axis=-1)
+    w = rgb_to_bgr555(np.clip(np.round(out), 0, 255).astype(np.uint8)).copy()
+    w[0] = 0
+    return w
+
+
 def convert_sheet(png: str, bpp: int, width_px=128):
     a, pal = load_indexed(SRC / png)
     if a.shape[1] != width_px:
@@ -309,7 +321,11 @@ def convert_all(skip_missing=False):
             ("digits.png", "digits.json", "fgt_digits", "FGT", "FGT_DIGIT",
              "16x16 HUD digits (OBJ palette 6)"),
             ("fx.png", "fx.json", "fgt_fx", "FGT_FX", "FGT_FX",
-             "race effects, 4 frames each (OBJ palette 6)")):
+             "race effects, 4 frames each (OBJ palette 6)"),
+            ("class_badges.png", "class_badges.json", "fgt_badges", "FGT_TAG", "FGT_BADGES",
+             "class badges, 32x32 and 16x16 (menu OBJ palettes 1 and 2)"),
+            ("part_icons.png", "part_icons.json", "fgt_parts", "FGT_TAG", "FGT_PARTS",
+             "the twenty parts' pictures, 32x32 (menu OBJ palettes 3 and 4)")):
         tiles, pal, a = convert_sheet(png, 4)
         meta = load_json(SRC / js)["sprites"]
         n = tiles.shape[0]
@@ -349,6 +365,12 @@ def convert_all(skip_missing=False):
             raise ConvertError(f"{other[4:]}.png and hud_obj.png must share one palette (OBJ palette 6)")
     files["fgt_icons_pal.bin"] = obj_pals["fgt_icons"].tobytes()
     files["fgt_hud_obj_pal.bin"] = obj_pals["fgt_hud_obj"].tobytes()
+    # the tuning sprites' four OBJ palettes, in CGRAM order: the badges, the
+    # badges dimmed (a class a part does not fit), the parts, the parts dimmed
+    # (a part the car shown cannot take)
+    files["fgt_tags_pal.bin"] = b"".join(
+        p.tobytes() for p in (obj_pals["fgt_badges"], dim_palette(obj_pals["fgt_badges"]),
+                              obj_pals["fgt_parts"], dim_palette(obj_pals["fgt_parts"])))
 
     files["fgt_ui_pal.bin"] = (text_pal.tobytes() + panel_pal.tobytes()
                                + obj_pals["fgt_icons"].tobytes() + obj_pals["fgt_hud_obj"].tobytes())

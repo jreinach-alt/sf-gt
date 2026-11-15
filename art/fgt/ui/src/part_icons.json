@@ -1,0 +1,124 @@
+{
+ "sprites": {
+  "PART_0": {
+   "h": 32,
+   "note": "SPORT ECU",
+   "tile": 0,
+   "w": 32
+  },
+  "PART_1": {
+   "h": 32,
+   "note": "PORT + POLISH",
+   "tile": 4,
+   "w": 32
+  },
+  "PART_10": {
+   "h": 32,
+   "note": "SPORT TYRES",
+   "tile": 136,
+   "w": 32
+  },
+  "PART_11": {
+   "h": 32,
+   "note": "RACE COMPOUND",
+   "tile": 140,
+   "w": 32
+  },
+  "PART_12": {
+   "h": 32,
+   "note": "SPORT SPRINGS",
+   "tile": 192,
+   "w": 32
+  },
+  "PART_13": {
+   "h": 32,
+   "note": "RACE DAMPERS",
+   "tile": 196,
+   "w": 32
+  },
+  "PART_14": {
+   "h": 32,
+   "note": "SPORT PADS",
+   "tile": 200,
+   "w": 32
+  },
+  "PART_15": {
+   "h": 32,
+   "note": "BIG DISCS",
+   "tile": 204,
+   "w": 32
+  },
+  "PART_16": {
+   "h": 32,
+   "note": "LIGHT SEATS",
+   "tile": 256,
+   "w": 32
+  },
+  "PART_17": {
+   "h": 32,
+   "note": "CARBON PANELS",
+   "tile": 260,
+   "w": 32
+  },
+  "PART_18": {
+   "h": 32,
+   "note": "STRIPPED SHELL",
+   "tile": 264,
+   "w": 32
+  },
+  "PART_19": {
+   "h": 32,
+   "note": "AERO KIT",
+   "tile": 268,
+   "w": 32
+  },
+  "PART_2": {
+   "h": 32,
+   "note": "RACE CAMS",
+   "tile": 8,
+   "w": 32
+  },
+  "PART_3": {
+   "h": 32,
+   "note": "TURBO KIT",
+   "tile": 12,
+   "w": 32
+  },
+  "PART_4": {
+   "h": 32,
+   "note": "INTERCOOLER",
+   "tile": 64,
+   "w": 32
+  },
+  "PART_5": {
+   "h": 32,
+   "note": "SPORT EXHAUST",
+   "tile": 68,
+   "w": 32
+  },
+  "PART_6": {
+   "h": 32,
+   "note": "RACE MANIFOLD",
+   "tile": 72,
+   "w": 32
+  },
+  "PART_7": {
+   "h": 32,
+   "note": "CLOSE RATIOS",
+   "tile": 76,
+   "w": 32
+  },
+  "PART_8": {
+   "h": 32,
+   "note": "LIGHT FLYWHEEL",
+   "tile": 128,
+   "w": 32
+  },
+  "PART_9": {
+   "h": 32,
+   "note": "WIDE WHEELS",
+   "tile": 132,
+   "w": 32
+  }
+ }
+}

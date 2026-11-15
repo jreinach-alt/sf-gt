@@ -163,3 +163,7 @@ mlv     = "u16[5]"       # the stat levels a purchase would give (the bars'
                          # preview); equal to `lv` when nothing is on offer
 mhp     = "u16"          # ...and the power
 mkg     = "u16"          # ...and the weight
+mcap    = "u16[5]"       # the car's ceilings (fgt_car_ceil): the most its
+                         # parts can make of each level; the bars' cap mark
+mfit    = "u16"          # the car's class as a bit (1 << class index): a
+                         # part fits it when its fgt_part_tab byte 6 has it

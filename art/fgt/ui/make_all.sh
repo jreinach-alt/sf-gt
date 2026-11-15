@@ -33,6 +33,7 @@ echo "== 1. pixel sources (font, panels, icons, HUD sprites, digits, effects)"
 "$PY" "$HERE/gen_font.py"
 "$PY" "$HERE/gen_panels.py"
 "$PY" "$HERE/gen_icons.py"
+"$PY" "$HERE/gen_tuning.py"
 "$PY" "$HERE/gen_hud.py"
 "$PY" "$HERE/gen_fx.py"
 

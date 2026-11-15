@@ -24,10 +24,17 @@ SURF_GRASS, SURF_SAND = 2, 3
 
 
 def levels(model: int, parts=()) -> list:
+    """The car's levels with these parts in its mask (tuning phase 1): a part
+    whose tier does not fit the car's class counts for nothing; the rest add
+    up; each level is held between 0 and the car's ceiling. Restated here from
+    the catalogue's tables (CAT.TIERS, CAT.ceilings), not by calling the
+    generator's own tuned_levels."""
+    cls = CAT.CARS[model][1]
     lv = list(CAT.CARS[model][6])
     for p in parts:
-        lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
-    return [min(CAT.LEVELS - 1, max(0, v)) for v in lv]
+        if cls in CAT.TIERS[CAT.PARTS[p][6]]:
+            lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
+    return [min(c, max(0, v)) for v, c in zip(lv, CAT.ceilings(model))]
 
 
 class Rows:

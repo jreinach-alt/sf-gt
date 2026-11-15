@@ -41,6 +41,7 @@ MD_BARS    = 18                         ; the stat labels' column (the bars
                                         ; follow at fgt_screen's FGSC_BAR_COL)
 .assert MD_ROW = FGSC_BAR_ROW && MD_BARS + 4 = FGSC_BAR_COL, error, "menu: the stat labels and fgt_screen's bars are not on the same rows"
 .assert US_MLV + 10 <= (1 << 13) && US_MKG < (1 << 13), error, "menu: the preview levels left the low-RAM mirror"
+.assert US_MCAP + 10 <= (1 << 13) && US_MFIT < (1 << 13), error, "menu: the ceilings left the low-RAM mirror"
 
 ; text colour sets (the tile word's palette field) + priority
 MT_WHITE = (FGT_TEXT_WHITE << 10) | (1 << 13)
@@ -512,6 +513,9 @@ menu_draw:
 @detail:
     .a16
     .i16
+    lda #FGSH_NONE                      ; no part's picture (the tune shop's
+    ldy #0                              ; detail puts one up)
+    jsr fgsh_part
     lda #MT_WHITE
     sta z:FGTT_ATTR
     jsr ml_page_x
@@ -662,14 +666,28 @@ mn_slot_levels:
     rts
 :   .a16
     .i16
-    phx
-    jsr mn_base_levels
-    plx
+    pha
     lda a:US_SAV + SVC_PARTS, x
-    sta z:US_MBCD + 0                   ; the 24-bit parts mask, shifted out
+    sta z:US_MBCD + 0                   ; the 24-bit parts mask
     lda a:US_SAV + SVC_PARTS + 2, x
     and #255
     sta z:US_MBCD + 2
+    pla
+    ; fall through
+; mn_mask_levels: model A with the parts in the 24-bit mask at US_MBCD (which
+; it consumes) -> US_LV (five words), US_LVHP, US_LVKG, and the car's ceilings
+; -> US_MCAP. A part the car's class cannot take counts for nothing (its
+; fgt_part_tab byte 6 lacks the class's bit); the rest add up, and each level
+; is then held between 0 and the car's ceiling (fgt_car_ceil): the rule of
+; tools/fgt/gen_game_data.py tuned_levels. Carry CLEAR. In/out A16 I16.
+; Clobbers X, Y, US_MT1.
+mn_mask_levels:
+    .a16
+    .i16
+    pha
+    jsr mn_caps                         ; US_MCAP, and US_MFIT = the class bit
+    pla
+    jsr mn_base_levels
     ldy #0                              ; part record offset
 @part:
     .a16
@@ -677,6 +695,9 @@ mn_slot_levels:
     lsr z:US_MBCD + 2
     ror z:US_MBCD + 0
     bcc @next
+    lda a:fgt_part_tab + 6, y           ; the classes it fits (+7, the tier,
+    and a:US_MFIT                       ; is masked off: US_MFIT < 256)
+    beq @next                           ; not this car's: nothing
     ldx #0
 @lv:
     .a16
@@ -717,7 +738,7 @@ mn_slot_levels:
     tay
     cpy #(FGT_N_PARTS * FGT_PART_REC)
     bcc @part
-    ; ---- clamp every level to 0..15 ----------------------------------------
+    ; ---- hold every level between 0 and the car's ceiling ------------------
     ldx #8
 @clamp:
     .a16
@@ -725,9 +746,9 @@ mn_slot_levels:
     lda a:US_LV, x
     bpl :+
     lda #0
-:   cmp #FGT_LEVELS
+:   cmp a:US_MCAP, x
     bcc :+
-    lda #(FGT_LEVELS - 1)
+    lda a:US_MCAP, x
 :   .a16
     .i16
     sta a:US_LV, x
@@ -736,6 +757,74 @@ mn_slot_levels:
     bpl @clamp
     clc
     rts
+
+; mn_caps: model A's ceilings -> US_MCAP (five words, each <= 15), and its
+; class's bit (1 << class index, fgt_car_tab byte 7) -> US_MFIT. In/out A16
+; I16. Clobbers A, X, Y.
+mn_caps:
+    .a16
+    .i16
+    pha
+    asl
+    asl
+    asl
+    tay                                 ; 8 bytes a car in fgt_car_ceil
+    ldx #0
+:   lda a:fgt_car_ceil, y
+    and #255
+    sta a:US_MCAP, x
+    iny
+    inx
+    inx
+    cpx #10
+    bcc :-
+    pla
+    jsr mn_class                        ; A = the class index
+    tay
+    lda #1
+:   cpy #0
+    beq :+
+    asl
+    dey
+    bra :-
+:   .a16
+    .i16
+    sta a:US_MFIT
+    rts
+
+; mn_class: model A -> A = its class index (0 C, 1 B, 2 A, 3 S). In/out A16
+; I16. Clobbers X.
+mn_class:
+    .a16
+    .i16
+    asl
+    asl
+    asl
+    asl
+    tax                                 ; FGT_CAR_REC bytes a model
+    lda a:fgt_car_tab + 7, x
+    and #255
+    rts
+
+mn_class_ch: .byte "CBAS", 0           ; class index -> its letter (+ the
+                                        ; A16 read's pad)
+
+; mn_show: put model A (FGSH_NONE: none) in paint Y on the turntable, with its
+; class badge beside it — every page that shows a car shows its class. In/out
+; A16 I16. Clobbers X.
+mn_show:
+    .a16
+    .i16
+    ldx #FGSH_NONE
+    cmp #FGSH_NONE
+    beq :+
+    pha
+    jsr mn_class
+    tax
+    pla
+:   .a16
+    .i16
+    jmp fgsh_set
 
 ; md_same: nothing on offer — the preview equals the car. In/out A16 I16.
 md_same:
@@ -906,6 +995,8 @@ md_stats:
     lda z:US_MI
     asl
     tax
+    lda a:US_MCAP, x                    ; the ceiling: the bar's cap mark
+    sta z:SC_CAP
     ldy a:US_MLV, x
     lda a:US_LV, x
     ldx z:US_MI
@@ -1028,7 +1119,7 @@ home_detail:
     jsr fgsc_bars_hide
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_nocar
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 :   .a16
     .i16
     pha
@@ -1047,7 +1138,7 @@ home_detail:
     and #255
     tay
     pla
-    jmp fgsh_set
+    jmp mn_show
 
 home_ok:
     .a16
@@ -1134,7 +1225,7 @@ garage_detail:
     bcc :+
     jsr fgsc_bars_hide
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 :   .a16
     .i16
     lda z:US_MCUR
@@ -1192,7 +1283,7 @@ garage_detail:
     and #255
     tay
     pla
-    jmp fgsh_set
+    jmp mn_show
 
 garage_ok:
     .a16
@@ -1361,6 +1452,8 @@ dealer_detail:
     .a16
     .i16
     lda z:US_MCUR
+    jsr mn_caps                         ; (the bars' cap marks: how far it goes)
+    lda z:US_MCUR
     jsr mn_base_levels
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_price
     lda z:US_MCUR
@@ -1418,7 +1511,7 @@ dealer_detail:
     .i16
     ldy #FGT_PAINT_OWN                  ; the showroom shows its own colours
     lda z:US_MCUR
-    jmp fgsh_set
+    jmp mn_show
 
 dealer_ok:
     .a16
@@ -1529,8 +1622,78 @@ shop_has:
     lsr                                 ; the bit -> carry
     rts
 
+; shop_fits: carry SET when part A fits the current car's class (or there is
+; no car: then nothing is greyed, and nothing can be bought either). In/out
+; A16 I16. Clobbers X, Y, US_MCAP, US_MFIT.
+shop_fits:
+    .a16
+    .i16
+    pha
+    jsr mn_cur_model
+    bcc :+
+    pla
+    sec
+    rts
+:   .a16
+    .i16
+    jsr mn_caps                         ; US_MFIT: the car's class bit
+    pla
+    asl
+    asl
+    asl
+    asl
+    tax
+    lda a:fgt_part_tab + 6, x           ; the classes the part fits
+    and a:US_MFIT
+    cmp #1                              ; carry: any bit in common
+    rts
+
+; shop_mask: the current car's parts mask -> US_MBCD (24 bits) with part A's
+; bit added. In/out A16 I16. Clobbers X, Y, US_MT1, US_MT2.
+shop_mask:
+    .a16
+    .i16
+    pha
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_slot_x
+    lda a:US_SAV + SVC_PARTS, x
+    sta z:US_MBCD + 0
+    lda a:US_SAV + SVC_PARTS + 2, x
+    and #255
+    sta z:US_MBCD + 2
+    ply                                 ; the part: its bit, 1 << part
+    lda #1
+    sta z:US_MT1
+    stz z:US_MT2
+:   cpy #0
+    beq :+
+    asl z:US_MT1
+    rol z:US_MT2
+    dey
+    bra :-
+:   .a16
+    .i16
+    lda z:US_MT1
+    ora z:US_MBCD + 0
+    sta z:US_MBCD + 0
+    lda z:US_MT2
+    ora z:US_MBCD + 2
+    sta z:US_MBCD + 2
+    rts
+
 shop_item:
     .a16
+    .i16
+    ; a part the car cannot take is greyed — on the list, so a player sees
+    ; what the next class opens, but never bought (even under the cursor)
+    lda z:US_MI
+    jsr shop_fits
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    bra @name
+:   .a16
     .i16
     ; a part already on the car is green, with a tick of its own
     lda z:US_MI
@@ -1542,6 +1705,9 @@ shop_item:
     lda #MT_GREEN
     sta z:FGTT_ATTR
 :   .a16
+    .i16
+@name:
+    .a16
     .i16
     lda z:US_MI
     jsr mn_part_tab
@@ -1556,53 +1722,46 @@ shop_detail:
     jsr fgsc_bars_hide
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_nocar
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 :   .a16
     .i16
     pha                                 ; the model, for the turntable
+    ; ---- the part on offer: its picture and the classes it fits ------------
+    jsr shop_tag
+    ; ---- a part not yet on the car, that it can take: what fitting it would
+    ; do — the car worked out again with the part's bit in its mask, so the
+    ; preview is exactly what the garage will show (the ceilings included)
+    lda z:US_MCUR
+    jsr shop_has
+    bcs @same
+    lda z:US_MCUR
+    jsr shop_fits
+    bcc @same
+    lda z:US_MCUR
+    jsr shop_mask
+    lda 1,s                             ; the model
+    jsr mn_mask_levels
+    ldx #8
+:   lda a:US_LV, x
+    sta a:US_MLV, x
+    dex
+    dex
+    bpl :-
+    lda a:US_LVHP
+    sta a:US_MHP
+    lda a:US_LVKG
+    sta a:US_MKG
+    lda a:US_SAV + SV_CAR               ; ...and the car as it is
+    and #255
+    jsr mn_slot_levels
+    bra @bars
+@same:
+    .a16
+    .i16
     lda a:US_SAV + SV_CAR
     and #255
     jsr mn_slot_levels
     jsr md_same
-    ; ---- a part not yet on the car: what fitting it would do ---------------
-    lda z:US_MCUR
-    jsr shop_has
-    bcs @bars
-    jsr shop_rec_y
-    ldx #0
-@lv:
-    .a16
-    .i16
-    lda a:fgt_part_tab, y               ; a signed byte
-    and #255
-    cmp #128
-    bcc :+
-    ora #$FF00
-:   .a16
-    .i16
-    clc
-    adc a:US_MLV, x
-    bpl :+
-    lda #0
-:   cmp #FGT_LEVELS
-    bcc :+
-    lda #(FGT_LEVELS - 1)
-:   .a16
-    .i16
-    sta a:US_MLV, x
-    iny
-    inx
-    inx
-    cpx #10
-    bcc @lv
-    lda a:fgt_part_tab + 3, y           ; (+5 stepped) hp, a signed word
-    clc
-    adc a:US_MHP
-    sta a:US_MHP
-    lda a:fgt_part_tab + 5, y           ; kg
-    clc
-    adc a:US_MKG
-    sta a:US_MKG
 @bars:
     .a16
     .i16
@@ -1625,6 +1784,23 @@ shop_detail:
     tay
     ldx #(MD_ROW * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
+    ; does it fit this car's class? (the badges say which classes it does)
+    lda z:US_MCUR
+    jsr shop_fits
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_noclass
+    lda 1,s                             ; the model: its class letter
+    jsr mn_class
+    tax
+    lda a:mn_class_ch, x
+    and #255
+    ldx #((MD_ROW + 4) * 32 + MD_COL + 14)
+    jsr ::fgtt_putc
+    bra @show
+:   .a16
+    .i16
     ; can the player pay for it?
     jsr shop_rec_y
     tya
@@ -1652,7 +1828,7 @@ shop_detail:
     and #255
     tay
     pla
-    jmp fgsh_set
+    jmp mn_show
 
 ; shop_rec_y: Y = the selected part's record offset. In/out A16 I16.
 shop_rec_y:
@@ -1667,8 +1843,30 @@ shop_rec_y:
     rts
 
 ; (A part once needed the one before it in its kind — shop_needs, the
-; NEEDS line. Every part now stands alone: tools/fgt/gen_game_data.py
-; refuses a `needs` other than -1, and the table keeps the byte as $FF.)
+; NEEDS line. Every part stands alone; that byte of the record is now the
+; classes the part fits, tools/fgt/gen_game_data.py fit_mask.)
+
+; shop_tag: the tune shop's sprites for the selected part — its picture
+; (dimmed when the car cannot take it) and the four class badges, lit for
+; the classes it fits. In/out A16 I16. Clobbers X, Y.
+shop_tag:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jsr shop_fits
+    lda #0
+    bcs :+
+    lda #FGSH_DIM
+:   .a16
+    .i16
+    sta z:US_MT1
+    jsr shop_rec_y
+    lda a:fgt_part_tab + 6, y           ; the classes it fits (bits 0..3)
+    and #15
+    ora z:US_MT1
+    tay
+    lda z:US_MCUR
+    jmp fgsh_part
 
 shop_ok:
     .a16
@@ -1678,6 +1876,9 @@ shop_ok:
     lda z:US_MCUR
     jsr shop_has
     bcs @deny
+    lda z:US_MCUR                       ; a part the car's class cannot take
+    jsr shop_fits                       ; is never sold for it
+    bcc @deny
     jsr shop_rec_y
     tya
     clc
@@ -1772,7 +1973,7 @@ events_detail:
     .i16
     jsr fgsc_bars_hide
     lda #FGSH_NONE
-    jsr fgsh_set
+    jsr mn_show
     jsr ev_rec_y
     lda a:fgt_event_tab + 0, y          ; the track
     and #255
@@ -2022,7 +2223,7 @@ results_detail:
     .i16
     jsr fgsc_bars_hide
     lda #FGSH_NONE
-    jsr fgsh_set
+    jsr mn_show
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_finished
     lda z:US_MPLACE
     dec a
@@ -2248,17 +2449,6 @@ file_item:
     .i16
     lda a:US_SAV + SV_NAME, y
     and #255
-    cmp #'A'                            ; (a career saved by the first release
-    bcc @dash                           ; has no initials: its bytes there are 0)
-    cmp #('Z' + 1)
-    bcc @put
-@dash:
-    .a16
-    .i16
-    lda #'-'
-@put:
-    .a16
-    .i16
     jsr ::fgtt_putc
     iny
     cpy #3
@@ -2281,7 +2471,7 @@ file_detail:
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_newcareer
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_astart
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 @have:
     .a16
     .i16
@@ -2458,7 +2648,7 @@ name_detail:
     MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_name_h2
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_name_h3
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 
 ; name_input: every press on this page. In/out A16 I16.
 name_input:
@@ -2684,7 +2874,7 @@ options_detail:
     MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_o_lr
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_o_h
     lda #FGSH_NONE
-    jmp fgsh_set
+    jmp mn_show
 
 ; A: the option under the cursor changes over, and is saved.
 options_ok:

@@ -29,7 +29,31 @@ SH_PALP  = ES_FGT_SH + 16               ; non-zero: the palette is to be written
 SH_T     = ES_FGT_SH + 18
 SH_NCNT  = ES_FGT_SH + 20               ; the VBlank hook's row counter
 SH_FLIP  = ES_FGT_SH + 22
-.assert SH_FLIP + 2 - ES_FGT_SH = ES_FGT_SH_SIZE, error, "fgt_show: the state layout does not fill its DP claim"
+SH_BADGE = ES_FGT_SH + 24               ; the class badge shown: 0 C .. 3 S (FGSH_NONE: none)
+SH_PART  = ES_FGT_SH + 26               ; the part whose picture is shown (FGSH_NONE: none)
+SH_PFIT  = ES_FGT_SH + 28               ; the classes it fits (bits 0..3), | FGSH_DIM
+.assert SH_PFIT + 2 - ES_FGT_SH = ES_FGT_SH_SIZE, error, "fgt_show: the state layout does not fill its DP claim"
+
+; --- the tags (tuning phase 1): where their art sits and where they are drawn
+FGSH_DIM     = $100                     ; SH_PFIT: the car shown cannot take it
+FGSH_T_BADGE = 64                       ; first OBJ tile of the badge sheet (rows 4..9)
+FGSH_T_PARTS = 192                      ; ...of the parts' sheet (row 12 on)
+.assert FGT_BADGES_SHEET_TILES = 96 && FGT_PARTS_SHEET_TILES = 320, error, "fgt_show: the tuning sheets changed size"
+.assert FGSH_T_BADGE * 16 >= FGT_SHOW_ROWS * 256 && FGSH_T_BADGE + FGT_BADGES_SHEET_TILES <= FGSH_T_PARTS, error, "fgt_show: the badges overlap the car's slot or the parts"
+.assert FGSH_T_PARTS + FGT_PARTS_SHEET_TILES <= ES_V_FGT_SH_CHR_WORDS / 16, error, "fgt_show: the parts' pictures run past the OBJ claim"
+.assert (FGSH_T_PARTS & 255) + 64 = 256, error, "fgt_show: the first row of pictures must end the first name table (no 32x32 may straddle two)"
+.assert FGT_TAG_BADGE_C = 0 && FGT_TAG_BADGE_B = 4 && FGT_TAG_BADGE_A = 8 && FGT_TAG_BADGE_S = 12, error, "fgt_show: the big badges are not at 4 * class"
+.assert FGT_TAG_MINI_C = 64 && FGT_TAG_MINI_B = 66 && FGT_TAG_MINI_A = 68 && FGT_TAG_MINI_S = 70, error, "fgt_show: the small badges are not at 64 + 2 * class"
+.assert FGT_TAG_PART_5 = 68 && FGT_TAG_PART_19 = 268, error, "fgt_show: the pictures are not four to a 64-tile band"
+FGSH_PAL_BADGE = 1 << 9                 ; (tile word: bits 9..11 are the OBJ palette)
+FGSH_PAL_BDIM  = 2 << 9
+FGSH_PAL_PART  = 3 << 9
+FGSH_PAL_PDIM  = 4 << 9
+FGSH_BADGE_XY  = 8 | (36 << 8)          ; the car's class badge, top left of the showroom
+FGSH_PART_XY   = 60 | (36 << 8)         ; the part's picture, over its classes
+FGSH_MINI_XY   = 44 | (70 << 8)         ; the four classes, C B A S, under the picture
+FGSH_PARK_LG   = 224 << 8               ; a parked 32x32: below the picture (224..255)
+FGSH_UP = $4300 + ES_D_FGT_SH_UP_CH * 16
 .assert ES_O_FGT_SH_OAM = 0, error, "fgt_show: the OAM block must start at slot 0"
 FGSH_REGS   = $4300 + ES_H_FGT_SHQ_CH * 16
 FGSH_OAM    = ES_OAM_SHADOW
@@ -41,16 +65,22 @@ FGSH_NOFRAME = (1 << 16) - 1
 ; CONTRACT fgsh_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      nothing shown, nothing pending, OBSEL written
-;   clobbers: A, X, N, Z, C
+;   out:      nothing shown, nothing pending, OBSEL written; the tags' art
+;             (badges, the parts' pictures) in VRAM and their four
+;             palettes in CGRAM
+;   clobbers: A, X, N, Z, C, the fgt_sh_up channel's $43xx file
 ;   assumes:  forced blank and the NMI masked
 ;   tail:     rts
 fgsh_arm:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsh_arm"
+    jsr fgsh_upload
     lda #FGSH_NONE
     sta z:SH_MODEL
+    sta z:SH_BADGE
+    sta z:SH_PART
+    stz z:SH_PFIT
     stz z:SH_PAINT
     stz z:SH_ANGLE
     lda #FGSH_NOFRAME
@@ -92,9 +122,11 @@ fgsh_disarm:
 ; CONTRACT fgsh_set
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       A = the model (FGSH_NONE: clear the turntable), Y = the paint
+;   in:       A = the model (FGSH_NONE: clear the turntable), Y = the paint,
+;             X = the class badge beside it (0 C .. 3 S; FGSH_NONE: none)
 ;   out:      the car changed if it differs from the one shown; its palette
-;             and first frame follow in the next VBlanks
+;             and first frame follow in the next VBlanks; the badge drawn
+;             from the next tick
 ;   clobbers: A, N, Z, C
 ;   assumes:  nothing — safe during display
 ;   tail:     rts
@@ -102,7 +134,14 @@ fgsh_set:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsh_set"
-    cmp z:SH_MODEL
+    stx z:SH_BADGE
+    cmp #FGSH_NONE
+    bne :+
+    sta z:SH_MODEL                      ; nothing on the turntable: the paint
+    rts                                 ; is not read (a caller's Y is noise
+:   .a16                                ; then, and a palette for model 255
+    .i16                                ; read past the paint table — found by
+    cmp z:SH_MODEL                      ; the walk's uninitialised-read check)
     bne @new
     cpy z:SH_PAINT
     beq @same
@@ -120,6 +159,201 @@ fgsh_set:
     .i16
     rts
 
+; --- fgsh_part: the tune shop's part on show ---------------------------------
+; CONTRACT fgsh_part
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = the part (0..19; FGSH_NONE: none), Y = the classes it fits
+;             (bits 0..3: C B A S) | FGSH_DIM when the car shown cannot take it
+;   out:      the picture and the four small badges drawn from the next tick
+;   clobbers: nothing
+;   assumes:  nothing — safe during display
+;   tail:     rts
+fgsh_part:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "fgsh_part"
+    sta z:SH_PART
+    sty z:SH_PFIT
+    rts
+
+; fgsh_upload: the tags' art and palettes (fgsh_arm's). Forced blank, NMI
+; masked. In/out A16 I16. Clobbers A, X.
+; WIDTH-RISK: balanced A8 windows for the byte registers; exits A16 I16.
+fgsh_upload:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda #$80
+    sta a:$2115                         ; VMAIN: +1 word after the high byte
+    lda #ES_D_FGT_SH_UP_DMAP
+    sta a:FGSH_UP + 0
+    lda #ES_D_FGT_SH_UP_BBAD
+    sta a:FGSH_UP + 1
+    lda #^fgt_badges_bin
+    sta a:FGSH_UP + 4
+    rep #$20
+    .a16
+    lda #(ES_V_FGT_SH_CHR + FGSH_T_BADGE * 16)
+    sta a:$2116
+    lda #.loword(fgt_badges_bin)
+    sta a:FGSH_UP + 2
+    lda #ES_R_FGT_BADGES_SIZE
+    sta a:FGSH_UP + 5                   ; DAS (single-shot: set every transfer)
+    sep #$20
+    .a8
+    lda #(1 << ES_D_FGT_SH_UP_CH)
+    sta a:$420B
+    lda #^fgt_parts_bin
+    sta a:FGSH_UP + 4
+    rep #$20
+    .a16
+    lda #(ES_V_FGT_SH_CHR + FGSH_T_PARTS * 16)
+    sta a:$2116
+    lda #.loword(fgt_parts_bin)
+    sta a:FGSH_UP + 2
+    lda #ES_R_FGT_PARTS_SIZE
+    sta a:FGSH_UP + 5
+    sep #$20
+    .a8
+    lda #(1 << ES_D_FGT_SH_UP_CH)
+    sta a:$420B
+    lda #ES_C_FGT_SH_TPAL               ; the four palettes, CPU-written
+    sta a:$2121
+    ldx #0
+:   lda f:fgt_tags_pal_bin, x
+    sta a:$2122
+    inx
+    cpx #(ES_C_FGT_SH_TPAL_WORDS * 2)
+    bcc :-
+    rep #$20
+    .a16
+    rts
+.assert ES_R_FGT_TAGS_PAL_SIZE = ES_C_FGT_SH_TPAL_WORDS * 2, error, "fgt_show: the tags' palettes are not the CGRAM claim's size"
+
+; fgsh_tags: OAM 2..7 — the class badge, the part's picture and its four
+; small badges — and the high table of OAM 0..7. In/out A16 I16. Clobbers A,
+; X, Y.
+fgsh_tags:
+    .a16
+    .i16
+    ldy #(2 * 4)                        ; ---- OAM 2: the car's class badge
+    lda z:SH_BADGE
+    cmp #4
+    bcs @nobadge
+    asl
+    asl
+    adc #(FGSH_T_BADGE | FGSH_PAL_BADGE) ; (carry clear: A < 4)
+    ldx #FGSH_BADGE_XY
+    jsr fgsh_put
+    bra @part
+@nobadge:
+    .a16
+    .i16
+    jsr fgsh_park
+@part:
+    .a16
+    .i16
+    ldy #(3 * 4)                        ; ---- OAM 3: the part's picture
+    lda z:SH_PART
+    cmp #FGT_N_PARTS
+    bcc :+
+    jsr fgsh_park                       ; no part: no picture, no badges
+    .repeat 4, K
+        ldy #((4 + K) * 4)
+        jsr fgsh_park
+    .endrepeat
+    bra @hi
+:   .a16
+    .i16
+    pha                                 ; the part
+    lda z:SH_PFIT
+    and #FGSH_DIM                       ; dimmed: the other palette
+    beq :+
+    lda #(FGSH_PAL_PDIM - FGSH_PAL_PART)
+:   .a16
+    .i16
+    clc
+    adc #(FGSH_T_PARTS | FGSH_PAL_PART)
+    sta z:SH_T
+    lda 1,s
+    and #3
+    asl
+    asl                                 ; (part & 3) * 4
+    clc
+    adc z:SH_T
+    sta z:SH_T
+    pla
+    and #$FC
+    .repeat 4
+        asl                             ; (part >> 2) * 64
+    .endrepeat
+    clc
+    adc z:SH_T
+    ldx #FGSH_PART_XY
+    jsr fgsh_put
+    ; ---- OAM 4..7: C B A S, lit where it fits, dimmed where not ------------
+    lda z:SH_PFIT
+    sta z:SH_T                          ; shifted out a class a turn
+    ldx #FGSH_MINI_XY
+    ldy #(4 * 4)
+@mini:
+    .a16
+    .i16
+    tya
+    sec
+    sbc #(4 * 4)
+    lsr                                 ; (OAM offset - 16) / 2 = 2 * class
+    clc
+    adc #(FGSH_T_BADGE + FGT_TAG_MINI_C)
+    lsr z:SH_T
+    bcc :+
+    ora #FGSH_PAL_BADGE
+    bra :++
+:   ora #FGSH_PAL_BDIM
+:   .a16
+    .i16
+    jsr fgsh_put
+    txa
+    clc
+    adc #16                             ; the next one 16 px on
+    tax
+    iny
+    iny
+    iny
+    iny
+    cpy #(8 * 4)
+    bcc @mini
+@hi:
+    .a16
+    .i16
+    lda #$00AA                          ; OAM 0..3 large (the car, the badge,
+    sta a:FGSH_OAM_HI + 0               ; the picture), 4..7 small, x < 256
+    rts
+
+; fgsh_put: OAM entry at Y = position X (x | y << 8), tile word A (tile in
+; bits 0..8, the OBJ palette in 9..11), priority 3. In/out A16 I16.
+fgsh_put:
+    .a16
+    .i16
+    ora #(3 << 12)                      ; priority 3: in front of the panels
+    sta a:FGSH_OAM + 2, y
+    txa
+    sta a:FGSH_OAM + 0, y
+    rts
+
+; fgsh_park: OAM entry at Y off the picture (a 32x32 at line 224 shows none of
+; its 32 lines). In/out A16 I16.
+fgsh_park:
+    .a16
+    .i16
+    lda #FGSH_PARK_LG
+    sta a:FGSH_OAM + 0, y
+    lda #0
+    sta a:FGSH_OAM + 2, y
+    rts
+
 ; --- fgsh_tick: turn the car and rebuild its sprites -------------------------
 ; TICK: ok — the turntable's turn rate is a look, not a game rate
 ; CONTRACT fgsh_tick
@@ -134,10 +368,11 @@ fgsh_tick:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsh_tick"
+    jsr fgsh_tags                       ; OAM 2..7 and the high table
     lda z:SH_MODEL
     cmp #FGSH_NONE
     bne :+
-    jmp fgsh_disarm
+    jmp fgsh_park_car
 :   .a16
     .i16
     ; ---- the angle steps every FGSH_TURN frames -----------------------------
@@ -209,7 +444,7 @@ fgsh_tick:
     lda z:SH_HAVE
     cmp #FGSH_NOFRAME
     bne :+
-    jmp fgsh_disarm                     ; nothing in the slot yet
+    jmp fgsh_park_car                   ; nothing in the slot yet
 :   .a16
     .i16
     ldx #0                              ; record offset
@@ -258,12 +493,19 @@ fgsh_tick:
     inx
     cpx #(2 * 4)
     bcc @spr
-    sep #$20
-    .a8
-    lda #((1 << 1) | (1 << 3))          ; sprites 0 and 1 are the large ones
-    sta a:FGSH_OAM_HI + 0
-    rep #$20
+    rts                                 ; (fgsh_tags wrote the high table:
+                                        ; sprites 0 and 1 are large)
+
+; fgsh_park_car: OAM 0 and 1 off the picture (no car, or its frame not in yet).
+; In/out A16 I16.
+fgsh_park_car:
     .a16
+    .i16
+    lda #FGSH_PARK_LG
+    sta a:FGSH_OAM + 0
+    sta a:FGSH_OAM + 4
+    stz a:FGSH_OAM + 2
+    stz a:FGSH_OAM + 6
     rts
 
 ; sprite records: dx, dx when H-flipped, dy, tile

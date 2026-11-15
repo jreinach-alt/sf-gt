@@ -90,7 +90,8 @@ bytes = 6                # +0 the palette buffer is waiting for VBlank
 
 [[claims.dp]]
 name = "fgt_scr"
-bytes = 12               # box-drawing scratch; written before read per call
+bytes = 14               # box-drawing scratch; written before read per call
+                         # (+12: a stat bar's ceiling, fgsc_bar's input)
 
 [init]
 zero = ["fgt_scrv"]

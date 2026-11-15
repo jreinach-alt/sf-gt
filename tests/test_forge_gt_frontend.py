@@ -37,6 +37,13 @@ import gen_game_data as CAT  # noqa: E402  (the catalogue's own source)
 
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 SV_NAME, SV_OPT = 48, 51
+# the save format's version (forge_gt.inc FGT_SAVE_VERSION) is the magic
+# word's high byte: 'F' then the version. The format before tuning phase 1
+# had 'G' there ("FG")
+SAVE_VERSION = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_SAVE_VERSION"]
+MAGIC = bytes([ord("F"), SAVE_VERSION])
+MAGIC_WORD = ord("F") | SAVE_VERSION << 8
+OLD_MAGIC_WORD = ord("F") | ord("G") << 8
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -47,26 +54,47 @@ def built():
 def levels(model: int, parts=()) -> list:
     """A car's five stat levels with parts fitted, from the catalogue source
     (not from the ROM): the expectation side of every bar and price check."""
+    # (tuning phase 1: only the parts its class takes count, and each level
+    # stops at the car's ceiling)
+    cls = CAT.CARS[model][1]
     lv = list(CAT.CARS[model][6])
     for p in parts:
-        lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
-    return [min(15, max(0, v)) for v in lv]
+        if cls in CAT.fits(p):
+            lv = [a + b for a, b in zip(lv, CAT.PARTS[p][3])]
+    return [min(c, max(0, v)) for v, c in zip(lv, CAT.ceilings(model))]
 
 
-def bar_segments(s: Session, bar: int) -> list:
-    """One stat bar as drawn: 16 segment states read from the panel map in
-    VRAM. 'F' lit, 'G' gained, 'L' lost, 'E' empty."""
+def bar_tiles(s: Session, bar: int) -> list:
+    """One stat bar as drawn: its eight panel tiles' names (STAT_FE, STAT_F_FT,
+    ...) read from the panel map in VRAM."""
     pan = D.equates(D.ASSETS / "fgt_ui_panels.inc")
-    names = {pan[f"FGT_PANEL_STAT_{k}"]: k for k in
-             ("EE", "FE", "FF", "FG", "GE", "GG", "FL", "LE", "LL")}
+    names = {v: k[len("FGT_PANEL_STAT_"):] for k, v in pan.items() if k.startswith("FGT_PANEL_STAT_")}
     base = s.at("ES_V_FGT_PAN_MAP", "menu")
     words = s.vram_words(base + (22 + bar) * 32 + 22, 8)
     out = []
     for w in words:
         tile = w & 0x3FF
         assert tile in names, f"bar {bar}: panel tile {tile} is not a STAT tile"
-        out += list(names[tile])
+        out.append(names[tile])
     return out
+
+
+def bar_segments(s: Session, bar: int) -> list:
+    """One stat bar as drawn: 16 segment states read from the panel map in
+    VRAM. 'F' lit, 'G' gained, 'L' lost, 'E' empty, 'X' closed (past the
+    car's ceiling). The tick that marks the ceiling is bar_cap's."""
+    out = []
+    for t in bar_tiles(s, bar):
+        out += [p[0] for p in (t.split("_") if "_" in t else list(t))]
+    return out
+
+
+def bar_cap(s: Session, bar: int) -> list:
+    """The segments of one bar that carry the ceiling's gold tick."""
+    segs = []
+    for t in bar_tiles(s, bar):
+        segs += t.split("_") if "_" in t else list(t)
+    return [i for i, p in enumerate(segs) if p.endswith("T")]
 
 
 # =============================================================================
@@ -531,11 +559,14 @@ def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
         # ---- cursor on SPORT ECU (part 0): +1 ACC, not yet bought ----------
         s.m.advance(6)
         want = levels(0, [0])
+        cap = CAT.ceilings(0)
         for bar in range(5):
             seg = bar_segments(s, bar)
             assert seg.count("F") == base[bar] + 1, f"bar {bar}: {seg}"
             assert seg.count("G") == want[bar] - base[bar], f"bar {bar}: {seg}"
             assert "L" not in seg
+            # the ceiling: its tick on the capped level, closed segments past it
+            assert bar_cap(s, bar) == [cap[bar]] and seg.count("X") == 15 - cap[bar], f"bar {bar}: {seg}"
         # ---- bought: the gain is now simply lit ------------------------------
         s.g.tap("a", settle=20)
         for bar in range(5):
@@ -567,13 +598,12 @@ def test_parts_are_bought_in_any_order():
     alone, and the car's stat bars move by that part's own line."""
     with Session() as s:
         s.g.boot_to_home()
-        s.g.buy_car(0)
-        s.g.poke_career(credits=90000)
+        s.g.poke_career(credits=90000, model=2)      # a HALCYON C: class B takes race parts
         s.g.home_pick(3)
         fitted = []
         for part in (2, 4, 11):                  # the third engine part, the second turbo, the third tyre
-            name, _cat, price, _st, _hp, _kg, needs = CAT.PARTS[part]
-            assert needs == -1
+            name, _cat, price, _st, _hp, _kg, _tier = CAT.PARTS[part]
+            assert "B" in CAT.fits(part)
             c0 = s.g.credits()
             cur = s.u16("US_MCUR", "menu")
             for _ in range((part - cur) % len(CAT.PARTS)):
@@ -585,9 +615,10 @@ def test_parts_are_bought_in_any_order():
             mask = int.from_bytes(s.g.sav()[SV_CARS + 2:SV_CARS + 5], "little")
             assert mask == sum(1 << p for p in fitted), f"{name}: the car's parts are {mask:06x}"
             assert s.g.credits() == c0 - price, f"{name}: the price taken was not its own"
-            # the car's five levels: the stock car's plus each fitted part's own line
-            want = [max(0, min(CAT.LEVELS - 1, base + sum(CAT.PARTS[q][3][k] for q in fitted)))
-                    for k, base in enumerate(CAT.CARS[0][6])]
+            # the car's five levels: the stock car's plus each fitted part's own
+            # line, up to the car's ceilings
+            want = [max(0, min(cap, base + sum(CAT.PARTS[q][3][k] for q in fitted)))
+                    for k, (base, cap) in enumerate(zip(CAT.CARS[2][6], CAT.ceilings(2)))]
             got = [s.u16("US_LV", off=2 * k) for k in range(5)]
             assert got == want, f"after {name}: levels {got}, the catalogue says {want}"
 
@@ -615,7 +646,7 @@ def test_the_career_survives_a_power_cycle():
         s.g.boot_to_home()
         s.g.buy_car(1)
         block = s.g.sav()
-        assert block[:2] == b"FG"
+        assert block[:2] == MAGIC
         battery = s.m.read_bytes(D.SR, s.at("ES_S_FGT_SAVE_RAM"), 64)
         assert battery == block, "the battery copy is not the career block"
     with Session(battery="keep") as s:
@@ -634,7 +665,7 @@ def test_a_tampered_battery_starts_a_new_career():
         s.g.buy_car(0)
         raw = bytearray(s.battery_bytes())
         at = s.at("ES_S_FGT_SAVE_RAM")
-    assert raw[at:at + 2] == b"FG"
+    assert raw[at:at + 2] == MAGIC
     raw[at + SV_CREDITS + 1] ^= 0x40         # richer, and the sum no longer holds
     with Session(battery=bytes(raw)) as s:
         s.g.boot_to_home()
@@ -647,7 +678,7 @@ def test_a_virgin_battery_starts_a_new_career():
     with Session(battery="virgin") as s:
         s.g.boot_to_home()
         assert s.g.credits() == CAT.START_CREDITS and s.g.sav()[SV_CAR] == 255
-        assert s.g.sav()[:2] == b"FG", "the new career was not written to the block"
+        assert s.g.sav()[:2] == MAGIC, "the new career was not written to the block"
         at = s.at("ES_S_FGT_SAVE_RAM")
         assert s.battery_bytes()[at:at + 64] == s.g.sav(), "...nor to the battery"
 
@@ -663,10 +694,11 @@ def slot_block(s: Session, slot: int) -> bytes:
 
 def believed(block: bytes) -> bool:
     """The save's own rule, worked out here from its description (design
-    record: the magic FG, and a checksum that is the magic plus every word
+    record: the magic 'F' + the format's version, and a checksum that is
+    the magic plus every word
     from the credits on): would the game take these 64 bytes for a career?"""
     words = struct.unpack("<32H", block)
-    return block[:2] == b"FG" and (0x4746 + sum(words[2:])) & 0xFFFF == words[1]
+    return block[:2] == MAGIC and (MAGIC_WORD + sum(words[2:])) & 0xFFFF == words[1]
 
 
 def to_drivers(s: Session):
@@ -916,35 +948,46 @@ def test_the_new_pages_text_stays_inside_the_panels():
         check(s, "DRIVERS, asking")
 
 
-def test_a_career_saved_by_the_first_release_opens_as_driver_one():
-    """The first release kept one career in the first 64 bytes of cartridge
-    RAM, with nothing where the initials and the options now are. That save
-    must still be believed: it is driver 1, shown without initials, with its
-    purse and its car, km/h and an automatic box."""
+def test_a_slot_saved_by_the_previous_format_reads_as_new_game_and_is_overwritten():
+    """The owner (tuning phase 1): no backward compatibility — the save block
+    carries its format's version (the magic word's high byte, forge_gt.inc
+    FGT_SAVE_VERSION), and a slot of any other version is an ordinary empty
+    slot. A career exactly as the previous format wrote it (magic "FG", its
+    checksum good by that format's rule, a car with parts) in slot 1, a
+    current one in slot 2: DRIVERS shows slot 1 as NEW GAME and slot 2 as its
+    initials; A on slot 1 goes to NEW DRIVER (a new career, not the old one:
+    the starting purse, no car); finishing it writes slot 1 in the current
+    format, byte for byte the block in work RAM, and leaves slot 2 untouched."""
     with Session() as s:
         g = s.g
-        g.boot_to_home(slot=0, name="XYZ")
+        g.boot_to_home(slot=0, name="OLD")
         g.buy_car(1)
-        new = bytearray(slot_block(s, 0))
-        at = s.at("ES_S_FGT_SAVE_RAM")
+        g.tap("b", settle=70)                         # HOME -> DRIVERS (a save)
+        g.pick_driver(1, name="CUR")
+        cur = slot_block(s, 1)
+        old = bytearray(slot_block(s, 0))
         raw = bytearray(s.battery_bytes())
-    # the same career as the first release wrote it: zeros from byte 48 on,
-    # and the checksum that goes with them
-    old = bytearray(new)
-    old[48:64] = bytes(16)
-    struct.pack_into("<H", old, 2, (0x4746 + sum(struct.unpack("<30H", old[4:]))) & 0xFFFF)
-    assert believed(bytes(old)) and old != new
+        at = s.at("ES_S_FGT_SAVE_RAM")
+    assert believed(cur) and believed(bytes(old))
+    old[1] = ord("G")                                 # the previous format, re-stamped by its rule
+    struct.pack_into("<H", old, 2, (OLD_MAGIC_WORD + sum(struct.unpack("<30H", old[4:]))) & 0xFFFF)
+    assert old[:2] == b"FG" and not believed(bytes(old))
     raw[at:at + 64] = old
     with Session(battery=bytes(raw)) as s:
         g = s.g
         to_drivers(s)
-        assert list_rows(s) == [">1  ---", "2  NEW GAME", "3  NEW GAME"]
-        g.pick_driver(0)
-        assert g.sav() == bytes(old), "the old career was not taken as it was"
-        assert g.credits() == CAT.START_CREDITS - CAT.CARS[1][5]
-        assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
-        g.home_pick(play.HOME_OPTIONS)
-        assert list_rows(s) == [">SPEED   KM/H", "GEARS   AUTO", "LEVEL   NORMAL"]
+        assert list_rows(s) == [">1  NEW GAME", "2  CUR", "3  NEW GAME"], list_rows(s)
+        detail = "\n".join(s.text_rows()[21:27])
+        assert "START A NEW CAREER" in detail and "A: START" in detail, detail
+        assert slot_block(s, 0) == bytes(old), "reading the slot wrote it"
+        g.pick_driver(0, name="NEW")                 # NEW DRIVER, then HOME
+        sav = g.sav()
+        assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"NEW"
+        assert g.credits() == CAT.START_CREDITS and sav[SV_CARS] >= len(CAT.CARS), \
+            "the old career's purse or car came back"
+        assert slot_block(s, 0) == sav and believed(slot_block(s, 0)), \
+            "the first save did not write the slot in the current format"
+        assert slot_block(s, 1) == cur, "the other career was touched"
 
 
 def test_holding_left_or_right_on_options_chooses_once():
@@ -1007,7 +1050,7 @@ def test_every_weight_on_the_menus_is_in_the_careers_units():
     source (tools/fgt/gen_game_data.py) and converted here by the stated rule.
     A preview's 'after' must be the very figure the garage shows once the
     part is on."""
-    fitted = (3, 16)                                  # TURBO KIT +18 kg, LIGHT SEATS -55 kg
+    fitted = (4, 17)                                  # INTERCOOLER +12 kg, CARBON PANELS -90 kg
     mask = sum(1 << p for p in fitted)
     model = 3                                         # BISON V8, the heaviest car
     base = CAT.CARS[model][3] + sum(CAT.PARTS[p][5] for p in fitted)
@@ -1030,7 +1073,8 @@ def test_every_weight_on_the_menus_is_in_the_careers_units():
             g.home_pick(3)
             for p, part in enumerate(CAT.PARTS):
                 s.m.advance(4)
-                want_after = None if p in fitted or part[5] == 0 else conv(base + part[5])
+                want_after = None if p in fitted or part[5] == 0 or "B" not in CAT.fits(p) \
+                    else conv(base + part[5])         # (no preview for a part a B cannot take)
                 assert weight_line(s) == (conv(base), unit, want_after), \
                     f"tune shop, {part[0]} ({part[5]:+d} kg) on a {base} kg car, {unit}"
                 g.tap("down")
@@ -1090,13 +1134,6 @@ def garage(sav: bytes) -> list:
     return out
 
 
-def stamped(block: bytes) -> bytes:
-    """The block with its checksum made good by the save's rule (believed())."""
-    words = list(struct.unpack("<32H", block))
-    words[1] = (0x4746 + sum(words[2:])) & 0xFFFF
-    return struct.pack("<32H", *words)
-
-
 def debug_round(s: Session, before: bytes, model: int, part: int, what: str):
     """From HOME in a DEBUG session: buy a car, fit a part on it, race ROOKIE
     CUP 1 to the results, back to HOME, change an option. After every step
@@ -1150,15 +1187,12 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
     all of cartridge RAM (2 KB) is byte-identical to before the code. Chosen
     again, the existing career opens afresh from its battery copy (nothing of
     the session in it). After a power cycle the careers load exactly as they
-    were — one carrying round 4's old byte 52 — and saving works again."""
+    were and saving works again."""
     with Session() as s:                              # slot 1: an ordinary career with a car
         s.g.boot_to_home(slot=0, name="OWN")
         s.g.buy_car(1)
         raw = bytearray(s.battery_bytes())
         at = s.at("ES_S_FGT_SAVE_RAM")
-    old = bytearray(raw[at:at + 64])
-    old[52] = 1                                       # as round 4's first build saved an opened career
-    raw[at:at + 64] = stamped(bytes(old))
     own = bytes(raw[at:at + 64])
     assert believed(own) and not opened(own)
     with Session(battery=bytes(raw)) as s:
@@ -1191,7 +1225,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         sav = g.sav()
         assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN" and garage(sav) == [(1, 0)]
         assert purse(sav) == 5000000
-        debug_round(s, before, model=7, part=3, what="existing career")
+        debug_round(s, before, model=7, part=2, what="existing career")
         g.tap("b", settle=70)                         # HOME -> DRIVERS (a save, normally)
         assert s.u8("US_PAGE") == play.MP_FILE and s.battery_bytes() == before
         g.pick_driver(0)                              # ...and back: nothing of the session
@@ -1203,7 +1237,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         # ---- a new career: opened, and its slot left as it was ---------------
         g.pick_driver(1, name="NEW")
         assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"NEW" and garage(g.sav()) == []
-        debug_round(s, before, model=6, part=16, what="new career")
+        debug_round(s, before, model=6, part=18, what="new career")
         g.tap("b", settle=70)
         assert list_rows(s)[1:] == ["2  NEW GAME", "3  NEW GAME"], "the new career reached DRIVERS"
         assert s.battery_bytes() == before
@@ -1219,7 +1253,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         g.home_pick(play.HOME_OPTIONS)                # an ordinary session saves again
         g.tap("a", settle=20)
         assert slot_block(s, 0) == g.sav() and believed(slot_block(s, 0))
-        assert slot_block(s, 0)[SV_OPT] == own[SV_OPT] ^ play.OPT_MPH and slot_block(s, 0)[52] == 1
+        assert slot_block(s, 0)[SV_OPT] == own[SV_OPT] ^ play.OPT_MPH
 
 
 def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():

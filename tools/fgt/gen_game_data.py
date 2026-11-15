@@ -161,7 +161,6 @@ CARS = [
     ("AEGIR LM",    "S", 560, 920,  "MR", 250000, (11, 10, 12, 11, 10)),
 ]
 
-# name, category, price, (acc, top, grip, brk, hnd), hp, kg, needs (part index or -1)
 # Every part is bought on its own, in any order, and does what its line says:
 # the parts of a kind add up. (The first build made each one need the one
 # before it in its kind; the owner's play-test: "a fixed order of upgrading …
@@ -172,30 +171,162 @@ CARS = [
 # money — or it is never the right next buy: with the order gone, five were
 # (audit-5 A5-7: the prices were the old stages' prices), and the weight kind
 # still read as stages 1/2/3 (A5-8). tests/test_fgt_tools.py holds both.
+#
+# (The last field was `needs`, a part that had to be fitted first — always -1
+# since the owner's "any order". Tuning phase 1 made it the part's TIER.)
+#
+# name, category, price, (acc, top, grip, brk, hnd), hp, kg, tier
 PARTS = [
-    ("SPORT ECU",        "ENGINE",  900,   (1, 0, 0, 0, 0),  12,    0, -1),
-    ("PORT + POLISH",    "ENGINE",  3400,  (2, 0, 0, 0, 0),  24,    0, -1),
-    ("RACE CAMS",        "ENGINE",  8500,  (1, 2, 0, 0, 0),  45,    0, -1),
-    ("TURBO KIT",        "TURBO",   6400,  (2, 1, 0, 0, 0),  58,   18, -1),
-    ("INTERCOOLER",      "TURBO",   14500, (2, 2, 0, 0, -1), 96,   12, -1),
-    ("SPORT EXHAUST",    "EXHAUST", 900,   (0, 1, 0, 0, 0),   8,   -6, -1),
-    ("RACE MANIFOLD",    "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, -1),
-    ("CLOSE RATIOS",     "GEARBOX", 4000,  (0, 2, 0, 0, 0),   0,    0, -1),
-    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (2, 1, 0, 0, 1),   0,   -8, -1),
-    ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 2, 1, 0),   0,    0, -1),
-    ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 2, 1, 1),   0,    0, -1),
-    ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 3, 1, 1),   0,    0, -1),
-    ("SPORT SPRINGS",    "SUSPENSION", 1800, (0, 0, 1, 0, 2), 0,    0, -1),
-    ("RACE DAMPERS",     "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, -1),
-    ("SPORT PADS",       "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, -1),
-    ("BIG DISCS",        "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, -1),
-    ("LIGHT SEATS",      "WEIGHT",  1000,  (1, 0, 0, 0, 1),   0,  -55, -1),
-    ("CARBON PANELS",    "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, -1),
-    ("STRIPPED SHELL",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, -1),
-    ("AERO KIT",         "AERO",    3600,  (0, -1, 2, 0, 1),  0,   14, -1),
+    ("SPORT ECU",        "ENGINE",  900,   (1, 0, 0, 0, 0),  12,    0, "STREET"),
+    ("PORT + POLISH",    "ENGINE",  3400,  (2, 0, 0, 0, 0),  24,    0, "SPORT"),
+    ("RACE CAMS",        "ENGINE",  8500,  (1, 2, 0, 0, 0),  45,    0, "RACE"),
+    ("TURBO KIT",        "TURBO",   6400,  (2, 1, 0, 0, 0),  58,   18, "SPORT"),
+    ("INTERCOOLER",      "TURBO",   14500, (2, 2, 0, 0, -1), 96,   12, "RACE"),
+    ("SPORT EXHAUST",    "EXHAUST", 900,   (0, 1, 0, 0, 0),   8,   -6, "STREET"),
+    ("RACE MANIFOLD",    "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, "SPORT"),
+    ("CLOSE RATIOS",     "GEARBOX", 4000,  (0, 2, 0, 0, 0),   0,    0, "SPORT"),
+    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (2, 1, 0, 0, 1),   0,   -8, "RACE"),
+    ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 2, 1, 0),   0,    0, "STREET"),
+    ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 2, 1, 1),   0,    0, "SPORT"),
+    ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 3, 1, 1),   0,    0, "RACE"),
+    ("SPORT SPRINGS",    "SUSPENSION", 1800, (0, 0, 1, 0, 2), 0,    0, "STREET"),
+    ("RACE DAMPERS",     "SUSPENSION", 5600, (0, 0, 1, 0, 3), 0,   -9, "CHASSIS"),
+    ("SPORT PADS",       "BRAKES",  1400,  (0, 0, 0, 2, 0),   0,    0, "STREET"),
+    ("BIG DISCS",        "BRAKES",  4800,  (0, 0, 0, 3, 0),   0,   -6, "CHASSIS"),
+    ("LIGHT SEATS",      "WEIGHT",  1000,  (1, 0, 0, 0, 1),   0,  -55, "STREET"),
+    ("CARBON PANELS",    "WEIGHT",  4500,  (1, 0, 0, 1, 1),   0,  -90, "CHASSIS"),
+    ("STRIPPED SHELL",   "WEIGHT",  12000, (1, 0, 1, 0, 1),   0, -120, "RACE"),
+    ("AERO KIT",         "AERO",    3600,  (0, -1, 2, 0, 1),  0,   14, "CHASSIS"),
 ]
 CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
               "BRAKES", "WEIGHT", "AERO"]
+
+# --- tuning: which parts a car takes, and how far they can take it ------------
+# (Tuning phase 1; the owner: "there's no way to turn your Honda Civic into a
+# Ferrari" — before it, every part fitted every car and a PICO 13 with all
+# twenty out-stated a stock AEGIR LM.)
+#
+# THE TIERS (by price and by what a factory fits):
+#   STREET   the cheap bolt-ons, 900..1,800 CR: ECU, exhaust, seats, pads,
+#            wide wheels, springs
+#   SPORT    2,600..6,400 CR, the engine and tyre pieces a class-B car leaves
+#            the factory with: head work, manifold, close ratios, sport tyres,
+#            the turbo
+#   CHASSIS  (upper sport) 3,600..5,600 CR, the chassis work no factory does:
+#            aero, carbon panels, big discs, race dampers
+#   RACE     8,500 CR and up: cams, flywheel, compound, stripped shell, the
+#            intercooler
+# THE LISTS: a class starts where its factory spec ends.
+#   C  street + sport + chassis (15 parts)
+#   B  chassis + race (9): it already has the sport tier's turbo, head,
+#      gearbox and tyres, so neither street nor sport parts apply
+#   A, S  race only (5)
+CLASSES = "CBAS"                        # class index 0..3, slowest first
+TIERS = {"STREET": "C", "SPORT": "C", "CHASSIS": "CB", "RACE": "BAS"}
+
+
+def fits(part: int) -> str:
+    """The classes part `part` fits, as letters."""
+    return TIERS[PARTS[part][6]]
+
+
+def fit_mask(part: int) -> int:
+    """...as a bit set, bit k = class CLASSES[k] (the ROM's part byte 6)."""
+    return sum(1 << CLASSES.index(c) for c in fits(part))
+
+
+def car_class(model: int) -> int:
+    return CLASSES.index(CARS[model][1])
+
+
+def valid_parts(model: int) -> list:
+    """The parts car `model` can take, in catalogue order."""
+    return [p for p in range(len(PARTS)) if CARS[model][1] in fits(p)]
+
+
+def list_sum(model: int) -> list:
+    """What every part on the car's list adds, per stat (net of the minuses)."""
+    out = [0] * 5
+    for p in valid_parts(model):
+        out = [a + b for a, b in zip(out, PARTS[p][3])]
+    return out
+
+
+def target_total(model: int) -> int:
+    """THE RULE FOR A CAR'S REACH. A car fully upgraded within its list lands
+    among the next class's stock cars: the class's cars, ranked by stock total
+    (slowest first, catalogue order breaking a tie), spread evenly across the
+    next class's stock totals from its slowest to its best — the k-th of n at
+    lo + (hi - lo) * (k + 1) / (n + 1), rounded half up — so the slowest
+    upgraded car overlaps the slowest of the next class and none reaches the
+    best. Class S has no class above it: it takes everything its list gives,
+    up to 15."""
+    cls = CARS[model][1]
+    if cls == CLASSES[-1]:
+        return sum(min(15, a + b) for a, b in zip(CARS[model][6], list_sum(model)))
+    nxt = CLASSES[CLASSES.index(cls) + 1]
+    tot = lambda m: sum(CARS[m][6])  # noqa: E731
+    mine = sorted((tot(m), m) for m in range(len(CARS)) if CARS[m][1] == cls)
+    theirs = [tot(m) for m in range(len(CARS)) if CARS[m][1] == nxt]
+    lo, hi = min(theirs), max(theirs)
+    k = [m for _t, m in mine].index(model)
+    return int(lo + (hi - lo) * (k + 1) / (len(mine) + 1) + 0.5)
+
+
+def ceilings(model: int) -> tuple:
+    """THE RULE FOR A CAR'S CEILINGS. The gain from stock to the target total
+    is shared out where the car is already strong — each stat's share is its
+    share of the car's stock total (largest remainder, the lower stat index
+    first on a tie) — never more on a stat than its list can add or than 15;
+    what a stat cannot take is shared again among the rest the same way. The
+    ceiling IS the level the fully upgraded car reaches: parts never push a
+    stat past it, and the bar's cap mark sits on it. So the BISON V8 grows on
+    the straight and the SPARRA RS in the turns, as they are stock."""
+    stock = list(CARS[model][6])
+    room = [max(0, min(15, s + a) - s) for s, a in zip(stock, list_sum(model))]
+    gain = [0] * 5
+    left = target_total(model) - sum(stock)
+    assert 0 <= left <= sum(room), (CARS[model][0], left, room)
+    while left > 0:
+        open_ = [i for i in range(5) if gain[i] < room[i]]
+        w = sum(stock[i] for i in open_)
+        share = {i: left * stock[i] / w for i in open_}
+        full = [i for i in open_ if share[i] >= room[i] - gain[i]]
+        if full:                        # these take all they can; share again
+            for i in full:
+                left -= room[i] - gain[i]
+                gain[i] = room[i]
+            continue
+        for i in open_:                 # (every share is below its room, so
+            gain[i] += int(share[i])    # its floor + 1 still fits)
+        rest = left - sum(int(share[i]) for i in open_)
+        for i in sorted(open_, key=lambda j: (-(share[j] - int(share[j])), j))[:rest]:
+            gain[i] += 1
+        left = 0
+    return tuple(s + g for s, g in zip(stock, gain))
+
+
+def tuned_levels(model: int, parts=()) -> list:
+    """A car's five levels with these parts fitted: the parts it cannot take
+    count for nothing, the rest add up, and each stat is held between 0 and
+    the car's ceiling (the kernel's rule: menu.asm mn_mask_levels)."""
+    lv = list(CARS[model][6])
+    for p in parts:
+        if CARS[model][1] in fits(p):
+            lv = [a + b for a, b in zip(lv, PARTS[p][3])]
+    return [max(0, min(c, v)) for v, c in zip(lv, ceilings(model))]
+
+
+def tuning_table() -> str:
+    """Stock / maxed within the car's list / ceiling, per car."""
+    L = [f"{'car':12} cls  {'stock':17} tot  {'maxed (= ceiling)':17} tot  list"]
+    for m, c in enumerate(CARS):
+        mx = tuned_levels(m, valid_parts(m))
+        assert tuple(mx) == ceilings(m)
+        f = lambda v: "/".join(f"{x:2d}" for x in v)  # noqa: E731
+        L.append(f"{c[0]:12} {c[1]:3}  {f(c[6])}  {sum(c[6]):3}  {f(mx)}  {sum(mx):3}  "
+                 f"{len(valid_parts(m))} parts")
+    return "\n".join(L)
 
 # --- the rivals' drivers -------------------------------------------------------
 # A rival is a car AND a driver. The first build gave every rival the same
@@ -367,25 +498,31 @@ def game_inc(off: dict) -> str:
           ".macro FGT_GAME_DATA",
           "fgt_start_credits:",
           f"    .byte {bcd4(START_CREDITS)}",
-          "; cars: acc, top, grip, brk, hnd, class, drive, pad; hp.w; kg.w; price (4 BCD)",
+          "; cars: acc, top, grip, brk, hnd, class letter, drive, class index (0 C .. 3 S);",
+          ";       hp.w; kg.w; price (4 BCD)",
           "fgt_car_tab:"]
     drives = {"FF": 0, "FR": 1, "MR": 2, "4WD": 3}
     for name, cls, hp, kg, drv, price, st in CARS:
         L.append(f"    .byte {st[0]}, {st[1]}, {st[2]}, {st[3]}, {st[4]}, "
-                 f"'{cls}', {drives[drv]}, 0   ; {name}")
+                 f"'{cls}', {drives[drv]}, {CLASSES.index(cls)}   ; {name}")
         L.append(f"    .word {hp}, {kg}")
         L.append(f"    .byte {bcd4(price)}")
+    L.append("; each car's ceilings: the most its parts can make of each stat (8 bytes a car)")
+    L.append("fgt_car_ceil:")
+    for m, c in enumerate(CARS):
+        L.append(f"    .byte {', '.join(str(v) for v in ceilings(m))}, 0, 0, 0   ; {c[0]}")
     L.append("; what the dealer pays for a car: SELL_PERCENT of its price (4 BCD)")
     L.append("fgt_sell_tab:")
     for name, _cls, _hp, _kg, _drv, price, _st in CARS:
         L.append(f"    .byte {bcd4(price * SELL_PERCENT // 100 // 10 * 10)}   ; {name}")
-    L.append("; parts: acc, top, grip, brk, hnd (signed), category, needs, pad; "
+    L.append("; parts: acc, top, grip, brk, hnd (signed), category, the classes it "
+             "fits (bit k: CLASSES[k]), tier (0 street .. 3 race); "
              "hp.w (signed); kg.w (signed); price (4 BCD)")
     L.append("fgt_part_tab:")
-    for name, cat, price, st, hp, kg, needs in PARTS:
+    for i, (name, cat, price, st, hp, kg, tier) in enumerate(PARTS):
         sb = ", ".join(str(v & 0xFF) for v in st)
-        assert needs == -1, f"{name}: a part may not need another (the shop has no NEEDS line)"
-        L.append(f"    .byte {sb}, {CATEGORIES.index(cat)}, {needs & 0xFF}, 0   ; {name}")
+        L.append(f"    .byte {sb}, {CATEGORIES.index(cat)}, {fit_mask(i)}, "
+                 f"{list(TIERS).index(tier)}   ; {name} ({tier}: {fits(i)})")
         L.append(f"    .word {hp & 0xFFFF}, {kg & 0xFFFF}")
         L.append(f"    .byte {bcd4(price)}")
     L.append("; events: track, laps, pad, pad; six prizes (4 BCD each); five "
@@ -449,6 +586,7 @@ def main() -> int:
     (out / "fgt_stats.bin").write_bytes(blob)
     (inc / "fgt_game.inc").write_text(game_inc(off))
     (inc / "fgt_game_strings.inc").write_text(strings_inc())
+    print(tuning_table())
     print(f"game data: {len(blob)} B of tables, {len(CARS)} cars, "
           f"{len(PARTS)} parts, {len(EVENTS)} events")
     return 0

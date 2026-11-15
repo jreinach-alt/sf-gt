@@ -196,17 +196,17 @@ def test_projection_tables_are_the_geometry_at_every_index():
 def test_the_catalogue_is_playable():
     assert len(CAT.PARTS) <= 24, "the save's parts mask is 24 bits"
     assert len(CAT.CARS) == 8 and len(CAT.EVENTS) == 12
-    for i, (name, cat, price, st, hp, kg, needs) in enumerate(CAT.PARTS):
+    for i, (name, cat, price, st, hp, kg, tier) in enumerate(CAT.PARTS):
         assert any(st) or hp or kg, f"{name} changes nothing"
         assert cat in CAT.CATEGORIES and 0 < price < 100_000_000
         # every part is bought on its own, in any order (the owner's play-test:
         # a fixed order of upgrading left no way to go for acceleration and
-        # top speed first)
-        assert needs == -1, f"{name} needs another part first"
+        # top speed first); its last field is its tier now, not a `needs`
+        assert tier in CAT.TIERS, f"{name}: tier {tier!r}"
     for model, (name, _cls, hp, kg, _drv, price, st) in enumerate(CAT.CARS):
         assert all(0 <= v < CAT.LEVELS for v in st)
         best = M.levels(model, range(len(CAT.PARTS)))
-        assert sum(best) > sum(st) + 10, f"{name}: every part fitted adds too little"
+        assert sum(best) > sum(st), f"{name}: its parts add nothing"
     prices = [c[5] for c in CAT.CARS]
     assert prices == sorted(prices) and prices[0] <= CAT.START_CREDITS
     for name, track, laps, _cls, prizes, rivals in CAT.EVENTS:
@@ -336,6 +336,101 @@ def test_no_part_is_dominated_and_no_kind_reads_as_stages():
         words = name.split()
         assert not any(w in ("STAGE", "LEVEL", "MK") for w in words) and not words[-1].isdigit(), \
             f"{name} reads as a stage of something"
+
+
+# --- tuning phase 1: parts by class, and ceilings ------------------------------
+# The owner: "you shouldn't be able to max out all the bars with the first car
+# ... there's no way to turn your Honda Civic into a Ferrari." Each car is
+# MAXED within its own list (M.levels with every part: the parts its class
+# cannot take count for nothing, each level stops at its ceiling).
+def maxed(model: int) -> list:
+    return M.levels(model, range(len(CAT.PARTS)))
+
+
+def by_class(cls: str) -> list:
+    return [m for m, c in enumerate(CAT.CARS) if c[1] == cls]
+
+
+def test_each_class_takes_the_tiers_its_factory_spec_leaves():
+    """A class starts where its factory spec ends: C takes the street, sport
+    and chassis tiers (fifteen parts), B the chassis and race tiers (nine: it
+    leaves the factory with the sport tier's turbo, head, gearbox and tyres,
+    and no street part applies), A and S the race tier alone (five). The
+    tiers follow price: every street part is cheaper than every sport or
+    chassis part, and those cheaper than every race part. Every part fits
+    some class, and the ROM's table carries the same fit (fgt_game.inc)."""
+    tier = lambda p: CAT.PARTS[p][6]  # noqa: E731
+    want = {"C": {"STREET", "SPORT", "CHASSIS"}, "B": {"CHASSIS", "RACE"},
+            "A": {"RACE"}, "S": {"RACE"}}
+    for cls, tiers in want.items():
+        for m in by_class(cls):
+            assert {tier(p) for p in CAT.valid_parts(m)} == tiers, CAT.CARS[m][0]
+            assert all(tier(p) in tiers for p in CAT.valid_parts(m))
+    assert [len(CAT.valid_parts(by_class(c)[0])) for c in "CBAS"] == [15, 9, 5, 5]
+    assert {p for p in range(len(CAT.PARTS)) if "B" in CAT.fits(p)} \
+        .isdisjoint({p for p in range(len(CAT.PARTS)) if tier(p) in ("STREET", "SPORT")})
+    price = lambda t: [CAT.PARTS[p][2] for p in range(len(CAT.PARTS)) if tier(p) == t]  # noqa: E731
+    assert max(price("STREET")) < min(price("SPORT") + price("CHASSIS"))
+    assert max(price("SPORT") + price("CHASSIS")) < min(price("RACE"))
+    assert all(CAT.fits(p) for p in range(len(CAT.PARTS)))
+    inc = (D.GEN / "fgt_game.inc").read_text()
+    for p, part in enumerate(CAT.PARTS):
+        assert f", {CAT.CATEGORIES.index(part[1])}, {CAT.fit_mask(p)}, " in \
+            [ln for ln in inc.splitlines() if ln.rstrip().endswith(f"; {part[0]} ({part[6]}: {CAT.fits(p)})")][0]
+
+
+def test_a_maxed_car_lands_among_the_next_classs_stock_cars_and_no_further():
+    """The catalogue's invariants (the owner's "some performance overlap
+    between upgraded lower tier cars and the base version of the next tier"):
+    for classes C, B and A, every car maxed within its list
+
+      * does not beat the best stock car of the next class on total,
+      * reaches at least the slowest stock car of the next class on total,
+      * and on no stat passes the next class's highest ceiling for it.
+
+    Only the class-S AEGIR LM nears fifteen: every other car's ceilings are
+    at most 12 on any stat, and its maxed total is the highest."""
+    total = lambda lv: sum(lv)  # noqa: E731
+    for cls, nxt in zip("CBA", "BAS"):
+        stock_next = [total(CAT.CARS[m][6]) for m in by_class(nxt)]
+        cap_next = [max(CAT.ceilings(m)[k] for m in by_class(nxt)) for k in range(5)]
+        for m in by_class(cls):
+            lv = maxed(m)
+            name = CAT.CARS[m][0]
+            assert total(lv) <= max(stock_next), f"{name} maxed {lv} beats class {nxt}'s best stock car"
+            assert total(lv) >= min(stock_next), f"{name} maxed {lv} does not reach class {nxt}'s slowest"
+            assert all(v <= c for v, c in zip(lv, cap_next)), \
+                f"{name} maxed {lv} passes class {nxt}'s ceilings {cap_next}"
+    for m, car in enumerate(CAT.CARS):
+        if car[1] != "S":
+            assert max(CAT.ceilings(m)) <= 12, f"{car[0]}: ceilings {CAT.ceilings(m)}"
+    assert max(range(len(CAT.CARS)), key=lambda m: total(maxed(m))) == by_class("S")[0]
+    # the PICO 13 with all twenty parts no longer out-states a stock AEGIR LM
+    assert total(M.levels(0, range(20))) < total(CAT.CARS[by_class("S")[0]][6])
+
+
+def test_ceilings_are_what_the_cars_list_reaches_and_keep_its_character():
+    """A car's ceiling is the level its list, fully fitted, reaches — so the
+    bar's cap mark is reachable and nothing past it is — never below stock,
+    never above 15, and stated by the generator's rule (gen_game_data.py
+    ceilings). Character: the stat a car is strongest in stock is among its
+    strongest maxed, and its weakest stays among its weakest (the BISON V8
+    stays a straight-line car, the SPARRA RS keeps the nimblest nose of its
+    class)."""
+    for m, car in enumerate(CAT.CARS):
+        name, st, cap = car[0], car[6], CAT.ceilings(m)
+        assert all(s <= c <= 15 for s, c in zip(st, cap)), f"{name}: {st} -> {cap}"
+        assert maxed(m) == list(cap), f"{name}: maxed {maxed(m)} is not its ceilings {cap}"
+        assert sum(cap) == CAT.target_total(m), name
+        lv = maxed(m)
+        strong = [k for k in range(5) if st[k] == max(st)]
+        weak = [k for k in range(5) if st[k] == min(st)]
+        assert any(lv[k] == max(lv) for k in strong), f"{name}: stock {st}, maxed {lv}"
+        assert any(lv[k] == min(lv) for k in weak), f"{name}: stock {st}, maxed {lv}"
+    bison, sparra = 3, 1
+    assert maxed(bison)[1] >= max(maxed(m)[1] for m in by_class("B"))       # the B with the most top
+    assert maxed(bison)[4] == min(maxed(m)[4] for m in by_class("B"))       # ...and the least nose
+    assert maxed(sparra)[4] == max(maxed(m)[4] for m in by_class("C"))
 
 
 def test_prices_are_stored_as_the_bcd_the_engine_adds():

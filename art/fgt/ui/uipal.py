@@ -66,6 +66,29 @@ ICON = [
     (200, 64, 216),    # 15 magenta
 ]
 
+# BADGE: the class badges (tuning phase 1) — a chrome letter on a plate in the
+# class's colour. 2..5 and 14..15 are the chrome (sky white over a dark
+# horizon over warm ground, the old airbrushed-chrome look); 6..13 the four
+# classes' plate colours, dark and mid.
+BADGE = [
+    VIEW_BG,
+    (8, 8, 16),        # 1  outline / shadow
+    (52, 60, 88),      # 2  chrome dark
+    (132, 146, 180),   # 3  chrome mid
+    (204, 216, 240),   # 4  chrome light
+    (255, 255, 255),   # 5  white
+    (12, 92, 44),      # 6  class C dark (green)
+    (40, 184, 84),     # 7  class C
+    (16, 52, 148),     # 8  class B dark (blue)
+    (60, 132, 248),    # 9  class B
+    (124, 12, 24),     # 10 class A dark (red)
+    (228, 52, 40),     # 11 class A
+    (148, 92, 8),      # 12 class S dark (gold)
+    (248, 196, 40),    # 13 class S
+    (24, 36, 92),      # 14 chrome horizon
+    (212, 160, 104),   # 15 chrome ground (warm)
+]
+
 HUD = [
     VIEW_BG,
     (8, 8, 12),        # 1  black (outline)
