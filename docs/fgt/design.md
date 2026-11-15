@@ -25,7 +25,7 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Parts | twenty, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order |
 | Money | prize money by finishing place; a car sells back for 60 % of its price; three careers on battery RAM, each under its driver's initials |
 | Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
-| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-one sound effects (Terrific Audio Driver) |
+| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and thirty-seven sound effects, twenty of them the engine voices (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
 **Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
 pauses, SELECT puts the car back on the racing line; with manual gears (an
@@ -703,13 +703,31 @@ light, go, lap, final lap, finish, wall, contact, gear change, pause, rescue) pl
 the player's slip, gear and rev step. Sound, HUD and effects are consumers
 of that word; none of them re-derives race state.
 
-**Sound.** The driver plays two effects at once and takes one queued effect
-a frame, so the engine note is a ladder of 24 one-grain effects a semitone
-apart, re-queued every tenth of a second if the frame's slot is free; cues
-go in the frame they happen; surface loops (squeal, kerb, off-road) fill in
-behind. The rev step comes from a five-gear model (speed as 64ths of the
-car's own top speed, by the hardware divider), and chases its target one
-step a frame — so a gear change is heard as the note falling.
+**Sound.** The driver plays two effects at once and takes ONE IO transaction
+a frame — a command or a queued effect, the command first. The engine is one
+voice: a sound effect that is a single sustained note on the car's looped
+engine sample (five families — small four, V8, flat, smooth six, prototype —
+each stock, turbo, exhaust or both; `tools/fgt/engine_voices.py`), started
+when the race arms (`fgsn_arm`: the player's model and the KINDS of the parts
+fitted pick it) and restarted only when an event has taken its channel and a
+channel is free again. Its pitch is bent every frame it may be: `fgsn_tick`
+works out the pitch from the rev step through the car's own curve (idle to
+redline, a build-time table: no multiply) plus, for a third of a second after
+the throttle is let go at revs, the variant's lift-off pattern (a turbo's
+flutter, an exhaust's dip and crackle: shifts of the pitch, not a second
+voice); `main.asm` `fgt_engine_send`, the last thing in the frame before
+`Tad_Process`, sends it with the forked driver's `SET_SFX_PITCH` only when
+nothing else wants the transaction and the pitch has moved by 1/256 of itself
+or more (`Tad_QueueCommandIfIdle`; the driver reports which effect channel
+plays it, `Tad_GetSfxIds`). The music's level, the pause and every effect
+therefore always go first, and an engine command never waits into the next
+frame. Cues go in the frame they happen; surface loops (squeal, kerb,
+off-road) fill in behind on the other effect channel. The rev step comes from
+a five-gear model (speed as 64ths of the car's own top speed, by the hardware
+divider), and chases its target one step a frame — so a gear change is heard
+as the note falling. At the flag the voice is released (`SET_SFX_PITCH`'s
+release bit) in the first free frame of the fade. Measured: `docs/audit/
+forge_gt-engine-audio-impl.md`.
 
 **No song is cut.** The music has a level of its own (`main.asm`
 `fgt_music_tick`). Across a scene change it is the screen's brightness: down

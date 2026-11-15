@@ -37,7 +37,7 @@ eng_kick = "u8"          # non-zero: restart it in place (the pause keyed it off
 eng_wait = "u8"          # frames before a start not yet heard is queued again
                          # TICK: ok — a retry back-off in frames, not a rate
 eng_chan = "u8"          # the effect channel its pitch was last sent to (0 = 8, 1 = 9)
-eng_want = "u16"         # the VxPITCH the race wants this frame (fgsn_tick)
+eng_want = "u16"         # the VxPITCH the race wants now (fgsn_tick)
 eng_sent = "u16"         # the VxPITCH last sent (0: send at the next chance)
 eng_car = "u16"          # the car's pitch curve in fgt_eng_pitch (byte offset)
 eng_pat = "u16"          # its lift-off pattern in fgt_eng_lift (byte offset)

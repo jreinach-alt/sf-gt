@@ -1,9 +1,11 @@
 # `assets/fgt_audio` — SUPERFORGE GT music and sound effects
 
-One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 32 synthesised
-samples, eleven songs, 41 sound effects, and the checked-in `ca65-export` the
-ROM embeds. Built and checked with `tad-compiler` at the vendored pin
-(`822164b`, see `vendor/tad/README.md`).
+One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 51 synthesised
+samples (31 instruments and effect sources, and the 20 engine voices), eleven
+songs, 37 sound effects, and the checked-in `ca65-export` the ROM embeds.
+Built and checked with `tad-compiler` at the vendored pin (`822164b`) **with
+SuperForge's two driver patches applied** — GT's driver is a marked fork of
+TAD, see `vendor/tad/README.md`.
 
 ## Provenance — everything is synthesised here
 
@@ -16,20 +18,28 @@ is taken from any existing game or recording.
 
 The generated `export/tad_audio_data.asm` carries tad-compiler's Unlicense
 header; the loader and driver binaries inside `export/tad_audio_data.bin` are
-Terrific Audio Driver code (Zlib, © Marcus Rowe).
+Terrific Audio Driver code (Zlib, © Marcus Rowe) — the driver ALTERED by
+`vendor/tad/patches/0001` and `0002` (`SET_CHANNEL_DETUNE`, `SET_SFX_PITCH`
+and the effect-channel status ports; `TAD_IO_VERSION` 22), and marked as such
+there.
 
 ## Regenerating
 
 ```bash
-# 1. samples (deterministic)
+# 1. samples (deterministic; the engine voices come from tools/fgt/engine_voices.py)
 python3 tools/fgt/gen_audio_samples.py assets/fgt_audio/samples
 
-# 2. the engine ladder section of sound-effects.txt (deterministic)
-python3 tools/fgt/gen_engine_ladder.py assets/fgt_audio/sound-effects.txt
+# 2. the engine voices' effects in sound-effects.txt and their entries in
+#    fgt.terrificaudio (samples list, export order) (deterministic)
+python3 tools/fgt/engine_voices.py audio assets/fgt_audio
 
-# 3. tad-compiler at the pin (once, ~1 min)
+# 3. tad-compiler at the pin WITH THE FORK'S PATCHES (once, ~1 min). Built
+#    from the bare pin, the export asserts TAD_IO_VERSION 20 against GT's API
+#    at 22 and ld65 refuses the link by name.
 git clone https://github.com/undisbeliever/terrific-audio-driver.git /tmp/tad
 git -C /tmp/tad checkout 822164b
+git -C /tmp/tad apply vendor/tad/patches/0001-set-channel-detune.patch
+git -C /tmp/tad apply vendor/tad/patches/0002-set-sfx-pitch.patch
 cargo build --release --manifest-path /tmp/tad/Cargo.toml -p tad-compiler
 
 # 4. the export, from assets/fgt_audio/
@@ -42,7 +52,14 @@ cargo build --release --manifest-path /tmp/tad/Cargo.toml -p tad-compiler
 ```
 
 Commit the three export files together. `tad-compiler check fgt.terrificaudio`
-re-runs the audio-RAM check for every song without writing anything.
+re-runs the audio-RAM check for every song without writing anything. (Verified
+on this tree: a fresh clone of the pin with both patches builds a compiler
+that reproduces the checked-in export byte for byte.)
+
+The ROM's per-car engine tables (`fgt_engine.inc`: each car's pitch curve,
+its four effect ids, the TURBO / EXHAUST part masks) are not checked in: the
+ROM build makes them (`tools/fgt/engine_voices.py inc`) from the engine data
+and the catalogue.
 
 The review renders and measurements (not needed by the build):
 
@@ -50,7 +67,11 @@ The review renders and measurements (not needed by the build):
 bin=$(tools/fgt/audio_render/build.sh /tmp/tad /tmp/fgt_render)
 python3 tools/fgt/audio_review.py     "$bin"     # songs  -> review/*.wav, metrics.txt
 python3 tools/fgt/audio_review_sfx.py "$bin"     # effects -> review/sfx_*.wav, metrics_sfx.txt
+python3 tools/fgt/engine_review.py "$bin" DIR    # every engine voice: sweeps, laps -> DIR
 ```
+
+(`fgt-render` built against the PATCHED clone: its scripts take `frame cmd ID
+P0 P1` lines, so the engine renders send the real `SET_SFX_PITCH` commands.)
 
 `fgt-render` runs the real SPC700 driver binary on TAD's own S-SMP/S-DSP
 emulator crate and models the CPU-side queue (one effect per frame, lowest id
@@ -60,40 +81,41 @@ wins), so the wavs are what the console would play.
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **42,827 B** |
-| common audio data (every sample + every effect) | 26,380 B, loaded at ARAM `$10E8` |
-| … of which BRR samples | 25,200 B (32 samples) |
-| … of which sound effects | 653 B (40 effects) |
+| `export/tad_audio_data.bin` | **48,565 B** (the forked driver 3,327 B of it) |
+| common audio data (every sample + every effect) | 32,008 B, loaded at ARAM `$10E8` |
+| … of which BRR samples | 30,672 B (51 samples; the 20 engine voices 5,760 B) |
+| … of which sound effects | 658 B (37 effects) |
 | pitch table | 123 of 256 entries |
 
 **The export needs two ROM banks.** The generated `.asm` puts the
 `LoadAudioData` routine (51 B) and the first `$7FCD` bytes of the `.bin` in
-segment `AUDIO_DATA0`, filling that bank exactly, and the remaining `$277E`
-(10,110) bytes in segment **`AUDIO_DATA1`**. It link-asserts that both
+segment `AUDIO_DATA0`, filling that bank exactly, and the remaining `$3DE8`
+(15,848) bytes in segment **`AUDIO_DATA1`**. It link-asserts that both
 segments start at `$8000` and that `AUDIO_DATA1` is in the bank **immediately
 after** `AUDIO_DATA0` (`LoadAudioData` computes the bank by adding to
 `AUDIO_DATA_BANK`). So the linker config must map two adjacent LoROM banks,
 and the `tad_rom` claim becomes two adjacent whole windows (65,536 B). The
-second bank has 22,658 B free for growth.
+second bank has 16,920 B free for growth.
 
 Audio RAM is 65,536 B; the driver and its variables end at `$10E8` (4,328).
 Per song (`tad-compiler` checks each; all fit):
 
 | song | song data | echo buffer | ARAM end | free |
 |---|---|---|---|---|
-| `title` | 1,756 | 10,240 (80 ms) | 42,704 | 22,832 |
-| `garage` | 2,376 | 14,336 (112 ms) | 47,420 | 18,116 |
-| `race_a` | 1,478 | 10,240 (80 ms) | 42,426 | 23,110 |
-| `race_b` | 1,186 | 16,384 (128 ms) | 48,278 | **17,258** |
-| `race_c` | 1,364 | 10,240 (80 ms) | 42,312 | 23,224 |
-| `race_d` | 1,022 | 10,240 (80 ms) | 41,970 | 23,566 |
-| `win` | 276 | 12,288 (96 ms) | 43,272 | 22,264 |
-| `lose` | 126 | 16,384 (128 ms) | 47,218 | 18,318 |
-| `results` | 630 | 12,288 (96 ms) | 43,626 | 21,910 |
-| `race_e` | 1,382 | 12,288 (96 ms) | 44,378 | 21,158 |
-| `race_f` | 1,486 | 10,240 (80 ms) | 42,434 | 23,102 |
+| `title` | 1,756 | 10,240 (80 ms) | 48,332 | 17,204 |
+| `garage` | 2,376 | 14,336 (112 ms) | 53,048 | 12,488 |
+| `race_a` | 1,478 | 10,240 (80 ms) | 48,054 | 17,482 |
+| `race_b` | 1,186 | 16,384 (128 ms) | 53,906 | **11,630** |
+| `race_c` | 1,364 | 10,240 (80 ms) | 47,940 | 17,596 |
+| `race_d` | 1,022 | 10,240 (80 ms) | 47,598 | 17,938 |
+| `win` | 276 | 12,288 (96 ms) | 48,900 | 16,636 |
+| `lose` | 126 | 16,384 (128 ms) | 52,846 | 12,690 |
+| `results` | 630 | 12,288 (96 ms) | 49,254 | 16,282 |
+| `race_e` | 1,382 | 12,288 (96 ms) | 50,006 | 15,530 |
+| `race_f` | 1,486 | 10,240 (80 ms) | 48,062 | 17,474 |
 
-The tightest song (`race_b`) leaves 16.9 KiB.
+The tightest song (`race_b`) leaves 11.4 KiB (the engine voices took 5.5 KiB
+of what the ladder's one sample left).
 
 ## Integration notes
 
@@ -103,8 +125,9 @@ The tightest song (`race_b`) leaves 16.9 KiB.
   `game/forge_gt/main.asm`).
 - **Channels G and H belong to the sound effects.** The driver plays at most
   two effects, on the DSP voices of song channels H (first choice) and G, and
-  mutes the song channel while it does. In a race the engine note holds H
-  permanently and every rev change and event touches G. Every race song is
+  mutes the song channel while it does. In a race the engine voice holds one
+  of them (H, unless an event took it and it came back on G) the whole race,
+  and every event and surface loop takes the other. Every race song is
   therefore a complete six-voice arrangement on A–F (lead, bass, two drum
   channels, harmony, counter-part); G and H carry only doublings, a harmony
   line under the lead and extra percussion. The front-end songs follow the
@@ -120,7 +143,11 @@ The tightest song (`race_b`) leaves 16.9 KiB.
   (`title` −4.4, `garage` −3.1, `results` −5.1 dBFS peak; −4.4 / −3.7 / −5.1
   in mono mode). `race_e` and `race_f` with the same engine sweep and events
   on top measured −3.9 and −3.2 dBFS peak, no clipped sample
-  (`review/race_e_with_engine.wav`, `race_f_with_engine.wav`). `SET_GLOBAL_MUSIC_VOLUME` /
+  (`review/race_e_with_engine.wav`, `race_f_with_engine.wav`). Those figures
+  are the ladder's; with the continuous engine voice (the BISON V8's, peak
+  −15.5 dBFS alone) swept under the same events, `race_a`, `race_e` and
+  `race_f` peak at −4.3, −3.0 and −3.0 dBFS, no clipped sample (the three
+  `review/*_with_engine.wav`, re-rendered). `SET_GLOBAL_MUSIC_VOLUME` /
   `SET_GLOBAL_SFX_VOLUME` remain available to rebalance at run time.
 - **Tick length and fades.** The driver applies `SET_GLOBAL_MUSIC_VOLUME` to
   the voices when it next processes the song, i.e. once per song tick, and
@@ -471,10 +498,10 @@ in one frame) and class:
 | 11 | `menu_deny` | normal | one, interruptible | 0.16 s | not allowed |
 | 12 | `menu_move` | normal | one, interruptible | 0.04 s | cursor |
 | 13 | `credit_tick` | normal | one, interruptible | 0.02 s | prize-money count |
-| 14–37 | `engine_00` … `engine_23` | normal | one, interruptible | 0.11 s grain | the engine ladder |
-| 38 | `tyre_squeal` | low | one, interruptible | 0.20 s grain | sliding |
-| 39 | `kerb_rumble` | low | one, interruptible | 0.19 s grain | on a kerb |
-| 40 | `offroad_rumble` | low | one, interruptible | 0.20 s grain | grass / sand |
+| 14–33 | `engine_four` … `engine_proto_tx` | normal | one, interruptible | one note, 256 s | the engine voices: five families × stock / `_t` turbo / `_x` exhaust / `_tx` both |
+| 34 | `tyre_squeal` | low | one, interruptible | 0.20 s grain | sliding |
+| 35 | `kerb_rumble` | low | one, interruptible | 0.19 s grain | on a kerb |
+| 36 | `offroad_rumble` | low | one, interruptible | 0.20 s grain | grass / sand |
 
 Why this order:
 
@@ -488,8 +515,9 @@ Why this order:
   channel while `count_go` holds the other and keeps it its 0.38 s — the
   low-priority `tyre_squeal` it replaces as the boost's cue waited for
   `count_go` to end and sounded after the boost.
-- **The engine after every event**: it is re-queued ten times a second, so
-  losing a slot costs one frame (see the protocol).
+- **The engine voices after every event**: the engine is queued once a race
+  (and again only after an event took its channel), so an event queued the
+  same frame must win.
 - **Surface loops last and in the low-priority class**: the driver drops a
   low-priority effect when both channels are busy, so a squeal waits politely
   while the engine and an event are sounding instead of displacing either.
@@ -497,66 +525,92 @@ Why this order:
 `wall_hit` and `car_contact` are worth queuing with
 `Tad_QueuePannedSoundEffect` (pan 0–128) for the side of the impact.
 
-### The engine ladder and how to retrigger it
+### The engine voice
 
-`engine_00` (idle) to `engine_23` (redline) are 24 steps **one equal-tempered
-semitone apart**: firing rate 55 Hz × 2^(k/12), i.e. 55.0 to 207.7 Hz, just
-under two octaves. The game has no pitch control over the driver, and the
-driver cannot move a playing effect to another effect's pitch, so each step
-is a separate effect that plays one **14-tick (112 ms) grain** of the engine
-sample at a fixed level, with no key-off inside it.
+The engine is **one sustained note**, bent by the revs. `engine_<family>`
+`[_t|_x|_tx]` is a single `play_pitch` of 32,000 ticks (256 s; an effect's
+limit is 32,735) on that family's looped sample, never re-keyed; the game
+sets its pitch while it plays with the forked driver's **`SET_SFX_PITCH`**
+(`vendor/tad/README.md`), which writes the voice's VxPITCH and holds it for
+the effect. The samples, the effects and the per-car tables all come from
+[`tools/fgt/engine_voices.py`](../../tools/fgt/engine_voices.py):
 
-**Protocol — do exactly this:**
+| family | cars (idle → redline firing rate) | character |
+|---|---|---|
+| `four` | PICO 13 (62 → 240 Hz), SPARRA RS (66 → 262) | small four: even and buzzy |
+| `v8` | BISON V8 (42 → 168) | cross-plane V8: the uneven burble, low |
+| `flat` | HALCYON C (52 → 212), GLACIER X4 (48 → 200) — both with a factory turbo | flat engine: pairs of firings, a half-rate rumble |
+| `six` | MERIDIAN GT (56 → 236), NOVALUX S (60 → 252) | smooth six: even, tonal, mellow |
+| `proto` | AEGIR LM (74 → 300) | prototype: even and hard, rounded on top |
 
-1. Once per frame work out the rev step `k` (0–23).
-2. **Every 6th frame** (99.8 ms), mark the engine as due.
-3. When the engine is due, queue `SFX::engine_00 + k` **after** any event has
-   been queued for this frame, and only if the queue is still empty
-   (`Tad_sfxQueue_sfx == $FF`). If the queue was taken, leave the engine due
-   and try again next frame.
-4. Do **not** queue the engine more often than that, and do not queue on
-   "step changed": a different step is a different effect, so it starts on
-   the *other* channel while the old grain is still sounding.
+Each sample is 512 samples — four firings of 128, so 250 Hz of firing at
+VxPITCH `$1000` — synthesised (numpy, fixed seeds): damped formant rings
+excited by four firings of family-specific level and timing (the unevenness
+is what puts energy at a quarter, half and three quarters of the firing
+rate), a fundamental and a half-rate sub under them, saturation, and a
+one-pole roll-off over the loop's own spectrum so nothing shrill sits on top
+(the owner's "driving, not shrill"): at a 200 Hz firing rate the stock voices
+hold −22.7 (four) to −31.5 dB (six) of their energy above 3 kHz, against the
+ladder's old sample at −20.4. The variants are the same engine: **turbo**
+adds a whine partial at 11.25× the firing rate (off the engine's harmonics,
+so it reads as a second sound; 0.6 kHz at idle, about 2.4 kHz at the top)
+with a little breath, kept low; **exhaust** has more drive, more grit and its
+unevenness exaggerated, and plays 14 louder. A car's rev step k (0–23) sounds
+at idle · (redline / idle)^(k/23) — the old ladder's equal steps in log
+pitch, each car with its own range.
 
-What happens in the driver (read from `cmd__play_sound_effect` at the pin and
-confirmed by measurement):
+**What the game does** (`engine/features/fgt_snd/fgt_snd.asm`,
+`game/forge_gt/main.asm` `fgt_engine_send`):
 
-- Same step as last time: the grain is still sounding (it has about a tick
-  left), the ids match, and the driver restarts it **in place**. Every start
-  sends a key-off first, so the join is a 7 ms fall to about 20 % and a
-  restart of the sample — measured as a ±1 dB wobble in 25 ms RMS, no gap.
-- Different step: the new grain starts on the other effect channel and the
-  old one finishes its last tick or two: a short overlap, measured as a
-  bump of up to +5 dB for one 25 ms window and never a hole (0 windows below
-  −45 dBFS in a 9.4 s sweep up and down the ladder).
-- Both channels busy (engine + an event): the new grain replaces whichever
-  effect has fewer ticks left, which is the old engine grain. In the measured
-  contention test (engine held, a squeal running, five events) the engine's
-  own band never dropped out and every event was audible.
+1. At race arm, the player's model picks four effects and a pitch curve
+   (build-time tables, `fgt_engine.inc`); the PART KINDS fitted to the car in
+   use pick one of the four (any `TURBO` part, any `EXHAUST` part — the masks
+   are derived from the catalogue at build time; a car with a factory turbo
+   plays its turbo voice stock).
+2. Every frame, the pitch the race wants: the curve at the rev step, and for
+   20 frames after the throttle is let go at step 8 or more the variant's
+   lift-off pattern — offsets of the pitch by a power of two (turbo: ±27
+   cents at 15 Hz dying to ±14, the flutter; exhaust: a 54-cent dip and an
+   irregular crackle; both: the dip, then the flutter; stock: nothing).
+3. LAST in the frame, after the music's level and every event: the effect
+   channels' status (which effect each plays, `Tad_GetSfxIds`). If neither
+   plays the engine and one is free, queue it (an event queued that frame
+   wins: lower id). Otherwise, if the pitch moved by 1/256 of itself (6.8
+   cents) or more, send it — through `Tad_QueueCommandIfIdle`, which queues
+   only if nothing else is queued (command OR effect) and the driver has
+   acknowledged the last command, so the engine never takes the frame's one
+   IO transaction from anything and never leaves a command waiting.
+4. A pause keys every voice off: the unpause restarts the engine in place.
+   At the flag it is released (`SET_SFX_PITCH`'s release bit) in the first
+   free frame; the race's exit releases it too if it is still asked for.
 
-Be clear about what this is: a **granular** drone, re-struck ten times a
-second. Each grain restarts the sample, so the tone has a 10 Hz texture on
-top of the firing rate. The engine sample was designed for that — four
-unequal firing pulses per loop, so it is already rough, and the loop starts
-on a pulse edge so a restart lands on a transient the sound already has —
-but it is not a seamless sustained note, and the driver cannot produce one
-from the sound-effect side.
+So in a race the engine voice holds one effect channel throughout, and the
+events and surface loops share the other. An event that takes the engine's
+channel (only one that arrives while the other channel is held by an
+uninterruptible cue, or the rocket start's squeal) holds it to its end, and
+the engine comes back on the next free frame. Measured on the console,
+whole races on both consoles, against a control build that never sends the
+pitch: every music command sent in the frame it was queued and the sequence
+of them identical, no command ever left waiting, the song's tick never
+drifting — `docs/audit/forge_gt-engine-audio-impl.md`.
 
-Surface loops (`tyre_squeal`, `kerb_rumble`, `offroad_rumble`) use the same
-rule on their own cadence: **every 10 frames while the condition holds**,
-queued after the engine, only if the queue is empty, otherwise next frame.
-Play one surface loop at a time.
-
-A summary for the frame loop:
+Surface loops (`tyre_squeal`, `kerb_rumble`, `offroad_rumble`): **every 10
+frames while the condition holds**, queued after the cues, only if the queue
+is empty, otherwise next frame. Play one surface loop at a time.
 
 ```
 events      -> Tad_QueueSoundEffect / Tad_QueuePannedSoundEffect, any frame
-engine      -> if (frame % 6 == 0) engine_due = 1
-               if (engine_due && queue empty) { queue engine_00 + k; engine_due = 0 }
-surface     -> if (on_surface && frames_since >= 10) surface_due = 1
-               if (surface_due && queue empty) { queue it; surface_due = 0 }
+surface     -> if (on_surface && frames_since >= 10 && queue empty) queue it
+music       -> fgt_music_tick: Tad_QueueCommand (its level)
+engine      -> fgt_engine_send: not playing && a channel free -> queue its effect
+               else if |want - sent| >= sent/256 -> Tad_QueueCommandIfIdle(SET_SFX_PITCH)
 Tad_Process -> once, last
 ```
+
+The renders for review (`tools/fgt/engine_review.py`): every family stock
+and modded, a sweep up and down and a simulated lap, through the forked
+driver; `metrics_engine.txt` beside them measures the firing rate at held
+steps against the curve (within a few cents, stock) and the top-end energy.
 
 ## What was verified, and how
 
@@ -574,7 +628,7 @@ byte-identical to the renders before it. In the last round that is `title`,
 
 The export was linked into the GT ROM (`make forge_gt`: the generated link
 asserts hold) and `tests/test_forge_gt_audio.py` passed against that ROM —
-music sounding on the title, in the menu and in the race; the engine ladder;
+music sounding on the title, in the menu and in the race; the engine voice;
 pause; both scene-change fades; the right song in audio memory on each
 screen and circuit — in a private copy of the tree, not in the repository
 tree itself.
@@ -597,10 +651,12 @@ last level settings, were made for comparison a round earlier).
   the loop on a different instrument or volume than it started with);
 - all eight channels of every song are the same length in ticks, so nothing
   drifts across the loop;
-- every effect alone (length, peak, RMS); every engine step held (firing rate
-  from the waveform period: within 30 cents of intended, steps are 100 cents
-  apart; level continuity); the ladder swept up and down; engine + squeal +
-  events contending for two channels; a race song with the engine and events
+- every effect alone (length, peak, RMS); the engine voice at every third
+  rev step held (firing rate from the waveform period against the car's
+  curve; level continuity); swept up and down; engine + squeal + events
+  contending for two channels (the render has no restart: the game's
+  fgt_engine_send brings the engine back, the render does not); a race song
+  with the engine and events
   on top.
 
 The numbers say the songs are in tune, in time, balanced to the stated

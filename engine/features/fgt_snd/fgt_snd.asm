@@ -13,6 +13,7 @@
 ; table-driven flourish when the throttle is let go; the main loop's
 ; fgt_engine_send (main.asm) keeps the effect playing and sends the pitch with
 ; the forked driver's SET_SFX_PITCH when nothing else wants the frame's IO slot.
+; TICK: ok — a lift-off flourish counted in frames: an ornament on a sound, not a game rate
 SN_LIFT = ES_FGT_SN + 0                 ; frames of the lift-off pattern still to run
 SN_GAS  = ES_FGT_SN + 2                 ; the throttle bit last frame (CTL_GAS or 0)
 SN_SURF = ES_FGT_SN + 4
@@ -362,7 +363,7 @@ fgsn_tick:
 ; CONTRACT fgsn_pitch
 ;   entry:    A8 I16 DB=0
 ;   exit:     A8 I16
-;   in:       US_REV, CAR_CTL (car 0), US_ENG_CAR, US_ENG_PAT
+;   in:       US_REV, US_PHASE, the pad (grid) or CAR_CTL (car 0), US_ENG_CAR, US_ENG_PAT
 ;   out:      US_ENG_WANT
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing
@@ -370,10 +371,24 @@ fgsn_tick:
 fgsn_pitch:
     .a8
     .i16
+    FGT_HPROF 0, 8                      ; (the engine-sound profiling build only)
     rep #$20
     .a16
+    lda z:US_PHASE                      ; the throttle: on the grid it is the
+    bne @ctl                            ; pad's B (fgtr_engine revs a standing
+    lda z:ES_INP_CUR                    ; engine with it), racing the car's own
+    and #JOY_B
+    beq @gas
+    lda #CTL_GAS
+    bra @gas
+@ctl:
+    .a16
+    .i16
     lda a:CAR_CTL
     and #CTL_GAS
+@gas:
+    .a16
+    .i16
     cmp z:SN_GAS
     sta z:SN_GAS
     bcs @nolift                         ; not let go this frame
@@ -432,6 +447,7 @@ fgsn_pitch:
     .i16
     sep #$20
     .a8
+    FGT_HPROF 1, 8
     rts
 
 .include "fgt_engine.inc"               ; GENERATED (tools/fgt/engine_voices.py)

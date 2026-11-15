@@ -542,19 +542,20 @@ fgt_music_tick:
 ; frame's one IO slot first, and an engine command is never left waiting into
 ; the next frame where it could hold one of theirs up.
 ;
-;   mode 1: the effect must play. If neither effect channel reports it
-;           (Tad_GetSfxIds), queue it again — at most every
+;   mode 1: the effect must play. If neither effect channel reports it and
+;           one of them is free (Tad_GetSfxIds), queue it again — at most every
 ;           FGT_ENG_RETRY frames once the queue has taken it; a lower id (an
 ;           event) queued the same frame wins the queue and it waits a frame.
 ;           US_ENG_KICK restarts it in place (after a pause). Otherwise send
 ;           the pitch if it moved by at least 1/256 of itself (6.8 cents) or
 ;           the effect changed channel.
 ;   mode 2: release it (SET_SFX_PITCH, release bit), then mode 0.
+; TICK: ok — a retry back-off counted in frames: how soon to ask the driver again, not a rate anything is heard at
 FGT_ENG_RETRY   = 8                     ; frames between two starts of the engine effect
 FGT_ENG_RELEASE = $80                   ; SET_SFX_PITCH parameter 1: release the effect
 FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
 .assert N_SOUND_EFFECTS < $44, error, "forge_gt: 68+ effects would let the driver's sfx status ports alias the loader's ready word (vendor/tad/patches/0002)"
-; TICK: ok — a retry back-off counted in frames: how soon to ask the driver again, not a rate anything is heard at
+; TICK: ok — the routine runs once a frame by design: the IO slot it shares is the driver's one a frame
 ; WIDTH-RISK: entry and exit A16 I16; one A8 window (the driver's calls are
 ; A8, and Tad_GetSfxIds wants I16: X carries both channels' ids); every exit
 ; goes through @out's or @quit's rep. The pitch arithmetic is an A16 island inside it,
@@ -572,6 +573,9 @@ FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
 fgt_engine_send:
     .a16
     .i16
+    FGT_HPROF 4, 16                     ; (the engine-sound profiling build only:
+    FGT_HPROF 5, 16                     ; two back to back are the stamp's own cost,
+    FGT_HPROF 2, 16                     ; 2 .. 3 the routine's)
     sep #$20
     .a8
     lda a:US_ENG_MODE
@@ -595,7 +599,24 @@ fgt_engine_send:
     cmp #1
     bne @off                            ; (released, or the song load ended it)
     lda a:US_ENG_WAIT
+    bne @wait
+    ; only into a FREE effect channel: with two effects playing the driver
+    ; would put it in place of one of them (the interruptible one), cutting
+    ; an event short; it comes back when one of them ends
+    rep #$20
+    .a16
+    txa
+    sep #$20
+    .a8
+    cmp #$FF
     beq @start
+    xba
+    cmp #$FF
+    beq @start
+    bra @quit
+@wait:
+    .a8
+    .i16
     dec a
     sta a:US_ENG_WAIT
 @quit:
@@ -603,6 +624,7 @@ fgt_engine_send:
     .i16
     rep #$20                            ; (an exit within reach of the early branches)
     .a16
+    FGT_HPROF 3, 16
     rts
 @off:
     .a8
@@ -642,6 +664,8 @@ fgt_engine_send:
 :   .a8
     .i16
     ora #FGT_ENG_RELEASE
+    ; WIDTH-RISK: tay in A8/I16 copies B into Y's high byte; only the low
+    ; byte is used (the driver's call stores parameter 1 as one byte)
     tay
     ldx #0
     lda #TadCommand::SET_SFX_PITCH
@@ -696,7 +720,11 @@ fgt_engine_send:
     sep #$20
     .a8
     lda #TadCommand::SET_SFX_PITCH
+.ifdef FGT_ENGINE_NOPITCH
+    clc                                 ; the measurement's control build: the
+.else                                   ; effect plays, its pitch is never sent
     jsr Tad_QueueCommandIfIdle
+.endif
     bcc @out
     lda a:US_ENG_WANT
     sta a:US_ENG_SENT
@@ -707,6 +735,7 @@ fgt_engine_send:
     .i16
     rep #$20
     .a16
+    FGT_HPROF 3, 16
     rts
 ; each circuit's own song (assets/fgt_audio/README.md has the reasons): the
 ; coast, the mountain road, the city at night, the desert, the short ring,

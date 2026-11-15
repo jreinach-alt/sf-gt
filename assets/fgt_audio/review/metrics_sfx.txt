@@ -1,14 +1,14 @@
 == one-shots and surface grains, alone over the blank song
    count_beep       108 ms  peak  -13.4 dBFS  RMS while sounding  -20.2
    count_go         492 ms  peak  -12.3 dBFS  RMS while sounding  -18.8
-   lap_chime        396 ms  peak  -13.9 dBFS  RMS while sounding  -24.7
+   lap_chime        394 ms  peak  -13.9 dBFS  RMS while sounding  -24.7
    final_lap        704 ms  peak  -13.9 dBFS  RMS while sounding  -19.9
    wall_hit         234 ms  peak  -11.7 dBFS  RMS while sounding  -23.4
    car_contact      120 ms  peak  -12.7 dBFS  RMS while sounding  -29.3
    gear_shift        52 ms  peak  -15.6 dBFS  RMS while sounding  -24.0
    purchase         420 ms  peak  -14.0 dBFS  RMS while sounding  -25.3
    menu_select      164 ms  peak  -15.2 dBFS  RMS while sounding  -24.8
-   menu_back        148 ms  peak  -15.8 dBFS  RMS while sounding  -25.1
+   menu_back        150 ms  peak  -15.8 dBFS  RMS while sounding  -25.2
    menu_deny        162 ms  peak  -15.2 dBFS  RMS while sounding  -24.9
    menu_move         36 ms  peak  -16.1 dBFS  RMS while sounding  -23.2
    credit_tick       22 ms  peak  -18.5 dBFS  RMS while sounding  -25.6
@@ -16,44 +16,34 @@
    kerb_rumble      192 ms  peak  -13.7 dBFS  RMS while sounding  -20.1
    offroad_rumble   200 ms  peak  -13.6 dBFS  RMS while sounding  -24.1
    review: sfx_one_shots.wav (512044 B)
-== engine ladder: each step held 1.5 s, re-queued every 6 frames
-   engine_00: firing   54.2 Hz (intended   55.0, -24.1 cents), RMS  -24.2 dBFS, peak  -17.3, 25 ms RMS min/max  -25.1 /  -23.1
-   engine_01: firing   57.3 Hz (intended   58.3, -28.9 cents), RMS  -24.2 dBFS, peak  -17.3, 25 ms RMS min/max  -25.3 /  -23.6
-   engine_02: firing   60.8 Hz (intended   61.7, -26.6 cents), RMS  -24.3 dBFS, peak  -17.3, 25 ms RMS min/max  -26.3 /  -23.2
-   engine_03: firing   64.9 Hz (intended   65.4, -14.3 cents), RMS  -23.9 dBFS, peak  -16.9, 25 ms RMS min/max  -25.0 /  -23.0
-   engine_04: firing   68.9 Hz (intended   69.3, -10.2 cents), RMS  -23.9 dBFS, peak  -16.9, 25 ms RMS min/max  -25.7 /  -23.1
-   engine_05: firing   73.8 Hz (intended   73.4,  +8.6 cents), RMS  -23.6 dBFS, peak  -16.6, 25 ms RMS min/max  -24.5 /  -23.2
-   engine_06: firing   77.0 Hz (intended   77.8, -17.3 cents), RMS  -23.7 dBFS, peak  -16.6, 25 ms RMS min/max  -24.9 /  -23.4
-   engine_07: firing   82.3 Hz (intended   82.4,  -1.3 cents), RMS  -23.7 dBFS, peak  -16.6, 25 ms RMS min/max  -24.2 /  -23.4
-   engine_08: firing   86.8 Hz (intended   87.3, -10.1 cents), RMS  -23.4 dBFS, peak  -16.2, 25 ms RMS min/max  -24.3 /  -23.0
-   engine_09: firing   92.3 Hz (intended   92.5,  -3.4 cents), RMS  -23.3 dBFS, peak  -16.2, 25 ms RMS min/max  -24.0 /  -22.7
-   engine_10: firing   97.4 Hz (intended   98.0, -10.0 cents), RMS  -23.0 dBFS, peak  -15.9, 25 ms RMS min/max  -23.5 /  -22.7
-   engine_11: firing  103.9 Hz (intended  103.8,  +1.2 cents), RMS  -23.0 dBFS, peak  -15.9, 25 ms RMS min/max  -23.9 /  -22.2
-   engine_12: firing  109.5 Hz (intended  110.0,  -8.3 cents), RMS  -23.1 dBFS, peak  -15.9, 25 ms RMS min/max  -23.7 /  -22.4
-   engine_13: firing  115.5 Hz (intended  116.5, -16.0 cents), RMS  -22.7 dBFS, peak  -15.6, 25 ms RMS min/max  -23.6 /  -22.2
-   engine_14: firing  123.7 Hz (intended  123.5,  +3.5 cents), RMS  -22.8 dBFS, peak  -15.6, 25 ms RMS min/max  -23.8 /  -22.2
-   engine_15: firing  131.2 Hz (intended  130.8,  +5.6 cents), RMS  -22.8 dBFS, peak  -15.6, 25 ms RMS min/max  -23.7 /  -22.4
-   engine_16: firing  137.6 Hz (intended  138.6, -12.8 cents), RMS  -22.5 dBFS, peak  -15.3, 25 ms RMS min/max  -23.1 /  -21.9
-   engine_17: firing  145.8 Hz (intended  146.8, -12.1 cents), RMS  -22.5 dBFS, peak  -15.3, 25 ms RMS min/max  -23.2 /  -22.1
-   engine_18: firing  155.8 Hz (intended  155.6,  +2.8 cents), RMS  -22.2 dBFS, peak  -15.0, 25 ms RMS min/max  -23.1 /  -22.0
-   engine_19: firing  165.1 Hz (intended  164.8,  +3.0 cents), RMS  -22.2 dBFS, peak  -15.0, 25 ms RMS min/max  -23.5 /  -21.8
-   engine_20: firing  175.9 Hz (intended  174.6, +13.0 cents), RMS  -22.2 dBFS, peak  -15.1, 25 ms RMS min/max  -23.1 /  -21.7
-   engine_21: firing  185.8 Hz (intended  185.0,  +7.5 cents), RMS  -22.0 dBFS, peak  -14.8, 25 ms RMS min/max  -22.4 /  -21.5
-   engine_22: firing  196.0 Hz (intended  196.0,  -0.0 cents), RMS  -22.0 dBFS, peak  -14.8, 25 ms RMS min/max  -22.6 /  -21.7
-   engine_23: firing  208.2 Hz (intended  207.7,  +4.9 cents), RMS  -21.7 dBFS, peak  -14.5, 25 ms RMS min/max  -22.5 /  -21.3
-   largest pitch error 28.9 cents
+== the engine voice (BISON V8, stock): every third rev step held 1.5 s
+   step  0: firing   41.8 Hz (curve   42.0,  -9.5 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -24.9 /  -19.6
+   step  3: firing   50.2 Hz (curve   50.4,  -5.8 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -23.8 /  -19.9
+   step  6: firing   59.7 Hz (curve   60.3, -17.3 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -23.7 /  -20.4
+   step  9: firing   72.4 Hz (curve   72.3,  +2.8 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -22.6 /  -20.7
+   step 12: firing   88.0 Hz (curve   86.5, +28.7 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -21.9 /  -20.5
+   step 15: firing  103.6 Hz (curve  103.7,  -0.9 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -22.0 /  -20.4
+   step 18: firing  124.2 Hz (curve  124.3,  -0.7 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -22.0 /  -20.7
+   step 21: firing  149.0 Hz (curve  148.9,  +1.2 cents), RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -21.8 /  -21.0
+   largest pitch error 28.7 cents
 == engine sweep idle -> redline -> idle, one step every 12 frames
-   9.4 s: RMS  -22.4 dBFS, peak   -9.3, 25 ms RMS min/max  -26.3 /  -17.2, windows below -45 dBFS: 0
+   9.4 s: RMS  -21.3 dBFS, peak  -15.5, 25 ms RMS min/max  -24.7 /  -19.6, windows below -45 dBFS: 0
    review: sfx_engine_sweep.wav (322732 B)
-== contention: engine_10 held, tyre_squeal 1.0-3.0 s, events on top
-   engine band (78-118 Hz) below a quarter of its usual level in 0 of 92 50 ms windows; longest drop-out 0 ms
-   peak   -9.2 dBFS, clipped samples 0
-   gear_shift   at frame 90: >1.5 kHz energy  +9.4 dB over the engine alone
-   wall_hit     at frame 120: >1.5 kHz energy  +8.6 dB over the engine alone
-   car_contact  at frame 150: >1.5 kHz energy +13.9 dB over the engine alone
-   lap_chime    at frame 200: >1.5 kHz energy +18.5 dB over the engine alone
-   wall_hit     at frame 215: >1.5 kHz energy +15.2 dB over the engine alone
+== contention: the engine at step 10, tyre_squeal 1.0-3.0 s, events on top
+   engine band (57-97 Hz) below a quarter of its usual level in 25 of 92 50 ms windows; longest drop-out 1250 ms
+   peak   -9.7 dBFS, clipped samples 0
+   gear_shift   at frame 90: >1.5 kHz energy +16.6 dB over the engine alone
+   wall_hit     at frame 120: >1.5 kHz energy +10.6 dB over the engine alone
+   car_contact  at frame 150: >1.5 kHz energy +19.0 dB over the engine alone
+   lap_chime    at frame 200: >1.5 kHz energy +22.6 dB over the engine alone
+   wall_hit     at frame 215: >1.5 kHz energy +22.9 dB over the engine alone
    review: sfx_race_contention.wav (166444 B)
 == race_a with the engine sweeping and events (what a race sounds like)
-   with effects: peak   -4.3 dBFS, clipped samples 0, RMS  -19.0; music alone: peak   -6.2, RMS  -22.1
+   with effects: peak   -4.3 dBFS, clipped samples 0, RMS  -18.5; music alone: peak   -6.2, RMS  -22.1
    review: race_a_with_engine.wav (800044 B)
+== race_e with the engine sweeping and events (what a race sounds like)
+   with effects: peak   -3.0 dBFS, clipped samples 0, RMS  -17.1; music alone: peak   -5.3, RMS  -19.5
+   review: race_e_with_engine.wav (800044 B)
+== race_f with the engine sweeping and events (what a race sounds like)
+   with effects: peak   -3.0 dBFS, clipped samples 0, RMS  -17.5; music alone: peak   -6.4, RMS  -20.1
+   review: race_f_with_engine.wav (800044 B)
