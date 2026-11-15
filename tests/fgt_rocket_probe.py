@@ -25,8 +25,11 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
 from fgt_drive import Session, W  # noqa: E402
+from machine import MemoryType  # noqa: E402
 
 EV_BOOST = 1 << 10
+DSP = MemoryType.SpcDspRegisters
+SFX_VOICES = (6, 7)          # the sound effects' DSP voices (song channels G, H)
 
 # When B is down, as a function of the tick the countdown is on (US_TIMER:
 # 59 is the last beep's tick, 0 the green's). The window is 59..0.
@@ -56,13 +59,19 @@ def run(case: str) -> dict:
             s.m.advance(1, pad1={"b": True} if held(t) else {})
         out["rkt"] = s.u16("US_RKT", "race")
         out["boost0"] = s.u16("US_BOOST", "race")
+        out["voices"] = []                        # per frame after the green: the two
+        out["ev_frame"] = None                    # effect voices' (src, pitch, env)
         while s.g.race("US_TICKS") < 200 + 60:
             s.m.advance(1, pad1={"b": True})
             frame += 1
             if s.g.race("US_EV") & EV_BOOST and out["ev_boost"] is None:
                 out["ev_boost"] = s.g.race("US_TICKS")
+                out["ev_frame"] = frame
             out["ticks"].append(s.g.race("US_TICKS"))
             out["spd"].append(s.g.cars()[0]["SPD"])
+            r = s.m.read_bytes(DSP, 0, 128)
+            out["voices"].append([(r[v * 16 + 4], r[v * 16 + 2] | (r[v * 16 + 3] << 8), r[v * 16 + 8])
+                                  for v in SFX_VOICES])
         return out
 
 

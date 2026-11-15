@@ -46,6 +46,21 @@
 
 ; ------------------------------------------------------------------- events
 
+; The rocket start's cue (fgt_snd.asm, EV_BOOST: the first racing tick of a
+; rocket start). The tyres spinning up: tyre_squeal's sound, longer. NORMAL
+; priority, so it takes the engine's channel at once (count_go holds the
+; other for the first half second) instead of waiting, as the low-priority
+; tyre_squeal does, until count_go ends; uninterruptible, so the next engine
+; grain does not cut it short (the engine is dropped for its 0.38 s and comes
+; back on its next grain). First of the normal class: the boost is queued
+; once, and a lower id wins the frame's queue slot.
+=== rocket_squeal === one uninterruptible
+    set_instrument_and_gain squeal F127
+    set_volume 160
+    play_pitch $0f80 no_keyoff 10
+    portamento_pitch_calc $1120 no_keyoff 14 14
+    portamento_pitch_calc $0fc0 no_keyoff 24 24
+
 === wall_hit === one interruptible
     set_instrument tom
     set_volume 190

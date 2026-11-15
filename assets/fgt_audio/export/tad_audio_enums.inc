@@ -7,7 +7,7 @@
 
 
 LAST_SONG_ID = 11
-N_SOUND_EFFECTS = 40
+N_SOUND_EFFECTS = 41
 
 ;; Song enum.
 ;; Input argument for `Tad_LoadSong`
@@ -36,41 +36,42 @@ N_SOUND_EFFECTS = 40
   lap_chime = 2
   count_beep = 3
   ; normal-priority sound effects
-  wall_hit = 4
-  car_contact = 5
-  gear_shift = 6
-  purchase = 7
-  menu_select = 8
-  menu_back = 9
-  menu_deny = 10
-  menu_move = 11
-  credit_tick = 12
-  engine_00 = 13
-  engine_01 = 14
-  engine_02 = 15
-  engine_03 = 16
-  engine_04 = 17
-  engine_05 = 18
-  engine_06 = 19
-  engine_07 = 20
-  engine_08 = 21
-  engine_09 = 22
-  engine_10 = 23
-  engine_11 = 24
-  engine_12 = 25
-  engine_13 = 26
-  engine_14 = 27
-  engine_15 = 28
-  engine_16 = 29
-  engine_17 = 30
-  engine_18 = 31
-  engine_19 = 32
-  engine_20 = 33
-  engine_21 = 34
-  engine_22 = 35
-  engine_23 = 36
+  rocket_squeal = 4
+  wall_hit = 5
+  car_contact = 6
+  gear_shift = 7
+  purchase = 8
+  menu_select = 9
+  menu_back = 10
+  menu_deny = 11
+  menu_move = 12
+  credit_tick = 13
+  engine_00 = 14
+  engine_01 = 15
+  engine_02 = 16
+  engine_03 = 17
+  engine_04 = 18
+  engine_05 = 19
+  engine_06 = 20
+  engine_07 = 21
+  engine_08 = 22
+  engine_09 = 23
+  engine_10 = 24
+  engine_11 = 25
+  engine_12 = 26
+  engine_13 = 27
+  engine_14 = 28
+  engine_15 = 29
+  engine_16 = 30
+  engine_17 = 31
+  engine_18 = 32
+  engine_19 = 33
+  engine_20 = 34
+  engine_21 = 35
+  engine_22 = 36
+  engine_23 = 37
   ; low-priority sound effects
-  tyre_squeal = 37
-  kerb_rumble = 38
-  offroad_rumble = 39
+  tyre_squeal = 38
+  kerb_rumble = 39
+  offroad_rumble = 40
 .endenum

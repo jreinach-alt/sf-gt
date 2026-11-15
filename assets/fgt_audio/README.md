@@ -1,7 +1,7 @@
 # `assets/fgt_audio` — SUPERFORGE GT music and sound effects
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 32 synthesised
-samples, eleven songs, 40 sound effects, and the checked-in `ca65-export` the
+samples, eleven songs, 41 sound effects, and the checked-in `ca65-export` the
 ROM embeds. Built and checked with `tad-compiler` at the vendored pin
 (`822164b`, see `vendor/tad/README.md`).
 
@@ -461,19 +461,20 @@ in one frame) and class:
 | 1 | `final_lap` | high | one, uninterruptible | 0.70 s | final-lap fanfare |
 | 2 | `lap_chime` | high | one, uninterruptible | 0.40 s | lap completed |
 | 3 | `count_beep` | high | one, uninterruptible | 0.11 s | countdown 3-2-1 |
-| 4 | `wall_hit` | normal | one, interruptible | 0.23 s | barrier impact |
-| 5 | `car_contact` | normal | one, interruptible | 0.12 s | car-to-car knock |
-| 6 | `gear_shift` | normal | one, interruptible | 0.05 s | gear change clunk |
-| 7 | `purchase` | normal | one, interruptible | 0.42 s | shop: bought |
-| 8 | `menu_select` | normal | one, interruptible | 0.16 s | confirm |
-| 9 | `menu_back` | normal | one, interruptible | 0.15 s | cancel |
-| 10 | `menu_deny` | normal | one, interruptible | 0.16 s | not allowed |
-| 11 | `menu_move` | normal | one, interruptible | 0.04 s | cursor |
-| 12 | `credit_tick` | normal | one, interruptible | 0.02 s | prize-money count |
-| 13–36 | `engine_00` … `engine_23` | normal | one, interruptible | 0.11 s grain | the engine ladder |
-| 37 | `tyre_squeal` | low | one, interruptible | 0.20 s grain | sliding |
-| 38 | `kerb_rumble` | low | one, interruptible | 0.19 s grain | on a kerb |
-| 39 | `offroad_rumble` | low | one, interruptible | 0.20 s grain | grass / sand |
+| 4 | `rocket_squeal` | normal | one, uninterruptible | 0.38 s | a rocket start's boost (round 4) |
+| 5 | `wall_hit` | normal | one, interruptible | 0.23 s | barrier impact |
+| 6 | `car_contact` | normal | one, interruptible | 0.12 s | car-to-car knock |
+| 7 | `gear_shift` | normal | one, interruptible | 0.05 s | gear change clunk |
+| 8 | `purchase` | normal | one, interruptible | 0.42 s | shop: bought |
+| 9 | `menu_select` | normal | one, interruptible | 0.16 s | confirm |
+| 10 | `menu_back` | normal | one, interruptible | 0.15 s | cancel |
+| 11 | `menu_deny` | normal | one, interruptible | 0.16 s | not allowed |
+| 12 | `menu_move` | normal | one, interruptible | 0.04 s | cursor |
+| 13 | `credit_tick` | normal | one, interruptible | 0.02 s | prize-money count |
+| 14–37 | `engine_00` … `engine_23` | normal | one, interruptible | 0.11 s grain | the engine ladder |
+| 38 | `tyre_squeal` | low | one, interruptible | 0.20 s grain | sliding |
+| 39 | `kerb_rumble` | low | one, interruptible | 0.19 s grain | on a kerb |
+| 40 | `offroad_rumble` | low | one, interruptible | 0.20 s grain | grass / sand |
 
 Why this order:
 
@@ -482,7 +483,11 @@ Why this order:
   race cues are also *high priority* and *uninterruptible*: the driver always
   finds them a channel and nothing cuts them short.
 - **Events next**, interruptible, so a newer event can take over the event
-  channel.
+  channel. First of them `rocket_squeal` (round 4's rocket start: queued
+  once, on the boost's first tick), uninterruptible: it takes the engine's
+  channel while `count_go` holds the other and keeps it its 0.38 s — the
+  low-priority `tyre_squeal` it replaces as the boost's cue waited for
+  `count_go` to end and sounded after the boost.
 - **The engine after every event**: it is re-queued ten times a second, so
   losing a slot costs one frame (see the protocol).
 - **Surface loops last and in the low-priority class**: the driver drops a

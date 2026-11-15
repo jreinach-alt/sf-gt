@@ -436,6 +436,7 @@
     "count_beep"
   ],
   "sound_effects": [
+    "rocket_squeal",
     "wall_hit",
     "car_contact",
     "gear_shift",

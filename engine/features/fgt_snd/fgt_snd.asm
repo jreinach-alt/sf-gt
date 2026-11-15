@@ -152,11 +152,14 @@ fgsn_tick:
     .a8
     .i16
     ; ---- a rocket start: the tyres spin up (its first tick, the one after
-    ; the green — the green's own frame has the start's cue) ----------------
+    ; the green — the green's own frame has the start's cue). rocket_squeal,
+    ; not the low-priority tyre_squeal: that one waited for count_go to end
+    ; and sounded after the boost (round-4 audit-1 A1-2); this one takes the
+    ; engine's channel at once and holds it 0.38 s ------------------------
     lda z:US_EV + 1
     and #>EV_BOOST
     beq :+
-    lda #SFX::tyre_squeal
+    lda #SFX::rocket_squeal
     jsr ::Tad_QueueSoundEffect
 :   .a8
     .i16
