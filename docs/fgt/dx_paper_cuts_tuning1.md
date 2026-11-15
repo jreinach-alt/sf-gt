@@ -20,6 +20,14 @@ the cost (HIGH ≥ 1 h or misled; MEDIUM 15–60 min; LOW < 15 min).
   paint (`fgt_show.asm fgsh_set`). Lesson: `get_uninitialized_reads` plus
   `Machine.reads(addr)` frame by frame finds the frame; bisecting the build
   finds the routine.
+- **surprise / MEDIUM — "parked" is not "invisible" for a 32 x 32.** The tags
+  first parked their sprites as 32 x 32 at OAM y 224 (drawn from line 225:
+  the last row is line 256 = line 0). The menu suites passed; the race-rules
+  suite's whole-race check (no sprite wraps past the bottom onto the top)
+  caught it 25 minutes in, in the race's first frames, where the menu's last
+  OAM is still up. Parked sprites are now small at 240, and only drawn
+  32 x 32s are large. Run a race module, not just the menu's, after any
+  menu OAM change.
 - **surprise / LOW — a scratch script named `inspect.py` shadowed the
   standard library.** A debugging script in the scratch directory, imported
   beside a test module, broke pytest's own import (`from inspect import

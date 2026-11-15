@@ -208,6 +208,13 @@ test (`test_no_uninitialised_memory_is_read_on_this_walk_through_every_page`)
 went red. Fixed at the source (`fgt_show.asm:138`: "none" reads no paint).
 Paper cut filed.
 
+And one of this branch's own: the tags first parked their sprites as
+32 x 32 at y 224, whose last row wraps onto line 0; the race-rules suite's
+whole-race check caught it in the race's first frames (the menu's last OAM).
+Parked sprites are small at y 240 now (`FGSH_PARK`), and `fgsh_tags` sets
+the size bit only for a 32 x 32 actually drawn (`@hi`); the car's bits are
+OR-ed in after its sprites (`fgsh_tick`).
+
 ## 6. Tests, and what each reads
 
 New module `tests/test_forge_gt_tuning_shop.py` (8 tests):
@@ -277,11 +284,86 @@ should — and do — go red.
 
 ## 8. Suites and gates
 
-SUITES
+One module a process, at most two emulator processes at once (scratch
+`suite.sh`), verbatim summary lines. Final ROM `c13158ee625ad3468d97a14fd91f373e`.
+The first full pass ran on `3f3537c0…` (before the parking fix, §5); every
+module whose path goes through the menus' OAM or a race start was run again
+on the final ROM:
+
+| module | build | summary line |
+|---|---|---|
+| test_fgt_ui_convert.py | 3f3537c0 | `20 passed in 4.06s` |
+| test_fgt_tools.py | 3f3537c0 | `18 passed in 167.68s (0:02:47)` |
+| test_fgt_cars_convert.py | 3f3537c0 | `16 passed in 6.64s` |
+| test_fgt_sky_convert.py | 3f3537c0 | `30 passed in 7.29s` |
+| test_fgt_show_convert.py | 3f3537c0 | `60 passed in 14.78s` |
+| test_fgt_tracks.py | 3f3537c0 | `44 passed in 36.41s` |
+| test_forge_gt_tuning.py | 3f3537c0 | `22 passed in 589.03s (0:09:49)` |
+| test_forge_gt_audio.py | 3f3537c0 | `7 passed in 246.91s (0:04:06)` |
+| test_forge_gt_region.py | 3f3537c0 | `11 passed in 742.18s (0:12:22)` |
+| test_forge_gt_intro.py | 3f3537c0 | `19 passed in 177.11s (0:02:57)` |
+| test_forge_gt_lines.py | 3f3537c0 | `15 passed in 2092.77s (0:34:52)` |
+| test_forge_gt_race_rules.py | 3f3537c0 | `2 failed, 20 passed in 1365.29s (0:22:45)` (sprite 0 at y 224 wrapping: §5) |
+| test_forge_gt_tuning_shop.py | c13158ee | `8 passed in 42.07s` |
+| test_forge_gt_race_rules.py | c13158ee | `22 passed in 1909.96s (0:31:49)` |
+| test_forge_gt_round4.py | c13158ee | `1 failed, 28 passed in 1772.14s (0:29:32)` — the HARD balance test, §9; with its `xfail(strict=True)` mark, alone: `1 xfailed in 246.90s (0:04:06)` |
+| test_forge_gt_frontend.py | c13158ee | `41 passed in 600.13s (0:10:00)` |
+| test_forge_gt_race_view.py | 3f3537c0 / c13158ee | `26 passed in 610.37s (0:10:10)` / `26 passed in 594.69s (0:09:54)` |
+
+Total: 388 tests — 387 pass, 1 xfailed (strict), on the final ROM or a
+build differing from it only in the menus' parked-sprite positions.
+
+Gates on the final tree: `make width-check tick-check time-check cleanroom
+map-check register rail-registered` — every one exit 0 (`register` after
+`make register-write`: `fgt_show`'s new claims and `fgt_ui_rom`'s three
+blobs in `docs/09_feature_register.md`). `make microzero racer`:
+`008b19045c002c1026f87696e9350472`, `c6021c66b674d3a88c89db16f4708c26` —
+unchanged.
 
 ## 9. Impact on the events (phase 2's starting point)
 
-IMPACT
+Each event's class car (`field_design.CLASS_CAR`) fully upgraded within its
+list (every part it can take: its ceilings), raced whole by the sweep's own
+driver (`tools/fgt/field_sweep.py E --frozen DIR --laps --car M --parts …
+[--hard]`, scratch `impact.py`), on a frozen copy of the build before the
+parking fix (`3f3537c0…`: the fix touches only the menus' OAM; the race is
+the same bytes of code). "Leader" is the pole car's flag against the
+player's (+ = ahead); "not home" = it had not finished when the scene left.
+For reference, before phase 1 the STOCK class car with this driver was 2nd
+in all twelve, the leader 0.3–1.3 s ahead (design §1.2).
+
+| event (circuit) | class car, maxed | NORMAL | HARD |
+|---|---|---|---|
+| ROOKIE CUP 1 (SUNSET BAY) | PICO 13 4/2/5/5/9 | **1st**, leader 4.40 s behind | 2nd, leader +9.45 s |
+| ROOKIE CUP 2 (PINE RIDGE) | PICO 13 4/2/5/5/9 | **1st**, leader 3.60 s behind | 2nd, leader +8.40 s |
+| ROOKIE CUP 3 (SAKURA RING) | SPARRA RS 4/3/5/5/10 | **1st**, field not home | 2nd, leader +9.85 s |
+| STREET CUP 1 (NEON HARBOR, all-out) | HALCYON C 7/7/8/8/10 | 2nd, leader +13.27 s | 2nd, leader +15.15 s |
+| STREET CUP 2 (RED MESA) | BISON V8 10/10/7/7/5 | **1st**, field not home | **1st**, field not home |
+| STREET CUP 3 (GRAND CIRCUIT) | GLACIER X4 9/6/10/9/8 | **1st**, field not home | **1st**, field not home |
+| PRO TROPHY 1 (SUNSET BAY) | MERIDIAN GT 12/12/12/8/10 | **1st**, field not home | **1st**, field not home |
+| PRO TROPHY 2 (SAKURA RING) | MERIDIAN GT 12/12/12/8/10 | **1st**, field not home | **1st**, field not home |
+| PRO TROPHY 3 (NEON HARBOR, all-out) | NOVALUX S 12/12/11/9/10 | 2nd, leader +10.02 s | 2nd, leader +11.08 s |
+| WORLD GP 1 (RED MESA) | NOVALUX S 12/12/11/9/10 | **1st**, field not home | **1st**, field not home |
+| WORLD GP 2 (PINE RIDGE) | AEGIR LM 15/15/15/12/12 | **1st**, field not home | **1st**, field not home |
+| GRAND FINAL (GRAND CIRCUIT) | AEGIR LM 15/15/15/12/12 | **1st**, field not home | **1st**, field not home |
+
+Read for phase 2:
+- **NORMAL is won by a maxed class car everywhere but NEON HARBOR** (10 of
+  12), mostly by the whole field — the fields were designed against the
+  stock car (leader 0.3–1.3 s ahead of it), so a car several levels up is
+  far clear. Too easy once a car is maxed within its class.
+- **NEON HARBOR (all-out, both events) is not won** by the maxed class car
+  on either setting: the leader 10–15 s ahead. Its drivers were raised in
+  round 4's remediation against cars with up to two UNLIMITED parts.
+- **HARD's first three events are not won by a maxed class-C car** (2nd,
+  leader 8.4–9.9 s ahead); a maxed SPARRA RS with the bracket's late3
+  driver is also 2nd in HARD ROOKIE CUP 1 (+4.35 s) — so
+  `test_hard_is_not_won_with_the_starting_purse_but_is_with_upgrades`'s
+  second half (a SPARRA with five parts wins) no longer holds: it finished
+  2nd (+4.38 s) and is marked `xfail(strict=True)` pointing here. HARD from
+  STREET CUP 2 on is won (by the field, not just the leader) as on NORMAL.
+- The other round-4 balance tests still hold: NEON HARBOR is not won by
+  what a new career brings (both events), the purse's PICO is 2nd on HARD.
 
 ## 10. Screenshots, and an honest look
 
@@ -315,4 +397,25 @@ Judged at 1x and 3x:
 
 ## 11. Not done / for the audit
 
-NOTDONE
+- **No field or HARD-table change** (phase 2's, as briefed). §9 is its
+  starting point; one round-4 balance test is `xfail(strict=True)` until
+  then.
+- **The rivals' tune steps are not capped by the ceilings** (a rival is
+  stock + its tune step, up to 15) — deliberately untouched with the fields;
+  phase 2 may want rivals to obey the same ceilings.
+- **The class-S list is the race tier, the same five parts as class A**; an
+  AEGIR's ceilings are simply what those parts reach (15/15/15/12/12).
+  Whether S should have parts of its own is a design question for the owner.
+- **The tick-for-tick physics test** runs its ten car/part sets through the
+  new levels; `pico+everything` and `meridian+tyres+brakes` now include parts
+  those cars cannot take (counted for nothing — the mirror and the ROM agree
+  on that). The outcome tests' margins were lowered to what a car can now be
+  fitted with (§6); the audit should judge whether those margins still say
+  "parts matter".
+- **Power (HP) is not capped**: the WT and PWR readouts add every fitted
+  part's own hp and kg; a part the car's class cannot take counts for
+  neither. Weight affects nothing in the model (it is a readout).
+- **Art judgement** (§10): RACE CAMS, PORT + POLISH, STRIPPED SHELL and
+  SPORT PADS are the weakest pictures; a second pass on them, or a Blender
+  render, is cheap if the owner wants it.
+- **Feel**: nobody has played it by hand.

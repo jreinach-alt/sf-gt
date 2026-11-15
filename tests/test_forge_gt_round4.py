@@ -567,6 +567,12 @@ def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
     assert flag[4] != "-" and float(flag[4]) > 0, f"event {event}: the leader was not ahead ({flag})"
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "tuning phase 1: the ceilings hold HARD_UPGRADED (a SPARRA RS with five parts) to "
+    "4/3/5/5/7, and HARD ROOKIE CUP 1's field — designed against unlimited parts — is not "
+    "beaten (2nd, the leader +4.4 s; the purse's PICO still 2nd). Phase 2 redesigns the "
+    "fields; remove this mark then (strict: it fails the day the test passes again). "
+    "docs/audit/forge_gt-tuning-phase1-impl.md §9"))
 def test_hard_is_not_won_with_the_starting_purse_but_is_with_upgrades():
     """HARD, "a hard mode that will definitely try your patience": the best
     a new career's 12,000 CR buys (HARD_PURSE, the quickest of every car
