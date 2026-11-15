@@ -1,13 +1,14 @@
 ; SUPERFORGE GT sound effects (bytecode assembly; 1 tick = 8 ms, 125 ticks/s).
 ;
 ; The export ORDER and the priority classes live in fgt.terrificaudio; the
-; flags are on each === line.  See README.md for the retrigger
-; protocol of the engine ladder and the surface loops.
+; flags are on each === line.  See README.md for how the game plays the
+; engine voice and the surface loops.
 ;
 ; Flags used here:
 ;   race cues    (count_*, lap_chime, final_lap)  one uninterruptible
 ;   events       (wall_hit .. credit_tick)        one interruptible
-;   surface loops and the engine ladder           one interruptible, short
+;   surface loops                                 one interruptible, short
+;   the engine voices                             one interruptible, one long note
 ;
 ; No sound effect uses the S-DSP noise generator (a sound effect playing
 ; noise mutes any song noise) and none enables echo (the echo settings
@@ -157,158 +158,138 @@
         play_note 3, 6
     end_loop
 
-; ------------------------------------------------------------ engine ladder
-; engine_00 (idle) .. engine_23 (redline): 24 steps one equal-tempered
-; semitone apart, firing rate 55 Hz * 2^(k/12) = 55 .. 207.7 Hz.  The engine
-; sample's firing period is 128 samples (250 Hz at VxPITCH $1000), so
-; VxPITCH = round(4096 * f / 250).  Each step is a 14-tick (112 ms) grain;
-; the game queues the current step every 6 frames (99.8 ms).
+; ------------------------------------------------------------ engine voices
+; One effect per engine family and variant: a single sustained play_pitch on
+; that family's looped sample (512 samples, four firings of 128: 250 Hz of
+; firing at VxPITCH $1000), so it never re-keys. The game starts it when the
+; race arms and bends its pitch from the revs with the forked driver's
+; SET_SFX_PITCH (vendor/tad/patches/0002), which holds the pitch for the
+; effect; the note's own pitch is only what sounds for the frame or two
+; before the first bend (the family's lowest idle). 32000 ticks is 256 s (the
+; driver caps an effect at 32735); the game restarts the effect when it ends
+; or loses its channel.
 ;
-; The block between the markers is written by tools/fgt/gen_engine_ladder.py.
-; >>> engine ladder
+; The block between the markers is written by tools/fgt/engine_voices.py.
+; >>> engine voices
 
-=== engine_00 === one interruptible
-    ;  55.00 Hz
-    set_instrument_and_gain engine F127
-    set_volume 96
-    play_pitch 901 no_keyoff 14
-
-=== engine_01 === one interruptible
-    ;  58.27 Hz
-    set_instrument_and_gain engine F127
-    set_volume 98
-    play_pitch 955 no_keyoff 14
-
-=== engine_02 === one interruptible
-    ;  61.74 Hz
-    set_instrument_and_gain engine F127
-    set_volume 99
-    play_pitch 1011 no_keyoff 14
-
-=== engine_03 === one interruptible
-    ;  65.41 Hz
-    set_instrument_and_gain engine F127
-    set_volume 101
-    play_pitch 1072 no_keyoff 14
-
-=== engine_04 === one interruptible
-    ;  69.30 Hz
-    set_instrument_and_gain engine F127
-    set_volume 102
-    play_pitch 1135 no_keyoff 14
-
-=== engine_05 === one interruptible
-    ;  73.42 Hz
-    set_instrument_and_gain engine F127
-    set_volume 104
-    play_pitch 1203 no_keyoff 14
-
-=== engine_06 === one interruptible
-    ;  77.78 Hz
-    set_instrument_and_gain engine F127
-    set_volume 105
-    play_pitch 1274 no_keyoff 14
-
-=== engine_07 === one interruptible
-    ;  82.41 Hz
-    set_instrument_and_gain engine F127
-    set_volume 107
-    play_pitch 1350 no_keyoff 14
-
-=== engine_08 === one interruptible
-    ;  87.31 Hz
-    set_instrument_and_gain engine F127
-    set_volume 109
-    play_pitch 1430 no_keyoff 14
-
-=== engine_09 === one interruptible
-    ;  92.50 Hz
-    set_instrument_and_gain engine F127
-    set_volume 110
-    play_pitch 1515 no_keyoff 14
-
-=== engine_10 === one interruptible
-    ;  98.00 Hz
-    set_instrument_and_gain engine F127
+=== engine_four === one interruptible
+    ; small four: even and buzzy; the game sets the pitch
+    set_instrument_and_gain engine_four F127
     set_volume 112
-    play_pitch 1606 no_keyoff 14
+    play_pitch 1016 no_keyoff 32000
 
-=== engine_11 === one interruptible
-    ; 103.83 Hz
-    set_instrument_and_gain engine F127
-    set_volume 113
-    play_pitch 1701 no_keyoff 14
+=== engine_four_t === one interruptible
+    ; small four: even and buzzy; the game sets the pitch
+    set_instrument_and_gain engine_four_t F127
+    set_volume 112
+    play_pitch 1016 no_keyoff 32000
 
-=== engine_12 === one interruptible
-    ; 110.00 Hz
-    set_instrument_and_gain engine F127
-    set_volume 115
-    play_pitch 1802 no_keyoff 14
-
-=== engine_13 === one interruptible
-    ; 116.54 Hz
-    set_instrument_and_gain engine F127
-    set_volume 116
-    play_pitch 1909 no_keyoff 14
-
-=== engine_14 === one interruptible
-    ; 123.47 Hz
-    set_instrument_and_gain engine F127
-    set_volume 118
-    play_pitch 2023 no_keyoff 14
-
-=== engine_15 === one interruptible
-    ; 130.81 Hz
-    set_instrument_and_gain engine F127
-    set_volume 119
-    play_pitch 2143 no_keyoff 14
-
-=== engine_16 === one interruptible
-    ; 138.59 Hz
-    set_instrument_and_gain engine F127
-    set_volume 121
-    play_pitch 2271 no_keyoff 14
-
-=== engine_17 === one interruptible
-    ; 146.83 Hz
-    set_instrument_and_gain engine F127
-    set_volume 123
-    play_pitch 2406 no_keyoff 14
-
-=== engine_18 === one interruptible
-    ; 155.56 Hz
-    set_instrument_and_gain engine F127
-    set_volume 124
-    play_pitch 2549 no_keyoff 14
-
-=== engine_19 === one interruptible
-    ; 164.81 Hz
-    set_instrument_and_gain engine F127
+=== engine_four_x === one interruptible
+    ; small four: even and buzzy; the game sets the pitch
+    set_instrument_and_gain engine_four_x F127
     set_volume 126
-    play_pitch 2700 no_keyoff 14
+    play_pitch 1016 no_keyoff 32000
 
-=== engine_20 === one interruptible
-    ; 174.61 Hz
-    set_instrument_and_gain engine F127
-    set_volume 127
-    play_pitch 2861 no_keyoff 14
+=== engine_four_tx === one interruptible
+    ; small four: even and buzzy; the game sets the pitch
+    set_instrument_and_gain engine_four_tx F127
+    set_volume 126
+    play_pitch 1016 no_keyoff 32000
 
-=== engine_21 === one interruptible
-    ; 185.00 Hz
-    set_instrument_and_gain engine F127
-    set_volume 129
-    play_pitch 3031 no_keyoff 14
+=== engine_v8 === one interruptible
+    ; V8: the uneven burble, low; the game sets the pitch
+    set_instrument_and_gain engine_v8 F127
+    set_volume 118
+    play_pitch 688 no_keyoff 32000
 
-=== engine_22 === one interruptible
-    ; 196.00 Hz
-    set_instrument_and_gain engine F127
-    set_volume 130
-    play_pitch 3211 no_keyoff 14
+=== engine_v8_t === one interruptible
+    ; V8: the uneven burble, low; the game sets the pitch
+    set_instrument_and_gain engine_v8_t F127
+    set_volume 118
+    play_pitch 688 no_keyoff 32000
 
-=== engine_23 === one interruptible
-    ; 207.65 Hz
-    set_instrument_and_gain engine F127
+=== engine_v8_x === one interruptible
+    ; V8: the uneven burble, low; the game sets the pitch
+    set_instrument_and_gain engine_v8_x F127
     set_volume 132
-    play_pitch 3402 no_keyoff 14
+    play_pitch 688 no_keyoff 32000
 
-; <<< engine ladder
+=== engine_v8_tx === one interruptible
+    ; V8: the uneven burble, low; the game sets the pitch
+    set_instrument_and_gain engine_v8_tx F127
+    set_volume 132
+    play_pitch 688 no_keyoff 32000
+
+=== engine_flat === one interruptible
+    ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
+    set_instrument_and_gain engine_flat F127
+    set_volume 114
+    play_pitch 786 no_keyoff 32000
+
+=== engine_flat_t === one interruptible
+    ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
+    set_instrument_and_gain engine_flat_t F127
+    set_volume 114
+    play_pitch 786 no_keyoff 32000
+
+=== engine_flat_x === one interruptible
+    ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
+    set_instrument_and_gain engine_flat_x F127
+    set_volume 128
+    play_pitch 786 no_keyoff 32000
+
+=== engine_flat_tx === one interruptible
+    ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
+    set_instrument_and_gain engine_flat_tx F127
+    set_volume 128
+    play_pitch 786 no_keyoff 32000
+
+=== engine_six === one interruptible
+    ; smooth six: even, tonal, mellow; the game sets the pitch
+    set_instrument_and_gain engine_six F127
+    set_volume 112
+    play_pitch 918 no_keyoff 32000
+
+=== engine_six_t === one interruptible
+    ; smooth six: even, tonal, mellow; the game sets the pitch
+    set_instrument_and_gain engine_six_t F127
+    set_volume 112
+    play_pitch 918 no_keyoff 32000
+
+=== engine_six_x === one interruptible
+    ; smooth six: even, tonal, mellow; the game sets the pitch
+    set_instrument_and_gain engine_six_x F127
+    set_volume 126
+    play_pitch 918 no_keyoff 32000
+
+=== engine_six_tx === one interruptible
+    ; smooth six: even, tonal, mellow; the game sets the pitch
+    set_instrument_and_gain engine_six_tx F127
+    set_volume 126
+    play_pitch 918 no_keyoff 32000
+
+=== engine_proto === one interruptible
+    ; prototype: even and hard, rounded on top; the game sets the pitch
+    set_instrument_and_gain engine_proto F127
+    set_volume 110
+    play_pitch 1212 no_keyoff 32000
+
+=== engine_proto_t === one interruptible
+    ; prototype: even and hard, rounded on top; the game sets the pitch
+    set_instrument_and_gain engine_proto_t F127
+    set_volume 110
+    play_pitch 1212 no_keyoff 32000
+
+=== engine_proto_x === one interruptible
+    ; prototype: even and hard, rounded on top; the game sets the pitch
+    set_instrument_and_gain engine_proto_x F127
+    set_volume 124
+    play_pitch 1212 no_keyoff 32000
+
+=== engine_proto_tx === one interruptible
+    ; prototype: even and hard, rounded on top; the game sets the pitch
+    set_instrument_and_gain engine_proto_tx F127
+    set_volume 124
+    play_pitch 1212 no_keyoff 32000
+
+; <<< engine voices

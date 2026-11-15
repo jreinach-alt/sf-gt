@@ -528,6 +528,186 @@ fgt_music_tick:
     rep #$20
     .a16
     rts
+
+; --- fgt_engine_send: the engine voice takes what the music leaves ---------------
+; The race's engine is ONE sound effect, a sustained note on a looped sample,
+; bent by the revs with the forked driver's SET_SFX_PITCH (vendor/tad/README.md;
+; assets/fgt_audio/README.md "The engine voice"). The race says what it wants
+; (fgt_snd.asm: US_ENG_MODE, US_ENG_SFX, US_ENG_WANT); this keeps the effect
+; playing and its pitch current. It runs after every other queue call of the
+; frame, immediately before Tad_Process, and it sends a command only through
+; Tad_QueueCommandIfIdle — which refuses unless the command queue AND the
+; sound-effect queue are empty and the driver has acknowledged the last
+; command — so the music's volume, the pause and every effect always have the
+; frame's one IO slot first, and an engine command is never left waiting into
+; the next frame where it could hold one of theirs up.
+;
+;   mode 1: the effect must play. If neither effect channel reports it
+;           (Tad_GetSfxIds), queue it again — at most every
+;           FGT_ENG_RETRY frames once the queue has taken it; a lower id (an
+;           event) queued the same frame wins the queue and it waits a frame.
+;           US_ENG_KICK restarts it in place (after a pause). Otherwise send
+;           the pitch if it moved by at least 1/256 of itself (6.8 cents) or
+;           the effect changed channel.
+;   mode 2: release it (SET_SFX_PITCH, release bit), then mode 0.
+FGT_ENG_RETRY   = 8                     ; frames between two starts of the engine effect
+FGT_ENG_RELEASE = $80                   ; SET_SFX_PITCH parameter 1: release the effect
+FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
+.assert N_SOUND_EFFECTS < $44, error, "forge_gt: 68+ effects would let the driver's sfx status ports alias the loader's ready word (vendor/tad/patches/0002)"
+; TICK: ok — a retry back-off counted in frames: how soon to ask the driver again, not a rate anything is heard at
+; WIDTH-RISK: entry and exit A16 I16; one A8 window (the driver's calls are
+; A8, and Tad_GetSfxIds wants I16: X carries both channels' ids); every exit
+; goes through @out's or @quit's rep. The pitch arithmetic is an A16 island inside it,
+; closed again before any A8 code.
+; CONTRACT fgt_engine_send
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_ENG_MODE, US_ENG_SFX, US_ENG_WANT, US_ENG_KICK
+;   out:      at most one play-sound-effect queued or one SET_SFX_PITCH queued
+;             (the latter only if this frame's Tad_Process will send it)
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  once a frame from the main loop, after fgt_music_tick and
+;             immediately before Tad_Process
+;   tail:     rts
+fgt_engine_send:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda a:US_ENG_MODE
+    beq @quit
+    jsr Tad_GetSfxIds                   ; X = channel 8's effect | channel 9's << 8
+    bcc @quit                           ; (not current: the last command unacknowledged)
+    rep #$20
+    .a16
+    txa
+    sep #$20
+    .a8
+    ldy #0
+    cmp a:US_ENG_SFX
+    beq @playing
+    iny
+    xba
+    cmp a:US_ENG_SFX
+    beq @playing
+    ; ---- neither channel plays it ------------------------------------------
+    lda a:US_ENG_MODE
+    cmp #1
+    bne @off                            ; (released, or the song load ended it)
+    lda a:US_ENG_WAIT
+    beq @start
+    dec a
+    sta a:US_ENG_WAIT
+@quit:
+    .a8
+    .i16
+    rep #$20                            ; (an exit within reach of the early branches)
+    .a16
+    rts
+@off:
+    .a8
+    .i16
+    lda #0
+    sta a:US_ENG_MODE
+    bra @quit
+@playing:
+    .a8
+    .i16
+    lda a:US_ENG_MODE
+    cmp #1
+    bne @release
+    lda a:US_ENG_KICK
+    beq @pitch
+@start:
+    .a8
+    .i16
+    lda a:US_ENG_SFX                    ; (an event queued this frame keeps the
+    jsr Tad_QueueSoundEffect            ; queue: a lower id wins)
+    lda z:Tad_sfxQueue_sfx
+    cmp a:US_ENG_SFX
+    bne @out                            ; lost to an event: again next frame
+    lda #FGT_ENG_RETRY
+    sta a:US_ENG_WAIT
+    lda #0
+    sta a:US_ENG_KICK
+    sta a:US_ENG_SENT                   ; the new note needs its pitch at once
+    sta a:US_ENG_SENT + 1
+    bra @out
+@release:
+    .a8
+    .i16
+    tya                                 ; 0 / 1: the channel
+    beq :+
+    lda #FGT_ENG_CHAN9
+:   .a8
+    .i16
+    ora #FGT_ENG_RELEASE
+    tay
+    ldx #0
+    lda #TadCommand::SET_SFX_PITCH
+    jsr Tad_QueueCommandIfIdle
+    bcc @out
+    lda #0
+    sta a:US_ENG_MODE
+    bra @out
+@pitch:
+    .a8
+    .i16
+    tya
+    cmp a:US_ENG_CHAN
+    bne @send                           ; another channel: it has not had it yet
+    rep #$20
+    .a16
+    lda a:US_ENG_SENT
+    xba
+    and #$00FF                          ; the threshold: 1/256 of what was sent
+    pha
+    lda a:US_ENG_WANT
+    sec
+    sbc a:US_ENG_SENT
+    bpl :+
+    eor #$FFFF
+    inc a                               ; |want - sent|
+:   .a16
+    .i16
+    cmp 1, s
+    pla                                 ; (the carry is the compare's)
+    sep #$20
+    .a8
+    bcc @out                            ; moved by less: not worth a command
+@send:
+    .a8
+    .i16
+    tya
+    sta a:US_ENG_CHAN
+    rep #$20
+    .a16
+    lda a:US_ENG_WANT
+    and #$3FFF                          ; VxPITCH is 14 bits
+    cpy #0
+    beq :+
+    ora #(FGT_ENG_CHAN9 << 8)
+:   .a16
+    .i16
+    tax                                 ; X low byte = parameter 0
+    xba
+    and #$00FF
+    tay                                 ; Y = parameter 1
+    sep #$20
+    .a8
+    lda #TadCommand::SET_SFX_PITCH
+    jsr Tad_QueueCommandIfIdle
+    bcc @out
+    lda a:US_ENG_WANT
+    sta a:US_ENG_SENT
+    lda a:US_ENG_WANT + 1
+    sta a:US_ENG_SENT + 1
+@out:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rts
 ; each circuit's own song (assets/fgt_audio/README.md has the reasons): the
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
@@ -567,6 +747,7 @@ MAIN:
     sta f:US_MLEV_LONG
     sta f:US_MWAIT_LONG
     sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
+    sta f:US_ENG_MODE_LONG              ; no engine voice until a race arms one
     ldx #0
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
     jsr Tad_QueueCommandOverride
@@ -596,6 +777,7 @@ MAIN:
     jsr sm_tick
     jsr fade_tick
     jsr fgt_music_tick
+    jsr fgt_engine_send                 ; last: the engine has what is left
     ; audio pump: once per frame, MAIN THREAD ONLY (the TAD ABI forbids calls
     ; from an interrupt)
     sep #$20

@@ -10,6 +10,11 @@
 //! A script is a text file of `frame sfx_name [pan]` lines.  Frames are NTSC
 //! video frames (60.0988 Hz).  The script models the CPU-side queue: at most
 //! one play_sound_effect per frame, the lowest sfx id winning a collision.
+//! A `frame cmd ID P0 P1` line queues a raw IO command (e.g. the forked
+//! driver's SET_SFX_PITCH, 24): as in `Tad_Process`, a waiting command is
+//! sent before a waiting sound effect, one IO transaction a frame, and only
+//! once the driver has acknowledged the last one.  `--pal` makes the frames
+//! 50.007 Hz PAL frames.
 //! Output is 32 kHz 16-bit stereo, the S-DSP's native rate.
 
 use compiler::common_audio_data::{build_common_audio_data, CommonAudioData};
@@ -173,11 +178,14 @@ fn render(p: &Project, args: &[String]) {
     let out = &args[2];
     let mut mode = AudioMode::Stereo;
     let mut mask: u8 = 0xff;
+    let mut frame_hz = FRAME_HZ;
     let mut script: Vec<(u64, u8, u8)> = Vec::new();
+    let mut cmds: Vec<(u64, u8, u8, u8)> = Vec::new();
     let mut i = 3;
     while i < args.len() {
         match args[i].as_str() {
             "--mono" => mode = AudioMode::Mono,
+            "--pal" => frame_hz = 50.007,
             "--mask" => {
                 i += 1;
                 mask = u8::from_str_radix(&args[i], 16).unwrap_or_else(|_| die!("bad mask"));
@@ -196,6 +204,15 @@ fn render(p: &Project, args: &[String]) {
                     let frame: u64 = f[0]
                         .parse()
                         .unwrap_or_else(|_| die!("bad frame: {}", line));
+                    if f[1] == "cmd" {
+                        let b = |k: usize| -> u8 {
+                            f.get(k)
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or_else(|| die!("bad cmd line: {}", line))
+                        };
+                        cmds.push((frame, b(2), b(3), b(4)));
+                        continue;
+                    }
                     let id = order
                         .iter()
                         .position(|n| n.as_str() == f[1])
@@ -237,11 +254,14 @@ fn render(p: &Project, args: &[String]) {
     let mut si = 0usize;
     // the CPU-side queue: one pending (id, pan), lowest id wins
     let mut pending: Option<(u8, u8)> = None;
+    let mut cmd_fifo: std::collections::VecDeque<(u8, u8, u8)> = std::collections::VecDeque::new();
+    let mut ci = 0usize;
+    cmds.sort_by_key(|c| c.0);
     let mut frame_done: i64 = -1;
     let mut lag = 0;
     while pcm.len() < total * 2 {
         let t = (pcm.len() / 2) as f64 / RATE;
-        let frame = (t * FRAME_HZ).floor() as i64;
+        let frame = (t * frame_hz).floor() as i64;
         if frame > frame_done {
             frame_done = frame;
             while si < script.len() && (script[si].0 as i64) <= frame {
@@ -252,10 +272,19 @@ fn render(p: &Project, args: &[String]) {
                 };
                 si += 1;
             }
+            while ci < cmds.len() && (cmds[ci].0 as i64) <= frame {
+                let (_, c, p0, p1) = cmds[ci];
+                cmd_fifo.push_back((c, p0, p1));
+                ci += 1;
+            }
             // Tad_Process: one command per frame, if the last was acknowledged
             if mask_pending {
                 if emu.try_send_io_command(12, mask, 0) {
                     mask_pending = false;
+                }
+            } else if let Some(&(c, p0, p1)) = cmd_fifo.front() {
+                if emu.try_send_io_command(c, p0, p1) {
+                    cmd_fifo.pop_front();
                 }
             } else if let Some((id, pan)) = pending {
                 if emu.try_send_io_command(io_commands::PLAY_SOUND_EFFECT, id, pan) {

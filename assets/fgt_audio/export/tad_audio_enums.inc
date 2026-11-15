@@ -7,7 +7,7 @@
 
 
 LAST_SONG_ID = 11
-N_SOUND_EFFECTS = 41
+N_SOUND_EFFECTS = 37
 
 ;; Song enum.
 ;; Input argument for `Tad_LoadSong`
@@ -46,32 +46,28 @@ N_SOUND_EFFECTS = 41
   menu_deny = 11
   menu_move = 12
   credit_tick = 13
-  engine_00 = 14
-  engine_01 = 15
-  engine_02 = 16
-  engine_03 = 17
-  engine_04 = 18
-  engine_05 = 19
-  engine_06 = 20
-  engine_07 = 21
-  engine_08 = 22
-  engine_09 = 23
-  engine_10 = 24
-  engine_11 = 25
-  engine_12 = 26
-  engine_13 = 27
-  engine_14 = 28
-  engine_15 = 29
-  engine_16 = 30
-  engine_17 = 31
-  engine_18 = 32
-  engine_19 = 33
-  engine_20 = 34
-  engine_21 = 35
-  engine_22 = 36
-  engine_23 = 37
+  engine_four = 14
+  engine_four_t = 15
+  engine_four_x = 16
+  engine_four_tx = 17
+  engine_v8 = 18
+  engine_v8_t = 19
+  engine_v8_x = 20
+  engine_v8_tx = 21
+  engine_flat = 22
+  engine_flat_t = 23
+  engine_flat_x = 24
+  engine_flat_tx = 25
+  engine_six = 26
+  engine_six_t = 27
+  engine_six_x = 28
+  engine_six_tx = 29
+  engine_proto = 30
+  engine_proto_t = 31
+  engine_proto_x = 32
+  engine_proto_tx = 33
   ; low-priority sound effects
-  tyre_squeal = 38
-  kerb_rumble = 39
-  offroad_rumble = 40
+  tyre_squeal = 34
+  kerb_rumble = 35
+  offroad_rumble = 36
 .endenum

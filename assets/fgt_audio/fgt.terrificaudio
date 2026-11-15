@@ -386,8 +386,8 @@
       "comment": "synthesised cross-stick / rim click"
     },
     {
-      "name": "engine",
-      "source": "samples/engine.wav",
+      "name": "engine_four",
+      "source": "samples/engine_four.wav",
       "loop": "loop_reset_filter",
       "loop_setting": 0,
       "evaluator": "default",
@@ -396,7 +396,254 @@
         8000
       ],
       "envelope": "gain F127",
-      "comment": "engine note: four firing pulses in a 512-sample loop (firing period 128); played with play_pitch by the engine_NN ladder"
+      "comment": "engine voice engine_four: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_four_t",
+      "source": "samples/engine_four_t.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_four_t: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_four_x",
+      "source": "samples/engine_four_x.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_four_x: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_four_tx",
+      "source": "samples/engine_four_tx.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_four_tx: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_v8",
+      "source": "samples/engine_v8.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_v8: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_v8_t",
+      "source": "samples/engine_v8_t.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_v8_t: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_v8_x",
+      "source": "samples/engine_v8_x.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_v8_x: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_v8_tx",
+      "source": "samples/engine_v8_tx.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_v8_tx: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_flat",
+      "source": "samples/engine_flat.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_flat: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_flat_t",
+      "source": "samples/engine_flat_t.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_flat_t: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_flat_x",
+      "source": "samples/engine_flat_x.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_flat_x: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_flat_tx",
+      "source": "samples/engine_flat_tx.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_flat_tx: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_six",
+      "source": "samples/engine_six.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_six: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_six_t",
+      "source": "samples/engine_six_t.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_six_t: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_six_x",
+      "source": "samples/engine_six_x.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_six_x: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_six_tx",
+      "source": "samples/engine_six_tx.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_six_tx: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_proto",
+      "source": "samples/engine_proto.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_proto: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_proto_t",
+      "source": "samples/engine_proto_t.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_proto_t: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_proto_x",
+      "source": "samples/engine_proto_x.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_proto_x: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
+    },
+    {
+      "name": "engine_proto_tx",
+      "source": "samples/engine_proto_tx.wav",
+      "loop": "loop_reset_filter",
+      "loop_setting": 0,
+      "evaluator": "default",
+      "ignore_gaussian_overflow": false,
+      "sample_rates": [
+        8000
+      ],
+      "envelope": "gain F127",
+      "comment": "engine voice engine_proto_tx: a 512-sample loop of four firings (firing period 128); one sustained play_pitch, bent by the game (SET_SFX_PITCH)"
     },
     {
       "name": "squeal",
@@ -446,30 +693,26 @@
     "menu_deny",
     "menu_move",
     "credit_tick",
-    "engine_00",
-    "engine_01",
-    "engine_02",
-    "engine_03",
-    "engine_04",
-    "engine_05",
-    "engine_06",
-    "engine_07",
-    "engine_08",
-    "engine_09",
-    "engine_10",
-    "engine_11",
-    "engine_12",
-    "engine_13",
-    "engine_14",
-    "engine_15",
-    "engine_16",
-    "engine_17",
-    "engine_18",
-    "engine_19",
-    "engine_20",
-    "engine_21",
-    "engine_22",
-    "engine_23"
+    "engine_four",
+    "engine_four_t",
+    "engine_four_x",
+    "engine_four_tx",
+    "engine_v8",
+    "engine_v8_t",
+    "engine_v8_x",
+    "engine_v8_tx",
+    "engine_flat",
+    "engine_flat_t",
+    "engine_flat_x",
+    "engine_flat_tx",
+    "engine_six",
+    "engine_six_t",
+    "engine_six_x",
+    "engine_six_tx",
+    "engine_proto",
+    "engine_proto_t",
+    "engine_proto_x",
+    "engine_proto_tx"
   ],
   "low_priority_sound_effects": [
     "tyre_squeal",

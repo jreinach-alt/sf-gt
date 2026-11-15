@@ -2047,6 +2047,19 @@ $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 $(FGT_GAME) &: tools/fgt/gen_game_data.py | $(BUILD)
 	$(PY) tools/fgt/gen_game_data.py $(FGT_A) $(FGT_MAP)
 
+# the engine voice of each car (its pitch curve, its four effects, the part
+# masks of the TURBO and EXHAUST kinds): from the engine data and the
+# catalogue, so a change to either re-bakes it
+FGT_ENGINE := $(FGT_MAP)/fgt_engine.inc
+$(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
+	$(PY) tools/fgt/engine_voices.py inc $(FGT_MAP)
+
+# GT's audio driver is the SuperForge fork of TAD (vendor/tad/patches/0001,
+# 0002; TAD_IO_VERSION 22): the API is assembled for it on both sides of the
+# link. Every other rail builds the upstream API (version 20) from the same
+# files, byte for byte.
+FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK
+
 $(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
 		tools/fgt/placeholder_sky.py tools/fgt/placeholder_cars.py \
 		tools/fgt/stage_assets.py tools/gen_font.py \
@@ -2088,7 +2101,7 @@ FGT_INC := -I $(FGT_MAP) -I $(VROM) -I $(FGT) \
 $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
-	$(CA65) -I $(FGT_MAP) -I vendor/tad -o $@ $<
+	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -o $@ $<
 
 $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)
@@ -2096,11 +2109,13 @@ $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
-		$(FGT_LINES) $(FGT_GAME) $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
+		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) \
+		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
+		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
 		$(VROM)/sf_asm.inc $(VROM)/lorom_4m.cfg | $(BUILD)
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
-	$(CA65) $(FGT_INC) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
+	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
 		-o $(BUILD)/forge_gt.o $(FGT)/main.asm
 	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o

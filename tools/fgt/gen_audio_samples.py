@@ -554,34 +554,9 @@ def rim():
 # --------------------------------------------------------------------------
 # sound-effect sources
 # --------------------------------------------------------------------------
-ENGINE_PERIOD = 128
-
-
-def engine():
-    """Four firing pulses in a 512-sample loop.  Each pulse is a formant-rich
-    buzz; the four differ slightly in level and timing, which puts energy at
-    1/4, 1/2 and 3/4 of the firing rate -- the uneven burble of an engine,
-    rather than a clean synth tone.  The loop starts on a pulse edge, so a
-    retrigger lands on a transient that is already in the sound."""
-    n = 512
-    t = np.arange(n, dtype=np.float64)
-    r = rng(61)
-    pulse = np.zeros(n)
-    gains = [1.00, 0.80, 0.93, 0.72]
-    shifts = [0.0, 2.5, -1.5, 3.5]
-    for i in range(4):
-        tt = (t - i * 128.0 - shifts[i]) % n
-        seg = np.zeros(n)
-        m = tt < 128.0
-        # damped two-formant ring excited at the pulse edge
-        seg[m] = (np.exp(-tt[m] / 30.0) * np.sin(TAU * tt[m] / 25.6)
-                  + 0.6 * np.exp(-tt[m] / 16.0) * np.sin(TAU * tt[m] / 10.7)
-                  + 0.9 * np.exp(-tt[m] / 60.0) * np.sin(TAU * tt[m] / 128.0))
-        pulse += gains[i] * seg
-    grit = shaped_noise(n, lambda k: (k > 3) * (k < 90) / (1.0 + k / 12.0), 62)
-    grit /= np.max(np.abs(grit))
-    x = np.tanh(2.2 * (pulse / np.max(np.abs(pulse)) + 0.16 * grit))
-    return x
+# The engine voices (twenty looped samples, five families x four variants)
+# are synthesised by tools/fgt/engine_voices.py, which holds them beside the
+# per-car data that plays them; main() below writes them with the rest.
 
 
 def squeal():
@@ -653,7 +628,6 @@ def main() -> int:
     w("cymbal", cymbal(), 0, None, peak=0.55, note="noise loop")
     w("rim", rim(), note="native 32000 Hz")
     # sound-effect sources
-    w("engine", engine(), 0, ENGINE_PERIOD, peak=0.70, note="4 firing pulses / 512")
     w("squeal", squeal(), 0, None, peak=0.62)
     w("rumble", rumble(), 0, None, peak=0.66)
     # the round leads (added after the first 28, which are unchanged)
@@ -661,6 +635,9 @@ def main() -> int:
     w("lead_pulse_round", lead_pulse_round(), BLOOM_CYCLES * 64, 64, note="25% pulse, tilted, soft front")
     w("brass_round", brass_round(), 1536, 128, note="brass, lower filter, 16 partials, soft front")
     w("lead_saw_quick", lead_saw_quick(), 0, 64, note="the round saw, one bare cycle")
+    # the engine voices (they replace the one engine sample of the ladder)
+    import engine_voices
+    total += engine_voices.write_samples(outdir)
     print(f"  total {total} B of BRR")
     return 0
 

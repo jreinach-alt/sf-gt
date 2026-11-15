@@ -225,6 +225,33 @@ TAD_MIN_TICK_CLOCK = 64
     ;;
     ;; CAUTION: This command does not change the echo volume.
     SET_GLOBAL_VOLUMES = 20
+
+    ;; SUPERFORGE FORK — NOT UPSTREAM TAD. The two commands below exist only
+    ;; in the driver built with vendor/tad/patches/0001 and 0002, and only an
+    ;; API assembled with `TAD_SUPERFORGE_FORK` (TAD_IO_VERSION 22) links
+    ;; against that driver. See vendor/tad/README.md.
+
+    ;; Set a music channel's DETUNE — an i16 VxPITCH offset added to every
+    ;; play_note and portamento on that channel (patch 0001).
+    ;;
+    ;;  * parameter0: cccccnnn — nnn = channel index, ccccc = detune bits 8..12
+    ;;  * parameter1: detune bits 0..7
+    ;;
+    ;; The detune is 13-bit two's complement, so -4096 .. +4095 in VxPITCH
+    ;; units. CAUTION: does not affect `play_pitch`; loading a song resets it.
+    SET_CHANNEL_DETUNE = 22
+
+    ;; Set (and hold) a SOUND-EFFECT channel's VxPITCH, or release the effect
+    ;; it plays (patch 0002).
+    ;;
+    ;;  * parameter0: pitch bits 0..7
+    ;;  * parameter1: rcpppppp — pppppp = pitch bits 8..13, c = sfx channel
+    ;;    (0 = 8, 1 = 9), r = release: key the effect off and end it
+    ;;
+    ;; Ignored unless that channel is playing an effect. The pitch is held for
+    ;; every later note of the effect, until the channel starts another one.
+    ;; Which channel plays which effect: `Tad_GetSfxIds`.
+    SET_SFX_PITCH = 24
 .endenum
 
 
@@ -362,6 +389,32 @@ TAD_MIN_TICK_CLOCK = 64
 ;; DB access lowram
 ;; KEEP: Y, X
 .import Tad_QueueSoundEffect
+
+
+.ifdef TAD_SUPERFORGE_FORK
+;; SUPERFORGE FORK (patch 0002) — NOT UPSTREAM TAD.
+;;
+;; Queue a command only if this frame's `Tad_Process` will send it (the
+;; command and sound-effect queues empty, a song loaded, the previous command
+;; acknowledged), so it never waits into the next frame. Call it last.
+;;
+;; IN: A = command, X = parameter0, Y = parameter1
+;; OUT: carry set if the command was added to the queue
+;; A8
+;; I unknown
+;; DB access lowram
+.import Tad_QueueCommandIfIdle
+
+;; Which effect each sound-effect channel is playing (the forked driver's
+;; status ports).
+;;
+;; OUT: carry set if current: X = channel 8's one-channel effect id (low
+;;      byte) and channel 9's (high byte), $ff = none
+;; A8
+;; I16
+;; DB access registers or lowram
+.import Tad_GetSfxIds
+.endif
 
 
 ;; Disables the audio driver, starts the loader and queues a song or common-audio-data transfer.
