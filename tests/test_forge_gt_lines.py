@@ -559,26 +559,32 @@ def test_a_rival_held_up_by_a_slower_one_gets_by():
     swapped at the green — the slowest car's pace on the second slot from
     pole, the quickest's at the back) on GRAND CIRCUIT (the GRAND FINAL's
     field), the player parked, three laps. Before (audit-2 §7) the quicker
-    cars ran as a train behind slower ones for laps. Now the quickest car
-    (its own lap alone, lines_model, at least 2 % quicker than every car it
-    started behind) is ahead of all of them at the end, its last lap within
-    1 % of that lap alone — with no rival-rival contact (the kernel's hold),
-    no wheel off the road, no give-way over 3 s and no crawl over 1.5 s
-    (more than a texel a tick under its pace and every car ahead)."""
+    cars ran as a train behind slower ones for laps. Now every rival at
+    least 2 % quicker (its own lap alone, lines_model) than a car it started
+    behind is ahead of that car at the end — the quickest, 4 % quicker, by
+    three cars, and the next, 2.2 % quicker than the car it started behind
+    (a pass the let-by rule makes: without it, three laps in that car's
+    train) — and each such car's last lap within 1 % of its lap alone; with
+    no rival-rival contact (the kernel's hold), no wheel off the road, no
+    give-way over 3 s and no crawl over 1.5 s (more than a texel a tick under
+    its pace and every car ahead)."""
     r = case("swap", 11, "parked", 3)
     alone = {int(k): v for k, v in r["alone"].items()}
-    q = min(alone, key=alone.get)
-    slower = [i for i in alone if i > q and alone[i] >= alone[q] * 1.02]   # ahead of it on the grid
+    # (quicker car, the slower car it started behind: a higher number is further up the grid)
+    pairs = [(j, i) for j in alone for i in alone if i > j and alone[i] >= alone[j] * 1.02]
     print(f"alone {alone}; laps {r['laps']}; order {r['final_order']}; changes {r['changes']}")
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
     assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
     assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
     order = r["final_order"]
-    assert slower and all(order.index(q) < order.index(i) for i in slower), \
-        f"rival {q} (alone {alone[q]:.2f} s) did not get by {slower}: order {order}"
-    last = r["laps"][str(q)][-1]
-    assert last <= alone[q] * 1.01, f"rival {q}'s last lap {last:.2f} s, alone {alone[q]:.2f} s"
+    assert len({j for j, _i in pairs}) >= 2, f"the swap gave too few held-up cars: {pairs}"
+    for j, i in pairs:
+        assert order.index(j) < order.index(i), \
+            f"rival {j} (alone {alone[j]:.2f} s) did not get by rival {i} ({alone[i]:.2f} s): order {order}"
+    for j in {j for j, _i in pairs}:
+        last = r["laps"][str(j)][-1]
+        assert last <= alone[j] * 1.01, f"rival {j}'s last lap {last:.2f} s, alone {alone[j]:.2f} s"
 
 
 def test_a_give_way_in_a_reversed_grid_neither_grinds_nor_crawls():
