@@ -42,8 +42,11 @@ with the rest of its field round it. Prints `laps E i ...` lines for the
 rivals (the first a standing lap), the format `--laps` prints, and
 the grid-order test reads them.
 
---solo: the rivals parked away at the green — the driver's own clean laps,
-the one measured input of tools/fgt/field_design.py (field_design_laps.json).
+--solo: the rivals parked away at the green — the driver's own clean laps
+(tools/fgt/solo_laps.py measures them with --flying, the same lap in half
+the time: tools/fgt/solo_laps.json, field_design.py's measured input).
+--flying N --levels A/T/G/B/H: N solo flying laps at those levels, no
+standing lap (flying_lap).
 --driver: the sweep's own driver or one of the bracket (DRIVERS).
 --last N: the career's last place N (SV_LAST: the player starts on that
 place's grid slot, 1 = pole; 0, the default, the back of the grid).
@@ -213,14 +216,40 @@ def countdown_pad(g, rocket: bool) -> dict:
     return {"b": True} if rocket and g.race("US_TIMER") - 1 <= ROCKET_AT else {}
 
 
+def level_rows(levels) -> dict:
+    """The six rows of the stat tables five levels select, as fgtr_stats
+    (fgt_race.asm) writes them into a car's record: VMAX, ACCROW, GRIPROW,
+    AISPD, BRAKE, STEERROW (the driving model reads nothing else of a car)."""
+    import struct
+    stats = (play.ASSETS / "fgt_stats.bin").read_bytes()
+    inc_path = play.ASSETS.parent / "fgt" / "fgt_game.inc"
+    if not inc_path.exists():
+        inc_path = ROOT / "build" / "fgt" / "fgt_game.inc"
+    off = {}
+    for ln in inc_path.read_text().splitlines():
+        if ln.startswith("FGT_OFF_") and "=" in ln:
+            k, v = ln.split("=")
+            off[k.strip()[8:]] = int(v)
+    acc, top, grip, brk, hnd = (max(0, min(15, v)) for v in levels)
+    u16 = lambda at: struct.unpack_from("<H", stats, at)[0]  # noqa: E731
+    return {"VMAX": u16(off["VMAX"] + 2 * top), "ACCROW": off["ACCTOP"] + (acc * 16 + top) * 32,
+            "GRIPROW": off["GRIP"] + grip * 32, "AISPD": min(255, u16(off["AISPD"] + 2 * grip) >> 1),
+            "BRAKE": u16(off["BRAKE"] + 2 * brk) >> 8, "STEERROW": off["STEER"] + hnd * 32}
+
+
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
          model: int | None = None, parts: int = 0, hard: bool = False, last: int = 0,
-         rocket: bool = False) -> str:
+         rocket: bool = False, levels=None, stop_laps: int = 0) -> str:
     """One race of `event` in its stock class car (or `model` with the
     `parts` mask) with `driver`; `solo`: the rivals parked away at the green
     (the driver's own clean laps; the race ends at its flag); `hard`: the
     career on HARD (design §1.2 "Difficulty"); `last`: the career's last
-    place (the grid slot: 1 = pole; 0 the back); `rocket`: a rocket start."""
+    place (the grid slot: 1 = pole; 0 the back); `rocket`: a rocket start;
+    `levels`: five stat levels whose rows are written into the player's car
+    record at the green (a lap is a function of the levels alone: tuning
+    phase 1's method, tools/fgt/tuning_laps.py); `stop_laps`: with `solo`,
+    stop once the player has run that many laps (the first a standing one).
+    Not solo, the race's rival-on-rival passes are counted (`passes`)."""
     car = CLASS_CAR[event] if model is None else model
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
@@ -238,6 +267,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         crossed = [[] for _ in cars]             # per car: the tick each lap began
         seen_lap = [c["LAP"] for c in cars]
         finish = [None for _ in cars]            # per car: the tick it took its flag
+        orders = []                              # the rivals' order on the road, 4 a second
         nlaps = None
         while frames < 40000 and g.scene() == 2:
             cars = g.cars()
@@ -258,8 +288,21 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
                             finish[i] = now
             if solo and phase == 1 and not frames:
                 park_rivals(m, g)
+            if levels is not None and phase == 1 and not frames:
+                import struct
+                base = g.sym("US_CARS", "race")["start"]
+                for name, v in level_rows(levels).items():
+                    m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v))
             if solo and phase == 2:
                 break
+            if solo and stop_laps and len(crossed[0]) > stop_laps:
+                break
+            if not solo and phase == 1 and frames % 15 == 0 and "ST" in cars[0]:
+                # the rivals' order along the lap (station and its fraction),
+                # four times a second: a pass is a change of that order held
+                # two seconds (tests/fgt_lines_cases.py swap's rule)
+                orders.append(tuple(sorted(range(1, len(cars)), key=lambda i: -(
+                    cars[i]["LAP"] * (1 << 24) + cars[i]["ST"] * 4096 + cars[i]["SF"]))))
             if phase == 0:
                 pad = countdown_pad(g, rocket)
             if phase == 1:
@@ -280,6 +323,21 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         if last or rocket:
             out += (f"\n  start {event} grid place {grid_place} (last {last}) rocket {int(rocket)}: "
                     f"US_RKT {g.race('US_RKT')}")
+        if not solo:
+            # rival-on-rival passes: each pair whose order differs between two
+            # successive orders each held two seconds (8 reads); and the
+            # kernel's own count (US_PASSN, which counts passes on the
+            # player's car too)
+            held, rr = None, 0
+            for k in range(7, len(orders)):
+                o = orders[k]
+                if all(orders[k - d] == o for d in range(8)):
+                    if held is not None and o != held:
+                        pos = {c: j for j, c in enumerate(held)}
+                        rr += sum(1 for a in range(len(o)) for b in range(a + 1, len(o))
+                                  if pos[o[a]] > pos[o[b]])
+                    held = o
+            out += f"\n  passes {event} rr {rr} passn {g.race('US_PASSN')}"
         if laps:
             # every lap each car completed, in seconds: the FIRST is the
             # standing lap (from the crossing a few ticks after the green, at
@@ -302,6 +360,63 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
                 f"{(me[-1] - at[len(me) - 1]) / 60.0:+.2f}" if len(at) >= len(me) else "-"
                 for at in crossed[1:])
         return out
+
+
+def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict:
+    """A solo flying lap on `event`'s circuit at five stat levels, without a
+    standing lap (phase 2: the same lap as `race(..., solo, levels,
+    stop_laps=2)`'s flying lap in about half the time — solo_laps.py). At
+    the green the rivals are parked away, the levels' rows written into the
+    player's car, and the car put on the racing line ten waypoints before
+    the circuit's slowest one (the least advised speed) at its top speed,
+    facing along the line; the driver brakes for that bend as it would
+    have, so from the bend on the car is in its own lap's state. The lap is
+    timed in race ticks from the car reaching the waypoint three past the
+    bend to its reaching it again (`laps` times). Returns {"laps": [s],
+    "off": share of ticks off the road}."""
+    import struct
+    with Machine(str(play.ROM)) as m:
+        m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+        g = play.Career(m)
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+        g.enter_event(event)
+        path = g.load_path(g.g8("US_TRACK"))
+        n = len(path)
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        park_rivals(m, g)
+        base = g.sym("US_CARS", "race")["start"]
+        ticks_at = g.sym("US_TICKS", "race")["start"]
+
+        def put(name, v):
+            m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v & 0xFFFF))
+        for name, v in level_rows(levels).items():
+            put(name, v)
+        wc = min(range(n), key=lambda i: (path[i][3], i))
+        w0, ws = (wc - 10) % n, (wc + 3) % n
+        x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+        for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
+                        ("H", hd << 8), ("VD", hd << 8), ("SPD", g.cars()[0]["VMAX"]), ("SPF", 0),
+                        ("WP", (w0 - 1) % n), ("STUCK", 0), ("LOST", 0)):
+            put(name, v)
+        state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
+        marks, prev, off, ticks = [], None, 0, 0
+        for _ in range(40000):
+            cars = g.cars()
+            c = cars[0]
+            if c["WP"] == ws and prev != ws:
+                marks.append(m.read_u16(W, ticks_at))
+                if len(marks) > laps:
+                    break
+            prev = c["WP"]
+            if marks:
+                off += c["SURF"] >= 2
+                ticks += 1
+            pad, _b = pad_for(g, cars, path, state)
+            m.advance(1, pad1=pad)
+        return {"laps": [(b - a) / 60.0 for a, b in zip(marks, marks[1:])],
+                "off": off / max(ticks, 1), "from": ws}
 
 
 def _far_from(path) -> tuple:
@@ -393,6 +508,12 @@ def main() -> int:
                     help="the career's last place (SV_LAST): the grid slot, 1 = pole (0: the back)")
     ap.add_argument("--rocket", action="store_true",
                     help=f"a rocket start: B pressed {ROCKET_AT} ticks before the green and held")
+    ap.add_argument("--levels", default="",
+                    help="A/T/G/B/H: these five levels' rows written into the player's car at the green")
+    ap.add_argument("--flying", type=int, default=0, metavar="LAPS",
+                    help="with --levels: that many solo flying laps without a standing one (flying_lap)")
+    ap.add_argument("--stop-laps", type=int, default=0,
+                    help="with --solo: stop once the player has run this many laps (the first standing)")
     a = ap.parse_args()
     mask = sum(1 << int(p) for p in a.parts.split(",") if p != "")
     if a.frozen:
@@ -400,6 +521,11 @@ def main() -> int:
         play.ASSETS = a.frozen / "assets"
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
     for e in (int(x) for x in a.events.split(",")):
+        if a.flying:
+            r = flying_lap(e, [int(v) for v in a.levels.split("/")], a.driver, a.flying)
+            print(f"event {e:2d} flying levels {a.levels} driver {a.driver}: "
+                  + " ".join(f"{t:.2f}" for t in r["laps"]) + f" off {100 * r['off']:.0f} %", flush=True)
+            continue
         if a.parked:
             r = parked(e, a.parked)
             print(f"event {e:2d} parked at {r['parked_at']} ({r['clear']:.0f} texels from the line), "
@@ -407,9 +533,12 @@ def main() -> int:
             for i, t in r["laps"].items():
                 print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
             continue
-        print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket)
+        lv = [int(v) for v in a.levels.split("/")] if a.levels else None
+        print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket,
+                   lv, a.stop_laps)
               + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"
-                 if (a.car is not None or mask or a.hard) else ""), flush=True)
+                 + (f" levels {a.levels}" if lv else "")
+                 if (a.car is not None or mask or a.hard or lv) else ""), flush=True)
     return 0
 
 

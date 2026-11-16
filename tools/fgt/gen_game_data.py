@@ -153,11 +153,11 @@ def tables() -> tuple[bytes, dict]:
 CARS = [
     ("PICO 13",     "C", 78,  810,  "FF", 6500,   (2, 1, 3, 3, 5)),
     ("SPARRA RS",   "C", 116, 890,  "FR", 9800,   (3, 2, 4, 4, 7)),
-    ("HALCYON C",   "B", 168, 1180, "FR", 18500,  (4, 4, 5, 5, 6)),
+    ("HALCYON C",   "B", 168, 1180, "FR", 18500,  (4, 3, 5, 5, 6)),
     ("BISON V8",    "B", 305, 1560, "FR", 24000,  (6, 6, 4, 4, 3)),
     ("GLACIER X4",  "B", 228, 1320, "4WD", 29500, (6, 4, 7, 6, 6)),
     ("MERIDIAN GT", "A", 296, 1210, "MR", 46000,  (7, 7, 8, 7, 8)),
-    ("NOVALUX S",   "A", 420, 1390, "MR", 88000,  (9, 9, 9, 8, 8)),
+    ("NOVALUX S",   "A", 420, 1390, "MR", 88000,  (8, 9, 9, 8, 8)),
     ("AEGIR LM",    "S", 560, 920,  "MR", 250000, (11, 10, 12, 11, 10)),
 ]
 
@@ -183,14 +183,14 @@ PARTS = [
     ("SPORT ECU",        "ENGINE",  900,   (1, 0, 0, 0, 0),  12,    0, "STREET"),
     ("PORT + POLISH",    "ENGINE",  3400,  (2, 0, 0, 0, 0),  24,    0, "SPORT"),
     ("RACE CAMS",        "ENGINE",  8500,  (1, 1, 0, 0, 0),  45,    0, "RACE"),
-    ("TURBO KIT",        "TURBO",   6400,  (1, 1, 0, 0, 0),  58,   18, "SPORT"),
+    ("TURBO KIT",        "TURBO",   6400,  (2, 1, 0, 0, 0),  58,   18, "SPORT"),
     ("INTERCOOLER",      "TURBO",   14500, (2, 1, 0, 0, 0),  70,   12, "RACE"),
-    ("SPORT EXHAUST",    "EXHAUST", 900,   (0, 1, 0, 0, 1),   8,   -6, "STREET"),
+    ("SPORT EXHAUST",    "EXHAUST", 900,   (1, 0, 0, 0, 1),   8,   -6, "STREET"),
     ("RACE MANIFOLD",    "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, "SPORT"),
-    ("CLOSE RATIOS",     "GEARBOX", 4000,  (0, 1, 0, 1, 0),   0,    0, "SPORT"),
-    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (0, 1, 0, 0, 1),   0,   -8, "RACE"),
-    ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 1, 0, 1),   0,    0, "STREET"),
-    ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 1, 1, 0),   0,    0, "SPORT"),
+    ("CLOSE RATIOS",     "GEARBOX", 4000,  (1, 1, 0, 0, 0),   0,    0, "SPORT"),
+    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (1, 1, 0, 0, 0),   0,   -8, "RACE"),
+    ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 1, 1, 0),   0,    0, "STREET"),
+    ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 1, 2, 0),   0,    0, "SPORT"),
     ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 2, 1, 0),   0,    0, "RACE"),
     ("SPORT SPRINGS",    "SUSPENSION", 1800, (0, 0, 0, 0, 2), 0,    0, "STREET"),
     ("RACE DAMPERS",     "SUSPENSION", 5600, (0, 0, 1, 0, 2), 0,   -9, "CHASSIS"),
@@ -211,6 +211,21 @@ PARTS = [
 ]
 CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
               "BRAKES", "WEIGHT", "AERO"]
+# What a part's kind promises (phase 2, tuning audit-2 A2-2): the stats a
+# player buying it expects to rise — 0 ACC, 1 TOP, 2 GRIP, 3 BRK, 4 HND. On a
+# trimmed car (CEILING_TRIM) the last part bought on a trimmed stat used to
+# add only BRK or HND (a gearbox that gave brakes, a flywheel that gave
+# handling). Now every part on a list raises a stat its kind promises from
+# ANY state of the rest of the list (check_promises, run by the generator and
+# by tests/test_fgt_tools.py): every part with TOP carries ACC too, so where
+# the trim has taken its TOP it still adds power.
+PROMISES = {
+    "ENGINE": (0, 1), "TURBO": (0, 1), "EXHAUST": (0, 1), "GEARBOX": (0, 1),
+    "TYRES": (2, 3),                    # grip, cornering and braking
+    "SUSPENSION": (4, 2), "BRAKES": (3,),
+    "WEIGHT": (0, 3, 4),                # a lighter car pulls, stops and turns
+    "AERO": (2, 4),
+}
 
 # --- tuning: which parts a car takes, and how far they can take it ------------
 # (Tuning phase 1; the owner: "there's no way to turn your Honda Civic into a
@@ -293,7 +308,7 @@ def list_sum(model: int) -> list:
 CEILING_TRIM = {
     "SPARRA RS": (0, 1, 1, 0, 0),
     "BISON V8":  (0, 2, 0, 0, 0),
-    "GLACIER X4": (0, 0, 2, 0, 0),
+    "GLACIER X4": (0, 1, 2, 0, 0),
     "NOVALUX S": (0, 2, 0, 0, 0),
 }
 
@@ -316,6 +331,23 @@ def ceilings(model: int) -> tuple:
     for p in valid_parts(model):          # a trim never kills a part
         assert any(d > t for d, t in zip(PARTS[p][3], trim)), (name, PARTS[p][0], trim)
     return out
+
+
+def check_promises() -> list:
+    """Every (car, part, the parts fitted before it) where the part raises
+    no stat its kind promises (PROMISES) — none, by design (A2-2)."""
+    from itertools import combinations
+    bad = []
+    for m, car in enumerate(CARS):
+        lst = valid_parts(m)
+        for p in lst:
+            rest = [q for q in lst if q != p]
+            for r in range(len(rest) + 1):
+                for sub in combinations(rest, r):
+                    a, b = tuned_levels(m, sub), tuned_levels(m, list(sub) + [p])
+                    if not any(b[k] > a[k] for k in PROMISES[PARTS[p][1]]):
+                        bad.append((car[0], PARTS[p][0], [PARTS[q][0] for q in sub]))
+    return bad
 
 
 def shop_rows(cls: str) -> list:
@@ -435,53 +467,53 @@ ALL_OUT_TRACKS = (2,)
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
 # rivals: (model, tune 0..3, paint, driver) x 5 — nearest the front of the grid
 # LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole).
-# Designed with tools/fgt/field_design.py (the baked-lines rollout): cars 1..4
-# from the rivals' exact laps (lines_model.py) against the stock car's clean
-# laps (field_design_laps.json); each leader placed in race time from whole
-# races (field_design.py --adjust): docs/fgt/design.md §1.2 "The field" and
-# docs/audit/forge_gt-lines-impl.md §4 say which bracket driver wins where.
+# Designed with tools/fgt/field_design.py --design (phase 2): every rival
+# from its exact laps (lines_model.py) against the measured solo laps of the
+# builds the owner's rules name (tools/fgt/solo_laps.json, builds.py):
+# docs/fgt/design.md §1.2 "The field" and docs/audit/forge_gt-phase2-balance.md.
 EVENTS = [
     ("ROOKIE CUP 1",   0, 2, "",  (1500, 900, 600, 400, 250, 150),
-     [(0, 1, 1, 8), (0, 0, 6, 15), (0, 0, 3, 5), (0, 0, 0, 12), (1, 0, 5, 16)]),
+     [(0, 0, 1, 16), (1, 0, 6, 8), (0, 0, 3, 18), (0, 0, 0, 3), (3, 0, 5, 2)]),
     ("ROOKIE CUP 2",   1, 2, "",  (1800, 1100, 700, 450, 300, 150),
-     [(1, 0, 4, 8), (0, 0, 1, 18), (0, 0, 6, 10), (0, 0, 3, 5), (4, 0, 0, 8)]),
+     [(0, 0, 4, 2), (0, 0, 1, 3), (0, 0, 6, 16), (1, 0, 3, 8), (3, 1, 0, 7)]),
     ("ROOKIE CUP 3",   4, 3, "",  (2400, 1400, 900, 600, 350, 200),
-     [(0, 0, 7, 1), (1, 0, 4, 3), (0, 1, 1, 18), (1, 0, 6, 12), (1, 2, 3, 4)]),
+     [(1, 0, 7, 15), (0, 1, 4, 4), (1, 0, 1, 17), (0, 0, 6, 3), (3, 1, 3, 13)]),
     ("STREET CUP 1",  2, 3, "",  (4000, 2400, 1500, 900, 500, 300),
-     [(1, 2, 2, 24), (2, 1, 7, 25), (2, 0, 4, 28), (4, 0, 1, 24), (7, 0, 6, 27)]),
+     [(1, 2, 2, 29), (1, 3, 7, 27), (4, 0, 4, 25), (2, 0, 1, 28), (6, 2, 6, 26)]),
     ("STREET CUP 2",  3, 3, "",  (4800, 2800, 1700, 1000, 600, 300),
-     [(4, 1, 5, 16), (3, 0, 2, 10), (2, 2, 7, 18), (4, 2, 4, 2), (4, 3, 1, 3)]),
+     [(2, 2, 5, 20), (4, 0, 2, 30), (4, 1, 7, 29), (4, 2, 4, 7), (5, 1, 1, 11)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
-     [(1, 2, 0, 18), (4, 0, 5, 12), (4, 0, 2, 5), (4, 0, 7, 12), (3, 2, 4, 9)]),
+     [(1, 1, 0, 28), (4, 0, 5, 10), (2, 0, 2, 27), (1, 3, 7, 14), (3, 1, 4, 29)]),
     ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
-     [(3, 1, 3, 17), (4, 1, 0, 0), (4, 2, 5, 2), (5, 0, 2, 18), (6, 0, 7, 7)]),
+     [(2, 3, 3, 24), (5, 0, 0, 10), (3, 0, 5, 29), (4, 2, 2, 9), (5, 2, 7, 26)]),
     ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
-     [(4, 2, 6, 6), (5, 1, 3, 4), (5, 0, 0, 13), (4, 3, 5, 12), (6, 0, 2, 5)]),
+     [(4, 3, 6, 10), (4, 2, 3, 12), (2, 3, 0, 29), (3, 0, 5, 9), (7, 1, 2, 30)]),
     ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
-     [(5, 3, 1, 0), (6, 1, 6, 26), (6, 0, 3, 28), (5, 1, 0, 30), (7, 3, 5, 29)]),
+     [(6, 2, 1, 28), (6, 3, 6, 25), (7, 0, 3, 26), (5, 1, 0, 29), (7, 1, 5, 30)]),
     ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
-     [(3, 2, 4, 0), (6, 1, 1, 7), (6, 0, 6, 14), (5, 2, 3, 12), (7, 0, 0, 10)]),
+     [(6, 0, 4, 18), (5, 0, 1, 26), (3, 3, 6, 27), (5, 1, 3, 12), (6, 3, 0, 30)]),
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
-     [(5, 2, 7, 0), (7, 0, 4, 12), (5, 3, 1, 5), (7, 0, 6, 12), (7, 3, 3, 7)]),
+     [(6, 0, 7, 29), (3, 3, 4, 30), (5, 2, 1, 27), (6, 3, 6, 12), (7, 0, 3, 26)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     [(5, 3, 2, 18), (7, 0, 7, 12), (7, 0, 4, 5), (7, 0, 1, 12), (7, 3, 6, 17)]),
+     [(6, 0, 2, 29), (7, 0, 7, 12), (4, 3, 4, 30), (5, 0, 1, 29), (7, 1, 6, 28)]),
 ]
 # HARD: each event's field on that difficulty — the same five slots, slowest
-# first, designed with tools/fgt/field_design.py --hard against the stock
-# car's clean laps (design §1.2 "Difficulty").
+# first, designed with tools/fgt/field_design.py --design --hard against
+# HARD's earnings model (builds.career) and the measured solo laps (design
+# §1.2 "Difficulty").
 HARD_FIELDS = [
-    [(0, 2, 1, 4), (0, 1, 6, 17), (0, 1, 3, 5), (0, 1, 0, 14), (1, 2, 5, 0)],       # ROOKIE CUP 1
-    [(1, 1, 4, 2), (0, 3, 1, 3), (0, 1, 6, 19), (0, 1, 3, 12), (4, 0, 0, 14)],        # ROOKIE CUP 2
-    [(0, 2, 7, 10), (1, 1, 4, 6), (0, 2, 1, 11), (2, 0, 6, 3), (1, 3, 3, 0)],        # ROOKIE CUP 3
-    [(3, 0, 2, 30), (2, 4, 7, 21), (2, 2, 4, 26), (4, 1, 1, 25), (7, 0, 6, 28)],       # STREET CUP 1
-    [(4, 5, 5, 8), (3, 2, 2, 17), (2, 3, 7, 12), (4, 3, 4, 6), (4, 4, 1, 15)],       # STREET CUP 2
-    [(1, 5, 0, 12), (4, 5, 5, 3), (5, 0, 2, 11), (4, 2, 7, 12), (3, 3, 4, 19)],      # STREET CUP 3
-    [(3, 3, 3, 12), (4, 5, 0, 16), (4, 3, 5, 1), (5, 3, 2, 3), (6, 0, 7, 19)],       # PRO TROPHY 1
-    [(5, 1, 6, 19), (5, 3, 3, 4), (5, 2, 0, 18), (4, 4, 5, 0), (6, 0, 2, 1)],        # PRO TROPHY 2
-    [(5, 4, 1, 28), (6, 4, 6, 25), (6, 3, 3, 26), (5, 3, 0, 29), (7, 5, 5, 28)],       # PRO TROPHY 3
-    [(3, 5, 4, 19), (6, 1, 1, 0), (6, 2, 6, 5), (5, 4, 3, 17), (7, 2, 0, 16)],       # WORLD GP 1
-    [(6, 5, 7, 17), (7, 3, 4, 12), (5, 5, 1, 11), (7, 4, 6, 2), (7, 2, 3, 0)],       # WORLD GP 2
-    [(7, 4, 2, 12), (7, 5, 7, 0), (7, 5, 4, 19), (7, 3, 1, 0), (7, 5, 6, 11)],       # GRAND FINAL
+    [(4, 0, 1, 8), (1, 1, 6, 4), (0, 1, 3, 12), (0, 0, 0, 28), (2, 0, 5, 27)],       # ROOKIE CUP 1
+    [(0, 2, 4, 14), (0, 1, 1, 21), (0, 3, 6, 15), (1, 0, 3, 18), (4, 0, 0, 13)],        # ROOKIE CUP 2
+    [(1, 4, 7, 29), (0, 5, 4, 24), (4, 0, 1, 30), (0, 3, 6, 12), (4, 3, 3, 7)],        # ROOKIE CUP 3
+    [(5, 0, 2, 24), (1, 3, 7, 30), (4, 1, 4, 26), (2, 1, 1, 28), (3, 4, 6, 0)],       # STREET CUP 1
+    [(2, 5, 5, 12), (4, 5, 2, 16), (4, 4, 7, 1), (4, 2, 4, 28), (3, 3, 1, 21)],       # STREET CUP 2
+    [(6, 0, 0, 19), (4, 3, 5, 14), (2, 4, 2, 11), (1, 4, 7, 29), (3, 3, 4, 27)],      # STREET CUP 3
+    [(2, 3, 3, 29), (5, 3, 0, 3), (3, 3, 5, 19), (4, 2, 2, 26), (5, 1, 7, 23)],       # PRO TROPHY 1
+    [(6, 3, 6, 30), (7, 0, 3, 25), (7, 2, 0, 26), (6, 0, 5, 29), (7, 1, 2, 24)],        # PRO TROPHY 2
+    [(6, 4, 1, 30), (7, 2, 6, 25), (7, 1, 3, 27), (6, 1, 0, 29), (7, 0, 5, 30)],       # PRO TROPHY 3
+    [(6, 3, 4, 0), (5, 2, 1, 25), (6, 1, 6, 26), (5, 3, 3, 20), (6, 4, 0, 30)],       # WORLD GP 1
+    [(6, 2, 7, 26), (5, 2, 4, 29), (7, 0, 1, 5), (6, 1, 6, 24), (4, 4, 3, 30)],       # WORLD GP 2
+    [(7, 2, 2, 27), (7, 1, 7, 28), (5, 4, 4, 30), (6, 4, 1, 29), (6, 3, 6, 30)],       # GRAND FINAL
 ]
 TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
@@ -627,6 +659,8 @@ def main() -> int:
     (out / "fgt_stats.bin").write_bytes(blob)
     (inc / "fgt_game.inc").write_text(game_inc(off))
     (inc / "fgt_game_strings.inc").write_text(strings_inc())
+    bad = check_promises()
+    assert not bad, f"parts that raise nothing their kind promises: {bad[:4]}"
     print(tuning_table())
     print(f"game data: {len(blob)} B of tables, {len(CARS)} cars, "
           f"{len(PARTS)} parts, {len(EVENTS)} events")

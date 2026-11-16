@@ -226,100 +226,87 @@ def test_the_catalogue_is_playable():
 
 
 def test_every_field_is_the_designers_own():
-    """The twelve fields are reproducible from the committed tools and a
-    stated input (the baked-lines brief; audit-8 A8-3): with each event's
-    leader as it stands (placed by `field_design.py --adjust` from whole
-    races), `field_design.py --design --keep-leaders` designs cars 1..4 from
-    the rivals' exact laps (lines_model.py over the build's blobs) and the
-    stock car's measured clean laps (field_design_laps.json) — and gives
-    every field in the catalogue exactly. No correction table is involved.
-    (Minutes, not seconds: every candidate's lap is simulated.)"""
+    """Phase 2: the twelve NORMAL fields and the twelve HARD ones are what
+    `tools/fgt/field_design.py --design [--hard]` designs from a stated
+    input (tuning audit-2 A2-3, the baked-lines brief A8-3): the rivals'
+    exact laps (lines_model.py over the build's blobs) and the player's
+    measured solo laps (tools/fgt/solo_laps.json) for the builds the
+    catalogue makes (tools/fgt/builds.py). No hand edits, no correction
+    table. And each is a field: three cars or tunes and four drivers at
+    least, five paints — the event's own on both settings — tune steps 0..3
+    on NORMAL and 0..5 on HARD (held at the car's ceilings); on the all-out
+    circuit every driver uses all of the car's top speed and at least the
+    line's corner pace. (Minutes: every candidate's lap is simulated.)"""
     import field_design as FD
-    laps = FD.load_laps()["laps"]
-    wrong = []
-    for e, (name, *_r) in enumerate(CAT.EVENTS):
-        field = [tuple(x) for x in CAT.EVENTS[e][5]]
-        m, tu, _p, d = field[4]
-        got = FD.design(e, laps, (m, tu, d))
-        if got != field:
-            wrong.append(f"{name}: catalogue {field}, designer {got}")
-    assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
-
-
-def test_every_hard_field_is_the_designers_own_and_a_field():
-    """Round 4: HARD's twelve fields (gen_game_data.py HARD_FIELDS) are what
-    `field_design.py --hard` designs from the same input (design_hard: the
-    rivals' exact laps, the stock car's measured clean laps) — no hand
-    edits — and each is a field as the NORMAL ones are (three cars or tunes,
-    four drivers, five paints, the event's own paints); a HARD rival may be
-    tuned to 5, not past. On the all-out circuit every driver, on either
-    setting, uses all of the car's top speed and at least the line's corner
-    pace. (Minutes: every candidate's lap is simulated.)"""
-    import field_design as FD
-    laps = FD.load_laps()["laps"]
+    laps = FD.load_laps()
     wrong = []
     for e, (name, track, _l, _c, _p, rivals) in enumerate(CAT.EVENTS):
-        hard = [tuple(x) for x in CAT.HARD_FIELDS[e]]
-        assert len({(m, t) for m, t, _p, _d in hard}) >= 3, f"{name} HARD: the field is one car"
-        assert len({d for _m, _t, _p, d in hard}) >= 4, f"{name} HARD: the field is one driver"
-        assert [p for _m, _t, p, _d in hard] == [p for _m, _t, p, _d in rivals], f"{name} HARD: not its paints"
-        assert all(0 <= t < FD.HARD_TUNES for _m, t, _p, _d in hard)
-        if track in CAT.ALL_OUT_TRACKS:
-            for field in (rivals, hard):
+        for hard, field in ((False, rivals), (True, CAT.HARD_FIELDS[e])):
+            field = [tuple(x) for x in field]
+            assert len({(m, t) for m, t, _p, _d in field}) >= 3, f"{name} hard {hard}: the field is one car"
+            assert len({d for _m, _t, _p, d in field}) >= 4, f"{name} hard {hard}: the field is one driver"
+            assert [p for *_r, p, _d in field] == [p for *_r, p, _d in rivals], f"{name} HARD: not its paints"
+            assert all(0 <= t < (FD.HARD_TUNES if hard else 4) for _m, t, _p, _d in field)
+            if track in CAT.ALL_OUT_TRACKS:
                 for _m, _t, _p, d in field:
                     _n, corner, top = CAT.DRIVERS[d]
                     assert corner >= 1.0 and top >= 1.0, f"{name}: {_n} does not go all out"
-        got = FD.design_hard(e, laps)
-        if got != hard:
-            wrong.append(f"{name}: catalogue {hard}, designer {got}")
-    assert not wrong, "HARD fields the designer does not give:\n" + "\n".join(wrong)
+            got = FD.design(e, laps, hard)
+            if got != field:
+                wrong.append(f"{name} hard {hard}: catalogue {field}, designer {got}")
+    assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
 
 
-def test_the_leaders_beat_what_a_new_career_can_bring():
-    """The round-4 remediation's two design rules, against the catalogue and
-    the measured laps (field_design_laps.json), the leaders' laps exact
-    (lines_model):
+# Where the owner's rules cannot all hold for a field (field_design.rules: an
+# empty window), the designer splits the difference and the record says so.
+# Each entry: the event, the setting, and why.
+RULE_EXCEPTIONS = {
+    # a REACH car as quick as the class car at its ceiling or quicker (the
+    # next car of the class with two parts): the pole car between them
+    (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
+    (8, False): "PRO TROPHY 3 (NEON HARBOR): NOVALUX S + 2 parts within a second a race of the ceiling car",
+    (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
+    (11, False): "GRAND FINAL: AEGIR LM + 2 parts is the ceiling car less one BRK level",
+    # the quickest rival a ceiling allows (an AEGIR LM at its ceiling, the
+    # MANIAC driving) is slower than the window on SAKURA RING's new bus-stop
+    (7, False): "PRO TROPHY 2: no rival reaches the window (AEGIR LM, MANIAC: 33.37)",
+    # HARD's money has no AEGIR LM yet: the plausible NOVALUX S at its
+    # ceiling is slower than the stock class car
+    (10, True): "WORLD GP 2 HARD: the plausible build is slower than the stock AEGIR LM",
+}
 
-      * NEON HARBOR (an ALL-OUT circuit), the owner: no car a new career can
-        have by then with one or two parts may win. The laps file holds a
-        measured lap for every car of the event's class or a lower one (the
-        cars a new career reaches with a few replays of the events before:
-        the remediation record), and the leader's lap is ALLOUT_LEAD quicker
-        than the quickest lap measured there — any of those cars, its best
-        parts, any driver of the bracket and the flat-out one, and the
-        event's own stock car;
-      * HARD's first three events, "a hard mode that will definitely try
-        your patience": the laps file holds what a new career's 12,000 CR
-        buys (both cars it can afford), and the pole car's lap is at least
-        1.5 % quicker than the quickest of them (design_hard aims at
-        HARD_LEAD, 2.5 %, as nearly as the catalogue allows).
 
-    The whole races that show it hold on the emulator are in
-    test_forge_gt_round4.py."""
+def test_every_pole_car_keeps_the_owners_rules_on_the_measured_laps():
+    """Phase 2, the owner's rules (field_design.py's docstring), from the
+    pole car's exact lap (lines_model) against the measured solo laps of
+    the builds they name — the best of the circuit's bracket drivers:
+
+      NORMAL: the event's class car at its CEILING is quicker than the pole
+      car by CEIL_WIN over the race; no REACH car (any car of the class or
+      below with its best two parts) is quicker by more than REACH_WIN —
+      and on NEON HARBOR none is quicker at all (ALLOUT_LEAD); the STOCK
+      class car's careful (sweep) lap is LEAD_MIN slower, so the pole car
+      leads it (rule 5).
+      HARD: the PLAUSIBLE build (builds.career) is quicker by HARD_WIN; on
+      the first three events the PURSE's build is HARD_PURSE_LEAD slower.
+
+    An event whose window is empty is in RULE_EXCEPTIONS with the reason.
+    The whole races that hold these on the emulator are in
+    test_forge_gt_round4.py and the record's tables."""
     import field_design as FD
-    laps = FD.load_laps()["laps"]
-    rank = "CBAS"
-    mean = lambda v: sum(v) / len(v)  # noqa: E731
-    for e, (name, track, *_r) in enumerate(CAT.EVENTS):
-        d = laps[str(e)]
-        if track in CAT.ALL_OUT_TRACKS:
-            top = rank.index(CAT.CARS[FD.CLASS_CAR[e]][1])
-            for m, car in enumerate(CAT.CARS):
-                if rank.index(car[1]) <= top:
-                    assert any(k.startswith(f"reach_c{m}_") for k in d), f"{name}: no lap for the {car[0]}"
-            m, tu, _p, dr = CAT.EVENTS[e][5][4]
-            lead = FD.flying(track, m, tu, dr, 0)
-            quickest = min(mean(v) for v in d.values())
-            assert lead <= quickest * (1 - FD.ALLOUT_LEAD), \
-                f"{name}: the leader laps {lead:.2f}, the quickest a new career brings {quickest:.2f}"
-        if e < 3:
-            for m in (0, 1):
-                assert any(k.startswith(f"purse_c{m}_") for k in d), f"{name}: no purse lap for car {m}"
-            m, tu, _p, dr = CAT.HARD_FIELDS[e][4]
-            lead = FD.flying(track, m, tu, dr, 0)
-            purse = min(mean(v) for k, v in d.items() if k.startswith("purse"))
-            assert lead <= purse * (1 - 0.015), \
-                f"{name} HARD: the pole car laps {lead:.2f}, the starting purse's best {purse:.2f}"
+    laps = FD.load_laps()
+    bad = []
+    for e, (name, track, nlaps, *_r) in enumerate(CAT.EVENTS):
+        for hard in (False, True):
+            r = FD.rules(e, laps, hard)
+            m, tu, _p, d = (CAT.HARD_FIELDS[e] if hard else CAT.EVENTS[e][5])[4]
+            pole = FD.flying(track, m, tu, d, 0)
+            if (e, hard) in RULE_EXCEPTIONS:
+                assert r["conflict"] or not r["lo"] <= pole <= r["hi"], f"{name}: an exception no longer needed"
+                continue
+            if not r["lo"] - 0.005 <= pole <= r["hi"] + 0.005:
+                bad.append(f"{name} hard {hard}: pole {pole:.2f}, window {r['lo']:.2f}..{r['hi']:.2f}")
+    assert not bad, "\n".join(bad)
 
 
 def test_no_part_is_dominated_and_no_kind_reads_as_stages():
@@ -433,30 +420,53 @@ def test_every_part_on_a_list_counts_whatever_was_fitted_before():
         assert CAT.shop_rows(car[1]) == own + [p for p in nxt if p not in own]
 
 
+def test_every_part_raises_a_stat_its_kind_promises_whatever_was_fitted_before():
+    """Tuning audit-2 A2-2: on the four trimmed cars the last part bought on
+    a trimmed stat added only BRK or HND (a gearbox that gave brakes, an
+    exhaust or a flywheel that gave handling, a wheel that gave handling).
+    Every part on every car's list, after every subset of the rest of the
+    list, raises at least one stat its kind promises (gen_game_data.PROMISES:
+    engine, turbo, exhaust and gearbox parts ACC or TOP; tyres GRIP or BRK;
+    suspension HND or GRIP; brakes BRK; weight ACC, BRK or HND; aero GRIP or
+    HND). And the promises are stated for every kind, and each names a stat
+    a part of that kind carries."""
+    assert set(CAT.PROMISES) == set(CAT.CATEGORIES)
+    for name, cat, _pr, line, *_r in CAT.PARTS:
+        assert any(line[k] for k in CAT.PROMISES[cat]), f"{name} ({cat}) carries nothing its kind promises: {line}"
+    bad = CAT.check_promises()
+    assert not bad, f"{len(bad)} cases, e.g. {bad[:3]}"
+
+
 # THE OVERLAP, ON THE ROAD (audit-1 A1-2: phase 1 designed it on stat totals,
 # and on the road a maxed class-C car reached no stock B, while a maxed A beat
-# the stock S). tools/fgt/tuning_laps.json holds solo flying laps by
-# field_sweep's driver (the auditor's method) of every car, stock and maxed
-# within its list, on four circuits — each with the five levels it was
-# measured at. A lap is a function of the levels alone (the driving model
+# the stock S). tools/fgt/tuning_laps.json holds solo flying laps of every
+# car, stock and maxed within its list, on four circuits, each the BEST of
+# the bracket's four drivers (sweep, late, late3, brake: tuning audit-2 A2-1 —
+# calibrated on one driver, the margins were thinner than the spread between
+# drivers), with every driver's lap and the five levels it was measured at
+# (tools/fgt/solo_laps.py tuning). A lap is a function of the levels alone (the driving model
 # reads nothing else of a car), so the file stays true exactly as long as the
 # catalogue makes those levels: change a stock car, a part or a list and this
 # goes red until the laps are measured again.
-LAP_TOL = 0.005        # the stated tolerance on the overlap bands: 0.5 % of a lap
+MARGIN = 0.02          # a maxed C or B car at least this much slower a lap than the next
+                       # class's quickest stock car (A2-1: drivers spread 1.5 %)
 A_OVER_S = 0.005       # a maxed class-A car may lap at most this much quicker than the stock S
 
 
 def test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road():
     """For classes C and B, every car maxed within its list laps, on every
     measured circuit, inside the next class's stock band — quicker than the
-    slowest stock car of the next class and slower than its quickest (to
-    LAP_TOL) — and never quicker than any stock car two classes up. For
+    slowest stock car of the next class and at least MARGIN slower than its
+    quickest — and never quicker than any stock car two classes up; every
+    lap the best of the bracket's four drivers, each car driven its own best
+    way (A2-1). For
     class A ("some overlap" with the base S): every maxed A car is within
     A_OVER_S of the stock AEGIR LM's lap at best, and quicker than every
     stock car of its own class. The AEGIR LM maxed is the quickest car in
     the game on every circuit. And every lap in the file was measured at the
     levels the catalogue gives that car now."""
     import json
+    import solo_laps as SL
     t = json.loads((SUPERFORGE / "tools" / "fgt" / "tuning_laps.json").read_text())
     names = [c[0] for c in CAT.CARS]
     assert len(t["circuits"]) >= 3
@@ -466,13 +476,19 @@ def test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road():
             assert laps[name]["maxed"]["levels"] == maxed(m), \
                 f"{circ}: {name} maxed was measured at {laps[name]['maxed']['levels']}, is now {maxed(m)}"
         lap = lambda m, k: laps[names[m]][k]["lap"]  # noqa: E731
+        for m, name in enumerate(names):
+            for k in ("stock", "maxed"):
+                by = laps[name][k]["by_driver"]
+                assert set(by) == set(SL.drivers(circ)) and lap(m, k) == min(by.values()), \
+                    f"{circ}: {name} {k} is not the best of the bracket: {laps[name][k]}"
         for cls, nxt in (("C", "B"), ("B", "A")):
             band = [lap(m, "stock") for m in by_class(nxt)]
             two_up = [lap(m, "stock") for m in by_class(CAT.CLASSES[CAT.CLASSES.index(nxt) + 1])]
             for m in by_class(cls):
                 x = lap(m, "maxed")
-                assert x < max(band) * (1 + LAP_TOL), f"{circ}: {names[m]} maxed {x} reaches no stock {nxt} {band}"
-                assert x > min(band) * (1 - LAP_TOL), f"{circ}: {names[m]} maxed {x} beats every stock {nxt} {band}"
+                assert x < max(band), f"{circ}: {names[m]} maxed {x} reaches no stock {nxt} {band}"
+                assert x >= min(band) * (1 + MARGIN), \
+                    f"{circ}: {names[m]} maxed {x} is not {MARGIN:.0%} slower than the quickest stock {nxt} {band}"
                 assert x > max(two_up), f"{circ}: {names[m]} maxed {x} beats a stock car two classes up {two_up}"
         s_stock = lap(by_class("S")[0], "stock")
         for m in by_class("A"):

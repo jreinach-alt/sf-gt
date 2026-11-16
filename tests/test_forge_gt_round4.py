@@ -537,15 +537,152 @@ def test_the_dog_leg_cannot_be_taken_flat_out():
     assert f >= b + 15, f"flat out ({f} ticks) is not a quarter of a second slower than braking ({b})"
 
 
-# --- the round-4 remediation: what a new career can bring ---------------------------
-# (filled from the measured laps: docs/audit/forge_gt-round4-race-remediation-1.md)
-# NEON HARBOR: the quickest car a new career can have by then with two parts
-# and the driver of the bracket quickest in it: (model, parts, driver)
-ALLOUT_REACH = {3: (4, (2, 4), "late"), 8: (6, (4, 11), "late")}   # GLACIER X4 + INTERCOOLER + RACE CAMS; NOVALUX S + INTERCOOLER + RACE COMPOUND
-# HARD ROOKIE CUP 1: the quickest the starting 12,000 CR buys, and its driver;
-# and a car a HARD career has after a few podiums' money, which wins
-HARD_PURSE = (0, (5, 7), "late3")             # PICO 13 + SPORT EXHAUST + CLOSE RATIOS (11,400 CR)
-HARD_UPGRADED = (1, (0, 5, 6, 7, 9), "late3")  # SPARRA RS + ECU, EXHAUST, MANIFOLD, CLOSE RATIOS, WIDE WHEELS (+9,900 CR)
+# --- SAKURA RING's bus-stop (phase 2) ------------------------------------------------
+def bus_stop_waypoints() -> tuple:
+    """(W0, W1, END): the racing line's waypoints about 620 texels before the
+    bus-stop's first corner, about 430 past its last, and its last corner's
+    end — from the circuit's definition (art/fgt/tracks/track_defs.py)."""
+    sys.path.insert(0, str(SUPERFORGE / "art" / "fgt" / "tracks"))
+    import trackgeom as TG
+    import track_defs
+    cl = TG.from_def(track_defs.TRACKS[4])
+    n = int(round(cl.length / TG.PATH_STEP))
+    step = cl.length / n
+    arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
+    return int(round(arcs[3][0] / step)) - 13, int(round(arcs[6][1] / step)) + 9, int(round(arcs[6][1] / step))
+
+
+def through_the_bus_stop(s: Session, w0: int, w1: int, end: int, k: int, lat: float,
+                         brake_at=None, brake_to=0) -> tuple:
+    """The player's car put on waypoint w0 at its top speed, facing along the
+    line, and driven to w1, steering at the waypoint k ahead `lat` texels to
+    the right of the line: the throttle held throughout — or from waypoint
+    `brake_at` to the bus-stop's end braking down to `brake_to` and holding
+    it, then the throttle. Returns (ticks to w1 or None, ticks off the road,
+    the least speed)."""
+    import math
+    path = s.g.load_path(4)
+    n = len(path)
+    base = s.at("US_CARS", "race")
+    vmax = s.g.cars()[0]["VMAX"]
+    x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+    for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
+                    ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
+                    ("WP", (w0 - 1) % n), ("STUCK", 0), ("LOST", 0)):
+        s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
+    off, vmin = 0, 1 << 16
+    for t in range(1, 1500):
+        c = s.g.cars()[0]
+        if c["WP"] == w1:
+            return t, off, vmin
+        if brake_at is not None and (c["WP"] - end) % n < n // 2:
+            brake_at = None                              # past the bus-stop: throttle
+        tx, ty, th = path[(c["WP"] + k) % n][:3]
+        th *= 2 * math.pi / 256
+        pad = D.steer_to(c, tx + math.cos(th) * lat, ty + math.sin(th) * lat, dead=1.2)
+        if brake_at is not None and (c["WP"] - brake_at) % n < n // 2 and c["SPD"] > brake_to:
+            pad["y"] = True
+        else:
+            pad["b"] = True
+        s.m.advance(1, pad1=pad)
+        off += c["SURF"] >= 2
+        vmin = min(vmin, c["SPD"])
+    return None, off, vmin
+
+
+def late15_through_the_bus_stop(s: Session, w0: int, w1: int, held: bool) -> tuple:
+    """The player's car put on waypoint w0 at its top speed, facing along the
+    line, and driven to w1 by field_sweep's late15 driver (the bracket's
+    wall-rider: brakes as late does, carries 15 % over the line's advised
+    corner speed) — as it drives, or with its brake never pressed and the
+    throttle held (`held`). Returns (ticks to w1 or None, ticks off the
+    road, the least speed)."""
+    import field_sweep as FS
+    path = s.g.load_path(4)
+    n = len(path)
+    base = s.at("US_CARS", "race")
+    vmax = s.g.cars()[0]["VMAX"]
+    x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+    for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
+                    ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
+                    ("WP", (w0 - 1) % n), ("STUCK", 0), ("LOST", 0)):
+        s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
+    state = {"side": 0, "hold": 0, "flip": 0, "driver": "late15"}
+    off, vmin = 0, 1 << 16
+    for t in range(1, 2000):
+        cars = s.g.cars()
+        c = cars[0]
+        if c["WP"] == w1:
+            return t, off, vmin
+        pad, _b = FS.pad_for(s.g, cars, path, state)
+        if held:
+            pad.pop("y", None)
+            pad["b"] = True
+        s.m.advance(1, pad1=pad)
+        off += c["SURF"] >= 2
+        vmin = min(vmin, c["SPD"])
+    return None, off, vmin
+
+
+def test_sakuras_bus_stop_cannot_be_taken_flat_out():
+    """The owner on SAKURA RING (ROOKIE CUP 3, PRO TROPHY 2): "I always buy
+    the number 2 car, and upgrade it once or twice … I can still rip through
+    [the short S-curve] without slowing down and it doesn't punish me."
+    Phase 2 made the bus-stop longer and tighter (126 texels deep, was 64;
+    its sides 56 degrees, were 45; the corners R 60 as before: the Dog-Leg's
+    precedent — the geometry, re-rendered, the lines re-baked). The car he
+    named — the SPARRA RS with its best two parts (builds.plus2) — put on
+    the line about 620 texels before the bus-stop at its top speed, the
+    rivals parked away, and driven to a waypoint past it, timed in race
+    ticks:
+
+      * by late15 (the bracket's wall-rider): with its throttle held it is
+        at least a quarter of a second slower than braking as it does, and
+        leaves the road (before: 26 ticks QUICKER held, the record's table);
+      * flat out on any of fifteen aims (2..4 waypoints ahead, on the line
+        and 8 / 16 texels to either side): every one leaves the road for at
+        least half a second (before: the best stayed on it, 3 ticks off,
+        at 228 of its 232 km/h)."""
+    import builds as BB
+    w0, w1, end = bus_stop_waypoints()
+    parts = BB.plus2(1)
+    with Session() as s:
+        onto_grid(s, 2, model=1, parts=sum(1 << p for p in parts))
+        D.to_green(s)
+        D.rivals_away(s)
+        own = late15_through_the_bus_stop(s, w0, w1, held=False)
+        held = late15_through_the_bus_stop(s, w0, w1, held=True)
+        flat = {(k, lat): through_the_bus_stop(s, w0, w1, end, k, lat)
+                for k in (2, 3, 4) for lat in (0, -8, 8, -16, 16)}
+    print(f"the bus-stop, {BB.describe(1, parts)}: late15 {own}, held {held}; flat {flat}")
+    assert own[0] and own[1] == 0, f"late15 as it drives left the road or did not get through: {own}"
+    assert held[0] is None or held[0] >= own[0] + 15, \
+        f"late15 with the throttle held ({held}) is not a quarter of a second slower than braking ({own})"
+    for aim, r in flat.items():
+        assert r[1] >= 30, f"flat out aiming {aim} stayed on the road ({r}): the bus-stop can be ripped through"
+
+
+# --- what a career can bring (round 4's remediation; phase 2) --------------------------
+# The builds come from the catalogue (tools/fgt/builds.py) and each one's
+# driver from the measured solo laps (tools/fgt/solo_laps.json: the best of
+# the bracket on that circuit) — tuning audit-2 A2-3: round 4's were typed
+# by hand (ALLOUT_REACH, HARD_PURSE, HARD_UPGRADED) and went stale when the
+# catalogue changed.
+import builds as B  # noqa: E402
+import field_design as FD  # noqa: E402
+
+
+def best_driver(event: int, model: int, parts) -> str:
+    """the bracket driver quickest alone in that build on the event's circuit."""
+    return FD.player(FD.load_laps(), CAT.EVENTS[event][1], model, parts)[1]
+
+
+def allout_reach(event: int) -> tuple:
+    """NEON HARBOR: the quickest car a new career can bring with one or two
+    parts — every car of the event's class or a lower one with its best
+    pair (builds.reach) — by measured lap, and its quickest driver."""
+    (_t, driver), model, parts = FD.rules(event, FD.load_laps())["reach"]
+    return model, tuple(parts), driver
 
 
 def sweep_race(event: int, model: int, parts: tuple, driver: str, hard: bool = False) -> tuple:
@@ -565,43 +702,52 @@ def sweep_race(event: int, model: int, parts: tuple, driver: str, hard: bool = F
 
 @pytest.mark.parametrize("event", [3, 8])
 def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
-    """The owner: on NEON HARBOR "a 2nd tier car with a couple upgrades" must
-    not win — no car a new career can have by then with one or two parts.
-    The quickest of them (ALLOUT_REACH: the measured laps of every car of
-    the event's class or a lower one, each with its best two parts, every
-    driver of the bracket) raced whole, by its quickest driver: it finishes
-    behind the leader (US_RES_PLACE 2 or worse, the pole car's flag ahead)."""
-    model, parts, driver = ALLOUT_REACH[event]
+    """The owner: on NEON HARBOR no car a new career can have with one or
+    two parts may win — every car of the event's class or a lower one, each
+    with its best two parts, GLACIER X4 and BISON V8 included. The quickest
+    of them by measured lap (allout_reach), raced whole by its quickest
+    bracket driver: it finishes behind the leader (US_RES_PLACE 2 or worse,
+    the pole car's flag ahead)."""
+    model, parts, driver = allout_reach(event)
     place, flag = sweep_race(event, model, parts, driver)
-    print(f"event {event}: {CAT.CARS[model][0]} + parts {parts}, {driver}: place {place}, flags {flag}")
+    print(f"event {event}: {B.describe(model, parts)}, {driver}: place {place}, flags {flag}")
     assert place >= 2, f"event {event}: the {CAT.CARS[model][0]} with parts {parts} won"
     assert flag[4] != "-" and float(flag[4]) > 0, f"event {event}: the leader was not ahead ({flag})"
 
 
-def test_hard_is_not_won_with_the_starting_purse():
-    """HARD, "a hard mode that will definitely try your patience": the best
-    a new career's 12,000 CR buys (HARD_PURSE, the quickest of every car
-    and parts it can afford, by its quickest driver) does not win HARD's
-    first event — but is on the podium, so the career goes on. Read:
-    US_RES_PLACE of a whole race. (Tuning phase 1's audit, A1-4: this half
-    was inside the strict xfail below, where any failure — this one too —
-    read as expected.)"""
-    model, parts, driver = HARD_PURSE
-    place, flag = sweep_race(0, model, parts, driver, hard=True)
-    print(f"HARD ROOKIE CUP 1, the purse's {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")
+@pytest.mark.parametrize("event", [0, 1, 2])
+def test_hard_is_not_won_with_the_starting_purse(event):
+    """HARD, "a hard mode that will definitely try your patience": the
+    quickest build a new career's 12,000 CR buys (builds.purse), by its
+    quickest bracket driver, does not win any of HARD's first three events
+    — but is on the podium, so the career goes on. Read: US_RES_PLACE of a
+    whole race."""
+    model, parts = B.purse()
+    driver = best_driver(event, model, parts)
+    place, flag = sweep_race(event, model, parts, driver, hard=True)
+    print(f"HARD event {event}, the purse's {B.describe(model, parts)}, {driver}: place {place} {flag}")
     assert 2 <= place <= 3, f"the starting purse's car finished {place}"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "tuning phase 1: the class-C ceilings and lists hold HARD_UPGRADED (a SPARRA RS with "
-    "five parts) below the car HARD ROOKIE CUP 1's field was designed against (unlimited "
-    "parts), and the field is not beaten. Phase 2 redesigns the fields; remove this mark "
-    "then (strict: it fails the day the test passes again). "
-    "docs/audit/forge_gt-tuning-phase1-remediation-1.md, the impact table"))
-def test_hard_is_won_with_upgrades():
-    """HARD's first event is won by a car a HARD career has after a few
-    podiums' money (HARD_UPGRADED). Read: US_RES_PLACE of a whole race."""
-    model, parts, driver = HARD_UPGRADED
-    place, flag = sweep_race(0, model, parts, driver, hard=True)
-    print(f"HARD ROOKIE CUP 1, {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")
-    assert place == 1, f"the upgraded car finished {place}"
+@pytest.mark.parametrize("event", [0, 11])
+def test_hard_is_won_with_upgrades(event):
+    """HARD, the owner's rule: each event is winnable after the earnings a
+    player would plausibly have by then (builds.career: the purse, a win of
+    each event before, six second places in this one, the money spent on
+    the cars and parts it bought on the way), and the GRAND FINAL by the
+    best car at its ceiling. The build that model has at ROOKIE CUP 1 (a
+    SPARRA RS with three parts) and at the GRAND FINAL (the AEGIR LM with its
+    works parts — the best car at its ceiling), by its quickest bracket
+    driver, WINS the whole race (US_RES_PLACE 1). (This was a strict xfail
+    through tuning phase 1 and XPASSed on int3, where a SPARRA RS with five
+    parts, 19,700 CR — more than the model's 17,300 — won by 0.92 s: phase 2
+    decided from the rule that a build at or above the model's money must
+    win, and the fields were designed so that the model's build does.)"""
+    model, parts = B.plausible(event)
+    if event == len(CAT.EVENTS) - 1:
+        aegir = max(range(len(CAT.CARS)), key=lambda m: CAT.CARS[m][5])
+        assert (model, tuple(parts)) == (aegir, B.ceiling(aegir)), "the GRAND FINAL's build is not the best car maxed"
+    driver = best_driver(event, model, parts)
+    place, flag = sweep_race(event, model, parts, driver, hard=True)
+    print(f"HARD event {event}, {B.describe(model, parts)}, {driver}: place {place} {flag}")
+    assert place == 1, f"HARD event {event}: the plausible build finished {place} ({flag})"

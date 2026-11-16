@@ -2254,15 +2254,22 @@ events_ok:
     phy
     phx
     lda a:US_GRID + GR_MODEL, x
+    pha
     jsr mn_base_levels
+    pla
+    jsr mn_caps                         ; US_MCAP: the car's ceilings, the player's
     plx
     ldy #0
+    ; a rival's level: stock + its tune step, held at its car's ceiling —
+    ; the same ceilings the player's car is held to (phase 2; before it a
+    ; rival stopped only at 15, and HARD's last fields outran a maxed
+    ; AEGIR LM). Every ceiling is at least the stock level and at most 15.
 :   lda a:US_LV, y
     clc
     adc z:US_MT2
-    cmp #FGT_LEVELS
+    cmp a:US_MCAP, y
     bcc :+
-    lda #(FGT_LEVELS - 1)
+    lda a:US_MCAP, y
 :   .a16
     .i16
     sta a:US_GRID + GR_LV, x

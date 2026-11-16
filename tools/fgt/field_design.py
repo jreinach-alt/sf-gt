@@ -1,56 +1,56 @@
 #!/usr/bin/env python3
-"""field_design.py — the events' fields, designed from the baked lines.
+"""field_design.py — the events' fields, designed from the baked lines and
+the measured laps of the cars a player brings (phase 2).
 
-    python3 tools/fgt/field_design.py --parse LOG... > tools/fgt/field_design_laps.json
-    python3 tools/fgt/field_design.py                    # every field as it stands, predicted
-    python3 tools/fgt/field_design.py --design [--only 0,5]   # propose fields
-    python3 tools/fgt/field_design.py --design --adjust RACE_LOG...  # leaders from races
-    python3 tools/fgt/field_design.py --design --keep-leaders  # the tree's fields, exactly
+    python3 tools/fgt/field_design.py                 # every field as it stands, predicted
+    python3 tools/fgt/field_design.py --design [--only 0,5]   # NORMAL fields
+    python3 tools/fgt/field_design.py --design --hard         # HARD fields
+    python3 tools/fgt/field_design.py --rules         # each event's targets and their inputs
 
-How the tree's fields were made: --design (cars 1..4 and a first leader),
-then --adjust over rounds of whole races (each leader moved in race time),
-then --design --keep-leaders (cars 1..4 again, against the leaders the
-rounds left). The last is a fixed point: run on the tree it prints the
-tree's fields (tests/test_fgt_tools.py holds that).
+A rival FOLLOWS a line baked by the build (tools/fgt/lines_bake.py) and its
+lap alone is exact arithmetic (tools/fgt/lines_model.py, from the ROM's own
+bytes), so a field is DESIGNED here, not estimated. What is not exact is the
+player: its laps are MEASURED, solo, by each scripted driver of the bracket
+(tools/fgt/solo_laps.py -> solo_laps.json, a lap a function of the car's
+five levels), for the cars the owner's rules name — each made from the
+catalogue by tools/fgt/builds.py, so a catalogue change changes them.
 
-The rivals FOLLOW lines baked by the build (tools/fgt/lines_bake.py), and a
-follower's lap alone is exact arithmetic: tools/fgt/lines_model.py repeats
-the kernel's speed rule tick for tick from the ROM's own bytes, and a rival
-with clear road laps within a tick or two of it (docs/fgt/design.md §5). So a
-field is DESIGNED here, not estimated: no correction tables (the old
-estimator's EVENT_BIAS / PLAYER_BIAS / LEADER_BIAS existed because the
-estimate was not the kernel).
+THE OWNER'S RULES (phase 2; docs/fgt/design.md §1.2 "The fields"), with the
+best of the bracket (sweep, late, late3, brake) as "a good driver":
 
-What is not exact is the PLAYER: the stock car is driven by a script through
-the physics. Its clean laps are this tool's one measured input,
-`tools/fgt/field_design_laps.json` — each event's stock class car, alone on
-the circuit (the rivals parked away at the green), for each driver of the
-bracket: `field_sweep.py E --solo --laps --driver D` (the logs parsed with
---parse; the file records the ROM it was measured on). The rivals' laps come
-from the build's own blobs and tables, so the input does not depend on
-whichever fields are in the tree (audit-8 A8-3).
+  NORMAL
+  * the event's class car at its CEILING wins: the pole car laps at least
+    CEIL_WIN (over the race) slower than its best lap;
+  * a REACH car (any car of the class or below with its best two parts)
+    wins only narrowly: the pole car no more than REACH_WIN (over the race)
+    slower than the quickest of them;
+  * the STOCK class car with the careful (sweep) driver makes the podium:
+    the pole car at least LEAD_MIN a lap quicker than it (it does not win —
+    the leader's pace margin, rule 5), and cars 1..4 all slower than it;
+  * passes: cars 1..4 at TARGETS of the sweep's stock lap, so that car 1
+    starts behind a car about 2.5 % slower than itself, and car 3 likewise
+    (a rival passes another it is held up by and is 1.56 % quicker than:
+    fgt_lines.asm fgtl_asks) — the grid is no longer the pace order;
+  * NEON HARBOR (ALL_OUT_TRACKS): no REACH car wins: the pole car
+    ALLOUT_LEAD a lap quicker than the quickest of them; the class car at
+    its ceiling still wins.
 
-A field: five rivals, slowest first (the first takes the row ahead of the
-player, the last pole), each on its grid place's line (lines_bake.py
-LINE_BY_CAR: the two quickest INSIDE, the middle car MIDDLE, the two slowest
-WIDE — the owner's "slower, less tuned cars take wider, unoptimized turns,
-while the faster cars hold the inside"):
+  HARD (no catch-up; designed against HARD's earnings model, builds.py)
+  * the PLAUSIBLE build (what the credits a HARD career plausibly has buy)
+    wins: the pole car HARD_WIN (over the race) slower than its best lap;
+  * on the first three events the PURSE's build does not: the pole car
+    HARD_PURSE_LEAD a lap quicker than it;
+  * cars 1..4 at HARD_TARGETS: four of the five quicker than the stock
+    car's sweep lap (the stock car is off the podium), with the same
+    overlaps for passing.
 
-  * the LEADER quicker than the sweep's driver by enough to finish ahead of
-    it (LEAD_MIN a lap at least), but slower than the best driver of the
-    bracket by BEAT a lap, so a better driver can win;
-  * the other four at TARGETS per cent slower than the sweep's driver, no
-    two within SPACE of each other (no near-ties: the grid is the pace
-    order, audit-8 A8-4), none reaching more than PASSABLE of the stock
-    car's top speed (there is no slipstream: a car as fast on the straights
-    cannot be passed there);
-  * different cars and drivers where the catalogue allows.
+Rivals are held to their car's ceilings, the player's (menu.asm): a rival's
+levels are stock + its tune step, clamped there (rival_levels).
 """
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import struct
 import sys
 from functools import lru_cache
@@ -58,39 +58,43 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "fgt"))
+import builds as B  # noqa: E402
 import gen_game_data as C  # noqa: E402
 import lines_model as LM  # noqa: E402
 
-LAPS_JSON = ROOT / "tools" / "fgt" / "field_design_laps.json"
-# the car a player without a tuned garage would bring to each event: the
-# cheapest that is not out of its class there
-CLASS_CAR = [0, 0, 1, 2, 3, 4, 5, 5, 6, 6, 7, 7]
+CLASS_CAR = B.CLASS_CAR
 LINE_BY_CAR = [0, 2, 2, 1, 0, 0]       # lines_bake.py (asserted below)
-BRACKET = ("brake", "late", "late3")    # field_sweep.py DRIVERS: the better drivers
-LEAD_MIN = 0.008         # the leader at least this much quicker a lap than the sweep's driver
-BEAT = 0.004             # ...and at least this much slower than the bracket's best
-LEAD_AIM = 2.2           # seconds ahead at the flag the leader is aimed at
-TARGETS = (0.105, 0.08, 0.055, 0.03)   # cars 1..4: per cent slower than the sweep's driver
-BEAT_RACE = 0.3          # s: the bracket's best ahead of the leader at its flag by this...
-SWEEP_RACE = 0.3         # ...and the leader ahead of the sweep's driver at its flag by this
-SPACE = 0.015            # no two rivals within this of each other a lap
-PASSABLE = 0.97          # of the stock car's top speed, at most (the leader apart)
-PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit (round 4): its drivers use all
-                         # of a car's top speed, so at 97 % only the two
-                         # cheapest cars were left, 11-19 % a lap slower than
-                         # the stock car (at 100 %, 4-18 %) — no race. At
-                         # 106 % cars 1..4 sit at 2.7-12.9 %, near TARGETS:
-                         # a little quicker on the straights, passed in the
-                         # corners (round 4; the races are in the impl record).
-ALLOUT_LEAD = 0.01       # an ALL-OUT circuit's leader: this much quicker a lap than
-                         # the best of the stock car's and the reachable car's
-                         # bracket laps (round 4)
+BRACKET = ("sweep", "late", "late3", "brake")
+LAPS_JSON = ROOT / "tools" / "fgt" / "solo_laps.json"
+
+CEIL_WIN = 2.0           # s over the race: the ceiling car's best lap ahead of the pole car's by this
+REACH_WIN = 2.0          # s over the race: a reach car's best lap ahead of the pole car's by no more
+LEAD_MIN = 0.008         # the pole car this much quicker a lap than the stock car's sweep lap, at least
+# cars 1..4 (back of the grid -> second) against the stock car's sweep lap:
+# + slower. Car 1 starts behind car 2, about 2.4 % slower than itself, and
+# car 3 behind car 4 likewise: each is held up and passes (rule 5). All four
+# slower than the stock car's careful lap, so that car is second at worst
+# behind the pole car (rule 1's podium).
+TARGETS = (0.040, 0.065, 0.010, 0.035)
+SPACE = 0.012            # cars on the grid next to each other at least this far apart a lap
+PASSABLE = 0.97          # of the stock car's top speed, at most (cars 1..4: no slipstream)
+PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it
+ALLOUT_LEAD = 0.01       # NEON HARBOR: the pole car this much quicker a lap than every reach car
+
+HARD_WIN = 2.0           # s over the race: the plausible build's best lap ahead of the pole car's by this
+HARD_PURSE_LEAD = 0.015  # the first three events: the pole car this much quicker a lap than the purse's build
+# HARD cars 1..4 against the stock car's sweep lap: three of them quicker
+# than it (with the pole car four), car 1 held up by car 2 and car 3 by car 4
+HARD_TARGETS = (-0.005, 0.020, -0.030, -0.010)
+HARD_TUNES = 6           # a HARD rival's tune step 0..5 (held at the car's ceilings)
 
 
 def rival_levels(model: int, tune: int) -> list:
     """the five stat levels of a rival: its car's, each tune step one more,
-    held to 0..15 (fgt_race.asm FGTR_LEVEL)."""
-    return [min(C.LEVELS - 1, max(0, v + tune * d)) for v, d in zip(C.CARS[model][6], C.RIVAL_TUNE)]
+    held at the car's ceilings — the player's own (menu.asm, the event's
+    grid; phase 2: before it a rival stopped only at 15)."""
+    return [min(c, max(0, v + tune * d))
+            for v, d, c in zip(C.CARS[model][6], C.RIVAL_TUNE, C.ceilings(model))]
 
 
 class Tables:
@@ -151,311 +155,216 @@ def load_laps(path: Path = LAPS_JSON) -> dict:
     return json.loads(path.read_text())
 
 
-def parse(logs: list) -> dict:
-    """field_sweep.py --solo --laps logs -> {event: {driver: [flying laps]}}"""
-    out = {}
-    for p in logs:
-        ev = drv = None
-        for ln in Path(p).read_text().splitlines():
-            m = re.match(r"event\s+(\d+) car \d+ driver (\w+):", ln)
-            if m:
-                ev, drv = int(m.group(1)), m.group(2)
-            m = re.match(r"\s+laps (\d+) 0 (.*)", ln)
-            if m and ev is not None:
-                laps = [float(x) for x in m.group(2).split()][1:]     # the first is a standing lap
-                out.setdefault(str(ev), {})[drv] = laps
-    return out
-
-
-def event_info(e: int, laps: dict) -> dict:
-    name, track, nlaps, _cls, _prize, rivals = C.EVENTS[e]
-    d = laps[str(e)]
-    sweep = sum(d["sweep"]) / len(d["sweep"])
-    best = min(sum(d[b]) / len(d[b]) for b in BRACKET if b in d)
-    stock = tables().car(CLASS_CAR[e], 0, None)
-    # round 4, an ALL-OUT circuit: the quickest any car a new career can have
-    # by then laps it, with one or two parts and any driver of the bracket
-    # ("reach_c<model>_p<parts>_<driver>" in the laps file; the remediation:
-    # every car of the event's class or below, its best two parts, and the
-    # flat-out driver too — docs/audit/forge_gt-round4-race-remediation-1.md)
-    reach = [sum(v) / len(v) for k, v in d.items() if k.startswith("reach")]
-    # ...and on HARD's first events, the quickest a new career's 12,000 CR
-    # buys ("purse_c<model>_p<parts>_<driver>": the remediation, A1-4)
-    purse = [sum(v) / len(v) for k, v in d.items() if k.startswith("purse")]
-    # the stock car's quickest with any driver measured (the bracket, and on
-    # an ALL-OUT circuit the flat-out driver: the owner's "like I do")
-    stock_best = min(sum(v) / len(v) for k, v in d.items() if "_" not in k)
-    return {"name": name, "track": track, "laps": nlaps, "sweep": sweep, "best": best,
-            "stock_vmax": stock["VMAX"], "rivals": rivals, "reach": min(reach) if reach else None,
-            "purse": min(purse) if purse else None, "stock_best": stock_best}
-
-
-def show(e: int, laps: dict, rivals=None):
-    i = event_info(e, laps)
-    rivals = rivals or i["rivals"]
-    t = [flying(i["track"], m, tu, dr, LINE_BY_CAR[k + 1]) for k, (m, tu, _p, dr) in enumerate(rivals)]
-    tops = [tables().car(m, tu, dr)["AITOP"] / i["stock_vmax"] for (m, tu, _p, dr) in rivals]
-    gap = (i["sweep"] - t[4]) * i["laps"]
-    print(f"{e:2d} {i['name']:13s} sweep {i['sweep']:6.2f} best {i['best']:6.2f} | "
-          + " ".join(f"{x:6.2f}({100 * (x / i['sweep'] - 1):+5.1f}%,{100 * v:3.0f})" for x, v in zip(t, tops))
-          + f" | leader {gap:+5.1f} s a race ahead of the sweep, {100 * (t[4] / i['best'] - 1):+4.1f}% on the best")
-    return t
+def player(laps: dict, track: int, model: int, parts=(), drivers=None):
+    """(lap, driver): the quickest of `drivers` in that build on that circuit
+    (solo_laps.json); raises KeyError naming what is not measured."""
+    circ = C.TRACK_NAMES[track]
+    lv = B.key(B.levels(model, parts))
+    got = laps["laps"].get(circ, {}).get(lv, {})
+    import solo_laps
+    drivers = drivers or solo_laps.drivers(circ)
+    miss = [d for d in drivers if d not in got]
+    if miss:
+        raise KeyError(f"{circ} {lv}: no lap by {miss} (tools/fgt/solo_laps.py measure)")
+    return min((got[d], d) for d in drivers)
 
 
 def drivers_for(track: int) -> list:
     """the drivers a field on this circuit may have: on an ALL-OUT circuit
     (gen_game_data.py ALL_OUT_TRACKS) only those who take every corner at
     the line's pace or more and use all of the car's top speed — the owner's
-    "those cars should go ALL out there, full speed"; elsewhere any but
-    those added for the all-out circuit (ALL_OUT_DRIVERS: the twenty before
-    round 4 are the other fields' own)."""
+    "those cars should go ALL out there, full speed"; elsewhere any driver.
+    (Phase 2: with the rivals held to their cars' ceilings, an AEGIR LM at
+    its ceiling driven by the ACE laps no quicker than the player's stock
+    AEGIR LM on SUNSET BAY, and 6 % slower than a MERIDIAN GT at its
+    ceiling on SAKURA RING: the last events' pole cars need the quicker
+    cornering drivers round 4 added for NEON HARBOR.)"""
     if track in C.ALL_OUT_TRACKS:
         return [d for d, (_n, corner, top) in enumerate(C.DRIVERS) if corner >= 1.0 and top >= 1.0]
-    return [d for d in range(len(C.DRIVERS)) if C.DRIVERS[d][0] not in C.ALL_OUT_DRIVERS]
+    return list(range(len(C.DRIVERS)))
 
 
-def design(e: int, laps: dict, lead=None) -> list:
-    """five rivals (model, tune, paint, driver), slowest first. `lead`: the
-    leader (model, tune, driver) to keep (from --adjust), else designed."""
-    i = event_info(e, laps)
-    tr = i["track"]
-    sweep, best, n = i["sweep"], i["best"], i["laps"]
-    vstock = i["stock_vmax"]
-    passable = PASSABLE_ALLOUT if tr in C.ALL_OUT_TRACKS else PASSABLE
-    cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(4) for dr in drivers_for(tr)]
-    # the leader: aimed LEAD_AIM s ahead of the sweep's driver at the flag,
-    # at least LEAD_MIN a lap quicker than it and BEAT slower than the best
-    # driver of the bracket; where the bracket is too close to the sweep's
-    # driver for both, half way between them
-    lo, hi = best * (1 + BEAT), sweep * (1 - LEAD_MIN)
-    if lo > hi:
-        lo = hi = (best + sweep) / 2
-    aim = min(hi, max(lo, sweep - LEAD_AIM / n))
-    if lead is None and tr in C.ALL_OUT_TRACKS:
-        # round 4, the owner: on this circuit no car a new career can have by
-        # then with a part or two may win, and neither may the stock car with
-        # any driver measured: the leader at least ALLOUT_LEAD a lap quicker
-        # than the best of them all (the slowest candidate that is)
-        ref = min(i["stock_best"], i["reach"] or best) * (1 - ALLOUT_LEAD)
-        quick = [c for c in cands if flying(tr, *c, 0) <= ref]
-        lead = max(quick, key=lambda c: (flying(tr, *c, 0), -c[1]))
-    if lead is None:
-        lead = min(cands, key=lambda c: (abs(flying(tr, *c, 0) - aim), c[1]))
-    picks = {5: lead}
-    times = {5: flying(tr, *lead, 0)}
-    used_cars, used_drv = {(lead[0], lead[1])}, {lead[2]: 1}
-    # then car 4 (the second quickest) back to car 1, each slower than the
-    # one ahead of it on the grid by SPACE at least
-    for k in (4, 3, 2, 1):
-        line = LINE_BY_CAR[k]
-        want = sweep * (1 + TARGETS[k - 1])
-        floor = times[k + 1] * (1 + SPACE)
-        # a FIELD (tests/test_fgt_tools.py): at least three different cars
-        # or tunes and four different drivers in the five — with k - 1
-        # picks left after this one, a repeat here is allowed only if they
-        # can still make up the count
-        need_car = len(used_cars) + (k - 1) < 3
-        need_drv = len(used_drv) + (k - 1) < 4
-        best_c, best_cost = None, None
-        for c in cands:
-            if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
-                continue
-            tt = flying(tr, *c, line)
-            if tt < floor or tables().car(*c)["AITOP"] > passable * vstock:
-                continue
-            cost = abs(tt / want - 1) + 0.006 * ((c[0], c[1]) in used_cars) \
-                + 0.004 * used_drv.get(c[2], 0) + 0.0005 * c[1]
-            if best_cost is None or cost < best_cost:
-                best_c, best_cost = c, cost
-        picks[k] = best_c
-        times[k] = flying(tr, *best_c, line)
-        used_cars.add((best_c[0], best_c[1]))
-        used_drv[best_c[2]] = used_drv.get(best_c[2], 0) + 1
-    return [(picks[k][0], picks[k][1], i["rivals"][k - 1][2], picks[k][2]) for k in (1, 2, 3, 4, 5)]
-
-
-# ---- HARD (round 4: "a hard mode that will definitely try your patience") ----
-# The same five slots (paint kept, the slot's own car preferred), each rival
-# placed by exact laps against the stock car's clean laps — no catch-up
-# easing on HARD (fgtr_arm US_NOCATCH), so a rival's lap in a race is its
-# lap alone. The pole car HARD_LEAD quicker a lap than the best of the
-# bracket's and the sweep's drivers in the stock car (no stock-car driver
-# wins); cars 1..4 at HARD_TARGETS of the sweep's driver's lap (+ slower,
-# - quicker): three of the five quicker than it, so the stock car with the
-# sweep's driver is off the podium. A
-# well-upgraded car (docs/audit/forge_gt-round4-race-impl.md) is the way to
-# win. No PASSABLE rule: the cars ahead are meant to be quicker.
-HARD_LEAD = 0.025
-HARD_TARGETS = (0.02, 0.005, -0.01, -0.02)
-HARD_SPACE = 0.008       # no two within this of each other a lap
-HARD_TUNES = 6           # a HARD rival may be tuned further than the catalogue's
-                         # 0..3 (the levels stop at 15: fgt_race.asm FGTR_LEVEL),
-                         # so the last events' fields can be quicker than an
-                         # AEGIR LM at tune 3
-
-
-def design_hard(e: int, laps: dict) -> list:
-    """the HARD field of event e: (model, tune, paint, driver) x 5, slowest
-    first (gen_game_data.py HARD_FIELDS)."""
-    i = event_info(e, laps)
-    # the pole car beats the stock car with every driver measured, the
-    # reachable car on an ALL-OUT circuit, and on the first events what a new
-    # career's purse buys (the remediation, A1-4: "a hard mode that will
-    # definitely try your patience" — the 12,000 CR's best buy won before)
-    tr, sweep = i["track"], i["sweep"]
-    best = min(i["best"], i["stock_best"], i["reach"] or sweep, i["purse"] or sweep)
-    cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(HARD_TUNES)
-             for dr in drivers_for(tr)]
-    picks, times = {}, {}
-    want = {5: best * (1 - HARD_LEAD)}
-    for k in (1, 2, 3, 4):
-        want[k] = sweep * (1 + HARD_TARGETS[k - 1])
-    used_cars, used_drv = set(), {}
-    for k in (5, 4, 3, 2, 1):
-        line = LINE_BY_CAR[k]
-        own = i["rivals"][k - 1][0]
-        # a FIELD, as design()'s: three cars or tunes and four drivers at least
-        need_car = len(used_cars) + k - 1 < 3
-        need_drv = len(used_drv) + k - 1 < 4
-        best_c, best_cost = None, None
-        for c in cands:
-            if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
-                continue
-            tt = flying(tr, *c, line)
-            if k < 5 and tt < times[k + 1] * (1 + HARD_SPACE):
-                continue
-            cost = abs(tt / want[k] - 1) + 0.004 * (c[0] != own) + 0.0005 * c[1] \
-                + 0.002 * ((c[0], c[1]) in used_cars) + 0.002 * used_drv.get(c[2], 0)
-            if best_cost is None or cost < best_cost:
-                best_c, best_cost = c, cost
-        picks[k] = best_c
-        times[k] = flying(tr, *best_c, line)
-        used_cars.add((best_c[0], best_c[1]))
-        used_drv[best_c[2]] = used_drv.get(best_c[2], 0) + 1
-    return [(picks[k][0], picks[k][1], i["rivals"][k - 1][2], picks[k][2]) for k in (1, 2, 3, 4, 5)]
-
-
-def parse_races(logs: list) -> dict:
-    """field_sweep.py --laps race logs -> {event: {driver: {"place", "time",
-    "flag": [rival 1..5: s ahead of the stock car at its flag, or None]}}}"""
-    out = {}
-    for p in logs:
-        ev = drv = None
-        for ln in Path(p).read_text().splitlines():
-            m = re.match(r"event\s+(\d+) car \d+ driver (\w+): place (\d+) in\s+([\d.]+) s", ln)
-            if m:
-                ev, drv = int(m.group(1)), m.group(2)
-                out.setdefault(str(ev), {})[drv] = {"place": int(m.group(3)), "time": float(m.group(4))}
-            m = re.match(r"\s+flag (\d+) (.*)", ln)
-            if m and ev is not None:
-                out[str(ev)][drv]["flag"] = [None if x == "-" else float(x) for x in m.group(2).split()]
+def rules(e: int, laps: dict, hard: bool = False) -> dict:
+    """The event's inputs and the pole car's window (a lap, s): lo..hi."""
+    name, track, nlaps, _cls, _prize, rivals = C.EVENTS[e]
+    m = CLASS_CAR[e]
+    s0 = player(laps, track, m, (), ("sweep",))[0]
+    sb = player(laps, track, m)
+    cmax = player(laps, track, m, B.ceiling(m))
+    out = {"name": name, "track": track, "laps": nlaps, "s0": s0, "stock_best": sb, "ceiling": cmax,
+           "stock_vmax": tables().car(m, 0, None)["VMAX"], "rivals": rivals}
+    if not hard:
+        reach = []
+        for rm, rp in B.reach(e):
+            try:
+                reach.append((player(laps, track, rm, rp), rm, rp))
+            except KeyError:
+                pass                              # (a build another one matches or beats: unmeasured)
+        r2 = min(reach)
+        out["reach"] = r2
+        hi = min(r2[0][0] + REACH_WIN / nlaps, s0 * (1 - LEAD_MIN))
+        lo = cmax[0] + CEIL_WIN / nlaps
+        if track in C.ALL_OUT_TRACKS:
+            hi = min(hi, r2[0][0] * (1 - ALLOUT_LEAD))
+        out["lo"], out["hi"] = lo, hi
+        # the middle of the window: the ceiling car's win and the reach car's
+        # narrow one both kept when a race costs the player a second or two
+        # more than its solo laps (it starts at the back of the grid)
+        out["aim"] = (lo + hi) / 2
+    else:
+        pb = B.plausible(e)
+        pl = player(laps, track, *pb)
+        out["plausible"] = (pl, pb)
+        lo = pl[0] + HARD_WIN / nlaps
+        hi = sb[0] * (1 - LEAD_MIN)
+        if e < 3:
+            pu = B.purse()
+            pp = player(laps, track, *pu)
+            out["purse"] = (pp, pu)
+            hi = min(hi, pp[0] * (1 - HARD_PURSE_LEAD))
+        out["lo"], out["hi"] = lo, hi
+        # the hardest pole car the plausible build still beats; where that is
+        # slower than the stock class car (WORLD GP 2: HARD's money has no
+        # AEGIR LM yet) the plausible build's win is the rule kept
+        out["aim"] = lo
+    out["conflict"] = out["lo"] > out["hi"]
     return out
 
 
-def adjust(e: int, laps: dict, races: dict) -> tuple | None:
-    """A new leader for event e from its races (field_sweep.py --laps with
-    the sweep's driver and the bracket's), in RACE time: the stock car's
-    with the sweep's driver (R_s) and with the bracket's best (R_b, the
-    driver whose race was quickest), and the leader's in that race (R_l0 =
-    R_b less the leader's lead at that flag: the leader is near that driver
-    there, so not eased). The leader is aimed BEAT_RACE behind the bracket's
-    best and SWEEP_RACE ahead of the sweep's driver — as far ahead of the
-    sweep's as LEAD_AIM allows inside that window — and moved by the
-    difference over the race's laps. The catch-up eases a leader well ahead
-    of the player, so a leader's race time follows a slow player; what a
-    better driver must beat is its UNEASED pace. Where the window is empty
-    (the bracket no quicker than the sweep's driver in a race), the stock
-    car's second place is kept: the window's top. Returns (the leader, its
-    flying lap, the bracket driver, R_s, R_b, the race time aimed at,
-    whether the window was empty) or None."""
-    i = event_info(e, laps)
-    r = races.get(str(e), {})
-    if "sweep" not in r:
-        return None
-    better = [(r[d]["time"], d) for d in BRACKET
-              if d in r and r[d].get("flag") and r[d]["flag"][4] is not None]
-    if not better:
-        return None
-    rb, drv = min(better)
-    rs = r["sweep"]["time"]
-    rl0 = rb - r[drv]["flag"][4]
-    lo, hi = rb + BEAT_RACE, rs - SWEEP_RACE
-    empty = lo > hi
-    target = hi if empty else min(hi, max(lo, rs - LEAD_AIM))
-    m, tu, _p, dr = i["rivals"][4]
-    t_old = flying(i["track"], m, tu, dr, 0)
-    want = t_old + (target - rl0) / i["laps"]
-    cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(4) for dr in drivers_for(i["track"])]
-    lead = min(cands, key=lambda c: (abs(flying(i["track"], *c, 0) - want), c[1]))
-    return lead, flying(i["track"], *lead, 0), drv, rs, rb, target, empty
+def design(e: int, laps: dict, hard: bool = False) -> list:
+    """five rivals (model, tune, paint, driver), the back of the grid first."""
+    r = rules(e, laps, hard)
+    tr = r["track"]
+    s0 = r["s0"]
+    tunes = HARD_TUNES if hard else 4
+    cands = [(m, tu, dr) for m in range(len(C.CARS)) for tu in range(tunes) for dr in drivers_for(tr)]
+    # the pole car: the candidate nearest the aim inside the window
+    inside = [c for c in cands if r["lo"] <= flying(tr, *c, 0) <= r["hi"]]
+    lap = lambda c: flying(tr, *c, 0)  # noqa: E731
+    if hard:
+        # HARD's plausible build wins: the pole car no quicker than the low end
+        pool = inside or [c for c in cands if lap(c) >= r["lo"]] or cands
+    else:
+        # an empty window (a reach car as quick as the class car at its
+        # ceiling: the rules split the difference) or none inside it: the
+        # ceiling car still wins by half a second at least, and on the
+        # all-out circuit no reach car wins at all
+        floor = r["ceiling"][0] + 0.5 / r["laps"]
+        pool = inside or [c for c in cands if lap(c) >= floor and
+                          (tr not in C.ALL_OUT_TRACKS or lap(c) <= r["hi"])] \
+            or [c for c in cands if lap(c) >= floor] or cands
+    lead = min(pool, key=lambda c: (abs(flying(tr, *c, 0) - r["aim"]), c[1], c))
+    picks, times = {5: lead}, {5: flying(tr, *lead, 0)}
+    used_cars, used_drv = {(lead[0], lead[1])}, {lead[2]: 1}
+    targets = HARD_TARGETS if hard else TARGETS
+    cap = None if hard else (PASSABLE_ALLOUT if tr in C.ALL_OUT_TRACKS else PASSABLE) * r["stock_vmax"]
+    if cap is not None:
+        # where every car the stock car can pass on a straight is slower than
+        # the targets (a flat-out circuit: SAKURA RING), the targets move with
+        # the quickest of them, so the overlaps for passing are kept
+        quick = min(flying(tr, *c, 2) for c in cands if tables().car(*c)["AITOP"] <= cap)
+        s0 = max(s0, quick / (1 + min(targets)) * (1 + 0.005))
+    # car 4, then 3, 2, 1: each its target, none quicker than the pole car,
+    # and each at least SPACE from its neighbour on the grid ahead
+    for k in (4, 3, 2, 1):
+        want = s0 * (1 + targets[k - 1])
+        need_car = len(used_cars) + (k - 1) < 3
+        need_drv = len(used_drv) + (k - 1) < 4
+        own = r["rivals"][k - 1][0] if hard else None
+        floor = times[5] * (1 + SPACE)
+        best = None
+        for c in cands:
+            if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
+                continue
+            if cap is not None and tables().car(*c)["AITOP"] > cap:
+                continue
+            tt = flying(tr, *c, LINE_BY_CAR[k])
+            if tt < floor or abs(tt / times[k + 1] - 1) < SPACE:
+                continue
+            cost = abs(tt / want - 1) + 0.006 * ((c[0], c[1]) in used_cars) \
+                + 0.004 * used_drv.get(c[2], 0) + 0.0005 * c[1] \
+                + (0.003 * (c[0] != own) if own is not None else 0)
+            if best is None or cost < best[0]:
+                best = (cost, c)
+        c = best[1]
+        picks[k], times[k] = c, flying(tr, *c, LINE_BY_CAR[k])
+        used_cars.add((c[0], c[1]))
+        used_drv[c[2]] = used_drv.get(c[2], 0) + 1
+    return [(picks[k][0], picks[k][1], r["rivals"][k - 1][2], picks[k][2]) for k in (1, 2, 3, 4, 5)]
+
+
+def show(e: int, laps: dict, field, hard=False) -> None:
+    r = rules(e, laps, hard)
+    tr, s0 = r["track"], r["s0"]
+    t = [flying(tr, m, tu, dr, LINE_BY_CAR[k + 1]) for k, (m, tu, _p, dr) in enumerate(field)]
+    print(f"{e:2d} {r['name']:13s} {'HARD ' if hard else ''}sweep {s0:6.2f} | "
+          + " ".join(f"{x:6.2f}({100 * (x / s0 - 1):+5.1f}%)" for x in t)
+          + f" | pole window {r['lo']:.2f}..{r['hi']:.2f}{' CONFLICT' if r['conflict'] else ''}")
+
+
+def describe_rules(e: int, laps: dict, hard: bool) -> str:
+    r = rules(e, laps, hard)
+    n = r["laps"]
+    s = (f"{e:2d} {r['name']:13s} {'HARD' if hard else 'NORMAL'}: stock sweep {r['s0']:.2f}, "
+         f"stock best {r['stock_best'][0]:.2f} ({r['stock_best'][1]}), ceiling {r['ceiling'][0]:.2f} "
+         f"({r['ceiling'][1]})")
+    if not hard:
+        (t, d), rm, rp = r["reach"]
+        s += f", reach {t:.2f} ({d}, {C.CARS[rm][0]} {B.key(B.levels(rm, rp))})"
+    else:
+        (t, d), pb = r["plausible"]
+        s += f", plausible {t:.2f} ({d}, {B.describe(*pb)})"
+        if "purse" in r:
+            (t, d), pu = r["purse"]
+            s += f", purse {t:.2f} ({d})"
+    s += f"\n     pole window {r['lo']:.2f}..{r['hi']:.2f} a lap ({n} laps){' — CONFLICT' if r['conflict'] else ''}"
+    return s
+
+
+def write_fields(events, laps: dict, hard: bool) -> None:
+    """The designed fields into tools/fgt/gen_game_data.py, in place: each
+    event's rivals list in EVENTS (NORMAL) or its line in HARD_FIELDS."""
+    import re
+    p = ROOT / "tools" / "fgt" / "gen_game_data.py"
+    src = p.read_text()
+    for e in events:
+        f = design(e, laps, hard)
+        txt = "[" + ", ".join(f"({m}, {tu}, {pa}, {d})" for m, tu, pa, d in f) + "]"
+        name = C.EVENTS[e][0]
+        if hard:
+            pat = re.compile(r"^(    )\[[^\n]*\],(\s*# " + re.escape(name) + r")$", re.M)
+            src, n = pat.subn(lambda mo: f"{mo.group(1)}{txt},{mo.group(2)}", src)
+        else:
+            pat = re.compile(r"(\(\"" + re.escape(name) + r"\",[^\n]*\n     )\[[^\n]*\]\),")
+            src, n = pat.subn(lambda mo: f"{mo.group(1)}{txt}),", src)
+        assert n == 1, f"{name}: the field's line was not found once ({n})"
+        print(f"{e:2d} {name}: {txt}")
+    p.write_text(src)
 
 
 def main() -> int:
     import lines_bake
     assert lines_bake.LINE_BY_CAR == LINE_BY_CAR, "field_design: LINE_BY_CAR differs from the bake's"
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--parse", nargs="+", metavar="LOG")
     ap.add_argument("--laps", type=Path, default=LAPS_JSON)
     ap.add_argument("--design", action="store_true")
-    ap.add_argument("--keep-leaders", action="store_true",
-                    help="with --design: cars 1..4 designed against each event's leader as it stands "
-                         "in gen_game_data.py (the leaders --adjust placed): reproduces the tree's fields")
-    ap.add_argument("--hard", action="store_true",
-                    help="the HARD fields (gen_game_data.py HARD_FIELDS): design_hard")
+    ap.add_argument("--rules", action="store_true")
+    ap.add_argument("--hard", action="store_true", help="the HARD fields (gen_game_data.py HARD_FIELDS)")
     ap.add_argument("--only", default=",".join(str(e) for e in range(len(C.EVENTS))))
-    ap.add_argument("--adjust", nargs="+", metavar="RACE_LOG",
-                    help="move each leader between the bracket's best and the sweep's driver, "
-                         "from field_sweep.py --laps race logs (--driver sweep and the bracket's)")
+    ap.add_argument("--write", action="store_true",
+                    help="with --design: write the fields into gen_game_data.py (EVENTS, HARD_FIELDS)")
     a = ap.parse_args()
-    if a.parse:
-        print(json.dumps(parse(a.parse), indent=1, sort_keys=True))
-        return 0
-    laps = load_laps(a.laps)["laps"]
-    if a.hard:
-        for e in (int(x) for x in a.only.split(",")):
-            f = design_hard(e, laps)
-            i = event_info(e, laps)
-            t = [flying(i["track"], m, tu, dr, LINE_BY_CAR[k + 1]) for k, (m, tu, _p, dr) in enumerate(f)]
-            print(f"{e:2d} {i['name']:13s} sweep {i['sweep']:6.2f} best {i['best']:6.2f} | "
-                  + " ".join(f"{x:6.2f}({100 * (x / i['sweep'] - 1):+5.1f}%)" for x in t)
-                  + f" | quicker than the sweep: {sum(x < i['sweep'] for x in t)}")
-            print("     [" + ", ".join(f"({m}, {tu}, {p}, {d})" for m, tu, p, d in f) + "]")
-        return 0
-    if a.adjust and a.design:
-        races = parse_races(a.adjust)
-        for e in (int(x) for x in a.only.split(",")):
-            got = adjust(e, laps, races)
-            f = design(e, laps, got[0] if got else None)
-            show(e, laps, f)
-            print(f"     ({f'leader for {got[2]}: sweep {got[3]:.2f} best {got[4]:.2f} aim {got[5]:.2f}' + (' (no window)' if got[6] else '') if got else 'leader designed'})")
-            print("     [" + ", ".join(f"({m}, {tu}, {p}, {d})" for m, tu, p, d in f) + "]")
-        return 0
-    if a.adjust:
-        races = parse_races(a.adjust)
-        for e in (int(x) for x in a.only.split(",")):
-            if str(e) not in races:
-                continue
-            got = adjust(e, laps, races)
-            if got is None:
-                print(f"{e:2d}: no measurement or no bracket driver")
-                continue
-            lead, t, drv, rs, rb, aim, empty = got
-            m, tu, p, d = C.EVENTS[e][5][4]
-            print(f"{e:2d} {C.EVENTS[e][0]:13s} sweep {rs:6.1f} {drv} {rb:6.1f} aim {aim:6.1f}{' (no window)' if empty else ''}: "
-                  f"leader ({m}, {tu}, {p}, {d}) {flying(C.EVENTS[e][1], m, tu, d, 0):6.2f} -> "
-                  f"({lead[0]}, {lead[1]}, {p}, {lead[2]}) {t:6.2f}")
+    laps = load_laps(a.laps)
+    if a.design and a.write:
+        write_fields([int(x) for x in a.only.split(",")], laps, a.hard)
         return 0
     for e in (int(x) for x in a.only.split(",")):
-        if a.design:
-            lead = None
-            if a.keep_leaders:
-                m, tu, _p, d = C.EVENTS[e][5][4]
-                lead = (m, tu, d)
-            f = design(e, laps, lead)
-            show(e, laps, f)
-            print("     [" + ", ".join(f"({m}, {tu}, {p}, {d})" for m, tu, p, d in f) + "]")
-        else:
-            show(e, laps)
+        if a.rules:
+            print(describe_rules(e, laps, a.hard))
+            continue
+        f = design(e, laps, a.hard) if a.design else (C.HARD_FIELDS[e] if a.hard else C.EVENTS[e][5])
+        show(e, laps, f, a.hard)
+        print("     [" + ", ".join(f"({m}, {tu}, {p}, {d})" for m, tu, p, d in f) + "]")
     return 0
 
 

@@ -383,6 +383,57 @@ def test_a_car_full_of_parts_stops_at_its_ceilings_in_the_garage_and_the_race():
         assert grid == cap, f"the race was handed {grid}, the ceilings are {cap}"
 
 
+@pytest.mark.parametrize("model", [m for m, c in enumerate(CAT.CARS) if c[0] in CAT.CEILING_TRIM])
+def test_a_trimmed_car_bought_to_its_ceilings_part_by_part(model):
+    """Tuning audit-2 A2-6: a trimmed car (CEILING_TRIM: its ceiling stops
+    short of what its list adds on TOP or GRIP) driven to its ceilings
+    through the shop's pad, one part at a time, the parts that carry the
+    trimmed stat bought LAST (so the trim bites on them). After each
+    purchase the career's resolved car (US_LV) is the catalogue's rule for
+    the parts bought (gen_game_data.tuned_levels: stock + lines, held at the
+    ceilings), the price was taken, and the part raised at least one stat
+    its kind promises (gen_game_data.PROMISES — A2-2: on a trimmed car the
+    last part on a trimmed stat used to add only BRK or HND); with the whole
+    list on, US_LV is the ceilings, the garage's bars stop at their ticks,
+    and the race is handed the ceilings (US_GRID's car 0)."""
+    trim = CAT.CEILING_TRIM[CAT.CARS[model][0]]
+    cap = list(CAT.ceilings(model))
+    order = sorted(CAT.valid_parts(model),
+                   key=lambda p: (sum(d for d, t in zip(CAT.PARTS[p][3], trim) if t), p))
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=900000, model=model, parts=0, prog=11)
+        bought = []
+        for p in order:
+            g.home_pick(HOME_SHOP)
+            s.m.advance(4)
+            before = levels_now(s)
+            cursor_to(s, part_row(model, p))
+            c0 = g.credits()
+            g.tap("a", settle=20)
+            bought.append(p)
+            assert g.credits() == c0 - CAT.PARTS[p][2], f"{part_name(p)}: not its price"
+            after = levels_now(s)
+            assert after == list(CAT.tuned_levels(model, bought)), \
+                f"{CAT.CARS[model][0]} after {[part_name(q) for q in bought]}: {after}"
+            promised = CAT.PROMISES[CAT.PARTS[p][1]]
+            assert any(after[k] > before[k] for k in promised), \
+                f"{CAT.CARS[model][0]}: {part_name(p)} bought after {[part_name(q) for q in bought[:-1]]} " \
+                f"raised {[a - b for a, b in zip(after, before)]}, nothing its kind promises ({promised})"
+            g.tap("b", settle=70)
+        assert levels_now(s) == cap
+        g.home_pick(HOME_GARAGE)
+        s.m.advance(4)
+        for k, (lit, tick, closed, _gn) in enumerate(stat_bars(s)):
+            assert (lit, tick, closed) == (cap[k] + 1, [cap[k]], 15 - cap[k]), \
+                f"garage bar {k}: {(lit, tick, closed)}, ceiling {cap[k]}"
+        g.tap("b", settle=70)
+        g.enter_event(0)
+        grid = [s.m.read_u16(D.W, s.at("US_GRID") + 4 + 2 * k) for k in range(5)]
+        assert grid == cap, f"the race was handed {grid}, the ceilings are {cap}"
+
+
 def test_a_part_that_would_add_nothing_is_flagged_and_refused():
     """The shop's guard (audit-1 A1-1: "the shop must not show a gain it
     can't deliver"). The catalogue never makes the case — a car's ceilings

@@ -498,14 +498,19 @@ def test_menu_text_stays_inside_its_panels():
     row (a 16-character part name used to wrap to the left edge). One
     stated cell outside them: the tune shop's FITS caption (row 9, cols
     1..4), the label of the class badges' row, which is itself a row of
-    sprites on the showroom wall (tuning phase 1's audit, A1-8)."""
-    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26), (1, 4, 9, 9)]
+    sprites on the showroom wall (tuning phase 1's audit, A1-8) — on the
+    tune shop's page only (tuning audit-2 A2-5: the exemption applied on
+    every page, so a stray glyph there on HOME, the DEALER or the GARAGE
+    would have passed)."""
+    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
+    fits = (1, 4, 9, 9)                          # the tune shop's FITS caption
 
-    def check(s, what):
+    def check(s, what, shop=False):
+        allowed = panels + [fits] if shop else panels
         for r, row in enumerate(s.text_rows()):
             for c, ch in enumerate(row):
                 if ch != " ":
-                    assert any(c0 <= c <= c1 and r0 <= r <= r1 for c0, c1, r0, r1 in panels), \
+                    assert any(c0 <= c <= c1 and r0 <= r <= r1 for c0, c1, r0, r1 in allowed), \
                         f"{what}: {ch!r} at row {r} col {c} is outside every panel: {row!r}"
     with Session() as s:
         g = s.g
@@ -516,7 +521,7 @@ def test_menu_text_stays_inside_its_panels():
         for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.shop_rows(CAT.CARS[4][1])))):
             g.home_pick(page)
             for i in range(items):
-                check(s, f"page {page} item {i}")
+                check(s, f"page {page} item {i}", shop=page == 3)
                 g.tap("down")
             g.tap("b", settle=70)
         g.home_pick(0)                           # EVENTS
