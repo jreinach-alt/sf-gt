@@ -1338,6 +1338,9 @@ MAIN:
     sta f:US_RIV_MODE_LONG              ; ...nor the rivals' voice
     sta f:US_RIV_WAIT_LONG
     sta f:US_ENG_HOLD_LONG
+    sta f:US_ENG_WAIT_LONG              ; fgt_engine_send counts it down every
+                                        ; frame from this one, before any race
+                                        ; arms (fgsn_arm) and sets it
     ldx #0
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
     jsr Tad_QueueCommandOverride

@@ -252,6 +252,27 @@ def cents(a: int, b: int) -> float:
     return 1200.0 * math.log2(a / b) if a and b else 0.0
 
 
+# --- power-on ----------------------------------------------------------------------
+def test_the_engine_sends_state_is_written_before_it_is_read():
+    """The kit's power-on rule for the engine voice's state: fgt_engine_send
+    runs every frame from the first, and counts US_ENG_WAIT down before it
+    looks at the mode — so the boot must write it, not only fgsn_arm (the
+    int3 integration found it read from the first frame, before any race).
+    The detector drops a byte once anything writes it, and a non-zero power-
+    on value is written back by the count-down, so the byte is set to 0 at
+    power-on (the debugger's write is not the CPU's): then a read that nothing
+    wrote first stays flagged. Asked at HOME, before any race arms."""
+    with Session(uninit=True) as s:
+        names = ("US_ENG_WAIT", "US_ENG_MODE", "US_ENG_HOLD", "US_RIV_MODE", "US_RIV_WAIT")
+        at = {n: s.at(n) for n in names}
+        for a in at.values():
+            s.m.write_bytes(W, a, b"\x00")
+        s.g.boot_to_home()
+        bad = set(s.m.get_uninitialized_reads().get(W, []))
+        hit = {n: hex(a) for n, a in at.items() if a in bad}
+        assert not hit, f"read before the game wrote them: {hit}"
+
+
 # --- pitch ---------------------------------------------------------------------------
 @pytest.mark.parametrize("model", [0, 3, 7])
 def test_the_engine_voice_follows_the_cars_own_curve_every_frame(model):
