@@ -35,7 +35,7 @@ LD65    := ld65
 	split_h_irq_grad_demo shg-nograd shg-origin \
 	m7c-assets mode7_chamber railshooter rs-assets rs-probe m7_oshoot mo-assets \
 	rpg rpg-assets boss bs-assets boss_saucer sau-assets \
-	meteor_event met-assets mode7_flight m7f-assets forge_gt
+	meteor_event met-assets mode7_flight m7f-assets forge_gt rom0-check
 
 all: toy
 
@@ -2080,6 +2080,9 @@ $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
 FGT_INC := -I $(FGT_MAP) -I $(VROM) -I $(FGT) \
            $(foreach f,$(FGT_KIT) $(FGT_FEATS),-I engine/features/$(f)) \
            -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A)
+# -g: line info in the object, for the debug file ld65 writes beside the ROM
+# (make rom0-check reads it); the image's bytes are the same without it
+FGT_INC += -g
 
 # TAD audio objects: separate compilation units (tad-audio.s owns its own
 # .bss/.zeropage layout; the generated export owns AUDIO_DATA0/1). Neither is
@@ -2102,11 +2105,27 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
 	$(CA65) $(FGT_INC) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
 		-o $(BUILD)/forge_gt.o $(FGT)/main.asm
-	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ $(BUILD)/forge_gt.o \
+	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ -m $(FGT_MAP)/forge_gt.map \
+		--dbgfile $(FGT_MAP)/forge_gt.dbg $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
 	$(PY) tools/fix_checksum.py $@
 
 forge_gt: $(BUILD)/forge_gt.sfc
+
+# ---- rom0-check: the first code bank's headroom, and the second bank's rules
+# ROM0 ($80:8000, 32,704 B) holds the main loop, the NMI, the race and the
+# menu; three branches in flight each grow it. This reads the link map ld65
+# writes beside the ROM and FAILS when fewer than FGT_ROM0_MARGIN bytes are
+# left, so the bank runs out in a gate rather than in a merge's link error.
+# It also holds FARCODE's two rules (vendor/rom/lorom_4m.cfg): no jsr / jmp
+# across the bank line, and no DB-relative read of a far label — from the
+# debug info ld65 writes beside the map (docs/fgt/design.md section 3).
+FGT_ROM0_MARGIN ?= 512
+
+rom0-check: $(BUILD)/forge_gt.sfc
+	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
+		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(VROM)/lorom_4m.cfg \
+		--margin $(FGT_ROM0_MARGIN)
 
 # ---- mode7_chamber assets: the four-effect rail ----------------------------
 # The rail's art and its two matrix columns. The floor is AUTHORED from the
@@ -3227,7 +3246,7 @@ gates: | $(BUILD)
 	run split_h_persp_demo; run shp-autodemo; run racer; \
 	run mode7_chamber; run railshooter; run rs-probe; \
 	run m7_oshoot; run rpg; run boss; run boss_saucer; run meteor_event; \
-	run mode7_flight; run forge_gt; \
+	run mode7_flight; run forge_gt; run rom0-check; \
 	run seam_irq_trial; run sit-origin; run sit-mistime; \
 	run split_h_irq_grad_demo; run shg-nograd; run shg-origin; \
 	run probe-objview; \
