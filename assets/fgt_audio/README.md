@@ -80,6 +80,48 @@ and the rivals' renders the real `SET_SFX_VOLUME` ones.)
 emulator crate and models the CPU-side queue (one effect per frame, lowest id
 wins), so the wavs are what the console would play.
 
+## Capture-only silent-music build
+
+**For recording trailer footage with effects-only audio. Never the shipping
+ROM.** `build/forge_gt_silent.sfc` is the game with every song silent and
+every sound effect (the engine, the squeals, contacts, rumbles, the countdown,
+the menu blips, the jingles that are effects) exactly as it ships:
+
+```bash
+make forge_gt_silent FGT_TAD_COMPILER=/tmp/tad/target/release/tad-compiler
+```
+
+(the compiler of "Regenerating" step 3; the variable can be left off when the
+patched `tad-compiler` is on `PATH`.) `tools/fgt/silent_music.py` writes a
+copy of this project under `build/fgt_silent/` — the committed project is
+never touched — with ONE silent sample added (16 zero samples, looped at 0),
+every instrument and sample the songs name (parsed from the songs' `@`
+definition lines) pointed at it, and every one the songs SHARE with an effect
+(parsed from `sound-effects.txt`'s `set_instrument*` lines) split: the copy's
+`sound-effects.txt` names `<name>_sfx`, on the real sample, and only the
+songs' original goes silent. It prints the mapping (`silent_music.py plan`
+prints it without building); today 21 are silenced, six split (`bell`,
+`clap`, `lead_pulse`, `rim`, `snare`, `tom`), and the effects-only ones
+(`sine`, `squeal`, `rumble`, the 20 engine voices) and `ep` (used by
+nothing) are untouched.
+
+The songs, the effects and their export order are copied as they are, so the
+ids are the shipping ones — the build checks its `tad_audio_enums.inc` equals
+`export/tad_audio_enums.inc` byte for byte — and the ROM is `make forge_gt`'s
+own code object linked with the capture copy's audio data
+(`build/fgt_silent_tad_data.o`); `make forge_gt`'s output is unchanged by the
+target. The build also checks the compiler: it re-exports the committed
+project first and stops unless that reproduces `export/` byte for byte.
+
+The music voices still key on, run their envelopes and follow the song (the
+game's music commands, its fades and the effects' ducking of G and H all
+behave as shipped); they output zeros. The audio data is 31,162 B instead of
+48,565 (one ROM bank), so a song loads a few frames sooner: footage does not
+line up frame for frame with the shipping ROM. `tests/test_fgt_capture_silent.py`
+checks the mapping on the copy and, with the compiler available, builds the
+ROM and reads the S-DSP on the title (music voices live, every output 0) and
+in the menu (the blips sound).
+
 ## Numbers
 
 | | |
