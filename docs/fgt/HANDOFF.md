@@ -81,6 +81,21 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**The int3 integration** (`claude/fgt-int3`: rom0-relief + race2 + tuning +
+engine-audio + capture-silent; ROM `38809967…`, the capture-only silent ROM
+`b1e94cc0…`; ROM0 2,509 B free). Gates clean (width, tick, time, cleanroom,
+map, register, rail-registered, rom0). The modules one a process: all green
+but two known items — tuning's strict xfail `test_hard_is_won_with_upgrades`
+now XPASSes (race2 + tuning together: the five-part SPARRA RS wins HARD
+ROOKIE CUP 1 by 0.92 s; phase 2's field redesign owns it), and four
+engine-audio A/B music comparisons, red on a song-load handshake that
+straddles a frame differently on the merged code (the shipping build the
+earlier one; no command ever waited behind the engine's: paper cuts
+`dx_paper_cuts_int3.md`). Frame scans (19 runs, both consoles, none
+dropped): worst NTSC 228 / 262 (GRAND FINAL, pack), PAL 280 / 312 (WORLD GP
+1, sweep); PINE RIDGE's merge stress worst 271 / 312. The boot now writes
+`US_ENG_WAIT` (it was read from the first frame before any race armed it).
+
 On the baked-lines rollout's build after audit-1's remediation (branch
 `claude/fgt-baked-lines`; the last commit message has the md5 and the
 counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1

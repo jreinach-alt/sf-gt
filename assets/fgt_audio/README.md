@@ -102,7 +102,8 @@ definition lines) pointed at it, and every one the songs SHARE with an effect
 songs' original goes silent. It prints the mapping (`silent_music.py plan`
 prints it without building); today 21 are silenced, six split (`bell`,
 `clap`, `lead_pulse`, `rim`, `snare`, `tom`), and the effects-only ones
-(`sine`, `squeal`, `rumble`, the 20 engine voices) and `ep` (used by
+(`sine`, `squeal`, `rumble`, the 20 engine voices and the rivals' pack)
+and `ep` (used by
 nothing) are untouched.
 
 The songs, the effects and their export order are copied as they are, so the
@@ -115,8 +116,8 @@ project first and stops unless that reproduces `export/` byte for byte.
 
 The music voices still key on, run their envelopes and follow the song (the
 game's music commands, its fades and the effects' ducking of G and H all
-behave as shipped); they output zeros. The audio data is 31,162 B instead of
-48,565 (one ROM bank), so a song loads a few frames sooner: footage does not
+behave as shipped); they output zeros. The audio data is 33,735 B instead of
+51,138 (one ROM bank; measured on the int3 integration), so a song loads a few frames sooner: footage does not
 line up frame for frame with the shipping ROM. `tests/test_fgt_capture_silent.py`
 checks the mapping on the copy and, with the compiler available, builds the
 ROM and reads the S-DSP on the title (music voices live, every output 0) and
