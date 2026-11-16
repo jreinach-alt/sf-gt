@@ -2425,7 +2425,13 @@ fgtl_ptrack:
     rts
 :   .a16
     .i16
-    jmp fgtl_pfind
+    jsr fgtl_pfind                      ; (seated on its waypoint's station —
+    jsr @d                              ;  found only if its point is near it:
+    bcc :+                              ;  a car parked off the circuit was
+    jmp @lost                           ;  "found" there for the tick, a car on
+:   .a16                                ;  the road's centre at rest, and rivals
+    .i16                                ;  braked for it — and then across)
+    jmp @acr
 @on:
     .a16
     .i16
@@ -2457,6 +2463,9 @@ fgtl_ptrack:
     jsr @reckon                         ; (carried on, and then across)
     jsr @d
     bcs @lost
+@acr:
+    .a16
+    .i16
     ldy a:CAR_NX
     lda a:CAR_QX
     jsr fgtl_dn                         ; dx * nx (eighths of a texel)
