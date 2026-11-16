@@ -45,6 +45,14 @@
 .exportzp Tad_sfxQueue_sfx, Tad_sfxQueue_pan
 .export Tad_flags, Tad_audioMode
 
+;; SUPERFORGE FORK — NOT UPSTREAM TAD (vendor/tad/README.md, patches 0001,
+;; 0002 and 0003). With `TAD_SUPERFORGE_FORK` defined this file speaks the
+;; forked driver's protocol (TAD_IO_VERSION 23) and adds the three calls below;
+;; without it, it assembles to exactly the upstream bytes at TAD_IO_VERSION 20.
+.ifdef TAD_SUPERFORGE_FORK
+.export Tad_QueueCommandIfIdle, Tad_GetSfxIds, Tad_QueueSoundEffectIfIdle
+.endif
+
 
 ;; =======
 ;; DEFINES
@@ -120,7 +128,16 @@
 .assert Tad_Loader_SIZE > 64 && Tad_Loader_SIZE < 128, lderror, "Invalid Tad_Loader_Bin size"
 .assert .bankbyte(Tad_Loader_Bin) = .bankbyte(Tad_Loader_Bin + Tad_Loader_SIZE), lderror, "Tad_Loader_Bin does not fit inside a single bank"
 
+.ifdef TAD_SUPERFORGE_FORK
+;; SUPERFORGE FORK: the forked driver is 3,366 B, past upstream's $d00 sanity
+;; bound; its real bound is the driver's code bank, CODE_ADDR ($274) ..
+;; CODE_END_ADDR ($fa3 with patch 0002's state) = 3,375 B, which the driver's
+;; own assembly enforces (`.codebank`). This assert is that bound, so a driver
+;; that would not fit is refused here too.
+.assert Tad_AudioDriver_SIZE > $600 && Tad_AudioDriver_SIZE <= 3375, lderror, "Invalid Tad_AudioDriver_Bin size"
+.else
 .assert Tad_AudioDriver_SIZE > $600 && Tad_AudioDriver_SIZE < $d00, lderror, "Invalid Tad_AudioDriver_Bin size"
+.endif
 ; `Tad_AudioDriver_Bin` can cross bank boundaries
 
 
@@ -177,7 +194,14 @@ TAD_MAX_TRANSFER_PER_FRAME = 800
 ;; Used by `tad-compiler ca65-export` to verify the IO protocol in `tad-audio.s` matches the audio-driver.
 ;;
 ;; This constant MUST be increased if `LOADER_ADDR` or the IO Communication protocol changes.
+.ifdef TAD_SUPERFORGE_FORK
+;; SUPERFORGE FORK: 21 = + SET_CHANNEL_DETUNE (patch 0001), 22 = + SET_SFX_PITCH
+;; and the sfx status ports (patch 0002), 23 = + SET_SFX_VOLUME and the giving way
+;; (patch 0003)
+.export TAD_IO_VERSION : abs = 23
+.else
 .export TAD_IO_VERSION : abs = 20
+.endif
 
 
 ; MUST match `audio-driver/src/io-commands.inc`
@@ -1318,6 +1342,126 @@ Tad_QueueCommandOverride := Tad_QueueCommand::WriteCommand
 @EndIf:
     rts
 .endproc
+
+
+
+.ifdef TAD_SUPERFORGE_FORK
+;; SUPERFORGE FORK (patch 0002) — NOT UPSTREAM TAD.
+;;
+;; Queue a command only if THIS frame's `Tad_Process` will send it: the
+;; command queue and the sound-effect queue are both empty, a song is loaded,
+;; and the driver has acknowledged the previous command. A command queued
+;; this way is never still waiting in the queue next frame, so it can never
+;; make a command queued after it wait. Call it after every other queue call
+;; of the frame, immediately before `Tad_Process`.
+;;
+;; IN: A = command
+;; IN: X = first parameter
+;; IN: Y = second parameter
+;; OUT: Carry set if command added to queue
+.a8
+; I unknown
+; DB access lowram
+.proc Tad_QueueCommandIfIdle
+    bit     TadPrivate_nextCommand_id
+    bpl     ReturnFalse                     ; a command is waiting
+    pha
+    lda     Tad_sfxQueue_sfx
+    cmp     #$ff
+    bne     Busy                            ; a sound effect is waiting
+    lda     TadPrivate_state
+    cmp     #TadState::PAUSED
+    bcc     Busy                            ; no song in audio-RAM (or loading one)
+    lda     TadPrivate_previousCommand
+    cmp     f:TadIO_ToScpu::COMMAND_ACK_PORT
+    bne     Busy                            ; the last command is not acknowledged
+    pla
+    jmp     Tad_QueueCommand::WriteCommand  ; (returns carry set)
+Busy:
+    pla
+ReturnFalse:
+    clc
+    rts
+.endproc
+
+
+
+;; SUPERFORGE FORK (patch 0003) — NOT UPSTREAM TAD.
+;;
+;; Queue a sound effect only if THIS frame's `Tad_Process` will send it: the
+;; same conditions as `Tad_QueueCommandIfIdle` (both queues empty, a song
+;; playing — an effect is not sent while paused — and the previous command
+;; acknowledged). Call it after every other queue call of the frame.
+;;
+;; IN: A = sound effect id
+;; OUT: Carry set if the effect was queued (at the centre pan)
+.a8
+; I unknown
+; DB access lowram
+.proc Tad_QueueSoundEffectIfIdle
+    bit     TadPrivate_nextCommand_id
+    bpl     ReturnFalse                     ; a command is waiting
+    pha
+    lda     Tad_sfxQueue_sfx
+    cmp     #$ff
+    bne     Busy                            ; a sound effect is waiting
+    lda     TadPrivate_state
+    cmp     #TadState::PLAYING_SFX
+    bcc     Busy                            ; paused or not loaded (Tad_Process sends no effect)
+    lda     TadPrivate_previousCommand
+    cmp     f:TadIO_ToScpu::COMMAND_ACK_PORT
+    bne     Busy                            ; the last command is not acknowledged
+    pla
+    sta     Tad_sfxQueue_sfx
+    lda     #TAD_CENTER_PAN
+    sta     Tad_sfxQueue_pan
+    sec
+    rts
+Busy:
+    pla
+ReturnFalse:
+    clc
+    rts
+.endproc
+
+
+
+;; SUPERFORGE FORK (patch 0002) — NOT UPSTREAM TAD.
+;;
+;; Which sound effect each sound-effect channel is playing, as the forked
+;; driver reports it on the two S-SMP -> S-CPU ports it otherwise leaves
+;; unused (written after every IO command, before its acknowledgement, and
+;; after every sfx tick).
+;;
+;; OUT: Carry set if the report is current:
+;;        X (16 bit) = sfx channel 8's one-channel sound effect id in the low
+;;                     byte, sfx channel 9's in the high byte ($ff = none)
+;;      Carry clear if no song is loaded, or the previous command has not
+;;      been acknowledged yet (its result is not reported yet).
+.a8
+.i16
+; DB access registers or lowram
+.proc Tad_GetSfxIds
+    STATUS_PORT = $2142                     ; APUIO2 & APUIO3
+
+    lda     TadPrivate_state
+    cmp     #TadState::PAUSED
+    bcc     ReturnFalse
+    lda     TadPrivate_previousCommand
+    cmp     f:TadIO_ToScpu::COMMAND_ACK_PORT
+    bne     ReturnFalse
+    ; Read twice: a port the S-SMP writes while it is read can read wrong.
+    Retry:
+        ldx     a:STATUS_PORT
+        cpx     a:STATUS_PORT
+        bne     Retry
+    ; carry set (equal)
+    rts
+ReturnFalse:
+    clc
+    rts
+.endproc
+.endif
 
 
 

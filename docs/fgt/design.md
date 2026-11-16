@@ -25,7 +25,7 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Parts | twenty-three, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order from the car's class's list (eleven, nine, five or three) |
 | Money | prize money by finishing place; a car sells back for 60 % of its price; three careers on battery RAM, each under its driver's initials |
 | Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
-| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-one sound effects (Terrific Audio Driver) |
+| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-three sound effects, twenty of them the engine voices and six the rivals' (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
 **Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
 pauses, SELECT puts the car back on the racing line; with manual gears (an
@@ -1009,13 +1009,51 @@ light, go, lap, final lap, finish, wall, contact, gear change, pause, rescue) pl
 the player's slip, gear and rev step. Sound, HUD and effects are consumers
 of that word; none of them re-derives race state.
 
-**Sound.** The driver plays two effects at once and takes one queued effect
-a frame, so the engine note is a ladder of 24 one-grain effects a semitone
-apart, re-queued every tenth of a second if the frame's slot is free; cues
-go in the frame they happen; surface loops (squeal, kerb, off-road) fill in
-behind. The rev step comes from a five-gear model (speed as 64ths of the
-car's own top speed, by the hardware divider), and chases its target one
-step a frame — so a gear change is heard as the note falling.
+**Sound.** The driver plays two effects at once and takes ONE IO transaction
+a frame — a command or a queued effect, the command first. The engine is one
+voice: a sound effect that is a single sustained note on the car's looped
+engine sample (five families — small four, V8, flat, smooth six, prototype —
+each stock, turbo, exhaust or both; `tools/fgt/engine_voices.py`), started
+when the race arms (`fgsn_arm`: the player's model and the KINDS of the parts
+fitted pick it) and restarted only when an event has taken its channel and a
+channel is free again. Its pitch is bent every frame it may be: `fgsn_tick`
+works out the pitch from the rev step through the car's own curve (idle to
+redline, a build-time table: no multiply) plus, for a third of a second after
+the throttle is let go at revs, the lift-off pattern of the variant it plays
+(a turbo's flutter — a factory turbo's too — an exhaust's dip and crackle:
+shifts of the pitch, not a second voice); `main.asm` `fgt_engine_send`, the
+last thing in the frame before
+`Tad_Process`, sends it with the forked driver's `SET_SFX_PITCH` only when
+nothing else wants the transaction and the pitch has moved by 1/256 of itself
+or more (`Tad_QueueCommandIfIdle`; the driver reports which effect channel
+plays it, `Tad_GetSfxIds`). The music's level, the pause and every effect
+therefore always go first, and an engine command never waits into the next
+frame. Cues go in the frame they happen; surface loops (squeal, kerb,
+off-road) fill in behind on the other effect channel. The rev step comes from
+a five-gear model (speed as 64ths of the car's own top speed, by the hardware
+divider), and chases its target one step a frame — so a gear change is heard
+as the note falling. At the flag the voice is released (`SET_SFX_PITCH`'s
+release bit) in the first free frame of the fade. On a PAL frame that runs
+two race ticks (every fifth, the dearest) neither the engine nor the rivals
+send anything — the pitch waits a frame — which keeps the engine's cost off
+the frames that set the game's margin (audit-1 A1-1). Its note starts on a
+12 ms GAIN rise, not an instant key-on (A1-12).
+
+**The rivals are heard.** A rival near the player — the larger of |dx| and
+|dy| under 160 texels — is heard on the other effect channel, quieter
+(at most about 6 dB under the player's engine, louder the nearer: `fgsn_rival`,
+one pass over the five rivals' positions, no multiply): one near, its own
+family's loop at the pitch its own curve gives for the speed it is doing
+(the automatic box's map), dropping 54 cents as it passes (a 27-cent doppler
+turn either way); two or more, a two-engine loop (`rival_pack`), pitched from
+the nearest. `fgt_rival_send` plays it with what IO the engine leaves —
+music, then the player's engine, then the rivals; a start only into a free
+channel with the engine on the other, from silence; its volume faded with
+the forked driver's `SET_SFX_VOLUME` (patch 0003) — and every event takes
+the rivals' channel, never the engine's (the forked driver gives a
+low-priority effect's channel to any new effect when both are busy); the
+rivals fade back in when it is over. Measured: `docs/audit/
+forge_gt-engine-audio-impl.md` and `forge_gt-engine-audio-remediation-1.md`.
 
 **No song is cut.** The music has a level of its own (`main.asm`
 `fgt_music_tick`). Across a scene change it is the screen's brightness: down
@@ -1485,6 +1523,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_tuning_shop.py` (10) | tuning phase 1 and its remediation: per class, the shop's rows — its class's list, then the next class's greyed, nothing below, wrapping at the end — (text palette dim exactly when the class cannot take the part), the detail line (NOT FOR CLASS x / A: BUY), the FITS caption, the part's picture (the works parts' from the badges' sheet) and the four class badges in OAM, their tiles in VRAM against the ROM, the tags' palettes in CGRAM against the ROM, the screenshot's pixels; a part the class cannot take refused (career and battery unchanged); **every part bought alone through the shop on a stock car of its class raises US_LV and the bars by its whole line** (audit-1 A1-3: a part zeroed in the ROM turns it red); a car full of parts at its ceilings in US_LV, the garage's bars and the race's orders, the last part's preview its whole line; the NO GAIN guard (ceilings patched in the console's ROM memory: shown, no power/weight gain, refused); the dealer's badge for all eight cars and the bars' ticks at their ceilings; the garage's badge following the car shown |
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
 | `test_forge_gt_audio.py` (7) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads; the race hands the menu its song slice back — TAD's own transfer size 512 before the green, 64 after the flag, 512 on the menu's first frame (audit-8 A8-3 a) |
+| `test_forge_gt_engine_audio.py` (48) | the engine voice, read from the S-DSP: its VxPITCH every frame a point of the car's own curve (from `engine_voices.py`, not the ROM's table) and exactly it once the revs hold, three cars; the sample each car and parts combination plays (eight cases: the part KINDS, a factory turbo); a lift-off bending the same voice through the pattern of the variant it plays (a factory turbo flutters stock), and a stock car not at all; the restart's GAIN rise; the countdown and the rocket squeal over the engine, and the engine back after the squeal; with two events holding both channels the engine waits for one to END (the driver's own channel state); the rivals — one near in its own family at its own curve's pitch for its speed (five families), fading with distance and dropping as it passes, two near as the pack, and an event (five kinds) taking the RIVALS' channel, playing out, the rivals fading back in; the rivals' voice at its curve's pitch from the first frame it is heard, at a start and at a fade back in; an event taking the rival's channel when the rival is on channel 9 and the engine on 8; and, over whole races (two races, a pause, the flag, the sting, the results) on both consoles against a control build that never sends the pitch nor plays the rivals: every music command sent in its frame and the sequence identical, nothing waiting behind ours, every music channel's NOTES the same (the driver's own note count and each note's position, instrument and pitch, each within a frame; every song load asked for on the same frame, only the loader's ready a frame apart), no event ever ended early by the engine or the rivals, the song tick rate the same on NTSC and PAL |
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
 | `test_forge_gt_lines.py` (19) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no contact — read from the kernel's own contact hold, CF_HIT; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); a rival put as far off its line as a push can leave it (up to 40 texels, four circuits, both sides) rejoins with no jump; passes on another line with no contact (the kernel's hold) and no wheel off the road, `US_PASSN` equal to the passes that got by (the slowed pole car of the GRAND FINAL); a rival held up never crawls and never gives way for more than 3 s; a race tick-for-tick the same on either console (two circuits); the baked-lines audit-2's constructions (`tests/fgt_lines_cases.py`): two rivals released level on meeting lines never grind (GRAND CIRCUIT, PINE RIDGE), a rival in a contact hold still follows the car ahead (its CF_FOL and speed through the hold), a reversed-pace grid sorts itself into its pace order in three laps (the quickest car by every car it started behind, lapping as it does alone; no contact, no wheel off the road, no long give-way or crawl), and a reversed grid with the sweep's driver in it has no contact, give-way or crawl; and (round 4's race remediation-2) the reversed-pace passing constructions — on RED MESA and GRAND CIRCUIT every rival 1.5 % quicker alone than a car it is stuck behind is by within two of that car's laps — and the let-by ones — on the GRAND FINAL and ROOKIE CUP 2 with the sweep's driver racing, only a quicker car asks, none gives up on one car twice, none lifts with the player's car just behind it |
 | `test_forge_gt_round4.py` (30) | round 4: every car on the grid on the converter's slot for the last place (six SV_LAST values) and the badge's tiles saying it; the place a race ends in kept in the career and the battery and the next grid starting there; pole and mid-grid starts on six circuits, some with a rocket start (no two cars on one slot; no rival-rival contact from the kernel's hold; every rival onto its line, on the tarmac by CF_SURF and the floor, never put back, not stuck, round its lap); the rocket start's speed every tick against the driving model, inside / on the beep / on the green / before / after / twice / let go, NTSC and PAL tick for tick, and its squeal on an effect voice of the S-DSP from the cue's frame; a nailed start past the car beside within a second and two grid rows up on a plain one at two seconds (two circuits); NEON HARBOR's two events not won by the quickest car a new career brings (whole races); HARD's first event not won by the starting purse's quickest buy (its own test since tuning phase 1's remediation, A1-4) but won by an upgraded car (`xfail(strict=True)` until phase 2); each setting's field as the race resolved it against the catalogue, the catch-up switch, the easing; HARD's rescue hold and grass cap; the Dog-Leg flat out against braked; the start test also PRO TROPHY 2 on HARD from mid-grid, and the rivals' contact with the player's car asserted (10 ticks in 30 s at most) |

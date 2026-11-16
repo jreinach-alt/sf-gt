@@ -29,7 +29,54 @@ mvol = "u8"              # the music volume the audio driver was last sent
                          # (main.asm fgt_music_tick)
 song_next = "u8"         # a song to load once the fade-out has silenced the
                          # one playing: its id + 1 (0: none)
-code = "u8"              # non-zero: the title's code was entered this power-on
+eng_mode = "u8"          # the engine voice (main.asm fgt_engine_send): 0 none,
+                         # 1 it plays (restart it if it does not), 2 release it
+eng_sfx = "u8"           # ...its sound effect: the car's family and variant
+                         # (fgt_snd.asm fgsn_arm, from tools/fgt/engine_voices.py)
+eng_kick = "u8"          # non-zero: restart it in place (the pause keyed it off)
+eng_wait = "u8"          # frames before a start not yet heard is queued again
+                         # TICK: ok — a retry back-off in frames, not a rate
+eng_chan = "u8"          # the effect channel its pitch was last sent to (0 = 8, 1 = 9)
+eng_poll = "u8"          # frames before fgt_engine_send next reads the driver's report unasked
+                         # TICK: ok — a polling interval in frames, not a rate anything is heard at
+eng_want = "u16"         # the VxPITCH the race wants now (fgsn_tick)
+eng_sent = "u16"         # the VxPITCH last sent (0: send at the next chance)
+eng_car = "u16"          # the car's pitch curve in fgt_eng_pitch (byte offset)
+eng_pat = "u16"          # its lift-off pattern in fgt_eng_lift (byte offset)
+eng_hold = "u8"          # non-zero: this frame ran two race ticks (PAL) — the
+                         # engine and rival voices send nothing (audit-1 A1-1);
+                         # fgt_engine_send clears it
+                         # TICK: ok — a flag about this frame, not a count of frames
+eng_due = "u8"           # fgt_engine_send's scratch: bit 0 the pitch is due,
+                         # bit 6 the driver's report was read, bit 7 something
+                         # was queued this frame
+                         # TICK: ok — flags about this frame, not a count of frames
+eng_ids = "u16"          # ...the driver's report read this frame (Tad_GetSfxIds)
+                         # TICK: ok — two effect ids, not a time
+riv_mode = "u8"          # the rival voice (main.asm fgt_rival_send): 0 none,
+                         # 1 on (fgsn_rival keeps its effect, pitch, volume), 2 release
+riv_sfx = "u8"           # the rival effect wanted (a family's, or rival_pack)
+riv_kick = "u8"          # non-zero: restart it in place (the pause keyed it off)
+riv_wait = "u8"          # frames before a start not yet heard is queued again
+                         # TICK: ok — a retry back-off in frames, not a rate
+riv_vol = "u8"           # the volume fgsn_rival wants (0 .. FGSN_RIV_VMAX)
+riv_vsent = "u8"         # the volume last sent (the effect starts at 0)
+riv_on = "u8"            # the rivals' effect was started and not seen gone or released
+riv_alt = "u8"           # the last rival send was the pitch (1) or the volume (0)
+riv_near = "u8"          # the nearest rival (car * 2; 0 none)
+riv_dop = "u8"           # its doppler: 0 none, 1 closing (up), 2 opening (down)
+riv_dcar = "u8"          # ...the car the doppler is following (car * 2)
+riv_due = "u8"           # fgt_rival_send's scratch: what is due this frame (fgt_riv_due)
+                         # TICK: ok — two flags about this frame, not a count of frames
+riv_hold = "u8"          # frames the field's count has wanted the other effect
+                         # TICK: ok — a hysteresis in frames, not a rate
+riv_want = "u16"         # the VxPITCH fgsn_rival wants
+riv_psent = "u16"        # the VxPITCH last sent (0: send at the next chance)
+riv_dref = "u16"         # the nearest rival's distance at the doppler's last turn
+riv_d = "u16"            # fgsn_rival's scratch: the nearest distance (texels)
+riv_n = "u16"            # ...how many rivals are near
+riv_t = "u16"            # ...a working value
+code = "u8"             # non-zero: the title's code was entered this power-on
                          # (scenes/title.asm): a DEBUG session until power-off.
                          # Each career chosen is opened in RAM (scenes/menu.asm
                          # mn_open) and the battery is never written (fgt_save)

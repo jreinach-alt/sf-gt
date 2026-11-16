@@ -1,20 +1,22 @@
-# fgt_snd — SUPERFORGE GT's race sound (scene-scoped): the engine note, the
-# surface loops and the race cues, queued to the audio driver on the cadence
-# its sound-effect design asks for (assets/fgt_audio/README.md, "The engine
-# ladder and how to retrigger it").
+# fgt_snd — SUPERFORGE GT's race sound (scene-scoped): the race cues, the
+# surface loops, the player's engine voice (one looped note bent by the revs:
+# its pitch for the frame) and the rivals' voice (who is near, which effect,
+# how loud, what pitch) — main.asm fgt_engine_send / fgt_rival_send send what
+# this asks for with the IO the music leaves (assets/fgt_audio/README.md,
+# "The engine voice" and "The rivals").
 #
-# The driver plays two effects at once and takes ONE queued effect a frame
-# (the lowest id wins), so this feature is a small scheduler: cues go in the
-# frame they happen, the engine grain every sixth frame if the frame's slot is
-# still free, a surface grain every tenth after that.
+# The driver plays two effects at once and takes ONE IO transaction a frame
+# (a command first, else the queued effect: the lowest id wins), so the cues
+# go in the frame they happen and a surface grain every tenth frame if the
+# frame's slot is still free.
 name = "fgt_snd"
 role = "consumer"
 depends = ["audio", "fgt_race", "region"]
 
 [[claims.dp]]
 name = "fgt_sn"
-bytes = 8                # +0 frames since the engine grain was last due,
-                         # +2 an engine grain is owed, +4 frames since the
+bytes = 8                # +0 frames of the lift-off pattern still to run,
+                         # +2 the throttle bit last frame, +4 frames since the
                          # last surface grain, +6 frames until another impact
                          # may sound
 

@@ -22,6 +22,39 @@
   .endif
 .endmacro
 
+; FGT_HPROF n, aw: the ENGINE-SOUND profiling build's stamp (FGT_ENGPROF; not
+; with FGT_PROFILE, whose stamps share US_PROF): the beam's line AND dot at
+; point n, as US_PROF[2n] = V, US_PROF[2n+1] = H (a dot is 4 master clocks),
+; so a bracket of a few dozen cycles is measurable (tools/fgt/engine_cost.py).
+; Nothing in a normal build. Clobbers A; flags; aw = the caller's A width.
+; WIDTH-RISK: php / plp around one A8 window; aw re-asserts the caller's A
+; width for the assembler after the plp (I untouched).
+.macro FGT_HPROF n, aw
+  .ifdef FGT_ENGPROF
+    php
+    sep #$20
+    .a8
+    lda a:$2137
+    lda a:$213F
+    lda a:$213D
+    sta f:::US_PROF_LONG + (n) * 4
+    lda a:$213D
+    and #1
+    sta f:::US_PROF_LONG + (n) * 4 + 1
+    lda a:$213C
+    sta f:::US_PROF_LONG + (n) * 4 + 2
+    lda a:$213C
+    and #1
+    sta f:::US_PROF_LONG + (n) * 4 + 3
+    plp
+    .if (aw) = 16
+        .a16
+    .else
+        .a8
+    .endif
+  .endif
+.endmacro
+
 ; FGT_PROF5 n: FGT_PROF n for car 5 alone (X = car * 2 = 10) — the profiling
 ; build's view inside one rival's tick (tools/fgt/rival_cost.py --parts).
 ; Nothing in a normal build. Clobbers A; flags.
