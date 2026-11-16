@@ -99,7 +99,7 @@ fgtk_grad_off:
 ;   clobbers: A, X, Y, N, Z, C, V, the fgt_fscr scratch
 ;   assumes:  forced blank and the NMI masked (scene enter). The caller ORs
 ;             the four enable bits into the HDMAEN shadow
-;   tail:     rtl (behind fgtk_arm, a jsr away)
+;   tail:     rtl (behind fgtk_arm, a jsl away)
 fgtk_arm_far:
     .a16
     .i16
