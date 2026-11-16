@@ -17,6 +17,7 @@ SF_HDR_TITLE_SET = 1
 .include "fgt_lines.inc"                ; GENERATED (tools/fgt/lines_bake.py)
 .include "fgt_game.inc"                 ; GENERATED (tools/fgt/gen_game_data.py)
 .include "fgt_game_strings.inc"
+.include "fgt_records.inc"              ; GENERATED (tools/fgt/rec_seeds.py)
 .include "forge_gt.inc"
 .include "fgt_hud_obj.inc"              ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_fx.inc"                   ; GENERATED (tools/fgt/ui_convert.py)
@@ -1353,8 +1354,10 @@ MAIN:
     sta f:US_CODE_LONG                  ; the title's code: not entered
     sta f:US_RES_PLACE_LONG
     sta f:US_PAGE_LONG
+    sta f:US_LAPN_LONG                  ; (no race's laps yet)
     rep #$20
     .a16
+    jsl fgsv_rec_boot_far               ; the course records, or their seeds
     ldx #0
     jsr (sm_enter_tab, x)
     sep #$20

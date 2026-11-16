@@ -1096,13 +1096,15 @@ out — audit-3 A1); a tally weighted by the count's distance hopped between
 places two apart while two rivals ran level with the player (audit-4 B1).
 The corner arrow stays up through a change of grade the same way.
 
-**The career.** A 64-byte block (`forge_gt.inc` SV_*): the magic word, a
-checksum, credits (BCD, added in decimal mode), four garage slots each with
-a model, a paint and a 24-bit mask of fitted parts, event progress and best
-places, the driver's three initials, the options byte and (round 4) the
-place of the last race run (`SV_LAST`, byte 53: the next grid's slot); bytes
-52 and 54..63 are spare. The battery holds **three** of them (192 bytes;
-slot *s* at *s* × 64), each with its own magic word and checksum, and the
+**The career.** A 72-byte block (`forge_gt.inc` SV_*; 64 until format 4):
+the magic word, a checksum, credits (BCD, added in decimal mode), four
+garage slots each with a model, a paint and a 24-bit mask of fitted parts,
+event progress and best places, the driver's three initials, the options
+byte, (round 4) the place of the last race run (`SV_LAST`, byte 53: the
+next grid's slot) and (format 4) the career's best lap on each circuit
+(`SV_PB`, bytes 54..65: "Lap times and records" below); bytes 52 and
+66..71 are spare. The battery holds **three** of them (216 bytes; slot *s*
+at *s* × 72), each with its own magic word and checksum, and the
 block is written to its slot on every purchase, sale, change of car, change
 of option and result — except in a DEBUG session ("The code"), when nothing
 is. A slot that fails either check is an empty slot — NEW GAME on the
@@ -1111,8 +1113,9 @@ torn by a power cut loses that career (accepted; see §8).
 
 **The save format's version** (tuning phase 1; the owner: drop backward
 compatibility). The magic word is 'F' and then the format's version
-(`SV_VER`, byte 1; `FGT_SAVE_VERSION`, now **2**; the formats before it had
-'G' there, "FG"), and the checksum is seeded with the whole word. A slot of
+(`SV_VER`, byte 1; `FGT_SAVE_VERSION`, now **4** — 2 tuning phase 1, 3 its
+remediation, 4 the lap times; the formats before them had 'G' there, "FG"),
+and the checksum is seeded with the whole word. A slot of
 any other version fails the magic check and is an ordinary empty slot: NEW
 GAME, the NEW DRIVER page, and the first save writes the slot in the
 current format. There is no migration and no path that reads old data
@@ -1122,7 +1125,87 @@ mask from before the class lists all went with it).
 any of its bytes changes** — a new field, a moved one, or a value read
 differently (the parts mask was bumped for because a part's meaning for a
 car changed). `test_a_slot_saved_by_the_previous_format_reads_as_new_game_and_is_overwritten`
-holds the rule's behaviour.
+holds the rule's behaviour, and `test_a_version_3_battery_reads_as_three_empty_slots`
+holds it for a whole format-3 battery (three 64-byte careers at 0, 64, 128:
+format 4's slots at 0, 72, 144 find no magic word there).
+
+**Lap times and records** (the owner: *"I'd like to see us track each lap
+time, then display them at the end of the race when you cross the finish
+line. If you set a new record, either your personal record or a 'world
+record' it should display that."*).
+
+- *The splits.* The race clock (`US_CLOCK`: frames, seconds, minutes, in
+  race ticks of 1/60 s, shown as hundredths ×5/3) runs from the green. When
+  the player's car crosses the line to begin a lap — the crossing after the
+  start's, in `fgtr_track` — a far call (`fgt_race.asm fgtr_lap_far`, which
+  also raises the lap chime or the final-lap call it took over from
+  `fgtr_track`) stores the lap just finished: the race time now, in ticks,
+  less the race time at the last line (`US_LAPC`), into `US_LAPT[lap - 1]`
+  (`US_LAPN` counting them; six at most, `FGT_MAX_LAPS`). "Now" is the clock
+  **plus one**: `fgtr_rules` counts the crossing's own tick into the clock
+  after the cars have moved, so the last lap ends on exactly the race time
+  the clock stops at, and the splits sum to it (the first lap is from the
+  green, so it holds the run from the grid to the line). Only while the race
+  runs (phase 1): a car driven home after the flag that crossed again would
+  not be a lap. The cost is that call on a crossing tick and nothing on any
+  other; measured over whole races on both consoles in §5.
+- *The board: on RESULTS, not on the run home.* The run home is race frames
+  (NTSC 228 / PAL 280 lines at worst, of 248.9 / 296.4), its code is ROM0's
+  per-frame code, and the HUD's text layer is full; RESULTS is a menu page
+  drawn once, in its own loop, and its list held one item. So RESULTS's list
+  panel is drawn across the screen (`menu_load`: the page has no car on the
+  turntable to make room for), and `res_board_far` (FARCODE, `scenes/menu.asm`)
+  writes into it: LAP TIMES, each lap `LAP n m'ss"cc` with the quickest in
+  gold, TOTAL (the splits' sum: the race time), the career's PERSONAL BEST on
+  the circuit and the COURSE RECORD with its holder's initials, as they stand
+  after this race, and a gold banner a row — NEW PERSONAL BEST, NEW COURSE
+  RECORD, both when both. The detail strip is as before (place, prize, TIME,
+  an unlock). Because the list is not EVENTS', CONTINUE leaves through a
+  blanked reload though the backdrop is the same. The total and each lap are
+  rounded to hundredths separately, so the laps shown can add to a
+  hundredth off the total; the ticks themselves add exactly.
+- *A personal best* (`SV_PB`, one word a circuit in the career's block: its
+  best lap in ticks, 0 = none yet; each of the three careers its own). The
+  race's quickest lap is a new one when the career has none there or it is
+  quicker (an equal lap is not); it is written to the block, which the
+  RESULTS page saves with the prize.
+- *The course records* (`CR_*`, a 40-byte block of its own, claim
+  `fgt_rec_ram` beside the careers): for each circuit the record lap in ticks
+  and the three initials of the career that set it — the cartridge's, shared
+  by every career, like an arcade's high-score table. Its own magic word ('R'
+  and `FGT_SAVE_VERSION`) and checksum, by the careers' rule. Read into work
+  RAM (`US_REC`) once at power-on (`fgsv_rec_boot_far`, FARCODE); if it
+  fails either check — a new battery, or one from an earlier format — work
+  RAM gets the SEEDS, marked to be written, and they reach the battery with
+  the next save (nothing is written at power-on: a DEBUG session may
+  follow). A record beaten writes the lap and the career's initials into
+  `US_REC`; `fgsv_save` writes the block only when it changed (so a torn
+  write while buying a part cannot take the records with it). Erasing a
+  career clears every byte of its slot — its bests with it — and never
+  touches the records. There is no way to reset the records short of a
+  blank battery; one could be a held combination on DRIVERS asked twice like
+  an erase (not built: §8).
+- *The seeds* (`tools/fgt/rec_seeds.py`, a build step: `build/fgt/fgt_records.inc`).
+  Each circuit's first record is the quickest flying lap any rival on that
+  circuit is designed to run — every event held there, its NORMAL field and
+  its HARD field, each rival on its grid place's line, worked out by
+  `lines_model.py` from the build's own blobs as `field_design.py` does —
+  plus 1 %, rounded up to a tick. The holder is that rival's driver: the
+  first three letters of the driver's name (`gen_game_data.py DRIVERS`,
+  invented words). The Makefile makes it from `gen_game_data.py`, the lines
+  and the stat tables, so when the fields or the rivals' pace are
+  re-balanced the seeds follow. On this build: SUNSET BAY SHA 0'41"35, PINE
+  RIDGE ACE 0'50"86, NEON HARBOR STO 0'55"70, RED MESA ROL 0'35"23, SAKURA
+  RING CHA 0'35"55, GRAND CIRCUIT STA 0'58"48 (`rec_seeds.py --show` says
+  which rival each is). They are HARD's leaders' pace: something to beat,
+  not something a stock car beats.
+- *DEBUG sessions.* The laps are timed and shown and held against the
+  career's best and the stored records, and the banners show; nothing is
+  saved (`fgsv_save` writes nothing). The session's career is a work-RAM
+  career like any other, so its best lap there moves with it; the course
+  records are the cartridge's and a DEBUG race only compares against them —
+  `US_REC` is not changed, so another career chosen in the same session sees
+  the stored records.
 
 **DRIVERS, NEW DRIVER, OPTIONS.** Three more pages of the same list-and-
 detail menu. DRIVERS is where the scene now opens: it reads each slot into
@@ -1450,6 +1533,7 @@ profiling build is named. The tests cited re-measure them.
 | **After the flag** (audit-7 A7-1: every scan stopped at the flag; twelve frames after it the music tick loaded the podium sting — 276 bytes through the audio CPU's handshake in ONE frame, ~85 lines on top of the run home — and on a PAL two-tick frame that overran: one repeated picture) | the flag now shrinks the loader's slice to 64 bytes a frame (`FGT_STING_SLICE`; race exit restores the menu's 512): the sting loads over five frames at ~20 lines each. Whole races scanned on through the run home until the scene begins to leave (`frame_scan.py`), worst frame after the flag NTSC / PAL: ROOKIE CUP 1 171 / 227, STREET CUP 1 172 / 230, STREET CUP 2 166 / 227, STREET CUP 3 156 / 214, PRO TROPHY 3 174 / 234, WORLD GP 1 163 / 231, WORLD GP 2 174 / 235, GRAND FINAL 162 / 222; with EVERY frame after the flag made a PAL two-tick frame (`--two-ticks-home`, the worst whatever the phase the player crosses on): ROOKIE CUP 1 233, STREET CUP 2 227, WORLD GP 1 235, ROOKIE CUP 3 (cut to one lap) 240; none dropped. Before (the one-frame load): NTSC 226 (ROOKIE CUP 1) and 239 (STREET CUP 1) on the load frame; every frame after the flag a PAL two-tick one, seven races cut to one lap: 294–307 of 312 (five over 95 %), and PRO TROPHY 2 overran (one dropped frame) | `tools/fgt/frame_scan.py`; ROOKIE CUP 3 cut to one lap, through the run home, asserted on each console (PAL: every frame two ticks) by `test_the_run_home_after_the_flag_fits_too` |
 | **Round 4's race remediation** (the rocket start's bigger boost, pole and mid-grid starts, HARD, NEON HARBOR's new fields, the rival kernel's hold-follow, give-way and let-by rules) | 27 whole races through the run home on fin0 (`frame_scan.py` with `--last` and `--rocket`, NTSC and PAL): NEON HARBOR, SAKURA RING and RED MESA, the sweep's and the pack driver, NORMAL and HARD, from the back with a rocket start and from pole: worst NTSC **227 of 262** (86.6 %), PAL **290 of 312** (92.9 %) — both ROOKIE CUP 3 with the pack driver from the back, the race the rival remediation found binding (289); after the flag 217; none dropped | the remediation record §6 |
 | **Round 4's race remediation-3** (the player's car tracked on the lap and passed by the let-by's rule; a follower within six texels of its line on the tarmac without reading the floor) | 40 whole races through the run home on k9 (`0b7db690`; `frame_scan.py`, NTSC and PAL each): NEON HARBOR, SAKURA RING, PINE RIDGE and GRAND CIRCUIT, the sweep's and the pack driver, NORMAL and HARD, rocket and pole starts: worst PAL **282 of 312** (90.4 %; was 295 — ROOKIE CUP 3, pack, the start's two-tick frame), NTSC **226 of 262** (86.3 %); after the flag 220; none dropped. PINE RIDGE's merge stress (B + LEFT, frame phase 0–4, B + RIGHT, NTSC, rocket from mid-grid and pole): worst 271 of 312 (was 283) | the remediation-3 record §3 |
+| **Lap times** (the split stored on the player's line tick by a far call, `fgtr_lap_far`; ROM `bf3b1aa2`) | STREET CUP 2 (RED MESA, three laps) through the run home, frame by frame: worst NTSC **225 of 262**, PAL **266 of 312**, none dropped; the four line-crossing frames (the start's and three laps') NTSC 193 / 147 / 120 / 128 against at most 212 / 162 / 152 / 163 in the 30 frames either side, PAL 239 / 195 / 126 / 115 against 247 / 203 / 195 / 214 — the call is lost in the frame's own variation. `frame_scan.py`: WORLD GP 1 PAL **280 of 312**, GRAND FINAL with the pack driver NTSC **228 of 262** — the int3 integration's worsts exactly; after the flag 219 / 168; none dropped. ROM0 2,509 → 2,467 B free (the wide RESULTS list box in `menu_load`, the far calls); FARCODE 5,480 → 6,512 B | `test_the_lap_hook_costs_no_frame_on_either_console` (`tests/fgt_laps_probe.py`); `tools/fgt/frame_scan.py 9` (PAL), `11 --noline` (NTSC) |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
 | PAL ÷ NTSC heading turned in 2 real seconds of lock | within 3 % | same |
@@ -1613,6 +1697,9 @@ melody is taken from an existing game.
   2's account of the stock car's two wins — "the catch-up is the likely
   reason" — was wrong for GRAND FINAL: its pole car was never 8 waypoints
   ahead, so never eased; it was simply slower than designed. Audit-5 A5-11.)
+- **No way to reset the course records.** They go only with a blank or
+  older-format battery. One could be a held combination on DRIVERS, asked
+  twice like an erase; not built (the brief: say, don't build).
 - **No slipstream.** A rival as fast as the player down the straights cannot
   be passed there; the fields avoid the case rather than the game solving it.
 - **Manual gears are bare**: no clutch, no penalty for a missed gear beyond

@@ -129,8 +129,21 @@ menu_load:
     jsr fgsc_load
     MENU_BOX 1, 1, 13, 3, FGT_PANEL_HEAD_TL         ; the page title
     MENU_BOX 18, 1, 13, 3, FGT_PANEL_GLASS_TL       ; credits
-    MENU_BOX 14, 5, 17, 16, FGT_PANEL_GLASS_TL      ; the list
     MENU_BOX 1, 21, 30, 7, FGT_PANEL_GLASS_TL       ; the detail strip
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_RESULTS
+    rep #$20
+    .a16
+    beq :+
+    MENU_BOX 14, 5, 17, 16, FGT_PANEL_GLASS_TL      ; the list
+    bra :++
+:   .a16
+    .i16
+    MENU_BOX 1, 5, 30, 16, FGT_PANEL_GLASS_TL       ; RESULTS: the list across
+:   .a16                                            ; the screen, with the laps
+    .i16                                            ; (res_board_far; no car)
     jsr fgtb_arm
     jsr fgsh_arm
     stz z:US_MRELOAD
@@ -2387,6 +2400,7 @@ results_detail:
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_unlocked
 :   .a16
     .i16
+    jsl res_board_far                   ; the laps, the bests, the banners
     rts
 
 ; res_two: A = 0..99 -> two digits at cell X; X = the cell after. In/out A16
@@ -2423,8 +2437,327 @@ results_ok:
     sta f:US_SONG_NEXT_LONG             ; (main.asm fgt_music_tick)
     rep #$20
     .a16
-    lda #MP_EVENTS
+    lda #$FF                            ; RESULTS' wide list is not EVENTS':
+    sta z:US_MBG                        ; a blanked reload, though the backdrop
+    lda #MP_EVENTS                      ; is the same
     jmp menu_goto
+
+; =============================================================================
+; RESULTS' lap board (docs/fgt/design.md §3 "Lap times and records")
+; =============================================================================
+; Drawn once a page draw, so it is in the far code bank (FARCODE, $FE): jsl in,
+; rtl out, the text routines through their long entries (fgtt_putc_l), DB 0
+; and every table read long. Its own strings are here too (fgtt_puts reads
+; bank 0), written a character at a time.
+;
+;   row  6   LAP TIMES                 >CONTINUE
+;   row  8   LAP 1  0'54"21            PERSONAL BEST
+;   row  9   LAP 2  0'51"03 (gold:           0'51"03
+;   ...             the quickest)
+;   row 11                             COURSE RECORD
+;   row 12                             ACE   0'41"35
+;   row 15   TOTAL  1'45"24
+;   row 17        NEW PERSONAL BEST    (gold, one row a banner)
+;   row 18        NEW COURSE RECORD
+RB_LAPS   = 6 * 32 + 2                  ; "LAP TIMES"
+RB_LAP0   = 8 * 32 + 2                  ; the first lap's row (one row a lap)
+RB_TIME   = 6                           ; ...its time, this many cells on
+RB_TOTAL  = 15 * 32 + 2
+RB_PB     = 8 * 32 + 16                 ; (under CONTINUE)
+RB_CR     = 11 * 32 + 16
+RB_RTIME  = 6                           ; a best's time: a row down, this many on
+RB_BANNER = 17 * 32 + 7
+.assert (RB_LAP0 / 32) + FGT_MAX_LAPS < RB_TOTAL / 32, error, "menu: the laps run into TOTAL"
+
+.pushseg
+.segment "FARCODE"
+rb_strs:
+rb_s_laps:  .asciiz "LAP TIMES"
+rb_s_lap:   .asciiz "LAP"
+rb_s_total: .asciiz "TOTAL"
+rb_s_pb:    .asciiz "PERSONAL BEST"
+rb_s_cr:    .asciiz "COURSE RECORD"
+rb_s_newpb: .asciiz "NEW PERSONAL BEST"
+rb_s_newcr: .asciiz "NEW COURSE RECORD"
+
+; each string's offset in rb_strs (rb_puts reads it there, long)
+RBS_LAPS  = rb_s_laps - rb_strs
+RBS_LAP   = rb_s_lap - rb_strs
+RBS_TOTAL = rb_s_total - rb_strs
+RBS_PB    = rb_s_pb - rb_strs
+RBS_CR    = rb_s_cr - rb_strs
+RBS_NEWPB = rb_s_newpb - rb_strs
+RBS_NEWCR = rb_s_newcr - rb_strs
+
+; rb_puts: the string at rb_strs + X, from cell Y; Y = the cell after.
+; In/out A16 I16. Clobbers A, X.
+rb_puts:
+    .a16
+    .i16
+    lda f:rb_strs, x
+    and #255
+    beq @done
+    phx
+    tyx
+    jsl ::fgtt_putc_l
+    txy
+    plx
+    inx
+    bra rb_puts
+@done:
+    .a16
+    .i16
+    rts
+
+; rb_two: A = 0..99 -> two digits at cell X; X = the cell after. In/out A16
+; I16. Clobbers A, Y.
+rb_two:
+    .a16
+    .i16
+    ldy #0
+:   cmp #10
+    bcc :+
+    sbc #10
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha
+    tya
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    pla
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    rts
+
+; rb_time: A = race ticks (1/60 s, 0..35999) -> m'ss"cc at cell X, the race
+; clock's own readout (hundredths = ticks * 5 / 3); X = the cell after.
+; In/out A16 I16. Clobbers A, Y.
+; WIDTH-RISK: every pha / pla / ply here is in A16 / I16 (two bytes each).
+rb_time:
+    .a16
+    .i16
+    ldy #0
+:   cmp #(60 * 60)                      ; (a minute, in ticks)
+    bcc :+
+    sbc #(60 * 60)
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha                                 ; the ticks within the minute
+    tya
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    lda #39                             ; '
+    jsl ::fgtt_putc_l
+    pla
+    ldy #0
+:   cmp #60
+    bcc :+
+    sbc #60
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha                                 ; the ticks within the second
+    tya
+    jsr rb_two
+    lda #34                             ; "
+    jsl ::fgtt_putc_l
+    pla
+    pha
+    asl
+    asl
+    clc
+    adc 1, s                            ; * 5
+    ply
+    ldy #0
+:   cmp #3
+    bcc :+
+    sbc #3
+    iny
+    bra :-
+:   .a16
+    .i16
+    tya
+    jmp rb_two
+
+; --- res_board_far: RESULTS' lap board -----------------------------------------
+; CONTRACT res_board_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_LAPT / US_LAPN (the race's splits), US_TRACK, US_SAV (SV_PB),
+;             US_REC, US_RES_REC (what res_apply found)
+;   out:      the board's text on the surface: every lap (the quickest in
+;             gold), their total, the career's best lap here and the course
+;             record with its holder, and a gold banner a row for a new
+;             personal best and a new course record
+;   clobbers: A, X, Y, N, Z, C, FGTT_ATTR, US_MI, US_MCELL, US_MT0, US_MT2
+;   assumes:  called with jsl from results_detail (the list is drawn)
+;   tail:     rtl
+res_board_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "res_board_far"
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    ldy #RB_LAPS
+    ldx #RBS_LAPS
+    jsr rb_puts
+    ldy #RB_TOTAL
+    ldx #RBS_TOTAL
+    jsr rb_puts
+    ldy #RB_PB
+    ldx #RBS_PB
+    jsr rb_puts
+    ldy #RB_CR
+    ldx #RBS_CR
+    jsr rb_puts
+    ; ---- the laps -----------------------------------------------------------
+    lda f:US_LAPN_LONG
+    and #255
+    bne :+
+    rtl                                 ; (no race's laps: nothing more)
+:   .a16
+    .i16
+    asl
+    sta z:US_MT0                        ; laps * 2
+    jsr ::fgsv_best
+    sty z:US_MT2                        ; the quickest's index * 2
+    stz z:US_MI
+    lda #RB_LAP0
+    sta z:US_MCELL
+@lap:
+    .a16
+    .i16
+    ldx #MT_WHITE
+    lda z:US_MI
+    cmp z:US_MT2
+    bne :+
+    ldx #MT_GOLD
+:   .a16
+    .i16
+    stx z:FGTT_ATTR
+    ldy z:US_MCELL
+    ldx #RBS_LAP
+    jsr rb_puts
+    tyx
+    inx                                 ; LAP n
+    lda z:US_MI
+    lsr
+    clc
+    adc #'1'
+    jsl ::fgtt_putc_l
+    ldx z:US_MI
+    lda f:::US_LAPT_LONG, x
+    pha
+    lda z:US_MCELL
+    clc
+    adc #RB_TIME
+    tax
+    pla
+    jsr rb_time
+    lda z:US_MCELL
+    clc
+    adc #32
+    sta z:US_MCELL
+    inc z:US_MI
+    inc z:US_MI
+    lda z:US_MI
+    cmp z:US_MT0
+    bcc @lap
+    ; ---- their total: the race time ------------------------------------------
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    ldx z:US_MT0
+    lda #0
+:   dex
+    dex
+    bmi :+
+    clc
+    adc f:::US_LAPT_LONG, x
+    bra :-
+:   .a16
+    .i16
+    ldx #(RB_TOTAL + RB_TIME)
+    jsr rb_time
+    ; ---- the career's best lap here, and the course record -------------------
+    lda f:US_TRACK_LONG
+    and #255
+    asl
+    pha                                 ; circuit * 2
+    tax
+    lda f:US_SAV_LONG + SV_PB, x
+    beq :+                              ; (none: nothing to show)
+    ldx #(RB_PB + 32 + RB_RTIME)
+    jsr rb_time
+:   .a16
+    .i16
+    pla
+    sta z:US_MT2
+    asl
+    clc
+    adc z:US_MT2
+    sta z:US_MT2                        ; circuit * 6: its record
+    tax
+    lda f:US_REC_LONG + CR_TAB + CRR_TIME, x
+    ldx #(RB_CR + 32 + RB_RTIME)
+    jsr rb_time
+    stz z:US_MI
+@who:
+    .a16
+    .i16
+    lda z:US_MT2
+    clc
+    adc z:US_MI
+    tax
+    lda f:US_REC_LONG + CR_TAB + CRR_NAME, x
+    and #255
+    pha
+    lda #(RB_CR + 32)
+    clc
+    adc z:US_MI
+    tax
+    pla
+    jsl ::fgtt_putc_l
+    inc z:US_MI
+    lda z:US_MI
+    cmp #3
+    bcc @who
+    ; ---- the banners: one row each -------------------------------------------
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    lda #RB_BANNER
+    sta z:US_MCELL
+    lda f:US_RES_REC_LONG
+    and #RES_NEW_PB
+    beq :+
+    ldy z:US_MCELL
+    ldx #RBS_NEWPB
+    jsr rb_puts
+    lda z:US_MCELL
+    clc
+    adc #32
+    sta z:US_MCELL
+:   .a16
+    .i16
+    lda f:US_RES_REC_LONG
+    and #RES_NEW_CR
+    beq :+
+    ldy z:US_MCELL
+    ldx #RBS_NEWCR
+    jsr rb_puts
+:   .a16
+    .i16
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    rtl
+.popseg
 
 ; res_apply: bank the race just run — prize money, best place, the next
 ; event's unlock — and save. Runs once, when the results page is entered with
@@ -2516,6 +2849,7 @@ res_apply:
     .i16
     inc a:US_SAV + SV_DAY
     stz z:US_MCUR
+    jsl ::fgsv_laps_far                 ; the best lap: a personal best, a record?
     jmp ::fgsv_save
 
 ; =============================================================================

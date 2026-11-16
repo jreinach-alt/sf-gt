@@ -14,8 +14,15 @@ laps = "u8"              # laps in the race being run
 page = "u8"              # the menu page shown (MP_* in scenes/menu.asm)
 event = "u8"             # the event being raced, 0..11
 slot = "u8"              # which of the battery's three careers is being played
-sav = "u8[64]"           # THE CAREER: the save block (forge_gt.inc SV_*),
+sav = "u8[72]"           # THE CAREER: the save block (forge_gt.inc SV_*),
                          # mirrored to battery RAM by fgt_save
+rec = "u8[40]"           # THE COURSE RECORDS: every circuit's quickest lap and
+                         # its holder, for the whole cartridge (forge_gt.inc
+                         # CR_*), read from battery RAM at power-on (seeded if
+                         # it fails its check) and written back by fgt_save
+                         # TICK: ok — lap times in race ticks, 1/60 s on either console (scenes/race.asm)
+rec_dirty = "u8"         # non-zero: `rec` differs from the battery's copy (a
+                         # seeding, a record set) — the next save writes it
 lv = "u16[5]"            # a car's five stat levels, resolved (menu scratch
                          # and the hand-off to the race)
 lvhp = "u16"             # ...its power, hp
@@ -83,6 +90,15 @@ code = "u8"             # non-zero: the title's code was entered this power-on
 res_place = "u8"         # the last race's result: the player's place (1..6)
 res_time = "u16[3]"      # ...and race time: frames (0..59), seconds, minutes
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
+lapt = "u16[6]"          # the race's lap splits: each lap's time, in race
+                         # ticks (index k: lap k + 1; the first lap from the
+                         # green), stored by fgt_race.asm fgtr_split as the
+                         # player crosses the line; FGT_MAX_LAPS of them. They
+                         # sum to the race time
+                         # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
+lapn = "u8"              # ...how many of them this race has stored
+res_rec = "u8"           # the last race's records (RES_NEW_PB, RES_NEW_CR):
+                         # what the RESULTS page announces
 
 [scene.race]
 frames  = "u16@dp"       # one per frame the scene ran — the 60 fps witness's
@@ -168,6 +184,10 @@ gcap    = "u16"          # the player's speed cap on grass this race (8.8:
                          # TICK: ok — a speed per race tick, and a race tick is 1/60 s on either console (scenes/race.asm)
 scap    = "u16"          # ...and on sand
                          # TICK: ok — a speed per race tick, as gcap
+lapc    = "u16"          # the race time at the player's last lap line, race
+                         # ticks (fgt_race.asm fgtr_split: the next split is
+                         # the time since)
+                         # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

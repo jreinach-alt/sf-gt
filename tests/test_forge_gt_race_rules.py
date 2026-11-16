@@ -192,7 +192,7 @@ def check_race(s: Session, seen: dict, event: int):
     assert sav[SV_PROG] == event + (1 if podium else 0)
     assert ("NEXT EVENT UNLOCKED" in detail) == podium
     at = s.at("ES_S_FGT_SAVE_RAM")
-    assert s.battery_bytes()[at:at + 64] == sav, "the result was not written to the battery"
+    assert s.battery_bytes()[at:at + len(sav)] == sav, "the result was not written to the battery"
     # ---- no sprite of the race is still on the picture (audit-1 finding 1) ------
     left = [(o["i"], o["x"], o["y"], o["tile"]) for o in s.shown()]
     assert not left, f"{len(left)} sprites are on the RESULTS page: {left[:6]}"

@@ -2040,6 +2040,9 @@ FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
 FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
 FGT_TRACKS := $(FGT_A)/fgt_world.bin $(FGT_MAP)/fgt_tracks.inc
 FGT_LINES  := $(FGT_A)/fgt_lines_st.bin $(FGT_A)/fgt_lines_cell.bin $(FGT_MAP)/fgt_lines.inc
+# the course records' seeds (tools/fgt/rec_seeds.py): the rivals' designed laps,
+# so they follow any change to the fields, the lines or the stat tables
+FGT_RECS   := $(FGT_MAP)/fgt_records.inc
 
 $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
@@ -2083,6 +2086,10 @@ $(FGT_LINES) &: tools/fgt/lines_bake.py tools/fgt/trackgeom.py \
 	mkdir -p $(FGT_A) $(FGT_MAP)
 	$(PY) tools/fgt/lines_bake.py $(FGT_A) $(FGT_MAP)
 
+$(FGT_RECS): tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_model.py \
+		tools/fgt/gen_game_data.py $(FGT_LINES) $(FGT_GAME) | $(BUILD)
+	$(PY) tools/fgt/rec_seeds.py $(FGT_A) $(FGT_MAP)
+
 $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
 		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
 		$(wildcard engine/features/*/feature.toml) $(FGT)/game.toml \
@@ -2112,7 +2119,7 @@ $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
-		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) \
+		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) $(FGT_RECS) \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \

@@ -1,11 +1,13 @@
-# SUPERFORGE GT — handoff (updated 2026-11-16, phase 2: balance)
+# SUPERFORGE GT — handoff (updated 2026-11-16, int4: phase 2 balance + lap times and records)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
 round) closed with this file; round 3 (the owner's second requests: the
 initials screen, rivals' lanes and lines, rebalancing; and the remediation
 of audit-5) updated it; the baked-lines rollout (the rivals follow lines
-baked by the build, every circuit) updated §§1–4.
+baked by the build, every circuit) updated §§1–4; the lap-times sprint
+(branch `claude/fgt-laptimes`, from int3) added the lap board, personal
+bests and course records (§2 "Lap times", §3, §4, §5).
 
 ## 1. Where everything is
 
@@ -76,6 +78,20 @@ START skips (design.md §3 "The power-on intro", `tests/test_forge_gt_intro.py`;
 every test that passes the title now skips it first: `play.Career.pass_intro`).
 Its audit is owed.
 
+Lap times (branch `claude/fgt-laptimes`, from `claude/fgt-int3` at `938c733a`;
+not merged): the owner's "track each lap time, then display them at the end
+of the race … If you set a new record, either your personal record or a
+'world record' it should display that." Each lap's split is stored as the
+player crosses the line (a far call on that tick only); RESULTS shows a
+board across the screen — every lap, the quickest in gold, the total, the
+career's PERSONAL BEST on the circuit and the COURSE RECORD with its
+holder's initials — and NEW PERSONAL BEST / NEW COURSE RECORD banners. A
+best lap per circuit per career (`SV_PB`, the block now 72 bytes, format
+4); the course records one checksummed block for the cartridge, seeded from
+the rivals' designed laps by `tools/fgt/rec_seeds.py` at build time. A DEBUG
+session shows and compares but saves nothing. design.md §3 "Lap times and
+records"; the tests `tests/test_forge_gt_laptimes.py`.
+
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
@@ -107,6 +123,20 @@ real assertion. Frame scans (SAKURA RING only, per the owner): NTSC 234/262,
 PAL 285/312, none dropped. Not run, by instruction: the full suites (one
 integration pass is owed), the rest of the before table, late10.
 
+**Lap times** (`claude/fgt-laptimes`, ROM `bf3b1aa2…`; ROM0 2,467 B free,
+FARCODE 6,512 B): `tests/test_forge_gt_laptimes.py` 12 passed (each run on
+its own, one emulator at a time), eight fault plants red and restored
+byte-exact; frontend's save-related selection (`-k "save or battery or
+career or drivers or format or option or erase or debug or garage or
+only_car"`, 20 tests) and `test_forge_gt_rom0.py` green; gates clean (width,
+tick, time, cleanroom, map, register, rail-registered, rom0). Whole-race
+scans: the int3 worsts unchanged (WORLD GP 1 PAL 280, GRAND FINAL pack NTSC
+228), RED MESA 225 / 266, no frame dropped (design.md §5 "Lap times").
+**Not run on this branch:** the rest of frontend, race_rules (its whole-race
+`check_race` reads the battery at the new size), round4, race_view, region,
+lines, tuning, tuning_shop, audio, engine_audio, cars/sky/ui/show/tracks,
+intro, fgt_tools — the orchestrator holds one full suite pass for the final
+integration.
 
 **The int3 integration** (`claude/fgt-int3`: rom0-relief + race2 + tuning +
 engine-audio + capture-silent; ROM `38809967…`, the capture-only silent ROM
@@ -191,6 +221,13 @@ the rollout's.)
    each career; the showroom car small; the sprite sliver limit in packs; the
    badge trails by up to two seconds when cars are level.
 7. Owner's open choices: PyYAML; the smoother title/menu song alternates.
+8. Lap times (`claude/fgt-laptimes`): an independent audit; the full suite
+   on the integration; the owner's look at the RESULTS board and the seeded
+   records (HARD's leaders' pace: far quicker than a stock car laps). No way
+   to reset the course records (design.md §8): build one only if asked. After
+   phase 2 re-balances the fields the seeds change by themselves at the next
+   build; an existing battery keeps the records it has (they are only seeded
+   into a block that fails its check).
 
 ## 5. How to work on it without losing an afternoon
 
@@ -210,9 +247,14 @@ the rollout's.)
   `FGT_CAR_FIELDS` (68 since round 4's race remediation-2) fields of six
   words; `tools/fgt/play.py FIELDS` names them by position, so a Python
   reader only reads a ROM built with the same list.
-- The save block's layout is `forge_gt.inc` `SV_*`; byte 53 is the last
-  race's place (`SV_LAST`, round 4: the next grid's slot); bytes 52 and
-  54..63 are still spare. The checksum covers them all.
+- The save block's layout is `forge_gt.inc` `SV_*` (72 bytes since format
+  4); byte 53 is the last race's place (`SV_LAST`, round 4: the next grid's
+  slot), 54..65 the best lap on each circuit (`SV_PB`); bytes 52 and 66..71
+  are still spare. The checksum covers them all. The course records are
+  `CR_*`, a block of their own. The battery's claims are held to 256 bytes
+  (asserted in `fgt_save.asm`): past `$FF` the no-literals gate reads every
+  `#256` in the tree as a battery address (`docs/fgt/dx_paper_cuts_laptimes.md`).
+  Test code reads `SV_SIZE` from `forge_gt.inc`, never `64`.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
   wrong side of the road, or cuts bends, takes to the grass. When the AI's

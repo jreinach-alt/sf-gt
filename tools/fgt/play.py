@@ -44,7 +44,7 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "TGTE", "MFROM", "DD0", "DDD", "FOL", "PX0", "PY0", "PX1", "PY1", "TAN",
           "HELD", "LET", "PCAR", "PACC", "ABRT", "PGAP"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
-SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 64
+SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 72
 OPT_MPH, OPT_MANUAL, OPT_HARD = 1, 2, 4
 MP_HOME, MP_FILE, MP_NAME, MP_OPTIONS = 0, 6, 7, 8
 HOME_OPTIONS, HOME_SAVE = 4, 5          # rows of the HOME list
