@@ -79,16 +79,16 @@ START_COST = {
     # NORMAL: the class car at its ceiling, by its quickest driver
     (0, False): 5.0, (1, False): 3.0, (2, False): 2.3, (3, False): 2.5, (4, False): 3.2,
     (5, False): 2.5, (6, False): 4.2, (7, False): 2.0, (8, False): 1.7, (9, False): 2.1,
-    (10, False): 4.1,
+    (10, False): 4.1, (11, False): 3.2,
     # HARD: the earnings model's build, by its quickest driver
-    (0, True): 4.2, (1, True): 1.9, (2, True): 2.2, (3, True): 2.8, (4, True): 3.3,
+    (0, True): 4.2, (1, True): 1.9, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
     (5, True): 2.6, (6, True): 3.1, (7, True): 2.2, (8, True): 1.3, (9, True): 5.4,
-    (10, True): 1.4,
+    (10, True): 3.9, (11, True): 2.6,
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
 # quickest reach car), by its quickest driver
 REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 6: 0.7, 7: 1.4, 8: 1.2, 9: 3.4,
-              10: 5.6}
+              10: 5.6, 11: 1.8}
 START_COST_DEFAULT = 3.5
 
 

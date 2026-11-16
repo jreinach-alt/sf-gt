@@ -276,7 +276,7 @@ RULE_EXCEPTIONS = {
     # HARD
     (0, True): "ROOKIE CUP 1 HARD: the purse's bound on solo laps (its race costs it 2.2 s more)",
     (10, True): "WORLD GP 2 HARD: the plausible build is slower than the stock AEGIR LM",
-    (11, True): "GRAND FINAL HARD: the window is a hundredth wide",
+    (4, True): "STREET CUP 2 HARD: its race cost (6.5 s) puts the pole car 0.05 s a lap inside the stock BISON V8's best",
 }
 
 
