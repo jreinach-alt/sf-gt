@@ -1242,10 +1242,11 @@ fgtl_tick:
     .a16
     .i16
     cpy #0                              ; (the player's car has no pace: its
-    bne :+                              ;  speed, level or ahead)
-    lda a:CAR_SPD, y
-    bra @ysub
-:   .a16
+    bne @ytgt                           ;  speed, level or ahead — named
+    lda a:CAR_SPD, y                    ;  labels: an anonymous one here took
+    bra @ysub                           ;  the merge's `bra :++` above, k1-k8)
+@ytgt:
+    .a16
     .i16
     lda a:CAR_TGTE, y
 @ysub:
