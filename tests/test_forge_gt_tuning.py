@@ -241,14 +241,18 @@ def test_gearing_raises_the_top_speed_the_hud_shows():
 
 
 def test_brake_parts_shorten_the_stop():
+    # (tuning phase 1's remediation: on the class-B HALCYON C, whose list's
+    # brake part is BIG DISCS, +2 BRK — measured 6 % shorter; a PICO 13's
+    # SPORT PADS are +1. A level of BRK is a small step; every part's own
+    # line is checked on the console by test_forge_gt_tuning_shop.py)
     def stop_distance(parts):
-        tr = run(0, parts, [(200, {"b": True}), (200, {"y": True})])
+        tr = run(2, parts, [(200, {"b": True}), (200, {"y": True})])
         i = max(k for k, t in enumerate(tr) if t["joy"] & JOY_B)
         v0 = tr[i]["SPD"]
         return v0, path_length(tr[i:])
     (v_a, d_a), (v_b, d_b) = stop_distance([]), stop_distance(BRAKES)
     assert v_a == v_b, "the two cars were not doing the same speed when they braked"
-    assert d_b < d_a * 0.90, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
+    assert d_b < d_a * 0.95, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
 
 
 LEAD_IN = 240          # ticks of throttle from the grid of the oval before the corner
@@ -380,26 +384,25 @@ def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
         nose = (tr[LEAD_IN - 1]["H"] - tr[LEAD_IN + 5]["H"]) & 0xFFFF
         return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(TUNE_CAR, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
-    # (tuning phase 1's remediation: on a class-B car the tyres' part is RACE
-    # COMPOUND, +2 GRIP, and the suspension's RACE DAMPERS, +1 BRK +2 HND — the
-    # nose, not the grip)
-    assert slicks["level"] > stock["level"] and susp["level"] == stock["level"], \
-        "the catalogue no longer orders these three"
+    # (on a class-B car the tyres' part is RACE COMPOUND, +2 GRIP, and the
+    # suspension's RACE DAMPERS, +1 GRIP +2 HND)
+    assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
     half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
     for name, car in (("stock", stock), ("suspension", susp), ("tyres", slicks)):
         limit = CAT.a_lat(car["level"])
         assert abs(car["grip"] - limit) < half_a_level, \
             f"{name}: the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
-    assert slicks["grip"] > stock["grip"] * 1.12, f"slicks {slicks} against stock {stock}"
+    # (RACE COMPOUND is +2 GRIP, 5 -> 7: the table's a_lat rises 10.6 %)
+    assert slicks["grip"] > stock["grip"] * 1.08, f"slicks {slicks} against stock {stock}"
     assert susp["nose"] > stock["nose"] * 1.06, \
         f"six ticks of lock turned the nose {stock['nose']} units stock, {susp['nose']} with suspension"
 
 
 def test_a_tuned_car_covers_the_same_road_in_less_time():
     """The scripted driver takes each car through the same third of a lap of
-    SUNSET BAY; the car with every part fitted gets there sooner. (Phase 1:
-    a PICO 13 with every part it takes is at its ceilings, 4/2/5/5/9 — a
-    few per cent quicker, not the fifth it was with every part on it.)"""
+    SUNSET BAY; the car with every part fitted gets there sooner. (A PICO
+    13 with its whole list is at its ceilings, 7/5/5/6/10 — its flying lap
+    is 16 % quicker than stock: tools/fgt/tuning_laps.json.)"""
     def sector(parts):
         with Session() as s:
             on_the_grid(s, 0, parts, event=0)

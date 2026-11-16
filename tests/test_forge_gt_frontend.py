@@ -495,8 +495,11 @@ def test_save_reports_on_its_own_line():
 def test_menu_text_stays_inside_its_panels():
     """Audit-1 finding 18. Every page, every item scrolled into view: no
     glyph outside the four panels' insides, and none run on into the next
-    row (a 16-character part name used to wrap to the left edge)."""
-    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
+    row (a 16-character part name used to wrap to the left edge). One
+    stated cell outside them: the tune shop's FITS caption (row 9, cols
+    1..4), the label of the class badges' row, which is itself a row of
+    sprites on the showroom wall (tuning phase 1's audit, A1-8)."""
+    panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26), (1, 4, 9, 9)]
 
     def check(s, what):
         for r, row in enumerate(s.text_rows()):
@@ -510,7 +513,7 @@ def test_menu_text_stays_inside_its_panels():
         check(s, "HOME, no car")
         g.poke_career(credits=40000, model=4, prog=11)
         check(s, "HOME")
-        for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.PARTS))):
+        for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.shop_rows(CAT.CARS[4][1])))):
             g.home_pick(page)
             for i in range(items):
                 check(s, f"page {page} item {i}")
