@@ -1,0 +1,484 @@
+# SUPERFORGE GT — phase 2: balance (the record)
+
+Branch `claude/fgt-phase2`, from `claude/fgt-int3` at `938c733a` (round 4's
+race, tuning phase 1 and the engine audio, merged). The rival-AI
+remediation-4 was cancelled by the owner: the rivals are int3's, unchanged
+(`fgt_lines.asm` untouched). Final ROM `make forge_gt` →
+**`911562535c7391d934b44f611f3c4cee`** (4 MB), copied to
+`<resume>/builds/superforge_gt_phase2_91156253.sfc`. Paper cuts:
+`docs/fgt/dx_paper_cuts_phase2.md`. `<resume>` is the session's resume
+folder; `<scratch>` its scratch directory (transient).
+
+The owner's instructions during the sprint, applied: targeted testing (the
+sweeps that decide the design; late15 on SAKURA RING and NEON HARBOR
+only; no full suites — one integration pass later; frame scans on the
+re-baked SAKURA fields and the worst known case); remediation-4 not
+merged.
+
+## 0. What changed
+
+| | |
+|---|---|
+| SAKURA RING | the bus-stop 126 texels deep (was 64), sides 56° (were 45°), R 60 corners as before, and the pocket it encloses a wall past its kerb (the owner's decision: the cut across it is closed); re-rendered, lines re-baked (§2) |
+| Rivals | held to their car's ceilings, the player's (`menu.asm`, the event's start: `mn_caps`; was 15) |
+| Catalogue | every part raises a stat its kind promises from any state (A2-2); TURBO KIT 2/1/0/0/0 (A2-7); trims and two stock cars moved so the overlap holds on the best of the bracket with 2 % (A2-1) (§3) |
+| Fields | all twelve NORMAL and twelve HARD redesigned by `tools/fgt/field_design.py --design [--hard] --write` against the owner's rules, from the rivals' exact laps and the player's MEASURED solo laps of the builds the rules name, each race's start cost in (§4, §5) |
+| HARD | an earnings model (`tools/fgt/builds.py career`) names the build a career plausibly has at each event; the strict xfail is a real assertion (§6) |
+| Tools | `builds.py` (the builds from the catalogue), `solo_laps.py` + `solo_laps.json` (measured laps by levels and driver), `field_sweep.py --flying` (a flying lap in half the time) and `--levels`, rival-on-rival pass counting; `field_design_laps.json` retired |
+| Tests | A2-2 promises, A2-5, A2-6 console buy-to-ceiling, the overlap on the best of the bracket, the fields the designer's own and inside the rules' windows (exceptions named), SAKURA's bus-stop, round 4's HARD/NEON builds from the catalogue (A2-3) |
+
+## 1. Method
+
+**Solo laps.** A lap is a function of the car's five levels (tuning phase
+1's finding, re-confirmed: a level-poked lap equals a pad-bought car's to
+the hundredth). `field_sweep.py --flying 1 --levels A/T/G/B/H --driver D`
+writes the rows those levels select into the player's car at the green,
+parks the rivals, puts the car on the line ten waypoints before the
+circuit's slowest bend at its top speed and times one lap from three
+waypoints past it: the same lap as `--solo --stop-laps 2`'s flying lap to
+±0.04 s (47.75 = 47.75, 51.33 vs 51.37, 71.95 = 71.95) in about half the
+wall time — a lap here is ~1x real time and the machine is shared.
+`tools/fgt/solo_laps.py` keeps them (`solo_laps.json`, 430 laps), lists
+what the designers need (`need`) and writes `tuning_laps.json`.
+
+**The bracket by circuit.** All four drivers (sweep, late, late3, brake)
+were measured on 8–15 level sets a circuit first; a driver that never came
+within 0.4 % of the quickest was dropped there (`solo_laps.CIRCUIT_DRIVERS`):
+SUNSET BAY late3 + late (sweep and brake never quickest), PINE RIDGE sweep +
+brake (late and late3 leave the road in the esses, 2–5 % slower); RED MESA,
+SAKURA RING, NEON HARBOR and GRAND CIRCUIT all four. The stock class car's
+sweep lap is always measured (the careful driver's podium).
+
+**Builds** (`tools/fgt/builds.py`, from the catalogue; "quickest" ranked
+TOP, then GRIP, then ACC): STOCK, PLUS2 (the class car's two quickest
+parts), CEILING (its whole list), REACH (every car of the event's class or
+lower with its PLUS2 pair — round 4's rule; GLACIER X4 and BISON V8 count),
+PURSE (the quickest build 12,000 CR buys: the SPARRA RS + WIDE WHEELS), and
+HARD's PLAUSIBLE build (§6).
+
+**Race costs.** The first fields, set on solo laps, lost the races they
+were designed to be won: from the back of the grid the class car at its
+ceiling pays 2–6.5 s more than its solo laps (the standing lap, five cars
+to pass), a two-part car 0–1.8 s. `field_design.START_COST` (the ceiling
+car on NORMAL, the plausible build on HARD) and `REACH_COST` were measured
+per event from whole races of the first design, then two HARD events and
+the GRAND FINAL corrected from the second (`a69f9e5d`).
+
+**Whole races** (`field_sweep.py E --laps --car M --parts … [--hard]`,
+NTSC, the player at the back of the grid, one race each, frozen copies of
+the build): the event's class car at STOCK by the sweep's driver and by the
+circuit's quickest bracket driver in it, at PLUS2 and at CEILING by its
+quickest bracket driver; HARD's PLAUSIBLE and PURSE builds by theirs;
+NEON HARBOR's quickest REACH car; late15 on SAKURA RING and NEON HARBOR
+(PLUS2 and CEILING on NORMAL, PLUS2 on HARD). Rival-on-rival passes: every
+pair of rivals whose order on the road (lap, station) changed between two
+orders each held two seconds — the count `fgt_lines_cases.py swap` uses;
+`US_PASSN` (which counts passes on the player too) beside it in the raw
+results. The races of an event whose fields did not change between the
+second and final design were raced on that build (`df026739…`): its
+catalogue and those fields are byte-identical to the final ROM's; HARD
+STREET CUP 2, HARD WORLD GP 2 and the GRAND FINAL were raced on the final
+build.
+
+## 2. SAKURA RING's bus-stop
+
+**The change.** `art/fgt/tracks/track_defs.py` control points 3..6: the
+bus-stop dips 126 texels into the infield (was 64), its sides at slope 3/2
+(56°; were 45°), its flat 136 texels as before, its four corners R 60 as
+before. The lap is 9,180 texels (was 9,109), 191 waypoints (was 189).
+Following the Dog-Leg's precedent: a re-render of the UNCHANGED circuit
+first (`render_tracks.py 4`, Blender 4.2.3 headless) matched the committed
+`track4_top.png` byte for byte; then the new geometry, the converter's
+`--check` OK, the review images (`make_review.py 4`), and the build
+re-bakes the lines and stations (the bake's own on-tarmac check passed).
+Renders: `<resume>/sakura_s_curve/before_*`, `after_*`,
+`before_after_bus_stop.png` (the bus-stop cropped, before above, after
+below).
+
+**How it was measured.** The car the owner named — the SPARRA RS with its
+best two parts (`builds.plus2`: TURBO KIT + RACE MANIFOLD on the final
+catalogue; the probes ran 4/4/4/4/8, the int3 catalogue's pair) — put on the
+racing line 13 waypoints (~620 texels) before the bus-stop at its top
+speed, facing along the line, the rivals parked away, and driven to the
+waypoint 9 past it (`<scratch>/sprobe.py`, frozen builds):
+
+* **late15 as it drives** (field_sweep's own driver: brakes as late does,
+  carries 15 % over the line's advised corner speed) and **late15 with its
+  brake never pressed** (its own steering, the throttle held);
+* **fifteen flat-out aims** (2, 3 or 4 waypoints ahead; on the line and 8
+  or 16 texels either side; the throttle held).
+
+| bus-stop | late15 as it drives | late15, throttle held | best of 15 flat-out aims | flat-out aims that stay on the road |
+|---|---|---|---|---|
+| before (64 deep, 45°) | 483 ticks, 0 off the road, min 502/256 (118 km/h) | **457** ticks (26 quicker), 56 off, min 72 km/h | **353** ticks, 3 off, min **974**/988 (228 of 232 km/h) | the best one (3 ticks on the kerb's grass) |
+| after (126 deep, 56°) | **533** ticks, 0 off, min 502 (118 km/h) | 654 ticks (**121 slower**), 222 off, stuck (min 2) | 444 ticks, **96 off**, min 558 (131 km/h: the grass's cap) | **none** (97–332 ticks off each) |
+
+(The windows differ — the new bus-stop is 71 texels longer — so compare
+within a row.) The speed trace: `<resume>/sakura_s_curve/speed_trace_late15.png`
+(late15 as it drives and held, before and after); the per-tick traces are
+the JSON beside it.
+
+* **Before**, holding the throttle was 26 ticks QUICKER than late15's
+  braking, and the best flat-out line kept 228 of 232 km/h through it: the
+  owner's "rip through without slowing down", measured.
+* **After**, late15 with the throttle held is 121 ticks (2.0 s) slower than
+  braking and ends stuck in the run-off; every one of the fifteen flat-out
+  aims leaves the road, and the best of them is slowed to the grass's cap
+  (131 km/h): no line takes it flat.
+* **The minimum speed** of SPARRA+2 with late15 is 502/256 texel a tick
+  (118 km/h) before and after: the scripted drivers brake to the line's
+  ADVISED speed, which comes from the centre line's R 60 corners, the same
+  in both. That is why late15 "braked" before too — needlessly: the held
+  throttle shows it did not have to.
+
+**Not kept** (measured, the record of the search): 162 deep / R 60
+(late15 held 871 vs 563 — the same verdict, a harsher bend); 162 deep / R 140
+(the best flat aim 431 ticks with 24 off, min 3.2 texels a tick: still
+nearly flat); 144 deep / R 100 (every flat aim off the road, as kept). The
+kept one is the smallest change of the four that removes every flat line,
+and its corners keep the circuit's R 60.
+
+**What it does not do.** A flat-out line that cuts the grass between the
+bends (the best aim, 96 ticks off at the grass's cap) is quicker than the
+scripted drivers' braking (444 vs 533 ticks): they brake to the centre
+line's advisory, a careful 118 km/h. A clean braked line on the tarmac was
+not found by the probe's simple controllers either (they too cut the
+grass). The grass cap (132 km/h on NORMAL, 96 on HARD) is what punishes a
+cut — not enough: the owner's decision was a wall (below).
+
+**The first fix missed the point** (the owner, at wrap-up). The
+complaint was the CUT across the grass between the bends, and the table
+above shows it still open after the deepening: a flat-out cut over the
+grass, 444 ticks, against late15's braking, 533. The first fix measured the
+scripted drivers' braking (late15 brakes to the centre line's advisory
+whatever the geometry), not the shortcut.
+
+**The wall** (the owner's decision). The pocket the bus-stop encloses —
+inside the centre line from the first corner to the last, closed by the
+chord between them — is walled off past its kerb: `scene_core.Fields`
+`pockets` (control points 3..6, strip 6 texels: the kerb; a first try at a
+12-texel run-off strip left a near-clean flat line, 427 ticks), set in
+`track_defs.py`. Car and wall physics unchanged; the deepened bus-stop kept
+(the wall follows its inside and reads as a walled infield). Re-rendered
+(Blender 4.2.3), `tracks_convert --check` OK, review images redrawn, the
+lines re-baked (the bake's own check: every line and lane 6+ texels on the
+tarmac — rivals have no wall physics and never touch it). Renders:
+`<resume>/sakura_s_curve/wall_before_*` (deepened, no wall),
+`wall_after_*`, and `before_after_wall_bus_stop.png` (int3 above, the final
+below).
+
+Measured on the final build, the SPARRA RS + TURBO KIT + RACE MANIFOLD
+(6/4/4/4/7), from top speed 620 texels before it:
+
+| run | ticks | wall ticks | off the road | least speed |
+|---|---|---|---|---|
+| late15 as it drives (braking) | **527** | 0 | 0 | 502 (118 km/h) |
+| late15, throttle held | 1,038 | — | 532 | 0 (rescued) |
+| braked, to 680 from two waypoints before, aiming two ahead | **455** | 0 | 3 | 667 |
+| flat out into the pocket (aims 8–32 texels to its side, 2–3 ahead: the cut and the wall-ride) | **510**–976 | 18–238 | 6–296 | 0–413 |
+| flat out wide onto the OUTSIDE run-off (aims +8/+16, 3 ahead) | **430**, 455 | 5, 7 | 31, 77 | 551, 567 |
+| flat out aiming 4 ahead | not through in 1,500 ticks (pinned on the wall, the rescue putting it back where the aim drives it in again) | | | |
+
+- The cut is closed: every flat-out aim into the pocket is at least 55
+  ticks slower than the braked run (510 against 455) and 1–9 s slower than
+  late15's braking; late15 held loses 8.5 s.
+- No one is stuck for good: a car pinned square on the wall is put back on
+  the line by the automatic rescue (1.5 s going nowhere); every aim a
+  driver would steer gets through.
+- **Not closed, and stated:** a flat-out line that runs wide onto the
+  OUTSIDE run-off at the grass's cap (132 km/h) is 25 ticks quicker than
+  the best braked run found (430 against 455). That run-off is the
+  circuit's own (`runoff_out`), unchanged; walling or graveling the outside
+  of the bus-stop's bends is the next lever, not built.
+
+The test: `tests/test_forge_gt_round4.py::test_sakuras_bus_stop_pocket_cannot_be_cut`
+(late15 held at least 15 ticks slower than late15 braking; every flat-out
+aim into the pocket at least 15 ticks slower than the braked run, and
+through).
+
+## 3. The tuning calibration (tuning audit-2 A2-1..A2-7)
+
+- **A2-1** — the class overlap on the BEST of the bracket per car with 2 %:
+  every C/B car at its ceiling laps inside the next class's stock band, at
+  least 2 % slower than its quickest stock car; never quicker than any stock
+  car two classes up; a maxed A car at most 0.5 % quicker than a stock
+  AEGIR LM; the AEGIR LM with its works parts the quickest everywhere. To
+  get there: the class-C list's TOP sum 3 (was 4: the SPARRA RS and PICO 13
+  at their ceilings TOP 4), the HALCYON C's stock TOP 3 (was 4: the
+  slowest B car opens the B band upward), the GLACIER X4 trimmed TOP 1 too.
+  Three circuits (SAKURA RING left the table with its new bus-stop).
+  Margins on the quickest stock car of the next class: C maxed +3.4…+8.2 %,
+  B maxed +2.1 % (HALCYON C, PINE RIDGE)…+7.0 %; A maxed vs the stock AEGIR
+  LM −0.3 % (NOVALUX S, RED MESA)…+3.0 %. The table (best driver in
+  brackets) is design.md §1.1's, from `tools/fgt/tuning_laps.json`:
+
+| car | SUNSET BAY stock / maxed | PINE RIDGE stock / maxed | RED MESA stock / maxed |
+|---|---|---|---|
+| PICO 13 | 54.35 (late3) / 46.42 (late) | 71.47 (brake) / 64.28 (sweep) | 53.08 (late) / 44.33 (late) |
+| SPARRA RS | 51.18 (late) / 46.32 (late) | 68.78 (sweep) / 64.75 (sweep) | 49.93 (late) / 44.27 (late) |
+| HALCYON C | 48.68 (late) / 41.27 (late3) | 66.02 (sweep) / 56.23 (brake) | 47.07 (late) / 38.43 (late) |
+| BISON V8 | 44.78 (late3) / 40.62 (late3) | 62.35 (sweep) / 56.62 (sweep) | 40.98 (late3) / 37.08 (late3) |
+| GLACIER X4 | 46.12 (late3) / 41.12 (late3) | 61.87 (brake) / 56.42 (sweep) | 44.42 (late) / 38.30 (late) |
+| MERIDIAN GT | 42.18 (late3) / 38.08 (late) | 57.43 (brake) / 53.23 (brake) | 38.65 (late) / 34.28 (late) |
+| NOVALUX S | 39.60 (late3) / 37.27 (late) | 55.07 (brake) / 52.43 (brake) | 35.93 (late3) / 34.03 (late) |
+| AEGIR LM | 36.97 (late) / 36.18 (late3) | 51.70 (brake) / 50.68 (sweep) | 34.13 (late3) / 33.02 (late3) |
+
+- **A2-2** — every part raises a stat its kind promises from any state of
+  the rest of its list (`gen_game_data.PROMISES` / `check_promises`,
+  asserted by the generator; `test_every_part_raises_a_stat_its_kind_promises_whatever_was_fitted_before`;
+  on the console `test_a_trimmed_car_bought_to_its_ceilings_part_by_part`,
+  the four trimmed cars, trimmed-stat parts bought last). Lines: SPORT
+  EXHAUST 1/0/0/0/1 (was 0/1/0/0/1), CLOSE RATIOS and LIGHT FLYWHEEL
+  1/1/0/0/0 (were 0/1/0/1/0, 0/1/0/0/1: every TOP part carries ACC),
+  WIDE WHEELS 0/0/1/1/0 and SPORT TYRES 0/0/1/2/0 (tyres carry BRK). The
+  NOVALUX S's stock ACC 8 (was 9: with the A list's ACC 4 its ceiling would
+  pass the AEGIR LM's 12).
+- **A2-3** — `HARD_PURSE`, `ALLOUT_REACH`, `HARD_UPGRADED` are gone from
+  `test_forge_gt_round4.py`: the builds come from `builds.py` and their
+  drivers from the measured laps.
+- **A2-4** — `forge_gt.inc`'s save-version comment ("the part lines
+  changed"; no version bump: every part stays on its list, a mask names the
+  same parts).
+- **A2-5** — the FITS exemption on the tune shop's page only.
+- **A2-6** — the console test above.
+- **A2-7** — TURBO KIT 2/1/0/0/0 (the RACE MANIFOLD stays 1/1/0/0/0).
+
+Final ceilings (stock → ceiling): PICO 13 2/1/3/3/5 → 10/4/5/7/9; SPARRA RS
+3/2/4/4/7 → 11/4/5/8/11 (trim TOP 1 GRIP 1); HALCYON C 4/3/5/5/6 →
+9/7/9/9/10; BISON V8 6/6/4/4/3 → 11/8/8/8/7 (TOP 2); GLACIER X4 6/4/7/6/6 →
+11/7/9/10/10 (TOP 1 GRIP 2); MERIDIAN GT 7/7/8/7/8 → 11/10/10/9/9; NOVALUX S
+8/9/9/8/8 → 12/10/11/10/9 (TOP 2); AEGIR LM 11/10/12/11/10 → 12/11/13/12/11.
+
+## 4. Rivals at their ceilings
+
+`menu.asm`'s event start: a rival's level = stock + its tune step, clamped
+at `fgt_car_ceil` of its model (`mn_caps`), the player's own ceilings;
+`field_design.rival_levels` mirrors it and `test_each_setting_races_its_own_field`
+(round 4) reads the race's rows against it. ROM0: 2,504 B free (int3
+2,509). The consequence: an AEGIR LM at its ceiling with the ACE laps no
+quicker than the player's STOCK AEGIR LM on SUNSET BAY, so the late events'
+pole cars use round 4's quicker-cornering drivers (SURGE … MANIAC, corner
+shares 1.06–1.20) now allowed on every circuit; on SAKURA RING's new
+bus-stop even an AEGIR LM with the MANIAC (33.37 s) cannot reach PRO TROPHY
+2's window (33.38–33.50): recorded as an exception.
+
+## 5. The fields, by the owner's rules
+
+`field_design.py` (its docstring states them). NORMAL: the pole car
+between `lo` (the class car at its ceiling ahead at the flag by CEIL_WIN
+1.5 s, its race cost in) and `hi` (a reach car ahead by no more than
+REACH_WIN 2.5 s with its own cost in; the stock car's sweep lap 0.8 %
+slower; on NEON HARBOR every reach car behind by ALLOUT_WIN 0.5 s); the
+middle of the window, or — where it is empty — `lo` (rule 1 first). Cars
+1..4: 4.0, 6.5, 1.0, 3.5 % slower than the stock car's sweep lap (car 1 is
+held up by car 2, car 3 by car 4: each about 2.4 % quicker than the car it
+starts behind; on a flat-out circuit the targets move with the quickest car
+the stock car can pass). HARD: the pole car where the plausible build wins
+by HARD_WIN 1.5 s with its cost in, the purse's build 1.5 % a lap slower on
+the first three events; cars 1..4 at −0.5, +2.0, −3.0, −1.0 %.
+
+Exceptions (`tests/test_fgt_tools.py RULE_EXCEPTIONS`), where the rules
+cannot all hold: ROOKIE CUP 1 and 2 (two laps: the PICO 13 at its ceiling
+pays 5 s from the back, the SPARRA RS with two parts 0.4 s, and laps within
+2 % of it), PRO TROPHY 1 (a NOVALUX S with two parts laps quicker than the
+MERIDIAN GT at its ceiling), WORLD GP 2 and the GRAND FINAL (an AEGIR LM with
+two works parts is the ceiling car less one BRK level), PRO TROPHY 2 (no
+rival reaches the window), PRO TROPHY 3 (no all-out rival laps between
+57.38 and 58.31 s); HARD ROOKIE CUP 1 (the purse's bound is on solo laps),
+HARD STREET CUP 2 (its race cost puts the pole car inside the stock BISON's
+best by 0.05 s a lap), HARD WORLD GP 2 (HARD's money has no AEGIR LM yet:
+the plausible NOVALUX S is slower than the stock class car).
+
+## 6. HARD and the strict xfail
+
+The owner's rules: the purse cannot win the early events; each event is
+winnable after plausible earnings; the GRAND FINAL by the best car at its
+ceiling. The earnings model (`builds.career`): 12,000 CR; before each
+event six replays of it finished second (its second prize each); then the
+quickest build the money buys — more parts for the car it has, or that car
+sold (60 %, its parts lost) for another; then the event won (its first
+prize). It runs:
+
+| event | credits in hand | the build it wins with | spent |
+|---|---|---|---|
+| ROOKIE CUP 1 | 17,400 | SPARRA RS + SPORT EXHAUST, RACE MANIFOLD, CLOSE RATIOS (6/4/4/4/8, 17,300 CR) | 17,300 |
+| ROOKIE CUP 2 | 8,200 | SPARRA RS + SPORT ECU, PORT + POLISH, SPORT EXHAUST, RACE MANIFOLD, CLOSE RATIOS, WIDE WHEELS, SPORT SPRINGS (9/4/5/5/10, 24,900 CR) | 7,600 |
+| ROOKIE CUP 3 | 10,800 | SPARRA RS + SPORT ECU, PORT + POLISH, TURBO KIT, SPORT EXHAUST, RACE MANIFOLD, CLOSE RATIOS, WIDE WHEELS, SPORT SPRINGS, SPORT PADS, LIGHT SEATS (11/4/5/6/11, 33,700 CR) | 8,800 |
+| STREET CUP 1 | 18,800 | BISON V8 + no parts (6/6/4/4/3, 24,000 CR) | 18,120 |
+| STREET CUP 2 | 21,480 | BISON V8 + RACE CAMS, BIG DISCS, CARBON PANELS, AERO KIT (8/8/5/6/4, 45,400 CR) | 21,400 |
+| STREET CUP 3 | 25,880 | BISON V8 + RACE CAMS, LIGHT FLYWHEEL, RACE COMPOUND, RACE DAMPERS, BIG DISCS, CARBON PANELS, AERO KIT (9/8/8/7/6, 69,600 CR) | 24,200 |
+| PRO TROPHY 1 | 38,880 | BISON V8 + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, RACE DAMPERS, BIG DISCS, CARBON PANELS, STRIPPED SHELL, AERO KIT (11/8/8/8/7, 96,100 CR) | 26,500 |
+| PRO TROPHY 2 | 59,780 | MERIDIAN GT + RACE CAMS, LIGHT FLYWHEEL, RACE COMPOUND (9/9/10/8/8, 73,100 CR) | 58,700 |
+| PRO TROPHY 3 | 58,880 | MERIDIAN GT + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL (11/10/10/9/9, 99,600 CR) | 26,500 |
+| WORLD GP 1 | 120,880 | NOVALUX S + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL (12/10/11/10/9, 141,600 CR) | 114,000 |
+| WORLD GP 2 | 118,880 | NOVALUX S + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL (12/10/11/10/9, 141,600 CR) | 0 |
+| GRAND FINAL | 348,880 | AEGIR LM + QUALI MAP, VENTURI FLOOR, CARBON BRAKES (12/11/13/12/11, 316,000 CR) | 263,200 |
+
+**`test_hard_is_won_with_upgrades`** (strict xfail through tuning phase 1;
+XPASSed on int3: a SPARRA RS with five parts, 19,700 CR, won HARD ROOKIE CUP
+1 by 0.92 s). Decided from the rule: a build at or above the money the
+model gives must be able to win, so that XPASS was the rule working, not a
+fault — the model's ROOKIE CUP 1 build (the SPARRA RS + SPORT EXHAUST,
+RACE MANIFOLD, CLOSE RATIOS, 17,300 CR of the model's 17,400) is the one
+the field is designed to lose to. The test is now a real assertion,
+parametrized over ROOKIE CUP 1 and the GRAND FINAL (the AEGIR LM at its
+ceiling, asserted to be the model's build there): `US_RES_PLACE == 1` by
+the build's quickest bracket driver. Measured: ROOKIE CUP 1 won by 0.98 s
+(late3); the GRAND FINAL won by 3.57 s (sweep).
+`test_hard_is_not_won_with_the_starting_purse` covers ROOKIE CUP 1, 2 and 3
+(the purse's SPARRA RS + WIDE WHEELS: 2nd +3.6 s, 2nd +5.9 s, 3rd +14.7 s).
+
+## 7. The tables
+
+Each cell: place, margin at the flag (s; "won, field not home" — every
+rival still out when the results took over, more than the finish hold),
+the driver, rival-on-rival passes in the race. AFTER is §1's set; BEFORE is int3 (`38809967…`), cut short (below).
+
+### AFTER (this branch)
+
+#### NORMAL
+
+| event | stock | plus2 | ceiling | reach | late15 |
+|---|---|---|---|---|---|
+| 0 ROOKIE CUP 1 (SUNSET BAY) | 2nd, leader +6.0 (sweep; 1 passes) | 2nd, leader +1.5 (late3; 1 passes) | won by 3.8 (late; 1 passes) | won by 2.3 (late3; 1 passes) |  |
+| 1 ROOKIE CUP 2 (PINE RIDGE) | 2nd, leader +5.9 (sweep; 2 passes) | 2nd, leader +1.3 (brake; 2 passes) | won by 1.7 (sweep; 2 passes) | won by 2.2 (sweep; 2 passes) |  |
+| 2 ROOKIE CUP 3 (SAKURA RING) | 2nd, leader +6.0 (sweep; 2 passes) | won by 1.4 (late; 2 passes) | won by 1.9 (late; 2 passes) |  | ceiling: won by 2.1 (late15; 2 passes)<br>plus2: won by 1.6 (late15; 2 passes) |
+| 3 STREET CUP 1 (NEON HARBOR) | 2nd, leader +34.0 (sweep; 2 passes) | 2nd, leader +13.6 (late; 2 passes) | won by 4.9 (late; 2 passes) | 2nd, leader +2.3 (late; 2 passes) | plus2: 2nd, leader +8.8 (late15; 2 passes)<br>ceiling: won, field not home (late15; 2 passes) |
+| 4 STREET CUP 2 (RED MESA) | 2nd, leader +2.3 (sweep; 2 passes) | 2nd, leader +2.3 (sweep; 2 passes) | won, field not home (late3; 2 passes) |  |  |
+| 5 STREET CUP 3 (GRAND CIRCUIT) | 2nd, leader +3.9 (sweep; 2 passes) | 2nd, leader +1.5 (sweep; 2 passes) | won, field not home (sweep; 2 passes) |  |  |
+| 6 PRO TROPHY 1 (SUNSET BAY) | 2nd, leader +4.5 (sweep; 2 passes) | 2nd, leader +1.6 (late3; 2 passes) | won by 3.7 (late; 2 passes) | won by 5.1 (late3; 2 passes) |  |
+| 7 PRO TROPHY 2 (SAKURA RING) | 2nd, leader +5.8 (sweep; 1 passes) | 2nd, leader +1.3 (late; 1 passes) | won by 2.6 (late; 2 passes) | won by 2.5 (late; 2 passes) | ceiling: won by 3.5 (late15; 2 passes)<br>plus2: 2nd, leader +0.7 (late15; 1 passes) |
+| 8 PRO TROPHY 3 (NEON HARBOR) | 2nd, leader +20.1 (sweep; 2 passes) | 2nd, leader +0.6 (late; 2 passes) | won by 3.6 (late; 2 passes) | 2nd, leader +0.6 (late; 2 passes) | plus2: 2nd, leader +0.7 (late15; 2 passes)<br>ceiling: won, field not home (late15; 2 passes) |
+| 9 WORLD GP 1 (RED MESA) | 2nd, leader +1.4 (sweep; 2 passes) | won by 1.3 (late; 2 passes) | won by 4.3 (late; 2 passes) |  |  |
+| 10 WORLD GP 2 (PINE RIDGE) | 2nd, leader +0.8 (sweep; 2 passes) | won by 1.1 (brake; 2 passes) | won by 3.8 (sweep; 2 passes) |  |  |
+| 11 GRAND FINAL (GRAND CIRCUIT) | 2nd, leader +1.5 (sweep; 2 passes) | won, field not home (brake; 2 passes) | won by 2.2 (sweep; 2 passes) |  |  |
+
+#### HARD
+
+| event | stock | plus2 | ceiling | plausible | purse | late15 |
+|---|---|---|---|---|---|---|
+| 0 ROOKIE CUP 1 (SUNSET BAY) | 4th, leader +10.8 (sweep; 2 passes)<br>4th, leader +10.2 (late3; 2 passes) | 2nd, leader +0.7 (late3; 2 passes) | won by 4.1 (late; 2 passes) | won by 1.0 (late3; 4 passes) | 2nd, leader +3.6 (late; 4 passes) |  |
+| 1 ROOKIE CUP 2 (PINE RIDGE) | 4th, leader +12.4 (sweep; 1 passes)<br>4th, leader +11.8 (brake; 1 passes) | 2nd, leader +3.3 (brake; 1 passes) | 2nd, leader +0.4 (sweep; 1 passes) | won by 3.8 (sweep; 1 passes) | 2nd, leader +5.9 (sweep; 1 passes) |  |
+| 2 ROOKIE CUP 3 (SAKURA RING) | 4th, leader +16.4 (sweep; 1 passes) | won by 1.4 (late; 1 passes) | won by 1.9 (late; 1 passes) | won by 1.9 (late; 1 passes) | 3rd, leader +14.7 (late; 1 passes) | plus2: won by 1.7 (late15; 1 passes) |
+| 3 STREET CUP 1 (NEON HARBOR) | 4th, leader +16.6 (sweep; 2 passes) | won by 3.4 (late; 2 passes) | won, field not home (late; 2 passes) | won by 3.4 (late; 2 passes) |  | plus2: won, field not home (late15; 2 passes) |
+| 4 STREET CUP 2 (RED MESA) | 3rd, leader +3.9 (sweep; 1 passes)<br>3rd, leader +2.9 (late3; 1 passes) | won by 3.5 (sweep; 1 passes) | won, field not home (late3; 1 passes) | won, field not home (late3; 1 passes) |  |  |
+| 5 STREET CUP 3 (GRAND CIRCUIT) | 4th, leader +16.1 (sweep; 2 passes) | 2nd, leader +10.6 (sweep; 2 passes) | won, field not home (sweep; 2 passes) | won by 3.7 (sweep; 2 passes) |  |  |
+| 6 PRO TROPHY 1 (SUNSET BAY) | 3rd, leader +2.7 (sweep; 3 passes) | won, field not home (late3; 2 passes) | won, field not home (late; 2 passes) | won by 2.5 (late3; 2 passes) |  |  |
+| 7 PRO TROPHY 2 (SAKURA RING) | 4th, leader +12.4 (sweep; 1 passes) | won by 1.4 (late; 1 passes) | won, field not home (late; 1 passes) | won by 1.6 (late; 1 passes) |  | plus2: won by 1.9 (late15; 1 passes) |
+| 8 PRO TROPHY 3 (NEON HARBOR) | 4th, leader +15.0 (sweep; 2 passes) | won by 3.8 (late; 2 passes) | won, field not home (late; 2 passes) | won by 3.8 (late; 2 passes) |  | plus2: won, field not home (late15; 2 passes) |
+| 9 WORLD GP 1 (RED MESA) | 4th, leader +6.3 (sweep; 1 passes) | 2nd, leader +2.2 (late; 1 passes) | won by 5.3 (late; 1 passes) | won by 5.3 (late; 1 passes) |  |  |
+| 10 WORLD GP 2 (PINE RIDGE) | won, field not home (sweep; 1 passes)<br>won, field not home (brake; 1 passes) | won, field not home (brake; 1 passes) | won, field not home (sweep; 1 passes) | won by 3.8 (brake; 1 passes) |  |  |
+| 11 GRAND FINAL (GRAND CIRCUIT) | 4th, leader +10.4 (sweep; 0 passes)<br>3rd, leader +8.6 (brake; 0 passes) | won, field not home (brake; 0 passes) | won by 4.0 (sweep; 0 passes) | won by 4.0 (sweep; 0 passes) |  |  |
+
+Read against the rules:
+
+- **Rule 1, NORMAL.** The class car at its ceiling wins all twelve (1.7 s
+  at ROOKIE CUP 2 to "field not home"). The stock car with the careful
+  driver is 2nd on all twelve. The class car with two parts: 2nd on eight,
+  wins by 1.1–1.4 s on four (ROOKIE CUP 3, WORLD GP 1 and 2) and big on the
+  GRAND FINAL, where the two parts are the ceiling less one BRK level. The
+  quickest REACH car wins narrowly at ROOKIE CUP 1 and 2 and PRO TROPHY 2
+  (2.2–2.5 s) and by 5.1 s at PRO TROPHY 1 (a NOVALUX S with two parts,
+  quicker than the MERIDIAN GT at its ceiling: an exception, §5).
+- **late15** (reported apart): on SAKURA RING it wins with two parts by
+  1.6 s (ROOKIE CUP 3; was "field not home", i.e. half a lap and more) and
+  is 2nd at PRO TROPHY 2; on NEON HARBOR it is 2nd with two parts (+8.8 s,
+  +0.7 s) — rule 2 holds for it on NORMAL; on HARD it wins NEON HARBOR's two
+  with two parts (STREET CUP 1 and PRO TROPHY 3 by more than the finish
+  hold: HARD's fields are designed against the plausible build, which there
+  has as much as a two-part car or more — §5).
+- **Rule 2, NEON HARBOR.** No reach car wins: the GLACIER X4 with two parts
+  2nd +2.3 s (STREET CUP 1), the NOVALUX S with two 2nd +0.6 s (PRO TROPHY
+  3); the class car at its ceiling wins both.
+- **Rule 4, HARD.** The earnings model's build wins all twelve (1.0 s at
+  ROOKIE CUP 1 … "field not home" at STREET CUP 2); the purse is 2nd, 2nd,
+  3rd on the first three; the GRAND FINAL is won by the AEGIR LM at its
+  ceiling by 4.0 s. The stock car is off the podium on ten of twelve (3rd
+  on STREET CUP 2 and PRO TROPHY 1; on WORLD GP 2 the stock AEGIR LM wins —
+  HARD's money has none there, the exception of §5).
+- **Rule 5, passes.** One to three rival-on-rival passes in every race but
+  the HARD GRAND FINAL (none); before, none in the races measured.
+
+**SAKURA RING after the wall** (the final build; the tables above were
+raced before it): ROOKIE CUP 3 — the SPARRA RS at its ceiling won by 1.9 s
+(late), the SPARRA RS with two parts 2nd, the leader +0.8 s (late; it won
+by 1.4 s before the wall); PRO TROPHY 2 — the MERIDIAN GT at its ceiling
+won by 2.6 s (late); HARD ROOKIE CUP 3 — the earnings model's build won by
+1.9 s (late). Every field stays inside its window: none retrimmed. The
+other ten events' fields and catalogue are byte-identical between the
+builds the tables were raced on and the final one; only SAKURA RING's
+floor and lines differ.
+
+### BEFORE (int3, reduced)
+
+The before column was cut short by the owner's time limit after its first
+eleven races (int3's own records cover the rest: the tuning remediation's
+impact table — the class car at its ceiling 1st on ten of twelve NORMAL
+events, 2nd on NEON HARBOR's two; HARD 2nd on ROOKIE CUP 1 and 2, 4th on
+WORLD GP 2; and the int3 record — the stock car with the sweep's driver
+WINS ROOKIE CUP 3 and STREET CUP 3):
+
+
+### NORMAL
+
+| event | stock | plus2 | ceiling | reach | late15 |
+|---|---|---|---|---|---|
+| 0 ROOKIE CUP 1 (SUNSET BAY) | 2nd, leader +0.8 (sweep; 0 passes) | won, field not home (late3; 0 passes) | won, field not home (late3; 0 passes) |  |  |
+| 1 ROOKIE CUP 2 (PINE RIDGE) | 2nd, leader +0.9 (sweep; 0 passes) | won by 4.1 (late3; 0 passes) | won, field not home (late3; 0 passes) |  |  |
+| 2 ROOKIE CUP 3 (SAKURA RING) | won by 0.2 (sweep; 0 passes) | won, field not home (late3; 0 passes) | won, field not home (late3; 0 passes) |  | plus2: won, field not home (late15; 0 passes) |
+| 3 STREET CUP 1 (NEON HARBOR) | 2nd, leader +36.7 (sweep; 0 passes) |  |  |  |  |
+
+
+|---|---|---|---|---|---|---|
+
+## 8. Frame scans
+
+Per the owner's instruction, SAKURA RING only (the changed circuit and its
+re-baked lines), one event on each setting and console
+(`tools/fgt/frame_scan.py`, the final build, the sweep's driver, through
+the run home):
+
+| scan | worst frame to the flag | after the flag | dropped |
+|---|---|---|---|
+| ROOKIE CUP 3, NORMAL, NTSC | 234 of 262 lines (89.3 %) | 153 (58.4 %) | 0 |
+| PRO TROPHY 2, HARD, PAL | 285 of 312 lines (91.3 %; a two-tick frame) | 221 (70.8 %) | 0 |
+
+Both under the 95 % budget (int3's worst: NTSC 228/262, PAL 280/312, on
+other circuits; not re-scanned).
+
+## 9. Tests and gates
+
+Targeted, by the owner's instruction (no full suites: one integration
+pass is owed), on the final build unless stated, one module a process,
+at most two emulator processes:
+
+| tests | result (verbatim summary line) |
+|---|---|
+| `tests/test_fgt_tools.py` (the catalogue, promises A2-2, overlap A2-1, fields the designer's own, rules windows) | `19 passed in 198.09s (0:03:18)` (before the wall; the module reads no floor) |
+| `test_forge_gt_round4.py -k pocket_cannot_be_cut` (SAKURA's wall) | `1 passed, 34 deselected in 126.89s (0:02:06)` |
+| `test_forge_gt_round4.py -k hard_is_won` (the former strict xfail: ROOKIE CUP 1, GRAND FINAL) | `2 passed, 33 deselected in 434.38s (0:07:14)` (ROOKIE CUP 1 won by 0.98 s, late3; GRAND FINAL by 4.05 s, sweep) |
+| `test_forge_gt_tuning_shop.py -k trimmed` (A2-6, four trimmed cars bought to their ceilings) | `4 passed, 10 deselected in 68.07s (0:01:08)` (before the wall: menus only) |
+| `test_forge_gt_frontend.py -k panels` (A2-5) | `2 passed, 39 deselected in 14.06s` (before the wall: menus only) |
+| round 4's purse and NEON HARBOR tests | not re-run as tests; their races are the tables' (§7: the purse 2nd/2nd/3rd; NEON HARBOR's quickest reach car 2nd on both), the same commands on the same fields |
+
+Gates, `make width-check tick-check time-check cleanroom map-check register
+rail-registered rom0-check`: each exit 0 (run before the wall; cleanroom
+and rom0-check re-run on the final build: clean; ROM0 2,504 B free, margin
+512). Not run, by instruction: the engine-audio, lines and race-rules
+modules, the full suites.
+
+## 10. Not done, and what to watch
+
+- The tables are one race each; a race's margin moves by a second with a
+  rival's pass or the player's start (the windows carry 1.5 s for that).
+- Rule 1's "+1–2 parts only narrowly" cannot hold where a two-part car is
+  the ceiling car less a level of BRK (AEGIR LM, WORLD GP 2 and the GRAND
+  FINAL) or the next car of the class (NOVALUX S at PRO TROPHY 1): there
+  the class car at its ceiling wins and the two-part car wins too (§7).
+- SAKURA RING's bus-stop: the cut across its pocket is closed by the
+  wall; a flat-out line wide over the OUTSIDE run-off at the grass's cap is
+  still 25 ticks quicker than the best braked line found (§2) — the next
+  lever is that run-off, not built. The SAKURA events were re-raced on the
+  walled build for their decisive cars only (§7, the note under it).
+- The before table is reduced (§7); the after table's late10 is not run
+  (late15 only, on SAKURA RING and NEON HARBOR).

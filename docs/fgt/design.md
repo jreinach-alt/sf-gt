@@ -157,58 +157,84 @@ stat totals, which did not hold on the road (audit-1 A1-1, A1-2). Now:
   byte 7 (`fgt_car_tab`).
 - **The ceilings** (`ceilings`, `CEILING_TRIM`; `fgt_car_ceil`, whose pad
   bytes are 0): stock + everything the car's list adds, less a TRIM of a
-  level or two of TOP or GRIP on a class's better cars (SPARRA RS TOP 1 GRIP
-  1, BISON V8 TOP 2, GLACIER X4 GRIP 2, NOVALUX S TOP 2). A trim never falls
-  inside a part's whole line — every part on a trimmed car's list also
-  carries a level of a stat the trim does not touch, or more of the trimmed
-  stat than the trim (asserted by the generator) — so **every part on a
-  list raises a level from any state, in any order, and the ceilings are
-  reached only with the whole list on** (`tests/test_fgt_tools.py` checks
-  every subset). On an untrimmed car every part adds its whole line, always.
+  level or two of TOP or GRIP on a class's better cars (phase 2: SPARRA RS
+  TOP 1 GRIP 1, BISON V8 TOP 2, GLACIER X4 TOP 1 GRIP 2, NOVALUX S TOP 2). A
+  trim never falls inside a part's whole line — every part on a trimmed
+  car's list also carries a level of a stat the trim does not touch, or
+  more of the trimmed stat than the trim (asserted by the generator) — so
+  **every part on a list raises a level from any state, in any order, and
+  the ceilings are reached only with the whole list on**
+  (`tests/test_fgt_tools.py` checks every subset). And (phase 2, tuning
+  audit-2 A2-2) every part raises a stat ITS KIND PROMISES from any state
+  (`gen_game_data.PROMISES`: engine, turbo, exhaust and gearbox ACC or TOP;
+  tyres GRIP or BRK; suspension HND or GRIP; brakes BRK; weight ACC, BRK or
+  HND; aero GRIP or HND — `check_promises`, run by the generator and by
+  `test_every_part_raises_a_stat_its_kind_promises_whatever_was_fitted_before`;
+  on a console, `test_a_trimmed_car_bought_to_its_ceilings_part_by_part`
+  buys each trimmed car's list through the shop's pad, the trimmed parts
+  last). Before it, the last part bought on a trimmed stat could add only
+  BRK or HND (CLOSE RATIOS gave brakes, SPORT EXHAUST and LIGHT FLYWHEEL
+  handling, WIDE WHEELS handling): now every part with TOP also carries
+  ACC (SPORT EXHAUST 1/0/0/0/1, CLOSE RATIOS and LIGHT FLYWHEEL 1/1/0/0/0),
+  and the tyres carry BRK (WIDE WHEELS 0/0/1/1/0, SPORT TYRES 0/0/1/2/0).
+  The TURBO KIT, which shared the 2,600 CR RACE MANIFOLD's line for 6,400 CR
+  (A2-7), is 2/1/0/0/0: the class-C list's most power. Two stock cars moved
+  to make room for the overlap's 2 % (below): the HALCYON C 4/3/5/5/6 (was
+  TOP 4: the slowest B car now opens the band upward) and the NOVALUX S
+  8/9/9/8/8 (was ACC 9: with the A list's ACC its ceiling would be 13,
+  past the AEGIR LM's 12).
 
 | car | class | stock | maxed within its list = ceiling | list |
 |---|---|---|---|---|
-| PICO 13 | C | 2/1/3/3/5 | 7/5/5/6/10 | 11 parts |
-| SPARRA RS | C | 3/2/4/4/7 | 8/5/5/7/12 (trim TOP 1, GRP 1) | 11 |
-| HALCYON C | B | 4/4/5/5/6 | 8/8/9/9/11 | 9 |
-| BISON V8 | B | 6/6/4/4/3 | 10/8/8/8/8 (trim TOP 2) | 9 |
-| GLACIER X4 | B | 6/4/7/6/6 | 10/8/9/10/11 (trim GRP 2) | 9 |
-| MERIDIAN GT | A | 7/7/8/7/8 | 10/10/10/9/10 | 5 |
-| NOVALUX S | A | 9/9/9/8/8 | 12/10/11/10/10 (trim TOP 2) | 5 |
-| AEGIR LM | S | 11/10/12/11/10 | 12/11/13/12/11 | 3 |
+| PICO 13 | C | 2/1/3/3/5 | 10/4/5/7/9 | 11 parts |
+| SPARRA RS | C | 3/2/4/4/7 | 11/4/5/8/11 (trim TOP 1, GRP 1) | 11 parts |
+| HALCYON C | B | 4/3/5/5/6 | 9/7/9/9/10 | 9 parts |
+| BISON V8 | B | 6/6/4/4/3 | 11/8/8/8/7 (trim TOP 2) | 9 parts |
+| GLACIER X4 | B | 6/4/7/6/6 | 11/7/9/10/10 (trim TOP 1, GRP 2) | 9 parts |
+| MERIDIAN GT | A | 7/7/8/7/8 | 11/10/10/9/9 | 5 parts |
+| NOVALUX S | A | 8/9/9/8/8 | 12/10/11/10/9 (trim TOP 2) | 5 parts |
+| AEGIR LM | S | 11/10/12/11/10 | 12/11/13/12/11 | 3 parts |
 
-- **The overlap, on the road** (audit-1 A1-2). The lists, lines and trims
-  were set by MEASURED solo flying laps — `tools/fgt/field_sweep.py`'s own
-  driver, the rivals parked — on four circuits, and `tools/fgt/tuning_laps.json`
-  holds them, each with the five levels it was measured at (a lap is a
-  function of the levels alone; `test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road`
-  goes red if the catalogue no longer makes those levels). Stated rule:
-  every car maxed within its list laps **inside the next class's stock
-  band** — quicker than its slowest stock car, slower than its quickest
-  (tolerance 0.5 % of a lap; every lap measured is in fact strictly inside)
-  — and never quicker than any stock car two classes up; a maxed class-A car
-  is never more than 0.5 % quicker than the stock AEGIR LM (measured: 0.0 %
-  to 2.7 % slower — "some overlap", approached, not beaten) and quicker than
-  the stock NOVALUX S; the AEGIR LM with its works parts is the quickest car
-  in the game. Flying laps, seconds:
+- **The overlap, on the road** (audit-1 A1-2; phase 2, tuning audit-2
+  A2-1). The lists, lines and trims are set by MEASURED solo flying laps —
+  `tools/fgt/solo_laps.py`: each set of five levels written into the
+  player's car at the green, the rivals parked (`field_sweep.py --flying`),
+  by the bracket's drivers, and each car's lap is the BEST of them (each car
+  driven its own best way; on one driver the margins were thinner than the
+  1.5 % the drivers spread, A2-1). `tools/fgt/tuning_laps.json` holds them
+  on three circuits, each with its levels and every driver's lap
+  (`test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road`
+  goes red if the catalogue no longer makes those levels). SAKURA RING left
+  the table with its new bus-stop (phase 2; its laps are in solo_laps.json).
+  Stated rule: every car maxed within its list laps **inside the next
+  class's stock band** — quicker than its slowest stock car and at least
+  **2 %** slower than its quickest — and never quicker than any stock car
+  two classes up; a maxed class-A car is never more than 0.5 % quicker than
+  the stock AEGIR LM and quicker than every stock A car; the AEGIR LM with
+  its works parts is the quickest car in the game. Measured margins (on the
+  quickest stock car of the next class): class C maxed +3.4 to +8.2 %, class
+  B maxed +2.1 % (the HALCYON C on PINE RIDGE, the tightest) to +7.0 %; class
+  A maxed against the stock AEGIR LM −0.3 % (the NOVALUX S on RED MESA) to
+  +3.0 %. Flying laps, seconds, the best driver in brackets:
 
-| car | SUNSET BAY stock / maxed | SAKURA RING | PINE RIDGE | RED MESA |
-|---|---|---|---|---|
-| PICO 13 | 54.63 / 46.02 | 49.67 / 39.80 | 71.95 / 63.30 | 53.32 / 42.62 |
-| SPARRA RS | 51.80 / 45.93 | 46.75 / 39.72 | 68.78 / 63.70 | 50.17 / 42.53 |
-| HALCYON C | 47.75 / 40.98 | 42.00 / 34.78 | 64.57 / 55.95 | 45.00 / 37.35 |
-| BISON V8 | 45.53 / 41.15 | 38.32 / 34.72 | 62.35 / 56.27 | 41.33 / 37.42 |
-| GLACIER X4 | 46.68 / 40.78 | 41.62 / 34.60 | 62.33 / 55.47 | 44.62 / 37.20 |
-| MERIDIAN GT | 42.45 / 38.82 | 36.37 / 32.15 | 57.85 / 53.45 | 38.95 / 34.92 |
-| NOVALUX S | 40.18 / 38.25 | 33.47 / 31.95 | 55.23 / 52.47 | 36.27 / 34.55 |
-| AEGIR LM | 38.03 / 36.82 | 31.95 / 30.75 | 52.12 / 50.68 | 34.45 / 33.28 |
+| car | SUNSET BAY stock / maxed | PINE RIDGE stock / maxed | RED MESA stock / maxed |
+|---|---|---|---|
+| PICO 13 | 54.35 (late3) / 46.42 (late) | 71.47 (brake) / 64.28 (sweep) | 53.08 (late) / 44.33 (late) |
+| SPARRA RS | 51.18 (late) / 46.32 (late) | 68.78 (sweep) / 64.75 (sweep) | 49.93 (late) / 44.27 (late) |
+| HALCYON C | 48.68 (late) / 41.27 (late3) | 66.02 (sweep) / 56.23 (brake) | 47.07 (late) / 38.43 (late) |
+| BISON V8 | 44.78 (late3) / 40.62 (late3) | 62.35 (sweep) / 56.62 (sweep) | 40.98 (late3) / 37.08 (late3) |
+| GLACIER X4 | 46.12 (late3) / 41.12 (late3) | 61.87 (brake) / 56.42 (sweep) | 44.42 (late) / 38.30 (late) |
+| MERIDIAN GT | 42.18 (late3) / 38.08 (late) | 57.43 (brake) / 53.23 (brake) | 38.65 (late) / 34.28 (late) |
+| NOVALUX S | 39.60 (late3) / 37.27 (late) | 55.07 (brake) / 52.43 (brake) | 35.93 (late3) / 34.03 (late) |
+| AEGIR LM | 36.97 (late) / 36.18 (late3) | 51.70 (brake) / 50.68 (sweep) | 34.13 (late3) / 33.02 (late3) |
 
-  What the driver measures: on these circuits TOP is worth 2–5 % of a lap a
-  level, GRIP 0.4–1.3 % (SUNSET BAY, PINE RIDGE) or ~0.2 % (the fast SAKURA
-  RING and RED MESA), ACC ~0.25 %, BRK and HND next to nothing — so the
-  bars a part fills on BRK or HND are felt by a player in the turns more
-  than they move this careful driver's lap. The overlap is calibrated on
-  TOP and GRIP.
+  What the drivers measure: on these circuits TOP is worth 2–5 % of a lap a
+  level, GRIP 0.4–1.3 % (SUNSET BAY, PINE RIDGE) or ~0.2 % (the fast RED
+  MESA), ACC ~0.25 %, BRK and HND next to nothing for a careful driver — and
+  the drivers differ by circuit: on SUNSET BAY late3 or late is always the
+  quickest, on PINE RIDGE sweep or brake (late and late3 leave the road in
+  the esses), on RED MESA all four are within 0.5 % (solo_laps.py
+  CIRCUIT_DRIVERS: the drivers measured on each).
 - **The rule** (`menu.asm mn_mask_levels`, the one place a player car's
   levels are made — the garage, the shop's preview, the race's orders):
   levels = clamp(stock + every fitted part the car's class takes, 0,
@@ -220,9 +246,10 @@ stat totals, which did not hold on the road (audit-1 A1-1, A1-2). Now:
   it shows exactly the capped result. A guard behind it (`shop_gain`): a
   part whose preview would raise no level shows NO GAIN, no power or weight
   "after" figure, and is refused — the catalogue never makes that case
-  (tested by patching the ceilings in the console's ROM memory). The
-  rivals are unchanged (stock + their tune step, up to 15): their fields
-  are phase 2's.
+  (tested by patching the ceilings in the console's ROM memory). A rival
+  is held to the same ceilings (phase 2; the menu's event start, `mn_caps`):
+  stock + its tune step on every stat, clamped at its car's ceiling — before,
+  only at 15, so HARD's last fields outran a maxed AEGIR LM.
 - The driving tables are unchanged: the five levels still select the rows.
 
 **Manual gears** (an option, kept with the career). The automatic box picks
@@ -600,26 +627,27 @@ as it was. HARD is four things, none of them a run-time cost beyond a test:
 
 - **A faster field.** Each event has a HARD field of its own
   (`gen_game_data.py HARD_FIELDS`, the same five slots and paints, designed
-  by `tools/fgt/field_design.py --hard` from the same exact laps): the pole
-  car a lap 2.5 % quicker than the best of the bracket's drivers in the
-  stock car, on NEON HARBOR than every car a new career brings there with
-  two parts, and on the first three events than every buy a new career's
-  12,000 CR allows (the remediation: what the purse bought WON the first
-  HARD event before); of cars 1..4 three quicker than the sweep's driver
-  (targets +2, +0.5, -1, -2 % a lap, no two within 0.8 %), so the stock car
-  is off the podium and the class car with no parts cannot win. Measured
-  (whole races): the purse's quickest buys (the PICO 13 with CLOSE RATIOS
-  and SPORT EXHAUST, the SPARRA RS with SPORT EXHAUST and LIGHT SEATS) are
-  2nd or 3rd in each of the first three HARD events, never 1st, by every
-  bracket driver (the remediation record §2.4: on the podium, so the career
-  goes on — at 900 CR a second place); the SPARRA RS with five parts that
-  include CLOSE RATIOS (9,900 CR more: about eleven second places) wins all
-  three; the stock car is 4th. The round-4 measurement for the later events
-  (the class car with six cheap parts and the full-brakes driver wins ten
-  of twelve, 4th on WORLD GP 2 and the GRAND FINAL) was on the kernel before
-  the rival remediation and was not repeated. A HARD
-  rival may be tuned past the catalogue's 0..3 (to 5; the levels stop at 15)
-  so the last events' pole cars can be quicker than an AEGIR LM at tune 3.
+  by `tools/fgt/field_design.py --design --hard`; phase 2). The owner's HARD
+  rules: the starting purse cannot win the early events; each event is
+  winnable after the earnings a player would plausibly have by then; the
+  GRAND FINAL is winnable by the best car at its ceiling. The earnings are a
+  model (`tools/fgt/builds.py career`): the purse, then before each event
+  six replays of it finished second (its second prize each), the quickest
+  build the money then buys — more parts for the car it has, or that car
+  sold to the dealer (its parts lost) for another — and the event won (its
+  first prize). It runs SPARRA RS (three parts at ROOKIE CUP 1, the whole
+  list by ROOKIE CUP 3), BISON V8 (STREET CUP 1 to PRO TROPHY 1), MERIDIAN
+  GT, NOVALUX S (WORLD GP 1 and 2: HARD's money has no AEGIR LM before the
+  GRAND FINAL) and the AEGIR LM at its ceiling for the GRAND FINAL — the
+  best car at its ceiling, as the owner asked. The pole car is placed so
+  that build, by its quickest bracket driver, wins by HARD_WIN at the
+  flag with the race's start cost in (`START_COST`), and on the first three
+  events the purse's build (`builds.purse`: the SPARRA RS + WIDE WHEELS)
+  is 1.5 % a lap slower than it; cars 1..4 at HARD_TARGETS of the stock
+  car's sweep lap (four of the five quicker than it: the stock car is off
+  the podium), car 1 behind a car 2.5 % slower than itself and car 3
+  likewise, so they pass. Rivals are held to their cars' ceilings (the
+  tune steps 0..5 stop there).
 - **No catch-up.** Nobody is eased, however far ahead (`US_NOCATCH`).
 - **Run-off that bites.** The player's car is held to 96 km/h on grass and
   60 on sand (132 and 84 on NORMAL).
@@ -637,16 +665,11 @@ the car's top speed (corners / top: `FLATOUT` 100 / 100 %, `RUSH` 101,
 `field_design.py drivers_for`; and, for these fields, seven quicker in the
 corners: SURGE 1.06 … MANIAC 1.20, the round-4 remediation). The fields
 there (the owner: "NO car reachable from a new profile with one or two
-parts" may win): the pole car at least 1 % a lap quicker (`ALLOUT_LEAD`)
-than the quickest lap measured on the circuit by any car a new career has
-by then — every car of the event's class or a lower one (the ones a new
-career reaches with up to six replays of the events before; a car of the
-next class is "a better car") — with its best two parts, by every bracket
-driver, and by the stock car with any driver (`reach_*` laps in the laps
-file, one flying lap each, measured solo). On STREET CUP 1 the quickest is
-the GLACIER X4 with INTERCOOLER + RACE CAMS, 62.57 (late-braking), and the
-pole car an AEGIR LM RAZOR, 61.87; on PRO TROPHY 3 the NOVALUX S with
-INTERCOOLER + RACE COMPOUND, 56.52, and an AEGIR LM t3 DEMON, 55.40. Cars
+parts" may win; phase 2): every car of the event's class or a lower one
+with its best two parts — GLACIER X4 and BISON V8 included — by the best of
+the bracket, is behind the pole car at the flag (`ALLOUT_WIN`, with its
+start cost in), and the class car at its ceiling still wins (`CEIL_WIN`).
+Cars
 1..4 against the stock car's sweep laps as elsewhere but allowed 106 % of
 its top speed (`PASSABLE_ALLOUT`). Measured, whole races: every such car is
 2nd, from the back and from the front row (the quickest 2.3–5.9 s behind
@@ -659,6 +682,24 @@ than braking in STREET CUP 1's car (it was as quick); in a quicker car — a
 NOVALUX S, a MERIDIAN GT, a fully upgraded HALCYON C — riding the walls
 through it is still quicker (round-4 audit-1 A1-1; the walls are as the
 owner wants them).
+
+**SAKURA RING's bus-stop** (phase 2; the owner: the cut across the grass
+between its bends could be taken with no penalty, coming out well ahead).
+Its dip is 126 texels deep (was 64) with 56-degree sides (were 45), its
+corners R 60 as before, and the pocket it encloses — the ground a car
+crossed cutting from the first bend to the last — is a WALL past its kerb
+(`art/fgt/tracks/track_defs.py` `pockets`, `scene_core.Fields`); the
+circuit re-rendered, the lines re-baked (every line still 6 texels or more
+on the tarmac: the bake's own check). In a SPARRA RS with its two best
+parts from top speed (the record §2): before, a flat cut across the grass
+took 444 ticks against the late15 driver's braking 533; now every
+flat-out aim into the pocket hits the wall and is 40 ticks or more slower
+than braking (510–976 against 455), late15 with its throttle held takes
+1,038 ticks against its braking's 527, and none is left stuck for good (a
+car pinned on the wall is put back by the rescue). Not closed: a flat-out
+line that runs WIDE onto the outside run-off at the grass's cap (430 ticks
+against the braked line's 455) — the outside run-off is the circuit's
+own, unchanged (`test_sakuras_bus_stop_pocket_cannot_be_cut`).
 
 **The grid by the last finish** (round 4: "track the last finish position
 of the player's car, and place them there on the starting grid"). The
@@ -681,95 +722,53 @@ TROPHY 2 on HARD from mid-grid) 0–2 rival ticks of contact with it in the
 first 30 s (before: up to 29 in these starts, and 96 with a rival shoved
 onto the grass for 156 ticks on PRO TROPHY 2 HARD — race audit-2 N4).
 
-**The field.** Each event's five rivals are chosen against the car the event
-is meant for — the class's cheapest, with no parts — with
-`tools/fgt/field_design.py`. A rival's lap alone is exact arithmetic
-(`lines_model.py` from the ROM's bytes: parked laps agree with it to within
-0.05 s, §5), so a field is designed, not estimated, and the old estimator's
-three correction tables (EVENT_BIAS, PLAYER_BIAS, LEADER_BIAS) are gone with
-it. The one measured input is the stock car's clean laps for each scripted
-driver, alone on the circuit (`field_sweep.py E --solo --laps --driver D`,
-kept with the ROM it was measured on in `tools/fgt/field_design_laps.json`):
-nothing in it depends on the fields in the tree (audit-8 A8-3).
+**The field** (phase 2; `tools/fgt/field_design.py`, its docstring the
+rules; the record `docs/audit/forge_gt-phase2-balance.md`). Each event's
+five rivals are DESIGNED from the rivals' exact laps (`lines_model.py`,
+from the ROM's own bytes) against the player's MEASURED solo laps
+(`tools/fgt/solo_laps.json`: a lap is a function of the car's five levels,
+measured by `field_sweep.py --flying --levels`, by each driver of the
+bracket) of the builds the owner's rules name, which `tools/fgt/builds.py`
+makes from the catalogue. "A good driver" is the best of the bracket
+(sweep, late, late3, brake; on each circuit the ones that decide it:
+`solo_laps.CIRCUIT_DRIVERS`). The rules, as the designer holds them:
 
-- Cars 1 → 4 (back of the grid → second): 10.5, 8, 5.5 and 3 % slower a lap
-  than the sweep's driver as nearly as the catalogue allows, each at least
-  1.5 % slower than the car ahead of it on the grid (no near-ties: the grid is
-  the pace order and stays it — audit-8 A8-4), none reaching more than 97 % of
-  the stock car's top speed (there is no slipstream), at least three
-  different cars or tunes and four different drivers in a field.
-- The leader (pole): placed in RACE time, from whole races on the emulator
-  (`field_design.py --adjust`, from `field_sweep.py --laps` races with the
-  sweep's driver and each driver of the bracket): behind the bracket's
-  quickest race and ahead of the sweep's driver's. The catch-up eases a
-  leader well ahead of the player, so a leader's lead follows a slow player
-  (about a second at the flag); what a better driver must beat is its
-  UNEASED pace. Where no bracket driver's race beats the sweep's driver's,
-  the stock car's second place is kept.
-- Eleven drivers were added between the nine (RACER … SHARP): a leader has to
-  sit in a window of a second or less, and the nine left gaps of a third of
-  a second a lap.
-- Reproducible: cars 1 → 4 are what `field_design.py --design
-  --keep-leaders` gives against the leaders in the catalogue
-  (`test_fgt_tools.py::test_every_field_is_the_designers_own`), and each
-  leader is what `--adjust` placed from the races named in the impl record
-  (`docs/audit/forge_gt-lines-impl.md` §4).
+- the event's class car at its CEILING wins: the pole car is behind it at
+  the flag by `CEIL_WIN` (1.5 s) with the race's cost in — from the back of
+  the grid a car pays 0–6.5 s more than its solo laps (a standing lap, five
+  rivals to pass), measured per event from whole races (`START_COST`);
+- a REACH car (any car of the event's class or a lower one with its two
+  quickest parts) wins only narrowly: by no more than `REACH_WIN` (2.5 s),
+  its own cost in (`REACH_COST`); on NEON HARBOR none wins at all
+  (`ALLOUT_WIN`, 0.5 s behind) — rule 2;
+- the STOCK class car with the careful (sweep) driver makes the podium:
+  the pole car 0.8 % a lap quicker than it (rule 5: the leader has a pace
+  margin), cars 1..4 slower than it;
+- where those cannot all hold (an empty window: `tests/test_fgt_tools.py
+  RULE_EXCEPTIONS` names each), rule 1 first — the ceiling car wins;
+- passes (rule 5): cars 1..4 at 4.0, 6.5, 1.0 and 3.5 % slower than the
+  stock car's sweep lap — car 1 starts behind car 2 and car 3 behind car 4,
+  each about 2.4 % quicker than the car ahead of it, so each is held up
+  and passes (a rival asks to be let by 1.56 % quicker: §1.2 "Held up").
+  The grid is no longer the pace order; the lines still go by grid place.
+  None of cars 1..4 has more than 97 % of the stock car's top speed (106 %
+  on NEON HARBOR); on a flat-out circuit (SAKURA RING) the targets move
+  with the quickest car that leaves;
+- every rival is held to its car's ceilings (§1.1), so the last events'
+  pole cars need quick-cornering drivers: round 4's all-out drivers
+  (SURGE … MANIAC) are allowed on every circuit.
 
-Measured on the final build (`field_sweep.py --laps` whole races with the
-event's stock car and no parts, NTSC, one race each; `--parked 2`: the
-player taken off the circuit at the green, every rival's first flying lap):
-
-| event (circuit) | field, back → pole (driver) | parked flying laps, back → pole (s) | stock car, sweep's driver: place, leader ahead at its flag | best of the bracket | pack driver (never pulls out) |
-|---|---|---|---|---|---|
-| ROOKIE CUP 1 (SUNSET BAY) | LEARNER, CLUBMAN, BRAKER, HOTSHOT, ROLLER | 60.20, 59.20, 57.33, 56.07, 55.00 | 2nd, 112.7 s, leader +0.53 s | 2nd late3, 112.2 s, leader +0.02 s | 3rd, 114.9 s, leader +0.92 s |
-| ROOKIE CUP 2 (PINE RIDGE) | LEARNER, KEEN, VETERAN, BRAKER, LEARNER | 83.07, 78.00, 75.87, 74.47, 72.40 | 2nd, 147.8 s, leader +0.93 s | 2nd brake, 147.9 s, leader +0.65 s | 2nd, 148.4 s, leader +1.05 s |
-| ROOKIE CUP 3 (SAKURA RING) | CHARGER, TOURER, KEEN, HOTSHOT, NOVICE | 52.20, 51.20, 50.33, 49.40, 46.93 | 2nd, 143.2 s, leader +0.32 s | **1st** late, 142.4 s, by 0.37 s | 2nd, 144.9 s, leader +1.00 s |
-| STREET CUP 1 (NEON HARBOR, all out; round 4's remediation) | SURGE, BLITZ, STORM, SURGE, RAZOR (an AEGIR LM) | lines_model: 81.27, 79.67, 77.63, 75.83, 61.87 | 2nd, 224.2 s, leader +36.82 s | 2nd late, leader +31.27 s | 2nd, leader +38.28 s |
-| STREET CUP 2 (RED MESA) | ROLLER, VETERAN, KEEN, STEADY, TOURER | 45.73, 44.73, 43.60, 42.60, 41.53 | 2nd, 128.0 s, leader +0.95 s | 2nd brake, 127.9 s, leader +0.77 s | 2nd, 127.3 s, leader +0.85 s |
-| STREET CUP 3 (GRAND CIRCUIT) | KEEN, HOTSHOT, BRAKER, HOTSHOT, RACER | 82.13, 80.13, 77.73, 76.33, 72.80 | 2nd, 221.9 s, leader +1.12 s, 1 % off | 2nd late3, 224.4 s, leader +1.55 s, 2 % off | 2nd, 222.1 s, leader +0.92 s |
-| PRO TROPHY 1 (SUNSET BAY) | TIDY, ACE, STEADY, KEEN, CRUISER | 47.00, 45.73, 44.73, 43.73, 42.87 | 2nd, 175.1 s, leader +1.33 s, 1 % off | **1st** late3, 171.7 s, by 1.43 s, 1 % off | 2nd, 174.6 s, leader +0.22 s |
-| PRO TROPHY 2 (SAKURA RING) | SPRINTER, NOVICE, PILOT, HOTSHOT, BRAKER | 40.27, 39.67, 39.00, 38.20, 36.40 | 2nd, 148.6 s, leader +0.93 s | **1st** late3, 147.4 s, by 0.15 s, 1 % off | 2nd, 148.8 s, leader +0.88 s |
-| PRO TROPHY 3 (NEON HARBOR, all out; round 4's remediation) | ACE, FURY, STORM, MANIAC, DEMON | lines_model: 68.90, 67.30, 65.73, 63.97, 55.40 | 2nd, 252.3 s, leader +28.97 s | 2nd late, leader +21.55 s | not run |
-| WORLD GP 1 (RED MESA) | ACE, CRUISER, SMOOTH, HOTSHOT, VETERAN | 40.07, 39.07, 38.33, 37.53, 36.40 | 2nd, 185.1 s, leader +0.82 s | 2nd late, 186.5 s, leader +0.48 s, 2 % off | 2nd, 184.8 s, leader +0.73 s |
-| WORLD GP 2 (PINE RIDGE) | ACE, HOTSHOT, BRAKER, HOTSHOT, CRUISER | 57.93, 56.33, 55.07, 53.73, 52.07 | 2nd, 263.3 s, leader +0.68 s | 2nd brake, 263.5 s, leader +1.13 s, 1 % off | 2nd, 264.6 s, leader +0.72 s |
-| GRAND FINAL (GRAND CIRCUIT) | KEEN, HOTSHOT, BRAKER, HOTSHOT, TIDY | 69.00, 67.47, 65.20, 64.20, 60.07 | 2nd, 363.5 s, leader +0.65 s, 1 % off | **1st** brake, 359.3 s, by 3.23 s | 2nd, 363.6 s, leader +0.58 s |
-
-(The two NEON HARBOR rows are the all-out fields — §1.2 "The all-out
-circuit" and the round-4 race remediation record §2.1 — measured on that
-build. The other ten rows and the text below are the rollout's; on the
-final build of round 4's remediation, with the rival kernel's fixes of
-§1.2, the stock car with the sweep's driver is still SECOND on all twelve,
-the leader at its flag within 0.26 s of the rollout's figure on each of the
-ten — 0.75, 0.93, 0.33, 1.18, 0.87, 1.33, 0.92, 0.78, 0.73, 0.63 s: that
-record's §4.) **Since round 4's race remediation-2** (the rivals see the
-player's car, §1.2): the stock car with the sweep's driver WINS ROOKIE CUP 3
-(by 0.23 s) and STREET CUP 3 (by 1.55 s) and is second on the other ten, the
-pack driver wins STREET CUP 3 and PRO TROPHY 1 — the pole car, having caught
-the player's car, follows it in its strip rather than driving into it, and
-passes it only where its line leaves the player's strip (remediation-2
-record §5). **Since remediation-3** a rival genuinely quicker than the
-player's car, held up behind it, passes it by the let-by's rule (§1.2 "The
-player's car, passed") — and the sweep is as it was to the hundredth or
-two: ROOKIE CUP 3 and STREET CUP 3 still won (by 0.23 and 1.57 s). There the
-leader is not quicker than the stock car over a flying lap (46.93 against
-46.75–46.77; 73.18 against 72.02–72.35), only on the straights where it is
-held behind it, and the sweep's driver runs between the lines, within 12
-texels of all three, so no line's strip is clear to pass it on (the
-remediation-3 record §2.3). Not rebalanced: the fields are being redesigned
-with the tuning model.
-
-The stock car with the sweep's driver was SECOND on all twelve, the leader
-0.3–1.3 s ahead at its flag (the design's aim was 1.5–3 s: the catch-up
-holds a leader about a second up the road from a slower player, so the
-aim is not reachable this way — §8). A driver of the bracket wins six
-(ROOKIE CUP 3, STREET CUP 1, PRO TROPHY 1, 2 and 3, the GRAND FINAL on
-GRAND CIRCUIT), by 0.15–3.6 s; on the other six none of the three beats
-the leader, and on STREET CUP 3 (GRAND CIRCUIT) none is quicker than the
-sweep's driver even alone. The pack driver, which never pulls out to
-pass, is on the podium in every event (second on ten, third on ROOKIE CUP
-1, first on STREET CUP 1). Every grid is in its parked pace order, each
-car a lap 0.6 s or more quicker than the one behind, each within 0.07 s
-a lap of `lines_model`; no rival eased in a parked run.
+HARD's fields, the same way against HARD's earnings model (§1.2
+"Difficulty"). Reproducible: `field_design.py --design [--hard] --write`
+gives the catalogue's fields (`test_every_field_is_the_designers_own`),
+and each pole car is inside its window or a named exception
+(`test_every_pole_car_keeps_the_owners_rules_on_the_measured_laps`).
+Measured in whole races (the record §7): the class car at its ceiling wins
+all twelve on NORMAL; the stock car with the sweep's driver is 2nd on all
+twelve; rivals pass each other one to three times a race (none on the
+HARD GRAND FINAL; before phase 2, none in the races measured); HARD's
+plausible build wins all twelve; the purse's build is 2nd or 3rd on the
+first three HARD events; on NEON HARBOR no reach car wins.
 
 ---
 

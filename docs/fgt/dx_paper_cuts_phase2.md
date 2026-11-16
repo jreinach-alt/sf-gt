@@ -48,3 +48,14 @@ Tags: clunky / easy / surprise; HIGH (≥ 1 h or misled) / MEDIUM (15–60 min) 
   were partitioned differently and a handful were missed by both; a third
   pass picked them up. A shared queue (or recomputing before each job)
   would avoid it.
+- **surprise, HIGH — the first SAKURA fix measured the scripted drivers'
+  braking, not the shortcut the owner reported.** The owner's complaint was
+  the cut across the grass between the bus-stop's bends; the first fix
+  deepened the bus-stop and proved "late15 held flat loses 2 s" — true, and
+  beside the point: the record's own table showed a flat cut across the
+  grass (444 ticks) still beating late15's braking (533). The probe's
+  comparator was a driver that brakes to the centre line's advisory, not
+  the exploit. Second fix: the pocket the bus-stop encloses is walled off
+  at its kerb (`scene_core.Fields` pockets), and the measure is the cut and
+  the wall-ride themselves. Lesson: state the owner's complaint as the
+  measurement before choosing the probe.

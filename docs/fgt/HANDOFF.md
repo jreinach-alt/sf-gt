@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-13, the baked-lines rollout)
+# SUPERFORGE GT — handoff (updated 2026-11-16, phase 2: balance)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -80,6 +80,34 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**Phase 2, balance** (`claude/fgt-phase2`, from int3 `938c733a`; ROM
+`91156253…`; the record `docs/audit/forge_gt-phase2-balance.md`, paper cuts
+`docs/fgt/dx_paper_cuts_phase2.md`). The rival-AI remediation-4 was
+cancelled: the rivals are int3's. SAKURA RING's bus-stop is 126 texels deep
+with 56° sides, and the pocket it encloses is a wall past its kerb (the
+owner's decision): the cut across it is closed (every flat-out aim into it
+is 55+ ticks slower than braking); a flat line wide over the outside
+run-off is still 25 ticks quicker than braking — the next lever. Rivals are held
+to their cars' ceilings. The catalogue's parts each raise a stat their kind
+promises from any state (A2-2), the TURBO KIT has its own line (A2-7), and
+the class overlap holds on the best of the bracket with 2 % (A2-1;
+`tools/fgt/tuning_laps.json`, three circuits). All 24 fields are
+`tools/fgt/field_design.py --design [--hard] --write`'s, from the rivals'
+exact laps and the player's measured solo laps (`tools/fgt/solo_laps.json`)
+of the builds `tools/fgt/builds.py` makes, with each race's start cost. In
+whole races (one each): NORMAL — the class car at its ceiling wins all
+twelve, the stock car with the careful driver is 2nd on all twelve, rivals
+pass each other 1–3 times a race, no reach car wins on NEON HARBOR, two-part
+cars win narrowly where they win (by 1.1–2.5 s) except where the two parts
+are the ceiling car less a level (WORLD GP 2, GRAND FINAL) or the next car
+of the class (PRO TROPHY 1: 5.1 s); HARD — the earnings model's build wins
+all twelve, the purse is 2nd/2nd/3rd on the first three, the GRAND FINAL
+won by the AEGIR LM at its ceiling. `test_hard_is_won_with_upgrades` is a
+real assertion. Frame scans (SAKURA RING only, per the owner): NTSC 234/262,
+PAL 285/312, none dropped. Not run, by instruction: the full suites (one
+integration pass is owed), the rest of the before table, late10.
+Open: SAKURA's bus-stop outside run-off (above).
 
 **The int3 integration** (`claude/fgt-int3`: rom0-relief + race2 + tuning +
 engine-audio + capture-silent; ROM `38809967…`, the capture-only silent ROM
