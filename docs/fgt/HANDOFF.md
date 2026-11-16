@@ -165,7 +165,9 @@ events, and rivals asking to be let by. The items below are the rollout's.)
   directive, entered with `jsl` and calling back through `jsr x / rtl`
   thunks, DB kept 0 — design.md §3 "Two code banks"; the gate holds the
   rules. A `jsr` written into far code links silently and lands in the
-  wrong bank: run `make rom0-check` after touching any of it.
+  wrong bank: run `make rom0-check` after touching any of it. The gate
+  decodes the image's opcodes (macros and the TAD objects too, which is why
+  those objects are assembled with `-g`); its blind spots are in design.md.
 - Original game only: `make cleanroom` is a name tripwire over committed text;
   no retail names in the tree.
 - Commit messages end with the attribution line(s) the session's system

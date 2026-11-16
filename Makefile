@@ -2090,15 +2090,18 @@ FGT_INC += -g
 # vendored + generated. Both with -g, like the game's object: the TAD code
 # sits in CODE and LoadAudioData (jsl'd from it) in AUDIO_DATA0, and
 # make rom0-check fails on code bytes the debug file does not span. (The
-# image is byte-identical either way.)
+# image is byte-identical either way.) A target-specific flag, so the recipes
+# themselves stay as they were.
+$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o: CA65 += -g
+
 $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
-	$(CA65) -g -I $(FGT_MAP) -I vendor/tad -o $@ $<
+	$(CA65) -I $(FGT_MAP) -I vendor/tad -o $@ $<
 
 $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)
-	$(CA65) -g --bin-include-dir assets/fgt_audio/export -o $@ $<
+	$(CA65) --bin-include-dir assets/fgt_audio/export -o $@ $<
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
@@ -2135,7 +2138,7 @@ FGT_ROM0_ALSO   ?=
 
 $(FGT_PROF)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
 	mkdir -p $(FGT_PROF)
-	$(CA65) $(FGT_INC) -D FGT_PROFILE --bin-include-dir $(BUILD)/assets \
+	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) -D FGT_PROFILE --bin-include-dir $(BUILD)/assets \
 		-o $(FGT_PROF)/forge_gt.o $(FGT)/main.asm
 	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ -m $(FGT_PROF)/forge_gt.map \
 		--dbgfile $(FGT_PROF)/forge_gt.dbg $(FGT_PROF)/forge_gt.o \

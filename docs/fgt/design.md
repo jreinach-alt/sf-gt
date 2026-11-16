@@ -711,11 +711,21 @@ leave a bank and ld65 truncates a 24-bit label to 16 bits without a word:
 
 `make rom0-check` (`tools/fgt/rom0_check.py`, in `make gates`; tests in
 `tests/test_forge_gt_rom0.py`) fails when ROM0 has fewer than
-`FGT_ROM0_MARGIN` (512) bytes free, and holds the rules above from the debug
-info ld65 writes beside the ROM: no `jsr` / `jmp` across the bank line, no
-DB-relative access to and no 16-bit pointer to a far label. A finding inside a
-routine nothing references or falls into (the title's copy of `fgt_screen`
-has bar routines the title never calls) is reported, not failed. On the
+`FGT_ROM0_MARGIN` (512) bytes free, and holds the rules above on the image
+itself: every instruction's opcode byte is decoded where the debug info ld65
+writes beside the ROM says a source line put an instruction (a macro's
+expansion and the TAD objects included), so it sees no `jsr` / `jmp` across
+the bank line, no return of the wrong width (a `jsl`-entered routine that
+leaves by `rts`, a `jsr`-entered one by `rtl`), no DB-relative access to and
+no 16-bit pointer (an immediate, a `.word` table, a split `.lobytes` /
+`.hibytes` table) to a far label. It fails when a code byte has no line info
+(an object assembled without `-g`), and checks the `FGT_PROFILE` build too. A
+finding in a routine no flow reaches — from the vectors and the tables,
+through every branch (unnamed labels too), jump, call and fall-through — is
+reported, not failed (the title's copy of `fgt_screen` has bar routines the
+title never calls). What it cannot see: a jump through a table read at run
+time, an instruction written as `.byte` (data to it), and a DB-relative read
+in `$80` code that names a far label through an equate. On the
 integration build (`8f79ece8`) the move took ROM0 from 2,617 B free to
 7,847 B (5,390 B in FARCODE). Measured against that build: a whole race
 (WORLD GP 1, `frame_scan.py`) frame for frame the same on both consoles
