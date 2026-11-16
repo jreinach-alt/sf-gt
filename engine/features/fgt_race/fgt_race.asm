@@ -277,6 +277,27 @@ fgtr_smul:
     lda #(FGT_LEVELS - 1)
 :
 .endmacro
+; thunks: the bank $80 routines the far bodies call, each behind a jsr (the
+; routines' contracts: same registers, widths and flags in and out)
+fgtr_slot_l:
+    .a16
+    .i16
+    jsr fgtr_slot
+    rtl
+fgtl_arm_l:
+    .a16
+    .i16
+    jsr fgtl_arm
+    rtl
+fgtr_camera_l:
+    .a16
+    .i16
+    jsr fgtr_camera
+    rtl
+
+.pushseg
+.segment "FARCODE"
+; (far: fgtr_stats is called only from the far code below)
 fgtr_stats:
     .a16
     .i16
@@ -345,6 +366,7 @@ fgtr_stats:
     adc #FGT_OFF_STEER
     sta a:CAR_STEERROW, x
     rts
+.popseg
 
 ; --- fgtr_slot: the grid slot a car starts from ------------------------------
 ; The player starts on the slot of the place it finished the last race in
@@ -387,7 +409,10 @@ fgtr_slot:
     .i16
     rts
 
-; --- fgtr_arm: the track's tables and six cars on the grid (scene enter) ----
+; --- the near entry of fgtr_arm: run once, at the race's enter, so
+; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgtr_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -399,6 +424,25 @@ fgtr_slot:
 ;   assumes:  forced blank — the scene_mgr enter contract
 ;   tail:     rts
 fgtr_arm:
+    .a16
+    .i16
+    jsl fgtr_arm_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+; --- fgtr_arm: the track's tables and six cars on the grid (scene enter) ----
+; CONTRACT fgtr_arm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      every car field written (the block is not zero-initialised),
+;             the cars on their grid slots with their stat rows resolved, the
+;             camera behind car 0 and its origin shadows set
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  forced blank — the scene_mgr enter contract
+;   tail:     rtl (behind fgtr_arm, a jsl away)
+fgtr_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtr_arm"
@@ -433,7 +477,7 @@ fgtr_arm:
     .i16
     ; Y = track * 36 + slot * 6: this car's grid record (fgtr_slot: the
     ; player where the last race finished, the rivals round it in pace order)
-    jsr fgtr_slot
+    jsl fgtr_slot_l
     sta z:RC_T
     asl
     clc
@@ -610,7 +654,7 @@ fgtr_arm:
     sta a:US_SCAP
 :   .a16
     .i16
-    jsr fgtl_arm                        ; (the rivals on their lanes and lines:
+    jsl fgtl_arm_l                      ; (the rivals on their lanes and lines:
                                         ;  fgt_lines.asm)
     lda a:CAR_H
     sta z:US_CAM_H
@@ -637,12 +681,13 @@ fgtr_arm:
     sta z:US_REV                        ; idling (what the first tick would
                                         ; make it: the fade-in shows the HUD)
     ldx #0
-    jsr fgtr_slot                       ; the badge starts at the grid place
+    jsl fgtr_slot_l                     ; the badge starts at the grid place
     inc a
     sta z:US_PLACE
     stz a:US_PLN                        ; (the badge's tally)
-    jsr fgtr_camera
-    rts
+    jsl fgtr_camera_l
+    rtl
+.popseg
 
 ; --- fgtr_tick: one frame of the race ---------------------------------------
 ; TICK: ok — one race tick is 1/60 s on either console: a PAL machine runs a sixth tick in every fifth frame (scenes/race.asm)

@@ -35,7 +35,10 @@ FX_OAM_HI = ES_OAM_SHADOW + 128 * 4 + ES_O_FGT_FX_OAM / 4
 FX_PARK   = 240 << 8
 FX_ATTR   = (6 << 9) | (2 << 12)        ; OBJ palette 6, priority 2
 
-; --- fgtx_arm: no particles (scene enter) ------------------------------------
+; --- the near entry of fgtx_arm: run once, at the race's enter, so
+; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgtx_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -44,6 +47,22 @@ FX_ATTR   = (6 << 9) | (2 << 12)        ; OBJ palette 6, priority 2
 ;   assumes:  nothing
 ;   tail:     rts
 fgtx_arm:
+    .a16
+    .i16
+    jsl fgtx_arm_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+; --- fgtx_arm: no particles (scene enter) ------------------------------------
+; CONTRACT fgtx_arm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      every particle free, its sprite parked and small
+;   clobbers: A, X, N, Z, C
+;   assumes:  nothing
+;   tail:     rtl (behind fgtx_arm, a jsl away)
+fgtx_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtx_arm"
@@ -72,7 +91,8 @@ fgtx_arm:
     stz a:XD_NEXT
     stz a:XD_CAD
     stz a:XD_SIDE
-    rts
+    rtl
+.popseg
 
 ; --- fgtx_tick: born, moved, drawn -------------------------------------------
 ; TICK: ok — cosmetic particles in screen space; nothing in the race reads them

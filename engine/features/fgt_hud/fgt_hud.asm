@@ -88,8 +88,10 @@ HD_FINAL_SHOW = 150                     ; frames FINAL LAP stays up
 
 ; (the HUD's sprite n is at HD_OAM + n * 4)
 
-; --- fgth_arm: tiles, palette, labels, minimap (scene enter) ----------------
-; WIDTH-RISK: A8 windows for the byte ports, each a balanced sep/rep.
+; --- the near entry of fgth_arm: run once, at the race's enter, so
+; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgth_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -103,6 +105,28 @@ HD_FINAL_SHOW = 150                     ; frames FINAL LAP stays up
 ;             surface; fgtc_arm has run (it owns OBSEL and the OBJ CHR)
 ;   tail:     rts
 fgth_arm:
+    .a16
+    .i16
+    jsl fgth_arm_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+; --- fgth_arm: tiles, palette, labels, minimap (scene enter) ----------------
+; WIDTH-RISK: A8 windows for the byte ports, each a balanced sep/rep.
+; CONTRACT fgth_arm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      the HUD's fixed OBJ tiles and the dynamic strip's first image in
+;             VRAM, OBJ palette 6 in CGRAM, the track's minimap in the text
+;             CHR and on the surface, the fixed labels written, every HUD
+;             sprite parked
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  forced blank and the NMI masked; fgtb_arm has cleared the
+;             surface; fgtc_arm has run (it owns OBSEL and the OBJ CHR)
+;   tail:     rtl (behind fgth_arm, a jsl away)
+fgth_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgth_arm"
@@ -219,10 +243,10 @@ fgth_arm:
     ; ---- the fixed labels ---------------------------------------------------
     ldx #(HD_ROW1 + 5)
     ldy #.loword(::fgth_s_of6)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
     ldx #(HD_ROW1 + 9)
     ldy #.loword(::fgth_s_lap)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
     ldx #(HD_ROW2 + 26)
     ldy #.loword(::fgth_s_kmh)
     lda a:US_SAV + SV_OPT               ; the career's choice of unit
@@ -231,7 +255,7 @@ fgth_arm:
     ldy #.loword(::fgth_s_mph)
 :   .a16
     .i16
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
     sep #$20
     .a8
     lda f:US_LAPS_LONG
@@ -241,7 +265,7 @@ fgth_arm:
     clc
     adc #'0'
     ldx #(HD_ROW1 + 15)
-    jsr ::fgtt_putc
+    jsl ::fgtt_putc_l
     ; ---- nothing drawn yet, nothing held ------------------------------------
     lda #HD_NONE
     sta a:US_HGEAR
@@ -253,7 +277,7 @@ fgth_arm:
     sta z:HD_DOT
     ldx #(HD_ROW1 + 17)
     ldy #.loword(::fgth_s_time)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
     lda #HD_NONE                        ; (fgtt_puts used A)
     sta z:HD_HAVE + HD_C_LIGHTS
     sta z:HD_HAVE + HD_C_BADGE
@@ -276,7 +300,8 @@ fgth_arm:
     stz a:HD_OAM_HI + 0
     stz a:HD_OAM_HI + 2
     stz a:HD_OAM_HI + 4
-    rts
+    rtl
+.popseg
 
 ; --- fgth_stage: hand one changed dynamic cell to the VBlank upload ---------
 ; CONTRACT fgth_stage

@@ -91,7 +91,10 @@ FGTC_PAL_LAMP  = 13                     ; tail lamps
 FGTC_LAMP_LIT  = 31 | (9 << 5) | (6 << 10)      ; under braking
 FGTC_SPIN_BIT  = 1 << 2                 ; the wheels step every fourth tick
 
-; --- fgtc_arm: slots empty, palettes loaded, OBSEL set (scene enter) --------
+; --- the near entry of fgtc_arm: run once, at the race's enter, so
+; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgtc_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -103,6 +106,25 @@ FGTC_SPIN_BIT  = 1 << 2                 ; the wheels step every fourth tick
 ;   assumes:  forced blank and the NMI masked — the scene_mgr enter contract
 ;   tail:     rts
 fgtc_arm:
+    .a16
+    .i16
+    jsl fgtc_arm_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+; --- fgtc_arm: slots empty, palettes loaded, OBSEL set (scene enter) --------
+; CONTRACT fgtc_arm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       the cars block (CAR_MODEL, CAR_PAINT) already set by fgtr_arm
+;   out:      every slot marked empty, each car's palette in CGRAM (the
+;             model's 16 colours with the body ramp replaced by its paint),
+;             OBSEL written (16x16 + 32x32 sprites at the claimed CHR base)
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  forced blank and the NMI masked — the scene_mgr enter contract
+;   tail:     rtl (behind fgtc_arm, a jsl away)
+fgtc_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtc_arm"
@@ -203,7 +225,8 @@ fgtc_arm:
     sta a:$2101                         ; OBSEL: 16x16 + 32x32, the claimed base
     rep #$20
     .a16
-    rts
+    rtl
+.popseg
 
 ; --- fgtc_tick: project, sort, pick an upload, build the OAM block ----------
 ; TICK: ok — it draws the frame from the state the race ticks left; it holds no rate of its own

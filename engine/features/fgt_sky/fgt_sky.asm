@@ -45,6 +45,26 @@ FGTK_HALF_WORDS = 32 * 12               ; one 32-column half of the 12 rows
     .a16
 .endmacro
 
+; --- the near entry of fgtk_arm: run once, at the race's enter, so the body
+; and its helper are in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg);
+; the entry is the body behind a jsl, the same registers and widths in and out.
+; CONTRACT fgtk_arm
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK (the theme)
+;   out:      as fgtk_arm_far (below)
+;   clobbers: A, X, Y, N, Z, C, V, the fgt_fscr scratch
+;   assumes:  forced blank and the NMI masked (scene enter). The caller ORs
+;             the four enable bits into the HDMAEN shadow
+;   tail:     rts
+fgtk_arm:
+    .a16
+    .i16
+    jsl fgtk_arm_far
+    rts
+
+.pushseg
+.segment "FARCODE"
 ; --- fgtk_grad_off: theme -> its offset in the gradient blob -------------------
 ; In: A = theme (0..5). Out: A = theme * FGT_SKY_GRAD_SLOT (672 = 512+128+32).
 fgtk_grad_off:
@@ -69,7 +89,7 @@ fgtk_grad_off:
     rts
 
 ; --- fgtk_arm: everything the sky band needs, for the selected track --------
-; CONTRACT fgtk_arm
+; CONTRACT fgtk_arm_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       FGT_TRACK (the theme)
@@ -79,8 +99,8 @@ fgtk_grad_off:
 ;   clobbers: A, X, Y, N, Z, C, V, the fgt_fscr scratch
 ;   assumes:  forced blank and the NMI masked (scene enter). The caller ORs
 ;             the four enable bits into the HDMAEN shadow
-;   tail:     rts
-fgtk_arm:
+;   tail:     rtl (behind fgtk_arm, a jsr away)
+fgtk_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtk_arm"
@@ -257,7 +277,8 @@ fgtk_arm:
     FGTK_CHAN ES_H_FGT_GG_CH, ES_H_FGT_GG_DMAP, ES_H_FGT_GG_BBAD, ES_FGT_SKY_TABS + 8
     FGTK_CHAN ES_H_FGT_GB_CH, ES_H_FGT_GB_DMAP, ES_H_FGT_GB_BBAD, ES_FGT_SKY_TABS + 16
     FGTK_CHAN ES_H_FGT_SKY_HOFS_CH, ES_H_FGT_SKY_HOFS_DMAP, ES_H_FGT_SKY_HOFS_BBAD, FGTK_HOFS_TAB
-    rts
+    rtl
+.popseg
 
 ; --- fgtk_scroll: the two parallax scrolls from the camera heading ----------
 ; CONTRACT fgtk_scroll

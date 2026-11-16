@@ -27,7 +27,10 @@ FGT_QUARTER   = FGT_POSES / 4
 FGT_POSE_WANT = ES_FGT_POSE + 0
 FGT_POSE_HAVE = ES_FGT_POSE + 2
 
-; --- fgtp_arm: build index tables + channel shadow (scene enter) ------------
+; --- the near entry of fgtp_arm: run once, at the race's enter, so
+; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgtp_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -38,6 +41,32 @@ FGT_POSE_HAVE = ES_FGT_POSE + 2
 ;             into the HDMAEN shadow
 ;   tail:     rts
 fgtp_arm:
+    .a16
+    .i16
+    jsl fgtp_arm_far
+    rts
+
+; thunks: the bank $80 routines the far bodies call, each behind a jsr (the
+; routines' contracts: same registers, widths and flags in and out)
+fgtp_set_pose_l:
+    .a16
+    .i16
+    jsr fgtp_set_pose
+    rtl
+
+.pushseg
+.segment "FARCODE"
+; --- fgtp_arm: build index tables + channel shadow (scene enter) ------------
+; CONTRACT fgtp_arm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      both index tables built over a zeroed claim, both channels
+;             staged in the scene_mgr shadow, and pose 0 selected
+;   clobbers: A, X, N, Z, C, V
+;   assumes:  forced blank (scene enter). The caller ORs the two enable bits
+;             into the HDMAEN shadow
+;   tail:     rtl (behind fgtp_arm, a jsl away)
+fgtp_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtp_arm"
@@ -88,8 +117,9 @@ fgtp_arm:
     lda #(ES_FGT_PERSP_IDX + 16)
     sta f:ES_SM_HDMA_LONG+2, x
     lda #0
-    jsr fgtp_set_pose
-    rts
+    jsl fgtp_set_pose_l
+    rtl
+.popseg
 
 ; --- fgtp_set_pose: point both channels at pose A (0..FGT_POSES-1) ----------
 ; CONTRACT fgtp_set_pose

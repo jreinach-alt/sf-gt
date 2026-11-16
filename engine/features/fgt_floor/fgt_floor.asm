@@ -53,7 +53,11 @@ fgtf_select:
     sta z:FGT_WCHUNK
     rts
 
-; --- fgtf_upload_pal: the track's 80 floor colours to CGRAM -----------------
+; --- the near entries of fgtf_upload_pal, fgtf_upload_chr, fgtf_upload_seed:
+; run once, at the race's enter, so the bodies are in the far code bank
+; (FARCODE, vendor/rom/lorom_4m.cfg),
+; behind a jsl: the same registers and widths in and out, and the contract
+; the body's.
 ; CONTRACT fgtf_upload_pal
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -63,6 +67,51 @@ fgtf_select:
 ;   assumes:  forced blank: this writes the CGRAM port
 ;   tail:     rts
 fgtf_upload_pal:
+    .a16
+    .i16
+    jsl fgtf_upload_pal_far
+    rts
+; CONTRACT fgtf_upload_chr
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      16 KB written to the ODD VRAM bytes from word 0 (VMAIN $80 plus
+;             a single-register DMA to $2119 walks the interleave)
+;   clobbers: A, N, Z, C
+;   assumes:  forced blank: this writes the VRAM port
+;   tail:     rts
+fgtf_upload_chr:
+    .a16
+    .i16
+    jsl fgtf_upload_chr_far
+    rts
+; CONTRACT fgtf_upload_seed
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = centre tile x, Y = centre tile y (world tiles, 0..511);
+;             FGT_WCHUNK
+;   out:      the window written at its wrapped tilemap positions
+;   clobbers: A, X, Y, N, Z, C, V, and the fgt_fscr scratch
+;   assumes:  forced blank: this writes the VRAM port
+;   tail:     rts
+fgtf_upload_seed:
+    .a16
+    .i16
+    jsl fgtf_upload_seed_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+; --- fgtf_upload_pal: the track's 80 floor colours to CGRAM -----------------
+; CONTRACT fgtf_upload_pal_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      CGRAM words ES_C_FGT_FLOOR_PAL.. hold the track's palette
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  forced blank: this writes the CGRAM port
+;   tail:     rtl (behind fgtf_upload_pal, a jsl away)
+fgtf_upload_pal_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtf_upload_pal"
@@ -93,10 +142,10 @@ fgtf_upload_pal:
     bne @b
     rep #$20
     .a16
-    rts
+    rtl
 
 ; --- fgtf_upload_chr: the track's 256 tiles into the Mode 7 CHR -------------
-; CONTRACT fgtf_upload_chr
+; CONTRACT fgtf_upload_chr_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       FGT_TRACK
@@ -104,8 +153,8 @@ fgtf_upload_pal:
 ;             a single-register DMA to $2119 walks the interleave)
 ;   clobbers: A, N, Z, C
 ;   assumes:  forced blank: this writes the VRAM port
-;   tail:     rts
-fgtf_upload_chr:
+;   tail:     rtl (behind fgtf_upload_chr, a jsl away)
+fgtf_upload_chr_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtf_upload_chr"
@@ -138,7 +187,7 @@ fgtf_upload_chr:
     sta a:$420B
     rep #$20
     .a16
-    rts
+    rtl
 
 ; =============================================================================
 ; fgtf_upload_seed — the 128x128 window of the track's world around a tile
@@ -153,7 +202,7 @@ fgtf_upload_chr:
 ; (it is single-shot). mode7_floor's kernel, with the chunk bank taken from
 ; the runtime track.
 ;
-; CONTRACT fgtf_upload_seed
+; CONTRACT fgtf_upload_seed_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = centre tile x, Y = centre tile y (world tiles, 0..511);
@@ -161,8 +210,8 @@ fgtf_upload_chr:
 ;   out:      the window written at its wrapped tilemap positions
 ;   clobbers: A, X, Y, N, Z, C, V, and the fgt_fscr scratch
 ;   assumes:  forced blank: this writes the VRAM port
-;   tail:     rts
-fgtf_upload_seed:
+;   tail:     rtl (behind fgtf_upload_seed, a jsl away)
+fgtf_upload_seed_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtf_upload_seed"
@@ -275,4 +324,5 @@ fgtf_upload_seed:
 @done:
     .a16
     .i16
-    rts
+    rtl
+.popseg
