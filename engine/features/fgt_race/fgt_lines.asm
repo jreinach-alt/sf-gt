@@ -1918,10 +1918,15 @@ fgtl_homed:
     stz a:CAR_HELD, x                   ; (it counted the pass's turns)
     lda a:CAR_PASS, x
     stz a:CAR_PASS, x
-    and #PS_GOT
+    bit #PS_GOT
     beq :+
-    stz a:CAR_ABRT, x                   ; (by: nothing given up on)
     inc a:US_PASSN
+    and #$0E                            ; (by the car a pass was given up on:
+    ora #1                              ;  nothing given up on now; by another
+    eor a:CAR_ABRT, x                   ;  — the player's car, say — the
+    and #$0F                            ;  record of that one is kept)
+    bne :+
+    stz a:CAR_ABRT, x
 :   .a16
     .i16
     rts
@@ -3989,12 +3994,11 @@ fgtl_pass:
     ora #PS_ON
     sta a:CAR_PASS, x
     stz a:CAR_HELD, x                   ; (the pass's turns, from here)
-    lda a:LN_CX0
-    sta a:CAR_PGAP, x                   ; (the gap it begins at)
-    lda a:LN_U1Y
-    xba
-    and #$FF00
-    sta a:CAR_ABRT, x                   ; (its window, kept should it give up)
+    lda a:LN_U1Y                        ; (its window, kept should it give up,
+    xba                                 ;  in CF_PGAP's high byte — not in
+    and #$FF00                          ;  CF_ABRT: a pass on another car wiped
+    ora a:LN_CX0                        ;  the record of the one given up on,
+    sta a:CAR_PGAP, x                   ;  and the gap it begins at, low)
     lda a:LN_CX1
     jmp fgtl_switch
 @letin:
@@ -4059,14 +4063,27 @@ fgtl_pass:
     cmp #FGT_LN_GAIN
     bcc @gained
     stz a:CAR_HELD, x
+    lda a:CAR_PGAP, x                   ; (the gap at the last check: CF_PGAP's
+    and #255                            ;  low byte, signed)
+    cmp #128
+    bcc :+
+    ora #$FF00
+:   .a16
+    .i16
+    sta a:LN_T0
     lda a:LN_T1
     sec
-    sbc a:CAR_PGAP, x                   ; (small and signed: no overflow)
+    sbc a:LN_T0                         ; (small and signed: no overflow)
     bmi :+
     jmp @yield                          ; (no nearer: it gives up)
 :   .a16
     .i16
+    lda a:CAR_PGAP, x                   ; (the window kept, the gap now)
+    and #$FF00
+    sta a:LN_T0
     lda a:LN_T1
+    and #255
+    ora a:LN_T0
     sta a:CAR_PGAP, x
 @gained:
     .a16
@@ -4139,11 +4156,14 @@ fgtl_pass:
 @rec:
     .a16
     .i16
+    lda a:CAR_PGAP, x                   ; (the window, kept since @go)
+    and #$FF00
+    sta a:LN_T1
     lda 1, s
     and #$0E
     ora #1
-    ora a:CAR_ABRT, x
-    sta a:CAR_ABRT, x
+    ora a:LN_T1
+    sta a:CAR_ABRT, x                   ; (replaces any record before it)
     pla
     and #PS_PUSH
     beq :+

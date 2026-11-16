@@ -134,9 +134,10 @@ FGT_CAR_FIELDS = 68
     CF_ABRT                     ; a pass that gave up: the car * 2 | 1 (low
                                 ; byte) and its window (high): not retried on
                                 ; that car with a window no longer
-    CF_PGAP                     ; passing: the gap at the last check (fgtl_pass:
-                                ; a pass that gains nothing in FGT_LN_GAIN turns
-                                ; gives up)
+    CF_PGAP                     ; passing: the gap at the last check (low byte,
+                                ; signed: fgtl_pass — a pass that gains nothing in
+                                ; FGT_LN_GAIN turns gives up) and the pass's
+                                ; window (high byte: CF_ABRT's, should it give up)
 .endenum
 .assert CF_PGAP + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 

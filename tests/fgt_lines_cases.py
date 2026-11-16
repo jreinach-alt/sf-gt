@@ -393,6 +393,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
         lets, open_lets, aborts, rp, abort_list = [], {}, {}, 0, []
         fol = {}                             # (a, b): [first tick a followed b (s), ticks it did]
         was_yield = {i: False for i in range(1, N)}
+        was_pass, attempts = {i: False for i in range(1, N)}, []
         let_behind, behind_run = [], {i: 0 for i in range(1, N)}   # the player just behind a lifting car
         while frames < 60 * 600 and g.scene() == 2:
             pad = FS.pad_for(g, prev, path, state)[0] if driver != "parked" and g.race("US_PHASE") == 1 else {}
@@ -436,6 +437,17 @@ def swap(event: int, driver: str, laps: int) -> dict:
                     key = f"{i}-{(c['FOL'] & 14) // 2}"
                     e = fol.setdefault(key, [round((now - green) / 60.0, 2), 0])
                     e[1] += now - tick
+                # every pass as it begins: passer, passed, s from the green, the
+                # bake's window for its new line and the passed car's there
+                # (lines_model), asked for (PS_PUSH); the record (CF_ABRT)
+                on = bool(c["PASS"] & 1) and not c["PASS"] & (32 | 64 | 128 | 256)
+                if on and not was_pass[i]:
+                    pd = (c["PASS"] & 14) // 2
+                    lb = cars[pd]["LN"]
+                    attempts.append([i, pd, round((now - green) / 60.0, 2),
+                                     tr.window(c["LN"], lb, c["ST"] >> 1) if lb < 3 and lb != c["LN"] else None,
+                                     bool(c["PASS"] & 512), c["ABRT"]])
+                was_pass[i] = on
                 y = bool(c["PASS"] & 128) and not c["PASS"] & 32
                 if y and not was_yield[i]:
                     passed = (c["PASS"] & 14) // 2
@@ -495,7 +507,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
                 "held_order": list(held) if held else None, "green": green,
                 "let_behind": let_behind + [v for v in behind_run.values() if v],
-                "abort_list": abort_list}
+                "abort_list": abort_list, "attempts": attempts}
 
 
 # --- the round-4 race remediation-3: the player's car passed as a rival is -----

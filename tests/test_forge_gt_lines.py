@@ -697,7 +697,10 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     just behind the lifting car (within 64 texels behind it, along its
     heading, and 28 across: no more than a turn and a lift's run-out, 12
     ticks, N8); each pass given up (CF_PASS taking the yield bit): with
-    the road clear, no more than one on any one car, and behind a third car
+    the road clear, the next pass on that car only on a longer window or
+    asked for when that one was not (the give-up record's rule, CF_ABRT,
+    from each pass's bake window as it began), never more than two on any
+    one car, and behind a third car
     on the passing line (its CF_FOL names another car), never twice running
     behind the same one (that is traffic, and traffic moves on); the genuinely quicker cars (1.5 %, held behind)
     ahead at the end on the GRAND FINAL; no rival-rival contact; a rival off
@@ -731,7 +734,26 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
             assert behind.get(key) != third, \
                 f"rival {passer} gave up on rival {passed} behind car {third} twice running: {r['abort_list']}"
             behind[key] = third
-    assert max(clean.values(), default=0) <= 1, f"passes given up again and again: {r['abort_list']}"
+    # ...and the record's own rule, read from each pass as it began (the
+    # bake's window for the passer's new line and the passed car's there,
+    # lines_model; asked for: PS_PUSH): after a pass given up with the road
+    # clear, the next on that car is on a longer window, or asked for when
+    # that one was not (remediation-3: on the GRAND FINAL car 4 gave up on
+    # car 5 on a window of 69 cells, asked, and tried again 22 s later on
+    # one of 174 — the record allows it — so a count of one a pair, which
+    # this test asked before, is not the rule); never more than two a pair
+    tries = r["attempts"]
+    for passer, passed, third, t in r["abort_list"]:
+        if third is not None:
+            continue
+        before = [a for a in tries if a[0] == passer and a[1] == passed and a[2] * 60 <= t]
+        after = [a for a in tries if a[0] == passer and a[1] == passed and a[2] * 60 > t]
+        if before and after and before[-1][3] is not None and after[0][3] is not None:
+            gave, nxt = before[-1], after[0]
+            assert nxt[3] > gave[3] or (nxt[4] and not gave[4]), \
+                f"rival {passer} gave up on rival {passed} (window {gave[3]}, asked {gave[4]}) and tried " \
+                f"again on a window of {nxt[3]} (asked {nxt[4]}): {tries}"
+    assert max(clean.values(), default=0) <= 2, f"passes given up again and again: {r['abort_list']}"
     if event == 11:
         pairs = genuine(r)
         assert pairs, "the swap held nobody up"
