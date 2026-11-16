@@ -97,11 +97,13 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
-(Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`
-and `…-remediation-2.md` — the rivals' passing when genuinely held up, no
-retry loops, only genuinely quicker cars asking to be let by, the player's
-car seen by the rivals, no let-by just in front of it — an independent
-audit of remediation-2 first. The field balance (NEON HARBOR's leaders
+(Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`,
+`…-remediation-2.md` and `…-remediation-3.md` — the rivals' passing when
+genuinely held up, no retry loops, only genuinely quicker cars asking to be
+let by, the player's car seen by the rivals, no let-by just in front of it,
+and (remediation-3) the player's car tracked on the lap and passed by the
+let-by's rule, never run into; the dearest PAL frame 295 → 282 — an
+independent audit of remediation-3 first. The field balance (NEON HARBOR's leaders
 against the wall-riding drivers now in `field_sweep.py`'s bracket, HARD's
 last events, NORMAL STREET CUP 3's pack driver) is DEFERRED to the owner's
 tuning-model redesign (per-car stat ceilings, per-class part lists), which
