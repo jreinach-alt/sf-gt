@@ -46,6 +46,10 @@ MAGIC = bytes([ord("F"), SAVE_VERSION])
 MAGIC_WORD = ord("F") | SAVE_VERSION << 8
 OLD_VERSION = SAVE_VERSION - 1
 OLD_MAGIC_WORD = ord("F") | OLD_VERSION << 8
+# the block's size (64 until format 4 added each circuit's best lap) and a
+# byte past the bests that no field uses (summed, as every byte of the block)
+SV_SIZE = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["SV_SIZE"]
+SV_SPARE = SV_SIZE - 2
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -398,7 +402,7 @@ def test_the_garage_fills_says_so_sells_and_the_choice_is_saved():
         g.tap("a", settle=30)
         assert g.sav()[SV_CAR] == 1
         at = s.at("ES_S_FGT_SAVE_RAM")
-        assert s.battery_bytes()[at:at + 64] == g.sav(), "the choice was not saved"
+        assert s.battery_bytes()[at:at + SV_SIZE] == g.sav(), "the choice was not saved"
         assert CAT.CARS[1][0] in "\n".join(s.text_rows()[21:27])
         # ---- sell the car in use: money back, slot free, another car in use ---
         g.home_pick(1)
@@ -420,7 +424,7 @@ def test_the_garage_fills_says_so_sells_and_the_choice_is_saved():
         assert g.credits() == c0 + price
         assert owned(s) == [0, 255, 2, 3] and g.sav()[SV_CAR] == 0
         assert "- EMPTY -" in s.text_rows()[8]
-        assert s.battery_bytes()[at:at + 64] == g.sav()
+        assert s.battery_bytes()[at:at + SV_SIZE] == g.sav()
         g.tap("y", settle=20)                    # an empty slot sells nothing,
         g.tap("y", settle=20)                    # however often it is asked
         assert g.credits() == c0 + price and owned(s) == [0, 255, 2, 3]
@@ -458,7 +462,7 @@ def test_the_only_car_is_not_for_sale():
         for _ in range(3):
             g.tap("y", settle=20)
         assert g.sav() == before and owned(s)[0] == 0 and g.credits() == left
-        assert s.battery_bytes()[at:at + 64] == before
+        assert s.battery_bytes()[at:at + SV_SIZE] == before
         assert "SURE?" not in s.text()
         g.tap("b", settle=70)
         g.enter_event(0)                         # and the career goes on
@@ -655,7 +659,7 @@ def test_the_career_survives_a_power_cycle():
         s.g.buy_car(1)
         block = s.g.sav()
         assert block[:2] == MAGIC
-        battery = s.m.read_bytes(D.SR, s.at("ES_S_FGT_SAVE_RAM"), 64)
+        battery = s.m.read_bytes(D.SR, s.at("ES_S_FGT_SAVE_RAM"), SV_SIZE)
         assert battery == block, "the battery copy is not the career block"
     with Session(battery="keep") as s:
         s.g.boot_to_home()
@@ -688,24 +692,24 @@ def test_a_virgin_battery_starts_a_new_career():
         assert s.g.credits() == CAT.START_CREDITS and s.g.sav()[SV_CAR] == 255
         assert s.g.sav()[:2] == MAGIC, "the new career was not written to the block"
         at = s.at("ES_S_FGT_SAVE_RAM")
-        assert s.battery_bytes()[at:at + 64] == s.g.sav(), "...nor to the battery"
+        assert s.battery_bytes()[at:at + SV_SIZE] == s.g.sav(), "...nor to the battery"
 
 
 # ---------------------------------------------------------------------------
 # drivers (the battery's three careers), initials, options
 # ---------------------------------------------------------------------------
 def slot_block(s: Session, slot: int) -> bytes:
-    """One career's 64 bytes of cartridge RAM."""
-    at = s.at("ES_S_FGT_SAVE_RAM") + slot * 64
-    return s.battery_bytes()[at:at + 64]
+    """One career's SV_SIZE bytes of cartridge RAM."""
+    at = s.at("ES_S_FGT_SAVE_RAM") + slot * SV_SIZE
+    return s.battery_bytes()[at:at + SV_SIZE]
 
 
 def believed(block: bytes) -> bool:
     """The save's own rule, worked out here from its description (design
     record: the magic 'F' + the format's version, and a checksum that is
     the magic plus every word
-    from the credits on): would the game take these 64 bytes for a career?"""
-    words = struct.unpack("<32H", block)
+    from the credits on): would the game take these bytes for a career?"""
+    words = struct.unpack(f"<{SV_SIZE // 2}H", block)
     return block[:2] == MAGIC and (MAGIC_WORD + sum(words[2:])) & 0xFFFF == words[1]
 
 
@@ -723,7 +727,7 @@ def list_rows(s: Session) -> list:
 
 def test_three_drivers_keep_three_careers():
     """Each slot is its own career, under the initials it was started with:
-    read back from cartridge RAM (the three 64-byte slots) and from the
+    read back from cartridge RAM (the three career slots) and from the
     DRIVERS page's text after a power cycle."""
     with Session() as s:
         g = s.g
@@ -979,9 +983,9 @@ def test_a_slot_saved_by_the_previous_format_reads_as_new_game_and_is_overwritte
         at = s.at("ES_S_FGT_SAVE_RAM")
     assert believed(cur) and believed(bytes(old))
     old[1] = OLD_VERSION                              # the previous format, re-stamped by its rule
-    struct.pack_into("<H", old, 2, (OLD_MAGIC_WORD + sum(struct.unpack("<30H", old[4:]))) & 0xFFFF)
+    struct.pack_into("<H", old, 2, (OLD_MAGIC_WORD + sum(struct.unpack(f"<{SV_SIZE // 2 - 2}H", old[4:]))) & 0xFFFF)
     assert old[:2] == bytes([ord("F"), OLD_VERSION]) and not believed(bytes(old))
-    raw[at:at + 64] = old
+    raw[at:at + SV_SIZE] = old
     with Session(battery=bytes(raw)) as s:
         g = s.g
         to_drivers(s)
@@ -1010,7 +1014,7 @@ def test_holding_left_or_right_on_options_chooses_once():
         g.boot_to_home()
         g.home_pick(play.HOME_OPTIONS)
         assert g.sav()[SV_OPT] == 0
-        spare = s.at("ES_S_FGT_SAVE_RAM") + 62          # a spare byte of slot 1's block
+        spare = s.at("ES_S_FGT_SAVE_RAM") + SV_SPARE    # a spare byte of slot 1's block
         for key, want, refused in (("right", play.OPT_MPH, False), ("right", play.OPT_MPH, True),
                                    ("left", 0, False), ("left", 0, True)):
             if refused:
@@ -1023,7 +1027,7 @@ def test_holding_left_or_right_on_options_chooses_once():
             assert g.sav()[SV_OPT] == want, f"a second of {key} held left the option {g.sav()[SV_OPT]}"
             if refused:
                 assert s.m.read_bytes(D.SR, spare, 1) == b"\xA5", f"{key} changed nothing and still saved"
-                s.m.write_bytes(D.SR, spare, bytes([g.sav()[62]]))
+                s.m.write_bytes(D.SR, spare, bytes([g.sav()[SV_SPARE]]))
             assert slot_block(s, 0) == g.sav()
         g.tap("down")
         s.m.advance(60, pad1={"right": True})
@@ -1202,7 +1206,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         s.g.buy_car(1)
         raw = bytearray(s.battery_bytes())
         at = s.at("ES_S_FGT_SAVE_RAM")
-    own = bytes(raw[at:at + 64])
+    own = bytes(raw[at:at + SV_SIZE])
     assert believed(own) and not opened(own)
     with Session(battery=bytes(raw)) as s:
         g = s.g
