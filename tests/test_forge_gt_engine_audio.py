@@ -315,14 +315,16 @@ def test_no_music_command_waits_for_the_engine(frozen, region):
     left waiting in the command queue; every engine pitch the game recorded
     as sent was SENT, in its frame, with its value; and the sequence of
     music commands (frame, command, volume) is identical to the control
-    build's, where the engine's pitch is never sent."""
+    build's, where the engine's pitch is never sent — and so is the frame
+    every sound effect was sent on, and no effect is ever still queued after
+    a frame whose transaction the engine took."""
     on, off = trace(frozen, "on", region), trace(frozen, "off", region)
     assert [r["phase"] for r in on["rows"]] == [r["phase"] for r in off["rows"]], \
         "the two builds did not run the same race (the comparison would be meaningless)"
     counts = {}
     for name, t in (("on", on), ("off", off)):
         tx = transactions(t)
-        music, eng_sent, eng_missing = [], 0, 0
+        music, effects, eng_sent, eng_missing = [], [], 0, 0
         prev_mvol, prev_sent, waits, delays, by_engine = None, None, [], [], 0
         for i, (sent, wait, r) in enumerate(tx):
             if wait is not None:
@@ -330,6 +332,11 @@ def test_no_music_command_waits_for_the_engine(frozen, region):
                 by_engine += wait == SET_SFX_PITCH
             if sent in MUSIC_CMDS:
                 music.append((i, sent, r["p0"] if sent == MUSIC_VOL else 0))
+            if sent == PLAY_SFX:
+                effects.append(i)
+            # an effect still in its queue after an engine command took the
+            # frame's transaction: the effect waited behind the engine
+            by_engine += sent == SET_SFX_PITCH and r["sfxq"] != 0xFF
             if prev_mvol is not None and r["mvol"] != prev_mvol \
                     and not (sent == MUSIC_VOL and r["p0"] == r["mvol"]):
                 delays.append(i)
@@ -345,7 +352,7 @@ def test_no_music_command_waits_for_the_engine(frozen, region):
                     eng_missing += 1
             prev_sent = es
         pauses = sum(1 for _i, c, _v in music if c in (PAUSE, UNPAUSE))
-        counts[name] = dict(frames=len(tx), music=music, delays=delays, waits=waits,
+        counts[name] = dict(frames=len(tx), music=music, effects=effects, delays=delays, waits=waits,
                             eng=eng_sent, eng_missing=eng_missing, pauses=pauses,
                             sends=sum(1 for s, _w, _r in tx if s is not None))
         assert by_engine == 0, f"{name} {region}: {by_engine} command(s) waited behind the engine's"
@@ -360,6 +367,9 @@ def test_no_music_command_waits_for_the_engine(frozen, region):
     assert counts["on"]["music"] == counts["off"]["music"], \
         f"{region}: the music's commands differ with the engine on: " \
         f"{[m for m in counts['on']['music'] if m not in counts['off']['music']][:6]}"
+    assert counts["on"]["effects"] == counts["off"]["effects"], \
+        f"{region}: the effects were sent on other frames with the engine on: " \
+        f"{[e for e in counts['on']['effects'] if e not in counts['off']['effects']][:6]}"
     assert counts["on"]["eng"] >= 200 and counts["off"]["eng"] == 0, \
         f"{region}: engine pitch sends on {counts['on']['eng']}, off {counts['off']['eng']}"
     print(f"\n{region}: " + json.dumps({k: {a: (len(b) if isinstance(b, list) else b)

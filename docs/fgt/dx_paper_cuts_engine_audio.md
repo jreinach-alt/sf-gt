@@ -58,3 +58,18 @@ Tags: **clunky** / **easy** / **surprise** (the feeling) and **HIGH** /
 - **clunky / LOW — the worktree guard refuses compound git commands**
   (`git -C <scratch clone> ... && ...`, a `cd` before git): every git step on
   the scratch TAD clone had to be its own command.
+- **surprise / MEDIUM — the first budget test missed its own plant.** Planting
+  `Tad_QueueCommandOverride` for the engine's `Tad_QueueCommandIfIdle` left
+  the whole-race budget test green: in a measured race no music command ever
+  shares a frame with a pitch send (the start's fade comes before the engine
+  plays, the flag's after it is released), and the test watched only the
+  MUSIC commands, while the plant's real damage is to EFFECTS (an engine
+  command sent ahead of a queued effect delays it a frame). Strengthened: the
+  effects' send frames must equal the control build's, and no effect may be
+  left queued behind an engine command; re-planted, red. The indirect-
+  evidence rule's lesson again: assert every surface the claim covers ("the
+  engine never takes the slot from anything"), not the one the owner named.
+- **clunky / LOW — the machine was shared.** With six other emulator
+  processes running, whole-race suites ran 2–3× their documented runtimes
+  (`test_forge_gt_lines` 40 min against "about twenty"); the cap of one
+  process made the session's critical path ~4 h of serial emulation.
