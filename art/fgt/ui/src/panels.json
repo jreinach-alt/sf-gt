@@ -1,5 +1,5 @@
 {
- "count": 42,
+ "count": 56,
  "tiles": {
   "ARROW_DOWN": 35,
   "ARROW_LEFT": 36,
@@ -35,13 +35,27 @@
   "SEL_M": 23,
   "SEL_R": 24,
   "STAT_EE": 25,
+  "STAT_ET_X": 51,
+  "STAT_E_ET": 42,
   "STAT_FE": 26,
   "STAT_FF": 27,
   "STAT_FG": 28,
   "STAT_FL": 31,
+  "STAT_FT_X": 52,
+  "STAT_F_ET": 43,
+  "STAT_F_FT": 44,
+  "STAT_F_GT": 45,
+  "STAT_F_LT": 46,
   "STAT_GE": 29,
   "STAT_GG": 30,
+  "STAT_GT_X": 53,
+  "STAT_G_ET": 47,
+  "STAT_G_GT": 48,
   "STAT_LE": 32,
-  "STAT_LL": 33
+  "STAT_LL": 33,
+  "STAT_LT_X": 54,
+  "STAT_L_ET": 49,
+  "STAT_L_LT": 50,
+  "STAT_X_X": 55
  }
 }

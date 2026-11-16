@@ -84,6 +84,20 @@ bytes = 32
 dma_source = false
 
 [[claims.rom]]
+name = "fgt_badges"
+bytes = 4096             # 128 OBJ tiles: the class badges and class S's works
+                         # parts' pictures (art/fgt/ui/gen_tuning.py)
+
+[[claims.rom]]
+name = "fgt_parts"
+bytes = 10240            # 320 OBJ tiles: parts 0..19's 32x32 pictures
+
+[[claims.rom]]
+name = "fgt_tags_pal"
+bytes = 128              # four OBJ palettes: badges, badges dimmed, parts, parts dimmed
+dma_source = false
+
+[[claims.rom]]
 name = "fgt_hud_obj"
 bytes = 8192             # 256 OBJ tiles
 

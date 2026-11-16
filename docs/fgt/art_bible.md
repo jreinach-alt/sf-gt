@@ -103,6 +103,8 @@ sprites, and that should be a puff of smoke, never a piece of a car).
 | 16..31 | BG palette 1: the BG2 panels (its 13..15 = the red text set) |
 | 32..127 | BG palettes 2..7: the backdrop image |
 | 128..143 | OBJ palette 0: the turntable's car |
+| 144..175 | OBJ palettes 1..2: the class badges, and the same dimmed (a class a part does not fit) |
+| 176..207 | OBJ palettes 3..4: the parts' pictures (`uipal.ICON`), and the same dimmed (a part the car cannot take) |
 
 ## 2. Cars (role: vehicle artist)
 
@@ -341,11 +343,21 @@ BG3 2bpp text, sprites for cursors, icons and the showroom car.
   wide, legible at 1x; plus 16 x 16 digits 0..9 and `/ : ' " . k m h` for the
   HUD, 4bpp sprites.
 - **Panels**: a 4bpp 9-slice frame tileset for menu boxes (two styles), a
-  selection bar, stat-bar segments (empty / filled / gain / loss), and a
+  selection bar, stat-bar segments (empty / filled / gain / loss; and the
+  ceiling: a gold tick after the capped segment, closed segments past it), and a
   scroll arrow.
 - **Icons** (16 x 16 4bpp sprites): the eleven part categories — engine,
   turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero, paint,
   tune — plus credits, trophy gold / silver / bronze, lock, tick, cursor.
+- **Tuning** (tuning phase 1, `art/fgt/ui/gen_tuning.py`, pixel art drawn
+  in code): the four **class badges** C B A S — a chrome italic racing
+  letter (an original bold face, sheared a quarter, sky / horizon / ground
+  chrome, outlined, drop-shadowed) on a slanted plate with a chrome rim in
+  the class's colour (green, blue, red, gold) — 32 x 32, and 16 x 16 for
+  the tune shop's "fits" row (`uipal.BADGE`); and a 32 x 32 **picture of
+  each of the twenty parts**, what the component looks like, in the
+  category icons' palette. The converter adds a dimmed copy of each palette
+  (luminance at about 40 %, tinted to the panels' blue).
 - **HUD sprites** (OBJ palette 6): start lights (32 x 32, four states), a
   position badge (1st..6th, 32 x 16), `LAP`, `FINAL LAP`, `FINISH`,
   `WRONG WAY` banners, a corner-warning arrow (left / right, three

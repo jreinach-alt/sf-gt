@@ -202,7 +202,17 @@ SURF_PAINT = 6                  ; painted run-off: road
 ; the surface, so a car's CF_SURF is only ever one of the five above)
 
 ; --- the save block (state.toml `sav`, 64 bytes) -----------------------------
-SV_MAGIC   = 0                  ; "FG"
+SV_MAGIC   = 0                  ; 'F', then the format's version (SV_VER)
+SV_VER     = 1                  ; the save format's version: FGT_SAVE_VERSION.
+                                ; A slot whose version is not this one is an
+                                ; empty slot (NEW GAME): no migration. BUMP IT
+                                ; whenever the layout or the meaning of any
+                                ; byte changes (design.md §3 "The career")
+FGT_SAVE_VERSION = 3            ; 3: tuning phase 1's remediation (the
+                                ; class lists re-tiered, factory-fitted parts,
+                                ; the works parts: a parts mask means another
+                                ; car). 2: tuning phase 1 (parts by class,
+                                ; ceilings). The first format had 'G' ($47)
 SV_SUM     = 2                  ; u16: the sum of the words from SV_CREDITS on
 SV_CREDITS = 4                  ; four BCD bytes, low byte first
 SV_CAR     = 8                  ; the garage slot in use (>= FGT_GARAGE: none)
@@ -218,9 +228,7 @@ OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty")
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
-                                ; bytes 52 and 54..63: spare (summed; 52 was round 4's
-                                ; SV_OPEN, written by its first build and read by
-                                ; nothing: a save with it set loads as any other)
+                                ; bytes 52 and 54..63: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds

@@ -150,14 +150,32 @@ SEG = {  # half-cell segment looks: (top row, body, foot row)
 
 
 def stat(left, right):
+    """Two segments. A look ending in T (tuning phase 1) is that look at the
+    car's CEILING: a gold tick, the bar's full height and a pixel more, in the
+    gap after it. X is a segment past the ceiling: closed — a dark hatch where
+    the empty slot would be, so the bar visibly stops at the tick."""
     a = pix.new(8, 8)
     for k, s in enumerate((left, right)):
-        top, body, foot = SEG[s]
         x = k * 4
+        if s == "X":
+            for y in range(2, 6):
+                for i in range(3):
+                    a[y, x + i] = BD if (x + i + y) % 2 == 0 else BLK
+            continue
+        top, body, foot = SEG[s[0]]
         a[1, x:x + 3] = top
         a[2:6, x:x + 3] = body
         a[6, x:x + 3] = foot
+        if s.endswith("T"):
+            a[0:8, x + 3] = GOLD
     return a
+
+
+# (left, right) pairs a bar with a ceiling can hold: the tick on the right
+# segment, then on the left one before a closed one, then two closed
+CAPPED = [("E", "ET"), ("F", "ET"), ("F", "FT"), ("F", "GT"), ("F", "LT"),
+          ("G", "ET"), ("G", "GT"), ("L", "ET"), ("L", "LT"),
+          ("ET", "X"), ("FT", "X"), ("GT", "X"), ("LT", "X"), ("X", "X")]
 
 
 ARROWS = {
@@ -203,6 +221,8 @@ def build():
     solid = pix.new(8, 8)
     solid[:] = BLK
     tiles.append(("FILL_BLACK", solid))
+    for l, r in CAPPED:                 # (after the rest: their indices stay)
+        tiles.append((f"STAT_{l}_{r}", stat(l, r)))
     return tiles
 
 

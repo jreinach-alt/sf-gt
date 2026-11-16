@@ -8,7 +8,11 @@
 .assert US_SAV_SIZE = SV_SIZE && ES_S_FGT_SAVE_RAM_SIZE = SV_SIZE * FGT_SLOTS, error, "fgt_save: the block, its RAM and its battery claim are not one size"
 .assert US_SAV + SV_SIZE <= (1 << 13), error, "fgt_save: the block left the low-RAM mirror (it is read with absolute addressing)"
 .assert SV_SIZE = 64, error, "fgt_save: fgsv_base multiplies the slot by 64"
-FGSV_MAGIC = 'F' | ('G' << 8)
+; The magic word is 'F' and the format's version (SV_VER): a slot written by
+; any other format fails it and reads as empty — no migration, no partial
+; read. FGT_SAVE_VERSION is bumped whenever the layout or meaning changes.
+.assert SV_VER = SV_MAGIC + 1 && FGT_SAVE_VERSION <> 'G' && FGT_SAVE_VERSION < 256, error, "fgt_save: the version is the magic word's high byte, and not the first format's 'G'"
+FGSV_MAGIC = 'F' | (FGT_SAVE_VERSION << 8)
 
 ; fgsv_sum: A = the checksum of the block at US_SAV. In/out A16 I16.
 fgsv_sum:

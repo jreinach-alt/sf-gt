@@ -29,6 +29,7 @@ SC_W    = ES_FGT_SCR + 4                ;      width, cells (>= 2)
 SC_H    = ES_FGT_SCR + 6                ;      height, cells (>= 2)
 SC_TILE = ES_FGT_SCR + 8                ;      the style's top-left tile
 SC_T    = ES_FGT_SCR + 10
+SC_CAP  = ES_FGT_SCR + 12               ; fgsc_bar: the level the bar is capped at
 FGSC_REGS = $4300 + ES_D_FGT_SCR_UP_CH * 16
 FGSC_PANEL_ATTR = (1 << 10) | (1 << 13)   ; BG palette 1 (the panel palette), and
                                         ; priority: a priority BG2 tile is in
@@ -246,8 +247,11 @@ fgsc_box:
 ; =============================================================================
 ; A bar shows a level 0..15 as 1..16 lit segments, and optionally what the
 ; level WOULD be: segments gained are green, segments lost red (the panel
-; sheet's STAT tiles). The bars are built into a small buffer during the frame
-; and written to the panel map in VBlank.
+; sheet's STAT tiles). It also shows the CEILING (tuning phase 1): the
+; segment of the capped level carries a gold tick in the gap after it, and
+; the segments past it are closed (hatched): parts cannot reach them. The
+; bars are built into a small buffer during the frame and written to the
+; panel map in VBlank.
 FGSC_BARS      = ES_FGT_SCR_BARS
 FGSC_BAR_DIRTY = ES_FGT_SCR_BARS + 5 * 16
 FGSC_BAR_ROW   = 22                     ; the first bar's row on the panel map
@@ -260,7 +264,8 @@ FGSC_BAR_COL   = 22                     ; ...and every bar's first column
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = the bar (0..4), A = the level it shows (0..15), Y = the
-;             level it would become (the same value: no preview)
+;             level it would become (the same value: no preview), SC_CAP =
+;             the ceiling (0..15; both levels at or below it)
 ;   out:      the bar's eight tile words in the buffer; the buffer marked
 ;             dirty
 ;   clobbers: A, X, Y, N, Z, C, the SC_* scratch
@@ -304,14 +309,19 @@ fgsc_bar:
 @cell:
     .a16
     .i16
-    jsr fgsc_seg
-    asl
-    asl
+    jsr fgsc_segc
     sta z:SC_T
+    asl
+    asl
+    asl
+    clc
+    adc z:SC_T
+    sta z:SC_T                          ; first segment * 9
     iny
-    jsr fgsc_seg
+    jsr fgsc_segc
     iny
-    ora z:SC_T
+    clc
+    adc z:SC_T                          ; + the second: the pair's entry
     phx
     tax
     lda a:fgsc_stat_tab, x
@@ -325,6 +335,25 @@ fgsc_bar:
     bcc @cell
     lda #1
     sta a:FGSC_BAR_DIRTY
+    rts
+
+; fgsc_segc: segment Y -> A = its look: 0..3 as fgsc_seg below the ceiling,
+; the same + 5 AT it (5 empty, 6 lit, 7 gained, 8 lost: with the cap's tick),
+; 4 past it (closed). In/out A16 I16.
+fgsc_segc:
+    .a16
+    .i16
+    cpy z:SC_CAP
+    beq @at
+    bcc fgsc_seg
+    lda #4
+    rts
+@at:
+    .a16
+    .i16
+    jsr fgsc_seg
+    clc
+    adc #5
     rts
 
 ; fgsc_seg: segment Y -> A = 0 empty, 1 lit, 2 gained, 3 lost. In/out A16 I16.
@@ -416,11 +445,20 @@ fgsc_bars_nmi:
     .i16
     rts
 
-; (first segment, second segment) -> the STAT tile: 0 empty, 1 lit, 2 gained,
-; 3 lost. Pairs a bar cannot contain fall back to empty.
+; (first segment, second segment) -> the STAT tile, at first * 9 + second:
+; 0 empty, 1 lit, 2 gained, 3 lost, 4 closed (past the ceiling), 5..8 empty /
+; lit / gained / lost AT the ceiling (the tick). Pairs a bar cannot contain
+; fall back to empty (EE).
+FGSC_EE = ::FGT_PANEL_STAT_EE
 fgsc_stat_tab:
-    .byte ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_EE
-    .byte ::FGT_PANEL_STAT_FE, ::FGT_PANEL_STAT_FF, ::FGT_PANEL_STAT_FG, ::FGT_PANEL_STAT_FL
-    .byte ::FGT_PANEL_STAT_GE, ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_GG, ::FGT_PANEL_STAT_EE
-    .byte ::FGT_PANEL_STAT_LE, ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_EE, ::FGT_PANEL_STAT_LL
+    ;     E          F                  G                  L                  X                   ET                    FT                    GT                    LT
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           FGSC_EE,            ::FGT_PANEL_STAT_E_ET, FGSC_EE,              FGSC_EE,              FGSC_EE              ; E
+    .byte ::FGT_PANEL_STAT_FE, ::FGT_PANEL_STAT_FF, ::FGT_PANEL_STAT_FG, ::FGT_PANEL_STAT_FL, FGSC_EE, ::FGT_PANEL_STAT_F_ET, ::FGT_PANEL_STAT_F_FT, ::FGT_PANEL_STAT_F_GT, ::FGT_PANEL_STAT_F_LT ; F
+    .byte ::FGT_PANEL_STAT_GE, FGSC_EE, ::FGT_PANEL_STAT_GG, FGSC_EE,          FGSC_EE,            ::FGT_PANEL_STAT_G_ET, FGSC_EE,              ::FGT_PANEL_STAT_G_GT, FGSC_EE              ; G
+    .byte ::FGT_PANEL_STAT_LE, FGSC_EE,          FGSC_EE,  ::FGT_PANEL_STAT_LL, FGSC_EE,            ::FGT_PANEL_STAT_L_ET, FGSC_EE,              FGSC_EE,              ::FGT_PANEL_STAT_L_LT  ; L
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           ::FGT_PANEL_STAT_X_X, FGSC_EE,              FGSC_EE,              FGSC_EE,              FGSC_EE              ; X
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           ::FGT_PANEL_STAT_ET_X, FGSC_EE,             FGSC_EE,              FGSC_EE,              FGSC_EE              ; ET
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           ::FGT_PANEL_STAT_FT_X, FGSC_EE,             FGSC_EE,              FGSC_EE,              FGSC_EE              ; FT
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           ::FGT_PANEL_STAT_GT_X, FGSC_EE,             FGSC_EE,              FGSC_EE,              FGSC_EE              ; GT
+    .byte FGSC_EE,   FGSC_EE,           FGSC_EE,           FGSC_EE,           ::FGT_PANEL_STAT_LT_X, FGSC_EE,             FGSC_EE,              FGSC_EE,              FGSC_EE              ; LT
     .byte 0                             ; (the A16 read of the last entry)

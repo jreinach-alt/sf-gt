@@ -1,0 +1,70 @@
+{
+ "sprites": {
+  "BADGE_A": {
+   "h": 32,
+   "note": "class A, 32x32",
+   "tile": 8,
+   "w": 32
+  },
+  "BADGE_B": {
+   "h": 32,
+   "note": "class B, 32x32",
+   "tile": 4,
+   "w": 32
+  },
+  "BADGE_C": {
+   "h": 32,
+   "note": "class C, 32x32",
+   "tile": 0,
+   "w": 32
+  },
+  "BADGE_S": {
+   "h": 32,
+   "note": "class S, 32x32",
+   "tile": 12,
+   "w": 32
+  },
+  "MINI_A": {
+   "h": 16,
+   "note": "class A, 16x16",
+   "tile": 96,
+   "w": 16
+  },
+  "MINI_B": {
+   "h": 16,
+   "note": "class B, 16x16",
+   "tile": 66,
+   "w": 16
+  },
+  "MINI_C": {
+   "h": 16,
+   "note": "class C, 16x16",
+   "tile": 64,
+   "w": 16
+  },
+  "MINI_S": {
+   "h": 16,
+   "note": "class S, 16x16",
+   "tile": 98,
+   "w": 16
+  },
+  "PART_20": {
+   "h": 32,
+   "note": "QUALI MAP",
+   "tile": 68,
+   "w": 32
+  },
+  "PART_21": {
+   "h": 32,
+   "note": "VENTURI FLOOR",
+   "tile": 72,
+   "w": 32
+  },
+  "PART_22": {
+   "h": 32,
+   "note": "CARBON BRAKES",
+   "tile": 76,
+   "w": 32
+  }
+ }
+}

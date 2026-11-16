@@ -196,17 +196,17 @@ def test_projection_tables_are_the_geometry_at_every_index():
 def test_the_catalogue_is_playable():
     assert len(CAT.PARTS) <= 24, "the save's parts mask is 24 bits"
     assert len(CAT.CARS) == 8 and len(CAT.EVENTS) == 12
-    for i, (name, cat, price, st, hp, kg, needs) in enumerate(CAT.PARTS):
+    for i, (name, cat, price, st, hp, kg, tier) in enumerate(CAT.PARTS):
         assert any(st) or hp or kg, f"{name} changes nothing"
         assert cat in CAT.CATEGORIES and 0 < price < 100_000_000
         # every part is bought on its own, in any order (the owner's play-test:
         # a fixed order of upgrading left no way to go for acceleration and
-        # top speed first)
-        assert needs == -1, f"{name} needs another part first"
+        # top speed first); its last field is its tier now, not a `needs`
+        assert tier in CAT.TIERS, f"{name}: tier {tier!r}"
     for model, (name, _cls, hp, kg, _drv, price, st) in enumerate(CAT.CARS):
         assert all(0 <= v < CAT.LEVELS for v in st)
         best = M.levels(model, range(len(CAT.PARTS)))
-        assert sum(best) > sum(st) + 10, f"{name}: every part fitted adds too little"
+        assert sum(best) > sum(st), f"{name}: its parts add nothing"
     prices = [c[5] for c in CAT.CARS]
     assert prices == sorted(prices) and prices[0] <= CAT.START_CREDITS
     for name, track, laps, _cls, prizes, rivals in CAT.EVENTS:
@@ -324,18 +324,174 @@ def test_the_leaders_beat_what_a_new_career_can_bring():
 
 def test_no_part_is_dominated_and_no_kind_reads_as_stages():
     """Audit-5 A5-7 / A5-8: with the parts bought in any order, a part that
-    another gives at least as much as on every stat for no more money is never
-    the right next buy (five were: the prices were the old stages'); and a
-    kind named STAGE 1 / 2 / 3 reads as an order the shop no longer has."""
-    for a in CAT.PARTS:
-        for b in CAT.PARTS:
-            if a is not b and b[2] <= a[2]:
-                assert not all(y >= x for x, y in zip(a[3], b[3])), \
-                    f"{a[0]} ({a[2]}: {a[3]}) is dominated by {b[0]} ({b[2]}: {b[3]})"
-    for name, *_ in CAT.PARTS:
+    another of ITS KIND gives at least as much as on every stat for no more
+    money is never the right next buy (five were: the kinds' parts were
+    priced as the old stages); and a kind named STAGE 1 / 2 / 3 reads as an
+    order the shop no longer has. Held per car's list (tuning phase 1 split
+    the catalogue by class) and per kind: since its remediation every part on
+    a list counts whatever was fitted before it and the list is bought whole
+    to reach the ceilings, so a cheaper part of ANOTHER kind with the same
+    line is a price ladder, not a trap — and the lap-time budget a class's
+    list may add (a TOP level is worth 2-5 % of a lap) leaves too few levels
+    for eleven parts to all differ (tuning phase 1's remediation record).
+    And no part takes a level away (audit-1 A1-1: an AERO KIT that cost TOP
+    made a car at its ceiling slower)."""
+    for m, car in enumerate(CAT.CARS):
+        lst = [CAT.PARTS[p] for p in CAT.valid_parts(m)]
+        for a in lst:
+            for b in lst:
+                if a is not b and b[1] == a[1] and b[2] <= a[2]:
+                    assert not all(y >= x for x, y in zip(a[3], b[3])), \
+                        f"{car[0]}: {a[0]} ({a[2]}: {a[3]}) is dominated by {b[0]} ({b[2]}: {b[3]})"
+    for name, _c, _p, st, *_r in CAT.PARTS:
+        assert all(v >= 0 for v in st) and any(st), f"{name}: {st}"
         words = name.split()
         assert not any(w in ("STAGE", "LEVEL", "MK") for w in words) and not words[-1].isdigit(), \
             f"{name} reads as a stage of something"
+
+
+# --- tuning phase 1: parts by class, and ceilings ------------------------------
+# The owner: "you shouldn't be able to max out all the bars with the first car
+# ... there's no way to turn your Honda Civic into a Ferrari." Each car is
+# MAXED within its own list (M.levels with every part: the parts its class
+# cannot take count for nothing).
+def maxed(model: int) -> list:
+    return M.levels(model, range(len(CAT.PARTS)))
+
+
+def by_class(cls: str) -> list:
+    return [m for m, c in enumerate(CAT.CARS) if c[1] == cls]
+
+
+def test_each_class_takes_the_tiers_its_factory_spec_leaves():
+    """A class starts where its factory spec ends: C takes the street and
+    sport tiers (eleven parts), B the chassis and race tiers (nine: its stock
+    levels already are the sport tier's turbo, head, gearbox and tyres, and
+    no street part applies), A the race tier (five: its stock levels have the
+    chassis work), and S its works parts alone (three — the remediation's
+    Q1: its stock levels already are what the race tier gives). The tiers follow price. Every car's list is its class's —
+    no part is ever marked as fitted on a new car: a car's factory spec is
+    its stock levels, and the ROM's ceiling records carry nothing else (their
+    three pad bytes are 0). Every part fits some class, and the ROM's table
+    carries the same fit (fgt_game.inc)."""
+    tier = lambda p: CAT.PARTS[p][6]  # noqa: E731
+    want = {"C": {"STREET", "SPORT"}, "B": {"CHASSIS", "RACE"}, "A": {"RACE"}, "S": {"WORKS"}}
+    for cls, tiers in want.items():
+        assert {tier(p) for p in CAT.class_parts(cls)} == tiers, cls
+        for m in by_class(cls):
+            assert CAT.valid_parts(m) == CAT.class_parts(cls), CAT.CARS[m][0]
+    assert [len(CAT.class_parts(c)) for c in "CBAS"] == [11, 9, 5, 3]
+    price = lambda t: [CAT.PARTS[p][2] for p in range(len(CAT.PARTS)) if tier(p) == t]  # noqa: E731
+    assert max(price("STREET")) < min(price("SPORT") + price("CHASSIS"))
+    assert max(price("SPORT") + price("CHASSIS")) < min(price("RACE"))
+    assert max(price("RACE")) < min(price("WORKS"))
+    assert all(CAT.fits(p) for p in range(len(CAT.PARTS)))
+    inc = (D.GEN / "fgt_game.inc").read_text()
+    for p, part in enumerate(CAT.PARTS):
+        assert f", {CAT.CATEGORIES.index(part[1])}, {CAT.fit_mask(p)}, " in \
+            [ln for ln in inc.splitlines() if ln.rstrip().endswith(f"; {part[0]} ({part[6]}: {CAT.fits(p)})")][0]
+    for m, car in enumerate(CAT.CARS):
+        row = [ln for ln in inc.splitlines() if ln.startswith("    .byte") and f"; {car[0]}" in ln
+               and ln.count(",") == 7 and "'" not in ln]          # (fgt_car_ceil's, not fgt_car_tab's)
+        assert row and row[0].split(";")[0].split(".byte")[1].replace(" ", "") == \
+            ",".join(str(v) for v in (*CAT.ceilings(m), 0, 0, 0)), row
+
+
+def test_every_part_on_a_list_counts_whatever_was_fitted_before():
+    """Audit-1 A1-1: the first ceilings sat below what a list added, so most
+    of a class-C list could never raise a level. Now a car's ceilings are
+    stock plus everything its list adds, less its trim (gen_game_data.py
+    CEILING_TRIM: a level or two of TOP or GRIP on a class's better cars) —
+    each ≤ 15. Checked over every subset of the rest of the list: every part
+    raises a level from any state, in any order; on a car with no trim it
+    raises every level its line names by its whole line, and on a trimmed
+    car by its whole line on every untrimmed stat; so the ceilings are
+    reached only with the whole list on (the last part always adds). The
+    shop's list is its class's own parts, then the next class's (A1-7)."""
+    from itertools import combinations
+    for m, car in enumerate(CAT.CARS):
+        lst = CAT.valid_parts(m)
+        trim = CAT.CEILING_TRIM.get(car[0], (0,) * 5)
+        cap = list(CAT.ceilings(m))
+        assert cap == [s + sum(CAT.PARTS[p][3][k] for p in lst) - trim[k] for k, s in enumerate(car[6])], car[0]
+        assert all(c <= 15 for c in cap) and maxed(m) == cap, car[0]
+        for p in lst:
+            line = CAT.PARTS[p][3]
+            rest = [q for q in lst if q != p]
+            for r in range(len(rest) + 1):
+                for sub in combinations(rest, r):
+                    a, b = M.levels(m, sub), M.levels(m, list(sub) + [p])
+                    gain = [y - x for x, y in zip(a, b)]
+                    what = f"{car[0]}: {CAT.PARTS[p][0]} after {[CAT.PARTS[q][0] for q in sub]}: {gain}"
+                    assert any(gain), what
+                    assert all(g == d for g, d, t in zip(gain, line, trim) if not t), what
+                    assert all(g == min(d, c - x) for g, d, c, x in zip(gain, line, cap, a)), what
+            assert M.levels(m, rest) != cap, f"{car[0]} is at its ceilings without {CAT.PARTS[p][0]}"
+        k = CAT.CLASSES.index(car[1])
+        nxt = CAT.class_parts(CAT.CLASSES[k + 1]) if k + 1 < 4 else []
+        own = CAT.class_parts(car[1])
+        assert CAT.shop_rows(car[1]) == own + [p for p in nxt if p not in own]
+
+
+# THE OVERLAP, ON THE ROAD (audit-1 A1-2: phase 1 designed it on stat totals,
+# and on the road a maxed class-C car reached no stock B, while a maxed A beat
+# the stock S). tools/fgt/tuning_laps.json holds solo flying laps by
+# field_sweep's driver (the auditor's method) of every car, stock and maxed
+# within its list, on four circuits — each with the five levels it was
+# measured at. A lap is a function of the levels alone (the driving model
+# reads nothing else of a car), so the file stays true exactly as long as the
+# catalogue makes those levels: change a stock car, a part or a list and this
+# goes red until the laps are measured again.
+LAP_TOL = 0.005        # the stated tolerance on the overlap bands: 0.5 % of a lap
+A_OVER_S = 0.005       # a maxed class-A car may lap at most this much quicker than the stock S
+
+
+def test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road():
+    """For classes C and B, every car maxed within its list laps, on every
+    measured circuit, inside the next class's stock band — quicker than the
+    slowest stock car of the next class and slower than its quickest (to
+    LAP_TOL) — and never quicker than any stock car two classes up. For
+    class A ("some overlap" with the base S): every maxed A car is within
+    A_OVER_S of the stock AEGIR LM's lap at best, and quicker than every
+    stock car of its own class. The AEGIR LM maxed is the quickest car in
+    the game on every circuit. And every lap in the file was measured at the
+    levels the catalogue gives that car now."""
+    import json
+    t = json.loads((SUPERFORGE / "tools" / "fgt" / "tuning_laps.json").read_text())
+    names = [c[0] for c in CAT.CARS]
+    assert len(t["circuits"]) >= 3
+    for circ, laps in t["circuits"].items():
+        for m, name in enumerate(names):
+            assert laps[name]["stock"]["levels"] == list(CAT.CARS[m][6]), f"{circ}: {name} stock"
+            assert laps[name]["maxed"]["levels"] == maxed(m), \
+                f"{circ}: {name} maxed was measured at {laps[name]['maxed']['levels']}, is now {maxed(m)}"
+        lap = lambda m, k: laps[names[m]][k]["lap"]  # noqa: E731
+        for cls, nxt in (("C", "B"), ("B", "A")):
+            band = [lap(m, "stock") for m in by_class(nxt)]
+            two_up = [lap(m, "stock") for m in by_class(CAT.CLASSES[CAT.CLASSES.index(nxt) + 1])]
+            for m in by_class(cls):
+                x = lap(m, "maxed")
+                assert x < max(band) * (1 + LAP_TOL), f"{circ}: {names[m]} maxed {x} reaches no stock {nxt} {band}"
+                assert x > min(band) * (1 - LAP_TOL), f"{circ}: {names[m]} maxed {x} beats every stock {nxt} {band}"
+                assert x > max(two_up), f"{circ}: {names[m]} maxed {x} beats a stock car two classes up {two_up}"
+        s_stock = lap(by_class("S")[0], "stock")
+        for m in by_class("A"):
+            x = lap(m, "maxed")
+            assert x >= s_stock * (1 - A_OVER_S), f"{circ}: {names[m]} maxed {x} beats the stock S {s_stock}"
+            assert x < min(lap(q, "stock") for q in by_class("A")), circ
+        best = min(lap(m, "maxed") for m in range(len(names)))
+        assert lap(by_class("S")[0], "maxed") == best, f"{circ}: the AEGIR LM maxed is not the quickest"
+        assert lap(by_class("S")[0], "maxed") < s_stock
+
+
+def test_only_the_s_car_nears_fifteen():
+    """Only the class-S AEGIR LM nears fifteen (its ceilings ≤ 15, the works
+    parts' small gains); every other car stays at 12 or below on every stat,
+    and the PICO 13 with every part in the catalogue does not out-state a
+    stock AEGIR LM."""
+    for m, car in enumerate(CAT.CARS):
+        assert max(CAT.ceilings(m)) <= (15 if car[1] == "S" else 12), f"{car[0]}: {CAT.ceilings(m)}"
+    assert sum(M.levels(0, range(len(CAT.PARTS)))) < sum(CAT.CARS[by_class("S")[0]][6])
 
 
 def test_prices_are_stored_as_the_bcd_the_engine_adds():

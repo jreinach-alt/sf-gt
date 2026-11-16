@@ -578,17 +578,29 @@ def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
     assert flag[4] != "-" and float(flag[4]) > 0, f"event {event}: the leader was not ahead ({flag})"
 
 
-def test_hard_is_not_won_with_the_starting_purse_but_is_with_upgrades():
+def test_hard_is_not_won_with_the_starting_purse():
     """HARD, "a hard mode that will definitely try your patience": the best
     a new career's 12,000 CR buys (HARD_PURSE, the quickest of every car
     and parts it can afford, by its quickest driver) does not win HARD's
-    first event — but is on the podium, so the career goes on — and a car a
-    HARD career has after a few podiums' money (HARD_UPGRADED) wins it.
-    Read: US_RES_PLACE of two whole races."""
+    first event — but is on the podium, so the career goes on. Read:
+    US_RES_PLACE of a whole race. (Tuning phase 1's audit, A1-4: this half
+    was inside the strict xfail below, where any failure — this one too —
+    read as expected.)"""
     model, parts, driver = HARD_PURSE
     place, flag = sweep_race(0, model, parts, driver, hard=True)
     print(f"HARD ROOKIE CUP 1, the purse's {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")
     assert 2 <= place <= 3, f"the starting purse's car finished {place}"
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "tuning phase 1: the class-C ceilings and lists hold HARD_UPGRADED (a SPARRA RS with "
+    "five parts) below the car HARD ROOKIE CUP 1's field was designed against (unlimited "
+    "parts), and the field is not beaten. Phase 2 redesigns the fields; remove this mark "
+    "then (strict: it fails the day the test passes again). "
+    "docs/audit/forge_gt-tuning-phase1-remediation-1.md, the impact table"))
+def test_hard_is_won_with_upgrades():
+    """HARD's first event is won by a car a HARD career has after a few
+    podiums' money (HARD_UPGRADED). Read: US_RES_PLACE of a whole race."""
     model, parts, driver = HARD_UPGRADED
     place, flag = sweep_race(0, model, parts, driver, hard=True)
     print(f"HARD ROOKIE CUP 1, {CAT.CARS[model][0]} + {parts}, {driver}: place {place} {flag}")

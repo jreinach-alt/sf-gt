@@ -51,7 +51,7 @@ TYRES = [9, 10, 11]
 SUSPENSION = [12, 13]
 BRAKES = [14, 15]
 WEIGHT = [16, 17, 18]
-EVERYTHING = list(range(20))
+EVERYTHING = list(range(len(CAT.PARTS)))
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -112,10 +112,10 @@ EXERCISE = [(150, {"b": True}), (30, {"b": True, "right": True}),
 
 @pytest.mark.parametrize("model,parts", [
     (0, []), (0, ENGINE), (0, TYRES), (0, SUSPENSION), (0, BRAKES),
-    (0, GEARING + WEIGHT), (0, EVERYTHING), (3, []), (5, TYRES + BRAKES), (7, [19]),
+    (0, GEARING + WEIGHT), (0, EVERYTHING), (3, []), (5, TYRES + BRAKES), (7, [20, 21, 22]),
 ], ids=["pico", "pico+engine", "pico+tyres", "pico+suspension", "pico+brakes",
         "pico+gearing+weight", "pico+everything", "bison", "meridian+tyres+brakes",
-        "aegir+aero"])
+        "aegir+works"])
 def test_every_tick_follows_the_rows_the_cars_parts_select(model, parts):
     lv = levels(model, parts)
     with Session() as s:
@@ -188,7 +188,9 @@ def test_engine_parts_shorten_the_sprint_off_the_line():
     stock = run(0, [], [(260, {"b": True})])
     tuned = run(0, ENGINE, [(260, {"b": True})])
     a, b = frames_to(stock, 400), frames_to(tuned, 400)
-    assert b < a * 0.85, f"400 texels: {a} ticks stock, {b} with the engine parts"
+    # (tuning phase 1: the PICO 13 takes three of the five engine parts and its
+    # ACC stops at its ceiling, 4 — a tenth quicker, where it was a third)
+    assert b < a * 0.92, f"400 texels: {a} ticks stock, {b} with the engine parts"
     # and the distance really is the speed, integrated
     assert abs(path_length(stock) - sum(t["SPD"] for t in stock) / 256.0) < 4.0
 
@@ -235,18 +237,22 @@ def test_gearing_raises_the_top_speed_the_hud_shows():
     assert stock == want([]), f"stock top speed reads {stock}, its row says {want([])}"
     assert geared == want(GEARING), \
         f"geared top speed reads {geared}, its row says {want(GEARING)}"
-    assert geared >= stock + 20
+    assert geared >= stock + 10                  # (TOP 1 -> 2: its ceiling, phase 1)
 
 
 def test_brake_parts_shorten_the_stop():
+    # (tuning phase 1's remediation: on the class-B HALCYON C, whose list's
+    # brake part is BIG DISCS, +2 BRK — measured 6 % shorter; a PICO 13's
+    # SPORT PADS are +1. A level of BRK is a small step; every part's own
+    # line is checked on the console by test_forge_gt_tuning_shop.py)
     def stop_distance(parts):
-        tr = run(0, parts, [(200, {"b": True}), (200, {"y": True})])
+        tr = run(2, parts, [(200, {"b": True}), (200, {"y": True})])
         i = max(k for k, t in enumerate(tr) if t["joy"] & JOY_B)
         v0 = tr[i]["SPD"]
         return v0, path_length(tr[i:])
     (v_a, d_a), (v_b, d_b) = stop_distance([]), stop_distance(BRAKES)
     assert v_a == v_b, "the two cars were not doing the same speed when they braked"
-    assert d_b < d_a * 0.85, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
+    assert d_b < d_a * 0.95, f"stopping from {v_a}: {d_a:.0f} texels stock, {d_b:.0f} with brakes"
 
 
 LEAD_IN = 240          # ticks of throttle from the grid of the oval before the corner
@@ -358,34 +364,45 @@ def test_the_handbrake_starts_a_slide_and_letting_it_go_ends_it():
     assert after[-1] <= hold, f"off the handbrake the nose still leads by {after[-1]} (held angle {hold})"
 
 
+# (Tuning phase 1: a PICO 13 takes tyres and suspension up to the same GRIP
+# ceiling, 5, so the three would no longer differ on it. A HALCYON C, class
+# B, takes RACE COMPOUND (GRIP 5 -> 8) and RACE DAMPERS (GRIP 6, HND 6 -> 9):
+# smaller gains than the old unlimited ones, hence the lower margins.)
+TUNE_CAR = 2
+
+
 def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
     """Holding full lock at speed (an arc at the tyres' limit: see above).
 
     tyres       the path pulls harder — the arc is tighter — at the limit of
                 the car's OWN grip level, to half a level;
     suspension  the NOSE comes round sooner: over the first ticks of lock the
-                heading has turned further. (The suspension parts also carry a
-                grip level each in the catalogue.)"""
+                heading has turned further."""
     def corner(parts):
-        tr, n = corner_from_the_grid(0, parts, [(70, {"b": True, "left": True})])
+        tr, n = corner_from_the_grid(TUNE_CAR, parts, [(70, {"b": True, "left": True})])
         assert n >= 40, f"only {n} ticks of the corner on the road"
         nose = (tr[LEAD_IN - 1]["H"] - tr[LEAD_IN + 5]["H"]) & 0xFFFF
-        return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(0, parts)[2])
+        return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(TUNE_CAR, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
+    # (on a class-B car the tyres' part is RACE COMPOUND, +2 GRIP, and the
+    # suspension's RACE DAMPERS, +1 GRIP +2 HND)
     assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
     half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
     for name, car in (("stock", stock), ("suspension", susp), ("tyres", slicks)):
         limit = CAT.a_lat(car["level"])
         assert abs(car["grip"] - limit) < half_a_level, \
             f"{name}: the path pulled {car['grip']:.4f}; grip level {car['level']} is {limit:.4f}"
-    assert slicks["grip"] > stock["grip"] * 1.15, f"slicks {slicks} against stock {stock}"
-    assert susp["nose"] > stock["nose"] * 1.10, \
+    # (RACE COMPOUND is +2 GRIP, 5 -> 7: the table's a_lat rises 10.6 %)
+    assert slicks["grip"] > stock["grip"] * 1.08, f"slicks {slicks} against stock {stock}"
+    assert susp["nose"] > stock["nose"] * 1.06, \
         f"six ticks of lock turned the nose {stock['nose']} units stock, {susp['nose']} with suspension"
 
 
 def test_a_tuned_car_covers_the_same_road_in_less_time():
     """The scripted driver takes each car through the same third of a lap of
-    SUNSET BAY; the car with every part fitted gets there sooner."""
+    SUNSET BAY; the car with every part fitted gets there sooner. (A PICO
+    13 with its whole list is at its ceilings, 7/5/5/6/10 — its flying lap
+    is 16 % quicker than stock: tools/fgt/tuning_laps.json.)"""
     def sector(parts):
         with Session() as s:
             on_the_grid(s, 0, parts, event=0)
@@ -397,7 +414,7 @@ def test_a_tuned_car_covers_the_same_road_in_less_time():
                 s.m.advance(1, pad1=autopilot(s, path, c))
             raise AssertionError("the sector was never completed")
     stock, tuned = sector([]), sector(EVERYTHING)
-    assert tuned < stock * 0.80, f"the sector took {stock} ticks stock and {tuned} fully tuned"
+    assert tuned < stock * 0.95, f"the sector took {stock} ticks stock and {tuned} fully tuned"
 
 
 # ---------------------------------------------------------------------------

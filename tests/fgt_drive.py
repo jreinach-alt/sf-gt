@@ -314,7 +314,7 @@ def show_opaque_box(s: Session) -> tuple:
     """(x0, y0, x1, y1), inclusive: the picture pixels the turntable's car
     really covers — the opaque pixels of the tiles in its OBJ slot, placed by
     its two sprites (and mirrored when they are)."""
-    car = s.shown(0, 8)
+    car = s.shown(0, 2)                    # (OAM 0..1: the car; 2..7 are its tags)
     assert len(car) == 2 and all(c["large"] for c in car), car
     chr_words = s.at("ES_V_FGT_SH_CHR", "menu")
     xs, ys = [], []
