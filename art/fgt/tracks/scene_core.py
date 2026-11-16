@@ -356,6 +356,10 @@ class Fields:
                 cross = ((ya > gy) != (yb > gy)) & (gx < (xb - xa) * (gy - ya) / (yb - ya + 1e-12) + xa)
                 inside ^= cross
             self.zone &= ~(inside & (self.edge > strip))
+            # ...and the OUTSIDE of its bends and its flat: the ground nearest
+            # the chicane's own stretch of centre line is walled off past
+            # the same strip, so no wide line runs round it either
+            self.zone &= ~((self.s >= s0) & (self.s <= s1) & (self.edge > strip))
         self.barrier = dilate(self.zone, 1) & ~self.zone
         self.runoff = self.zone & self.outside_corner & (self.edge > 22) & (tight > 0.45)
         b = border // 8

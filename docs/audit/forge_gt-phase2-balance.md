@@ -4,8 +4,8 @@ Branch `claude/fgt-phase2`, from `claude/fgt-int3` at `938c733a` (round 4's
 race, tuning phase 1 and the engine audio, merged). The rival-AI
 remediation-4 was cancelled by the owner: the rivals are int3's, unchanged
 (`fgt_lines.asm` untouched). Final ROM `make forge_gt` →
-**`911562535c7391d934b44f611f3c4cee`** (4 MB), copied to
-`<resume>/builds/superforge_gt_phase2_91156253.sfc`. Paper cuts:
+**`ddb6510fc7c87ec005a6fd3faf44f62e`** (4 MB), copied to
+`<resume>/builds/superforge_gt_phase2_ddb6510f.sfc`. Paper cuts:
 `docs/fgt/dx_paper_cuts_phase2.md`. `<resume>` is the session's resume
 folder; `<scratch>` its scratch directory (transient).
 
@@ -19,7 +19,7 @@ merged.
 
 | | |
 |---|---|
-| SAKURA RING | the bus-stop 126 texels deep (was 64), sides 56° (were 45°), R 60 corners as before, and the pocket it encloses a wall past its kerb (the owner's decision: the cut across it is closed); re-rendered, lines re-baked (§2) |
+| SAKURA RING | the bus-stop 126 texels deep (was 64), sides 56° (were 45°), R 60 corners as before, walled at its kerbs on both sides — the pocket it encloses and the outside of its bends (the owner's decision: no off-tarmac line beats braking); re-rendered, lines re-baked (§2) |
 | Rivals | held to their car's ceilings, the player's (`menu.asm`, the event's start: `mn_caps`; was 15) |
 | Catalogue | every part raises a stat its kind promises from any state (A2-2); TURBO KIT 2/1/0/0/0 (A2-7); trims and two stock cars moved so the overlap holds on the best of the bracket with 2 % (A2-1) (§3) |
 | Fields | all twelve NORMAL and twelve HARD redesigned by `tools/fgt/field_design.py --design [--hard] --write` against the owner's rules, from the rivals' exact laps and the player's MEASURED solo laps of the builds the rules name, each race's start cost in (§4, §5) |
@@ -185,16 +185,43 @@ Measured on the final build, the SPARRA RS + TURBO KIT + RACE MANIFOLD
 - No one is stuck for good: a car pinned square on the wall is put back on
   the line by the automatic rescue (1.5 s going nowhere); every aim a
   driver would steer gets through.
-- **Not closed, and stated:** a flat-out line that runs wide onto the
-  OUTSIDE run-off at the grass's cap (132 km/h) is 25 ticks quicker than
-  the best braked run found (430 against 455). That run-off is the
-  circuit's own (`runoff_out`), unchanged; walling or graveling the outside
-  of the bus-stop's bends is the next lever, not built.
+- Not closed by the pocket wall alone: a flat-out line that ran wide onto
+  the OUTSIDE run-off at the grass's cap was 25 ticks quicker than the best
+  braked run (430 against 455) — closed next, below.
 
-The test: `tests/test_forge_gt_round4.py::test_sakuras_bus_stop_pocket_cannot_be_cut`
-(late15 held at least 15 ticks slower than late15 braking; every flat-out
-aim into the pocket at least 15 ticks slower than the braked run, and
-through).
+**The outside too** (the owner: no off-tarmac line through the bus-stop
+may beat braking). The ground nearest the bus-stop's own stretch of centre
+line is walled past the same kerb strip on both sides (`scene_core.Fields`
+pockets: the outside of both bends and the flat as well as the pocket);
+re-rendered, `tracks_convert --check` OK, the lines re-baked (the bake's
+on-tarmac check passed; rivals have no wall physics). Renders:
+`<resume>/sakura_s_curve/wall2_*` and `before_after_wall2_bus_stop.png`
+(int3, the pocket wall, the final). Measured on the final build:
+
+| run | ticks | wall ticks | off the road |
+|---|---|---|---|
+| best braked run (to 680 from two waypoints before, aiming two ahead) | **455** | 0 | 3 |
+| quickest flat-out line (on the line, aiming two ahead) | 487 | 29 | 6 |
+| flat out wide (+8..+24, 2–3 ahead) | 495–1,098 | 29–221 | 21–325 |
+| flat out into the pocket / wall-scrape (−8..−32) | 510–971 | 18–234 | 8–290 |
+| late15, throttle held | 532 | — | 5 |
+| late15 braking (the advisory's 118 km/h) | 527 | 0 | 0 |
+
+Every off-tarmac or wall-contact line is slower than the best braked run;
+the smallest margin is **32 ticks (0.53 s)** (487 against 455, in the
+probe and again in the test). One held line stays on the tarmac — aiming
+8 texels out, two waypoints ahead, 9 ticks on the kerb's strip, no wall —
+and took 449 ticks in the test's run order (495 in the probe's, where it
+hit the wall: a run's first ticks carry the last run's state), 6 under the
+best braked run the probe's simple controller found: a fast racing line
+through the chicane, not a shortcut, and the braked reference is a fixed
+speed held to the exit, not the best braking. Every aim a driver would
+steer (2–3 waypoints ahead) drives off the wall and rejoins; an aim held
+four waypoints ahead pins the car on a wall, where the automatic rescue
+puts it back on the line (and that aim drives it back in). The test:
+`test_sakuras_bus_stop_cannot_be_cut_or_run_wide` (every held line off the
+road 15 ticks or more at least 15 ticks slower than the best braked run;
+every held line through): `1 passed, 34 deselected in 214.13s`.
 
 ## 3. The tuning calibration (tuning audit-2 A2-1..A2-7)
 
@@ -399,11 +426,12 @@ Read against the rules:
 - **Rule 5, passes.** One to three rival-on-rival passes in every race but
   the HARD GRAND FINAL (none); before, none in the races measured.
 
-**SAKURA RING after the wall** (the final build; the tables above were
-raced before it): ROOKIE CUP 3 — the SPARRA RS at its ceiling won by 1.9 s
+**SAKURA RING after the walls** (the final build, walled on both sides;
+the tables above were raced before them): ROOKIE CUP 3 — the SPARRA RS at its ceiling won by 1.9 s
 (late), the SPARRA RS with two parts 2nd, the leader +0.8 s (late; it won
 by 1.4 s before the wall); PRO TROPHY 2 — the MERIDIAN GT at its ceiling
-won by 2.6 s (late); HARD ROOKIE CUP 3 — the earnings model's build won by
+won by 2.6 s (late) and the NOVALUX S with two parts by 2.5 s (late);
+HARD ROOKIE CUP 3 — the earnings model's build won by
 1.9 s (late). Every field stays inside its window: none retrimmed. The
 other ten events' fields and catalogue are byte-identical between the
 builds the tables were raced on and the final one; only SAKURA RING's
@@ -443,6 +471,10 @@ the run home):
 | ROOKIE CUP 3, NORMAL, NTSC | 234 of 262 lines (89.3 %) | 153 (58.4 %) | 0 |
 | PRO TROPHY 2, HARD, PAL | 285 of 312 lines (91.3 %; a two-tick frame) | 221 (70.8 %) | 0 |
 
+On the final walled build (`ddb6510f…`): ROOKIE CUP 3, NORMAL, NTSC —
+worst 234 of 262 lines (89.3 %) to the flag, 158 (60.3 %) after it, none
+dropped.
+
 Both under the 95 % budget (int3's worst: NTSC 228/262, PAL 280/312, on
 other circuits; not re-scanned).
 
@@ -455,7 +487,7 @@ at most two emulator processes:
 | tests | result (verbatim summary line) |
 |---|---|
 | `tests/test_fgt_tools.py` (the catalogue, promises A2-2, overlap A2-1, fields the designer's own, rules windows) | `19 passed in 198.09s (0:03:18)` (before the wall; the module reads no floor) |
-| `test_forge_gt_round4.py -k pocket_cannot_be_cut` (SAKURA's wall) | `1 passed, 34 deselected in 126.89s (0:02:06)` |
+| `test_forge_gt_round4.py -k cut_or_run_wide` (SAKURA's walls, the final build) | `1 passed, 34 deselected in 214.13s (0:03:34)` |
 | `test_forge_gt_round4.py -k hard_is_won` (the former strict xfail: ROOKIE CUP 1, GRAND FINAL) | `2 passed, 33 deselected in 434.38s (0:07:14)` (ROOKIE CUP 1 won by 0.98 s, late3; GRAND FINAL by 4.05 s, sweep) |
 | `test_forge_gt_tuning_shop.py -k trimmed` (A2-6, four trimmed cars bought to their ceilings) | `4 passed, 10 deselected in 68.07s (0:01:08)` (before the wall: menus only) |
 | `test_forge_gt_frontend.py -k panels` (A2-5) | `2 passed, 39 deselected in 14.06s` (before the wall: menus only) |
@@ -475,10 +507,9 @@ modules, the full suites.
   the ceiling car less a level of BRK (AEGIR LM, WORLD GP 2 and the GRAND
   FINAL) or the next car of the class (NOVALUX S at PRO TROPHY 1): there
   the class car at its ceiling wins and the two-part car wins too (§7).
-- SAKURA RING's bus-stop: the cut across its pocket is closed by the
-  wall; a flat-out line wide over the OUTSIDE run-off at the grass's cap is
-  still 25 ticks quicker than the best braked line found (§2) — the next
-  lever is that run-off, not built. The SAKURA events were re-raced on the
-  walled build for their decisive cars only (§7, the note under it).
+- SAKURA RING's bus-stop is walled at its kerbs on both sides; every held
+  line is at least 32 ticks slower than the best braked run (§2). The SAKURA
+  events were re-raced on the final walled build for their decisive cars
+  only (§7, the note under it).
 - The before table is reduced (§7); the after table's late10 is not run
   (late15 only, on SAKURA RING and NEON HARBOR).

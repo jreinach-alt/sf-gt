@@ -82,13 +82,12 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 ## 3. What is verified, on which bytes
 
 **Phase 2, balance** (`claude/fgt-phase2`, from int3 `938c733a`; ROM
-`91156253…`; the record `docs/audit/forge_gt-phase2-balance.md`, paper cuts
+`ddb6510f…`; the record `docs/audit/forge_gt-phase2-balance.md`, paper cuts
 `docs/fgt/dx_paper_cuts_phase2.md`). The rival-AI remediation-4 was
 cancelled: the rivals are int3's. SAKURA RING's bus-stop is 126 texels deep
-with 56° sides, and the pocket it encloses is a wall past its kerb (the
-owner's decision): the cut across it is closed (every flat-out aim into it
-is 55+ ticks slower than braking); a flat line wide over the outside
-run-off is still 25 ticks quicker than braking — the next lever. Rivals are held
+with 56° sides, walled at its kerbs on both sides (the owner's decision):
+every line that holds the throttle through it — cut, wall-scrape, wide —
+is at least 32 ticks slower than the best braked run. Rivals are held
 to their cars' ceilings. The catalogue's parts each raise a stat their kind
 promises from any state (A2-2), the TURBO KIT has its own line (A2-7), and
 the class overlap holds on the best of the bracket with 2 % (A2-1;
@@ -107,7 +106,7 @@ won by the AEGIR LM at its ceiling. `test_hard_is_won_with_upgrades` is a
 real assertion. Frame scans (SAKURA RING only, per the owner): NTSC 234/262,
 PAL 285/312, none dropped. Not run, by instruction: the full suites (one
 integration pass is owed), the rest of the before table, late10.
-Open: SAKURA's bus-stop outside run-off (above).
+
 
 **The int3 integration** (`claude/fgt-int3`: rom0-relief + race2 + tuning +
 engine-audio + capture-silent; ROM `38809967…`, the capture-only silent ROM

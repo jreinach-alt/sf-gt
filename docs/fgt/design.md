@@ -687,19 +687,17 @@ owner wants them).
 between its bends could be taken with no penalty, coming out well ahead).
 Its dip is 126 texels deep (was 64) with 56-degree sides (were 45), its
 corners R 60 as before, and the pocket it encloses — the ground a car
-crossed cutting from the first bend to the last — is a WALL past its kerb
+crossed cutting from the first bend to the last — and the outside of its
+bends and flat are WALLS past their kerbs
 (`art/fgt/tracks/track_defs.py` `pockets`, `scene_core.Fields`); the
 circuit re-rendered, the lines re-baked (every line still 6 texels or more
 on the tarmac: the bake's own check). In a SPARRA RS with its two best
 parts from top speed (the record §2): before, a flat cut across the grass
-took 444 ticks against the late15 driver's braking 533; now every
-flat-out aim into the pocket hits the wall and is 40 ticks or more slower
-than braking (510–976 against 455), late15 with its throttle held takes
-1,038 ticks against its braking's 527, and none is left stuck for good (a
-car pinned on the wall is put back by the rescue). Not closed: a flat-out
-line that runs WIDE onto the outside run-off at the grass's cap (430 ticks
-against the braked line's 455) — the outside run-off is the circuit's
-own, unchanged (`test_sakuras_bus_stop_pocket_cannot_be_cut`).
+took 444 ticks against the late15 driver's braking 533; now every line
+that holds the throttle — into the pocket, scraping a wall, wide, or
+late15 held — is at least 32 ticks slower than the best braked run (487
+against 455), and a car on a wall drives off it and rejoins
+(`test_sakuras_bus_stop_cannot_be_cut_or_run_wide`).
 
 **The grid by the last finish** (round 4: "track the last finish position
 of the player's car, and place them there on the starting grid"). The

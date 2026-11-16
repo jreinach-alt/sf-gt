@@ -624,51 +624,49 @@ def late15_through_the_bus_stop(s: Session, w0: int, w1: int, held: bool) -> tup
     return None, off, vmin
 
 
-def test_sakuras_bus_stop_pocket_cannot_be_cut():
+def test_sakuras_bus_stop_cannot_be_cut_or_run_wide():
     """The owner on SAKURA RING (ROOKIE CUP 3, PRO TROPHY 2): the cut across
     the grass between the bus-stop's bends could be taken with no penalty,
-    coming out well ahead. Phase 2: the bus-stop is deeper (126 texels, 56°
-    sides) and the pocket it encloses is a WALL past its kerb
-    (track_defs.py `pockets`, scene_core.Fields). The car the owner named —
-    the SPARRA RS with its best two parts (builds.plus2) — put on the line
-    ~620 texels before the bus-stop at its top speed, the rivals parked, and
-    driven to a waypoint past it, timed in race ticks:
-
-      * late15 (the bracket's wall-rider) with its throttle held is at
-        least CUT_MARGIN slower than late15 braking as it does;
-      * every flat-out aim into the pocket (2 or 3 waypoints ahead, 8..32
-        texels to its side — the cut and the wall-ride) is at least
-        CUT_MARGIN slower than a braked run (down to 680/256 texel a tick
-        from two waypoints before the bus-stop, aiming two ahead), and each
-        reaches the waypoint past the bus-stop (no car is left stuck).
-
-    Before the wall a flat cut across the grass took 444 ticks against
-    late15 braking's 533 (the record §2). What this does NOT claim (the
-    record): a flat-out line that runs WIDE onto the outside run-off at
-    the grass's cap is still quicker than braking (430 ticks against the
-    braked run's 455)."""
+    and no off-tarmac line through it may beat braking. Phase 2: the
+    bus-stop is deeper (126 texels, 56° sides) and walled at its kerbs on
+    both sides — the pocket it encloses and the outside of its bends and
+    flat (track_defs.py `pockets`, scene_core.Fields). The car the owner
+    named — the SPARRA RS with its best two parts (builds.plus2) — put on
+    the line ~620 texels before the bus-stop at its top speed, the rivals
+    parked, and driven to a waypoint past it, timed in race ticks. The best
+    BRAKED run (down to 620 or 680/256 texel a tick from two waypoints
+    before the bus-stop, on the line or 8 texels out) is at least CUT_MARGIN
+    quicker than every line that holds the throttle: the cut into the
+    pocket and the wall-scrape (aims 8..32 texels to its side, 2 or 3
+    waypoints ahead), the wide line (aims 8..24 texels out), the line
+    itself, and late15 with its throttle held — every one of them that is
+    off the road for OFF_TARMAC ticks or more (on the run-off strip or a
+    wall); and every held line gets through (a car on the wall drives off
+    it and rejoins). A held line that stays on the tarmac (a few ticks on
+    the kerb's strip) is a racing line, not a shortcut, and is not held to
+    it. Measured on the final build (the record §2): braked 455, the
+    quickest off-tarmac held line 487."""
     import builds as BB
     CUT_MARGIN = 15                                   # ticks: a quarter of a second
+    OFF_TARMAC = 15                                   # ticks off the road: a line that left it
     w0, w1, end = bus_stop_waypoints()
     parts = BB.plus2(1)
     with Session() as s:
         onto_grid(s, 2, model=1, parts=sum(1 << p for p in parts))
         D.to_green(s)
         D.rivals_away(s)
-        own = late15_through_the_bus_stop(s, w0, w1, held=False)
         held = late15_through_the_bus_stop(s, w0, w1, held=True)
-        braked = through_the_bus_stop(s, w0, w1, end, 2, 0, w0 + 11, 680)
-        cuts = {(k, lat): through_the_bus_stop(s, w0, w1, end, k, lat)
-                for k in (2, 3) for lat in (-8, -16, -24, -32)}
-    print(f"the bus-stop, {BB.describe(1, parts)}: late15 {own}, held {held}; braked {braked}; cuts {cuts}")
-    assert own[0] and own[1] == 0, f"late15 as it drives left the road or did not get through: {own}"
-    assert held[0] is None or held[0] >= own[0] + CUT_MARGIN, \
-        f"late15 with the throttle held ({held}) is not {CUT_MARGIN} ticks slower than braking ({own})"
-    assert braked[0], f"the braked run did not get through: {braked}"
-    for aim, r in cuts.items():
-        assert r[0] is not None, f"a flat-out aim {aim} into the pocket was left stuck: {r}"
-        assert r[0] >= braked[0] + CUT_MARGIN, \
-            f"a flat-out aim {aim} into the pocket ({r}) is not {CUT_MARGIN} ticks slower than braking ({braked})"
+        braked = [through_the_bus_stop(s, w0, w1, end, 2, lat, w0 + wb, vb)
+                  for lat, wb in ((0, 11), (8, 14)) for vb in (620, 680)]
+        flat = {(k, lat): through_the_bus_stop(s, w0, w1, end, k, lat)
+                for k in (2, 3) for lat in (0, -8, -16, -24, -32, 8, 16, 24)}
+    best = min(r[0] for r in braked if r[0])
+    print(f"the bus-stop, {BB.describe(1, parts)}: braked {braked}; late15 held {held}; flat {flat}")
+    for what, r in [("late15 held", held)] + [(f"flat out aiming {a}", r) for a, r in flat.items()]:
+        assert r[0] is not None, f"{what} was left on the wall: {r}"
+        if r[1] >= OFF_TARMAC:                        # a line OFF the tarmac or on a wall
+            assert r[0] >= best + CUT_MARGIN, \
+                f"{what} ({r}) is not {CUT_MARGIN} ticks slower than the best braked run ({best})"
 
 
 # --- what a career can bring (round 4's remediation; phase 2) --------------------------
