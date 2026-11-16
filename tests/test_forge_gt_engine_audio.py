@@ -37,9 +37,10 @@ data, the catalogue and the audio project:
            place of an event;
   rivals   one rival near: its own family's loop at its own curve's pitch
            for the speed it is doing, louder the nearer, quieter than the
-           player's engine, dropping as it passes; two near: the pack; an
-           event takes the rivals' channel, never the engine's, plays to
-           its end, and the rivals fade back in;
+           player's engine, dropping as it passes, at its own pitch from
+           the first frame it is heard; two near: the pack; an event takes
+           the rivals' channel, never the engine's (the rivals on channel 8
+           or on 9), plays to its end, and the rivals fade back in;
   budget   across whole races (a pause, the flag, the sting, the results
            and the menu's fade): every music command — the level, pause,
            unpause — is SENT in the frame it is queued, the sequence of them
@@ -48,7 +49,9 @@ data, the catalogue and the audio project:
            is sent in the frame it is queued, and the engine's pitch keeps up;
   music    every music channel plays the same NOTES in the same order with
            the engine and the rivals on as with neither, each within one
-           frame: the driver's own note count per channel (its write-back of
+           frame, every song load asked for on the same frame (only the
+           loader's ready handshake may be a frame apart): the driver's own
+           note count per channel (its write-back of
            the channel's bytecode pointer), the bytecode position each note
            leaves, and the instrument and pitch the voice sounds it at; the
            song never drifts and the driver's lag bits are never set;
@@ -661,6 +664,114 @@ def test_an_event_takes_the_rivals_channel_and_the_rivals_fade_back_in(event):
         f"the rivals came back at {vols[:12]} (steady {steady}): not a fade in"
 
 
+def test_the_rivals_voice_is_at_its_pitch_from_its_first_audible_frame():
+    """Audit-2 N1. A rival's voice starts silent at its effect's own literal
+    pitch and is faded in; with both its volume and its pitch due,
+    fgt_rival_send sends the one not sent last — and at a start, the pitch
+    first. So from the first frame it is HEARD (VOL_L + VOL_R above 0 on the
+    S-DSP) the voice is at its curve's point for the rival's speed, never at
+    the literal pitch while it rises. Read twice: at the rival's start (it
+    parks 40 texels to the side of the standing player), and at its fade back
+    in after an event has taken its channel — the rival first moved further
+    off (70, then 90 texels: the doppler's turn and two volume steps), so the
+    last command sent before the event was a volume, the case the inverted
+    alternation got wrong. AEGIR LM's proto loop: its literal pitch is about
+    two thirds of its curve's point at half its top speed."""
+    player, rival_model, event = 0, 7, "car_contact"
+    eng_id, ev_id = SFX_ID[expected_sample(player, 0)], SFX_ID[event]
+    eng_src, riv_src = SRCN[expected_sample(player, 0)], SRCN[family_sample(rival_model)]
+    with Session() as s:
+        to_racing_still(s, model=player)
+        x, y = car_field(s, 0, "X"), car_field(s, 0, "Y")
+        vmax = car_field(s, 1, "VMAX")
+        rows = []
+        for f in range(200):
+            park(s, 1, x + (40 if f < 60 else 70 if f < 80 else 90), y, spd=vmax // 2, model=rival_model)
+            if f == 100:
+                queue_effect(s, event)
+            s.m.advance(1)
+            base = rival_pitch(rival_model, car_field(s, 1, "SPD"), vmax, bool(car_field(s, 1, "CTL") & 1))
+            rows.append((f, base, sfx_state(s), drone(s, eng_src)))
+    ids = [[c for c, _r in st] for _f, _b, st, _dv in rows]
+    assert eng_id in ids[50] and any(c in RIVAL_IDS for c in ids[50]), f"set-up: {rows[50][2]}"
+    riv_ch = 1 - ids[50].index(eng_id)
+    on = [f for f in range(len(rows)) if ids[f][riv_ch] == ev_id]
+    assert on and on[0] - 100 <= 2 and all(ids[f][1 - riv_ch] == eng_id for f in on), \
+        f"{event} did not take the rivals' channel: {[rows[f][2] for f in range(99, 104)]}"
+
+    def heard(lo, hi, doppler):
+        """(frame, pitches it may be at, the voice) for every frame of lo..hi
+        the rival's loop sounds: its curve's point at a speed of the last
+        five frames (the send and the driver's tick lag), raised or lowered
+        by 1/64 once the doppler has turned."""
+        out = []
+        for i in range(lo, min(hi, len(rows))):
+            f, _b, _st, dv = rows[i]
+            if dv is None or dv["src"] != riv_src or dv["vol"] == 0:
+                continue
+            ok = set()
+            for b in (r[1] for r in rows[max(0, i - 4):i + 1]):
+                ok |= {b, b + (b >> 6), b - (b >> 6)} if doppler else {b}
+            out.append((f, ok, dv))
+        return out
+
+    for what, part in (("its start", heard(0, 60, False)), ("its fade back in", heard(on[-1] + 1, on[-1] + 40, True))):
+        assert len(part) >= 10, f"{what}: the rival's voice was heard on {len(part)} frames"
+        vols = [dv["vol"] for _f, _ok, dv in part]
+        assert vols[0] < max(vols), f"{what}: not a fade in ({vols[:10]})"
+        bad = [(f, sorted(ok), dv["pitch"], dv["vol"]) for f, ok, dv in part if dv["pitch"] not in ok]
+        assert not bad, f"{what}: heard off its curve (frame, want, got, level): {bad[:6]}"
+
+
+def test_an_event_takes_the_rivals_channel_9_and_never_the_engines_8():
+    """Audit-2 N2: the forked driver's give-way on effect channel 9. In a
+    race the engine starts first, into two free channels, and the driver puts
+    it on channel 9 — so every other test has the rival on 8. Built here: the
+    player standing, the field away; a countdown beep takes the free channel
+    8, then the final-lap cue (uninterruptible) the engine's 9; the beep ends
+    first and the engine comes back on 8; a rival parked near from then on,
+    and when the cue ends the rivals' voice starts on 9. Then a car contact,
+    with both channels busy (the engine, a normal interruptible effect, on 8;
+    the rival, a low-priority one, on 9): read from the driver's channel state
+    every frame, it must land on 9 — the rival's channel — and channel 8 keep
+    the engine through it all."""
+    player, rival_model = 0, 3
+    eng_id, ev_id = SFX_ID[expected_sample(player, 0)], SFX_ID["car_contact"]
+    with Session() as s:
+        to_racing_still(s, model=player)
+        x, y = car_field(s, 0, "X"), car_field(s, 0, "Y")
+        assert sfx_state(s)[1][0] == eng_id, f"set-up: the engine is not on channel 9: {sfx_state(s)}"
+        queue_effect(s, "count_beep")
+        s.m.advance(1)
+        queue_effect(s, "final_lap")
+        near = False
+        for _ in range(240):
+            near = near or sfx_state(s)[0][0] == eng_id
+            if near:
+                park(s, 1, x + 30, y, model=rival_model)
+            s.m.advance(1)
+            if near and sfx_state(s)[1][0] in RIVAL_IDS:
+                break
+        before = sfx_state(s)
+        assert before[0][0] == eng_id and before[1][0] in RIVAL_IDS, \
+            f"set-up: not the engine on 8 and the rival on 9: {before}"
+        for _ in range(30):
+            park(s, 1, x + 30, y, model=rival_model)
+            s.m.advance(1)
+        queue_effect(s, "car_contact")
+        rows = []
+        for _ in range(40):
+            park(s, 1, x + 30, y, model=rival_model)
+            s.m.advance(1)
+            rows.append(sfx_state(s))
+    lost = [(i, r) for i, r in enumerate(rows) if r[0][0] != eng_id]
+    assert not lost, f"channel 8 lost the engine (frame, channels): {lost[:3]}"
+    on = [i for i, r in enumerate(rows) if r[1][0] == ev_id]
+    assert on and on[0] <= 2, f"the car contact did not take the rival's channel 9: {rows[:4]}"
+    assert any(r[1][0] in RIVAL_IDS for r in rows[on[-1] + 1:]), \
+        f"the rival did not come back on 9 after the event: {rows[on[-1]:on[-1] + 4]}"
+
+
 # --- whole races: the budget, the music, the ticks ------------------------------------------
 # (event, model, parts): the suite's race (BISON V8, ROOKIE CUP 1) and audit-1's
 # second (AEGIR LM with a turbo kit and a sport exhaust, STREET CUP 1: every
@@ -881,6 +992,26 @@ def song_starts(t: dict) -> list:
             and rows[i]["tick"] < 8]
 
 
+TAD_WAITING_FOR_LOADER = (0x7B, 0x7C)   # tad-audio.s TadState: WAITING_FOR_LOADER_COMMON / _SONG
+
+
+def song_loads(t: dict) -> list:
+    """Each song load as (request, ready): the frame Tad_LoadSong was called
+    (the S-CPU's TadPrivate_state left the PLAYING / PAUSED states, $80 and
+    up, for the loader's) and the frame its poll found the loader ready (the
+    state left WAITING_FOR_LOADER_*; the request's own frame if the signal
+    was already there)."""
+    rows = t["rows"]
+    out = []
+    for i in range(1, len(rows)):
+        if rows[i]["state"] < 0x80 <= rows[i - 1]["state"]:
+            j = i
+            while j < len(rows) and rows[j]["state"] in TAD_WAITING_FOR_LOADER:
+                j += 1
+            out.append((i, j))
+    return out
+
+
 def near_load(t: dict, f: int, span: int = 40) -> bool:
     """Frame f is within `span` frames after a song load began (the driver
     left the PLAYING / PAUSED states for its loader)."""
@@ -922,7 +1053,10 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     The song's tick never more than one apart; the driver's lag bits never
     set. (Not frame-sampled statistics: a command costs the S-SMP a few
     dozen cycles, so a song tick can fall on the other side of a frame's
-    sample — that is the one frame allowed, and it is all there is.)"""
+    sample — that is the one frame allowed, and it is all there is.) Every
+    song load is ASKED for on the same frame in both builds (audit-2 N3); its
+    loader's ready may be a frame apart (the handshake), and its song starts
+    exactly that far apart, no further."""
     on, off = trace(frozen, "on", region, race), trace(frozen, "off", region, race)
     assert len(on["rows"]) == len(off["rows"])
     n = len(on["rows"])
@@ -945,12 +1079,29 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
             checked += 1
             if la[0] != lb[0] or la[1] != lb[1] or abs(cents(la[2], lb[2])) > 40:
                 problems.append((c, k, "note", fa, la, lb))
+    # every song load is ASKED for on the same frame in both builds (audit-2
+    # N3): a load our commands delayed would start its song a frame late only
+    # if the handshake did not absorb it, so the request is compared itself.
+    # The one frame allowed is the loader's ready handshake (whether its
+    # signal lands before or after a frame's poll), and nothing after it: the
+    # load then takes the same frames in both builds, so a song's start is
+    # exactly as far apart as its loader's ready.
+    la, lb = song_loads(on), song_loads(off)
+    assert len(la) == len(lb) and [r for r, _y in la] == [r for r, _y in lb], \
+        f"{region} {race}: the song loads were asked for on other frames (request, ready): {la} / {lb}"
+    assert all(abs(ya - yb) <= 1 for (_r, ya), (_r2, yb) in zip(la, lb)), \
+        f"{region} {race}: a loader's ready more than a frame apart (request, ready): {la} / {lb}"
     # the song tick, song by song: each song's own start may be a frame apart
     # (the loader's handshake; see the budget test), so the count is compared
     # from each build's own start — and the starts themselves within a frame
     sa, sb = song_starts(on), song_starts(off)
     assert len(sa) == len(sb) and all(abs(x - y) <= 1 for x, y in zip(sa, sb)), \
         f"{region} {race}: the songs started on other frames: {sa} / {sb}"
+    for x, y in zip(sa, sb):
+        k = max((i for i, (_r, ya) in enumerate(la) if ya <= x), default=None)
+        assert k is not None and x - y == la[k][1] - lb[k][1], \
+            f"{region} {race}: a song's start moved by more than its loader's ready: starts {sa} / {sb}, " \
+            f"loads (request, ready) {la} / {lb}"
     bounds = list(zip([0] + sa, sa + [n])), list(zip([0] + sb, sb + [n]))
     for (a0, a1), (b0, b1) in zip(*bounds):
         for k in range(1, min(a1 - a0, b1 - b0) - 1):
@@ -961,7 +1112,7 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
         lag += bool(a["lag"] & 3) + bool(b["lag"] & 3)
     total = sum(on["rows"][-1]["notes"][c] - on["rows"][0]["notes"][c] for c in range(8))
     print(f"\n{region} {race}: {n} frames; {total} notes on eight channels, {checked} labels compared; "
-          f"tick deltas {ticks}; song starts {sa} / {sb}")
+          f"tick deltas {ticks}; song starts {sa} / {sb}; loads (request, ready) {la} / {lb}")
     assert total > 2000, f"{region} {race}: only {total} notes counted"
     assert not problems, f"{region} {race}: the music differs: {problems[:8]}"
     assert set(ticks) <= {-1, 0, 1}, f"{region} {race}: the song drifted: tick deltas {ticks}"

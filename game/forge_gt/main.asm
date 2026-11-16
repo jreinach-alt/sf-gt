@@ -1048,6 +1048,7 @@ fgt_rival_send:
     sta a:US_RIV_VSENT                  ; it starts silent
     sta a:US_RIV_PSENT                  ; ...and needs its pitch
     sta a:US_RIV_PSENT + 1
+    sta a:US_RIV_ALT                    ; ...first: heard only once it is right
     rts
 @steady:
     .a8
@@ -1065,8 +1066,8 @@ fgt_rival_send:
     .i16
     cmp #3
     bne :+
-    lda a:US_RIV_ALT                    ; both: the one not sent last
-    inc a
+    lda a:US_RIV_ALT                    ; both: the one not sent last (ALT 0,
+                                        ; a volume last or a start: the pitch)
 :   .a8
     .i16
     lsr
@@ -1117,8 +1118,7 @@ fgt_rival_send:
     pla
     bcc :+
     sta a:US_RIV_VSENT
-    lda #0
-    sta a:US_RIV_ALT
+    stz a:US_RIV_ALT                    ; (the volume went: the pitch is next)
 :   .a8
     .i16
     rts
