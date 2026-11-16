@@ -2107,7 +2107,13 @@ FGT_INC += -g
 # TAD audio objects: separate compilation units (tad-audio.s owns its own
 # .bss/.zeropage layout; the generated export owns AUDIO_DATA0/1). Neither is
 # in FGT_ASM: no_literals covers hand-authored engine ASM, and these are
-# vendored + generated.
+# vendored + generated. Both with -g, like the game's object: the TAD code
+# sits in CODE and LoadAudioData (jsl'd from it) in AUDIO_DATA0, and
+# make rom0-check fails on code bytes the debug file does not span. (The
+# image is byte-identical either way.) A target-specific flag, so the recipes
+# themselves stay as they were.
+$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o: CA65 += -g
+
 $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
@@ -2139,14 +2145,33 @@ forge_gt: $(BUILD)/forge_gt.sfc
 # menu; three branches in flight each grow it. This reads the link map ld65
 # writes beside the ROM and FAILS when fewer than FGT_ROM0_MARGIN bytes are
 # left, so the bank runs out in a gate rather than in a merge's link error.
-# It also holds FARCODE's two rules (vendor/rom/lorom_4m.cfg): no jsr / jmp
-# across the bank line, and no DB-relative read of a far label — from the
-# debug info ld65 writes beside the map (docs/fgt/design.md section 3).
+# It also holds FARCODE's rules (vendor/rom/lorom_4m.cfg): no jsr / jmp across
+# the bank line, no return of the wrong width, no DB-relative read of or 16-bit
+# pointer to a far label — decoded from the image's opcode bytes, with the
+# debug info ld65 writes beside the map naming the lines (docs/fgt/design.md
+# section 3). Two builds: the shipping one, and the FGT_PROFILE one
+# (tools/fgt/vblank_probe.py's, ~400 B dearer in ROM0) linked into its own
+# directory so the shipping objects are not touched. FGT_ROM0_ALSO=<rom ...>
+# adds other links of the same code objects (forge_gt_silent), whose code
+# banks must then be byte-identical to the shipping build's.
 FGT_ROM0_MARGIN ?= 512
+FGT_PROF        := $(BUILD)/fgt_profile
+FGT_ROM0_ALSO   ?=
 
-rom0-check: $(BUILD)/forge_gt.sfc
+$(FGT_PROF)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
+	mkdir -p $(FGT_PROF)
+	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) -D FGT_PROFILE --bin-include-dir $(BUILD)/assets \
+		-o $(FGT_PROF)/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ -m $(FGT_PROF)/forge_gt.map \
+		--dbgfile $(FGT_PROF)/forge_gt.dbg $(FGT_PROF)/forge_gt.o \
+		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
+
+rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
 	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
 		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(VROM)/lorom_4m.cfg \
+		--margin $(FGT_ROM0_MARGIN) $(foreach r,$(FGT_ROM0_ALSO),--also $(r))
+	@$(PY) tools/fgt/rom0_check.py --label FGT_PROFILE --map $(FGT_PROF)/forge_gt.map \
+		--dbg $(FGT_PROF)/forge_gt.dbg --cfg $(VROM)/lorom_4m.cfg \
 		--margin $(FGT_ROM0_MARGIN)
 
 # ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---

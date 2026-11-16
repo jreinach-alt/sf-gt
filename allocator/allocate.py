@@ -1857,6 +1857,33 @@ def reserve_pinned_rom(claims: list[tuple], windows: list[FreeList],
     return at_of
 
 
+def check_rom_ceiling(placements: list[Placement], ceiling: int, sub: Substrate):
+    """Refuse ROM claims placed at or past game.toml's `rom_windows`.
+
+    `place_rom` grows its window list without bound (the linker config owns the
+    cartridge); a game whose config puts something else in the windows past
+    its assets sets the ceiling, so the claim that no longer fits is refused
+    here, naming the space, instead of in ld65 as a segment with no memory
+    area ("Missing memory area assignment for segment 'BANK126'")."""
+    win = sub.rom_window_bytes
+    rom = [p for p in placements if p.cls == "rom"]
+    over = sorted((p for p in rom if (p.start + p.size - 1) // win >= ceiling),
+                  key=lambda p: p.start)
+    if not over:
+        return
+    first, last = sub.rom_code_windows, ceiling - 1
+    space = (last - first + 1) * win
+    used = sum(p.size for p in rom)
+    names = ", ".join(f"'{p.name}' ({p.consumer}, {p.size} B, window {p.start // win})"
+                      for p in over)
+    raise AllocationError(
+        f"ROM asset space full: game.toml rom_windows = {ceiling} gives ROM claims "
+        f"windows {first}..{last} ({space} B); the claims total {used} B, and "
+        f"{names} would land at window {ceiling} or past it, which the link "
+        f"config gives to something else (forge_gt: FARCODE, window 126). Shrink "
+        f"or drop an asset, or move the ceiling with the link config")
+
+
 def place_rom(claims, scope, windows: list[FreeList], sub: Substrate,
               pinned_at: dict[tuple[str, str], int]) -> list[Placement]:
     """Windows is a growable list of per-bank-window free lists (shared across
@@ -2357,6 +2384,12 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
             _fail_over_budget("vblank-dma", sc.id, contributors,
                               sub.vblank_budget, "B/frame")
         scenes[sc.id] = sm
+
+    # -- 3b. the ROM ceiling -------------------------------------------------
+    if manifest.rom_windows is not None:
+        check_rom_ceiling([*globals_map, *(p for sm in scenes.values()
+                                            for p in sm.placements)],
+                          manifest.rom_windows, sub)
 
     # -- 4. per edge -------------------------------------------------------
     edge_reloads: list[tuple[str, str, int, int | None]] = []

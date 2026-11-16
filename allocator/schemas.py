@@ -2024,6 +2024,12 @@ class GameManifest:
     globals_: tuple[str, ...]
     scenes: tuple[SceneDecl, ...]
     edges: tuple[EdgeDecl, ...]
+    # ROM claims may use windows [code_windows, rom_windows); None = unbounded
+    # (the linker config owns the cartridge size). A game whose config puts
+    # code in a window past its assets (forge_gt's FARCODE in 126) sets the
+    # ceiling, so the claim that no longer fits is refused with the space
+    # named rather than ending in ld65's "Missing memory area assignment".
+    rom_windows: int | None = None
 
 
 def load_manifest(path: str | Path) -> GameManifest:
@@ -2031,7 +2037,10 @@ def load_manifest(path: str | Path) -> GameManifest:
     with open(path, "rb") as f:
         d = tomllib.load(f)
     where = str(path)
-    _table(d, where, {"scene": list}, {"globals": list, "edge": list})
+    _table(d, where, {"scene": list}, {"globals": list, "edge": list, "rom_windows": int})
+    rom_windows = d.get("rom_windows")
+    if rom_windows is not None and rom_windows < 1:
+        raise SchemaError(f"{where}: rom_windows must be a positive window count")
     globals_ = tuple(d.get("globals", []))
     if not all(isinstance(g, str) for g in globals_):
         raise SchemaError(f"{where}: globals must be a list of feature names")
@@ -2062,4 +2071,5 @@ def load_manifest(path: str | Path) -> GameManifest:
                               f"(styles: {list(EDGE_STYLES)})")
         edges.append(EdgeDecl(src=t["from"], dst=t["to"], style=t["style"],
                               budget_bytes=t.get("budget_bytes")))
-    return GameManifest(globals_=globals_, scenes=tuple(scenes), edges=tuple(edges))
+    return GameManifest(globals_=globals_, scenes=tuple(scenes), edges=tuple(edges),
+                        rom_windows=rom_windows)

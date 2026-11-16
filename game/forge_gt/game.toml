@@ -3,8 +3,11 @@
 #
 # A 4 MB LoROM image (vendor/rom/lorom_4m.cfg): six 256 KB worlds, a 256 KB
 # pose table and the pre-rendered car frames do not fit the kit's 512 KB
-# shape, and the allocator does not bound ROM (the linker config owns the
-# cartridge size).
+# shape. ROM claims pack windows 1..125: window 126 is FARCODE, the game's
+# second code bank (docs/fgt/design.md section 3), and 127 is reached only
+# through $FF. The ceiling makes the claim that no longer fits a budget
+# refusal naming that space, not ld65's "Missing memory area assignment".
+rom_windows = 126
 globals = ["scene_mgr", "input", "fade", "oam_sprites",
            "fgt_rom", "fgt_tracks", "fgt_ui_rom", "fgt_text",
            "fgt_cars_rom", "fgt_game_rom", "audio", "fgt_tad_rom",
