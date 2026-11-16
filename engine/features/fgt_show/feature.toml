@@ -14,17 +14,20 @@ depends = ["oam_sprites", "fgt_cars_rom", "fgt_ui_rom"]
 #
 # Tuning phase 1 added the TAGS beside the car: its class badge (32x32), and
 # in the tune shop the selected part's picture (32x32) and four small class
-# badges, lit for the classes the part fits. Their art is uploaded once at
-# arm (forced blank, NMI masked) and never streamed.
+# badges, lit for the classes the part fits. Their art is uploaded at arm,
+# on every load of the menu's screen (forced blank, NMI masked), and never
+# streamed.
 [[claims.vram]]
 name = "fgt_sh_chr"
 kind = "chr"
 obj = true
 tiles = 512              # both OBJ name tables: the car's 8x4-tile slot at
                          # the top of the first (rows 0..3), the badges at
-                         # rows 4..9, the parts' pictures from row 12 (rows
-                         # 12..15 of the first table, 0..15 of the second:
-                         # no 32x32 straddles the two)
+                         # rows 4..7 and the small badges and the works
+                         # parts' pictures at 8..11, the other parts'
+                         # pictures from row 12 (rows 12..15 of the first
+                         # table, 0..15 of the second: no 32x32 straddles
+                         # the two)
 tile_bytes = 32
 
 [[claims.cgram]]

@@ -51,7 +51,7 @@ TYRES = [9, 10, 11]
 SUSPENSION = [12, 13]
 BRAKES = [14, 15]
 WEIGHT = [16, 17, 18]
-EVERYTHING = list(range(20))
+EVERYTHING = list(range(len(CAT.PARTS)))
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -112,10 +112,10 @@ EXERCISE = [(150, {"b": True}), (30, {"b": True, "right": True}),
 
 @pytest.mark.parametrize("model,parts", [
     (0, []), (0, ENGINE), (0, TYRES), (0, SUSPENSION), (0, BRAKES),
-    (0, GEARING + WEIGHT), (0, EVERYTHING), (3, []), (5, TYRES + BRAKES), (7, [19]),
+    (0, GEARING + WEIGHT), (0, EVERYTHING), (3, []), (5, TYRES + BRAKES), (7, [20, 21, 22]),
 ], ids=["pico", "pico+engine", "pico+tyres", "pico+suspension", "pico+brakes",
         "pico+gearing+weight", "pico+everything", "bison", "meridian+tyres+brakes",
-        "aegir+aero"])
+        "aegir+works"])
 def test_every_tick_follows_the_rows_the_cars_parts_select(model, parts):
     lv = levels(model, parts)
     with Session() as s:
@@ -373,15 +373,18 @@ def test_tyres_raise_cornering_grip_and_suspension_quickens_the_nose():
     tyres       the path pulls harder — the arc is tighter — at the limit of
                 the car's OWN grip level, to half a level;
     suspension  the NOSE comes round sooner: over the first ticks of lock the
-                heading has turned further. (The suspension parts also carry a
-                grip level each in the catalogue.)"""
+                heading has turned further."""
     def corner(parts):
         tr, n = corner_from_the_grid(TUNE_CAR, parts, [(70, {"b": True, "left": True})])
         assert n >= 40, f"only {n} ticks of the corner on the road"
         nose = (tr[LEAD_IN - 1]["H"] - tr[LEAD_IN + 5]["H"]) & 0xFFFF
         return dict(grip=path_grip(tr, LEAD_IN + 20, LEAD_IN + n), nose=nose, level=levels(TUNE_CAR, parts)[2])
     stock, slicks, susp = corner([]), corner(TYRES), corner(SUSPENSION)
-    assert slicks["level"] > susp["level"] > stock["level"], "the catalogue no longer orders these three"
+    # (tuning phase 1's remediation: on a class-B car the tyres' part is RACE
+    # COMPOUND, +2 GRIP, and the suspension's RACE DAMPERS, +1 BRK +2 HND — the
+    # nose, not the grip)
+    assert slicks["level"] > stock["level"] and susp["level"] == stock["level"], \
+        "the catalogue no longer orders these three"
     half_a_level = (CAT.a_lat(stock["level"] + 1) - CAT.a_lat(stock["level"])) / 2
     for name, car in (("stock", stock), ("suspension", susp), ("tyres", slicks)):
         limit = CAT.a_lat(car["level"])

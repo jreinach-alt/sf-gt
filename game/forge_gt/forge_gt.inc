@@ -196,8 +196,11 @@ SV_VER     = 1                  ; the save format's version: FGT_SAVE_VERSION.
                                 ; empty slot (NEW GAME): no migration. BUMP IT
                                 ; whenever the layout or the meaning of any
                                 ; byte changes (design.md §3 "The career")
-FGT_SAVE_VERSION = 2            ; 2: tuning phase 1 (parts by class, ceilings).
-                                ; The format before it had 'G' ($47) here
+FGT_SAVE_VERSION = 3            ; 3: tuning phase 1's remediation (the
+                                ; class lists re-tiered, factory-fitted parts,
+                                ; the works parts: a parts mask means another
+                                ; car). 2: tuning phase 1 (parts by class,
+                                ; ceilings). The first format had 'G' ($47)
 SV_SUM     = 2                  ; u16: the sum of the words from SV_CREDITS on
 SV_CREDITS = 4                  ; four BCD bytes, low byte first
 SV_CAR     = 8                  ; the garage slot in use (>= FGT_GARAGE: none)

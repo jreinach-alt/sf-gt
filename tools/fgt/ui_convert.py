@@ -323,9 +323,9 @@ def convert_all(skip_missing=False):
             ("fx.png", "fx.json", "fgt_fx", "FGT_FX", "FGT_FX",
              "race effects, 4 frames each (OBJ palette 6)"),
             ("class_badges.png", "class_badges.json", "fgt_badges", "FGT_TAG", "FGT_BADGES",
-             "class badges, 32x32 and 16x16 (menu OBJ palettes 1 and 2)"),
+             "class badges, 32x32 and 16x16, and the works parts' pictures (menu OBJ palettes 1 and 2)"),
             ("part_icons.png", "part_icons.json", "fgt_parts", "FGT_TAG", "FGT_PARTS",
-             "the twenty parts' pictures, 32x32 (menu OBJ palettes 3 and 4)")):
+             "parts 0..19's pictures, 32x32 (menu OBJ palettes 3 and 4)")):
         tiles, pal, a = convert_sheet(png, 4)
         meta = load_json(SRC / js)["sprites"]
         n = tiles.shape[0]

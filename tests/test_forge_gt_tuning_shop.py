@@ -30,6 +30,7 @@ sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 
 import fgt_drive as D  # noqa: E402
 from fgt_drive import Session  # noqa: E402
+sys.path.insert(0, str(SUPERFORGE / "vendor"))
 import play  # noqa: E402
 import gen_game_data as CAT  # noqa: E402
 
@@ -41,6 +42,7 @@ HOME_GARAGE, HOME_DEALER, HOME_SHOP = 1, 2, 3
 T_BADGE, T_PARTS = 64, 192
 PAL_BADGE, PAL_BDIM, PAL_PART, PAL_PDIM = 1, 2, 3, 4
 BADGE_XY, PART_XY, MINI_XY = (8, 36), (60, 36), (44, 70)
+FITS_ROW, FITS_COL = 9, 1                   # menu.asm MN_FITS_*: the fits row's caption
 # one model of each class: PICO 13 (C), HALCYON C (B), MERIDIAN GT (A), AEGIR LM (S)
 ONE_OF_EACH = {"C": 0, "B": 2, "A": 5, "S": 7}
 
@@ -66,11 +68,24 @@ def to_shop(s: Session, model: int, parts=(), credits=900000):
 
 
 def cursor_to(s: Session, item: int):
+    """The list cursor to ROW `item` (the tune shop's rows are its class's
+    list: CAT.shop_rows; part_row turns a part into its row)."""
     cur = s.u16("US_MCUR", "menu")
     while cur != item:
         s.g.tap("down" if item > cur else "up", settle=4)
         cur = s.u16("US_MCUR", "menu")
     s.m.advance(3)
+
+
+def part_row(model: int, p: int) -> int:
+    """The tune shop's row of part p for this car (its class's list)."""
+    return CAT.shop_rows(CAT.CARS[model][1]).index(p)
+
+
+def levels_now(s: Session) -> list:
+    """The career's resolved car (US_LV): what the menus show and the race is
+    handed."""
+    return [s.u16("US_LV", off=2 * k) for k in range(5)]
 
 
 def item_cell(s: Session, item: int) -> tuple:
@@ -169,74 +184,97 @@ def check_badge(s: Session, cls: str, what: str, tmp: Path):
 
 
 # =============================================================================
-# the shop offers only what the car's class takes
+# the shop offers its class's list, then the next class's
 # =============================================================================
+def picture_of(p: int) -> tuple:
+    """Part p's picture: (its first OBJ tile, the claim and sheet tile its art
+    comes from, the lit and the dimmed palette). Parts 0..19 are on the parts'
+    sheet; class S's works parts on the badges' (fgt_show.asm)."""
+    if CAT.PARTS[p][6] == "WORKS":
+        t = D.equates(D.ASSETS / "fgt_badges.inc")[f"FGT_TAG_PART_{p}"]
+        return T_BADGE + t, "ES_R_FGT_BADGES", t, PAL_BADGE, PAL_BDIM
+    t = D.equates(D.ASSETS / "fgt_parts.inc")[f"FGT_TAG_PART_{p}"]
+    return T_PARTS + t, "ES_R_FGT_PARTS", t, PAL_PART, PAL_PDIM
+
+
 @pytest.mark.parametrize("cls", list(ONE_OF_EACH))
-def test_the_shop_greys_what_the_class_cannot_take_and_shows_each_parts_picture(cls, tmp_path):
-    """One car of each class, the cursor walked through all twenty parts. For
-    each: its row on the text layer in the dim set exactly when the car's
-    class cannot take it (the cursor's gold otherwise), the detail strip's
-    last line NOT FOR CLASS <x> or the purchase line; OAM 3 its picture (the
-    part's own tile, the dimmed palette for a part the car cannot take) at
-    the picture's place, its tiles in VRAM the ROM's; OAM 4..7 the four small
-    class badges C B A S, each in the badge palette where the part fits and
-    the dimmed one where not; and on a few, the screenshot."""
+def test_the_shop_lists_the_class_then_the_next_class_and_shows_each_parts_picture(cls, tmp_path):
+    """One car of each class, the cursor walked through every row of its
+    list. The rows are the class's own parts, then the next class's — and
+    nothing else: no class below's (audit-1 A1-7) — each row the part's name
+    on the text layer; the list wraps from its last row to its first. For
+    each: the row in the dim set exactly when the car's class cannot take it
+    (the cursor's gold otherwise), the detail strip's last line NOT FOR CLASS
+    <x> or the purchase line; OAM 3 its picture (the part's own tile, the
+    dimmed palette for a part the car cannot take) at the picture's place,
+    its tiles in VRAM the ROM's; OAM 4..7 the four small class badges C B A
+    S, each lit where the part fits and dimmed where not, captioned FITS
+    (A1-8); and on a few, the screenshot."""
     model = ONE_OF_EACH[cls]
+    rows = CAT.shop_rows(cls)
+    k = CAT.CLASSES.index(cls)
+    nxt = CAT.CLASSES[k + 1] if k + 1 < 4 else None
+    assert rows == CAT.class_parts(cls) + [p for p in (CAT.class_parts(nxt) if nxt else [])
+                                           if p not in CAT.class_parts(cls)]
     dim, gold = text_set("DIM"), text_set("GOLD")
-    eq = D.equates(D.ASSETS / "fgt_parts.inc")
+    emq = D.equates(D.ASSETS / "fgt_badges.inc")
     with Session() as s:
         to_shop(s, model)
-        for p in range(len(CAT.PARTS)):
-            cursor_to(s, p)
+        for r, p in enumerate(rows):
+            cursor_to(s, r)
             fits = cls in CAT.fits(p)
-            r, c = item_cell(s, p)
-            row = s.text_rows()[r]
-            assert row[c:c + len(part_name(p))] == part_name(p), (p, row)
-            assert s.text_attr(r, c) == (gold if fits else dim), \
-                f"{CAT.CARS[model][0]}: {part_name(p)} in palette {s.text_attr(r, c)}"
+            rr, c = item_cell(s, r)
+            row = s.text_rows()[rr]
+            assert row[c:c + len(part_name(p))] == part_name(p), (r, p, row)
+            assert s.text_attr(rr, c) == (gold if fits else dim), \
+                f"{CAT.CARS[model][0]}: {part_name(p)} in palette {s.text_attr(rr, c)}"
             last = s.text_rows()[MD_ROW + 4][2:17].strip()
             if fits:
                 assert last == "A: BUY", f"{part_name(p)}: {last!r}"
             else:
                 assert last == f"NOT FOR CLASS {cls}", f"{part_name(p)}: {last!r}"
                 assert s.text_attr(MD_ROW + 4, 2) == dim
+            assert s.text_rows()[FITS_ROW][FITS_COL:FITS_COL + 4] == "FITS"
             oam = s.oam()
             pic = oam[3]
-            want_tile = T_PARTS + eq[f"FGT_TAG_PART_{p}"]
+            tile, claim, sheet_tile, lit, dimmed = picture_of(p)
             assert (pic["x"], pic["y"], pic["large"], pic["tile"], pic["pal"]) == \
-                (*PART_XY, True, want_tile, PAL_PART if fits else PAL_PDIM), f"{part_name(p)}: {pic}"
+                (*PART_XY, True, tile, lit if fits else dimmed), f"{part_name(p)}: {pic}"
             assert sprite_tiles_vram(s, pic["tile"], 32) == \
-                sheet_tiles_rom(s, "ES_R_FGT_PARTS", eq[f"FGT_TAG_PART_{p}"], 32), part_name(p)
-            for k, c2 in enumerate(CAT.CLASSES):
-                m = oam[4 + k]
-                assert (m["x"], m["y"], m["large"]) == (MINI_XY[0] + 16 * k, MINI_XY[1], False), m
-                assert m["tile"] == T_BADGE + 64 + 2 * k
+                sheet_tiles_rom(s, claim, sheet_tile, 32), part_name(p)
+            for kk, c2 in enumerate(CAT.CLASSES):
+                m = oam[4 + kk]
+                assert (m["x"], m["y"], m["large"]) == (MINI_XY[0] + 16 * kk, MINI_XY[1], False), m
+                assert m["tile"] == T_BADGE + emq[f"FGT_TAG_MINI_{c2}"]
                 assert m["pal"] == (PAL_BADGE if c2 in CAT.fits(p) else PAL_BDIM), \
                     f"{part_name(p)}: class {c2} badge in palette {m['pal']}"
-            if p in (0, 2, 13, 19):
+            if r in (0, len(rows) - 1) or p in (2, 13, 19):
                 img = s.screenshot(tmp_path / f"shop_{cls}_{p}.png")
                 check_on_screen(s, img, pic, 32, f"{part_name(p)}'s picture")
-                for k in range(4):
-                    check_on_screen(s, img, oam[4 + k], 16, f"{part_name(p)}'s class {CAT.CLASSES[k]}")
+                for kk in range(4):
+                    check_on_screen(s, img, oam[4 + kk], 16, f"{part_name(p)}'s class {CAT.CLASSES[kk]}")
+        s.g.tap("down", settle=4)                    # past the last row: the first again
+        assert s.u16("US_MCUR", "menu") == 0, "the list runs past its class's rows"
         check_badge(s, cls, f"tune shop {cls}", tmp_path)
 
 
 def test_a_part_the_car_cannot_take_is_never_sold_for_it():
-    """A PICO 13 (class C) with money for anything: A on each race part —
-    RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL —
-    takes no credits, sets no bit in the car's parts mask, and saves nothing;
-    A on a sport part it can take does all three."""
+    """A PICO 13 (class C) with money for anything: A on each of the next
+    class's parts its list shows greyed — the chassis and race tiers — takes
+    no credits, sets no bit in the car's parts mask, and saves nothing; A on
+    a sport part it can take does all three."""
     with Session() as s:
         to_shop(s, 0)
         before_sav, before_bat = s.g.sav(), s.battery_bytes()
-        race = [p for p in range(len(CAT.PARTS)) if "C" not in CAT.fits(p)]
-        assert sorted(race) == [2, 4, 8, 11, 18]
-        for p in race:
-            cursor_to(s, p)
+        rows = CAT.shop_rows("C")
+        other = [p for p in rows if "C" not in CAT.fits(p)]
+        assert sorted(other) == sorted(CAT.class_parts("B"))
+        for p in other:
+            cursor_to(s, rows.index(p))
             s.g.tap("a", settle=20)
             assert s.g.sav() == before_sav, f"{part_name(p)} was sold to a class-C car"
             assert s.battery_bytes() == before_bat
-        cursor_to(s, 3)                              # TURBO KIT: a sport part, a C takes it
+        cursor_to(s, rows.index(3))                  # TURBO KIT: a sport part, a C takes it
         c0 = s.g.credits()
         s.g.tap("a", settle=20)
         sav = s.g.sav()
@@ -244,9 +282,6 @@ def test_a_part_the_car_cannot_take_is_never_sold_for_it():
         assert int.from_bytes(sav[SV_CARS + 2:SV_CARS + 5], "little") == 1 << 3
 
 
-# =============================================================================
-# the ceilings
-# =============================================================================
 def stat_bars(s: Session) -> list:
     """Each bar as (lit or gained segments, the ceiling tick's segment,
     closed segments), read from the panel map in VRAM."""
@@ -265,43 +300,123 @@ def stat_bars(s: Session) -> list:
     return out
 
 
-def test_a_car_full_of_parts_stops_at_its_ceilings_in_the_garage_and_the_race():
-    """A PICO 13 with every part it can take (fifteen; stock + their lines
-    would be 10/5/11/11/14): its levels in work RAM (US_LV, the career's
-    resolved car) are its ceilings, 4/2/5/5/9; the garage's bars are lit to
-    the ceiling with the gold tick on it and closed past it; in the tune
-    shop, one part short of the full list, the preview of the missing part
-    gains nothing past a ceiling; and the race is handed the ceilings (the
-    grid's car 0 levels, US_GRID). With the race parts' bits set as well
-    (a mask the shop would never make), nothing changes."""
-    cap = list(CAT.ceilings(0))
-    valid = CAT.valid_parts(0)
-    assert len(valid) == 15 and cap == [4, 2, 5, 5, 9]
-    unclamped = [a + sum(CAT.PARTS[p][3][k] for p in valid) for k, a in enumerate(CAT.CARS[0][6])]
-    assert all(u > c for u, c in zip(unclamped, cap)), unclamped
+# =============================================================================
+# every part does what its line says, and the ceilings are what the list adds
+# =============================================================================
+def first_car_for(p: int) -> int:
+    """The first car of a class part p fits."""
+    return next(m for m, c in enumerate(CAT.CARS) if p in CAT.valid_parts(m))
+
+
+def test_every_part_bought_alone_raises_every_level_its_line_names():
+    """Audit-1 A1-3: with ceilings, a test of a GROUP of parts on a car at its
+    caps cannot see one part's effect vanish. Here every part of the
+    catalogue, one at a time, is bought through the shop (the pad: the
+    cursor on its row, A) for a stock car of a class it fits: the price is
+    taken, its bit set, and the career's resolved car (US_LV — what the
+    garage, the preview and the race are given) is the stock car plus that
+    part's line exactly, every stat of it; the bars on the page show the
+    same. A part zeroed in the ROM's table turns this red."""
     with Session() as s:
         g = s.g
         g.boot_to_home()
-        for parts in (valid, range(20)):
+        for p in range(len(CAT.PARTS)):
+            model = first_car_for(p)
+            line = CAT.PARTS[p][3]
+            assert any(line), f"{part_name(p)} has an empty line"
+            g.poke_career(credits=900000, model=model, parts=0, prog=11)
+            g.home_pick(HOME_SHOP)
+            s.m.advance(4)
+            stock = list(CAT.CARS[model][6])
+            assert levels_now(s) == stock, f"{CAT.CARS[model][0]} is not stock"
+            cursor_to(s, part_row(model, p))
+            c0 = g.credits()
+            g.tap("a", settle=20)
+            sav = g.sav()
+            assert int.from_bytes(sav[SV_CARS + 2:SV_CARS + 5], "little") == 1 << p, part_name(p)
+            assert g.credits() == c0 - CAT.PARTS[p][2], f"{part_name(p)}: not its price"
+            want = [a + d for a, d in zip(stock, line)]
+            assert levels_now(s) == want, \
+                f"{part_name(p)} on a stock {CAT.CARS[model][0]}: {levels_now(s)}, its line says {want}"
+            assert [lit - 1 for lit, *_r in stat_bars(s)] == want, f"{part_name(p)}: the bars"
+            g.tap("b", settle=70)
+
+
+def test_a_car_full_of_parts_stops_at_its_ceilings_in_the_garage_and_the_race():
+    """A PICO 13 with every part on its list: its levels in work RAM (US_LV,
+    the career's resolved car) are its ceilings — stock plus everything the
+    list adds, so each part counted in full; the garage's bars are lit to
+    the ceiling with the gold tick on it and closed past it; in the tune
+    shop, with the list one part short, the missing part's preview reaches
+    the ceilings exactly — its whole line, nothing cut off; and the race is
+    handed the ceilings (the grid's car 0 levels, US_GRID). With every other
+    class's bits set as well (a mask the shop would never make), nothing
+    changes."""
+    cap = list(CAT.ceilings(0))
+    valid = CAT.valid_parts(0)
+    full = [a + sum(CAT.PARTS[p][3][k] for p in valid) for k, a in enumerate(CAT.CARS[0][6])]
+    assert full == cap, (full, cap)
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        for parts in (valid, range(len(CAT.PARTS))):
             g.poke_career(credits=0, model=0, parts=mask(parts), prog=11)
             g.home_pick(HOME_GARAGE)
             s.m.advance(4)
-            assert [s.u16("US_LV", off=2 * k) for k in range(5)] == cap
+            assert levels_now(s) == cap
             for k, (lit, tick, closed, gained) in enumerate(stat_bars(s)):
                 assert (lit, tick, closed, gained) == (cap[k] + 1, [cap[k]], 15 - cap[k], 0), \
                     f"garage bar {k}: {(lit, tick, closed, gained)}, ceiling {cap[k]}"
             g.tap("b", settle=70)
-        # one short: SPORT SPRINGS (+1 GRP, +2 HND) — both already at their ceiling
-        g.poke_career(credits=900000, model=0, parts=mask(p for p in valid if p != 12), prog=11)
+        # one short: TURBO KIT — its preview is its whole line, up to the caps
+        short = 3
+        g.poke_career(credits=900000, model=0, parts=mask(p for p in valid if p != short), prog=11)
         g.home_pick(HOME_SHOP)
-        cursor_to(s, 12)
-        assert [lit - 1 for lit, *_r in stat_bars(s)] == cap and all(gn == 0 for *_r, gn in stat_bars(s)), \
-            f"the preview passed a ceiling: {stat_bars(s)}"
+        cursor_to(s, part_row(0, short))
+        line = CAT.PARTS[short][3]
+        assert [lit - 1 for lit, *_r in stat_bars(s)] == cap, f"the preview: {stat_bars(s)}"
+        assert [gn for *_r, gn in stat_bars(s)] == list(line), f"the preview's gain: {stat_bars(s)}"
         g.tap("b", settle=70)
-        g.poke_career(credits=0, model=0, parts=mask(range(20)), prog=11)
+        g.poke_career(credits=0, model=0, parts=mask(range(len(CAT.PARTS))), prog=11)
         g.enter_event(0)
         grid = [s.m.read_u16(D.W, s.at("US_GRID") + 4 + 2 * k) for k in range(5)]
         assert grid == cap, f"the race was handed {grid}, the ceilings are {cap}"
+
+
+def test_a_part_that_would_add_nothing_is_flagged_and_refused():
+    """The shop's guard (audit-1 A1-1: "the shop must not show a gain it
+    can't deliver"). The catalogue never makes the case — a car's ceilings
+    are exactly what its list adds — so the ROM's own ceiling table is
+    patched in the console's memory: the PICO 13's TOP and HND ceilings held
+    at their stock levels. SPORT EXHAUST (+1 TOP, +1 HND) then adds nothing: its row's detail
+    says NO GAIN, the bars show no gain, power and weight no "after" figure
+    (the shop must not show a gain it cannot deliver), and A takes nothing,
+    sets nothing, saves nothing. ACC's part (SPORT ECU) is still sold and counts."""
+    from machine import MemoryType
+    model, exhaust, ecu = 0, 5, 0
+    assert CAT.PARTS[exhaust][3] == (0, 1, 0, 0, 1) and CAT.PARTS[ecu][3][0] > 0
+    table = b"".join(bytes(CAT.ceilings(m)) + bytes(3) for m in range(len(CAT.CARS)))
+    with Session() as s:
+        at = s.rom.find(table)
+        assert at > 0 and s.rom.find(table, at + 1) < 0, "fgt_car_ceil is not once in the ROM"
+        stock = list(CAT.CARS[model][6])
+        for k in (1, 4):                             # TOP, HND
+            s.m.write_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, bytes([stock[k]]))
+            assert s.m.read_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, 1)[0] == stock[k]
+        g = s.g
+        to_shop(s, model)
+        cursor_to(s, part_row(model, exhaust))
+        assert s.text_rows()[MD_ROW + 4][2:17].strip() == "NO GAIN", s.text_rows()[MD_ROW + 4]
+        assert all(gn == 0 for *_r, gn in stat_bars(s))
+        assert ">" not in "".join(s.text_rows()[MD_ROW:MD_ROW + 3]), \
+            f"a power or weight gain shown for a part that adds nothing: {s.text_rows()[MD_ROW:MD_ROW + 3]}"
+        before_sav, before_bat = g.sav(), s.battery_bytes()
+        g.tap("a", settle=20)
+        assert g.sav() == before_sav and s.battery_bytes() == before_bat, "a part that adds nothing was sold"
+        cursor_to(s, part_row(model, ecu))
+        assert s.text_rows()[MD_ROW + 4][2:17].strip() == "A: BUY"
+        g.tap("a", settle=20)
+        assert levels_now(s)[0] == stock[0] + CAT.PARTS[ecu][3][0]
 
 
 # =============================================================================

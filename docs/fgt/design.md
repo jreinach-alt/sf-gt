@@ -744,7 +744,7 @@ title's):
 
 | VRAM (words) | |
 |---|---|
-| `$0000` 8,192 | OBJ (`fgt_sh_chr`, 512 tiles): the turntable's 64 x 32 slot (rows 0..3, streamed), the class badges (rows 4..9: four 32 x 32, four 16 x 16), the twenty parts' 32 x 32 pictures (rows 12..15 of the first table, 0..15 of the second — no 32 x 32 straddles the two) |
+| `$0000` 8,192 | OBJ (`fgt_sh_chr`, 512 tiles): the turntable's 64 x 32 slot (rows 0..3, streamed), the class badges (rows 4..7: four 32 x 32), the second band (rows 8..11: the four 16 x 16 badges in its first 32 x 32 slot, the three works parts' pictures in the other three — the badges' palette), parts 0..19's 32 x 32 pictures (rows 12..15 of the first table, 0..15 of the second — no 32 x 32 straddles the two) |
 | `$2000` 14,336 | the backdrop's tiles (BG1) |
 | `$5800` 1,024 | the title's card map (claimed in both scenes by `fgt_screen`; unused here) |
 | `$5C00` 1,024 | the panel map (BG2) |
@@ -758,9 +758,12 @@ title's):
 the badges, the badges dimmed, the parts, the parts dimmed); 208..255 free.
 OAM: 0..1 the car, 2 its class badge, 3 the tune shop's part picture, 4..7
 the four small class badges; nothing else in the menus. The tags' art
-(13,312 B) and palettes (128 B) are uploaded once at the scene's enter,
-under forced blank with the NMI masked (`fgsh_upload`), never streamed;
-ROM: `fgt_badges` 3,072 B, `fgt_parts` 10,240 B, `fgt_tags_pal` 128 B.
+(14,336 B) and palettes (128 B) are uploaded on every load of the menu's
+screen — the scene's enter and each reload a page change across backdrops
+makes (`menu_load` → `fgsh_arm` → `fgsh_upload`) — under forced blank with
+the NMI masked, never streamed (audit-1 A1-11: measured, the transition's
+frame count is the same with it or without it); ROM: `fgt_badges` 4,096 B,
+`fgt_parts` 10,240 B, `fgt_tags_pal` 128 B.
 
 ---
 

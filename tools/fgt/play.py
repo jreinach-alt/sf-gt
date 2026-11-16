@@ -210,9 +210,20 @@ class Career:
             self.tap("down")
         self.tap("a", settle=30)            # back on HOME, cursor on RACE
 
+    def shop_row(self, part):
+        """The tune shop's row of `part` for the current car: its class's
+        list (gen_game_data.shop_rows), class C's with no car."""
+        import gen_game_data as cat
+        b = self.sav()
+        slot = b[SV_CAR]
+        model = b[SV_CARS + 6 * slot] if slot < 4 else 255
+        cls = cat.CARS[model][1] if model < len(cat.CARS) else cat.CLASSES[0]
+        return cat.shop_rows(cls).index(part)
+
     def buy_part(self, part):
         self.home_pick(3)                   # TUNE SHOP
-        for _ in range(part):
+        row = self.shop_row(part)
+        for _ in range(row):
             self.tap("down")
         self.tap("a", settle=20)
         self.tap("b", settle=70)            # HOME

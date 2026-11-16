@@ -38,13 +38,20 @@ SH_PFIT  = ES_FGT_SH + 28               ; the classes it fits (bits 0..3), | FGS
 FGSH_DIM     = $100                     ; SH_PFIT: the car shown cannot take it
 FGSH_T_BADGE = 64                       ; first OBJ tile of the badge sheet (rows 4..9)
 FGSH_T_PARTS = 192                      ; ...of the parts' sheet (row 12 on)
-.assert FGT_BADGES_SHEET_TILES = 96 && FGT_PARTS_SHEET_TILES = 320, error, "fgt_show: the tuning sheets changed size"
+.assert FGT_BADGES_SHEET_TILES = 128 && FGT_PARTS_SHEET_TILES = 320, error, "fgt_show: the tuning sheets changed size"
 .assert FGSH_T_BADGE * 16 >= FGT_SHOW_ROWS * 256 && FGSH_T_BADGE + FGT_BADGES_SHEET_TILES <= FGSH_T_PARTS, error, "fgt_show: the badges overlap the car's slot or the parts"
 .assert FGSH_T_PARTS + FGT_PARTS_SHEET_TILES <= ES_V_FGT_SH_CHR_WORDS / 16, error, "fgt_show: the parts' pictures run past the OBJ claim"
 .assert (FGSH_T_PARTS & 255) + 64 = 256, error, "fgt_show: the first row of pictures must end the first name table (no 32x32 may straddle two)"
 .assert FGT_TAG_BADGE_C = 0 && FGT_TAG_BADGE_B = 4 && FGT_TAG_BADGE_A = 8 && FGT_TAG_BADGE_S = 12, error, "fgt_show: the big badges are not at 4 * class"
-.assert FGT_TAG_MINI_C = 64 && FGT_TAG_MINI_B = 66 && FGT_TAG_MINI_A = 68 && FGT_TAG_MINI_S = 70, error, "fgt_show: the small badges are not at 64 + 2 * class"
+; The badges' sheet's second band (OBJ 128..191, one name table) holds the
+; four small badges in its first 32 x 32 slot (fgsh_mini_t) and class S's
+; works parts' pictures in the other three — drawn in the badges' palette,
+; the chrome and gold of the class (art/fgt/ui/gen_tuning.py). The parts'
+; sheet is full at twenty (five bands of four, OBJ 192..511).
+.assert FGT_TAG_MINI_C = 64 && FGT_TAG_MINI_B = 66 && FGT_TAG_MINI_A = 96 && FGT_TAG_MINI_S = 98, error, "fgt_show: the small badges are not the first slot of the second band"
 .assert FGT_TAG_PART_5 = 68 && FGT_TAG_PART_19 = 268, error, "fgt_show: the pictures are not four to a 64-tile band"
+FGSH_N_SHEET_PARTS = 20                 ; the parts' sheet's pictures; the rest
+.assert FGT_N_PARTS = FGSH_N_SHEET_PARTS + 3 && FGT_TAG_PART_20 = 68 && FGT_TAG_PART_21 = 72 && FGT_TAG_PART_22 = 76, error, "fgt_show: the works parts' pictures are not the badges' second band's slots 1..3"
 FGSH_PAL_BADGE = 1 << 9                 ; (tile word: bits 9..11 are the OBJ palette)
 FGSH_PAL_BDIM  = 2 << 9
 FGSH_PAL_PART  = 3 << 9
@@ -163,7 +170,7 @@ fgsh_set:
 ; CONTRACT fgsh_part
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       A = the part (0..19; FGSH_NONE: none), Y = the classes it fits
+;   in:       A = the part (0..FGT_N_PARTS - 1; FGSH_NONE: none), Y = the classes it fits
 ;             (bits 0..3: C B A S) | FGSH_DIM when the car shown cannot take it
 ;   out:      the picture and the four small badges drawn from the next tick
 ;   clobbers: nothing
@@ -264,8 +271,32 @@ fgsh_tags:
         ldy #((4 + K) * 4)
         jsr fgsh_park
     .endrepeat
-    bra @hi
+    jmp @hi
 :   .a16
+    .i16
+    cmp #FGSH_N_SHEET_PARTS
+    bcc @sheet
+    ; ---- a works part: its picture in the badges' sheet, the badges' palette
+    sec
+    sbc #FGSH_N_SHEET_PARTS
+    asl
+    asl                                 ; (part - 20) * 4
+    clc
+    adc #(FGSH_T_BADGE + FGT_TAG_PART_20)
+    ora #FGSH_PAL_BADGE
+    tax
+    lda z:SH_PFIT
+    and #FGSH_DIM                       ; dimmed: the other palette
+    beq :+
+    txa
+    eor #(FGSH_PAL_BADGE ^ FGSH_PAL_BDIM)
+    tax
+:   .a16
+    .i16
+    txa
+    bra @pic
+@sheet:
+    .a16
     .i16
     pha                                 ; the part
     lda z:SH_PFIT
@@ -291,6 +322,9 @@ fgsh_tags:
     .endrepeat
     clc
     adc z:SH_T
+@pic:
+    .a16
+    .i16
     ldx #FGSH_PART_XY
     jsr fgsh_put
     ; ---- OAM 4..7: C B A S, lit where it fits, dimmed where not ------------
@@ -301,12 +335,14 @@ fgsh_tags:
 @mini:
     .a16
     .i16
+    phx
     tya
     sec
     sbc #(4 * 4)
     lsr                                 ; (OAM offset - 16) / 2 = 2 * class
-    clc
-    adc #(FGSH_T_BADGE + FGT_TAG_MINI_C)
+    tax
+    lda a:fgsh_mini_t, x                ; its tile
+    plx
     lsr z:SH_T
     bcc :+
     ora #FGSH_PAL_BADGE
@@ -344,6 +380,11 @@ fgsh_tags:
     .i16
     sta a:FGSH_OAM_HI + 0
     rts
+
+; the four small badges' first tiles, C B A S (the badges' second band)
+fgsh_mini_t:
+    .word FGSH_T_BADGE + FGT_TAG_MINI_C, FGSH_T_BADGE + FGT_TAG_MINI_B
+    .word FGSH_T_BADGE + FGT_TAG_MINI_A, FGSH_T_BADGE + FGT_TAG_MINI_S
 
 ; fgsh_put: OAM entry at Y = position X (x | y << 8), tile word A (tile in
 ; bits 0..8, the OBJ palette in 9..11), priority 3. In/out A16 I16.

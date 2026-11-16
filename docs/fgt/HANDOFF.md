@@ -153,9 +153,6 @@ events, and rivals asking to be let by. The items below are the rollout's.)
 - The save block's layout is `forge_gt.inc` `SV_*`; byte 53 is the last
   race's place (`SV_LAST`, round 4: the next grid's slot); bytes 52 and
   54..63 are still spare. The checksum covers them all.
-- The save block's layout is `forge_gt.inc` `SV_*`; bytes 52..63 are spare
-  (52 was round 4's first-build SV_OPEN; saves with it set load as any other).
-  The checksum covers them.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
   wrong side of the road, or cuts bends, takes to the grass. When the AI's

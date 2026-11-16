@@ -37,6 +37,8 @@ ML_VISIBLE = 7                          ; items shown (two rows apiece)
 ML_RIGHT   = 29                         ; last column inside the list panel
 MD_ROW     = 22                         ; the detail strip's first row
 MD_COL     = 2
+MN_FITS_ROW = 9                         ; the tune shop's "FITS" caption, left of
+MN_FITS_COL = 1                         ; the four small class badges (fgt_show)
 MD_BARS    = 18                         ; the stat labels' column (the bars
                                         ; follow at fgt_screen's FGSC_BAR_COL)
 .assert MD_ROW = FGSC_BAR_ROW && MD_BARS + 4 = FGSC_BAR_COL, error, "menu: the stat labels and fgt_screen's bars are not on the same rows"
@@ -1574,10 +1576,61 @@ dealer_ok:
 ; =============================================================================
 ; TUNE SHOP
 ; =============================================================================
+; The list is the car's CLASS's (fgt_shop_rows, tools/fgt/gen_game_data.py
+; shop_rows): the class's own parts first, then the next class's, greyed —
+; what the next class opens, and nothing from the classes below (audit-1
+; A1-7). US_MCUR / US_MI are ROWS; shop_part turns a row into the part on it.
+.assert FGT_SHOP_ROWS = 24, error, "menu: shop_part multiplies by 24"
+
+; shop_class: the class whose list the shop shows — the current car's, or C
+; with no car. Out: A = 0..3. In/out A16 I16. Clobbers X.
+shop_class:
+    .a16
+    .i16
+    jsr mn_cur_model
+    bcc :+
+    lda #0
+    rts
+:   .a16
+    .i16
+    jmp mn_class
+
+; shop_part: row A of the shop's list -> A = the part on it. In/out A16 I16.
+; Clobbers X.
+shop_part:
+    .a16
+    .i16
+    pha                                 ; 3,s: the row (after the push below)
+    jsr shop_class
+    asl
+    asl
+    asl                                 ; class * 8
+    pha                                 ; 1,s
+    asl                                 ; class * 16
+    clc
+    adc 1,s                             ; class * 24
+    adc 3,s                             ; + the row (no carry: < 96 + 24)
+    tax
+    pla
+    pla
+    lda a:fgt_shop_rows, x
+    and #255
+    rts
+
+; shop_cur: the part under the cursor. In/out A16 I16. Clobbers X.
+shop_cur:
+    .a16
+    .i16
+    lda z:US_MCUR
+    jmp shop_part
+
 shop_count:
     .a16
     .i16
-    lda #FGT_N_PARTS
+    jsr shop_class
+    tax
+    lda a:fgt_shop_n, x
+    and #255
     rts
 
 ; shop_has: carry SET when the current car has part A fitted. In/out A16 I16.
@@ -1682,12 +1735,63 @@ shop_mask:
     sta z:US_MBCD + 2
     rts
 
+; shop_preview: the current car (there is one) worked out again with the
+; selected part's bit in its mask -> US_MLV / US_MHP / US_MKG — exactly what
+; the garage will show once it is fitted, the ceilings included — and as it
+; is -> US_LV / US_LVHP / US_LVKG. In/out A16 I16. Clobbers X, Y, US_MT1,
+; US_MT2.
+shop_preview:
+    .a16
+    .i16
+    jsr shop_cur
+    jsr shop_mask
+    jsr mn_cur_model
+    jsr mn_mask_levels
+    ldx #8
+:   lda a:US_LV, x
+    sta a:US_MLV, x
+    dex
+    dex
+    bpl :-
+    lda a:US_LVHP
+    sta a:US_MHP
+    lda a:US_LVKG
+    sta a:US_MKG
+    lda a:US_SAV + SV_CAR               ; ...and the car as it is
+    and #255
+    jmp mn_slot_levels
+
+; shop_gain: carry SET when the preview raises some level (US_MLV against
+; US_LV). A part on a car's list always does — a car's ceilings are what its
+; list adds, less a trim no part's whole line falls inside
+; (gen_game_data.py ceilings) — so this is the shop's guard, never its rule:
+; a part that would add nothing is not sold as if it did (audit-1 A1-1). In/out A16 I16. Clobbers A, X.
+shop_gain:
+    .a16
+    .i16
+    ldx #8
+:   lda a:US_MLV, x
+    cmp a:US_LV, x
+    bne @yes
+    dex
+    dex
+    bpl :-
+    clc
+    rts
+@yes:
+    .a16
+    .i16
+    sec
+    rts
+
 shop_item:
     .a16
     .i16
-    ; a part the car cannot take is greyed — on the list, so a player sees
-    ; what the next class opens, but never bought (even under the cursor)
     lda z:US_MI
+    jsr shop_part
+    pha                                 ; 1,s: the part on this row
+    ; a part the car cannot take is greyed — the next class's, so a player
+    ; sees what it opens — and never bought (even under the cursor)
     jsr shop_fits
     bcs :+
     lda #MT_DIM
@@ -1695,22 +1799,20 @@ shop_item:
     bra @name
 :   .a16
     .i16
-    ; a part already on the car is green, with a tick of its own
-    lda z:US_MI
+    ; a part already on the car is green
+    lda 1,s
     jsr shop_has
-    bcc :+
+    bcc @name
     lda z:US_MI
     cmp z:US_MCUR
-    beq :+
+    beq @name
     lda #MT_GREEN
     sta z:FGTT_ATTR
-:   .a16
-    .i16
 @name:
     .a16
     .i16
-    lda z:US_MI
-    jsr mn_part_tab
+    jsr mn_part_tab                     ; Y: the names (A kept)
+    pla
     ldx z:US_MCELL
     jmp mn_name
 
@@ -1728,33 +1830,22 @@ shop_detail:
     pha                                 ; the model, for the turntable
     ; ---- the part on offer: its picture and the classes it fits ------------
     jsr shop_tag
+    lda #MT_DIM                         ; the fits row's caption (A1-8)
+    sta z:FGTT_ATTR
+    MENU_STR (MN_FITS_ROW * 32 + MN_FITS_COL), ::str_fits
     ; ---- a part not yet on the car, that it can take: what fitting it would
-    ; do — the car worked out again with the part's bit in its mask, so the
-    ; preview is exactly what the garage will show (the ceilings included)
-    lda z:US_MCUR
+    ; do (shop_preview: exactly what the garage will show)
+    jsr shop_cur
     jsr shop_has
     bcs @same
-    lda z:US_MCUR
+    jsr shop_cur
     jsr shop_fits
     bcc @same
-    lda z:US_MCUR
-    jsr shop_mask
-    lda 1,s                             ; the model
-    jsr mn_mask_levels
-    ldx #8
-:   lda a:US_LV, x
-    sta a:US_MLV, x
-    dex
-    dex
-    bpl :-
-    lda a:US_LVHP
-    sta a:US_MHP
-    lda a:US_LVKG
-    sta a:US_MKG
-    lda a:US_SAV + SV_CAR               ; ...and the car as it is
-    and #255
-    jsr mn_slot_levels
-    bra @bars
+    jsr shop_preview
+    jsr shop_gain                       ; a part that would add nothing shows
+    bcs @bars                           ; no gain anywhere — not even power or
+    jsr md_same                         ; weight (audit-1 A1-1: no "PWR >"
+    bra @bars                           ; for a part that changes no bar)
 @same:
     .a16
     .i16
@@ -1766,14 +1857,14 @@ shop_detail:
     .a16
     .i16
     jsr md_stats
-    ; ---- line 1: price, or FITTED --------------------------------------------
-    lda z:US_MCUR
+    ; ---- line 1: FITTED, or the price ---------------------------------------
+    jsr shop_cur
     jsr shop_has
     bcc :+
     lda #MT_GREEN
     sta z:FGTT_ATTR
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_fitted
-    bra @show
+    jmp @show
 :   .a16
     .i16
     MENU_STR (MD_ROW * 32 + MD_COL), ::str_price
@@ -1785,7 +1876,7 @@ shop_detail:
     ldx #(MD_ROW * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
     ; does it fit this car's class? (the badges say which classes it does)
-    lda z:US_MCUR
+    jsr shop_cur
     jsr shop_fits
     bcs :+
     lda #MT_DIM
@@ -1798,7 +1889,17 @@ shop_detail:
     and #255
     ldx #((MD_ROW + 4) * 32 + MD_COL + 14)
     jsr ::fgtt_putc
-    bra @show
+    jmp @show
+:   .a16
+    .i16
+    ; would it add anything? (the preview against the car: always, for a part
+    ; on the car's list — the guard behind shop_ok's)
+    jsr shop_gain
+    bcs :+
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_nogain
+    jmp @show
 :   .a16
     .i16
     ; can the player pay for it?
@@ -1812,7 +1913,7 @@ shop_detail:
     lda #MT_DIM
     sta z:FGTT_ATTR
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_short
-    bra @show
+    jmp @show
 :   .a16
     .i16
     lda #MT_GOLD
@@ -1830,11 +1931,12 @@ shop_detail:
     pla
     jmp mn_show
 
-; shop_rec_y: Y = the selected part's record offset. In/out A16 I16.
+; shop_rec_y: Y = the selected part's record offset. In/out A16 I16. Clobbers
+; X.
 shop_rec_y:
     .a16
     .i16
-    lda z:US_MCUR
+    jsr shop_cur
     asl
     asl
     asl
@@ -1852,20 +1954,21 @@ shop_rec_y:
 shop_tag:
     .a16
     .i16
-    lda z:US_MCUR
+    jsr shop_cur
     jsr shop_fits
     lda #0
     bcs :+
     lda #FGSH_DIM
 :   .a16
     .i16
-    sta z:US_MT1
-    jsr shop_rec_y
+    pha                                 ; (on the stack: shop_rec_y's row
+    jsr shop_rec_y                      ; lookup uses US_MT1)
     lda a:fgt_part_tab + 6, y           ; the classes it fits (bits 0..3)
     and #15
-    ora z:US_MT1
+    ora 1,s
     tay
-    lda z:US_MCUR
+    pla
+    jsr shop_cur
     jmp fgsh_part
 
 shop_ok:
@@ -1873,11 +1976,14 @@ shop_ok:
     .i16
     jsr mn_cur_model
     bcs @deny
-    lda z:US_MCUR
+    jsr shop_cur                        ; on the car already: not for sale
     jsr shop_has
     bcs @deny
-    lda z:US_MCUR                       ; a part the car's class cannot take
+    jsr shop_cur                        ; a part the car's class cannot take
     jsr shop_fits                       ; is never sold for it
+    bcc @deny
+    jsr shop_preview                    ; ...nor one that would add nothing
+    jsr shop_gain
     bcc @deny
     jsr shop_rec_y
     tya
@@ -1891,16 +1997,16 @@ shop_ok:
     lda a:US_SAV + SV_CAR
     and #255
     jsr mn_slot_x
-    lda z:US_MCUR
+    stx z:US_MT2                        ; the car's record
+    jsr shop_cur
+    pha
     lsr
     lsr
     lsr
-    sta z:US_MT1
-    txa
     clc
-    adc z:US_MT1
-    tax
-    lda z:US_MCUR
+    adc z:US_MT2
+    tax                                 ; ...and the mask's byte, part / 8
+    pla
     and #7
     tay
     lda #1

@@ -6,8 +6,10 @@ drawn in code like the other UI sheets.
                     letter, outlined and drop-shadowed, on a slanted plate in
                     the class's colour with a chrome rim — 32 x 32 for the
                     car shown, and a 16 x 16 version of each for the tune
-                    shop's "fits" row. One palette, uipal.BADGE.
-  part_icons.png    the twenty parts, one 32 x 32 picture each of what the
+                    shop's "fits" row; and the class-S works parts' three
+                    pictures, in the same chrome and gold. One palette,
+                    uipal.BADGE.
+  part_icons.png    the other twenty parts, one 32 x 32 picture each of what the
                     component looks like (an ECU box, a valve, a camshaft, a
                     turbo's snail, ...). One palette, uipal.ICON (the 16 x 16
                     category icons' own), lit from the top left.
@@ -265,24 +267,26 @@ def ellipse(a, cx, cy, rx, ry, c):
 
 def port_polish():
     a = cell()
-    # the head's port, polished to a mirror round its mouth, and the valve
-    # that seats in it, lifted open
-    yy, xx = grid()
-    outer = ellipse(a, 15.5, 25.0, 14.0, 6.0, D)
-    a[outer & (yy < 25)] = M
-    lip = ellipse(np.zeros_like(a), 15.5, 25.5, 11.0, 4.2, 1)
-    a[outer & ~lip & (yy < 24) & (xx < 20)] = W     # the polished lip
-    a[lip.astype(bool)] = K
-    ellipse(a, 15.5, 26.5, 8.0, 2.4, D)             # the bore's far wall
-    pix.rect(a, 14, 0, 17, 16, L)                   # the valve's stem
-    a[0:17, 17] = M
-    a[0:17, 14] = W
-    pix.rect(a, 13, 2, 18, 2, M)                    # the collet groove
-    pix.poly(a, [(14, 14), (18, 14), (24, 19), (8, 19)], L)   # the head's tulip
-    a[15:19, 10:13] = W
-    ellipse(a, 15.5, 19.5, 9.5, 2.0, M)             # the head's face
-    ellipse(a, 14.5, 19.0, 7.0, 1.0, L)
-    for (x, y) in ((5, 7), (26, 9), (8, 14)):       # the polish: sparkles
+    # a cylinder head's flank with two ports: the left as cast (dark, rough),
+    # the right ported and polished to a mirror, with the shine on it
+    pix.poly(a, [(1, 6), (30, 6), (30, 27), (1, 27)], M)     # the head
+    pix.rect(a, 1, 6, 30, 7, L)
+    pix.rect(a, 1, 26, 30, 27, D)
+    for x in (3, 15, 28):                                    # bolt bosses
+        pix.rect(a, x - 1, 3, x + 1, 5, D)
+        a[3, x - 1:x + 2] = L
+    ellipse(a, 9.0, 17.0, 6.0, 7.0, K)                       # the cast port
+    ellipse(a, 9.0, 17.5, 4.6, 5.6, D)
+    ellipse(a, 9.0, 18.5, 3.0, 3.8, K)
+    a[13, 6:8] = M
+    a[16, 5] = M
+    ellipse(a, 22.0, 17.0, 6.5, 7.5, K)                      # the polished port
+    ellipse(a, 22.0, 17.0, 5.5, 6.5, W)
+    ellipse(a, 22.0, 17.5, 4.2, 5.2, L)
+    ellipse(a, 22.5, 18.5, 2.6, 3.4, C)
+    ellipse(a, 23.0, 19.5, 1.4, 1.8, U)
+    pix.line(a, 18, 13, 20, 11, W)
+    for (x, y) in ((28, 9), (14, 24), (29, 23)):             # the shine
         a[y, x] = W
         a[y - 1, x] = C
         a[y + 1, x] = C
@@ -293,29 +297,25 @@ def port_polish():
 
 def race_cams():
     a = cell()
-    pix.line(a, 4, 25, 28, 3, D, 3, 3)              # the shaft
-    pix.line(a, 4, 25, 28, 3, M, 3, 2)
-    pix.line(a, 4, 25, 28, 3, L, 2, 1)
+    # twin camshafts, side by side: each a shaft with four egg-shaped lobes
+    # standing proud of it, the noses turned different ways, and a gold
+    # sprocket on its end — the lobes are what says "cam"
     yy, xx = grid()
-    for k, t in enumerate((0.30, 0.58, 0.86)):      # the lobes, each its own angle
-        cx = 4 + 24 * t + 1.5
-        cy = 25 - 22 * t + 1.5
-        nose = (-0.7, -0.7) if k % 2 == 0 else (0.7, 0.7)
-        lobe = (((xx - cx) ** 2 + (yy - cy) ** 2 <= 4.3 ** 2)
-                | ((xx - cx - nose[0] * 4.0) ** 2 + (yy - cy - nose[1] * 4.0) ** 2 <= 2.8 ** 2))
-        a[lobe] = M
-        a[lobe & (xx + yy < cx + cy - 1)] = L
-        a[lobe & (xx + yy > cx + cy + 2)] = D
-        a[int(cy) - 1, int(cx) - 1] = W
-        edge = lobe & ~(np.pad(lobe, 1)[2:, 1:-1] & np.pad(lobe, 1)[:-2, 1:-1]
-                        & np.pad(lobe, 1)[1:-1, 2:] & np.pad(lobe, 1)[1:-1, :-2])
-        a[edge & (xx + yy > cx + cy)] = K           # each lobe stands off the next
-    shade_disc(a, 4.5, 26.5, 4.5, G, GL, GD)        # the drive gear, gold
-    yy, xx = grid()
-    teeth = ((xx - 4.5) ** 2 + (yy - 26.5) ** 2 <= 5.6 ** 2) & ((xx - 4.5) ** 2 + (yy - 26.5) ** 2 > 4.5 ** 2) \
-        & ((xx + yy) % 2 == 0)
-    a[teeth] = GD
-    a[26, 4] = K
+    for row, cy in enumerate((9.5, 22.5)):
+        pix.rect(a, 7, int(cy) - 1, 31, int(cy) + 1, M)      # the shaft
+        a[int(cy) - 1, 7:32] = L
+        a[int(cy) + 1, 7:32] = D
+        for k, cx in enumerate((11.5, 17.5, 23.5, 29.0)):
+            up = (k + row) % 2 == 0
+            ny = cy - 3.2 if up else cy + 3.2
+            lobe = (((xx - cx) / 2.6) ** 2 + ((yy - cy) / 3.0) ** 2 <= 1.0) \
+                | (((xx - cx) / 1.8) ** 2 + ((yy - ny) / 2.2) ** 2 <= 1.0)
+            a[lobe] = M
+            a[lobe & (xx < cx - 0.5)] = L
+            a[lobe & (xx > cx + 1.0)] = D
+            a[lobe & (np.abs(xx - cx + 1.5) < 0.6) & (np.abs(yy - ny) < 1.2)] = W
+            a[lobe & (np.abs(xx - cx - 2.6) < 0.6)] = K     # each lobe stands off the next
+        gear(a, 4.5, cy, 3.4, G, GL, GD, 8)                 # the sprocket
     return pix.outline(a, K)
 
 
@@ -424,19 +424,29 @@ def close_ratios():
 
 def light_flywheel():
     a = cell()
+    # a flywheel seen at an angle — a thick disc, not a wheel: the gold ring
+    # gear's teeth all round its edge, its face drilled with big holes
     yy, xx = grid()
-    rr = np.sqrt((xx - 15.5) ** 2 + (yy - 15.5) ** 2)
-    ang = np.arctan2(yy - 15.5, xx - 15.5)
-    a[(rr <= 15.0) & (np.cos(ang * 36) > -0.2)] = D           # the ring gear
-    shade_disc(a, 15.5, 15.5, 13.0, M, L, D)
-    pix.ring(a, 15.5, 15.5, 11.0, 12.0, D)
-    for k in range(6):                                         # lightening holes
-        hx = 15.5 + 7.5 * np.cos(k * np.pi / 3 + 0.3)
-        hy = 15.5 + 7.5 * np.sin(k * np.pi / 3 + 0.3)
-        pix.disc(a, hx, hy, 2.3, K)
-    pix.disc(a, 15.5, 15.5, 3.6, L)
-    pix.disc(a, 15.5, 15.5, 1.6, K)
-    a[5, 10:14] = W
+    cx, cy, rx, ry = 15.5, 14.0, 14.5, 10.5
+    th = 4
+    side = (((xx - cx) / rx) ** 2 + ((yy - cy - th) / ry) ** 2 <= 1.0)
+    a[side] = GD                                            # the ring gear's depth
+    teeth = side & ((xx % 2) == 0) & (yy > cy + 2)
+    a[teeth] = G
+    face = (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1.0)
+    a[face] = G
+    rim = face & ~(((xx - cx) / (rx - 2.2)) ** 2 + ((yy - cy) / (ry - 1.8)) ** 2 <= 1.0)
+    a[rim & ((xx + yy) % 2 == 0)] = GL                      # the teeth, from above
+    inner = (((xx - cx) / (rx - 2.2)) ** 2 + ((yy - cy) / (ry - 1.8)) ** 2 <= 1.0)
+    a[inner] = M
+    a[inner & (yy < cy - 4)] = L
+    a[inner & (yy > cy + 5)] = D
+    for k in range(6):                                      # lightening holes
+        hx = cx + 7.6 * np.cos(k * np.pi / 3 + 0.2)
+        hy = cy + 5.2 * np.sin(k * np.pi / 3 + 0.2)
+        ellipse(a, hx, hy, 2.2, 1.6, K)
+    ellipse(a, cx, cy, 3.0, 2.2, L)                         # the boss
+    ellipse(a, cx, cy, 1.4, 1.0, K)
     return pix.outline(a, K)
 
 
@@ -533,45 +543,47 @@ def sport_springs():
 
 def race_dampers():
     a = cell()
-    pix.rect(a, 12, 0, 19, 3, L)                    # top mount
-    pix.rect(a, 15, 3, 16, 9, W)                    # shaft
-    pix.rect(a, 12, 9, 19, 26, M)                   # body
-    a[9:27, 12:14] = L
-    a[9:27, 19] = D
-    pix.rect(a, 9, 9, 22, 10, GL)                   # spring seats
-    pix.rect(a, 9, 22, 22, 23, G)
-    coil(a, 9, 22, 10, 22, 5, G, GL, GD)            # the spring, yellow
-    pix.rect(a, 22, 14, 27, 24, U)                  # the reservoir
-    a[14:25, 22] = C
-    pix.rect(a, 20, 18, 22, 19, D)
-    pix.disc(a, 15.5, 28.5, 2.8, M)                 # the eye
-    pix.disc(a, 15.5, 28.5, 1.2, K)
+    # a shock absorber on its own (the springs are another part): the body,
+    # the chrome shaft out of its top, an eye at each end, the adjuster knob
+    pix.disc(a, 15.5, 2.8, 2.8, M)                          # top eye
+    pix.disc(a, 15.5, 2.8, 1.1, K)
+    pix.rect(a, 14, 5, 17, 12, W)                           # the shaft, chrome
+    a[5:13, 17] = L
+    pix.rect(a, 12, 11, 19, 12, D)                          # the seal cap
+    pix.rect(a, 10, 13, 21, 27, U)                          # the body
+    a[13:28, 10:12] = C
+    a[13:28, 20:22] = K
+    a[13:28, 19] = BZD
+    pix.rect(a, 10, 13, 21, 13, C)
+    for y in (17, 21):                                      # body bands
+        pix.rect(a, 10, y, 21, y, D)
+    pix.rect(a, 22, 15, 25, 18, R)                          # the adjuster
+    a[15, 22:26] = P
+    pix.disc(a, 15.5, 29.0, 2.8, M)                         # bottom eye
+    pix.disc(a, 15.5, 29.0, 1.1, K)
+    pix.rect(a, 13, 27, 18, 27, D)
     return pix.outline(a, K)
 
 
-def pad(a, cx, cy):
-    """a brake pad: a curved block (an arc of the disc it grips) of friction
-    material on a steel backing plate with its two lugs."""
-    yy, xx = grid()
-    rr = np.sqrt((xx - cx) ** 2 + (yy - (cy + 26)) ** 2)
-    ang = np.degrees(np.arctan2(xx - cx, -(yy - (cy + 26))))
-    plate = (rr >= 15.0) & (rr <= 26.5) & (np.abs(ang) <= 30)
-    a[plate] = M
-    a[plate & (rr > 25.5)] = L
-    for s in (-1, 1):                               # the lugs
-        lx = int(round(cx + s * 14.0))
-        pix.rect(a, lx - 1, cy + 4, lx + 1, cy + 7, M)
-    block = (rr >= 16.4) & (rr <= 24.6) & (np.abs(ang) <= 25)
-    a[block] = BZ
-    a[block & (rr > 21.0)] = GL
-    a[block & (rr < 17.0)] = BZD
-    a[block & (np.abs(ang) < 1.6)] = BZD           # the slot
+def pad(a, x0, y0, w, h):
+    """a brake pad seen face on: a steel backing plate with its lugs, and on
+    it a thick block of friction material with the wear slot down its middle."""
+    pix.rect(a, x0, y0, x0 + w - 1, y0 + h - 1, M)
+    pix.rect(a, x0, y0, x0 + w - 1, y0, L)
+    pix.rect(a, x0 - 2, y0 + 1, x0, y0 + 3, M)              # the lugs
+    pix.rect(a, x0 + w - 1, y0 + 1, x0 + w + 1, y0 + 3, M)
+    bx0, by0, bx1, by1 = x0 + 2, y0 + 2, x0 + w - 3, y0 + h - 2
+    pix.rect(a, bx0, by0, bx1, by1, BZ)
+    pix.rect(a, bx0, by0, bx1, by0, GL)
+    pix.rect(a, bx0, by1, bx1, by1, BZD)
+    mid = (bx0 + bx1) // 2
+    pix.rect(a, mid, by0 + 1, mid, by1 - 1, BZD)            # the slot
 
 
 def sport_pads():
     a = cell()
-    pad(a, 14, 0)
-    pad(a, 17, 11)
+    pad(a, 7, 2, 22, 11)
+    pad(a, 3, 17, 22, 11)
     return pix.outline(a, K)
 
 
@@ -633,62 +645,156 @@ def carbon_panels():
 
 def stripped_shell():
     a = cell()
-    # a roll cage in three-quarter view: the main hoop, the A-pillars, the
-    # roof bars and the door bars — the inside of a car with nothing else in it
-    t = L
-    pix.path(a, [(4, 30), (4, 9), (8, 3), (19, 3), (23, 9), (23, 30)], t, 2, 2)     # main hoop
-    pix.path(a, [(23, 9), (29, 14), (29, 30)], t, 2, 2)                              # rear stays
-    pix.path(a, [(8, 3), (14, 8), (25, 8), (29, 14)], M, 2, 1)                       # roof bars
-    pix.path(a, [(4, 30), (23, 14)], M, 2, 2)                                        # the diagonal
-    pix.path(a, [(4, 20), (23, 20)], M, 2, 1)                                        # door bar
-    pix.path(a, [(4, 25), (14, 18)], D, 2, 1)
-    pix.rect(a, 3, 30, 6, 31, D)                    # feet
-    pix.rect(a, 22, 30, 25, 31, D)
-    pix.rect(a, 28, 30, 30, 31, D)
-    for (x, y) in ((6, 6), (12, 3), (20, 4)):
-        a[y, x] = W
+    # a car's shell from the side, stripped to bare metal: no wheels, no
+    # glass — through the empty windows, the roll cage
+    body = [(1, 20), (3, 15), (9, 14), (13, 8), (22, 8), (27, 14), (30, 15),
+            (31, 22), (1, 22)]
+    pix.poly(a, body, M)
+    pix.rect(a, 1, 22, 31, 23, D)
+    pix.line(a, 4, 15, 29, 15, L)                           # the shoulder line
+    a[14, 9:13] = L
+    win = [(11, 14), (14, 10), (21, 10), (25, 14)]
+    pix.poly(a, win, K)                                     # the empty windows
+    pix.rect(a, 17, 10, 18, 14, M)                          # the B-pillar
+    pix.path(a, [(14, 14), (16, 11), (21, 11), (24, 14)], W)   # the cage, through them
+    pix.line(a, 15, 14, 20, 11, L)
+    for cx in (7.5, 24.5):                                  # the empty wheel arches
+        yy, xx = grid()
+        arch = ((xx - cx) ** 2 + (yy - 22.5) ** 2 <= 4.6 ** 2) & (yy >= 18)
+        a[arch] = 0
+    pix.rect(a, 5, 25, 10, 27, D)                           # on stands
+    pix.rect(a, 22, 25, 27, 27, D)
+    pix.rect(a, 7, 23, 8, 25, L)
+    pix.rect(a, 24, 23, 25, 25, L)
     return pix.outline(a, K)
 
 
 def aero_kit():
     a = cell()
-    pix.rect(a, 9, 15, 11, 27, M)                   # the uprights
-    pix.rect(a, 20, 15, 22, 27, M)
-    a[15:28, 9] = L
-    a[15:28, 20] = L
-    pix.poly(a, [(1, 8), (27, 6), (30, 10), (4, 13)], D)      # the wing
-    pix.poly(a, [(1, 8), (27, 6), (28, 8), (2, 10)], M)
-    pix.line(a, 1, 8, 27, 6, W)
-    pix.rect(a, 2, 13, 26, 13, K)
-    pix.rect(a, 0, 3, 3, 16, R)                     # endplates
-    pix.rect(a, 27, 1, 30, 14, R)
-    a[3:17, 0] = P
-    a[1:15, 27] = P
-    a[16, 0:4] = BZD
-    a[14, 27:31] = BZD
-    pix.rect(a, 6, 27, 25, 28, D)                   # the boot lid it sits on
+    # a rear wing on the car it sits on, from behind: the car's tail (its
+    # window, lamps and tyres) gives the wing its scale and its place
+    pix.rect(a, 2, 15, 29, 26, M)                           # the tail
+    pix.rect(a, 2, 15, 29, 15, L)
+    pix.poly(a, [(7, 15), (24, 15), (21, 10), (10, 10)], D)  # the rear window
+    pix.line(a, 10, 11, 20, 11, U)
+    pix.rect(a, 3, 18, 8, 20, R)                            # the lamps
+    pix.rect(a, 23, 18, 28, 20, R)
+    a[18, 3:9] = P
+    a[18, 23:29] = P
+    pix.rect(a, 11, 21, 20, 23, D)                          # the plate
+    pix.rect(a, 2, 26, 29, 26, D)
+    pix.rect(a, 2, 27, 7, 31, K)                            # the tyres
+    pix.rect(a, 24, 27, 29, 31, K)
+    pix.rect(a, 7, 6, 8, 14, L)                             # the uprights
+    pix.rect(a, 23, 6, 24, 14, L)
+    pix.rect(a, 0, 2, 31, 6, D)                             # the wing
+    pix.rect(a, 0, 2, 31, 2, W)
+    pix.rect(a, 0, 3, 31, 3, L)
+    pix.rect(a, 0, 6, 31, 6, K)
+    pix.rect(a, 0, 0, 1, 7, R)                              # its endplates, thin
+    pix.rect(a, 30, 0, 31, 7, R)
     return pix.outline(a, K)
+
+
+# =============================================================================
+# the works parts (class S): drawn in the badges' palette (uipal.BADGE) — the
+# chrome and gold of the class — and kept on the badges' sheet (the parts'
+# sheet is full at twenty: fgt_show.asm)
+def quali_map():
+    a = pix.new(32, 32)
+    # the works engine map: a gold chip with chrome pins, its window showing
+    # the power curve it was written for
+    for k in range(5):
+        x = 7 + 4 * k
+        pix.rect(a, x, 1, x + 1, 4, CL)                     # pins, four sides
+        pix.rect(a, x, 27, x + 1, 30, CM)
+        pix.rect(a, 1, x, 4, x + 1, CL)
+        pix.rect(a, 27, x, 30, x + 1, CM)
+    pix.rect(a, 5, 5, 26, 26, 12)                           # the gold body
+    pix.rect(a, 5, 5, 26, 6, 13)
+    a[5:27, 5] = 13
+    pix.rect(a, 9, 9, 22, 22, BK)                           # the window
+    pix.rect(a, 10, 10, 21, 21, HZ)
+    for x in range(10, 22, 3):
+        a[10:22, x] = 8
+    pix.path(a, [(10, 20), (13, 18), (16, 14), (19, 11), (21, 11)], CW)   # the curve
+    pix.path(a, [(10, 21), (13, 19), (16, 15), (19, 12), (21, 12)], 13)
+    a[25, 24] = CW
+    return pix.outline(a, BK)
+
+
+def venturi_floor():
+    a = pix.new(32, 32)
+    # the car's floor from behind and low down, between the rear tyres: the
+    # diffuser's tunnels rising out from under it, chrome strakes between
+    # them, gold trim on the lip, and the air leaving
+    pix.rect(a, 0, 4, 5, 25, BK)                            # the tyres
+    pix.rect(a, 26, 4, 31, 25, BK)
+    pix.rect(a, 1, 5, 4, 24, CD)
+    pix.rect(a, 27, 5, 30, 24, CD)
+    for y in range(7, 24, 3):
+        a[y, 1:5] = BK
+        a[y, 27:31] = BK
+    pix.rect(a, 6, 2, 25, 7, CM)                            # the bumper above
+    pix.rect(a, 6, 2, 25, 2, CW)
+    pix.poly(a, [(6, 8), (25, 8), (24, 23), (7, 23)], HZ)   # the diffuser
+    for x0, x1 in ((9, 10), (13, 13), (18, 18), (22, 21)):  # the strakes
+        pix.line(a, x0, 8, x1, 23, CL, 2, 1)
+    pix.rect(a, 6, 23, 25, 25, 12)                          # the gold lip
+    pix.rect(a, 6, 23, 25, 23, 13)
+    for x in (9, 15, 21):                                   # the air, leaving
+        pix.line(a, x, 27, x, 31, 9)
+    return pix.outline(a, BK)
+
+
+def carbon_brakes():
+    a = pix.new(32, 32)
+    yy, xx = np.mgrid[0:32, 0:32]
+    cx, cy, r = 14.5, 17.5, 13.5
+    disc_m = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r
+    a[disc_m] = CD                                          # carbon-ceramic: dark,
+    a[disc_m & ((xx * 7 + yy * 3) % 5 == 0)] = HZ           # flecked
+    a[disc_m & (xx + yy < cx + cy - 10)] = CM
+    rr = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    a[disc_m & (rr > r - 1.2)] = CM
+    for k in range(10):                                     # the vanes' holes
+        ang = k * np.pi / 5
+        a[int(round(cy + 9.5 * np.sin(ang))), int(round(cx + 9.5 * np.cos(ang)))] = BK
+    pix.disc(a, cx, cy, 5.5, CL)                            # the hat, chrome
+    pix.disc(a, cx, cy, 2.0, BK)
+    a[(rr <= 15.0) & (rr > 8.5) & (yy < 15) & (xx > 15)] = 12   # the caliper, gold
+    a[(rr <= 15.0) & (rr > 8.5) & (yy < 7) & (xx > 15)] = 13
+    pix.rect(a, 21, 6, 25, 7, CW)                           # its badge
+    return pix.outline(a, BK)
 
 
 PART_ART = [ecu, port_polish, race_cams, turbo_kit, intercooler, sport_exhaust,
             race_manifold, close_ratios, light_flywheel, wide_wheels, sport_tyres,
             race_compound, sport_springs, race_dampers, sport_pads, big_discs,
             light_seats, carbon_panels, stripped_shell, aero_kit]
-assert len(PART_ART) == len(CAT.PARTS)
+WORKS_ART = [quali_map, venturi_floor, carbon_brakes]
+assert len(PART_ART) + len(WORKS_ART) == len(CAT.PARTS)
+assert all(CAT.PARTS[len(PART_ART) + k][6] == "WORKS" for k in range(len(WORKS_ART)))
 
 
 def build_badges():
-    sh = pix.Sheet(3)                    # row 0-1: the 32 x 32s; row 2: 16 x 16s
+    # rows 0-1 (cells): the four 32 x 32 badges. Rows 2-3: the second band of
+    # the OBJ sheet — its first 32 x 32 slot the four 16 x 16 badges (C B over
+    # A S), its other three the works parts' pictures, PART_20.. (fgt_show.asm)
+    sh = pix.Sheet(4)
     for k, cls in enumerate(CAT.CLASSES):
         sh.put(f"BADGE_{cls}", 2 * k, 0, badge_big(cls), 2, 2, note=f"class {cls}, 32x32")
     for k, cls in enumerate(CAT.CLASSES):
-        sh.put(f"MINI_{cls}", k, 2, badge_small(cls), note=f"class {cls}, 16x16")
+        sh.put(f"MINI_{cls}", k % 2, 2 + k // 2, badge_small(cls), note=f"class {cls}, 16x16")
+    for k, f in enumerate(WORKS_ART):
+        p = len(PART_ART) + k
+        sh.put(f"PART_{p}", 2 + 2 * k, 2, f(), 2, 2, note=CAT.PARTS[p][0])
     return sh
 
 
 def build_parts():
     sh = pix.Sheet(10)                   # five rows of four 32 x 32s
-    for i, f in enumerate(PART_ART):
+    for i, f in enumerate(PART_ART):                 # (the works parts: build_badges)
         sh.put(f"PART_{i}", 2 * (i % 4), 2 * (i // 4), f(), 2, 2, note=CAT.PARTS[i][0])
     return sh
 
