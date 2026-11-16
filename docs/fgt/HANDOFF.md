@@ -36,7 +36,13 @@ The gameplay round (three commits after it), from the owner's play-test:
   nobody is sped up.
 - **Parts** in any order — since tuning phase 1 only the parts the car's class
   takes, each stat up to the car's ceiling, with the class shown as a badge
-  (design §1.1, §3; `docs/audit/forge_gt-tuning-phase1-impl.md`).
+  (design §1.1, §3; `docs/audit/forge_gt-tuning-phase1-impl.md`). Since its
+  remediation every part on a list raises a level whatever was fitted
+  before, the ceilings need the whole list, class S has three works parts
+  of its own, and the classes overlap by measured lap time
+  (`tools/fgt/tuning_laps.json`; `docs/audit/forge_gt-tuning-phase1-remediation-1.md`).
+  A car's factory spec is its stock levels only — no part is ever marked
+  fitted on a new car.
 - **Three careers** on the battery under three initials (DRIVERS and NEW
   DRIVER pages; erase asked twice). Since tuning phase 1 the save block
   carries its format's version: a slot of any other version is empty

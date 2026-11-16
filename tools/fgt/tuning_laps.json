@@ -1,0 +1,721 @@
+{
+ "how": "solo flying laps by tools/fgt/field_sweep.py's own driver (the 'sweep' driver; the rivals parked at the green): one standing lap, then the flying lap timed in race ticks. A lap is a function of the car's five levels alone, so each entry carries the levels it was measured at and tests/test_fgt_tools.py checks them against the catalogue. Measured with the remediation's scratch harness (field_sweep.race's driver and park_rivals; levels either made by the catalogue or written into the race's car record at the green) \u2014 docs/audit/forge_gt-tuning-phase1-remediation-1.md",
+ "circuits": {
+  "SUNSET BAY": {
+   "event": 6,
+   "PICO 13": {
+    "stock": {
+     "levels": [
+      2,
+      1,
+      3,
+      3,
+      5
+     ],
+     "lap": 54.63
+    },
+    "maxed": {
+     "levels": [
+      7,
+      5,
+      5,
+      6,
+      10
+     ],
+     "lap": 46.02
+    }
+   },
+   "SPARRA RS": {
+    "stock": {
+     "levels": [
+      3,
+      2,
+      4,
+      4,
+      7
+     ],
+     "lap": 51.8
+    },
+    "maxed": {
+     "levels": [
+      8,
+      5,
+      5,
+      7,
+      12
+     ],
+     "lap": 45.93
+    }
+   },
+   "HALCYON C": {
+    "stock": {
+     "levels": [
+      4,
+      4,
+      5,
+      5,
+      6
+     ],
+     "lap": 47.75
+    },
+    "maxed": {
+     "levels": [
+      8,
+      8,
+      9,
+      9,
+      11
+     ],
+     "lap": 40.98
+    }
+   },
+   "BISON V8": {
+    "stock": {
+     "levels": [
+      6,
+      6,
+      4,
+      4,
+      3
+     ],
+     "lap": 45.53
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      8,
+      8,
+      8
+     ],
+     "lap": 41.15
+    }
+   },
+   "GLACIER X4": {
+    "stock": {
+     "levels": [
+      6,
+      4,
+      7,
+      6,
+      6
+     ],
+     "lap": 46.68
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      9,
+      10,
+      11
+     ],
+     "lap": 40.78
+    }
+   },
+   "MERIDIAN GT": {
+    "stock": {
+     "levels": [
+      7,
+      7,
+      8,
+      7,
+      8
+     ],
+     "lap": 42.45
+    },
+    "maxed": {
+     "levels": [
+      10,
+      10,
+      10,
+      9,
+      10
+     ],
+     "lap": 38.82
+    }
+   },
+   "NOVALUX S": {
+    "stock": {
+     "levels": [
+      9,
+      9,
+      9,
+      8,
+      8
+     ],
+     "lap": 40.18
+    },
+    "maxed": {
+     "levels": [
+      12,
+      10,
+      11,
+      10,
+      10
+     ],
+     "lap": 38.25
+    }
+   },
+   "AEGIR LM": {
+    "stock": {
+     "levels": [
+      11,
+      10,
+      12,
+      11,
+      10
+     ],
+     "lap": 38.03
+    },
+    "maxed": {
+     "levels": [
+      12,
+      11,
+      13,
+      12,
+      11
+     ],
+     "lap": 36.82
+    }
+   }
+  },
+  "SAKURA RING": {
+   "event": 2,
+   "PICO 13": {
+    "stock": {
+     "levels": [
+      2,
+      1,
+      3,
+      3,
+      5
+     ],
+     "lap": 49.67
+    },
+    "maxed": {
+     "levels": [
+      7,
+      5,
+      5,
+      6,
+      10
+     ],
+     "lap": 39.8
+    }
+   },
+   "SPARRA RS": {
+    "stock": {
+     "levels": [
+      3,
+      2,
+      4,
+      4,
+      7
+     ],
+     "lap": 46.75
+    },
+    "maxed": {
+     "levels": [
+      8,
+      5,
+      5,
+      7,
+      12
+     ],
+     "lap": 39.72
+    }
+   },
+   "HALCYON C": {
+    "stock": {
+     "levels": [
+      4,
+      4,
+      5,
+      5,
+      6
+     ],
+     "lap": 42.0
+    },
+    "maxed": {
+     "levels": [
+      8,
+      8,
+      9,
+      9,
+      11
+     ],
+     "lap": 34.78
+    }
+   },
+   "BISON V8": {
+    "stock": {
+     "levels": [
+      6,
+      6,
+      4,
+      4,
+      3
+     ],
+     "lap": 38.32
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      8,
+      8,
+      8
+     ],
+     "lap": 34.72
+    }
+   },
+   "GLACIER X4": {
+    "stock": {
+     "levels": [
+      6,
+      4,
+      7,
+      6,
+      6
+     ],
+     "lap": 41.62
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      9,
+      10,
+      11
+     ],
+     "lap": 34.6
+    }
+   },
+   "MERIDIAN GT": {
+    "stock": {
+     "levels": [
+      7,
+      7,
+      8,
+      7,
+      8
+     ],
+     "lap": 36.37
+    },
+    "maxed": {
+     "levels": [
+      10,
+      10,
+      10,
+      9,
+      10
+     ],
+     "lap": 32.15
+    }
+   },
+   "NOVALUX S": {
+    "stock": {
+     "levels": [
+      9,
+      9,
+      9,
+      8,
+      8
+     ],
+     "lap": 33.47
+    },
+    "maxed": {
+     "levels": [
+      12,
+      10,
+      11,
+      10,
+      10
+     ],
+     "lap": 31.95
+    }
+   },
+   "AEGIR LM": {
+    "stock": {
+     "levels": [
+      11,
+      10,
+      12,
+      11,
+      10
+     ],
+     "lap": 31.95
+    },
+    "maxed": {
+     "levels": [
+      12,
+      11,
+      13,
+      12,
+      11
+     ],
+     "lap": 30.75
+    }
+   }
+  },
+  "PINE RIDGE": {
+   "event": 1,
+   "PICO 13": {
+    "stock": {
+     "levels": [
+      2,
+      1,
+      3,
+      3,
+      5
+     ],
+     "lap": 71.95
+    },
+    "maxed": {
+     "levels": [
+      7,
+      5,
+      5,
+      6,
+      10
+     ],
+     "lap": 63.3
+    }
+   },
+   "SPARRA RS": {
+    "stock": {
+     "levels": [
+      3,
+      2,
+      4,
+      4,
+      7
+     ],
+     "lap": 68.78
+    },
+    "maxed": {
+     "levels": [
+      8,
+      5,
+      5,
+      7,
+      12
+     ],
+     "lap": 63.7
+    }
+   },
+   "HALCYON C": {
+    "stock": {
+     "levels": [
+      4,
+      4,
+      5,
+      5,
+      6
+     ],
+     "lap": 64.57
+    },
+    "maxed": {
+     "levels": [
+      8,
+      8,
+      9,
+      9,
+      11
+     ],
+     "lap": 55.95
+    }
+   },
+   "BISON V8": {
+    "stock": {
+     "levels": [
+      6,
+      6,
+      4,
+      4,
+      3
+     ],
+     "lap": 62.35
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      8,
+      8,
+      8
+     ],
+     "lap": 56.27
+    }
+   },
+   "GLACIER X4": {
+    "stock": {
+     "levels": [
+      6,
+      4,
+      7,
+      6,
+      6
+     ],
+     "lap": 62.33
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      9,
+      10,
+      11
+     ],
+     "lap": 55.47
+    }
+   },
+   "MERIDIAN GT": {
+    "stock": {
+     "levels": [
+      7,
+      7,
+      8,
+      7,
+      8
+     ],
+     "lap": 57.85
+    },
+    "maxed": {
+     "levels": [
+      10,
+      10,
+      10,
+      9,
+      10
+     ],
+     "lap": 53.45
+    }
+   },
+   "NOVALUX S": {
+    "stock": {
+     "levels": [
+      9,
+      9,
+      9,
+      8,
+      8
+     ],
+     "lap": 55.23
+    },
+    "maxed": {
+     "levels": [
+      12,
+      10,
+      11,
+      10,
+      10
+     ],
+     "lap": 52.47
+    }
+   },
+   "AEGIR LM": {
+    "stock": {
+     "levels": [
+      11,
+      10,
+      12,
+      11,
+      10
+     ],
+     "lap": 52.12
+    },
+    "maxed": {
+     "levels": [
+      12,
+      11,
+      13,
+      12,
+      11
+     ],
+     "lap": 50.68
+    }
+   }
+  },
+  "RED MESA": {
+   "event": 4,
+   "PICO 13": {
+    "stock": {
+     "levels": [
+      2,
+      1,
+      3,
+      3,
+      5
+     ],
+     "lap": 53.32
+    },
+    "maxed": {
+     "levels": [
+      7,
+      5,
+      5,
+      6,
+      10
+     ],
+     "lap": 42.62
+    }
+   },
+   "SPARRA RS": {
+    "stock": {
+     "levels": [
+      3,
+      2,
+      4,
+      4,
+      7
+     ],
+     "lap": 50.17
+    },
+    "maxed": {
+     "levels": [
+      8,
+      5,
+      5,
+      7,
+      12
+     ],
+     "lap": 42.53
+    }
+   },
+   "HALCYON C": {
+    "stock": {
+     "levels": [
+      4,
+      4,
+      5,
+      5,
+      6
+     ],
+     "lap": 45.0
+    },
+    "maxed": {
+     "levels": [
+      8,
+      8,
+      9,
+      9,
+      11
+     ],
+     "lap": 37.35
+    }
+   },
+   "BISON V8": {
+    "stock": {
+     "levels": [
+      6,
+      6,
+      4,
+      4,
+      3
+     ],
+     "lap": 41.33
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      8,
+      8,
+      8
+     ],
+     "lap": 37.42
+    }
+   },
+   "GLACIER X4": {
+    "stock": {
+     "levels": [
+      6,
+      4,
+      7,
+      6,
+      6
+     ],
+     "lap": 44.62
+    },
+    "maxed": {
+     "levels": [
+      10,
+      8,
+      9,
+      10,
+      11
+     ],
+     "lap": 37.2
+    }
+   },
+   "MERIDIAN GT": {
+    "stock": {
+     "levels": [
+      7,
+      7,
+      8,
+      7,
+      8
+     ],
+     "lap": 38.95
+    },
+    "maxed": {
+     "levels": [
+      10,
+      10,
+      10,
+      9,
+      10
+     ],
+     "lap": 34.92
+    }
+   },
+   "NOVALUX S": {
+    "stock": {
+     "levels": [
+      9,
+      9,
+      9,
+      8,
+      8
+     ],
+     "lap": 36.27
+    },
+    "maxed": {
+     "levels": [
+      12,
+      10,
+      11,
+      10,
+      10
+     ],
+     "lap": 34.55
+    }
+   },
+   "AEGIR LM": {
+    "stock": {
+     "levels": [
+      11,
+      10,
+      12,
+      11,
+      10
+     ],
+     "lap": 34.45
+    },
+    "maxed": {
+     "levels": [
+      12,
+      11,
+      13,
+      12,
+      11
+     ],
+     "lap": 33.28
+    }
+   }
+  }
+ }
+}

@@ -877,18 +877,19 @@ def test_options_are_kept_with_the_career_and_mph_respells_the_tyres():
     def part_names(g, s):
         g.home_pick(3)                           # TUNE SHOP
         names = []
-        for _ in range(len(CAT.PARTS)):
+        for _ in range(len(ROWS)):
             names.append(next(r[1:] for r in list_rows(s) if r.startswith(">")))
             g.tap("down")
         g.tap("b", settle=70)
         return names
-    uk = [p[0] for p in CAT.PARTS]
+    ROWS = CAT.shop_rows("C")                    # a PICO 13's list (and B's, greyed)
+    uk = [CAT.PARTS[p][0] for p in ROWS]
     us = [n.replace("TYRE", "TIRE") for n in uk]
-    assert uk != us, "the catalogue has no part whose spelling differs"
+    assert uk != us, "the list has no part whose spelling differs"
     with Session() as s:
         g = s.g
         g.boot_to_home()
-        g.poke_career(credits=90000, model=2)
+        g.poke_career(credits=90000, model=0)
         assert part_names(g, s) == uk
         g.home_pick(play.HOME_OPTIONS)
         assert "OPTIONS" in s.text_rows()[2]
