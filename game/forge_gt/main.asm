@@ -602,6 +602,12 @@ fgt_engine_send:
 :   .a8
     .i16
     stz a:US_ENG_DUE
+    lda a:US_ENG_WAIT                   ; the restart's back-off counts FRAMES (it
+    beq :+                              ; counted looks at the report, which are
+    dec a                               ; every eighth frame with nothing due: a
+    sta a:US_ENG_WAIT                   ; displaced engine came back late)
+:   .a8
+    .i16
     lda a:US_ENG_MODE
     bne :+
     jmp @rival
@@ -697,9 +703,7 @@ fgt_engine_send:
 @wait:
     .a8
     .i16
-    dec a
-    sta a:US_ENG_WAIT
-    jmp @rival
+    jmp @rival                          ; (a start not yet heard: wait for it)
 @quit:
     .a8
     .i16

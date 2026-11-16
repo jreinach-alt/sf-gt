@@ -734,11 +734,14 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
     UNPAUSE) the game queued that frame was SENT that frame; nothing is ever
     left waiting in the command queue behind one of ours; every engine pitch
     and every rival pitch / volume the game recorded as sent was SENT, in its
-    frame, with its value; the sequence of music commands (frame, command,
-    volume) is identical to the control build's, where the engine's pitch is
-    never sent and the rivals are never heard — and so is the frame every
-    other sound effect was sent on, and no effect is ever still queued after
-    a frame whose transaction the engine or the rivals took. And the engine's
+    frame, with its value; the sequence of music commands (command, volume)
+    is identical to the control build's, where the engine's pitch is never
+    sent and the rivals are never heard, each on the same frame — and so is
+    the frame every other sound effect was sent on, and no effect is ever
+    still queued after a frame whose transaction the engine or the rivals
+    took. The one tolerance: around a SONG LOAD the two builds may be a frame
+    apart (the audio CPU's loader handshake lands either side of a frame's
+    poll), and the fade-in's first level with it. And the engine's
     pitch keeps up: the longest run of racing frames on which a pitch was due
     and not sent is short (printed, and bounded)."""
     on, off = trace(frozen, "on", region, race), trace(frozen, "off", region, race)
@@ -819,15 +822,40 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
     # A volume queued while a song loads waits for the new driver to start (it
     # acknowledges nothing until its start-up is done): the same frames in
     # both builds, the engine's command or not.
-    assert counts["on"]["delays"] == counts["off"]["delays"] \
-        and counts["on"]["waits"] == counts["off"]["waits"], \
-        f"{region}: waits differ: on {counts['on']['waits'][:8]} off {counts['off']['waits'][:8]}"
-    assert counts["on"]["music"] == counts["off"]["music"], \
-        f"{region}: the music's commands differ with the engine on: " \
-        f"{[m for m in counts['on']['music'] if m not in counts['off']['music']][:6]}"
-    assert counts["on"]["effects"] == counts["off"]["effects"], \
-        f"{region}: the effects were sent on other frames with the engine on: " \
-        f"{[e for e in counts['on']['effects'] if e not in counts['off']['effects']][:6]}"
+    # A song load is the one place the two builds may be a frame apart: the
+    # S-CPU asks the audio CPU to switch to its loader and polls for the
+    # loader's ready signal once a frame, and whether that signal lands
+    # before or after a frame's poll depends on what the audio CPU was doing
+    # the microseconds before — any command or effect moves it. Measured: a
+    # race's sting or results load a frame EARLIER in one race and a frame
+    # LATER in another, the songs' notes the same. So around a load the
+    # frames may differ by one; nothing may be added, dropped or reordered.
+    # (a command left waiting while the audio CPU loads — it acknowledges
+    # nothing until the new song's driver is up — waits as many frames as the
+    # load takes, which the handshake's phase moves by one: those are
+    # compared away from the loads only; that none waited behind one of OURS
+    # is asserted above, every frame)
+    wa = [f for f in counts["on"]["waits"] if not near_load(on, f)]
+    wb = [f for f in counts["off"]["waits"] if not near_load(off, f)]
+    assert wa == wb, f"{region} {race}: commands waited on other frames away from a load: {wa[:6]} / {wb[:6]}"
+    for what in ("delays", "effects"):
+        a, b = counts["on"][what], counts["off"][what]
+        assert len(a) == len(b) and all(abs(x - y) <= 1 for x, y in zip(a, b)), \
+            f"{region} {race}: {what} differ by more than a frame: " \
+            f"{[(x, y) for x, y in zip(a, b) if abs(x - y) > 1][:6]} (counts {len(a)} / {len(b)})"
+        moved = sum(1 for x, y in zip(a, b) if x != y)
+        assert moved == 0 or all(near_load(off, y) for x, y in zip(a, b) if x != y), \
+            f"{region} {race}: {what} a frame apart away from a song load"
+    a, b = counts["on"]["music"], counts["off"]["music"]
+    assert len(a) == len(b) and [c for _f, c, _v in a] == [c for _f, c, _v in b], \
+        f"{region} {race}: the music's commands differ: {len(a)} / {len(b)}"
+    for (fa, ca, va), (fb, _cb, vb) in zip(a, b):
+        assert abs(fa - fb) <= 1 and (fa == fb or near_load(off, fb)), \
+            f"{region} {race}: a music command moved: {(fa, ca, va)} / {(fb, vb)}"
+        # the level's first step after a load is the level the fade-in has
+        # reached on the frame the driver takes it: a frame apart, a step apart
+        assert va == vb or (near_load(off, fb) and abs(va - vb) <= 34), \
+            f"{region} {race}: a music volume differs: {(fa, va)} / {(fb, vb)}"
     assert counts["on"]["eng"] >= 200 and counts["off"]["eng"] == 0, \
         f"{region}: engine pitch sends on {counts['on']['eng']}, off {counts['off']['eng']}"
     assert counts["on"]["rival_starts"] >= 5 and counts["on"]["rival_cmds"] >= 50 \
@@ -838,6 +866,21 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
         f"{region} {race}: the engine's pitch waited {counts['on']['worst_deferral']} frames"
     print(f"\n{region} {race}: " + json.dumps({k: {a: (len(b) if isinstance(b, list) else b)
                                                   for a, b in v.items()} for k, v in counts.items()}))
+
+
+def song_starts(t: dict) -> list:
+    """The frames a song started on: the driver's song tick counter starts
+    again from 0 when a loaded song begins."""
+    rows = t["rows"]
+    return [i for i in range(1, len(rows)) if rows[i]["tick"] < rows[i - 1]["tick"]
+            and rows[i]["tick"] < 8]
+
+
+def near_load(t: dict, f: int, span: int = 40) -> bool:
+    """Frame f is within `span` frames after a song load began (the driver
+    left the PLAYING / PAUSED states for its loader)."""
+    rows = t["rows"]
+    return any(rows[j]["state"] < 0x80 for j in range(max(0, f - span), f + 1))
 
 
 def note_events(t: dict, c: int) -> list:
@@ -897,13 +940,23 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
             checked += 1
             if la[0] != lb[0] or la[1] != lb[1] or abs(cents(la[2], lb[2])) > 40:
                 problems.append((c, k, "note", fa, la, lb))
+    # the song tick, song by song: each song's own start may be a frame apart
+    # (the loader's handshake; see the budget test), so the count is compared
+    # from each build's own start — and the starts themselves within a frame
+    sa, sb = song_starts(on), song_starts(off)
+    assert len(sa) == len(sb) and all(abs(x - y) <= 1 for x, y in zip(sa, sb)), \
+        f"{region} {race}: the songs started on other frames: {sa} / {sb}"
+    bounds = list(zip([0] + sa, sa + [n])), list(zip([0] + sb, sb + [n]))
+    for (a0, a1), (b0, b1) in zip(*bounds):
+        for k in range(1, min(a1 - a0, b1 - b0) - 1):
+            a, b = on["rows"][a0 + k], off["rows"][b0 + k]
+            d = (a["tick"] - b["tick"] + 0x8000) % 0x10000 - 0x8000
+            ticks[d] = ticks.get(d, 0) + 1
     for a, b in zip(on["rows"], off["rows"]):
-        d = (a["tick"] - b["tick"] + 0x8000) % 0x10000 - 0x8000
-        ticks[d] = ticks.get(d, 0) + 1
         lag += bool(a["lag"] & 3) + bool(b["lag"] & 3)
     total = sum(on["rows"][-1]["notes"][c] - on["rows"][0]["notes"][c] for c in range(8))
     print(f"\n{region} {race}: {n} frames; {total} notes on eight channels, {checked} labels compared; "
-          f"tick deltas {ticks}")
+          f"tick deltas {ticks}; song starts {sa} / {sb}")
     assert total > 2000, f"{region} {race}: only {total} notes counted"
     assert not problems, f"{region} {race}: the music differs: {problems[:8]}"
     assert set(ticks) <= {-1, 0, 1}, f"{region} {race}: the song drifted: tick deltas {ticks}"

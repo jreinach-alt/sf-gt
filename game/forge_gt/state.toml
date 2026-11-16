@@ -67,6 +67,7 @@ riv_near = "u8"          # the nearest rival (car * 2; 0 none)
 riv_dop = "u8"           # its doppler: 0 none, 1 closing (up), 2 opening (down)
 riv_dcar = "u8"          # ...the car the doppler is following (car * 2)
 riv_due = "u8"           # fgt_rival_send's scratch: what is due this frame (fgt_riv_due)
+                         # TICK: ok — two flags about this frame, not a count of frames
 riv_hold = "u8"          # frames the field's count has wanted the other effect
                          # TICK: ok — a hysteresis in frames, not a rate
 riv_want = "u16"         # the VxPITCH fgsn_rival wants
