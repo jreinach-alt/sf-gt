@@ -931,6 +931,8 @@ fgtr_car:
     jsr fgtr_speed
     jsr fgtr_step
     jsr fgtr_track
+    jsr fgtl_ptrack                     ; (its station on the lap: the rivals
+    ldx z:RC_CAR                        ;  pass it as one another, fgt_lines.asm)
     jmp fgtr_rescue
 
 ; --- fgtr_pad: the player's controls -----------------------------------------

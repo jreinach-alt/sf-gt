@@ -110,10 +110,19 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
-(Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`
-— an independent audit of it first; then the owner's play-test of the
-rocket start's size and squeal, NEON HARBOR's runaway leader, HARD's first
-events, and rivals asking to be let by. The items below are the rollout's.)
+(Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`,
+`…-remediation-2.md` and `…-remediation-3.md` — the rivals' passing when
+genuinely held up, no retry loops, only genuinely quicker cars asking to be
+let by, the player's car seen by the rivals, no let-by just in front of it,
+and (remediation-3) the player's car tracked on the lap and passed by the
+let-by's rule, never run into; the dearest PAL frame 295 → 282 — an
+independent audit of remediation-3 first. The field balance (NEON HARBOR's leaders
+against the wall-riding drivers now in `field_sweep.py`'s bracket, HARD's
+last events, NORMAL STREET CUP 3's pack driver) is DEFERRED to the owner's
+tuning-model redesign (per-car stat ceilings, per-class part lists), which
+redesigns every field. Then the owner's play-test of the rocket start's
+size and squeal and of rivals letting each other by. The items below are
+the rollout's.)
 
 0. **An independent audit of the baked-lines rollout** (this branch): the
    record is `docs/audit/forge_gt-lines-impl.md`; what to check is its §8.
@@ -146,7 +155,10 @@ events, and rivals asking to be let by. The items below are the rollout's.)
   command line that contains the name anywhere else: it kills its own shell
   (three times this session, the last one while writing this).
 - Race state has no spare direct page: new race variables go in work RAM
-  (`state.toml`, no `@dp`) and are read with `a:`.
+  (`state.toml`, no `@dp`) and are read with `a:`. The car block is
+  `FGT_CAR_FIELDS` (68 since round 4's race remediation-2) fields of six
+  words; `tools/fgt/play.py FIELDS` names them by position, so a Python
+  reader only reads a ROM built with the same list.
 - The save block's layout is `forge_gt.inc` `SV_*`; byte 53 is the last
   race's place (`SV_LAST`, round 4: the next grid's slot); bytes 52 and
   54..63 are still spare. The checksum covers them all.

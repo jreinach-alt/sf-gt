@@ -52,7 +52,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 64
+FGT_CAR_FIELDS = 68
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -126,8 +126,20 @@ FGT_CAR_FIELDS = 64
     CF_HELD                     ; its turns spent held up behind a slower car
                                 ; (fgt_lines.asm fgtl_pass: FGT_LN_PATIENCE)
     CF_LET                      ; ticks left lifting to let a held-up car by
+    CF_PCAR                     ; the car directly ahead it measures its pace
+                                ; against (car * 2 | 1; 0: none) ...
+    CF_PACC                     ; ...and its pace over that car's at the same
+                                ; places, a running sum (fgtl_meas: "genuinely
+                                ; quicker" — only such a car asks to be let by)
+    CF_ABRT                     ; a pass that gave up: the car * 2 | 1 (low
+                                ; byte) and its window (high): not retried on
+                                ; that car with a window no longer
+    CF_PGAP                     ; passing: the gap at the last check (low byte,
+                                ; signed: fgtl_pass — a pass that gains nothing in
+                                ; FGT_LN_GAIN turns gives up) and the pass's
+                                ; window (high byte: CF_ABRT's, should it give up)
 .endenum
-.assert CF_LET + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_PGAP + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0

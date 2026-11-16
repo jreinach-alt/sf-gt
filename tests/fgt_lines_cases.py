@@ -384,6 +384,17 @@ def swap(event: int, driver: str, laps: int) -> dict:
         crawl_run = {i: 0 for i in range(1, N)}
         crawl_max = {i: 0 for i in range(1, N)}
         orders, frames, trace = [], 0, []
+        green = g.race("US_TICKS")
+        # the round-4 race remediation-2: every let-by (a rival lifting: CF_LET),
+        # who asked it (the passer whose CF_PASS names it), how near the
+        # player's car was to the lifting car (the largest axis, texels);
+        # every pass given up on (a rival's CF_PASS taking the yield bit, not
+        # a merge's), by (passer, passed); rival-player contact ticks
+        lets, open_lets, aborts, rp, abort_list = [], {}, {}, 0, []
+        fol = {}                             # (a, b): [first tick a followed b (s), ticks it did]
+        was_yield = {i: False for i in range(1, N)}
+        was_pass, attempts = {i: False for i in range(1, N)}, []
+        let_behind, behind_run = [], {i: 0 for i in range(1, N)}   # the player just behind a lifting car
         while frames < 60 * 600 and g.scene() == 2:
             pad = FS.pad_for(g, prev, path, state)[0] if driver != "parked" and g.race("US_PHASE") == 1 else {}
             m.advance(1, pad1=pad)
@@ -392,8 +403,61 @@ def swap(event: int, driver: str, laps: int) -> dict:
             for i, j in LW.kernel_contacts(prev, cars, now - tick):
                 if j != 0:
                     rr.append((now, i, j))
+                else:
+                    rp += 1
+            c0 = cars[0]
             for i in range(1, N):
                 c = cars[i]
+                pd = max(abs(LW.wrap(c["X"] - c0["X"])), abs(LW.wrap(c["Y"] - c0["Y"])))
+                if c["LET"] and i not in open_lets:
+                    by = [k for k in range(1, N) if k != i and (cars[k]["PASS"] & 0x0F) == i * 2 + 1]
+                    open_lets[i] = [i, by, now - green, 0, pd]
+                # the player's car behind this one along its heading (the right
+                # of travel NX/NY's tangent) within 64 texels, 28 across
+                if c["LET"]:
+                    s16 = lambda v: v - 65536 if v >= 32768 else v
+                    nx, ny = s16(c["NX"]) / 256.0, s16(c["NY"]) / 256.0
+                    dx, dy = LW.wrap(c0["X"] - c["X"]), LW.wrap(c0["Y"] - c["Y"])
+                    along, across = dx * ny - dy * nx, dx * nx + dy * ny
+                    if -64 < along < 0 and abs(across) < 28:
+                        behind_run[i] += now - tick
+                    elif behind_run[i]:
+                        let_behind.append(behind_run[i])
+                        behind_run[i] = 0
+                elif behind_run[i]:
+                    let_behind.append(behind_run[i])
+                    behind_run[i] = 0
+                if i in open_lets:
+                    e = open_lets[i]
+                    e[3] = now - green - e[2]
+                    e[4] = min(e[4], pd)
+                    if not c["LET"]:
+                        lets.append(open_lets.pop(i))
+                if c["FOL"] & 1 and c["FOL"] & 14:
+                    key = f"{i}-{(c['FOL'] & 14) // 2}"
+                    e = fol.setdefault(key, [round((now - green) / 60.0, 2), 0])
+                    e[1] += now - tick
+                # every pass as it begins: passer, passed, s from the green, the
+                # bake's window for its new line and the passed car's there
+                # (lines_model), asked for (PS_PUSH); the record (CF_ABRT)
+                on = bool(c["PASS"] & 1) and not c["PASS"] & (32 | 64 | 128 | 256)
+                if on and not was_pass[i]:
+                    pd = (c["PASS"] & 14) // 2
+                    lb = cars[pd]["LN"]
+                    attempts.append([i, pd, round((now - green) / 60.0, 2),
+                                     tr.window(c["LN"], lb, c["ST"] >> 1) if lb < 3 and lb != c["LN"] else None,
+                                     bool(c["PASS"] & 512), c["ABRT"]])
+                was_pass[i] = on
+                y = bool(c["PASS"] & 128) and not c["PASS"] & 32
+                if y and not was_yield[i]:
+                    passed = (c["PASS"] & 14) // 2
+                    key = f"{i}-{passed}"
+                    aborts[key] = aborts.get(key, 0) + 1
+                    # given up behind a third car on the passing line (its
+                    # CF_FOL names another car, 0 the player's) or not (None)
+                    third = (c["FOL"] & 14) // 2 if c["FOL"] & 1 else None
+                    abort_list.append([i, passed, None if third == passed else third, now - green])
+                was_yield[i] = y
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
                     crossed[i].append(now)
@@ -419,19 +483,405 @@ def swap(event: int, driver: str, laps: int) -> dict:
             prev, tick = cars, now
             if all(len(v) > laps for v in crossed.values()):
                 break
-        # the order along the lap, held two seconds (8 reads): its changes
-        held, last, changes = None, None, []
+        # the order along the lap, held two seconds (8 reads): its changes;
+        # and each pair (a, b): the last time (s from the green) a was behind
+        # b in a held order (the raw order at the end mixes cars that have
+        # finished with cars that have not)
+        held, last, changes, behind = None, None, [], {}
         for k in range(len(orders)):
             o = tuple(orders[k][1])
             if k >= 8 and all(tuple(orders[k - d][1]) == o for d in range(8)):
                 if held is not None and o != held:
                     changes.append((orders[k][0], list(held), list(o)))
                 held = o
+            if held is not None:
+                for ia, a in enumerate(held):
+                    for b in held[:ia]:
+                        behind[f"{a}-{b}"] = round((orders[k][0] - green) / 60.0, 2)
         return {"event": event, "driver": driver, "alone": alone,
                 "laps": {i: [(b - a) / 60.0 for a, b in zip(v, v[1:])] for i, v in crossed.items()},
                 "rr": rr[:40], "rr_ticks": len(rr), "off": off, "yield_max": yield_max, "crawl_max": crawl_max,
                 "changes": changes, "final_order": orders[-1][1] if orders else None,
-                "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace}
+                "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace,
+                "lets": lets + list(open_lets.values()), "aborts": aborts, "rp_ticks": rp,
+                "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
+                "held_order": list(held) if held else None, "green": green,
+                "let_behind": let_behind + [v for v in behind_run.values() if v],
+                "abort_list": abort_list, "attempts": attempts}
+
+
+# --- the round-4 race remediation-3: the player's car passed as a rival is -----
+PS_YIELD, PS_BACK, PS_HOME, PS_MERGE, PS_PUSH = 128, 256, 64, 32, 512
+FS_PASS_WIN = LW.asm_const("FGT_LN_PASS_WIN")      # cells: the shortest window a pass begins on
+SHARE = 0.6                                         # the held car's speed: this of the rival's pace there
+
+
+def curvature(tr, i: int) -> int:
+    """|H[i + 1] - H[i]|: a chord's turn to the next (256ths of a turn)."""
+    return abs(((tr.H((i + 1) % tr.S) - tr.H(i % tr.S) + 128) & 255) - 128)
+
+
+def places(tr, line: int) -> dict:
+    """Where on the circuit to hold the player's car on `line`: the longest
+    straight (the first station of the longest run whose chords turn by
+    1/256 or less), and the curviest stretch of 24 stations or more where no
+    other line stays apart from `line` long enough to pass on (the bake's
+    window under FGT_LN_PASS_WIN cells for both: the rival must follow
+    through it), with its length."""
+    S = tr.S
+    best, run, start = (0, 0), 0, 0
+    for i in range(2 * S):
+        if curvature(tr, i) <= 1:
+            run += 1
+            if run > best[0]:
+                best = (run, start % S)
+        else:
+            run, start = 0, i + 1
+    others = [o for o in range(3) if o != line]
+    runs, run, start = [], 0, 0
+    for i in range(2 * S):
+        if max(tr.window(o, line, (i % S) >> 1) for o in others) < FS_PASS_WIN:
+            run += 1
+        else:
+            if run >= 24 and start < S:
+                runs.append((start % S, run))
+            run, start = 0, i + 1
+    bend = max(runs, key=lambda r: sum(curvature(tr, r[0] + k) for k in range(r[1])))
+    return {"straight": best[1], "straight_len": min(best[0], S), "bend": bend[0], "bend_len": bend[1],
+            "bend_turn": sum(curvature(tr, bend[0] + k) for k in range(bend[1]))}
+
+
+class Held:
+    """The player's car HELD on a baked line at a set speed (a construction):
+    put every frame where fgtl_place would put a follower on `line` at its
+    station and fraction (lines_model), run on by `spd` (8.8 texels a tick)
+    times the race ticks since, heading along the station's chord, CF_SPD and
+    CF_AITOP `spd` (the rivals following it read its speed), its waypoint the
+    last one whose station it has passed (so fgtr_track and the rescue leave
+    it alone); finished (CF_PLACE: no catch-up easing either way). The
+    kernel finds it on the lap by itself (fgtl_ptrack, fgtl_pfind)."""
+
+    def __init__(self, m, g, tr, line: int, st: int, sf: int, spd: int, lap: int):
+        self.m, self.g, self.tr = m, g, tr
+        self.line, self.st, self.sf, self.spd, self.lap = line, st % tr.S, sf, spd, lap
+        self.wss = [tr.ws(w) for w in range(tr.nwp)]
+        self.put()
+
+    def wp(self) -> int:
+        S = self.tr.S
+        return min(range(len(self.wss)), key=lambda w: (self.st - self.wss[w]) % S)
+
+    def put(self):
+        x, fx, y, fy = self.tr.point(self.line, self.st, self.sf)
+        h = (self.tr.H(self.st) << 8) & 0xFFFF
+        for nm, v in (("X", x), ("OX", x), ("FX", fx), ("Y", y), ("OY", y), ("FY", fy), ("H", h), ("VD", h),
+                      ("SPD", self.spd), ("SPF", 0), ("AITOP", self.spd), ("AISPD", 255), ("PLACE", N),
+                      ("STUCK", 0), ("LOST", 0), ("WP", self.wp()), ("LAP", self.lap)):
+            put(self.m, self.g, 0, nm, v)
+
+    def run(self, ticks: int):
+        self.sf += self.spd * ticks
+        while self.sf >= 4096:
+            self.sf -= 4096
+            self.st += 1
+            if self.st == self.tr.S:
+                self.st, self.lap = 0, self.lap + 1
+        self.put()
+
+
+def ahead_of(tr, c, held) -> float:
+    """How far rival c is ahead of the held car along the lap, stations
+    (within half a lap either way)."""
+    S4 = tr.S * 4096
+    d = (c["ST"] * 4096 + c["SF"] - held.st * 4096 - held.sf) % S4
+    return (d - S4 if d >= S4 // 2 else d) / 4096
+
+
+def pslow(event: int, where: str, seconds: float = 45.0) -> dict:
+    """The player's car held slower on the quickest rival's own line (Held),
+    put so that the rival catches it on the circuit's longest straight or
+    in its tightest bend (`where`), the field having raced 20 s with the
+    player parked. Every frame: each rival's CF_FOL (following car 0: low
+    bits 1), CF_PASS (a pass on car 0: low bits 1), its place along the lap
+    against the held car's; each pass on car 0 as it begins — the rival's
+    station, the line it moves to (CF_LN) and from (CF_MFROM - 1), the
+    held line, the bake's window for that pair there (lines_model), how near
+    across any other rival is to the passing line from one station behind
+    to five ahead, and the held car across from it; when it is by (four
+    stations ahead of the held car, on its own line again); rival-player
+    and rival-rival contact (the kernel's hold); the floor under every rival."""
+    with Machine(str(play.ROM)) as m:
+        g = LW._boot(m, event)
+        track = g.g8("US_TRACK")
+        floor = LW.Floor(track, play.ASSETS)
+        path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        S = tr.S
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        park_player(m, g, path)
+        m.advance(60 * 20)
+        cars = g.cars()
+        R = next((r for r in (5, 4, 3) if cars[r]["PASS"] == 0 and cars[r]["LAT"] == 0 and cars[r]["MK"] == 0
+                  and cars[r]["LN"] == cars[r]["HOME"]), 5)
+        line = cars[R]["HOME"]
+        pl = places(tr, line)
+        target = pl[where]
+        span = pl["straight_len"] if where == "straight" else pl["bend_len"]
+        aispd, aitop = cars[R]["AISPD"], cars[R]["AITOP"]
+
+        def vh(st):                                  # the held car's speed: 0.6 of the rival's pace there
+            return int(SHARE * tr.target(line, st % S, aispd, aitop))
+        v = vh(target)
+        # the held car put at the stretch's start, gap0 stations ahead of the
+        # rival: it is caught there
+        gap0 = 8
+        s0 = (target + 2) % S
+        # the rival at the station gap0 behind s0, then the tick before the
+        # kernel looks for a lost player's car (every 16): it is found at once
+        n = 0
+        while n < 60 * 120 and (s0 - gap0 - g.cars()[R]["ST"]) % S > 2:
+            m.advance(1)
+            n += 1
+        while g.race("US_TICKS") % 16 != 14:
+            m.advance(1)
+        cars = g.cars()
+        s0 = (cars[R]["ST"] + gap0) % S
+        held = Held(m, g, tr, line, s0, 0, v, cars[R]["LAP"])
+        prev, tick = g.cars(), g.race("US_TICKS")
+        t_put = tick
+        ev = {i: {"caught": None, "passes": [], "by": None, "gave_up": 0} for i in range(1, N)}
+        was_pass = {i: False for i in range(1, N)}
+        rp, rr, off = [], [], {i: 0 for i in range(1, N)}
+        spells, last_rp = [], {}
+        fol0 = {i: 0 for i in range(1, N)}
+        trace = []
+        for _f in range(int(60 * seconds)):
+            m.advance(1)
+            cars, now = g.cars(), g.race("US_TICKS")
+            held.spd = vh(held.st)
+            held.run(now - tick)
+            if TRACE and (_f % 15 == 0 or _f < 150):
+                trace.append([now - t_put, held.st, held.sf, cars[0]["ST"], cars[0]["SF"], cars[0]["HIT"],
+                              cars[0]["D16"], held.line, 4 * tr.D(held.line, held.st)] +
+                             [[cars[k][f_] for f_ in ("ST", "SF", "LN", "LAT", "SPD", "TGTE", "FOL", "PASS", "HELD",
+                                                      "PCAR", "PACC", "ABRT", "D16")] for k in range(1, N)])
+            for i, j in LW.kernel_contacts(prev, cars, now - tick):
+                # (with the player's car: how far the rival is ahead of the
+                # held car then, stations, its speed and the held car's —
+                # the held car is a scripted object at a set speed that
+                # never brakes, so it runs into a rival ahead of it that is
+                # slower; a rival behind it, level with it, or just ahead
+                # and quicker — cutting in — ran into the player's car)
+                if j == 0:
+                    # (each spell of contact by its first tick: where the
+                    # rival was then and its speed the frame before, when the
+                    # two speeds had not yet met)
+                    if not rp or rp[-1][1] != i or now - t_put - last_rp.get(i, -99) > 2:
+                        spells.append((now - t_put, i, round(ahead_of(tr, cars[i], held), 2), prev[i]["SPD"],
+                                       held.spd))
+                    last_rp[i] = now - t_put
+                    rp.append((now - t_put, i, round(ahead_of(tr, cars[i], held), 2), cars[i]["SPD"], held.spd))
+                else:
+                    rr.append((now - t_put, i, j))
+            for i in range(1, N):
+                c = cars[i]
+                e = ev[i]
+                off[i] += LW.offroad(floor.surf(c["X"], c["Y"]))
+                if (c["FOL"] & 0x0F) == 1:
+                    fol0[i] += now - tick
+                    if e["caught"] is None:
+                        # where it caught it, the turn there, and how many
+                        # stations the held line runs from the held car
+                        # before another line stays apart from it long
+                        # enough to pass on (the bake's window, lines_model)
+                        # stations, and the held car's time through them (s)
+                        k = 0
+                        while k < S and max(tr.window(o, line, ((held.st + k) % S) >> 1)
+                                            for o in range(3) if o != line) < FS_PASS_WIN:
+                            k += 1
+                        through = sum(4096 / vh(held.st + q) for q in range(k)) / 60.0
+                        e["caught"] = [now - t_put, c["ST"], curvature(tr, c["ST"]), k, held.st, round(through, 2)]
+                on = (c["PASS"] & 0x0F) == 1 and not c["PASS"] & (PS_YIELD | PS_BACK | PS_MERGE)
+                if on and not was_pass[i] and not c["PASS"] & PS_HOME:
+                    frm = c["MFROM"] - 1 if c["MFROM"] else None
+                    near = []
+                    for k in range(1, N):
+                        if k == i:
+                            continue
+                        ck = cars[k]
+                        dg = ((ck["ST"] - c["ST"] + S // 2) % S) - S // 2
+                        if -1 <= dg <= 5:
+                            near.append(round(abs(LW.across16(ck) - LW.line16(tr, c["LN"], c)) / 16, 1))
+                    hx = abs(4 * tr.D(line, held.st) - LW.line16(tr, c["LN"], c)) / 16
+                    e["passes"].append({"t": now - t_put, "st": c["ST"], "to": c["LN"], "from": frm,
+                                        "held": line, "window": tr.window(c["LN"], line, c["ST"] >> 1),
+                                        "rivals_across": near, "held_across": round(hx, 1),
+                                        "gap": round(-ahead_of(tr, c, held), 2)})
+                if was_pass[i] and c["PASS"] & PS_YIELD and (c["PASS"] & 0x0F) == 1:
+                    e["gave_up"] += 1
+                was_pass[i] = on
+                if e["caught"] is not None and e["by"] is None and ahead_of(tr, c, held) >= 4 \
+                        and c["PASS"] == 0 and c["LAT"] == 0:
+                    e["by"] = now - t_put
+            prev, tick = cars, now
+        return {"event": event, "where": where, "places": pl, "rival": R, "line": line, "v": v, "S": S,
+                "put_at": s0, "put_gap": gap0, "seconds": seconds, "events": ev, "rp": rp[:20],
+                "rp_ticks": len(rp), "rp_spells": spells,
+                "rp_rival": [c for c in spells if c[2] <= 0.3 or c[3] >= c[4]],
+                "rr": rr[:20],
+                "rr_ticks": len(rr), "off": off, "fol0": fol0, "trace": trace,
+                "window_min": FS_PASS_WIN}
+
+
+def pabrt(event: int, seconds: float = 130.0) -> dict:
+    """The give-up record (CF_ABRT): pslow's construction on the longest
+    straight, but whenever the rival's pass on the held car is running (not
+    yet dropping back) the held car runs at the rival's own speed, so the
+    pass gains nothing and gives up (the gain check, FGT_LN_GAIN turns, or
+    the window running out); then the held car slows again. Every pass on
+    car 0 as it begins (the bake's window for the pair there, lines_model)
+    and every give-up; the rival is never out of touch of the held car (it
+    follows it). A pass given up is not to be tried again on that car on a
+    window no longer than the one given up on."""
+    with Machine(str(play.ROM)) as m:
+        g = LW._boot(m, event)
+        track = g.g8("US_TRACK")
+        path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        S = tr.S
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        park_player(m, g, path)
+        m.advance(60 * 20)
+        cars = g.cars()
+        R = next((r for r in (5, 4, 3) if cars[r]["PASS"] == 0 and cars[r]["LAT"] == 0 and cars[r]["MK"] == 0
+                  and cars[r]["LN"] == cars[r]["HOME"]), 5)
+        line = cars[R]["HOME"]
+        target = places(tr, line)["straight"]
+        aispd, aitop = cars[R]["AISPD"], cars[R]["AITOP"]
+        gap0 = 8
+        s0 = (target + 2) % S
+        n = 0
+        while n < 60 * 120 and (s0 - gap0 - g.cars()[R]["ST"]) % S > 2:
+            m.advance(1)
+            n += 1
+        while g.race("US_TICKS") % 16 != 14:
+            m.advance(1)
+        cars = g.cars()
+        held = Held(m, g, tr, line, (cars[R]["ST"] + gap0) % S, 0,
+                    int(SHARE * tr.target(line, (cars[R]["ST"] + gap0) % S, aispd, aitop)), cars[R]["LAP"])
+        prev, tick = g.cars(), g.race("US_TICKS")
+        t_put = tick
+        attempts, was, rp, gaps = [], False, 0, []
+        for _f in range(int(60 * seconds)):
+            m.advance(1)
+            cars, now = g.cars(), g.race("US_TICKS")
+            c = cars[R]
+            on = (c["PASS"] & 0x0F) == 1 and not c["PASS"] & (PS_YIELD | PS_BACK | PS_MERGE | PS_HOME)
+            # (a pass on car 0 running: the held car keeps level with the
+            # rival; given up — dropping back, or back on its line — while
+            # it is not yet three stations behind, a little quicker: it does
+            # not let the rival by, nor get away from it)
+            if on:
+                held.spd = c["SPD"]
+            else:
+                v = int(SHARE * tr.target(line, held.st, aispd, aitop))
+                held.spd = max(v, c["SPD"] + 128) if (c["PASS"] & 0x0F) == 1 and ahead_of(tr, c, held) > -3 else v
+            held.run(now - tick)
+            rp += sum(1 for _i, j in LW.kernel_contacts(prev, cars, now - tick) if j == 0)
+            if on and not was:
+                attempts.append({"t": now - t_put, "st": c["ST"], "to": c["LN"],
+                                 "window": tr.window(c["LN"], line, c["ST"] >> 1), "gave_up": False,
+                                 "abrt": c["ABRT"]})
+            if was and (c["PASS"] & 0x0F) == 1 and c["PASS"] & PS_YIELD and attempts:
+                attempts[-1]["gave_up"] = True
+                attempts[-1]["abrt_after"] = c["ABRT"]
+            was = on
+            gaps.append(-ahead_of(tr, c, held))
+            prev, tick = cars, now
+        return {"event": event, "rival": R, "line": line, "attempts": attempts, "rp_ticks": rp,
+                "gap_min": round(min(gaps), 2), "gap_max": round(max(gaps), 2),
+                "out_of_touch": sum(1 for x in gaps if not -2 <= x <= 24)}
+
+
+def plet(event: int, seconds: float = 120.0) -> dict:
+    """N8 (no lift just in front of the player's car), the lift's renewal:
+    swap's reversed-pace grid, the player parked; the first time a rival
+    lifts to let a car by (CF_LET, the passer's CF_PASS asked: PS_PUSH), the
+    player's car is put 40 texels behind the lifting car along its heading
+    (the tangent of CF_NX / CF_NY), across where it is, and HELD there —
+    every frame at that place behind it, at its speed — through the let-by.
+    Every tick: whether the lifting car still lifts with the player's car
+    within 64 texels behind it and 28 across (the kernel finds the player's
+    car on the lap, then does not renew the lift: it runs out). Before the
+    player arrives the lift is renewed every turn; with it there, for no
+    more than a turn and the run-out after the kernel has it on the lap."""
+    with Machine(str(play.ROM)) as m:
+        g = LW._boot(m, event)
+        track = g.g8("US_TRACK")
+        path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        S = tr.S
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        cars = g.cars()
+        for x_, y_ in ((1, 5), (2, 4)):
+            for nm in ("AISPD", "AITOP", "ACCROW"):
+                vx, vy = cars[x_][nm], cars[y_][nm]
+                put(m, g, x_, nm, vy)
+                put(m, g, y_, nm, vx)
+        park_player(m, g, path)
+        s16 = lambda v_: v_ - 65536 if v_ >= 32768 else v_
+        wss = [tr.ws(w) for w in range(tr.nwp)]
+        prev, tick = g.cars(), g.race("US_TICKS")
+        green = tick
+        B = A = None
+        runs, behind, lift_before, t_put, found, ticks_lift = [], 0, 0, None, None, []
+        for _f in range(int(60 * seconds)):
+            m.advance(1)
+            cars, now = g.cars(), g.race("US_TICKS")
+            if B is None:
+                for i in range(1, N):
+                    if cars[i]["LET"]:
+                        by = [k for k in range(1, N) if k != i and (cars[k]["PASS"] & 0x0F) == i * 2 + 1
+                              and cars[k]["PASS"] & PS_PUSH]
+                        if by and now % 16 == 14:
+                            B, A = i, by[0]
+                            t_put = now
+                            break
+            if B is not None:
+                c = cars[B]
+                nx, ny = s16(c["NX"]) / 256.0, s16(c["NY"]) / 256.0
+                px = (c["X"] - 40 * ny) % 4096
+                py = (c["Y"] + 40 * nx) % 4096
+                st = c["ST"]
+                wp = min(range(len(wss)), key=lambda w: (st - 3 - wss[w]) % S)
+                h = c["H"]
+                for nm, val in (("X", int(px)), ("OX", int(px)), ("Y", int(py)), ("OY", int(py)), ("H", h),
+                                ("VD", h), ("SPD", c["SPD"]), ("AITOP", c["SPD"]), ("STUCK", 0), ("LOST", 0),
+                                ("WP", wp), ("LAP", c["LAP"])):
+                    put(m, g, 0, nm, val)
+                c0 = g.cars()[0]
+                if found is None and not c0["HIT"]:
+                    found = now - t_put
+                dx, dy = LW.wrap(c0["X"] - c["X"]), LW.wrap(c0["Y"] - c["Y"])
+                along, across = dx * ny - dy * nx, dx * nx + dy * ny
+                if c["LET"]:
+                    ticks_lift.append(now - t_put)
+                if c["LET"] and -64 < along < 0 and abs(across) < 28:
+                    behind += now - tick
+                elif behind:
+                    runs.append(behind)
+                    behind = 0
+                if now - t_put > 60 * 6:
+                    break
+            prev, tick = cars, now
+        if behind:
+            runs.append(behind)
+        return {"event": event, "lifter": B, "passer": A, "put_at": None if t_put is None else (t_put - green) / 60.0,
+                "found_after": found, "runs": runs, "lift_ticks_after_put": ticks_lift[-1] if ticks_lift else None,
+                "lifting_ticks": len(ticks_lift)}
 
 
 def main() -> int:
@@ -444,6 +894,12 @@ def main() -> int:
         out = bump(int(sys.argv[2]))
     elif kind == "swap":
         out = swap(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]))
+    elif kind == "pslow":
+        out = pslow(int(sys.argv[2]), sys.argv[3])
+    elif kind == "pabrt":
+        out = pabrt(int(sys.argv[2]))
+    elif kind == "plet":
+        out = plet(int(sys.argv[2]))
     else:
         raise SystemExit(f"unknown case {kind}")
     print("FGTCASE " + json.dumps(out), flush=True)

@@ -124,13 +124,13 @@ scap    = "u16"          # ...and on sand
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
-# The six cars, structure-of-arrays: FGT_CAR_FIELDS (64) fields of six u16,
+# The six cars, structure-of-arrays: FGT_CAR_FIELDS (68) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so
 # the field strides are guaranteed: the kernels reach "the same field of the
 # y axis" as "this field + 12".
 # TICK: ok — positions, speeds and counters of the race's own 1/60 s time base (scenes/race.asm runs a sixth tick in every fifth PAL frame)
-cars    = "u16[384]"
+cars    = "u16[408]"
 
 [scene.title]
 blink = "u16@dp"         # PRESS START's blink counter

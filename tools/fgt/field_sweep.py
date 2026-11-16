@@ -89,7 +89,18 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # round 4 remediation: "flat" never brakes and never lifts (the
            # advised speed nine times over is never reached) — the owner's own
            # way round NEON HARBOR ("full speed, like I do"), riding its walls
-           "flat": (1.0, 9.00, True)}
+           "flat": (1.0, 9.00, True),
+           # round 4's race remediation-2 (audit-2 N1, the owner's way round NEON
+           # HARBOR — "full speed ... riding the walls"): brakes as late does
+           # but carries 10 / 15 % over the line's advised corner speed and
+           # lets the wall take it. Between late (1.06) and flat: on NEON
+           # HARBOR in a GLACIER X4 + INTERCOOLER + RACE CAMS, solo flying
+           # laps 62.12 (1.08), 61.73 (1.10), 61.45 (1.12), 61.38 (1.13),
+           # 61.27 (1.14), 61.17 (1.15), 62.05 (1.20): late15 the quickest
+           # measured, 1.1 % quicker than late's 62.57. In the bracket for
+           # the tuning redesign's fields (the NEON HARBOR fields are not
+           # redesigned against it yet: the remediation-2 record)
+           "late10": (1.0, 1.10, True), "late15": (1.0, 1.15, True)}
 
 
 def wrap(d: float) -> float:
