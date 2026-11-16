@@ -652,7 +652,7 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     such a car spends directly behind the slower one, from when it has
     caught it (CF_FOL named it), to when it is ahead — none longer than two
     of the slower car's laps alone, and none left running that long at the
-    end; the quickest car ahead of every car it was held behind; no
+    end; no
     rival-rival contact (the kernel's hold), no wheel off the road, no
     give-way over 3 s, no crawl over 2.5 s."""
     r = case("swap", event, "parked", laps)
@@ -676,11 +676,9 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
             assert sp <= 2 * alone[i], \
                 f"rival {j} (alone {alone[j]:.2f} s) stuck {sp:.1f} s behind rival {i} ({alone[i]:.2f} s: " \
                 f"two of its laps {2 * alone[i]:.1f} s)"
-    # and the quickest car, held behind more than one, is ahead of every one
-    j = min(alone, key=alone.get)
-    for i in {i for jj, i in pairs if jj == j}:
-        assert r["held_order"].index(j) < r["held_order"].index(i), \
-            f"rival {j}, the quickest, is behind rival {i} at the end: {r['held_order']}"
+    # (no order asked for at the end: a car that has just caught a slower one
+    # — RED MESA's quickest caught car 4 28 s from the end — is within its
+    # two laps; the spell still running at the end is held to them above)
 
 
 @pytest.mark.parametrize("event,laps", [(11, 4), (1, 2)])     # GRAND FINAL, ROOKIE CUP 2
@@ -691,10 +689,11 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     dropped back — every lap; on ROOKIE CUP 2 a car 2.9 % SLOWER asked the
     car ahead to let it by and that car lifted for 19 s. Read, every frame:
     each let-by (a rival lifting: CF_LET) and who asked it (the passer whose
-    CF_PASS names it) — the asker quicker alone than the car lifting (the
-    kernel asks only when it is 1.56 % quicker at the same places on the
-    asker's line: fgtl_meas; a lap alone is on each car's own line), the
-    lift no longer than 8 s, and never with the player's car
+    CF_PASS names it) — the asker at least 1 % quicker alone than the car
+    lifting (the kernel asks only when it is 1.56 % quicker at the same
+    places on the asker's line: fgtl_meas; a lap alone is on each car's own
+    line; without that test a 0.7 %-quicker car asked, twice, on the GRAND
+    FINAL), the lift no longer than 8 s, and never with the player's car
     just behind the lifting car (within 64 texels behind it, along its
     heading, and 28 across: no more than a turn and a lift's run-out, 12
     ticks, N8); each pass given up (CF_PASS taking the yield bit): with
@@ -715,7 +714,7 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     for car, by, t0, ticks, _near in r["lets"]:
         assert by, f"rival {car} lifted at {t0 / 60:.1f} s with nobody passing it"
         for b in by:
-            assert alone[b] < alone[car], \
+            assert alone[b] * 1.01 <= alone[car], \
                 f"rival {b} ({alone[b]:.2f} s) asked rival {car} ({alone[car]:.2f} s) to let it by"
         assert ticks <= 8 * 60, f"rival {car} lifted for {ticks} ticks at {t0 / 60:.1f} s"
     assert max(r["let_behind"], default=0) <= 12, \
