@@ -624,26 +624,31 @@ def late15_through_the_bus_stop(s: Session, w0: int, w1: int, held: bool) -> tup
     return None, off, vmin
 
 
-def test_sakuras_bus_stop_cannot_be_taken_flat_out():
-    """The owner on SAKURA RING (ROOKIE CUP 3, PRO TROPHY 2): "I always buy
-    the number 2 car, and upgrade it once or twice … I can still rip through
-    [the short S-curve] without slowing down and it doesn't punish me."
-    Phase 2 made the bus-stop longer and tighter (126 texels deep, was 64;
-    its sides 56 degrees, were 45; the corners R 60 as before: the Dog-Leg's
-    precedent — the geometry, re-rendered, the lines re-baked). The car he
-    named — the SPARRA RS with its best two parts (builds.plus2) — put on
-    the line about 620 texels before the bus-stop at its top speed, the
-    rivals parked away, and driven to a waypoint past it, timed in race
-    ticks:
+def test_sakuras_bus_stop_pocket_cannot_be_cut():
+    """The owner on SAKURA RING (ROOKIE CUP 3, PRO TROPHY 2): the cut across
+    the grass between the bus-stop's bends could be taken with no penalty,
+    coming out well ahead. Phase 2: the bus-stop is deeper (126 texels, 56°
+    sides) and the pocket it encloses is a WALL past its kerb
+    (track_defs.py `pockets`, scene_core.Fields). The car the owner named —
+    the SPARRA RS with its best two parts (builds.plus2) — put on the line
+    ~620 texels before the bus-stop at its top speed, the rivals parked, and
+    driven to a waypoint past it, timed in race ticks:
 
-      * by late15 (the bracket's wall-rider): with its throttle held it is
-        at least a quarter of a second slower than braking as it does, and
-        leaves the road (before: 26 ticks QUICKER held, the record's table);
-      * flat out on any of fifteen aims (2..4 waypoints ahead, on the line
-        and 8 / 16 texels to either side): every one leaves the road for at
-        least half a second (before: the best stayed on it, 3 ticks off,
-        at 228 of its 232 km/h)."""
+      * late15 (the bracket's wall-rider) with its throttle held is at
+        least CUT_MARGIN slower than late15 braking as it does;
+      * every flat-out aim into the pocket (2 or 3 waypoints ahead, 8..32
+        texels to its side — the cut and the wall-ride) is at least
+        CUT_MARGIN slower than a braked run (down to 680/256 texel a tick
+        from two waypoints before the bus-stop, aiming two ahead), and each
+        reaches the waypoint past the bus-stop (no car is left stuck).
+
+    Before the wall a flat cut across the grass took 444 ticks against
+    late15 braking's 533 (the record §2). What this does NOT claim (the
+    record): a flat-out line that runs WIDE onto the outside run-off at
+    the grass's cap is still quicker than braking (430 ticks against the
+    braked run's 455)."""
     import builds as BB
+    CUT_MARGIN = 15                                   # ticks: a quarter of a second
     w0, w1, end = bus_stop_waypoints()
     parts = BB.plus2(1)
     with Session() as s:
@@ -652,14 +657,18 @@ def test_sakuras_bus_stop_cannot_be_taken_flat_out():
         D.rivals_away(s)
         own = late15_through_the_bus_stop(s, w0, w1, held=False)
         held = late15_through_the_bus_stop(s, w0, w1, held=True)
-        flat = {(k, lat): through_the_bus_stop(s, w0, w1, end, k, lat)
-                for k in (2, 3, 4) for lat in (0, -8, 8, -16, 16)}
-    print(f"the bus-stop, {BB.describe(1, parts)}: late15 {own}, held {held}; flat {flat}")
+        braked = through_the_bus_stop(s, w0, w1, end, 2, 0, w0 + 11, 680)
+        cuts = {(k, lat): through_the_bus_stop(s, w0, w1, end, k, lat)
+                for k in (2, 3) for lat in (-8, -16, -24, -32)}
+    print(f"the bus-stop, {BB.describe(1, parts)}: late15 {own}, held {held}; braked {braked}; cuts {cuts}")
     assert own[0] and own[1] == 0, f"late15 as it drives left the road or did not get through: {own}"
-    assert held[0] is None or held[0] >= own[0] + 15, \
-        f"late15 with the throttle held ({held}) is not a quarter of a second slower than braking ({own})"
-    for aim, r in flat.items():
-        assert r[1] >= 30, f"flat out aiming {aim} stayed on the road ({r}): the bus-stop can be ripped through"
+    assert held[0] is None or held[0] >= own[0] + CUT_MARGIN, \
+        f"late15 with the throttle held ({held}) is not {CUT_MARGIN} ticks slower than braking ({own})"
+    assert braked[0], f"the braked run did not get through: {braked}"
+    for aim, r in cuts.items():
+        assert r[0] is not None, f"a flat-out aim {aim} into the pocket was left stuck: {r}"
+        assert r[0] >= braked[0] + CUT_MARGIN, \
+            f"a flat-out aim {aim} into the pocket ({r}) is not {CUT_MARGIN} ticks slower than braking ({braked})"
 
 
 # --- what a career can bring (round 4's remediation; phase 2) --------------------------

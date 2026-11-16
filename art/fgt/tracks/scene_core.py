@@ -299,7 +299,7 @@ class Fields:
     DRIVABLE ZONE the barrier line encloses."""
 
     def __init__(self, cl, runoff_in=28.0, runoff_out=(28.0, 120.0),
-                 runoff_radius=260.0, border=208):
+                 runoff_radius=260.0, border=208, pockets=()):
         idx = np.arange(0, cl.n, 4)
         cx, cy = cl.x[idx], cl.y[idx]
         g = np.arange(CELLS) * 8.0 + 4.0
@@ -336,6 +336,26 @@ class Fields:
                        runoff_in)
         self.edge = self.D - self.hw                      # distance past the road edge
         self.zone = self.edge < ext                       # inside the barrier line
+        # POCKETS (phase 2, SAKURA RING's bus-stop): the ground a chicane
+        # encloses — inside the centre line from the first of its corners to
+        # the last, closed by the chord between them — is walled off, all but
+        # a strip of `strip` texels past the road edge (the kerb and a narrow
+        # run-off), so the chicane cannot be cut across. pockets: (first
+        # control point, last control point, strip)
+        for v0, v1, strip in pockets:
+            arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
+            s0, s1 = arcs[v0][0], arcs[v1][1]
+            ss = np.arange(s0, s1, 4.0)
+            ii = np.array([cl.at_s(v) for v in ss])
+            px, py = cl.x[ii], cl.y[ii]
+            inside = np.zeros_like(self.zone)
+            n = len(px)
+            for a in range(n):                            # even-odd ray cast, closed polygon
+                b = (a + 1) % n
+                xa, ya, xb, yb = px[a], py[a], px[b], py[b]
+                cross = ((ya > gy) != (yb > gy)) & (gx < (xb - xa) * (gy - ya) / (yb - ya + 1e-12) + xa)
+                inside ^= cross
+            self.zone &= ~(inside & (self.edge > strip))
         self.barrier = dilate(self.zone, 1) & ~self.zone
         self.runoff = self.zone & self.outside_corner & (self.edge > 22) & (tight > 0.45)
         b = border // 8

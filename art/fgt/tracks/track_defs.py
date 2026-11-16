@@ -94,7 +94,9 @@ TRACKS = [
     ),
     dict(
         id=4, name="SAKURA RING", theme="park",
-        fields=dict(runoff_in=28.0, runoff_out=(28.0, 64.0)),   # a speedway: the wall is close
+        # a speedway: the wall is close; and (phase 2) the bus-stop's pocket is
+        # walled off past its kerb (6 texels), so it cannot be cut across
+        fields=dict(runoff_in=28.0, runoff_out=(28.0, 64.0), pockets=((3, 6, 6.0),)),
         blurb="blossom park speedway — very fast: two long arcs and a bus-stop",
         pts=[
             (3776, 2980, 940),    # 0 East Arc, out (onto the front straight)
