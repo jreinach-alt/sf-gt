@@ -261,18 +261,22 @@ def test_every_field_is_the_designers_own():
 # empty window), the designer splits the difference and the record says so.
 # Each entry: the event, the setting, and why.
 RULE_EXCEPTIONS = {
-    # a REACH car as quick as the class car at its ceiling or quicker (the
-    # next car of the class with two parts): the pole car between them
+    # the window is empty: from the back of the grid the class car at its
+    # ceiling pays a dearer start than the two-part car (field_design
+    # START_COST / REACH_COST), so keeping its win leaves the reach car a
+    # margin over REACH_WIN — rule 1 first (the record's tables)
+    (0, False): "ROOKIE CUP 1: two laps; the ceiling car's start costs 5 s, the SPARRA RS + 2's 0.4",
+    (1, False): "ROOKIE CUP 2: two laps; the SPARRA RS + 2 laps within 0.4 % of the PICO 13 at its ceiling",
     (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
-    (8, False): "PRO TROPHY 3 (NEON HARBOR): NOVALUX S + 2 parts within a second a race of the ceiling car",
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     (11, False): "GRAND FINAL: AEGIR LM + 2 parts is the ceiling car less one BRK level",
-    # the quickest rival a ceiling allows (an AEGIR LM at its ceiling, the
-    # MANIAC driving) is slower than the window on SAKURA RING's new bus-stop
-    (7, False): "PRO TROPHY 2: no rival reaches the window (AEGIR LM, MANIAC: 33.37)",
-    # HARD's money has no AEGIR LM yet: the plausible NOVALUX S at its
-    # ceiling is slower than the stock class car
+    # no rival lap inside the window: the nearest that keeps the ceiling's win
+    (7, False): "PRO TROPHY 2: the window starts 0.01 s past the quickest rival (AEGIR LM, MANIAC: 33.37)",
+    (8, False): "PRO TROPHY 3: no all-out rival laps 57.38..58.31; 58.32 keeps the ceiling's win",
+    # HARD
+    (0, True): "ROOKIE CUP 1 HARD: the purse's bound on solo laps (its race costs it 2.2 s more)",
     (10, True): "WORLD GP 2 HARD: the plausible build is slower than the stock AEGIR LM",
+    (11, True): "GRAND FINAL HARD: the window is a hundredth wide",
 }
 
 
@@ -284,7 +288,7 @@ def test_every_pole_car_keeps_the_owners_rules_on_the_measured_laps():
       NORMAL: the event's class car at its CEILING is quicker than the pole
       car by CEIL_WIN over the race; no REACH car (any car of the class or
       below with its best two parts) is quicker by more than REACH_WIN —
-      and on NEON HARBOR none is quicker at all (ALLOUT_LEAD); the STOCK
+      and on NEON HARBOR none wins at all (ALLOUT_WIN); the STOCK
       class car's careful (sweep) lap is LEAD_MIN slower, so the pole car
       leads it (rule 5).
       HARD: the PLAUSIBLE build (builds.career) is quicker by HARD_WIN; on

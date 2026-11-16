@@ -32,7 +32,7 @@ best of the bracket (sweep, late, late3, brake) as "a good driver":
     (a rival passes another it is held up by and is 1.56 % quicker than:
     fgt_lines.asm fgtl_asks) — the grid is no longer the pace order;
   * NEON HARBOR (ALL_OUT_TRACKS): no REACH car wins: the pole car
-    ALLOUT_LEAD a lap quicker than the quickest of them; the class car at
+    ALLOUT_WIN behind at the flag (its own start cost in); the class car at
     its ceiling still wins.
 
   HARD (no catch-up; designed against HARD's earnings model, builds.py)
@@ -67,8 +67,33 @@ LINE_BY_CAR = [0, 2, 2, 1, 0, 0]       # lines_bake.py (asserted below)
 BRACKET = ("sweep", "late", "late3", "brake")
 LAPS_JSON = ROOT / "tools" / "fgt" / "solo_laps.json"
 
-CEIL_WIN = 2.0           # s over the race: the ceiling car's best lap ahead of the pole car's by this
-REACH_WIN = 2.0          # s over the race: a reach car's best lap ahead of the pole car's by no more
+CEIL_WIN = 1.5           # s at the flag: the ceiling car ahead of the pole car by this at least
+REACH_WIN = 2.5          # s at the flag: a reach car ahead of the pole car by no more
+# What a race costs the player against its solo laps, s: from the back of
+# the grid (a career's first race; field_sweep's races) through the five
+# rivals, a standing lap against the pole car's own. MEASURED per event from
+# whole races of the ceiling, plus-two and plausible builds (the record,
+# §4): the pole car's lap times the laps, less the player's solo laps, less
+# the margin at the flag. START_COST_DEFAULT where none was measured.
+START_COST = {
+    # NORMAL: the class car at its ceiling, by its quickest driver
+    (0, False): 5.0, (1, False): 3.0, (2, False): 2.3, (3, False): 2.5, (4, False): 3.2,
+    (5, False): 2.5, (6, False): 4.2, (7, False): 2.0, (8, False): 1.7, (9, False): 2.1,
+    (10, False): 4.1,
+    # HARD: the earnings model's build, by its quickest driver
+    (0, True): 4.2, (1, True): 1.9, (2, True): 2.2, (3, True): 2.8, (4, True): 3.3,
+    (5, True): 2.6, (6, True): 3.1, (7, True): 2.2, (8, True): 1.3, (9, True): 5.4,
+    (10, True): 1.4,
+}
+# ...and a reach car's (the class car's two-part build, or NEON HARBOR's
+# quickest reach car), by its quickest driver
+REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 6: 0.7, 7: 1.4, 8: 1.2, 9: 3.4,
+              10: 5.6}
+START_COST_DEFAULT = 3.5
+
+
+def start_cost(e: int, hard: bool = False) -> float:
+    return START_COST.get((e, hard), START_COST.get((e, not hard), START_COST_DEFAULT))
 LEAD_MIN = 0.008         # the pole car this much quicker a lap than the stock car's sweep lap, at least
 # cars 1..4 (back of the grid -> second) against the stock car's sweep lap:
 # + slower. Car 1 starts behind car 2, about 2.4 % slower than itself, and
@@ -79,9 +104,9 @@ TARGETS = (0.040, 0.065, 0.010, 0.035)
 SPACE = 0.012            # cars on the grid next to each other at least this far apart a lap
 PASSABLE = 0.97          # of the stock car's top speed, at most (cars 1..4: no slipstream)
 PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it
-ALLOUT_LEAD = 0.01       # NEON HARBOR: the pole car this much quicker a lap than every reach car
+ALLOUT_WIN = 0.5        # NEON HARBOR: every reach car behind the pole car at the flag by this
 
-HARD_WIN = 2.0           # s over the race: the plausible build's best lap ahead of the pole car's by this
+HARD_WIN = 1.5           # s at the flag: the plausible build ahead of the pole car by this at least
 HARD_PURSE_LEAD = 0.015  # the first three events: the pole car this much quicker a lap than the purse's build
 # HARD cars 1..4 against the stock car's sweep lap: three of them quicker
 # than it (with the pole car four), car 1 held up by car 2 and car 3 by car 4
@@ -202,20 +227,23 @@ def rules(e: int, laps: dict, hard: bool = False) -> dict:
                 pass                              # (a build another one matches or beats: unmeasured)
         r2 = min(reach)
         out["reach"] = r2
-        hi = min(r2[0][0] + REACH_WIN / nlaps, s0 * (1 - LEAD_MIN))
-        lo = cmax[0] + CEIL_WIN / nlaps
+        p, q = start_cost(e, False), REACH_COST.get(e, START_COST_DEFAULT)
+        hi = min(r2[0][0] + (REACH_WIN + q) / nlaps, s0 * (1 - LEAD_MIN))
+        lo = cmax[0] + (CEIL_WIN + p) / nlaps
         if track in C.ALL_OUT_TRACKS:
-            hi = min(hi, r2[0][0] * (1 - ALLOUT_LEAD))
+            # NEON HARBOR: no reach car wins — it is ALLOUT_WIN behind at the flag
+            hi = min(hi, r2[0][0] + (q - ALLOUT_WIN) / nlaps)
         out["lo"], out["hi"] = lo, hi
-        # the middle of the window: the ceiling car's win and the reach car's
-        # narrow one both kept when a race costs the player a second or two
-        # more than its solo laps (it starts at the back of the grid)
-        out["aim"] = (lo + hi) / 2
+        # the middle of the window; where it is empty (a reach car as quick
+        # as the class car at its ceiling, or quicker from the back of the
+        # grid) rule 1 first: the ceiling car wins, the reach car's margin
+        # is what is left (the record's tables)
+        out["aim"] = (lo + hi) / 2 if lo <= hi else lo
     else:
         pb = B.plausible(e)
         pl = player(laps, track, *pb)
         out["plausible"] = (pl, pb)
-        lo = pl[0] + HARD_WIN / nlaps
+        lo = pl[0] + (HARD_WIN + start_cost(e, True)) / nlaps
         hi = sb[0] * (1 - LEAD_MIN)
         if e < 3:
             pu = B.purse()
@@ -249,7 +277,7 @@ def design(e: int, laps: dict, hard: bool = False) -> list:
         # ceiling: the rules split the difference) or none inside it: the
         # ceiling car still wins by half a second at least, and on the
         # all-out circuit no reach car wins at all
-        floor = r["ceiling"][0] + 0.5 / r["laps"]
+        floor = r["ceiling"][0] + (0.5 + start_cost(e, False)) / r["laps"]
         pool = inside or [c for c in cands if lap(c) >= floor and
                           (tr not in C.ALL_OUT_TRACKS or lap(c) <= r["hi"])] \
             or [c for c in cands if lap(c) >= floor] or cands
