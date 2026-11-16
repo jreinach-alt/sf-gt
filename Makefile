@@ -2123,6 +2123,38 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 
 forge_gt: $(BUILD)/forge_gt.sfc
 
+# ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---
+# Every song silent, every sound effect real: tools/fgt/silent_music.py writes
+# a copy of the audio project under $(FGT_SIL) (the songs' instruments on one
+# silent sample, the instruments the effects share split off on the real one)
+# and exports it with the PATCHED tad-compiler (assets/fgt_audio/README.md,
+# "Capture-only silent-music build"; FGT_TAD_COMPILER=<path> if it is not on
+# PATH). The song / effect ids are checked identical, so the code object is
+# forge_gt's own: only the audio data object differs. Its own build/ paths;
+# the normal ROM and its objects are never written by this target.
+FGT_SIL          := $(BUILD)/fgt_silent
+FGT_TAD_COMPILER ?= tad-compiler
+
+$(FGT_SIL)/export/tad_audio_data.asm $(FGT_SIL)/export/tad_audio_data.bin &: \
+		tools/fgt/silent_music.py assets/fgt_audio/fgt.terrificaudio \
+		assets/fgt_audio/sound-effects.txt $(wildcard assets/fgt_audio/mml/*.mml) \
+		$(wildcard assets/fgt_audio/samples/*.wav) assets/fgt_audio/export/tad_audio_data.asm \
+		assets/fgt_audio/export/tad_audio_data.bin \
+		assets/fgt_audio/export/tad_audio_enums.inc | $(BUILD)
+	$(PY) tools/fgt/silent_music.py build $(FGT_SIL) --compiler $(FGT_TAD_COMPILER)
+
+$(BUILD)/fgt_silent_tad_data.o: $(FGT_SIL)/export/tad_audio_data.asm \
+		$(FGT_SIL)/export/tad_audio_data.bin | $(BUILD)
+	$(CA65) --bin-include-dir $(FGT_SIL)/export -o $@ $<
+
+$(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data.o
+	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ $(BUILD)/forge_gt.o \
+		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_silent_tad_data.o
+	$(PY) tools/fix_checksum.py $@
+
+.PHONY: forge_gt_silent
+forge_gt_silent: $(BUILD)/forge_gt_silent.sfc
+
 # ---- mode7_chamber assets: the four-effect rail ----------------------------
 # The rail's art and its two matrix columns. The floor is AUTHORED from the
 # design rule (a two-tone ashlar checker with mortar relief and full-width
