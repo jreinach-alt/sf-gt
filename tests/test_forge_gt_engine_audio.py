@@ -563,6 +563,10 @@ def test_a_rival_fades_with_distance_and_drops_as_it_passes():
     worse = [(t, v) for (t, _d, v), (_t2, _d2, v2) in zip(down[3:], down) if v > v2 + 2]
     assert not worse, f"the voice got louder as the rival went: {worse[:5]}"
     assert loud > 0 and up[0][2] < loud and down[-1][2] < loud
+    # ...and by the distance's law: near the edge of hearing (130..150
+    # texels, a channel volume of 5..15 of 56) well under its loudest
+    edge = [dv["vol"] for _t, d, _b, dv in rows if dv is not None and 130 <= d < 150]
+    assert edge and max(edge) * 2 < loud, f"near the edge of hearing the voice was at {edge[:8]} (loudest {loud})"
     # the doppler: closing = base + base / 64, going away = base - base / 64
     # (the turn comes once the distance has moved FGSN_RIV_DOP texels past
     # its nearest, a few frames after the pass)

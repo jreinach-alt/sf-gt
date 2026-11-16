@@ -662,8 +662,9 @@ present, lets just go with a generic 2 engine noise."* So:
   under an even four 33 firings to its 32 — 53 cents above it — so the two
   beat slowly, about 5 Hz at mid revs, 6 dB deep: two cars a little apart in
   revs, not a cacophony). A change between the two waits until the new count
-  has held 30 frames (unless the voice is silent), fades the old one out and
-  brings the new one in from silence.
+  has held about a second (30 of `fgsn_rival`'s even frames; at once if the
+  voice is silent), fades the old one out and brings the new one in from
+  silence.
 * **Pitch**: the NEAREST rival's own curve (`fgt_eng_pitch` of its model) at
   the rev step its speed gives through the player's automatic gearbox
   (speed in 64ths of its top speed — six shift-and-subtract steps, the ALU

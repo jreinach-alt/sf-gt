@@ -1516,10 +1516,18 @@ def test_the_title_effects_fit_the_frame():
         s.m.advance(8)                                  # past the enter frame
         s.g.pass_intro()                                # (the intro's own: test_forge_gt_intro)
         t0 = s.u16("ES_FGT_TI", "title")
-        late = []
-        for _ in range(600):
+        late, loaded = [], None
+        tad_state = s.at("ES_TAD_BSS") + 2          # TadPrivate_state: $80+ once a song is in
+        for i in range(600):
             s.m.advance(1)
             late.append((s.u16("US_LOAD_V") - 225) % 262)
+            if loaded is None and s.m.read_bytes(W, tad_state, 1)[0] >= 0x80:
+                loaded = i
         assert s.u16("ES_FGT_TI", "title") - t0 == 600, "a title frame was missed"
         assert max(late) < 249, f"a title frame ended {max(late)} lines after VBlank began"
-        assert max(late[60:]) <= 40, f"a settled title frame took {max(late[60:])} lines"
+        # "settled": from two frames after the driver reports the song in (the
+        # load's length is the audio data's: the engine-audio round's rivals
+        # made it ~3 frames longer, past the fixed 60 this used to assume)
+        assert loaded is not None and loaded < 120, f"the title's song was not in by frame {loaded}"
+        assert max(late[loaded + 2:]) <= 40, \
+            f"a settled title frame took {max(late[loaded + 2:])} lines (the song in at frame {loaded})"

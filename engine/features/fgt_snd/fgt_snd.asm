@@ -523,7 +523,7 @@ fgsn_pitch:
 ; WIDTH-RISK: entered and left A8 I16 (fgsn_tick's window); the body is A16
 ; with two A8 windows (the u8 state), each closed before A16 code runs.
 ; TICK: ok — a hysteresis counted in frames: how long a new count of the field must hold, not a rate anything is heard at
-FGSN_RIV_SWITCH = 30                    ; frames a new count of the rivals near must hold
+FGSN_RIV_SWITCH = 30                    ; even frames (fgsn_rival's near half) a new count must hold: ~1 s
 FGSN_RIV_FAR    = 160                   ; texels: a rival further than this is not heard
 FGSN_RIV_VMAX   = 56                    ; its loudest (the channel volume; the player's engine
                                         ; plays at 110 .. 132: -6 dB and more under it)
