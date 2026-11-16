@@ -435,7 +435,7 @@ WINS ROOKIE CUP 3 and STREET CUP 3):
 
 Per the owner's instruction, SAKURA RING only (the changed circuit and its
 re-baked lines), one event on each setting and console
-(`tools/fgt/frame_scan.py`, the final build, the sweep's driver, through
+(`tools/fgt/frame_scan.py`, the build before the pocket wall (`56f86841…`; the wall changed the floor and re-baked the lines, not re-scanned), the sweep's driver, through
 the run home):
 
 | scan | worst frame to the flag | after the flag | dropped |
