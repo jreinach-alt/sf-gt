@@ -663,7 +663,7 @@ fgsn_rival:
     cmp #FGSN_RIV_SWITCH
     bcs @take
     pla                                 ; (not yet: the count must hold)
-    bra @same
+    bra @keep
 @take:
     .a8
     .i16
@@ -674,6 +674,9 @@ fgsn_rival:
     .i16
     lda #0
     sta a:US_RIV_HOLD
+@keep:
+    .a8
+    .i16
     tya
     sta a:US_RIV_NEAR                   ; (the odd frame's car)
     FGT_HPROF 7, 8

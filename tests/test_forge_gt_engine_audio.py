@@ -574,7 +574,8 @@ def test_a_rival_fades_with_distance_and_drops_as_it_passes():
     assert c_ok >= len(closing) - 3 and g_ok >= len(going) - 3, \
         f"doppler: closing {c_ok}/{len(closing)} at +1/64, going {g_ok}/{len(going)} at -1/64 " \
         f"{closing[:3]} {going[:3]}"
-    drop = cents(closing[-1][2], going[0][2])
+    drop = cents(sorted(p for _t, _b, p in closing)[len(closing) // 2],
+                 sorted(p for _t, _b, p in going)[len(going) // 2])
     assert 45 < drop < 60, f"the drop as it passed: {drop:.1f} cents"
 
 
