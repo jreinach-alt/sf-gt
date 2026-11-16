@@ -159,6 +159,13 @@ events, and rivals asking to be let by. The items below are the rollout's.)
   driving changes, change the sweep driver's to match. Print the pack
   (`--trace 60`) before believing a finishing place, and use `--laps` (every
   car's flying laps) to design against, not places.
+- The code bank ROM0 (`$80`) is nearly full by design: `make rom0-check`
+  fails under 512 B free. Cold code (a scene's setup, a page of the menu that
+  runs in its own loop) goes to the far bank FARCODE (`$FE`) by its segment
+  directive, entered with `jsl` and calling back through `jsr x / rtl`
+  thunks, DB kept 0 — design.md §3 "Two code banks"; the gate holds the
+  rules. A `jsr` written into far code links silently and lands in the
+  wrong bank: run `make rom0-check` after touching any of it.
 - Original game only: `make cleanroom` is a name tripwire over committed text;
   no retail names in the tree.
 - Commit messages end with the attribution line(s) the session's system

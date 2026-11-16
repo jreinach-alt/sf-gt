@@ -681,6 +681,52 @@ OAM runtime, split band, region, audio) with this rail's own. The code bank
 is linked at `$80:8000` and runs in FastROM; ROM blobs are placed by the
 allocator across 125 32 KB windows (`vendor/rom/lorom_4m.cfg`).
 
+**Two code banks.** ROM0, the bank at `$80:8000` (32,704 B), holds the main
+loop, the NMI, the menu and the race. Code that does not have to live beside
+them is in **FARCODE**, window 126 linked at `$FE:8000` — FastROM like `$80`,
+outside the allocator's windows (they are 1..125), 32 KB: the title scene
+whole (`scenes/title.asm` and the files it includes, by their segment
+directives) and the race's one-time arm routines (`fgtk_arm`, `fgth_arm`,
+`fgtc_arm`, `fgtp_arm`, `fgtf_upload_pal` / `_chr` / `_seed`, `fgtx_arm`,
+`fgtr_arm` with `fgtr_stats`). The rules, because `jsr` / `jmp` cannot
+leave a bank and ld65 truncates a 24-bit label to 16 bits without a word:
+
+- **into the far bank with `jsl`.** A routine with callers in `$80` keeps its
+  name there as an entry — `name: jsl name_far / rts`, the same registers and
+  widths in and out — and its body, `name_far`, ends in `rtl`. The title's
+  enter / tick / exit are such entries (scene_mgr's tables hold 16-bit
+  addresses).
+- **back into `$80` through thunks** — `name_l: jsr name / rtl`, beside the
+  far code that calls them (`fgtt_puts_l`, `fgtt_putc_l`, `fgtt_nmi_l` in
+  `fgt_text.asm` for everyone). A macro that expands to a `jsr` (`SM_SWITCH`)
+  is expanded inside a thunk.
+- **DB stays 0** (banks `$C0`-`$FF` have no work RAM or I/O at
+  `$0000`-`$7FFF`), so a far routine's own tables are read with long
+  addresses (`lda f:tab, x`), or DB is set to the table's bank around a loop
+  that touches nothing else DB-relative (`fgsc_scale`'s level table), the
+  site marked `; FAR-LINT: ok — <reason>`.
+- **VBlank work stays in `$80`**: the routines `sm_nmi_hook` jsr's are kept in
+  `CODE` by their own files (`.pushseg` / `.segment "CODE"` / `.popseg`), so
+  the NMI pays no long calls.
+
+`make rom0-check` (`tools/fgt/rom0_check.py`, in `make gates`; tests in
+`tests/test_forge_gt_rom0.py`) fails when ROM0 has fewer than
+`FGT_ROM0_MARGIN` (512) bytes free, and holds the rules above from the debug
+info ld65 writes beside the ROM: no `jsr` / `jmp` across the bank line, no
+DB-relative access to and no 16-bit pointer to a far label. A finding inside a
+routine nothing references or falls into (the title's copy of `fgt_screen`
+has bar routines the title never calls) is reported, not failed. On the
+integration build (`8f79ece8`) the move took ROM0 from 2,617 B free to
+7,847 B (5,390 B in FARCODE). Measured against that build: a whole race
+(WORLD GP 1, `frame_scan.py`) frame for frame the same on both consoles
+(worst 219 of 262 / 270 of 312, after the flag 172 / 209); the race's setup
+frame that runs the arms 2 lines dearer (65 → 67 NTSC, 127 → 129 PAL, of
+262 / 312; NTSC's dearest setup frame, 106, is another and unchanged); the
+title within a line; from power-on through the
+intro, the title, a career and a race to RESULTS, VRAM / CGRAM / OAM equal
+on every frame but seven forced-blank upload frames. With the engine-audio,
+tuning and round-4 race branches merged on top, ROM0 has 2,513 B free.
+
 | scene | features |
 |---|---|
 | title | `fgt_screen`, `fgt_text_bg`, `fgt_title` (the effects and the power-on intro) |
