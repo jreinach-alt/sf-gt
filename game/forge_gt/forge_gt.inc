@@ -241,7 +241,10 @@ SV_VER     = 1                  ; the save format's version: FGT_SAVE_VERSION.
                                 ; empty slot (NEW GAME): no migration. BUMP IT
                                 ; whenever the layout or the meaning of any
                                 ; byte changes (design.md §3 "The career")
-FGT_SAVE_VERSION = 3            ; 3: tuning phase 1's remediation (the
+FGT_SAVE_VERSION = 4            ; 4: lap times (a career's best lap on each
+                                ; circuit, SV_PB, and the block 72 bytes; the
+                                ; course-record block beside the careers).
+                                ; 3: tuning phase 1's remediation (the
                                 ; class lists re-tiered, factory-fitted parts,
                                 ; the works parts: a parts mask means another
                                 ; car). 2: tuning phase 1 (parts by class,
@@ -261,11 +264,19 @@ OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty")
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
-                                ; bytes 52 and 54..63: spare (summed)
+SV_PB      = 54                 ; u16 x FGT_N_TRACKS (54..65): the career's
+                                ; best lap on each circuit, in race ticks (1/60
+                                ; s; 0 = no lap there yet). Lap times and
+                                ; records: design.md §3
+                                ; bytes 52 and 66..71: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
-SV_SIZE    = 64
+SV_SIZE    = 72                 ; (64 until format 4). The battery's claims
+                                ; (three of these and the course records) are
+                                ; held to 256 bytes: an SRAM claim past $FF
+                                ; makes allocator/no_literals.py read every
+                                ; "#256" in the tree as that claim's address
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
 SVC_PAINT  = 1
 SVC_PARTS  = 2                  ; 24-bit mask of fitted parts
@@ -274,6 +285,23 @@ FGT_GARAGE = 4
 FGT_N_PAINTS = 8                ; alternative body ramps; a paint value at or
 FGT_PAINT_OWN = 255             ; above that keeps the model's own colours
 .assert SV_CARS + FGT_GARAGE * SVC_REC = SV_BEST, error, "forge_gt.inc: the garage does not end where the best-place table starts"
+
+; --- the course records (state.toml `rec`; battery claim fgt_rec_ram) -------
+; One block for the whole cartridge, shared by every career: each circuit's
+; quickest lap and the three initials of the career that set it. Its own
+; magic word ('R', then FGT_SAVE_VERSION) and checksum, like a career's; a
+; block that fails either is seeded again from fgt_rec_seed (GENERATED,
+; tools/fgt/rec_seeds.py). Erasing a career does not touch it.
+CR_MAGIC   = 0                  ; 'R', then the save format's version
+CR_SUM     = 2                  ; u16: the magic plus every word from CR_TAB on
+CR_TAB     = 4                  ; FGT_N_TRACKS records of CR_REC bytes:
+CRR_TIME   = 0                  ;   u16: the record, race ticks
+CRR_NAME   = 2                  ;   the holder's three initials (ASCII)
+CR_REC     = 6                  ;   (and a zero byte)
+CR_SIZE    = CR_TAB + FGT_N_TRACKS * CR_REC
+FGT_MAX_LAPS = 6                ; the most laps an event has (US_LAPT's size)
+RES_NEW_PB = 1                  ; (bit 0) US_RES_REC: the race's best lap was a new personal best...
+RES_NEW_CR = 2                  ; (bit 1) ...and a new course record
 
 ; --- the race's orders (state.toml `grid`): one record per car ---------------
 GR_MODEL = 0

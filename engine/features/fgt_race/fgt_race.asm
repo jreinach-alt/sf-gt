@@ -665,6 +665,18 @@ fgtr_arm_far:
     stz z:US_CLOCK + 0
     stz z:US_CLOCK + 2
     stz z:US_CLOCK + 4
+    lda #0                              ; the lap splits (fgtr_split_far)
+    sta f:US_LAPC_LONG
+    ldx #(FGT_MAX_LAPS * 2 - 2)
+:   sta f:US_LAPT_LONG, x
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+    sta f:US_LAPN_LONG
+    rep #$20
+    .a16
     stz z:US_DONE
     stz z:US_EV
     stz z:US_SLIP
@@ -687,6 +699,125 @@ fgtr_arm_far:
     stz a:US_PLN                        ; (the badge's tally)
     jsl fgtr_camera_l
     rtl
+
+; --- fgtr_lap_far: the player's car has crossed the line ---------------------
+; Called from fgtr_track only on a tick the player's car crosses the line (it
+; costs nothing on any other tick): the first crossing is the start; after
+; it, the lap just finished is timed (fgtr_split_far) and the lap's event
+; raised — a chime, or the final-lap call; the crossing past the last lap is
+; the flag, which fgtr_rules raises.
+; CONTRACT fgtr_lap_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       car 0's CF_LAP (just counted up), US_LAPS
+;   out:      the split (fgtr_split_far); EV_LAP or EV_FINAL in US_EV
+;   clobbers: A, N, Z, C, V (X and Y preserved)
+;   assumes:  called with jsl from fgtr_track, car 0 only
+;   tail:     rtl
+fgtr_lap_far:
+    .a16
+    .i16
+    lda a:CAR_LAP
+    cmp #2
+    bcc @out                            ; the first crossing is the start
+    jsr fgtr_split_far                  ; the lap just finished, timed
+    sep #$20
+    .a8
+    lda f:US_LAPS_LONG
+    rep #$20
+    .a16
+    and #255
+    cmp a:CAR_LAP
+    bcc @out                            ; past the last lap: the flag (rules)
+    beq :+
+    lda #EV_LAP
+    tsb z:US_EV
+    rtl
+:   .a16
+    .i16
+    lda #EV_FINAL
+    tsb z:US_EV
+@out:
+    .a16
+    .i16
+    rtl
+
+; --- fgtr_split_far: the lap the player has just finished, timed -------------
+; (fgtr_lap_far's, on the crossing that is not the start.) The race time "now" is the clock's frames / seconds / minutes in
+; race ticks PLUS ONE: fgtr_rules counts this tick into the clock after the
+; cars have moved, so the last lap's end is exactly the race time the clock
+; stops at, and the splits sum to it (docs/fgt/design.md §3 "Lap times and
+; records"). Only while the race runs (US_PHASE 1): after the flag a car
+; driven home that crossed again would not be a lap of the race.
+; CONTRACT fgtr_split_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = car 0's CF_LAP (laps begun: 2 or more), US_PHASE, US_CLOCK,
+;             US_LAPC
+;   out:      US_LAPT[A - 2] = now - US_LAPC (the lap's time), US_LAPC = now,
+;             US_LAPN = A - 1 — unless the race is not running or the lap is
+;             past FGT_MAX_LAPS
+;   clobbers: A, N, Z, C, V (X and Y preserved: fgtr_track goes on with them)
+;   assumes:  called with jsr from fgtr_lap_far (both in FARCODE), car 0 only
+;   tail:     rts
+fgtr_split_far:
+    .a16
+    .i16
+    phx
+    phy
+    dec a
+    dec a                               ; the lap just finished, from 0
+    cmp #FGT_MAX_LAPS
+    bcs @out
+    ldy z:US_PHASE
+    cpy #1
+    bne @out
+    asl
+    tax
+    lda z:US_CLOCK + 4                  ; ((minutes * 60) + seconds) * 60
+    jsr fgtr_x60
+    clc
+    adc z:US_CLOCK + 2
+    jsr fgtr_x60
+    sec                                 ; + frames + this tick
+    adc z:US_CLOCK + 0
+    pha
+    sec
+    sbc f:US_LAPC_LONG
+    sta f:US_LAPT_LONG, x
+    pla
+    sta f:US_LAPC_LONG
+    txa
+    lsr
+    inc a
+    sep #$20
+    .a8
+    sta f:US_LAPN_LONG
+    rep #$20
+    .a16
+@out:
+    .a16
+    .i16
+    ply
+    plx
+    rts
+
+; fgtr_x60: A = A * 60 (A * 64 - A * 4; A below 1093). In/out A16 I16.
+; Clobbers Y. WIDTH-RISK: a pha / ply pair, both 16-bit (2 bytes each).
+fgtr_x60:
+    .a16
+    .i16
+    asl
+    asl
+    pha
+    asl
+    asl
+    asl
+    asl
+    sec
+    sbc 1, s
+    ply
+    rts
 .popseg
 
 ; --- fgtr_tick: one frame of the race ---------------------------------------
@@ -1778,26 +1909,8 @@ fgtr_track:
     inc a:CAR_LAP, x                    ; wrapped: over the line
     cpx #0
     bne @keep
-    ; ---- the player's lap: a chime, or the final-lap call ------------------
-    lda a:CAR_LAP
-    cmp #2
-    bcc @keep                           ; the first crossing is the start
-    sep #$20
-    .a8
-    lda f:US_LAPS_LONG
-    rep #$20
-    .a16
-    and #255
-    cmp a:CAR_LAP
-    bcc @keep                           ; past the last lap: the flag (rules)
-    beq :+
-    lda #EV_LAP
-    tsb z:US_EV
-    bra @keep
-:   .a16
-    .i16
-    lda #EV_FINAL
-    tsb z:US_EV
+    jsl fgtr_lap_far                    ; the player's lap: its time, a chime
+                                        ; or the final-lap call (A clobbered)
 @keep:
     .a16
     .i16

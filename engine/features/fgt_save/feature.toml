@@ -1,6 +1,7 @@
-# fgt_save — SUPERFORGE GT's battery save (global feature): the 64-byte career
+# fgt_save — SUPERFORGE GT's battery save (global feature): the 72-byte career
 # block, and three slots of cartridge RAM that each hold one with a magic word
-# and a checksum.
+# and a checksum; and one block of course records shared by every career, with
+# its own magic word and checksum.
 #
 # The kit's `save` feature is two 32-byte slots with a 24-byte payload — the
 # right shape for a counter, too small for a garage. This is the same contract
@@ -12,4 +13,8 @@ role = "feature"
 
 [[claims.sram]]
 name = "fgt_save_ram"
-bytes = 192
+bytes = 216
+
+[[claims.sram]]
+name = "fgt_rec_ram"
+bytes = 40
