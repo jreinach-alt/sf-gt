@@ -100,10 +100,10 @@ TRACKS = [
             (3776, 2980, 940),    # 0 East Arc, out (onto the front straight)
             (316, 2980, 940),     # 1 West Arc, in
             (316, 1100, 940),     # 2 West Arc, out
-            (1500, 1100, 60),     # 3 bus-stop, in
-            (1564, 1164, 60),     # 4
-            (1700, 1164, 60),     # 5
-            (1764, 1100, 60),     # 6 bus-stop, out
+            (1500, 1100, 60),     # 3 bus-stop, in (phase 2: 126 deep, was 64)
+            (1584, 1226, 60),     # 4
+            (1720, 1226, 60),     # 5
+            (1804, 1100, 60),     # 6 bus-stop, out
             (3776, 1100, 940),    # 7 East Arc, in
         ],
         start=(0, 520),
