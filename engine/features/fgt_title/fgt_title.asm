@@ -267,6 +267,10 @@ fgti_disarm:
     jmp fgti_park
 
 ; --- fgti_nmi: the glow's palette, turned -------------------------------------
+; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
+; it — the title's other code may be in FARCODE, vendor/rom/lorom_4m.cfg)
+.pushseg
+.segment "CODE"
 ; CONTRACT fgti_nmi
 ;   entry:    A8 I16 DB=0
 ;   exit:     A8 I16
@@ -309,6 +313,7 @@ fgti_nmi:
     .a8
     .i16
     rts
+.popseg
 
 ; --- fgti_tick: the frame's effects -------------------------------------------
 ; TICK: ok — a title-screen look, counted in frames of picture; drives nothing
@@ -359,7 +364,7 @@ fgti_tick:
     tya
     asl
     tax
-    lda a:fgti_glow_tiles, x
+    lda f:fgti_glow_tiles, x
     plx
     ora #(FGTI_ATTR_GLOW << 8)
     sta a:FGTI_OAM + FGTI_O_GLOW + 2, x
@@ -438,7 +443,7 @@ fgti_glints:
     cmp #FGTI_GLINT_LEN
     bcs @off
     tax
-    lda a:fgti_glint_seq, x
+    lda f:fgti_glint_seq, x
     and #255
     sta z:TI_T1                         ; the frame's tile
     ldx z:TI_T0
@@ -448,15 +453,15 @@ fgti_glints:
     tya
     asl
     tax
-    lda a:fgti_size_bit, x
+    lda f:fgti_size_bit, x
     tsb z:TI_HI
     plx
-    lda a:fgti_glint_pos + 2, x         ; the 32x32's first OAM word
+    lda f:fgti_glint_pos + 2, x         ; the 32x32's first OAM word
     bra @put
 @small:
     .a16
     .i16
-    lda a:fgti_glint_pos + 0, x         ; ...a 16x16's
+    lda f:fgti_glint_pos + 0, x         ; ...a 16x16's
 @put:
     .a16
     .i16
@@ -523,27 +528,29 @@ fgti_sweep:
     lda z:TI_T0
     bne @bands                          ; placed on the sweep's first frame
     ; ---- the sprites, where the letters are ---------------------------------
-    ldx #0
+    ; (X walks the table, read long — it may be in the far bank — and Y the
+    ; OAM entries)
     ldy #0
+    ldx #0
 @spr:
     .a16
     .i16
-    lda a:fgti_shine_tab + 2, y         ; y: the sprite's first line (as this
+    lda f:fgti_shine_tab + 2, x         ; y: the sprite's first line (as this
     xba                                 ; picture's lines are counted: measured)
-    ora a:fgti_shine_tab + 0, y         ; x (0..255: title_fx.py)
-    sta a:FGTI_OAM + FGTI_O_SHINE + 0, x
-    lda a:fgti_shine_tab + 4, y
+    ora f:fgti_shine_tab + 0, x         ; x (0..255: title_fx.py)
+    sta a:FGTI_OAM + FGTI_O_SHINE + 0, y
+    lda f:fgti_shine_tab + 4, x
     ora #(FGTI_ATTR_SHINE << 8)
-    sta a:FGTI_OAM + FGTI_O_SHINE + 2, x
-    inx
-    inx
-    inx
-    inx
-    tya
+    sta a:FGTI_OAM + FGTI_O_SHINE + 2, y
+    iny
+    iny
+    iny
+    iny
+    txa
     clc
     adc #6
-    tay
-    cpy #(FGTI_SHINE_N * 6)
+    tax
+    cpx #(FGTI_SHINE_N * 6)
     bcc @spr
     ; ---- the bands: the back table's run pointer, then that table on screen -
 @bands:

@@ -3,8 +3,18 @@
 ; =============================================================================
 .scope title
     .include "engine_state_title.inc"
+; THE TITLE RUNS IN THE FAR CODE BANK (FARCODE, $FE: vendor/rom/lorom_4m.cfg),
+; to leave bank $80 to the race and the menu. What stays in $80: the scene's
+; three entry points (scene_mgr's tables hold 16-bit addresses, and jsr them),
+; the VBlank routines sm_nmi_hook jsr's (each file keeps its own in CODE), the
+; text layer's arm (fgt_text_bg, shared) and the thunks the far code calls
+; bank $80 through. DB stays 0 throughout; far tables are read with long
+; addresses. make rom0-check holds the rules (docs/fgt/design.md section 3).
+.segment "FARCODE"
     .include "fgt_screen.asm"
+.segment "CODE"
     .include "fgt_text_bg.asm"
+.segment "FARCODE"
     .include "fgt_title.asm"
     .include "fgt_screen_fade.asm"
     .include "fgt_intro.asm"
@@ -13,19 +23,19 @@ TITLE_PROMPT = 21 * 32 + 10             ; PRESS START's first cell
 TITLE_OPEN   = 24 * 32 + 3              ; the code's message: first cell
 TITLE_GOLD   = (FGT_TEXT_GOLD << 10) | FGTT_PRIO
 
-enter:
+enter_far:
     .a16
     .i16
     lda #FGSC_TITLE
     jsr fgsc_load
     jsr fgsc_card_arm                   ; the intro's card on BG2, CGRAM black
-    jsr fgtb_arm
+    jsl fgtb_arm_l
     jsr fgti_arm
     jsr fgin_arm                        ; the intro from its first frame
     sep #$20
     .a8
     .repeat 4                           ; the (blank) text surface, now, while
-        jsr ::fgtt_nmi                  ; the screen is: power-on VRAM is noise
+        jsl ::fgtt_nmi_l                ; the screen is: power-on VRAM is noise
     .endrepeat
     rep #$20
     .a16
@@ -34,17 +44,18 @@ enter:
     sep #$20
     .a8
     lda #Song::title
-    jsr ::Tad_LoadSongIfChanged
-    jsr ::fade_start_in
+    jsl tad_load_song_l
+    jsl fade_start_in_l
     rep #$20
     .a16
-    rts
+    rtl
 
-exit:
+exit_far:
     .a16
     .i16
     jsr fgin_park
-    jmp fgti_disarm
+    jsr fgti_disarm
+    rtl
 
 ; title_settle: the intro is over — the title from here is the title as it
 ; opened before the intro existed: PRESS START from the top of its blink, the
@@ -57,7 +68,7 @@ title_settle:
     stz z:US_CODEI
     jmp fgti_restart
 
-tick:
+tick_far:
     .a16
     .i16
     lda z:IN_F                          ; the power-on intro first (fgt_intro)
@@ -68,7 +79,7 @@ tick:
     jsr title_settle                    ; over (or skipped): the title, settled
 :   .a16
     .i16
-    rts
+    rtl
 @title:
     .a16
     .i16
@@ -85,7 +96,7 @@ tick:
     bne :+
     ldx #TITLE_PROMPT
     ldy #.loword(::str_press_start)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
 :   .a16
     .i16
     lda z:US_BLINK
@@ -93,7 +104,7 @@ tick:
     bne :+
     ldx #TITLE_PROMPT
     ldy #.loword(::str_press_blank)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
 :   .a16
     .i16
     lda z:US_BLINK
@@ -111,16 +122,16 @@ tick:
     sep #$20
     .a8
     lda #SFX::menu_select
-    jsr ::Tad_QueueSoundEffect
+    jsl tad_sfx_l
     lda #FGT_PAGE_FILE                  ; whose career? (the menu's FILE page)
     sta f:US_PAGE_LONG
-    SM_SWITCH "TITLE", "MENU"
+    jsl title_switch_l                  ; SM_SWITCH "TITLE", "MENU"
     rep #$20
     .a16
 @stay:
     .a16
     .i16
-    rts
+    rtl
 
 ; --- the code ---------------------------------------------------------------
 ; Ten presses on the title, each alone in its frame: the five gears of an H
@@ -151,10 +162,10 @@ title_code_tick:
     asl
     tax
     lda z:ES_INP_PRESS
-    cmp a:title_code, x
+    cmp f:title_code, x
     beq @match
     ldx #0                              ; a miss: start again — from one, if this
-    cmp a:title_code                    ; press is itself the code's first
+    cmp f:title_code                    ; press is itself the code's first
     bne :+
     inx
 :   .a16
@@ -175,18 +186,69 @@ title_code_tick:
     lda #1
     sta f:US_CODE_LONG
     lda #SFX::final_lap
-    jsr ::Tad_QueueSoundEffect
+    jsl tad_sfx_l
     rep #$20
     .a16
     lda #TITLE_GOLD
     sta z:FGTT_ATTR
     ldx #TITLE_OPEN
     ldy #.loword(::str_code_open)
-    jsr ::fgtt_puts
+    jsl ::fgtt_puts_l
     lda #FGTT_PRIO                      ; (PRESS START stays white)
     sta z:FGTT_ATTR
 @out:
     .a16
     .i16
     rts
+
+; --- the near side (bank $80) -------------------------------------------------
+.segment "CODE"
+; the scene's entry points, as scene_mgr's tables name them (A16 I16 DB=0 in
+; and out, as scene_mgr's contract): each the far routine behind a jsl
+enter:
+    .a16
+    .i16
+    jsl enter_far
+    rts
+tick:
+    .a16
+    .i16
+    jsl tick_far
+    rts
+exit:
+    .a16
+    .i16
+    jsl exit_far
+    rts
+
+; thunks: bank $80 routines for the far code, each behind a jsr — the same
+; registers, widths and flags in and out; the contracts are the routines'.
+; The edge's switch stays a macro expansion here, in $80.
+fgtb_arm_l:
+    .a16
+    .i16
+    jsr fgtb_arm
+    rtl
+tad_load_song_l:
+    .a8
+    .i16
+    jsr ::Tad_LoadSongIfChanged
+    rtl
+tad_sfx_l:
+    .a8
+    .i16
+    jsr ::Tad_QueueSoundEffect
+    rtl
+fade_start_in_l:
+    .a8
+    .i16
+    jsr ::fade_start_in
+    rtl
+; WIDTH-RISK: entered A8 I16 (as the PRESS START path calls it); SM_SWITCH's
+; own contract is A8 / I16 in and out.
+title_switch_l:
+    .a8
+    .i16
+    SM_SWITCH "TITLE", "MENU"
+    rtl
 .endscope

@@ -318,7 +318,7 @@ fgin_place:
     sec
     sbc #16
     tax                                 ; q * 4 into fgin_quads
-    lda a:fgin_quads + 2, x
+    lda f:fgin_quads + 2, x
     clc
     adc z:IN_CY
     pha                                 ; y
@@ -332,10 +332,10 @@ fgin_place:
     asl
     ora #FGIN_ATTR
     xba
-    ora a:fgin_flips, x                 ; (x = q * 4: the table is padded)
+    ora f:fgin_flips, x                 ; (x = q * 4: the table is padded)
     ora #FGIN_T_RING
     sta z:IN_W
-    lda a:fgin_quads + 0, x
+    lda f:fgin_quads + 0, x
     clc
     adc z:IN_CX                         ; x
     plx
@@ -396,13 +396,17 @@ fgin_put:
     tya
     lsr
     tax                                 ; k * 2
-    lda a:fgin_x9, x
+    lda f:fgin_x9, x
     tsb z:IN_HI
 :   .a16
     .i16
     rts
 
 ; --- fgin_nmi: the emblem's frames, streamed (VBlank) -------------------------
+; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
+; it — the rest of the intro may be in FARCODE, vendor/rom/lorom_4m.cfg)
+.pushseg
+.segment "CODE"
 ; WIDTH-RISK: entered and left A8 (the NMI hook's width); balanced A16 windows
 ; for the word registers. DAS is re-armed for every row (single-shot).
 ; CONTRACT fgin_nmi
@@ -513,3 +517,4 @@ fgin_nmi:
     sep #$20
     .a8
     rts
+.popseg

@@ -177,6 +177,8 @@ fgsc_fade_card:
     inx
     cpx #ES_FGT_SCR_PBUF_SIZE
     bcc :-
+    phb
+    SF_SET_DB ^fgsc_lvl_tab             ; fgsc_scale's table, DB-relative
     ldx #0
 @c:
     .a16
@@ -188,6 +190,7 @@ fgsc_fade_card:
     inx
     cpx #32
     bcc @c
+    plb                                 ; DB = 0 again
     inc z:FS_DIRTY
     rts
 
@@ -211,7 +214,7 @@ fgsc_fade_image:
     ldx #0
     lda z:FS_L
     cmp #(16 * 32)
-    bcc @c
+    bcc @scaled
 @copy:
     .a16
     .i16
@@ -223,6 +226,11 @@ fgsc_fade_image:
     bcc @copy
     inc z:FS_DIRTY
     rts
+@scaled:
+    .a16
+    .i16
+    phb
+    SF_SET_DB ^fgsc_lvl_tab             ; fgsc_scale's table, DB-relative
 @c:
     .a16
     .i16
@@ -233,6 +241,7 @@ fgsc_fade_image:
     inx
     cpx #ES_FGT_SCR_PBUF_SIZE
     bcc @c
+    plb                                 ; DB = 0 again
     inc z:FS_DIRTY
     rts
 
@@ -255,6 +264,9 @@ fgsc_level:
 
 ; fgsc_scale: A = a BGR555 colour -> A = each channel * level / 16, rounded
 ; (FS_L = level * 32). In/out A16 I16; X kept. Clobbers Y, FS_C, FS_O.
+; DB = ^fgsc_lvl_tab: the table is in the scene's code bank, which may be the
+; far one (its two callers set DB around their loops; it touches only the
+; direct page besides).
 fgsc_scale:
     .a16
     .i16
@@ -262,7 +274,7 @@ fgsc_scale:
     and #31                             ; red
     ora z:FS_L
     tay
-    lda a:fgsc_lvl_tab, y
+    lda a:fgsc_lvl_tab, y               ; FAR-LINT: ok — DB = ^fgsc_lvl_tab (the callers' loops set it)
     and #31
     sta z:FS_O
     lda z:FS_C                          ; green
@@ -274,7 +286,7 @@ fgsc_scale:
     and #31
     ora z:FS_L
     tay
-    lda a:fgsc_lvl_tab, y
+    lda a:fgsc_lvl_tab, y               ; FAR-LINT: ok — DB = ^fgsc_lvl_tab (the callers' loops set it)
     and #31
     asl
     asl
@@ -289,7 +301,7 @@ fgsc_scale:
     and #31
     ora z:FS_L
     tay
-    lda a:fgsc_lvl_tab, y
+    lda a:fgsc_lvl_tab, y               ; FAR-LINT: ok — DB = ^fgsc_lvl_tab (the callers' loops set it)
     and #31
     asl
     asl
@@ -299,6 +311,10 @@ fgsc_scale:
     rts
 
 ; --- fgsc_fade_nmi: the staged palette and card layers (VBlank) --------------
+; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
+; it — the rest of the title may be in FARCODE, vendor/rom/lorom_4m.cfg)
+.pushseg
+.segment "CODE"
 ; WIDTH-RISK: entered and left A8 (the NMI hook's width); one balanced A16
 ; window for the DMA's word registers. FS_CARD and FS_S are words whose high
 ; bytes are always 0 (read and cleared here by their low bytes).
@@ -377,3 +393,4 @@ fgsc_fade_nmi:
     .a8
     .i16
     rts
+.popseg

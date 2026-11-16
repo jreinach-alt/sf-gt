@@ -407,3 +407,48 @@ fgtt_nmi:
     sep #$20
     .a8
     rts
+
+; --- long entries, for code in the far bank (FARCODE) -------------------------
+; A jsr cannot leave its bank, so code in FARCODE ($FE, vendor/rom/lorom_4m.cfg)
+; reaches these with jsl. Each is the routine itself behind a jsr: the same
+; registers, widths and flags in and out (jsr / rts / rtl touch none of them),
+; 4 bytes and 14 cycles more than the jsr.
+; CONTRACT fgtt_puts_l
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       as fgtt_puts
+;   out:      as fgtt_puts
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsl
+;   tail:     rtl
+fgtt_puts_l:
+    .a16
+    .i16
+    jsr fgtt_puts
+    rtl
+; CONTRACT fgtt_putc_l
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       as fgtt_putc
+;   out:      as fgtt_putc
+;   clobbers: A, X, N, Z, C
+;   assumes:  called with jsl
+;   tail:     rtl
+fgtt_putc_l:
+    .a16
+    .i16
+    jsr fgtt_putc
+    rtl
+; CONTRACT fgtt_nmi_l
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       as fgtt_nmi
+;   out:      as fgtt_nmi
+;   clobbers: A, X, Y, N, Z, C, and the channel's $43xx file
+;   assumes:  called with jsl, in VBlank or forced blank (as fgtt_nmi)
+;   tail:     rtl
+fgtt_nmi_l:
+    .a8
+    .i16
+    jsr fgtt_nmi
+    rtl
