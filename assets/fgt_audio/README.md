@@ -530,7 +530,15 @@ Why this order:
   while the engine and an event are sounding instead of displacing either.
   (Since patch 0003 the forked driver also gives a channel playing a
   low-priority effect to ANY new effect when both channels are busy; with
-  the engine and an event playing, a new squeal still waits.)
+  the engine and a normal-class event playing, a new squeal still waits.
+  But the surface loops are low priority themselves, so with the engine on
+  one channel and a surface loop on the other, a new surface loop REPLACES
+  the one playing: a squeal can be cut by a kerb or off-road rumble, and a
+  rumble by a squeal or the other rumble — where upstream would have dropped
+  the newcomer. Measured by the engine-audio audit-2: the engine on one
+  channel, `tyre_squeal` on the other and `kerb_rumble` queued four frames
+  later — the squeal is replaced with 49 ticks left; a whole ROOKIE CUP 1
+  race had six rumble-for-rumble replacements and none of a squeal.)
 - **The rivals' voices at the very end, low priority**: queued only into a
   frame nobody else wants, never ahead of anything, and — the driver giving a
   low-priority effect's channel away — displaced by every event, cue and
@@ -697,7 +705,11 @@ present, lets just go with a generic 2 engine noise."* So:
   queues empty, the driver's last command acknowledged), so a rival command
   never delays anything and is never left waiting. Per frame at most one of:
   a start, a volume step, a pitch (when it moved by 1/64 or more: a rev step
-  or the doppler's turn), a release; volume and pitch both due go in turn.
+  or the doppler's turn), a release; volume and pitch both due go in turn,
+  and after a start (or a fade back in) the pitch goes first — the effect
+  starts silent at its own literal pitch, so it is never heard there
+  (audit-2 N1: the turn was inverted and the voice rose for up to ~14
+  frames at the literal pitch).
   `fgsn_rival` works out what is wanted on alternate frames — even frames
   who is near (effect, volume, the nearest car), odd frames that car's pitch
   and doppler — so the voice's wanted values move 30 times a second (25
