@@ -257,7 +257,9 @@ normal class (`assets/fgt_audio/sound-effects.txt`, `fgt.terrificaudio`;
 dropped while `count_go` and the engine held both effect channels; a
 normal-priority effect takes the engine's interruptible grain at once, so
 the squeal starts on the boost's first frame; the engine note drops out for
-its 0.38 s and returns on its next grain — nothing important loses a
+its 0.38 s and returns on its next grain [corrected in remediation-2: the
+engine note is gone ~0.45 s, the squeal plus a two-frame effect after it —
+audit-2 N9] — nothing important loses a
 channel (`count_go` keeps the other). Re-exported with a tad-compiler that
 reproduces the committed export byte for byte before the change. The
 rocket test now reads the S-DSP: an effect voice starts the squeal's
