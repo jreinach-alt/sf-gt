@@ -869,3 +869,24 @@ def test_cli_collision_exits_nonzero(tmp_path):
     assert "ALLOCATION FAILED" in r.stderr and "VRAM overlap" in r.stderr
     assert not (tmp_path / "out" / "engine_state_s.inc").exists()
     assert not (tmp_path / "out" / "engine_state_globals.inc").exists()
+
+
+def test_rom_ceiling_refuses_a_claim_past_it_and_names_the_space(tmp_path):
+    """game.toml `rom_windows` bounds ROM claims to windows code_windows..N-1:
+    the claim that no longer fits is a budget refusal naming the space, not an
+    ld65 "Missing memory area assignment" for a BANK<N> segment (forge_gt:
+    window 126 is FARCODE)."""
+    a = feature(tmp_path, "blob_a", '[[claims.rom]]\nbytes = 0x8000\n')
+    b = feature(tmp_path, "blob_b", '[[claims.rom]]\nbytes = 0x8000\n')
+    feats = {"blob_a": a, "blob_b": b}
+    body = '[[scene]]\nid = "s"\nfeatures = ["blob_a", "blob_b"]\n'
+    with pytest.raises(AllocationError,
+                       match=r"ROM asset space full: game.toml rom_windows = 2 gives ROM "
+                             r"claims windows 1\.\.1 \(32768 B\); the claims total 65536 B, "
+                             r"and 'blob_\w_rom' \(engine:blob_\w, 32768 B, window 2\)"):
+        allocate(SUB, feats, NO_STATE, manifest(tmp_path, "rom_windows = 2\n" + body))
+    ok = allocate(SUB, feats, NO_STATE, manifest(tmp_path, "rom_windows = 3\n" + body))
+    assert max(p.start // SUB.rom_window_bytes for p in ok.scenes["s"].placements
+               if p.cls == "rom") == 2
+    unbounded = allocate(SUB, feats, NO_STATE, manifest(tmp_path, body))
+    assert unbounded.scenes["s"].placements
