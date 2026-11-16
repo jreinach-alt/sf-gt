@@ -27,11 +27,17 @@ frame's Tad_Process) it reads:
     envelope settings and envelope level;
   * the S-SMP's RAM: the driver's song tick counter, its lag detector, and
     each music channel's bytecode pointer and countdown — the song's own
-    position, tick by tick.
+    position, tick by tick; which effect each effect channel plays and its
+    remaining ticks (the driver's sfx_oneChannelSfxId / sfx_remainingTicks);
+  * the emulator's write counter of each music channel's bytecode pointer in
+    audio RAM: the driver writes it back once each time the channel's
+    countdown runs out and it reads its next note (or rest) — so the count is
+    the channel's NOTE COUNT, every note however short, not a frame sample.
 
 `cost` (the engine-sound profiling build, FGT_ENGPROF): the race to the flag,
-and per frame the beam's (line, dot) at the brackets of fgsn_pitch and
-fgt_engine_send (and of two back-to-back stamps: the stamp's own cost).
+and per frame the beam's (line, dot) at the brackets of fgsn_pitch,
+fgt_engine_send and fgsn_rival (and of two back-to-back stamps: the stamp's
+own cost).
 
 Prints one `FGTENG {json}` line.
 """
@@ -66,6 +72,15 @@ DRV_COUNT_H = 0x0FA3
 DRV_IPTR_L = 0x0FCB
 LASTPAGE = DRV_COUNT_H & 0xFF00
 N_MUSIC = 8
+# ...and the sound-effect channels' state (zero page; read off the binary:
+# the status-port writes `mov CPUIO2, sfx_oneChannelSfxId+0` and the tick's
+# `decw sfx_remainingTicks`)
+DRV_SFX_REMAIN = 0x0010          # u16 x 2 (bit 15: the interruptible flag)
+DRV_SFX_IDS = 0x0014             # u8 x 2 ($ff: none, or not a one-channel effect)
+# each channel's virtual voice (zero page, symbols.rs CHANNEL_VC_*): the pitch
+# and source its notes set, at the tick they play (the S-DSP's own registers
+# follow a tick later, so a frame sampled between shows the note before)
+DRV_VC_PITCH_L, DRV_VC_PITCH_H, DRV_VC_SCRN = 0x004D, 0x0057, 0x0061
 
 
 def setup(frozen: Path) -> None:
@@ -85,6 +100,11 @@ def frame_row(m: Machine, g: play.Career, at: dict) -> list:
     li = DRV_IPTR_L - LASTPAGE
     song = [(z[DRV_IPTR_H + c] << 8 | lp[li + c], lp[lo + c] << 8 | z[DRV_COUNT_L + c])
             for c in range(N_MUSIC)]
+    notes = [m.writes(ARAM, DRV_IPTR_L + c) for c in range(N_MUSIC)]
+    vc = [(z[DRV_VC_PITCH_L + c] | z[DRV_VC_PITCH_H + c] << 8, z[DRV_VC_SCRN + c]) for c in range(N_MUSIC)]
+    sfx = [z[DRV_SFX_IDS], z[DRV_SFX_IDS + 1],
+           (z[DRV_SFX_REMAIN] | z[DRV_SFX_REMAIN + 1] << 8) & 0x7FFF,
+           (z[DRV_SFX_REMAIN + 2] | z[DRV_SFX_REMAIN + 3] << 8) & 0x7FFF]
     voices = [[dsp[v * 16 + 2] | dsp[v * 16 + 3] << 8, dsp[v * 16 + 4], dsp[v * 16],
                dsp[v * 16 + 1], dsp[v * 16 + 5], dsp[v * 16 + 6], dsp[v * 16 + 7], dsp[v * 16 + 8]]
               for v in range(8)]
@@ -101,12 +121,17 @@ def frame_row(m: Machine, g: play.Career, at: dict) -> list:
         "voices": voices,
         "tick": z[DRV_SONG_TICK] | z[DRV_SONG_TICK + 1] << 8, "lag": z[DRV_LAG],
         "song": song,
+        "notes": notes,
+        "vc": vc,
+        "sfx": sfx,
     }
 
 
 def addresses(g: play.Career) -> dict:
     names = ("US_ENG_MODE", "US_ENG_SFX", "US_ENG_KICK", "US_ENG_WAIT", "US_ENG_CHAN",
-             "US_ENG_WANT", "US_ENG_SENT", "US_ENG_CAR", "US_ENG_PAT")
+             "US_ENG_WANT", "US_ENG_SENT", "US_ENG_CAR", "US_ENG_PAT",
+             "US_RIV_MODE", "US_RIV_SFX", "US_RIV_VOL", "US_RIV_VSENT", "US_RIV_WANT",
+             "US_RIV_PSENT", "US_RIV_NEAR", "US_RIV_WAIT")
     starts = {n: g.sym(n)["start"] for n in names}
     lo = min(starts.values())
     hi = max(starts[n] + g.sym(n)["size"] for n in names)
@@ -163,9 +188,9 @@ def cost(frozen: Path, event: int) -> dict:
         out = []
 
         def on_frame(f, car):
-            b = m.read_bytes(W, prof, 24)
-            out.append([b[i] | b[i + 1] << 8 for i in range(0, 24, 2)])
-            m.write_bytes(W, prof, bytes(24))      # a stamp not reached this frame reads 0
+            b = m.read_bytes(W, prof, 32)
+            out.append([b[i] | b[i + 1] << 8 for i in range(0, 32, 2)])
+            m.write_bytes(W, prof, bytes(32))      # a stamp not reached this frame reads 0
 
         g.drive(max_frames=40000, on_frame=on_frame)
         lines = 312 if m.read_u16(W, g.sym("ES_RGN_PAL")["start"]) else 262

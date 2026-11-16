@@ -26,7 +26,18 @@ its pitch every frame it may, through the forked driver's SET_SFX_PITCH
   frames, as offsets of the current pitch by a power of two (the game shifts,
   it does not multiply): turbo -- a flutter of +-27 cents at 15 Hz, dying to
   +-14; exhaust -- a dip of 54 cents and an irregular crackle; both -- the dip
-  and then the flutter.
+  and then the flutter. The pattern follows the VOICE: a car with a factory
+  turbo plays the turbo's pattern stock (and turbo + exhaust's with an
+  exhaust part), as it plays the turbo's sample.
+* the RIVALS -- a rival near the player is heard on the other effect channel,
+  quieter: one rival, its own family's stock loop (`rival_<family>`, the
+  same sample as the player's voice of that family); two or more, PACK, a
+  loop of two engines at once (`rival_pack`, synthesised here: an uneven V8
+  under an even four a little above it, beating slowly). Their effects start
+  silent (the game sets their volume, SET_SFX_VOLUME, and their pitch) and
+  are LOW priority: the forked driver gives a channel playing a low-priority
+  effect to any new effect when both channels are busy, so every event takes
+  the rival's channel and never the player's engine.
 
 `samples` writes the wavs, `audio` rewrites the engine section of
 sound-effects.txt and the engine entries of fgt.terrificaudio (samples list
@@ -50,6 +61,13 @@ FIRING_AT_UNITY = 32000.0 / PERIOD   # 250 Hz at VxPITCH $1000
 NOTE_TICKS = 32000               # the effect's one note: 256 s at 8 ms a tick (the
                                  # driver's limit for an effect is 32735 ticks)
                                  # (the game restarts it if it ever ends)
+# The engine's (re)start: a 12 ms linear GAIN rise instead of an instant
+# key-on at the full level (the old F127 start was a +24..+35 dB burst of high
+# frequency over the steady sound, audit-1 A1-12), then, four ticks in, the
+# same F127 as before, on a slurred second note (no key-on; the game's pitch
+# is held across it by SET_SFX_PITCH) -- so the steady sound is unchanged.
+ATTACK_GAIN = "I26"
+ATTACK_TICKS = 4
 
 # ---- the five characters ----------------------------------------------------
 # gains / shifts: the four firings of the loop (their level and their place
@@ -130,6 +148,13 @@ LIFT_PATTERNS = {
 }
 LIFT_MIN_REV = 8                 # a lift below this step is not heard as one
 
+# ---- the rivals ------------------------------------------------------------------
+RIVAL = "rival_"
+PACK = "pack"                    # the two-engine loop's family name (samples/engine_pack.wav)
+PACK_LOOP = 4096                 # 32 firings of the V8 (8 of its four-firing cycles) and
+PACK_B_FIRINGS = 33              # 33 of the four over them: 53 cents apart, beating at
+PACK_B_LEVEL = 0.80              # 1/32 of the firing rate (5 Hz at a 160 Hz firing)
+
 
 def sfx_name(family: str, variant: str) -> str:
     return f"engine_{family}{variant}"
@@ -146,6 +171,44 @@ def curve(car: str) -> list[int]:
 
 
 # ---- synthesis -------------------------------------------------------------------
+def _even_engine(family: str, n: int, firings: int, seed: int):
+    """An even engine (every firing alike) of `firings` firings in `n` samples:
+    the family's formant rings, fundamental, saturation and roll-off, periodic
+    in n (the firing period n / firings need not be a whole number)."""
+    import numpy as np
+    import gen_audio_samples as G
+    p = FAMILIES[family]
+    per = n / firings
+    t = np.arange(n, dtype=np.float64)
+    tt = t % per
+    pulse = np.zeros(n)
+    for fper, dec, lev in p["formants"]:
+        pulse += lev * np.exp(-tt / dec) * np.sin(G.TAU * tt / fper)
+    pulse /= np.max(np.abs(pulse))
+    pulse += p["fund"] * np.sin(G.TAU * firings * t / n + 0.3)
+    noise = G.shaped_noise(n, lambda k: (k > 3) * (k < 30 * firings) / (1.0 + k / (3.5 * firings)), seed)
+    noise /= np.max(np.abs(noise))
+    x = np.tanh(p["drive"] * (pulse / np.max(np.abs(pulse)) + p["grit"] * noise))
+    spec = np.fft.rfft(x)
+    harm = np.arange(len(spec), dtype=np.float64) / firings
+    spec *= 1.0 / np.sqrt(1.0 + (harm / p["fc"]) ** 2)
+    spec[0] = 0.0
+    x = np.fft.irfft(spec, n)
+    return x / np.max(np.abs(x))
+
+
+def synth_pack():
+    """Two rivals at once: the V8's own loop (uneven, low) eight times over,
+    and an even four 33 firings to its 32 (53 cents above it), so the two beat
+    slowly against each other as two cars a little apart in revs do. Periodic
+    in PACK_LOOP by construction."""
+    import numpy as np
+    a = np.tile(synth("v8", ""), PACK_LOOP // LOOP)
+    b = _even_engine("four", PACK_LOOP, PACK_B_FIRINGS, FAMILIES["four"]["seed"] + 200)
+    x = a + PACK_B_LEVEL * b
+    return x / np.max(np.abs(x))
+
+
 def synth(family: str, variant: str):
     import numpy as np
     import gen_audio_samples as G
@@ -209,6 +272,8 @@ def write_samples(outdir: Path) -> int:
                                note=FAMILIES[fam]["note"] + {"": "", "_t": "; turbo",
                                                              "_x": "; exhaust",
                                                              "_tx": "; turbo + exhaust"}[var])
+    brr += G.write_wav(outdir, sfx_name(PACK, ""), G.finish(synth_pack(), peak=0.70), 0, PERIOD,
+                       note="two rivals at once: a V8 and a four, 53 cents apart, beating slowly")
     return brr
 
 
@@ -216,19 +281,40 @@ def write_samples(outdir: Path) -> int:
 BEGIN, END = "; >>> engine voices", "; <<< engine voices"
 
 
+def family_start(fam: str) -> int:
+    return min(curve(c)[0] for c, v in CAR_VOICES.items() if v["family"] == fam)
+
+
+def rival_names() -> list[str]:
+    return [RIVAL + f for f in FAMILY_ORDER] + [RIVAL + PACK]
+
+
 def sfx_section() -> str:
     out = []
     for fam in FAMILY_ORDER:
-        idle = [c for c, v in CAR_VOICES.items() if v["family"] == fam]
-        start = min(curve(c)[0] for c in idle)
+        start = family_start(fam)
         for var in VARIANTS:
             name = sfx_name(fam, var)
             out.append(
                 f"\n=== {name} === one interruptible\n"
                 f"    ; {FAMILIES[fam]['note']}; the game sets the pitch\n"
-                f"    set_instrument_and_gain {name} F127\n"
+                f"    set_instrument_and_gain {name} {ATTACK_GAIN}\n"
                 f"    set_volume {volume(fam, var)}\n"
-                f"    play_pitch {start} no_keyoff {NOTE_TICKS}\n")
+                f"    play_pitch {start} no_keyoff {ATTACK_TICKS}\n"
+                f"    set_gain F127\n"
+                f"    play_pitch {start} no_keyoff {NOTE_TICKS - ATTACK_TICKS}\n")
+    out.append("\n; The rivals: started SILENT (the game sets the volume with SET_SFX_VOLUME\n"
+               "; as a rival comes near, and the pitch from its speed); low priority, so\n"
+               "; any event takes the channel (vendor/tad/patches/0003).\n")
+    for fam in FAMILY_ORDER + (PACK,):
+        start = family_start("v8" if fam == PACK else fam)
+        what = "two rivals at once" if fam == PACK else f"a rival's engine: {FAMILIES[fam]['note']}"
+        out.append(
+            f"\n=== {RIVAL + fam} === one interruptible\n"
+            f"    ; {what}; the game sets the pitch and the volume\n"
+            f"    set_instrument_and_gain {sfx_name(fam, '')} F127\n"
+            f"    set_volume 0\n"
+            f"    play_pitch {start} no_keyoff {NOTE_TICKS}\n")
     return "".join(out)
 
 
@@ -248,6 +334,7 @@ def sample_entry(name: str, note: str) -> dict:
 
 def write_audio(project_dir: Path) -> None:
     names = [sfx_name(f, v) for f in FAMILY_ORDER for v in VARIANTS]
+    samples = names + [sfx_name(PACK, "")]
     # sound-effects.txt
     sfx = project_dir / "sound-effects.txt"
     text = sfx.read_text()
@@ -261,14 +348,21 @@ def write_audio(project_dir: Path) -> None:
     entries = [sample_entry(n, f"engine voice {n}: a 512-sample loop of four firings "
                                f"(firing period {PERIOD}); one sustained play_pitch, "
                                f"bent by the game (SET_SFX_PITCH)") for n in names]
+    entries.append(sample_entry(sfx_name(PACK, ""), f"two rivals at once: a {PACK_LOOP}-sample loop, "
+                                f"32 firings of the V8 (period {PERIOD}) under {PACK_B_FIRINGS} "
+                                f"of an even four; played by rival_pack"))
+    assert len(entries) == len(samples)
     smp = d["samples"]
     first = next(i for i, s in enumerate(smp) if s["name"].startswith("engine"))
     smp[:] = smp[:first] + entries + [s for s in smp[first:] if not s["name"].startswith("engine")]
     order = d["sound_effects"]
     first = next(i for i, s in enumerate(order) if s.startswith("engine"))
     order[:] = order[:first] + names + [s for s in order[first:] if not s.startswith("engine")]
+    # the rivals: the last effects, in the low-priority class
+    low = d["low_priority_sound_effects"]
+    low[:] = [s for s in low if not s.startswith(RIVAL)] + rival_names()
     proj.write_text(json.dumps(d, indent=2) + "\n")
-    print(f"engine_voices: {len(names)} effects into {sfx.name} and {proj.name}")
+    print(f"engine_voices: {len(names) + len(rival_names())} effects into {sfx.name} and {proj.name}")
 
 
 # ---- the ROM's tables --------------------------------------------------------------
@@ -283,6 +377,31 @@ def part_masks() -> tuple[int, int]:
     assert turbo and exhaust, "engine_voices: the catalogue has no TURBO or no EXHAUST part"
     assert max(turbo, exhaust) < 1 << 24, "engine_voices: a part mask is 24 bits (SVC_PARTS)"
     return turbo, exhaust
+
+
+def voice_variants(car: str) -> list[str]:
+    """The variant each of the four part states (stock, turbo, exhaust, both)
+    plays: a factory turbo is a turbo already."""
+    ft = CAR_VOICES[car]["factory_turbo"]
+    return [("_t" if ft else ""), "_t", ("_tx" if ft else "_x"), "_tx"]
+
+
+def lift_bytes(var: str) -> list[int]:
+    """A lift pattern as the ROM holds it: bit 7 = subtract, bits 0..3 = the
+    shift. Every non-zero entry must be a sign of +-1 and a shift of 1..15:
+    a shift of 0 with a sign (the byte $80) would make fgsn_pitch's
+    `lsr / dex / bne` loop run 65,536 times (audit-1 A1-8)."""
+    pat = LIFT_PATTERNS[var]
+    assert len(pat) == LIFT_FRAMES, (var, len(pat))
+    out = []
+    for i, (s, sh) in enumerate(pat):
+        if (s, sh) == (0, 0):
+            out.append(0)
+            continue
+        assert s in (1, -1) and 1 <= sh <= 15, \
+            f"engine_voices: LIFT_PATTERNS[{var!r}][{i}] = {(s, sh)}: a sign of +-1 and a shift of 1..15, or (0, 0)"
+        out.append((0x80 if s < 0 else 0) | sh)
+    return out
 
 
 def write_inc(outdir: Path) -> None:
@@ -310,17 +429,29 @@ def write_inc(outdir: Path) -> None:
           "fgt_eng_sfx:"]
     for c in cars:
         v = CAR_VOICES[c]
-        vs = [("_t" if v["factory_turbo"] else ""), "_t",
-              ("_tx" if v["factory_turbo"] else "_x"), "_tx"]
-        L.append(f"    .byte {', '.join('SFX::' + sfx_name(v['family'], x) for x in vs)}   ; {c}")
+        L.append(f"    .byte {', '.join('SFX::' + sfx_name(v['family'], x) for x in voice_variants(c))}   ; {c}")
+    L += ["", "; the lift-off pattern per car and variant (stock, turbo, exhaust, both):",
+          "; the pattern's offset in fgt_eng_lift -- the VOICE's, so a car with a",
+          "; factory turbo flutters stock as its sample whines (audit-1 A1-4)",
+          "fgt_eng_patv:"]
+    for c in cars:
+        L.append(f"    .byte {', '.join(str(VARIANTS.index(x) * LIFT_FRAMES) for x in voice_variants(c))}   ; {c}")
     L += ["", "; the lift-off pattern per variant: FGT_ENG_LIFT bytes, one a frame;",
-          "; bit 7 = subtract, bits 0..3 = the shift (0 = no offset)",
+          "; bit 7 = subtract, bits 0..3 = the shift (1..15; 0 = no offset)",
           "fgt_eng_lift:"]
     for var in VARIANTS:
-        pat = LIFT_PATTERNS[var]
-        assert len(pat) == LIFT_FRAMES
-        b = [0 if s == 0 else ((0x80 if s < 0 else 0) | sh) for s, sh in pat]
-        L.append(f"    .byte {', '.join(f'${x:02X}' for x in b)}   ; {var or 'stock'}")
+        L.append(f"    .byte {', '.join(f'${x:02X}' for x in lift_bytes(var))}   ; {var or 'stock'}")
+    L += ["", "; the rivals: each model's curve offset in fgt_eng_pitch (model * FGT_ENG_STEPS * 2)",
+          "; and its rival effect (its family's stock loop, started silent)",
+          "fgt_eng_curve:",
+          f"    .word {', '.join(str(i * STEPS * 2) for i in range(len(cars)))}",
+          "fgt_riv_sfx:",
+          f"    .byte {', '.join('SFX::' + RIVAL + CAR_VOICES[c]['family'] for c in cars)}",
+          "; (FGT_RIV_FIRST / FGT_RIV_PACK, the rivals' block of ids, are main.asm's:",
+          "; fgt_engine_send reads them, outside the race scope this is included in)",
+          f".assert FGT_RIV_FIRST = SFX::{rival_names()[0]} && FGT_RIV_PACK = SFX::{RIVAL + PACK}"
+          f" && FGT_RIV_PACK = FGT_RIV_FIRST + {len(FAMILY_ORDER)}, error,"
+          " \"fgt_engine.inc: the rival effects are not the block main.asm names\""]
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "fgt_engine.inc").write_text("\n".join(L) + "\n")
     print(f"engine_voices: {outdir / 'fgt_engine.inc'} ({len(cars)} cars)")

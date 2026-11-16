@@ -13,6 +13,15 @@
 ; table-driven flourish when the throttle is let go; the main loop's
 ; fgt_engine_send (main.asm) keeps the effect playing and sends the pitch with
 ; the forked driver's SET_SFX_PITCH when nothing else wants the frame's IO slot.
+;
+; The RIVALS: fgsn_rival finds the rivals near the player (the larger of
+; |dx| and |dy| under FGSN_RIV_FAR texels) and says what the other effect
+; channel should play — the nearest one's engine family (rival_<family>), or,
+; with two or more near, rival_pack (two engines at once) — at what pitch (the
+; nearest rival's own curve at the rev step its speed gives, the player's
+; automatic box's map, and a doppler turn of 27 cents either way) and how loud
+; (louder the nearer, quieter than the player's engine). main.asm
+; fgt_rival_send plays it, after the engine, with what IO is left.
 ; TICK: ok — a lift-off flourish counted in frames: an ornament on a sound, not a game rate
 SN_LIFT = ES_FGT_SN + 0                 ; frames of the lift-off pattern still to run
 SN_GAS  = ES_FGT_SN + 2                 ; the throttle bit last frame (CTL_GAS or 0)
@@ -100,41 +109,28 @@ fgsn_arm:
     iny
 :   .a16
     .i16
-    ; ---- the model: its curve (model * 48) and its four effects ------------
+    ; ---- the model: its curve, its four effects and their lift patterns ---
+    sty a:US_ENG_PAT                    ; (scratch: the variant)
     lda a:US_GRID + GR_MODEL            ; car 0: the player
     and #$00FF
     asl
-    asl
-    sta a:US_ENG_PAT                    ; (scratch: model * 4)
-    tya
+    tax
+    lda a:fgt_eng_curve, x              ; model * FGT_ENG_STEPS words
+    sta a:US_ENG_CAR
+    txa
+    asl                                 ; model * 4
     clc
     adc a:US_ENG_PAT
-    tax
+    tax                                 ; model * 4 + variant
+    lda a:fgt_eng_patv, x               ; the lift pattern of the VOICE this car
+    and #$00FF                          ; and its parts play: a factory turbo
+    sta a:US_ENG_PAT                    ; flutters stock (audit-1 A1-4)
     lda a:fgt_eng_sfx, x
     sep #$20
     .a8
     sta a:US_ENG_SFX
     rep #$20
     .a16
-    lda a:US_ENG_PAT                    ; model * 4
-    asl
-    asl                                 ; * 16
-    sta a:US_ENG_CAR
-    asl                                 ; * 32
-    clc
-    adc a:US_ENG_CAR
-    sta a:US_ENG_CAR                    ; model * 48 = FGT_ENG_STEPS words
-    .assert FGT_ENG_STEPS * 2 = 48, error, "fgsn_arm: the curve offset is model * 48"
-    tya                                 ; the pattern: variant * FGT_ENG_LIFT
-    .assert FGT_ENG_LIFT = 20, error, "fgsn_arm: the lift pattern offset is variant * 20"
-    asl
-    asl
-    sta a:US_ENG_PAT                    ; * 4
-    asl
-    asl                                 ; * 16
-    clc
-    adc a:US_ENG_PAT
-    sta a:US_ENG_PAT
     ldx a:US_ENG_CAR
     lda a:fgt_eng_pitch, x              ; idle, until the first tick says otherwise
     sta a:US_ENG_WANT
@@ -149,8 +145,24 @@ fgsn_arm:
     sta a:US_ENG_POLL                   ; (the first frame looks at the driver's report)
     lda #1
     sta a:US_ENG_MODE                   ; fgt_engine_send starts it
+    sta a:US_RIV_MODE                   ; ...and the rivals' voice, when one is near
+    lda #0
+    sta a:US_ENG_HOLD
+    sta a:US_RIV_VOL
+    sta a:US_RIV_VSENT
+    sta a:US_RIV_ON
+    sta a:US_RIV_KICK
+    sta a:US_RIV_WAIT
+    sta a:US_RIV_NEAR
+    sta a:US_RIV_DOP
+    sta a:US_RIV_DCAR
+    sta a:US_RIV_HOLD
+    sta a:US_RIV_ALT
+    lda #FGT_RIV_PACK
+    sta a:US_RIV_SFX
     rep #$20
     .a16
+    stz a:US_RIV_PSENT
     rts
 
 ; --- fgsn_exit: the voice must not outlive the race -----------------------------
@@ -158,7 +170,7 @@ fgsn_arm:
 ; CONTRACT fgsn_exit
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      US_ENG_MODE 2 if the voice was still asked for
+;   out:      US_ENG_MODE / US_RIV_MODE 2 if a voice was still asked for
 ;   clobbers: A, N, Z
 ;   assumes:  nothing
 ;   tail:     rts
@@ -172,6 +184,12 @@ fgsn_exit:
     beq :+
     lda #2
     sta a:US_ENG_MODE
+:   .a8
+    .i16
+    lda a:US_RIV_MODE
+    beq :+
+    lda #2
+    sta a:US_RIV_MODE
 :   .a8
     .i16
     rep #$20
@@ -190,7 +208,9 @@ fgsn_exit:
 ;   out:      at most one effect left in the driver's one-slot queue; a song
 ;             load begun at the flag; pause / unpause sent to the driver;
 ;             the engine's pitch for the frame (US_ENG_WANT), its restart
-;             asked for after a pause, its release at the flag
+;             asked for after a pause, its release at the flag; the rivals'
+;             voice (fgsn_rival: US_RIV_*) likewise; US_ENG_HOLD on a frame
+;             that ran two race ticks
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  once per frame, after fgtr_tick and before the main loop's
 ;             fgt_engine_send and Tad_Process
@@ -276,6 +296,7 @@ fgsn_tick:
     .i16
     lda #1
     sta a:US_ENG_KICK
+    sta a:US_RIV_KICK
     lda #TadCommand::UNPAUSE
 @cmd:
     .a8
@@ -302,16 +323,42 @@ fgsn_tick:
     lda z:US_PHASE
     cmp #2
     bcc @racing                         ; past the flag the sting has the air:
-    lda a:US_ENG_MODE                   ; the engine is released (once)
+    lda a:US_ENG_MODE                   ; the engine is released (once)...
+    cmp #1
+    bne :+
+    lda #2
+    sta a:US_ENG_MODE
+:   .a8
+    .i16
+    lda a:US_RIV_MODE                   ; ...and the rivals' voice
     cmp #1
     bne @out
     lda #2
-    sta a:US_ENG_MODE
+    sta a:US_RIV_MODE
     bra @out
 @racing:
     .a8
     .i16
+    ; a frame that ran two race ticks (PAL, every fifth) is the dearest the
+    ; game has: on it the engine's pitch, the rivals and their sends wait a
+    ; frame (audit-1 A1-1: the engine had pushed PINE RIDGE's merge to 296 of
+    ; 312 lines). The surface grain below still runs (its cadence is counted
+    ; in frames, and it costs a compare).
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    beq :+
+    lda #1
+    sta a:US_ENG_HOLD                   ; (fgt_engine_send clears it)
+    bra @surface
+:   .a8
+    .i16
     jsr fgsn_pitch
+    lda z:US_PHASE                      ; the rivals: once the race is on
+    beq @surface
+    jsr fgsn_rival
+@surface:
+    .a8
+    .i16
     ; ---- one surface loop at a time, every tenth frame ---------------------
     lda z:SN_SURF
     cmp #FGSN_SURFACE_EVERY
@@ -449,6 +496,332 @@ fgsn_pitch:
     sep #$20
     .a8
     FGT_HPROF 1, 8
+    rts
+
+; --- fgsn_rival: the rivals the player can hear --------------------------------
+; Who is near: every rival whose distance from the player — the larger of |dx|
+; and |dy| in world texels, a square around the car, no multiply — is under
+; FGSN_RIV_FAR. The nearest of them gives the voice its pitch and loudness:
+;   * the effect: one rival near, its model's family loop (fgt_riv_sfx); two
+;     or more, rival_pack (two engines at once). A change waits until the new
+;     count has held FGSN_RIV_SWITCH frames, unless the voice is silent;
+;   * the volume: (FGSN_RIV_FAR - d) / 2, at most FGSN_RIV_VMAX — full at
+;     FGSN_RIV_FAR - 2 * FGSN_RIV_VMAX texels and nearer, silent at FGSN_RIV_FAR;
+;   * the pitch: the nearest rival's OWN curve (fgt_eng_curve, fgt_eng_pitch)
+;     at the rev step its speed gives through the player's automatic box
+;     (speed in 64ths of its top speed, then fgtr_rev_tab),
+;     four steps lower off the throttle — the same map fgtr_engine uses;
+;   * the doppler: when the nearest rival's distance has fallen by
+;     FGSN_RIV_DOP texels since the last turn it is closing (the pitch up by
+;     1/64, 27 cents), when it has grown by as much it is going away (down
+;     27 cents): passing the player it drops 54 cents.
+; Nothing near: the volume wanted is 0 (fgt_rival_send fades it out and gives
+; the channel back). The work is split over two frames — even frames who is
+; near (the effect, the volume, the nearest car), odd frames that car's pitch
+; and doppler — so no frame pays for both (each half ~60 % of the whole); the
+; voice is updated 30 times a second (25 PAL).
+; WIDTH-RISK: entered and left A8 I16 (fgsn_tick's window); the body is A16
+; with two A8 windows (the u8 state), each closed before A16 code runs.
+; TICK: ok — a hysteresis counted in frames: how long a new count of the field must hold, not a rate anything is heard at
+FGSN_RIV_SWITCH = 30                    ; frames a new count of the rivals near must hold
+FGSN_RIV_FAR    = 160                   ; texels: a rival further than this is not heard
+FGSN_RIV_VMAX   = 56                    ; its loudest (the channel volume; the player's engine
+                                        ; plays at 110 .. 132: -6 dB and more under it)
+FGSN_RIV_DOP    = 3                     ; texels the distance must move to turn the doppler
+.assert FGSN_RIV_FAR - 2 * FGSN_RIV_VMAX > FGT_CAR_RADIUS * 2, error, "fgsn_rival: full volume must start further out than two cars touching"
+; CONTRACT fgsn_rival
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       CAR_X / CAR_Y / CAR_SPD / CAR_VMAX / CAR_MODEL / CAR_CTL of the six cars
+;   out:      US_RIV_VOL, US_RIV_SFX, US_RIV_WANT, US_RIV_NEAR, US_RIV_DOP, US_RIV_DREF
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  racing (phase 1), after fgtr_tick moved the cars
+;   tail:     rts
+fgsn_rival:
+    .a8
+    .i16
+    FGT_HPROF 6, 8                      ; (the engine-sound profiling build only)
+    lda z:US_FRAMES                     ; the work in two halves, a frame each:
+    lsr                                 ; even, who is near (the five rivals),
+    bcc @near                           ; odd, the nearest one's pitch
+    rep #$20
+    .a16
+    lda a:US_RIV_NEAR
+    and #$00FF
+    beq :+
+    tay
+    jmp @pitch
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    FGT_HPROF 7, 8
+    rts
+@near:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda #FGSN_RIV_FAR
+    sta a:US_RIV_D                      ; the nearest so far: none in hearing
+    stz a:US_RIV_N                      ; how many are
+    ldy #0                              ; who (car * 2; 0: none)
+    ldx #2
+@car:
+    .a16
+    .i16
+    lda a:CAR_X, x
+    sec
+    sbc a:CAR_X
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp #FGSN_RIV_FAR
+    bcs @next
+    sta a:US_RIV_T                      ; |dx|
+    lda a:CAR_Y, x
+    sec
+    sbc a:CAR_Y
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp #FGSN_RIV_FAR
+    bcs @next
+    cmp a:US_RIV_T
+    bcs :+
+    lda a:US_RIV_T                      ; d = the larger of the two
+:   .a16
+    .i16
+    inc a:US_RIV_N
+    cmp a:US_RIV_D
+    bcs @next
+    sta a:US_RIV_D
+    txy
+@next:
+    .a16
+    .i16
+    inx
+    inx
+    cpx #FGT_CAR_STRIDE
+    bcc @car
+    tya
+    bne @heard
+    sep #$20
+    .a8
+    lda #0                              ; nobody near: silence
+    sta a:US_RIV_VOL
+    sta a:US_RIV_NEAR
+    FGT_HPROF 7, 8
+    rts
+@heard:
+    .a16
+    .i16
+    ; ---- how loud -------------------------------------------------------------
+    lda #FGSN_RIV_FAR
+    sec
+    sbc a:US_RIV_D
+    lsr
+    cmp #FGSN_RIV_VMAX
+    bcc :+
+    lda #FGSN_RIV_VMAX
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:US_RIV_VOL
+    ; ---- which effect: the pack, or the nearest one's family -------------------
+    lda a:US_RIV_N
+    cmp #2
+    bcc :+
+    lda #FGT_RIV_PACK
+    bra @fx
+:   .a8
+    .i16
+    rep #$20
+    .a16
+    lda a:CAR_MODEL, y
+    and #$00FF
+    tax
+    sep #$20
+    .a8
+    lda a:fgt_riv_sfx, x
+@fx:
+    .a8
+    .i16
+    cmp a:US_RIV_SFX
+    beq @same
+    pha
+    lda a:US_RIV_VSENT                  ; silent: change it at once
+    beq @take
+    lda a:US_RIV_HOLD
+    inc a
+    sta a:US_RIV_HOLD
+    cmp #FGSN_RIV_SWITCH
+    bcs @take
+    pla                                 ; (not yet: the count must hold)
+    bra @same
+@take:
+    .a8
+    .i16
+    pla
+    sta a:US_RIV_SFX
+@same:
+    .a8
+    .i16
+    lda #0
+    sta a:US_RIV_HOLD
+    tya
+    sta a:US_RIV_NEAR                   ; (the odd frame's car)
+    FGT_HPROF 7, 8
+    rts
+@pitch:
+    .a16
+    .i16
+    ; ---- its pitch: its own curve at the rev step its speed gives -------------
+    lda a:CAR_MODEL, y                  ; its curve's offset
+    and #$00FF
+    asl
+    tax
+    lda a:fgt_eng_curve, x
+    sta a:US_RIV_T
+    ; the speed in 64ths of its top speed — fgtr_engine's map for the player,
+    ; which divides on the ALU; the ALU is the race's (fgt_alu), so here six
+    ; steps of shift and subtract, ~120 cycles for the one car heard
+    lda a:CAR_SPD, y
+    bpl :+
+    lda #0                              ; (going backwards: idle)
+:   .a16
+    .i16
+    ldx #63
+    cmp a:CAR_VMAX, y
+    bcs @q                              ; (at or past its top speed)
+    stz a:US_RIV_N                      ; (the count is spent: the quotient)
+    .repeat 6
+        asl                             ; the remainder * 2 (under $8000: no carry)
+        cmp a:CAR_VMAX, y
+        bcc :+
+        sbc a:CAR_VMAX, y               ; (carry stays set: a 1 bit)
+:       .a16
+        .i16
+        rol a:US_RIV_N
+    .endrepeat
+    ldx a:US_RIV_N
+@q:
+    .a16
+    .i16
+    lda a:fgtr_rev_tab, x
+    and #$00FF
+    tax                                 ; the rev step
+    lda a:CAR_CTL, y
+    and #CTL_GAS
+    bne @onthrottle
+    txa                                 ; off the throttle the note sags, as the
+    sec                                 ; player's does
+    sbc #4
+    bcs @step
+    lda #0
+    bra @step
+@onthrottle:
+    .a16
+    .i16
+    txa
+@step:
+    .a16
+    .i16
+    asl
+    clc
+    adc a:US_RIV_T
+    tax
+    lda a:fgt_eng_pitch, x
+    sta a:US_RIV_T                      ; the pitch, before the doppler
+    ; ---- the doppler -------------------------------------------------------------
+    tya
+    sep #$20
+    .a8
+    cmp a:US_RIV_DCAR
+    beq @samecar
+    sta a:US_RIV_DCAR                   ; another car: no turn yet
+    lda #0
+    sta a:US_RIV_DOP
+    rep #$20
+    .a16
+    lda a:US_RIV_D
+    sta a:US_RIV_DREF
+    bra @dop
+@samecar:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda a:US_RIV_D
+    clc
+    adc #FGSN_RIV_DOP
+    cmp a:US_RIV_DREF
+    bcs :+
+    ldx #1                              ; nearer by FGSN_RIV_DOP: closing
+    bra @turn
+:   .a16
+    .i16
+    lda a:US_RIV_D
+    sec
+    sbc #FGSN_RIV_DOP
+    bcc @dop
+    cmp a:US_RIV_DREF
+    bcc @dop
+    beq @dop
+    ldx #2                              ; further by FGSN_RIV_DOP: going away
+@turn:
+    .a16
+    .i16
+    lda a:US_RIV_D
+    sta a:US_RIV_DREF
+    sep #$20
+    .a8
+    txa
+    sta a:US_RIV_DOP
+    rep #$20
+    .a16
+@dop:
+    .a16
+    .i16
+    lda a:US_RIV_T
+    .repeat 6
+        lsr                             ; 1/64 of the pitch: 27 cents
+    .endrepeat
+    sta a:US_RIV_N                      ; (the count is not needed here)
+    sep #$20
+    .a8
+    lda a:US_RIV_DOP
+    rep #$20
+    .a16
+    beq @want                           ; (flags of the 8-bit load)
+    lsr                                 ; carry: bit 0, 1 = closing
+    lda a:US_RIV_N
+    bcs :+
+    eor #$FFFF                          ; going away: pitch - offset
+    sec
+    adc a:US_RIV_T
+    bra @set
+:   .a16
+    .i16
+    clc
+    adc a:US_RIV_T
+@set:
+    .a16
+    .i16
+    sta a:US_RIV_T
+@want:
+    .a16
+    .i16
+    lda a:US_RIV_T
+    sta a:US_RIV_WANT
+    sep #$20
+    .a8
+    FGT_HPROF 7, 8
     rts
 
 .include "fgt_engine.inc"               ; GENERATED (tools/fgt/engine_voices.py)

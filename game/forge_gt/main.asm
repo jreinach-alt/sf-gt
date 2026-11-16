@@ -540,26 +540,37 @@ fgt_music_tick:
 ; sound-effect queue are empty and the driver has acknowledged the last
 ; command — so the music's volume, the pause and every effect always have the
 ; frame's one IO slot first, and an engine command is never left waiting into
-; the next frame where it could hold one of theirs up.
+; the next frame where it could hold one of theirs up. What the engine leaves,
+; the rivals' voice may have (fgt_rival_send, below): music, then the
+; player's engine, then the rivals.
 ;
 ;   mode 1: the effect must play. If neither effect channel reports it and
-;           one of them is free (Tad_GetSfxIds), queue it again — at most every
-;           FGT_ENG_RETRY frames once the queue has taken it; a lower id (an
-;           event) queued the same frame wins the queue and it waits a frame.
-;           US_ENG_KICK restarts it in place (after a pause). Otherwise send
-;           the pitch if it moved by at least 1/256 of itself (6.8 cents) or
-;           the effect changed channel.
+;           one of them is free (or plays the rivals' low-priority voice,
+;           which the driver gives way: vendor/tad/patches/0003), queue it
+;           again — at most every FGT_ENG_RETRY frames once the queue has
+;           taken it; a lower id (an event) queued the same frame wins the
+;           queue and it waits a frame. US_ENG_KICK restarts it in place
+;           (after a pause). Otherwise send the pitch if it moved by at least
+;           1/256 of itself (6.8 cents) or the effect changed channel.
 ;   mode 2: release it (SET_SFX_PITCH, release bit), then mode 0.
 ; A frame with no pitch due reads nothing from the driver (the report is
 ; looked at every FGT_ENG_POLL + 1 frames to notice a displaced engine), so
 ; it costs a few dozen cycles; a frame that sends costs a couple of hundred
-; (docs/audit/forge_gt-engine-audio-impl.md has the measurement).
+; (docs/audit/forge_gt-engine-audio-impl.md has the measurement). A frame
+; that ran two race ticks (US_ENG_HOLD, set by fgsn_tick) sends nothing: it
+; is the dearest frame the game has (audit-1 A1-1).
 ; TICK: ok — a retry back-off counted in frames: how soon to ask the driver again, not a rate anything is heard at
 FGT_ENG_RETRY   = 8                     ; frames between two starts of the engine effect
 FGT_ENG_POLL    = 7                     ; ...and between two looks at the driver's report with nothing to send
 FGT_ENG_RELEASE = $80                   ; SET_SFX_PITCH parameter 1: release the effect
-FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
+FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8); SET_SFX_VOLUME's likewise
+FGT_DUE_PITCH   = $01                   ; US_ENG_DUE: the engine's pitch is due
+FGT_DUE_LOOKED  = $40                   ; ...: the driver's report was read this frame (US_ENG_IDS)
+FGT_DUE_QUEUED  = $80                   ; ...: the engine queued something this frame
+FGT_RIV_FIRST   = SFX::rival_four       ; the rivals' effects (tools/fgt/engine_voices.py): the
+FGT_RIV_PACK    = SFX::rival_pack       ; last ones, a block — rival_<family> x 5, then the pack
 .assert N_SOUND_EFFECTS < $44, error, "forge_gt: 68+ effects would let the driver's sfx status ports alias the loader's ready word (vendor/tad/patches/0002)"
+.assert FGT_RIV_PACK = N_SOUND_EFFECTS - 1, error, "forge_gt: the rivals' effects must be the last (an id from FGT_RIV_FIRST up is a rival, or $ff none)"
 ; TICK: ok — the routine runs once a frame by design: the IO slot it shares is the driver's one a frame
 ; WIDTH-RISK: entry and exit A16 I16; one A8 window (the driver's calls are
 ; A8, and Tad_GetSfxIds wants I16: X carries both channels' ids); every exit
@@ -568,9 +579,10 @@ FGT_ENG_CHAN9   = $40                   ; ...: sfx channel 9 (clear: 8)
 ; CONTRACT fgt_engine_send
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_ENG_MODE, US_ENG_SFX, US_ENG_WANT, US_ENG_KICK
-;   out:      at most one play-sound-effect queued or one SET_SFX_PITCH queued
-;             (the latter only if this frame's Tad_Process will send it)
+;   in:       US_ENG_MODE, US_ENG_SFX, US_ENG_WANT, US_ENG_KICK, US_ENG_HOLD; US_RIV_*
+;   out:      at most one play-sound-effect queued or one command queued
+;             (either only if this frame's Tad_Process will send it, except
+;             the engine's own start, which a lower id may take the place of)
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  once a frame from the main loop, after fgt_music_tick and
 ;             immediately before Tad_Process
@@ -583,22 +595,26 @@ fgt_engine_send:
     FGT_HPROF 2, 16                     ; 2 .. 3 the routine's)
     sep #$20
     .a8
+    lda a:US_ENG_HOLD
+    beq :+
+    stz a:US_ENG_HOLD                   ; two race ticks ran: everything waits a frame
+    jmp @quit
+:   .a8
+    .i16
+    stz a:US_ENG_DUE
     lda a:US_ENG_MODE
-    beq @none
-    ; ---- most frames: nothing to send, nothing to look at. The driver's
-    ; report is read only when a pitch is due, a restart or release is
-    ; asked for, or every FGT_ENG_POLL frames (to see an engine an event
-    ; has displaced): a few dozen cycles otherwise ---------------------------
+    bne :+
+    jmp @rival
+:   .a8
+    .i16
     cmp #1
     bne @look
-    lda a:US_ENG_KICK
-    bne @look
-    dec a:US_ENG_POLL
-    bmi @repoll
+    ; ---- is a pitch due? It moved by 1/256 of what was sent (computed once
+    ; a frame: audit-1 A1-1) -----------------------------------------------------
     rep #$20
     .a16
     lda a:US_ENG_SENT
-    beq @look16                         ; (never sent: send)
+    beq @due                            ; (never sent: send)
     xba
     and #$00FF                          ; the threshold: 1/256 of what was sent
     pha
@@ -612,29 +628,35 @@ fgt_engine_send:
     .i16
     cmp 1, s
     pla                                 ; (the carry is the compare's)
-    bcs @look16
-    jmp @idle
-@none:
-    .a8
-    .i16
-    rep #$20
-    .a16
-    jmp @idle
-@repoll:
-    .a8
-    .i16
-    lda #FGT_ENG_POLL
-    sta a:US_ENG_POLL
-    bra @look
-@look16:
+    bcc @notdue
+@due:
     .a16
     .i16
     sep #$20
+    .a8
+    lda #FGT_DUE_PITCH
+    sta a:US_ENG_DUE
+    bra @look
+@notdue:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    ; ---- most frames: nothing to send, nothing to look at. The driver's
+    ; report is read only when a pitch is due, a restart or release is
+    ; asked for, or every FGT_ENG_POLL frames (to see an engine an event
+    ; has displaced) ------------------------------------------------------------
+    lda a:US_ENG_KICK
+    bne @look
+    dec a:US_ENG_POLL
+    bpl @rivaljmp
+    lda #FGT_ENG_POLL
+    sta a:US_ENG_POLL
 @look:
     .a8
     .i16
-    jsr Tad_GetSfxIds                   ; X = channel 8's effect | channel 9's << 8
-    bcc @quit                           ; (not current: the last command unacknowledged)
+    jsr fgt_sfx_ids                     ; X = channel 8's effect | channel 9's << 8
+    bcc @quit                           ; (not current: nothing can be sent this frame)
     rep #$20
     .a16
     txa
@@ -653,25 +675,31 @@ fgt_engine_send:
     bne @off                            ; (released, or the song load ended it)
     lda a:US_ENG_WAIT
     bne @wait
-    ; only into a FREE effect channel: with two effects playing the driver
-    ; would put it in place of one of them (the interruptible one), cutting
-    ; an event short; it comes back when one of them ends
+    ; only into a FREE effect channel, or one playing the rivals' voice (a
+    ; low-priority effect: the driver gives that one way): with two events
+    ; playing the driver would put it in place of one of them, cutting it
+    ; short; it comes back when one of them ends. A free channel reports
+    ; $ff, the rivals' effects are the ids from FGT_RIV_FIRST up.
     rep #$20
     .a16
     txa
     sep #$20
     .a8
-    cmp #$FF
-    beq @start
+    cmp #FGT_RIV_FIRST
+    bcs @start
     xba
-    cmp #$FF
-    beq @start
-    bra @quit
+    cmp #FGT_RIV_FIRST
+    bcs @start
+@rivaljmp:
+    .a8
+    .i16
+    jmp @rival
 @wait:
     .a8
     .i16
     dec a
     sta a:US_ENG_WAIT
+    jmp @rival
 @quit:
     .a8
     .i16
@@ -684,7 +712,7 @@ fgt_engine_send:
     .i16
     lda #0
     sta a:US_ENG_MODE
-    bra @quit
+    jmp @rival
 @playing:
     .a8
     .i16
@@ -733,25 +761,9 @@ fgt_engine_send:
     tya
     cmp a:US_ENG_CHAN
     bne @send                           ; another channel: it has not had it yet
-    rep #$20
-    .a16
-    lda a:US_ENG_SENT
-    xba
-    and #$00FF                          ; the threshold: 1/256 of what was sent
-    pha
-    lda a:US_ENG_WANT
-    sec
-    sbc a:US_ENG_SENT
-    bpl :+
-    eor #$FFFF
-    inc a                               ; |want - sent|
-:   .a16
-    .i16
-    cmp 1, s
-    pla                                 ; (the carry is the compare's)
-    sep #$20
-    .a8
-    bcc @out                            ; moved by less: not worth a command
+    lda a:US_ENG_DUE
+    and #FGT_DUE_PITCH
+    beq @rival                          ; moved by less: not worth a command
 @send:
     .a8
     .i16
@@ -778,7 +790,7 @@ fgt_engine_send:
 .else                                   ; effect plays, its pitch is never sent
     jsr Tad_QueueCommandIfIdle
 .endif
-    bcc @out
+    bcc @out                            ; (refused: the rivals would be too)
     lda a:US_ENG_WANT
     sta a:US_ENG_SENT
     lda a:US_ENG_WANT + 1
@@ -786,12 +798,490 @@ fgt_engine_send:
 @out:
     .a8
     .i16
+    lda #FGT_DUE_QUEUED                 ; (the frame's IO is spoken for, or an
+    tsb a:US_ENG_DUE                    ; event has the queue: the rivals wait)
+@rival:
+    .a8
+    .i16
+    lda a:US_ENG_DUE
+    bmi :+
+.ifndef FGT_ENGINE_NOPITCH              ; (the control build: no rivals' voice)
+    jsr fgt_rival_send
+.endif
+:   .a8
+    .i16
     rep #$20
     .a16
 @idle:
     .a16
     .i16
     FGT_HPROF 3, 16
+    rts
+
+; --- fgt_sfx_ids: the driver's report, read at most once a frame ----------------
+; WIDTH-RISK: entered and left A8 I16 (fgt_engine_send's window).
+; CONTRACT fgt_sfx_ids
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   out:      carry set and X = channel 8's effect id | channel 9's << 8
+;             ($ff none) if the report is current; carry clear if not
+;   clobbers: A, X, N, Z, C
+;   assumes:  fgt_engine_send cleared US_ENG_DUE this frame
+;   tail:     rts
+fgt_sfx_ids:
+    .a8
+    .i16
+    lda a:US_ENG_DUE
+    and #FGT_DUE_LOOKED
+    bne @have
+    jsr Tad_GetSfxIds
+    bcc @no
+    stx a:US_ENG_IDS
+    lda #FGT_DUE_LOOKED
+    tsb a:US_ENG_DUE
+    sec
+    rts
+@have:
+    .a8
+    .i16
+    ldx a:US_ENG_IDS
+    sec
+@no:
+    .a8
+    .i16
+    rts
+
+; --- fgt_rival_send: the rivals' voice, with what the engine leaves -------------
+; The second effect channel plays the rivals near the player (fgt_snd.asm
+; fgsn_rival says which effect, how loud, what pitch): a low-priority effect,
+; started silent into a FREE channel only while the player's engine plays on
+; the other, then faded with the forked driver's SET_SFX_VOLUME
+; (vendor/tad/patches/0003) and bent with SET_SFX_PITCH. Every event that
+; finds both channels busy takes the rivals' channel (the driver gives a
+; low-priority effect way), and this starts it again, silent, when that
+; channel is free once more: it fades back in.
+;
+; It runs only when the engine has queued nothing this frame, and queues only
+; through Tad_QueueCommandIfIdle / Tad_QueueSoundEffectIfIdle — so music,
+; then the player's engine, then the rivals: one IO transaction a frame,
+; theirs only when nobody else wants it. Per frame at most ONE of:
+;   * a start (US_RIV_SFX), or its restart in place after a pause;
+;   * a volume: when the wanted volume differs from the sent one by
+;     FGT_RIV_VSTEP or more (or is 0 and the sent one is not), a step of at
+;     most FGT_RIV_VMOVE towards it;
+;   * a pitch: when the wanted pitch moved by 1/64 of the sent one (27 cents)
+;     or more — a rev step or the doppler's turn;
+;     (both due: the one not sent last time);
+;   * a release, once nothing is near and the volume sent is 0, or at the
+;     flag / the race's exit (US_RIV_MODE 2).
+; Another effect wanted (one rival / the pack): the playing one is faded to
+; 0 first, then the new one started (the driver gives the old one's channel).
+; The report is read when something is due, or every FGT_ENG_POLL + 1
+; frames while the voice should sound (to see it come back after an event).
+FGT_RIV_VSTEP = 4                       ; volume units worth a command
+FGT_RIV_VMOVE = 8                       ; the most one command moves it
+; WIDTH-RISK: entered and left A8 I16 (fgt_engine_send's window); two A16
+; islands (the pitch arithmetic, the parameter words), each closed before
+; the A8 code after it.
+; CONTRACT fgt_rival_send
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       US_RIV_MODE / SFX / VOL / VSENT / WANT / PSENT / KICK / WAIT, US_ENG_SFX
+;   out:      at most one effect or command queued, only if this frame's
+;             Tad_Process sends it
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  fgt_engine_send's tail: the engine queued nothing this frame
+;   tail:     rts
+fgt_rival_send:
+    .a8
+    .i16
+    lda a:US_RIV_WAIT                   ; the retry back-off runs every frame
+    beq :+
+    dec a
+    sta a:US_RIV_WAIT
+:   .a8
+    .i16
+    lda a:US_RIV_MODE
+    bne :+
+    rts
+:   .a8
+    .i16
+    cmp #1
+    bne @look                           ; (mode 2: release)
+    lda a:US_RIV_KICK
+    bne @look
+    lda a:US_RIV_VOL                    ; nothing wanted, nothing sent, nothing
+    ora a:US_RIV_VSENT                  ; playing: idle
+    ora a:US_RIV_ON
+    bne :+
+    rts
+:   .a8
+    .i16
+    jsr fgt_riv_due                     ; something to send?
+    sta a:US_RIV_DUE                    ; (kept for @steady: worked out once)
+    bcs @look
+    lda a:US_ENG_DUE                    ; ...or the report is in hand already
+    and #FGT_DUE_LOOKED
+    bne @look
+    lda a:US_ENG_POLL                   ; ...or the engine's poll moment
+    beq @look
+    rts
+@look:
+    .a8
+    .i16
+    jsr fgt_sfx_ids
+    bcs :+
+    rts
+:   .a8
+    .i16
+    ; ---- which channel plays a rival (an id FGT_RIV_FIRST .. FGT_RIV_PACK) ----
+    rep #$20
+    .a16
+    txa
+    sep #$20
+    .a8
+    ldy #0
+    cmp #FGT_RIV_FIRST
+    bcc :+
+    cmp #FGT_RIV_PACK + 1
+    bcc @found
+:   .a8
+    .i16
+    iny
+    xba
+    cmp #FGT_RIV_FIRST
+    bcc @none
+    cmp #FGT_RIV_PACK + 1
+    bcc @found
+@none:
+    .a8
+    .i16
+    ; ---- not playing ----------------------------------------------------------
+    lda #0
+    sta a:US_RIV_ON
+    sta a:US_RIV_KICK                   ; (nothing to restart: it starts anew)
+    sta a:US_RIV_VSENT                  ; (nothing sounds: its volume is due again)
+    lda a:US_RIV_MODE
+    cmp #1
+    beq :+
+    lda #0                              ; (released, or the song load ended it)
+    sta a:US_RIV_MODE
+    rts
+:   .a8
+    .i16
+    lda a:US_RIV_VOL
+    bne :+
+    rts                                 ; nobody near: nothing to start
+:   .a8
+    .i16
+    lda a:US_RIV_WAIT
+    beq @free
+    rts                                 ; (a start not yet heard: wait for it)
+@free:
+    .a8
+    .i16
+    jsr fgt_riv_other                   ; the engine on one channel, the other free?
+    bcs :+
+    rts
+:   .a8
+    .i16
+    lda a:US_RIV_SFX
+    jsr Tad_QueueSoundEffectIfIdle
+    bcs @started
+    rts
+@found:
+    .a8
+    .i16
+    ; ---- playing (A = its effect, Y = its channel) ----------------------------
+    pha
+    lda a:US_RIV_MODE
+    cmp #1
+    beq :+
+    pla
+    jmp @release
+:   .a8
+    .i16
+    lda a:US_RIV_KICK                   ; the pause keyed it off: again, in place
+    beq :+
+    pla
+    lda a:US_RIV_SFX
+    bra @restart
+:   .a8
+    .i16
+    pla
+    cmp a:US_RIV_SFX
+    beq @steady
+    ; ---- another effect is wanted: this one faded out first ---------------------
+    lda a:US_RIV_VSENT
+    beq :+
+    lda #0
+    jmp @volto
+:   .a8
+    .i16
+    lda a:US_RIV_SFX
+@restart:
+    .a8
+    .i16
+    pha
+    jsr fgt_riv_other                   ; only with the engine on the other channel
+    pla                                 ; (it takes this channel: the old one is
+    bcs :+                              ; low priority, the driver gives it way)
+    rts
+:   .a8
+    .i16
+    jsr Tad_QueueSoundEffectIfIdle
+    bcs @started
+    rts
+@started:
+    .a8
+    .i16
+    lda #FGT_ENG_RETRY
+    sta a:US_RIV_WAIT
+    lda #1
+    sta a:US_RIV_ON
+    lda #0
+    sta a:US_RIV_KICK
+    sta a:US_RIV_VSENT                  ; it starts silent
+    sta a:US_RIV_PSENT                  ; ...and needs its pitch
+    sta a:US_RIV_PSENT + 1
+    rts
+@steady:
+    .a8
+    .i16
+    lda a:US_RIV_VOL
+    ora a:US_RIV_VSENT
+    bne :+
+    jmp @release                        ; silent and nobody near: give it back
+:   .a8
+    .i16
+    lda a:US_RIV_DUE                    ; A bit 0 the volume, bit 1 the pitch
+    bne :+
+    rts
+:   .a8
+    .i16
+    cmp #3
+    bne :+
+    lda a:US_RIV_ALT                    ; both: the one not sent last
+    inc a
+:   .a8
+    .i16
+    lsr
+    bcc @pitch
+    lda a:US_RIV_VOL
+@volto:
+    .a8
+    .i16
+    ; ---- the volume: a step of at most FGT_RIV_VMOVE towards A ----------------
+    sec
+    sbc a:US_RIV_VSENT
+    bcs @up
+    cmp #<(-FGT_RIV_VMOVE)         ; (negative: down)
+    bcs @move
+    lda #<(-FGT_RIV_VMOVE)
+    bra @move
+@up:
+    .a8
+    .i16
+    cmp #FGT_RIV_VMOVE
+    bcc @move
+    lda #FGT_RIV_VMOVE
+@move:
+    .a8
+    .i16
+    clc
+    adc a:US_RIV_VSENT
+    pha
+    rep #$20
+    .a16
+    and #$00FF
+    tax                                 ; parameter 0: the volume
+    sep #$20
+    .a8
+    tya                                 ; 0 / 1: the channel
+    beq :+
+    lda #FGT_ENG_CHAN9
+:   .a8
+    .i16
+    rep #$20
+    .a16
+    and #$00FF
+    tay                                 ; parameter 1
+    sep #$20
+    .a8
+    lda #TadCommand::SET_SFX_VOLUME
+    jsr Tad_QueueCommandIfIdle
+    pla
+    bcc :+
+    sta a:US_RIV_VSENT
+    lda #0
+    sta a:US_RIV_ALT
+:   .a8
+    .i16
+    rts
+@pitch:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda a:US_RIV_WANT
+    and #$3FFF                          ; VxPITCH is 14 bits
+    cpy #0
+    beq :+
+    ora #(FGT_ENG_CHAN9 << 8)
+:   .a16
+    .i16
+    tax                                 ; X low byte = parameter 0
+    xba
+    and #$00FF
+    tay                                 ; Y = parameter 1
+    sep #$20
+    .a8
+    lda #TadCommand::SET_SFX_PITCH
+    jsr Tad_QueueCommandIfIdle
+    bcc :+
+    rep #$20
+    .a16
+    lda a:US_RIV_WANT
+    sta a:US_RIV_PSENT
+    sep #$20
+    .a8
+    lda #1
+    sta a:US_RIV_ALT
+:   .a8
+    .i16
+    rts
+@release:
+    .a8
+    .i16
+    tya                                 ; 0 / 1: the channel
+    beq :+
+    lda #FGT_ENG_CHAN9
+:   .a8
+    .i16
+    ora #FGT_ENG_RELEASE
+    ; WIDTH-RISK: tay in A8/I16 copies B into Y's high byte; only the low
+    ; byte is used (the driver's call stores parameter 1 as one byte)
+    tay
+    ldx #0
+    lda #TadCommand::SET_SFX_PITCH
+    jsr Tad_QueueCommandIfIdle
+    bcc :+
+    lda #0
+    sta a:US_RIV_ON
+    lda a:US_RIV_MODE
+    cmp #1
+    beq :+
+    lda #0                              ; (mode 2: done)
+    sta a:US_RIV_MODE
+:   .a8
+    .i16
+    rts
+
+; --- fgt_riv_due: what the rivals' voice has to send -----------------------------
+; WIDTH-RISK: entered and left A8 I16; one A16 island (the pitch threshold).
+; CONTRACT fgt_riv_due
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   out:      carry set if something is due; A bit 0 the volume, bit 1 the pitch
+;   clobbers: A, N, Z, C
+;   assumes:  nothing
+;   tail:     rts
+fgt_riv_due:
+    .a8
+    .i16
+    phx
+    ldx #0
+    lda a:US_RIV_VOL
+    cmp a:US_RIV_VSENT
+    beq @pitch
+    lda a:US_RIV_VOL
+    beq @vol                            ; fading out: every step to 0
+    sec
+    sbc a:US_RIV_VSENT
+    bcs :+
+    eor #$FF
+    inc a
+:   .a8
+    .i16
+    cmp #FGT_RIV_VSTEP
+    bcc @pitch
+@vol:
+    .a8
+    .i16
+    ldx #1
+@pitch:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda a:US_RIV_PSENT
+    beq @pdue                           ; (never sent: send)
+    .repeat 6
+        lsr                             ; the threshold: 1/64 of what was sent
+    .endrepeat
+    pha
+    lda a:US_RIV_WANT
+    sec
+    sbc a:US_RIV_PSENT
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp 1, s
+    pla
+    bcc @pend
+@pdue:
+    .a16
+    .i16
+    inx
+    inx
+@pend:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    txa
+    plx
+    cmp #1                              ; carry: something is due
+    rts
+
+; --- fgt_riv_other: may the rivals' voice start? ------------------------------
+; Only into a FREE channel with the player's engine on the other one (US_ENG_IDS:
+; read this frame) — never in place of an event, never with the engine away.
+; WIDTH-RISK: entered and left A8 I16.
+; CONTRACT fgt_riv_other
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   out:      carry set if one channel plays the engine and the other is free
+;             or plays the rivals' voice (Y = the rivals' channel, if found)
+;   clobbers: A, N, Z, C
+;   assumes:  fgt_sfx_ids succeeded this frame
+;   tail:     rts
+fgt_riv_other:
+    .a8
+    .i16
+    lda a:US_ENG_IDS
+    cmp a:US_ENG_SFX
+    beq @eng8
+    lda a:US_ENG_IDS + 1
+    cmp a:US_ENG_SFX
+    bne @no
+    lda a:US_ENG_IDS                    ; the engine on 9: is 8 free (or the rivals')?
+    bra @other
+@eng8:
+    .a8
+    .i16
+    lda a:US_ENG_IDS + 1
+@other:
+    .a8
+    .i16
+    cmp #FGT_RIV_FIRST                  ; $ff (free) or a rival's: from FGT_RIV_FIRST up
+    rts
+@no:
+    .a8
+    .i16
+    clc
     rts
 ; each circuit's own song (assets/fgt_audio/README.md has the reasons): the
 ; coast, the mountain road, the city at night, the desert, the short ring,
@@ -833,6 +1323,9 @@ MAIN:
     sta f:US_MWAIT_LONG
     sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
     sta f:US_ENG_MODE_LONG              ; no engine voice until a race arms one
+    sta f:US_RIV_MODE_LONG              ; ...nor the rivals' voice
+    sta f:US_RIV_WAIT_LONG
+    sta f:US_ENG_HOLD_LONG
     ldx #0
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
     jsr Tad_QueueCommandOverride

@@ -226,10 +226,10 @@ TAD_MIN_TICK_CLOCK = 64
     ;; CAUTION: This command does not change the echo volume.
     SET_GLOBAL_VOLUMES = 20
 
-    ;; SUPERFORGE FORK — NOT UPSTREAM TAD. The two commands below exist only
-    ;; in the driver built with vendor/tad/patches/0001 and 0002, and only an
-    ;; API assembled with `TAD_SUPERFORGE_FORK` (TAD_IO_VERSION 22) links
-    ;; against that driver. See vendor/tad/README.md.
+    ;; SUPERFORGE FORK — NOT UPSTREAM TAD. The three commands below exist
+    ;; only in the driver built with vendor/tad/patches/0001, 0002 and 0003,
+    ;; and only an API assembled with `TAD_SUPERFORGE_FORK` (TAD_IO_VERSION
+    ;; 23) links against that driver. See vendor/tad/README.md.
 
     ;; Set a music channel's DETUNE — an i16 VxPITCH offset added to every
     ;; play_note and portamento on that channel (patch 0001).
@@ -252,6 +252,16 @@ TAD_MIN_TICK_CLOCK = 64
     ;; every later note of the effect, until the channel starts another one.
     ;; Which channel plays which effect: `Tad_GetSfxIds`.
     SET_SFX_PITCH = 24
+
+    ;; Set a SOUND-EFFECT channel's volume (patch 0003).
+    ;;
+    ;;  * parameter0: the volume, 0 .. 255 (as the `set_volume` instruction)
+    ;;  * parameter1: 0c000000 — c = sfx channel (0 = 8, 1 = 9)
+    ;;
+    ;; Ignored unless that channel is playing an effect. (Patch 0003 also
+    ;; makes a channel playing a LOW-PRIORITY effect give way to any new
+    ;; effect when both channels are busy.)
+    SET_SFX_VOLUME = 26
 .endenum
 
 
@@ -404,6 +414,18 @@ TAD_MIN_TICK_CLOCK = 64
 ;; I unknown
 ;; DB access lowram
 .import Tad_QueueCommandIfIdle
+
+;; SUPERFORGE FORK (patch 0003) — queue a sound effect only if this frame's
+;; `Tad_Process` will send it (the same conditions as
+;; `Tad_QueueCommandIfIdle`), so it never takes a slot from anything queued
+;; this frame and never waits into the next. Call it last.
+;;
+;; IN: A = sound effect id
+;; OUT: carry set if the effect was queued (at the centre pan)
+;; A8
+;; I unknown
+;; DB access lowram
+.import Tad_QueueSoundEffectIfIdle
 
 ;; Which effect each sound-effect channel is playing (the forked driver's
 ;; status ports).

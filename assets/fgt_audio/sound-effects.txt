@@ -174,122 +174,202 @@
 
 === engine_four === one interruptible
     ; small four: even and buzzy; the game sets the pitch
-    set_instrument_and_gain engine_four F127
+    set_instrument_and_gain engine_four I26
     set_volume 112
-    play_pitch 1016 no_keyoff 32000
+    play_pitch 1016 no_keyoff 4
+    set_gain F127
+    play_pitch 1016 no_keyoff 31996
 
 === engine_four_t === one interruptible
     ; small four: even and buzzy; the game sets the pitch
-    set_instrument_and_gain engine_four_t F127
+    set_instrument_and_gain engine_four_t I26
     set_volume 112
-    play_pitch 1016 no_keyoff 32000
+    play_pitch 1016 no_keyoff 4
+    set_gain F127
+    play_pitch 1016 no_keyoff 31996
 
 === engine_four_x === one interruptible
     ; small four: even and buzzy; the game sets the pitch
-    set_instrument_and_gain engine_four_x F127
+    set_instrument_and_gain engine_four_x I26
     set_volume 126
-    play_pitch 1016 no_keyoff 32000
+    play_pitch 1016 no_keyoff 4
+    set_gain F127
+    play_pitch 1016 no_keyoff 31996
 
 === engine_four_tx === one interruptible
     ; small four: even and buzzy; the game sets the pitch
-    set_instrument_and_gain engine_four_tx F127
+    set_instrument_and_gain engine_four_tx I26
     set_volume 126
-    play_pitch 1016 no_keyoff 32000
+    play_pitch 1016 no_keyoff 4
+    set_gain F127
+    play_pitch 1016 no_keyoff 31996
 
 === engine_v8 === one interruptible
     ; V8: the uneven burble, low; the game sets the pitch
-    set_instrument_and_gain engine_v8 F127
+    set_instrument_and_gain engine_v8 I26
     set_volume 118
-    play_pitch 688 no_keyoff 32000
+    play_pitch 688 no_keyoff 4
+    set_gain F127
+    play_pitch 688 no_keyoff 31996
 
 === engine_v8_t === one interruptible
     ; V8: the uneven burble, low; the game sets the pitch
-    set_instrument_and_gain engine_v8_t F127
+    set_instrument_and_gain engine_v8_t I26
     set_volume 118
-    play_pitch 688 no_keyoff 32000
+    play_pitch 688 no_keyoff 4
+    set_gain F127
+    play_pitch 688 no_keyoff 31996
 
 === engine_v8_x === one interruptible
     ; V8: the uneven burble, low; the game sets the pitch
-    set_instrument_and_gain engine_v8_x F127
+    set_instrument_and_gain engine_v8_x I26
     set_volume 132
-    play_pitch 688 no_keyoff 32000
+    play_pitch 688 no_keyoff 4
+    set_gain F127
+    play_pitch 688 no_keyoff 31996
 
 === engine_v8_tx === one interruptible
     ; V8: the uneven burble, low; the game sets the pitch
-    set_instrument_and_gain engine_v8_tx F127
+    set_instrument_and_gain engine_v8_tx I26
     set_volume 132
-    play_pitch 688 no_keyoff 32000
+    play_pitch 688 no_keyoff 4
+    set_gain F127
+    play_pitch 688 no_keyoff 31996
 
 === engine_flat === one interruptible
     ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
-    set_instrument_and_gain engine_flat F127
+    set_instrument_and_gain engine_flat I26
     set_volume 114
-    play_pitch 786 no_keyoff 32000
+    play_pitch 786 no_keyoff 4
+    set_gain F127
+    play_pitch 786 no_keyoff 31996
 
 === engine_flat_t === one interruptible
     ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
-    set_instrument_and_gain engine_flat_t F127
+    set_instrument_and_gain engine_flat_t I26
     set_volume 114
-    play_pitch 786 no_keyoff 32000
+    play_pitch 786 no_keyoff 4
+    set_gain F127
+    play_pitch 786 no_keyoff 31996
 
 === engine_flat_x === one interruptible
     ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
-    set_instrument_and_gain engine_flat_x F127
+    set_instrument_and_gain engine_flat_x I26
     set_volume 128
-    play_pitch 786 no_keyoff 32000
+    play_pitch 786 no_keyoff 4
+    set_gain F127
+    play_pitch 786 no_keyoff 31996
 
 === engine_flat_tx === one interruptible
     ; flat engine: pairs of firings, a half-rate rumble; the game sets the pitch
-    set_instrument_and_gain engine_flat_tx F127
+    set_instrument_and_gain engine_flat_tx I26
     set_volume 128
-    play_pitch 786 no_keyoff 32000
+    play_pitch 786 no_keyoff 4
+    set_gain F127
+    play_pitch 786 no_keyoff 31996
 
 === engine_six === one interruptible
     ; smooth six: even, tonal, mellow; the game sets the pitch
-    set_instrument_and_gain engine_six F127
+    set_instrument_and_gain engine_six I26
     set_volume 112
-    play_pitch 918 no_keyoff 32000
+    play_pitch 918 no_keyoff 4
+    set_gain F127
+    play_pitch 918 no_keyoff 31996
 
 === engine_six_t === one interruptible
     ; smooth six: even, tonal, mellow; the game sets the pitch
-    set_instrument_and_gain engine_six_t F127
+    set_instrument_and_gain engine_six_t I26
     set_volume 112
-    play_pitch 918 no_keyoff 32000
+    play_pitch 918 no_keyoff 4
+    set_gain F127
+    play_pitch 918 no_keyoff 31996
 
 === engine_six_x === one interruptible
     ; smooth six: even, tonal, mellow; the game sets the pitch
-    set_instrument_and_gain engine_six_x F127
+    set_instrument_and_gain engine_six_x I26
     set_volume 126
-    play_pitch 918 no_keyoff 32000
+    play_pitch 918 no_keyoff 4
+    set_gain F127
+    play_pitch 918 no_keyoff 31996
 
 === engine_six_tx === one interruptible
     ; smooth six: even, tonal, mellow; the game sets the pitch
-    set_instrument_and_gain engine_six_tx F127
+    set_instrument_and_gain engine_six_tx I26
     set_volume 126
-    play_pitch 918 no_keyoff 32000
+    play_pitch 918 no_keyoff 4
+    set_gain F127
+    play_pitch 918 no_keyoff 31996
 
 === engine_proto === one interruptible
     ; prototype: even and hard, rounded on top; the game sets the pitch
-    set_instrument_and_gain engine_proto F127
+    set_instrument_and_gain engine_proto I26
     set_volume 110
-    play_pitch 1212 no_keyoff 32000
+    play_pitch 1212 no_keyoff 4
+    set_gain F127
+    play_pitch 1212 no_keyoff 31996
 
 === engine_proto_t === one interruptible
     ; prototype: even and hard, rounded on top; the game sets the pitch
-    set_instrument_and_gain engine_proto_t F127
+    set_instrument_and_gain engine_proto_t I26
     set_volume 110
-    play_pitch 1212 no_keyoff 32000
+    play_pitch 1212 no_keyoff 4
+    set_gain F127
+    play_pitch 1212 no_keyoff 31996
 
 === engine_proto_x === one interruptible
     ; prototype: even and hard, rounded on top; the game sets the pitch
-    set_instrument_and_gain engine_proto_x F127
+    set_instrument_and_gain engine_proto_x I26
     set_volume 124
-    play_pitch 1212 no_keyoff 32000
+    play_pitch 1212 no_keyoff 4
+    set_gain F127
+    play_pitch 1212 no_keyoff 31996
 
 === engine_proto_tx === one interruptible
     ; prototype: even and hard, rounded on top; the game sets the pitch
-    set_instrument_and_gain engine_proto_tx F127
+    set_instrument_and_gain engine_proto_tx I26
     set_volume 124
+    play_pitch 1212 no_keyoff 4
+    set_gain F127
+    play_pitch 1212 no_keyoff 31996
+
+; The rivals: started SILENT (the game sets the volume with SET_SFX_VOLUME
+; as a rival comes near, and the pitch from its speed); low priority, so
+; any event takes the channel (vendor/tad/patches/0003).
+
+=== rival_four === one interruptible
+    ; a rival's engine: small four: even and buzzy; the game sets the pitch and the volume
+    set_instrument_and_gain engine_four F127
+    set_volume 0
+    play_pitch 1016 no_keyoff 32000
+
+=== rival_v8 === one interruptible
+    ; a rival's engine: V8: the uneven burble, low; the game sets the pitch and the volume
+    set_instrument_and_gain engine_v8 F127
+    set_volume 0
+    play_pitch 688 no_keyoff 32000
+
+=== rival_flat === one interruptible
+    ; a rival's engine: flat engine: pairs of firings, a half-rate rumble; the game sets the pitch and the volume
+    set_instrument_and_gain engine_flat F127
+    set_volume 0
+    play_pitch 786 no_keyoff 32000
+
+=== rival_six === one interruptible
+    ; a rival's engine: smooth six: even, tonal, mellow; the game sets the pitch and the volume
+    set_instrument_and_gain engine_six F127
+    set_volume 0
+    play_pitch 918 no_keyoff 32000
+
+=== rival_proto === one interruptible
+    ; a rival's engine: prototype: even and hard, rounded on top; the game sets the pitch and the volume
+    set_instrument_and_gain engine_proto F127
+    set_volume 0
     play_pitch 1212 no_keyoff 32000
+
+=== rival_pack === one interruptible
+    ; two rivals at once; the game sets the pitch and the volume
+    set_instrument_and_gain engine_pack F127
+    set_volume 0
+    play_pitch 688 no_keyoff 32000
 
 ; <<< engine voices

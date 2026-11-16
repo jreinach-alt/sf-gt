@@ -7,7 +7,7 @@
 
 
 LAST_SONG_ID = 11
-N_SOUND_EFFECTS = 37
+N_SOUND_EFFECTS = 43
 
 ;; Song enum.
 ;; Input argument for `Tad_LoadSong`
@@ -70,4 +70,10 @@ N_SOUND_EFFECTS = 37
   tyre_squeal = 34
   kerb_rumble = 35
   offroad_rumble = 36
+  rival_four = 37
+  rival_v8 = 38
+  rival_flat = 39
+  rival_six = 40
+  rival_proto = 41
+  rival_pack = 42
 .endenum

@@ -8,10 +8,9 @@ intact.
 > Zlib licence clause 2 requires an altered source to be plainly marked as
 > such, so it is marked here, in the header of each patch under `patches/`,
 > and inside the changed code itself (every altered region of `tad-audio.s`
-> and `tad-audio.inc`, and every region patch 0002 adds to the driver, says
-> `SUPERFORGE FORK`; patch 0001 marks its version line and compiler asserts
-> "SuperForge fork"). Do not report behaviour of this build to upstream as
-> if it were theirs.
+> and `tad-audio.inc`, and every region patches 0001, 0002 and 0003 add to
+> the driver, says `SUPERFORGE FORK`). Do not report behaviour of this build
+> to upstream as if it were theirs.
 
 **Based on upstream commit `822164b` = `v0.3.0-48-g822164b`**, fetched fresh
 from upstream on 2026-07-30 — a copy of a copy is not a provenance source, so
@@ -19,8 +18,8 @@ the bytes came from the project that publishes them.
 
 | file | sha256 AS VENDORED (upstream, before our changes) | sha256 NOW |
 |---|---|---|
-| `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `125a8622ddaafd3e9b7c33eb471cd4301a8f0b815139e0b8512c1e9f98c5aef0` |
-| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `27d779c1da6c5cef5f4abab6d524480b5d08aff217ad1f635937f1f2950b9fa7` |
+| `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `912a8f2c2ac9c37efad5b0ead9598184e1342cbbdb0f2ebd2255b905b6219b23` |
+| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `2b65d1c98f0cf75cfb2cc58cf9650e94454c3bb16ced98dc7be3503da744720e` |
 
 Both columns are kept: the first is the provenance claim (these bytes came
 from upstream), the second is what is on disk (and differs, deliberately).
@@ -42,7 +41,11 @@ racer`: md5 identical before and after). GT assembles both its objects with
 `9c4a8d93`): IO command 22, `SET_CHANNEL_DETUNE` — a MUSIC channel's i16
 detune, which the driver already stored and applied to every `play_note`
 and portamento but could only reach from song bytecode. Three-bit channel
-field: music channels only.
+field: music channels only. Its driver procedure and its `io-commands.inc`
+entry are now marked `SUPERFORGE FORK (patch 0001)` in the source, and a
+stale comment ("the only command that writes per-channel state") is fixed
+(audit-1 A1-9) — comments only, the assembled driver is unchanged, but the
+patch is no longer byte-identical to `origin/main`'s.
 
 **`patches/0002-set-sfx-pitch.patch`** (SUPERFORGE GT's engine voice):
 
@@ -61,13 +64,33 @@ field: music channels only.
   sfx tick. So a game can tell which channel its effect is on, and whether an
   event has taken it.
 * Five bytes of driver state in the last variable page (which grows by five:
-  the first page is full). The driver binary is **3,327 B** (upstream 3,218;
-  0001 alone 3,244), one byte under `tad-audio.s`'s own link assert
-  `Tad_AudioDriver_SIZE < $d00`; growing it further needs that assert
-  revisited.
+  the first page is full). The driver binary with 0001 + 0002 is 3,327 B
+  (upstream 3,218; 0001 alone 3,244).
 
-With `TAD_SUPERFORGE_FORK`, the S-CPU API gains two calls (in `tad-audio.s`,
-so the APU ports stay this file's alone):
+**`patches/0003-set-sfx-volume.patch`** (SUPERFORGE GT's rivals):
+
+* IO command 26, **`SET_SFX_VOLUME`**: parameter 0 = the volume (0..255, as
+  the `set_volume` instruction), parameter 1 = `0c000000` (`c` = sound-effect
+  channel 8 / 9). Ignored unless that channel is playing an effect. It writes
+  the channel's volume and marks it dirty: the voice's VOL_L / VOL_R follow
+  (with the pan and the global sfx volume) at the next sfx tick. It shares
+  `SET_SFX_PITCH`'s channel decode (the carry tells the two apart).
+* **A low-priority effect gives way**: when both effect channels are busy, a
+  channel playing a low-priority effect is given to the new effect, whatever
+  its class. Upstream drops a new low-priority effect there and picks between
+  two interruptible ones by their remaining ticks — which, with GT's
+  256-second engine note on one channel and the rivals' on the other, would
+  have given an event the ENGINE's channel (it started first). A channel
+  whose effect is not a one-channel effect reports `$ff` and does not give
+  way.
+* No state. The driver binary is **3,366 B**; the driver's code bank,
+  `CODE_ADDR` ($274) .. `CODE_END_ADDR` ($fa3), holds 3,375, so **9 bytes**
+  are left. `tad-audio.s`'s sanity assert (upstream `< $d00`) is raised, in
+  the fork build only, to that real bound (`<= 3375`); the driver's own
+  `.codebank` refuses a larger one at its assembly.
+
+With `TAD_SUPERFORGE_FORK`, the S-CPU API gains three calls (in
+`tad-audio.s`, so the APU ports stay this file's alone):
 
 * `Tad_QueueCommandIfIdle` — queue a command only if THIS frame's
   `Tad_Process` will send it: the command queue and the effect queue empty, a
@@ -76,15 +99,18 @@ so the APU ports stay this file's alone):
 * `Tad_GetSfxIds` — X = channel 8's effect id (low byte) and channel 9's
   (high), read twice for a stable value; carry clear while a song is not
   loaded or the last command is not yet acknowledged.
+* `Tad_QueueSoundEffectIfIdle` (0003) — queue a sound effect only if THIS
+  frame's `Tad_Process` will send it: both queues empty, a song playing (an
+  effect is not sent while paused), the previous command acknowledged.
 
-**`TAD_IO_VERSION`: 20 → 21 (0001) → 22 (0002).** `tad-audio.s` exports the
+**`TAD_IO_VERSION`: 20 → 21 (0001) → 22 (0002) → 23 (0003).** `tad-audio.s` exports the
 version and the generated `tad_audio_data.asm` link-asserts against it, and
 the Rust compiler crate asserts it twice — three independent places, so a
 driver and an API that disagree refuse to link (or the compiler refuses to
 build) rather than producing a subtly wrong ROM.
 
 The protocol had room: the command field is four bits, sixteen slots,
-upstream uses eleven. 22 and 24 are now taken; 26, 28 and 30 remain.
+upstream uses eleven. 22, 24 and 26 are now taken; 28 and 30 remain.
 
 ## Rebuilding the patched driver
 
@@ -96,14 +122,15 @@ git clone https://github.com/undisbeliever/terrific-audio-driver.git /tmp/tad
 git -C /tmp/tad checkout 822164b
 git -C /tmp/tad apply vendor/tad/patches/0001-set-channel-detune.patch
 git -C /tmp/tad apply vendor/tad/patches/0002-set-sfx-pitch.patch
+git -C /tmp/tad apply vendor/tad/patches/0003-set-sfx-volume.patch
 cargo build --release --manifest-path /tmp/tad/Cargo.toml -p tad-compiler
 ```
 
 The SPC700 assembler is a crate inside that repository; the compiler's build
 script assembles the driver and embeds it (`include_bytes!`), so the export
-carries the patched driver. Verified: both patches apply cleanly to a
-pristine `822164b`, and the compiler built from them reproduces the
-checked-in GT export byte for byte.
+carries the patched driver. Verified: the three patches apply cleanly, in
+order, to a pristine `822164b`, and the compiler built from them reproduces
+the checked-in GT export byte for byte.
 
 ## What these are, and what is deliberately NOT here
 
