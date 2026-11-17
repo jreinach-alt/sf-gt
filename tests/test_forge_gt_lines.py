@@ -541,22 +541,38 @@ def test_a_rival_in_a_contact_hold_still_follows_the_car_ahead():
     cut to 3.0 texels a tick so the field queues behind it; a rival one to
     three stations behind it in its strip is given what a contact leaves
     (the hold, a texel off its line, no car followed) at the pole car's
-    speed (fgt_lines_cases.py bump). Through the hold it sees the car ahead
-    (its CF_FOL names it by its second turn) and never runs more than a
+    speed (fgt_lines_cases.py bump). Through the hold, while the car ahead
+    is inside fgtl_seek's one-to-three-station window, it sees it (its
+    CF_FOL names it by its second such turn: int6, the int5 audit-1 D7 — a
+    car put three behind drops out of the window as soon as the car ahead
+    crosses a station first, and then follows nobody by design; at least
+    two placements with the car ahead in the window for two hold ticks;
+    gap 1..2 only, tried first, found no placement in 7 minutes) and never
+    runs more than a
     sixteenth of a texel a tick faster than it; and in the four seconds that
     follow no run of contact ticks between the two (the kernel's hold)."""
     r = case("bump", 5)
     sc = r["scenarios"]
     assert len(sc) >= 2, f"only {len(sc)} placements"
+    seen = 0
     for s in sc:
         hold = s["hold"]
         assert len(hold) >= 7, f"rival {s['b']}: a hold of {len(hold)} ticks"
-        assert any((f & 0x0F) == (5 * 2 | 1) for _d, f in hold[:8]), \
-            f"rival {s['b']} at station {s['station']}: blind through the hold (CF_FOL {[f for _d, f in hold]})"
-        assert max(d for d, _f in hold[4:]) <= 16, \
-            f"rival {s['b']}: {max(d for d, _f in hold[4:]) / 256:.2f} texels a tick faster than the car " \
+        # CF_FOL is asked for only while the car ahead is inside fgtl_seek's
+        # window (one to three stations ahead): a rival put three behind
+        # drops out of it as soon as the car ahead crosses a station first,
+        # and then follows nobody by design (int6, the int5 audit-1 D7)
+        inwin = [f for _d, f, g in hold[:8] if 1 <= g <= 3]
+        if len(inwin) >= 2:
+            seen += 1
+            assert any((f & 0x0F) == (5 * 2 | 1) for f in inwin[1:]), \
+                f"rival {s['b']} at station {s['station']}: blind through the hold with the car ahead in its " \
+                f"window (CF_FOL, stations ahead {[(f, g) for _d, f, g in hold]})"
+        assert max(d for d, _f, _g in hold[4:]) <= 16, \
+            f"rival {s['b']}: {max(d for d, _f, _g in hold[4:]) / 256:.2f} texels a tick faster than the car " \
             f"ahead in the hold"
         assert s["pair_run"] <= 2, f"rival {s['b']}: {s['pair_ticks']} contact ticks, {s['pair_run']} on end"
+    assert seen >= 2, f"only {seen} placements with the car ahead in the window for two hold ticks: {sc}"
 
 
 def test_a_rival_held_up_by_a_slower_one_gets_by():
@@ -578,11 +594,18 @@ def test_a_rival_held_up_by_a_slower_one_gets_by():
     alone = {int(k): v for k, v in r["alone"].items()}
     # (quicker car, the slower car it started behind: a higher number is further up the grid)
     pairs = [(j, i) for j in alone for i in alone if i > j and alone[i] >= alone[j] * 1.02]
-    print(f"alone {alone}; laps {r['laps']}; order {r['final_order']}; changes {r['changes']}")
+    print(f"alone {alone}; laps {r['laps']}; order {r['final_order']}; changes {r['changes']}; "
+          f"crawl {r['crawl_max']} (unlifted {r['crawl_max_unlifted']}, lifted ticks in the longest "
+          f"{r['crawl_lifted']})")
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
     assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
-    assert max(r["crawl_max"].values()) <= 90, f"a crawl of {r['crawl_max']} ticks"
+    # (int6, the int5 audit-1 D6: is the 93-tick crawl a let-by lift, which
+    # the 8 s lift bound governs? No — the longest spell, car 2's, has no
+    # lifted tick in it (crawl_lifted); only car 4's 78 is all lift. A real
+    # crawl, 3 ticks over: left red, the limit kept)
+    assert max(r["crawl_max"].values()) <= 90, \
+        f"a crawl of {r['crawl_max']} ticks (lifting for a let-by in the longest: {r['crawl_lifted']})"
     order = r["final_order"]
     assert len({j for j, _i in pairs}) >= 2, f"the swap gave too few held-up cars: {pairs}"
     for j, i in pairs:
@@ -720,11 +743,25 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
           f"fol {r['fol']}; player-behind runs {r['let_behind']}")
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert max(r["off"].values()) <= OFF_PUSHED, f"rivals off the road (ticks): {r['off']}"
+    # (int6, the int5 audit-1 D5) "quicker" as the kernel measures it
+    # (fgtl_meas): both cars' paces on the ASKER's line — each car's lap
+    # alone on its own line made a rival 1.6 % quicker on the line it asked
+    # from read as 0.4 % (63.93 on MIDDLE against 64.20 on INSIDE)
+    import gen_game_data as CAT
+    import lines_model as LM
+    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(CAT.EVENTS[event][1])
+    pace = {int(k): v for k, v in r["pace"].items()}
+
+    def on_line(i, line):
+        p = pace[i]
+        return LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], line, laps=2)[1] / 60.0
     for car, by, t0, ticks, _near in r["lets"]:
         assert by, f"rival {car} lifted at {t0 / 60:.1f} s with nobody passing it"
         for b in by:
-            assert alone[b] * 1.01 <= alone[car], \
-                f"rival {b} ({alone[b]:.2f} s) asked rival {car} ({alone[car]:.2f} s) to let it by"
+            line = pace[b]["HOME"]
+            assert on_line(b, line) * 1.01 <= on_line(car, line), \
+                f"rival {b} ({on_line(b, line):.2f} s on its line {line}) asked rival {car} " \
+                f"({on_line(car, line):.2f} s there) to let it by"
         assert ticks <= 8 * 60, f"rival {car} lifted for {ticks} ticks at {t0 / 60:.1f} s"
     assert max(r["let_behind"], default=0) <= 12, \
         f"a rival lifted with the player's car just behind it for {max(r['let_behind'])} ticks"

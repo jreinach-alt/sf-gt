@@ -145,8 +145,16 @@ def level(track: int, max_scen: int = 4) -> dict:
                 for lines in ((INSIDE, WIDE), (WIDE, INSIDE)):
                     for lead in (0, 6):
                         plans.append({"meet": (i, j, apart), "w": w, "ws": wss[w], "lines": lines, "lead4": lead})
-        plans = plans[::max(1, len(plans) // max_scen)][:max_scen]
+        # (int6, the int5 audit-1 D4) the placements spread over the plans
+        # first, then the rest: a plan whose setup times out (the field
+        # states phase 2's paces reach less often) is replaced by another,
+        # up to twice max_scen tries, until max_scen are placed
+        first = plans[::max(1, len(plans) // max_scen)][:max_scen]
+        plans = (first + [p for p in plans if p not in first])[:2 * max_scen]
+        placed = 0
         for p in plans:
+            if placed >= max_scen:
+                break
             w, ws = p["w"], p["ws"]
             r_ = dict(p)
             put(m, g, A_, "HOME", p["lines"][0])
@@ -182,6 +190,7 @@ def level(track: int, max_scen: int = 4) -> dict:
                     g5 = rescue(A_, w2, wss[w2], (B_,)) if g4 is not None else None
                     ok = g4 is not None and g4 == g5
             r_["placed"] = ok
+            placed += ok
             if ok:
                 if p["lead4"]:
                     hold_frames(p["lead4"], (A_,))
@@ -292,7 +301,10 @@ def bump(event: int, max_scen: int = 3) -> dict:
     what a contact leaves: the hold (CF_HIT = FGT_LN_HIT), a texel off its
     line (CF_LAT), no car followed (CF_FOL 0, as fgtl_bump used to leave
     it), at the slower car's speed. Through the hold, every tick: its speed
-    less the slower car's, and its CF_FOL; then 240 ticks of the pair's
+    less the slower car's, its CF_FOL and how many stations ahead the slower
+    car is (int6: fgtl_seek looks one to three ahead, so a car put at three
+    drops out of its window as soon as the car ahead crosses a station
+    first — the int5 audit-1 D7); then 240 ticks of the pair's
     contacts from the kernel's own hold. Blind for the hold (before), it
     drove on toward its own pace, into the car ahead."""
     A_ = 5
@@ -340,7 +352,8 @@ def bump(event: int, max_scen: int = 3) -> dict:
                             sc["contacts"].append((now, i, j))
                     prev, tick = cars, now
                     if cars[b]["HIT"]:              # through the hold: its speed less car 5's, CF_FOL
-                        sc["hold"].append((cars[b]["SPD"] - cars[A_]["SPD"], cars[b]["FOL"]))
+                        ahead = ((cars[A_]["ST"] - cars[b]["ST"] + S // 2) % S) - S // 2
+                        sc["hold"].append((cars[b]["SPD"] - cars[A_]["SPD"], cars[b]["FOL"], ahead))
                     sc["nearest"] = min(sc["nearest"], max(abs(LW.wrap(cars[A_]["X"] - cars[b]["X"])),
                                                            abs(LW.wrap(cars[A_]["Y"] - cars[b]["Y"]))))
                 pair = [c[0] for c in sc["contacts"] if {c[1], c[2]} == {b, A_}]
@@ -397,6 +410,14 @@ def swap(event: int, driver: str, laps: int) -> dict:
         yield_max = {i: 0 for i in range(1, N)}
         crawl_run = {i: 0 for i in range(1, N)}
         crawl_max = {i: 0 for i in range(1, N)}
+        # (int6) the same reading with the ticks a car is LIFTING for a
+        # let-by left out (CF_LET: the asker's pass, bounded by the let-by
+        # rule's own 8 s, not a crawl), and the longest crawl spell's lifted
+        # ticks
+        crawl_run_nl = {i: 0 for i in range(1, N)}
+        crawl_max_nl = {i: 0 for i in range(1, N)}
+        crawl_lift = {i: 0 for i in range(1, N)}
+        crawl_lift_max = {i: 0 for i in range(1, N)}
         orders, frames, trace = [], 0, []
         green = g.race("US_TICKS")
         # the round-4 race remediation-2: every let-by (a rival lifting: CF_LET),
@@ -487,7 +508,13 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 cr = c["SPD"] + 256 < c["TGTE"] and all(c["SPD"] + 256 < v for v in ahead) \
                     and not c["HIT"] and c["SURF"] < 2 and now - 200 > 300
                 crawl_run[i] = crawl_run[i] + (now - tick) if cr else 0
+                crawl_lift[i] = crawl_lift[i] + (now - tick) if cr and c["LET"] else (crawl_lift[i] if cr else 0)
+                if crawl_run[i] > crawl_max[i]:
+                    crawl_lift_max[i] = crawl_lift[i]
                 crawl_max[i] = max(crawl_max[i], crawl_run[i])
+                cn = cr and not c["LET"]
+                crawl_run_nl[i] = crawl_run_nl[i] + (now - tick) if cn else (crawl_run_nl[i] if cr else 0)
+                crawl_max_nl[i] = max(crawl_max_nl[i], crawl_run_nl[i])
             if TRACE and frames % 30 == 0:
                 trace.append([now] + [[cars[k][f_] for f_ in ("ST", "LN", "LAT", "SPD", "TGTE", "FOL", "PASS", "HELD")]
                                       for k in range(1, N)])
@@ -515,7 +542,8 @@ def swap(event: int, driver: str, laps: int) -> dict:
         return {"event": event, "driver": driver, "alone": alone,
                 "laps": {i: [(b - a) / 60.0 for a, b in zip(v, v[1:])] for i, v in crossed.items()},
                 "rr": rr[:40], "rr_ticks": len(rr), "off": off, "yield_max": yield_max, "crawl_max": crawl_max,
-                "changes": changes, "final_order": orders[-1][1] if orders else None,
+                "crawl_max_unlifted": crawl_max_nl, "crawl_lifted": crawl_lift_max,
+                "pace": pace, "changes": changes, "final_order": orders[-1][1] if orders else None,
                 "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace,
                 "lets": lets + list(open_lets.values()), "aborts": aborts, "rp_ticks": rp,
                 "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
