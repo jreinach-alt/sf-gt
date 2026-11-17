@@ -97,6 +97,40 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**The int4 integration** (`claude/fgt-int4`: phase 2 + lap times +
+rom0-relief's remediation; ROM `cedb77ef…`, the capture-only silent ROM
+`3f79adaa…`; ROM0 2,462 B free (margin 512), FARCODE 26,256 B free, ROM
+asset space 15,972 B below FARCODE). Conflicts: `forge_gt.inc`'s save-version
+note (version 4, phase 2's wording of 3 beneath it) and this file. The
+course-record seeds follow phase 2's rivals (`rec_seeds.py --show`, a build
+step): SUNSET BAY MAN 0'39"90, PINE RIDGE STA 0'52"33, NEON HARBOR DEM
+0'58"90, RED MESA VET 0'35"41, SAKURA RING MAN 0'33"71, GRAND CIRCUIT MAN
+0'59"33 — each 1 % over the quickest designed rival lap and 1.2–3.7 s
+over the quickest measured player lap (`solo_laps.json`). Gates clean
+(width, tick, time, cleanroom, map, register, rail-registered, rom0 on both
+ROMs). One full pass of the forge_gt modules, one a process, four at a
+time (rom0's plants and engine-audio's control builds each in a copy of
+the tree): 484 passed, 14 failed; 7 fixed in the tests and re-run green, 7 still red. Fixed: the
+engine-audio A/B comparisons (per load segment, aligned by each build's
+loader ready; the notes' label read once the bytecode pointer has settled
+— a torn two-page read), the grid test (phase 2's designed pace order, not
+the grid's), two literal copies of SPORT EXHAUST's old promise, the rom0
+asset-window test's stale "~30 KB left", and the lines test's floor (it
+read the stale `tracks_report.json`). **Still red, all from phase 2 (the
+same failures on the phase-2-only ROM `ddb6510f…`), not changed here
+because they need a re-bake, a field re-design or the rival AI:**
+SAKURA RING's lines jink at stations 6, 8 and 560 (0.156–0.219 texel a
+texel; `test_every_line_and_lane_is_on_the_tarmac_with_a_margin`) — they
+were baked with the start line and grid boxes counted as grass
+(`tracks_report.json` stale at 198 tiles of 211: `dx_paper_cuts_int4.md`),
+and baked on the true floor every SAKURA rival is 3.6–4.6 s a lap quicker
+(lines_model), so the fix is a re-bake AND a re-design of ROOKIE CUP 3 and
+PRO TROPHY 2; the lines module's audit-2 constructions on the GRAND
+FINAL's field / GRAND CIRCUIT (meeting-lines placements [5], the contact
+hold, the reversed-pace swap, the let-by [11-4]: a 0.4 %-quicker rival
+asked, the give-up retry), built for pace-ordered fields; and round 4's
+PRO TROPHY 2 HARD mid-grid start (one rival-rival contact tick, 22 s in).
+
 **Phase 2, balance** (`claude/fgt-phase2`, from int3 `938c733a`; ROM
 `ddb6510f…`; the record `docs/audit/forge_gt-phase2-balance.md`, paper cuts
 `docs/fgt/dx_paper_cuts_phase2.md`). The rival-AI remediation-4 was

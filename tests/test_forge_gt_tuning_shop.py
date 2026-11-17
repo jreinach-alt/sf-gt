@@ -438,20 +438,26 @@ def test_a_part_that_would_add_nothing_is_flagged_and_refused():
     """The shop's guard (audit-1 A1-1: "the shop must not show a gain it
     can't deliver"). The catalogue never makes the case — a car's ceilings
     are exactly what its list adds — so the ROM's own ceiling table is
-    patched in the console's memory: the PICO 13's TOP and HND ceilings held
-    at their stock levels. SPORT EXHAUST (+1 TOP, +1 HND) then adds nothing: its row's detail
+    patched in the console's memory: the PICO 13's ceilings of the stats
+    SPORT EXHAUST raises held at their stock levels (phase 2, A2-2: +1 ACC,
+    +1 HND; it was +1 TOP, +1 HND). SPORT EXHAUST then adds nothing: its row's detail
     says NO GAIN, the bars show no gain, power and weight no "after" figure
     (the shop must not show a gain it cannot deliver), and A takes nothing,
-    sets nothing, saves nothing. ACC's part (SPORT ECU) is still sold and counts."""
+    sets nothing, saves nothing. A part of the class's list that raises only
+    stats left unpatched (WIDE WHEELS, +1 GRP, +1 BRK) is still sold and counts."""
     from machine import MemoryType
-    model, exhaust, ecu = 0, 5, 0
-    assert CAT.PARTS[exhaust][3] == (0, 1, 0, 0, 1) and CAT.PARTS[ecu][3][0] > 0
+    model, exhaust = 0, 5
+    held = [k for k, v in enumerate(CAT.PARTS[exhaust][3]) if v]
+    assert held == [0, 4], f"SPORT EXHAUST's promise changed: {CAT.PARTS[exhaust][3]}"
+    ecu = next(p for p in CAT.shop_rows(CAT.CARS[model][1])
+               if any(CAT.PARTS[p][3]) and not any(CAT.PARTS[p][3][k] for k in held))
+    gain_k = next(k for k, v in enumerate(CAT.PARTS[ecu][3]) if v)
     table = b"".join(bytes(CAT.ceilings(m)) + bytes(3) for m in range(len(CAT.CARS)))
     with Session() as s:
         at = s.rom.find(table)
         assert at > 0 and s.rom.find(table, at + 1) < 0, "fgt_car_ceil is not once in the ROM"
         stock = list(CAT.CARS[model][6])
-        for k in (1, 4):                             # TOP, HND
+        for k in held:                               # ACC, HND
             s.m.write_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, bytes([stock[k]]))
             assert s.m.read_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, 1)[0] == stock[k]
         g = s.g
@@ -467,7 +473,7 @@ def test_a_part_that_would_add_nothing_is_flagged_and_refused():
         cursor_to(s, part_row(model, ecu))
         assert s.text_rows()[MD_ROW + 4][2:17].strip() == "A: BUY"
         g.tap("a", settle=20)
-        assert levels_now(s)[0] == stock[0] + CAT.PARTS[ecu][3][0]
+        assert levels_now(s)[gain_k] == stock[gain_k] + CAT.PARTS[ecu][3][gain_k]
 
 
 # =============================================================================

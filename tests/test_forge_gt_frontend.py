@@ -586,14 +586,15 @@ def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
         for bar in range(5):
             seg = bar_segments(s, bar)
             assert seg.count("F") == want[bar] + 1 and "G" not in seg, f"bar {bar}: {seg}"
-        # ---- SPORT EXHAUST (part 5): +1 TOP, +1 HND, -6 kg -------------------
+        # ---- SPORT EXHAUST (part 5): +1 ACC, +1 HND, -6 kg -------------------
         # (tuning phase 1's remediation: no part takes a level away any more,
-        # so no preview shows LOST segments)
+        # so no preview shows LOST segments; phase 2, A2-2: an exhaust's
+        # promise is power, so its +1 moved from TOP to ACC)
         for _ in range(CAT.shop_rows("C").index(5)):
             s.g.tap("down")
         s.m.advance(6)
         have, ex = levels(0, [0]), levels(0, [0, 5])
-        assert [b - a for a, b in zip(have, ex)] == [0, 1, 0, 0, 1]
+        assert [b - a for a, b in zip(have, ex)] == [1, 0, 0, 0, 1] == list(CAT.PARTS[5][3])
         for bar in range(5):
             seg = bar_segments(s, bar)
             assert seg.count("F") == have[bar] + 1 and seg.count("G") == ex[bar] - have[bar], f"bar {bar}: {seg}"

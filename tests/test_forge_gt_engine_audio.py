@@ -44,13 +44,17 @@ data, the catalogue and the audio project:
   budget   across whole races (a pause, the flag, the sting, the results
            and the menu's fade): every music command — the level, pause,
            unpause — is SENT in the frame it is queued, the sequence of them
-           is identical frame for frame to the control build's, no command
+           is identical frame for frame to the control build's (after a song
+           load, from each build's own loader ready: the handshake may put it
+           a frame apart, and the build ready first may send one more step of
+           the fade-in before the two meet), no command
            is ever left waiting in the queue, every engine and rival command
            is sent in the frame it is queued, and the engine's pitch keeps up;
   music    every music channel plays the same NOTES in the same order with
            the engine and the rivals on as with neither, each within one
            frame, every song load asked for on the same frame (only the
-           loader's ready handshake may be a frame apart): the driver's own
+           loader's ready handshake may be a frame apart, and each song is
+           compared from its own build's ready: load_segments): the driver's own
            note count per channel (its write-back of
            the channel's bytecode pointer), the bytecode position each note
            leaves, and the instrument and pitch the voice sounds it at; the
@@ -889,7 +893,13 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
     still queued after a frame whose transaction the engine or the rivals
     took. The one tolerance: around a SONG LOAD the two builds may be a frame
     apart (the audio CPU's loader handshake lands either side of a frame's
-    poll), and the fade-in's first level with it. And the engine's
+    poll). Every load is asked for on the same frame in both builds, and the
+    music's commands are compared load segment by load segment from each
+    build's own ready: the same commands on the same frames, except that the
+    song's start and fade-in follow the ready, and the build ready a frame
+    earlier may send one more fade-in level step before the two meet again —
+    never another command, never from the later build, never away from a
+    load (load_segments; int3 / int4's ROOKIE CUP 1). And the engine's
     pitch keeps up: the longest run of racing frames on which a pitch was due
     and not sent is short (printed, and bounded)."""
     on, off = trace(frozen, "on", region, race), trace(frozen, "off", region, race)
@@ -994,16 +1004,47 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
         moved = sum(1 for x, y in zip(a, b) if x != y)
         assert moved == 0 or all(near_load(off, y) for x, y in zip(a, b) if x != y), \
             f"{region} {race}: {what} a frame apart away from a song load"
+    # The music's commands, load segment by load segment (load_segments: the
+    # race cut at each song's loader ready, each build at its own). A segment
+    # ends in a run of commands IDENTICAL in both builds — the same command
+    # with the same value on the same frame — and only its head, the frames
+    # just after the load, may differ, in one way: the song's start and its
+    # fade-in follow the loader's ready, so the build ready a frame earlier
+    # sends them a frame earlier (the head is compared aligned by the ready
+    # offset: the same commands, values and frames from each build's ready),
+    # and its fade, which steps on the S-CPU's frames, gets one more level
+    # step per frame of head start before the two meet (int3 / int4, NTSC
+    # ROOKIE CUP 1: ready on 8 / 9, the race song's PAUSE on 11 / 12, its
+    # fade-in's 0 on 28 / 29, one more step, 170, on 29, then the same
+    # commands from frame 30 on; 44 commands / 43). Nothing else: no extra
+    # PAUSE / UNPAUSE, none reordered, no value changed, no head without a
+    # load or past the window after it, and no extra step from the later build.
     a, b = counts["on"]["music"], counts["off"]["music"]
-    assert len(a) == len(b) and [c for _f, c, _v in a] == [c for _f, c, _v in b], \
-        f"{region} {race}: the music's commands differ: {len(a)} / {len(b)}"
-    for (fa, ca, va), (fb, _cb, vb) in zip(a, b):
-        assert abs(fa - fb) <= 1 and (fa == fb or near_load(off, fb)), \
-            f"{region} {race}: a music command moved: {(fa, ca, va)} / {(fb, vb)}"
-        # the level's first step after a load is the level the fade-in has
-        # reached on the frame the driver takes it: a frame apart, a step apart
-        assert va == vb or (near_load(off, fb) and abs(va - vb) <= 34), \
-            f"{region} {race}: a music volume differs: {(fa, va)} / {(fb, vb)}"
+    for a0, a1, b0, b1 in load_segments(on, off, region, race):
+        sa = [x for x in a if a0 <= x[0] < a1]
+        sb = [x for x in b if b0 <= x[0] < b1]
+        k = 0
+        while k < min(len(sa), len(sb)) and sa[-1 - k] == sb[-1 - k]:
+            k += 1
+        ha, hb = sa[:len(sa) - k], sb[:len(sb) - k]
+        what = f"{region} {race}: the music's commands after the load ready on {a0} / {b0}"
+        # (where both builds were ready on the same frame — and before the
+        # first load — the head can only be empty: the alignment is no shift
+        # and an extra step needs an earlier build)
+        assert all(f - s <= 40 for h, s in ((ha, a0), (hb, b0)) for f, _c, _v in h), \
+            f"{what}: the builds differ more than 40 frames after a load: " \
+            f"{[x for x in ha if x[0] - a0 > 40][:3]} / {[x for x in hb if x[0] - b0 > 40][:3]}"
+        n = min(len(ha), len(hb))
+        # (the level a fade-in step takes is the S-CPU's fade on that frame
+        # while its first and last step follow the ready, so a head's level
+        # may be a step apart — 17, at most two, as before)
+        for (fa, ca, va), (fb, cb, vb) in zip(ha, hb):
+            assert (fa - a0, ca) == (fb - b0, cb) and (va == vb or (ca == MUSIC_VOL and abs(va - vb) <= 34)), \
+                f"{what} differ (frame, command, value): {(fa, ca, va)} / {(fb, cb, vb)}; heads {ha} / {hb}"
+        extra, earlier = (ha[n:], a0 < b0) if len(ha) > n else (hb[n:], b0 < a0)
+        assert not extra or (earlier and len(extra) <= abs(a0 - b0)
+                             and all(c == MUSIC_VOL for _f, c, _v in extra)), \
+            f"{what}: more than the earlier build's fade steps: heads {ha} / {hb}"
     assert counts["on"]["eng"] >= 200 and counts["off"]["eng"] == 0, \
         f"{region}: engine pitch sends on {counts['on']['eng']}, off {counts['off']['eng']}"
     assert counts["on"]["rival_starts"] >= 5 and counts["on"]["rival_cmds"] >= 50 \
@@ -1051,6 +1092,23 @@ def near_load(t: dict, f: int, span: int = 40) -> bool:
     return any(rows[j]["state"] < 0x80 for j in range(max(0, f - span), f + 1))
 
 
+def load_segments(on: dict, off: dict, region: str, race: str) -> list:
+    """The race cut at its song loads, each build at its own loader's ready:
+    [(on from, on to, off from, off to)] — the first from frame 0, each next
+    one from that build's ready of the next load, the last to the race's
+    end. Every load is ASKED for on the same frame in both builds (audit-2
+    N3: asserted here) and its ready is at most a frame apart (the
+    handshake); within a segment the two builds are compared aligned by
+    their ready offset, from (a0, b0)."""
+    la, lb = song_loads(on), song_loads(off)
+    assert len(la) == len(lb) and [r for r, _y in la] == [r for r, _y in lb], \
+        f"{region} {race}: the song loads were asked for on other frames (request, ready): {la} / {lb}"
+    assert all(abs(ya - yb) <= 1 for (_r, ya), (_r2, yb) in zip(la, lb)), \
+        f"{region} {race}: a loader's ready more than a frame apart (request, ready): {la} / {lb}"
+    sa, sb = [0] + [y for _r, y in la], [0] + [y for _r, y in lb]
+    return list(zip(sa, sa[1:] + [len(on["rows"])], sb, sb[1:] + [len(off["rows"])]))
+
+
 def note_events(t: dict, c: int) -> list:
     """Channel c's notes, from the driver's own count of them (the emulator's
     write counter of the channel's bytecode pointer: one write each time the
@@ -1067,7 +1125,18 @@ def note_events(t: dict, c: int) -> list:
             for _ in range(n - prev - 1):
                 out.append((f, None))
             pitch, scrn = r["vc"][c]
-            out.append((f, (r["song"][c][0], scrn, pitch)))
+            # the position as the driver LEFT it: the S-SMP stores the
+            # channel's 16-bit bytecode pointer a byte at a time, and the
+            # frame's sample can fall between the two stores (a torn read:
+            # int4, NTSC STREET CUP 1, channel 5, frame 7439 in the control
+            # build: $99F2 read as the pointer went $9910 -> $98F2, the
+            # next frame $98F2 in both builds). On the next frame, if the
+            # channel read no further note, the pointer is settled: that is
+            # the label. (Otherwise the frame's own read, as before.)
+            pos = r["song"][c][0]
+            if f + 1 < len(t["rows"]) and t["rows"][f + 1]["notes"][c] == n:
+                pos = t["rows"][f + 1]["song"][c][0]
+            out.append((f, (pos, scrn, pitch)))
         prev = n
     return out
 
@@ -1076,8 +1145,9 @@ def note_events(t: dict, c: int) -> list:
 def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     """The same race with and without the engine's and the rivals' commands
     (the control build), note for note (audit-1 A1-2): for each of the eight
-    music channels, the driver's own count of its notes, every frame, may be
-    at most one frame ahead or behind the control's — so no note is added,
+    music channels, the driver's own count of its notes, every frame from
+    each song load's ready (each build's own: load_segments), may be at most
+    one frame ahead or behind the control's — so no note is added,
     dropped or moved by more than a frame — and the notes are the SAME notes
     in the same order: where both builds saw a note, the bytecode position it
     leaves is equal, its instrument (the driver's voice's source) is equal
@@ -1088,41 +1158,53 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     sample — that is the one frame allowed, and it is all there is.) Every
     song load is ASKED for on the same frame in both builds (audit-2 N3); its
     loader's ready may be a frame apart (the handshake), and its song starts
-    exactly that far apart, no further."""
+    exactly that far apart, no further. A song that started a frame earlier
+    in one build and is stopped on the same request frame in both may have
+    played one more note in the frame only that build ran: that note alone
+    is not compared."""
     on, off = trace(frozen, "on", region, race), trace(frozen, "off", region, race)
     assert len(on["rows"]) == len(off["rows"])
     n = len(on["rows"])
     problems, checked, ticks, lag = [], 0, {}, 0
-    for c in range(8):
-        a = [r["notes"][c] for r in on["rows"]]
-        b = [r["notes"][c] for r in off["rows"]]
-        for f in range(n):
-            lo, hi = b[max(f - 1, 0)], b[min(f + 1, n - 1)]
-            if not lo <= a[f] <= hi:
-                problems.append((c, f, "count", a[f], (lo, hi)))
-        ea, eb = note_events(on, c), note_events(off, c)
-        if len(ea) != len(eb):
-            problems.append((c, "notes", len(ea), len(eb)))
-        for k, ((fa, la), (fb, lb)) in enumerate(zip(ea, eb)):
-            if abs(fa - fb) > 1:
-                problems.append((c, k, "frame", fa, fb))
-            if la is None or lb is None:
-                continue
-            checked += 1
-            if la[0] != lb[0] or la[1] != lb[1] or abs(cents(la[2], lb[2])) > 40:
-                problems.append((c, k, "note", fa, la, lb))
     # every song load is ASKED for on the same frame in both builds (audit-2
     # N3): a load our commands delayed would start its song a frame late only
     # if the handshake did not absorb it, so the request is compared itself.
     # The one frame allowed is the loader's ready handshake (whether its
     # signal lands before or after a frame's poll), and nothing after it: the
     # load then takes the same frames in both builds, so a song's start is
-    # exactly as far apart as its loader's ready.
+    # exactly as far apart as its loader's ready (asserted below). The notes
+    # are compared load segment by load segment, aligned by that ready offset
+    # (load_segments): a song that starts a frame earlier in one build and is
+    # stopped by the next load's request on the SAME frame in both has run a
+    # frame longer there, and may have played a note more in that last frame
+    # (int3 / int4: the race song, ready on 8 / 9, stopped by the sting's
+    # load) — that note, past the last frame both builds ran, is the only
+    # one not compared; every other is, from each build's own ready.
+    segs = load_segments(on, off, region, race)
     la, lb = song_loads(on), song_loads(off)
-    assert len(la) == len(lb) and [r for r, _y in la] == [r for r, _y in lb], \
-        f"{region} {race}: the song loads were asked for on other frames (request, ready): {la} / {lb}"
-    assert all(abs(ya - yb) <= 1 for (_r, ya), (_r2, yb) in zip(la, lb)), \
-        f"{region} {race}: a loader's ready more than a frame apart (request, ready): {la} / {lb}"
+    for c in range(8):
+        a = [r["notes"][c] for r in on["rows"]]
+        b = [r["notes"][c] for r in off["rows"]]
+        ea, eb = note_events(on, c), note_events(off, c)
+        for a0, a1, b0, b1 in segs:
+            m = min(a1 - a0, b1 - b0)          # the frames both builds ran from their ready
+            for k in range(m):
+                lo, hi = b[b0 + max(k - 1, 0)] - b[b0], b[b0 + min(k + 1, m - 1)] - b[b0]
+                if not lo <= a[a0 + k] - a[a0] <= hi:
+                    problems.append((c, a0 + k, "count", a[a0 + k] - a[a0], (lo, hi), (a0, b0)))
+            sa = [(f - a0, lab) for f, lab in ea if a0 <= f < a1]
+            sb = [(f - b0, lab) for f, lab in eb if b0 <= f < b1]
+            only = [x for x in sa[len(sb):] + sb[len(sa):] if x[0] < m - 1]
+            if only:
+                problems.append((c, "notes", (a0, b0), len(sa), len(sb), only[:3]))
+            for k, ((fa, la_), (fb, lb_)) in enumerate(zip(sa, sb)):
+                if abs(fa - fb) > 1:
+                    problems.append((c, k, "frame", fa + a0, fb + b0))
+                if la_ is None or lb_ is None:
+                    continue
+                checked += 1
+                if la_[0] != lb_[0] or la_[1] != lb_[1] or abs(cents(la_[2], lb_[2])) > 40:
+                    problems.append((c, k, "note", fa + a0, la_, lb_))
     # the song tick, song by song: each song's own start may be a frame apart
     # (the loader's handshake; see the budget test), so the count is compared
     # from each build's own start — and the starts themselves within a frame

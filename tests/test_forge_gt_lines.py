@@ -73,8 +73,14 @@ class Floor:
     def __init__(self, track):
         self.world = (D.ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
         self.surf = (D.ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
-        rep = json.loads((SUPERFORGE / "art" / "fgt" / "tracks" / "tracks_report.json").read_text())
-        self.real = rep[str(track)]["tiles_after"]
+        # the converter's own tile count for THIS build (fgt_trackN_meta.inc,
+        # written beside the map by tracks_convert.py), not the committed
+        # tracks_report.json: that file is rewritten only when every circuit
+        # is rebuilt (art/fgt/tracks/build_all.py with no ids), so a circuit
+        # re-rendered on its own leaves it stale — phase 2's SAKURA RING: 211
+        # tiles, the report 198, so its start line and grid boxes (tiles
+        # 198..207, start and road) read as grass here
+        self.real = D.equates(D.ASSETS / f"fgt_track{track}_meta.inc")[f"FGT_TRACK{track}_TILES_USED"]
 
     def bad(self, x, y) -> bool:
         tile = self.world[((y % 4096) >> 3) * 512 + ((x % 4096) >> 3)]

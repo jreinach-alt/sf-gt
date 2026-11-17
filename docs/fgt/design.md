@@ -1204,11 +1204,17 @@ record' it should display that."*).
   first three letters of the driver's name (`gen_game_data.py DRIVERS`,
   invented words). The Makefile makes it from `gen_game_data.py`, the lines
   and the stat tables, so when the fields or the rivals' pace are
-  re-balanced the seeds follow. On this build: SUNSET BAY SHA 0'41"35, PINE
-  RIDGE ACE 0'50"86, NEON HARBOR STO 0'55"70, RED MESA ROL 0'35"23, SAKURA
-  RING CHA 0'35"55, GRAND CIRCUIT STA 0'58"48 (`rec_seeds.py --show` says
-  which rival each is). They are HARD's leaders' pace: something to beat,
-  not something a stock car beats.
+  re-balanced the seeds follow. On int4 (phase 2's fields and rivals): SUNSET
+  BAY MAN 0'39"90, PINE RIDGE STA 0'52"33, NEON HARBOR DEM 0'58"90, RED MESA
+  VET 0'35"41, SAKURA RING MAN 0'33"71, GRAND CIRCUIT MAN 0'59"33
+  (`rec_seeds.py --show` says which rival each is: the leader of the last
+  event on the circuit, NORMAL's except on GRAND CIRCUIT, where the GRAND
+  FINAL's HARD field is quicker; on the laptimes branch's int3 fields they
+  were SHA 0'41"35, ACE 0'50"86, STO 0'55"70, ROL 0'35"23, CHA 0'35"55,
+  STA 0'58"48). Against the player's measured solo laps
+  (`tools/fgt/solo_laps.json`, the quickest build and driver measured on
+  each circuit) every seed is 1.2–3.7 s slower: something to beat with the
+  class's best cars at their ceilings, not something a stock car beats.
 - *DEBUG sessions.* The laps are timed and shown and held against the
   career's best and the stored records, and the banners show; nothing is
   saved (`fgsv_save` writes nothing). The session's career is a work-RAM

@@ -143,10 +143,15 @@ def test_the_asset_windows_end_below_the_far_bank(tmp_path):
         return allocate(sub, {**feats, extra.name: extra}, st,
                         dataclasses.replace(man, globals_=man.globals_ + (extra.name,)))
 
-    with_extra(16 * 1024)                           # room is left: ~30 KB
     with pytest.raises(AllocationError, match=r"ROM asset space full: game.toml rom_windows = "
-                                              r"126 gives ROM claims windows 1\.\.125"):
+                                              r"126 gives ROM claims windows 1\.\.125") as full:
         with_extra(32 * 1024)
+    # the room left, from the refusal's own numbers (it was ~30 KB when this
+    # was written; int4's assets leave ~16 KB): half of it is still usable
+    m = re.search(r"\((\d+) B\); the claims total (\d+) B", str(full.value))
+    room = int(m.group(1)) - (int(m.group(2)) - 32 * 1024)
+    assert room >= 4096, f"only {room} B of ROM asset space left"
+    with_extra(room // 2)
 
 
 def test_another_link_of_the_same_code_is_compared(built, tmp_path):

@@ -400,7 +400,13 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
     """The owner's request: "have the slower, less tuned cars take wider,
     unoptimized turns, while the faster cars hold the inside". A rival's line
     goes by its grid place (car 5, pole, and car 4 INSIDE ... cars 2 and 1
-    WIDE), so that is true only where the grid is the field's PACE order.
+    WIDE). Since phase 2 the grid is no longer the pace order (design.md
+    §1.2 "The field", rule 5: car 1 starts behind car 2 and car 3 behind
+    car 4, each quicker than the car ahead of it, so each is held up and
+    passes): the field's pace order is the DESIGNED one — the order of the
+    rivals' flying laps alone as lines_model.py works them out from the
+    build's own blobs (field_design.flying, the arithmetic the designer
+    used) — and the race has to run in it.
 
     Measured on the emulator, all twelve events (tools/fgt/field_sweep.py
     --parked): each field races with the player's car taken off the circuit
@@ -409,13 +415,16 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
     times are not the leader's pace: test_a_parked_run_is_uneased holds it)
     and nobody is in anyone's way but each other's — and every rival's
     second lap (its first flying one) is timed by the race ticks on which it
-    crosses the line, read every fourth frame. On every event: car 1 the
-    slowest, each car quicker than the one behind it on the grid by more
-    than the measurement's resolution (0.1 s: no near-ties a race could
-    flip, audit-8 A8-4), car 5 the quickest; and the parked car never moved."""
+    crosses the line, read every fourth frame. On every event: the measured
+    order of the five flying laps is the designed order, each car more than
+    the measurement's resolution apart (0.1 s: no near-ties a race could
+    flip, audit-8 A8-4), car 5 (pole) the quickest, car 1 quicker than car 2
+    and car 3 quicker than car 4 (the passes phase 2 designed); and the
+    parked car never moved."""
+    import field_design as FD
     laps, parked = parked_runs["laps"], parked_runs["parked"]
     report, wrong = {}, []
-    for e, (name, *_rest) in enumerate(CAT.EVENTS):
+    for e, (name, track, *_rest, rivals) in enumerate(CAT.EVENTS):
         (px, py), (ex, ey, espd) = parked[e]
         assert (ex, ey, espd) == (px, py, 0), f"{name}: the parked car moved: {parked[e]}"
         flying = []
@@ -423,11 +432,18 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
             t = laps.get((e, i), [])
             assert len(t) >= 2, f"{name}: car {i} completed {len(t)} laps"
             flying.append(t[1])
-        report[name] = flying
-        if not all(flying[i] > flying[i + 1] + 0.1 for i in range(4)):
+        designed = [FD.flying(track, m, tune, drv, FD.LINE_BY_CAR[k + 1])
+                    for k, (m, tune, _paint, drv) in enumerate(rivals)]
+        order = sorted(range(5), key=lambda i: flying[i])
+        want = sorted(range(5), key=lambda i: designed[i])
+        report[name] = (flying, [round(x, 2) for x in designed])
+        if order != want or not all(flying[order[i + 1]] > flying[order[i]] + 0.1 for i in range(4)) \
+                or order[0] != 4 or not flying[0] < flying[1] or not flying[2] < flying[3]:
             wrong.append(name)
-    assert not wrong, "the grid is not the measured pace order (cars 1 -> 5, back -> pole, " \
-        "flying lap s, each more than 0.1 s apart): " + "; ".join(f"{n} {report[n]}" for n in wrong)
+    assert not wrong, "the field does not run in its designed pace order (cars 1 -> 5, back -> " \
+        "pole: flying lap s measured / designed, each more than 0.1 s apart, the pole car quickest, " \
+        "car 1 quicker than car 2 and car 3 than car 4): " + \
+        "; ".join(f"{n} {report[n][0]} / {report[n][1]}" for n in wrong)
 
 
 def test_a_parked_run_is_uneased(parked_runs):
