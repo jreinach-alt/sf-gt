@@ -97,6 +97,43 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int5: SAKURA RING's lines** (`claude/fgt-int4-sakura-lines`, from int4
+`5602f974`; ROM `5824a5b0…`, silent `1580cdcb…`; ROM0 2,462 B free). The
+lines baker took the floor's tile count from the committed
+`tracks_report.json`, stale for SAKURA RING since phase 2's single-circuit
+re-renders (198 of 211 tiles): the start boxes read as grass, the lines
+jinked off them and the bake put a phantom slow corner on the start line,
+so every SAKURA rival braked to ~20 % of its speed there every lap. The
+baker now reads the build's own `fgt_track<t>_meta.inc`; the report is
+refreshed (only SAKURA's entry was stale). The bus-stop lines are
+identical between the two bakes, road only at ±6 texels, braking to 2.0
+texels a tick; the rivals' 1.5–4.5 s a lap is 85–90 % the start/finish
+straight. ROOKIE CUP 3 and PRO TROPHY 2 (NORMAL and HARD) re-designed by
+`field_design.py`, rules unchanged, raced once each: every rule target
+kept; PRO TROPHY 2's rule exception gone; HARD ROOKIE CUP 3 has no
+rival-on-rival pass (rival AI unchanged). Record:
+`docs/audit/forge_gt-phase2-balance.md` §7 "int5". Course-record seed
+SAKURA RING DEM 0'33"80. Targeted tests only (by instruction): fgt_tools
+19 passed; laptimes 12 passed; round4 PRO TROPHY 2 HARD mid-grid start, the
+purse on ROOKIE CUP 3, the bus-stop test: 3 passed; lines 21 passed, 4
+failed. **Still red:** (1) race_rules
+`test_every_field_is_on_the_grid_in_its_measured_pace_order` on PRO TROPHY 2
+— car 3 held behind car 4 for its first flying lap (the record §7 "int5":
+on the true SAKURA RING the pairs meant to pass share their top speed);
+(2) the let-by `[11-4]` — real rival behaviour: rival 3 asked rival 4 to let
+it by at 0.4 % quicker on their own lines (63.93 MIDDLE, 64.20 INSIDE) but
+1.6 % on the asker's line (63.93 against 64.97), which is the kernel's own
+test (fgtl_meas); one of its three lifts ran 543 ticks (the test allows
+480); (3) the reversed-pace swap `test_a_rival_held_up_by_a_slower_one_gets_by`
+— every pass the test asks for made, no contact, but one crawl of 93 ticks
+(limit 90) by the slowest car; (4) the contact hold — rival 4 shows no
+CF_FOL through the hold on STREET CUP 3 (undiagnosed: kernel or
+construction); (5) the meeting-lines grind `[5]` — 2 of 4 placements made
+(the construction's setup timed out on two; the two made had 0 contacts).
+The swap construction (`tests/fgt_lines_cases.py swap`) now builds the
+reversed grid explicitly (phase 2's fields are not in pace order); the
+give-up retry passes on the re-designed ROOKIE CUP 3.
+
 **The int4 integration** (`claude/fgt-int4`: phase 2 + lap times +
 rom0-relief's remediation; ROM `cedb77ef…`, the capture-only silent ROM
 `3f79adaa…`; ROM0 2,462 B free (margin 512), FARCODE 26,256 B free, ROM

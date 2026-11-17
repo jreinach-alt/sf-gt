@@ -561,9 +561,9 @@ def test_a_rival_in_a_contact_hold_still_follows_the_car_ahead():
 
 def test_a_rival_held_up_by_a_slower_one_gets_by():
     """The owner: rivals "pass each other when needed". A reversed-pace grid
-    (fgt_lines_cases.py swap: the pace of rivals 1 and 5, and 2 and 4,
-    swapped at the green — the slowest car's pace on the second slot from
-    pole, the quickest's at the back) on GRAND CIRCUIT (the GRAND FINAL's
+    (fgt_lines_cases.py swap: the field's five paces dealt out at the green
+    quickest to the back of the grid, slowest to pole — built explicitly:
+    phase 2's fields are not in pace order) on GRAND CIRCUIT (the GRAND FINAL's
     field), the player parked, three laps. Before (audit-2 §7) the quicker
     cars ran as a train behind slower ones for laps. Now every rival at
     least 2 % quicker (its own lap alone, lines_model) than a car it started

@@ -75,3 +75,32 @@ forge_gt suites.
   module starting in the same tree meanwhile reads a planted or control
   ROM. Each ran in its own copy of the tree (scratch), the rest in the
   worktree, four at a time.
+
+## int5 — SAKURA RING's lines re-baked, its two events re-designed (2026-11-16)
+
+- **surprise / HIGH — a committed report fed the build's lines.**
+  `lines_bake.floor_map` took the floor's tile count from
+  `art/fgt/tracks/tracks_report.json`, which only a full `build_all.py`
+  rewrites; phase 2's single-circuit re-renders of SAKURA RING left it at
+  198 tiles of 211, so the start line and grid boxes read as grass, the lines
+  jinked off them and the bake put a phantom slow corner (1.2–1.75 texels a
+  tick) on the start line. Every phase 2 SAKURA field was designed, and
+  raced, against rivals braking there every lap (1.5–4.5 s a lap). The
+  baker now reads the build's own `fgt_track<t>_meta.inc` (as the lines
+  test already did); the report is refreshed. A derived number in a
+  committed file beside the source of truth is a stale-cache trap: read the
+  build's own output.
+- **clunky / MEDIUM — the swap construction assumed a pace-ordered grid.**
+  `tests/fgt_lines_cases.py swap` reversed a field by swapping cars 1 and 5,
+  2 and 4 — a reversal only of a field in pace order, which phase 2's are
+  not (the GRAND FINAL's swap left its next-quickest paces on pole and car
+  3). It now ranks the five paces by a lap alone and deals them out
+  quickest to the back. A construction that depends on the data's shape
+  should build that shape, not assume it.
+- **clunky / LOW — `field_sweep.py --parked` ignores `--hard`.** It races
+  the NORMAL field without saying so (a "HARD" parked trace here came back
+  with NORMAL's laps). Use a whole race with `--trace` for HARD.
+- **clunky / LOW — the player's car has no station.** `ST` / `SF` are
+  follower fields; the player's car's stay stale, so anything placing the
+  player against a rival along the lap must use `WP` (a screenshot script
+  here took none until it did).

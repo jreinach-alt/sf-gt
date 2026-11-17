@@ -505,6 +505,23 @@ no top-speed cap on cars 1..4, NORMAL's PASSABLE rule: field_design).
 The SAKURA RING course-record seed is now DEM 0'33"80 (PRO TROPHY 2's pole
 car, 33.45 s + 1 %; was MAN 0'33"71).
 
+**Open (int5): PRO TROPHY 2 does not run in its designed pace order.**
+`test_every_field_is_on_the_grid_in_its_measured_pace_order` (all twelve
+events parked, two laps) fails on PRO TROPHY 2 alone: flying laps measured
+41.13, 42.47, 40.80, 40.80, 33.47 against designed 41.03, 41.95, 39.80,
+40.80, 33.45 — car 3 (GLACIER X4, BLITZ, MIDDLE) is held behind car 4
+(MERIDIAN GT, FLATOUT, INSIDE) through its first flying lap, and car 2 in
+the train behind it. It is the same mechanism as HARD ROOKIE CUP 3's
+missing passes: on the true SAKURA RING the pairs the rules set up to pass
+share their top speed on the straights and arcs, so the quicker car's
+2.5 % is in the bus-stop, where no window opens; on the stale bake the
+phantom corner at the start line gave them a second place to differ (and
+the long straight after it to pass on). Not fixed: it needs either a
+design rule for flat-out circuits (the held-up pairs differing in top
+speed, as NORMAL's PASSABLE cap does for the stock car) or rival behaviour
+— both outside this sprint's brief (targets and rival AI unchanged). In
+whole races the NORMAL PRO TROPHY 2 field still made one rival pass.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

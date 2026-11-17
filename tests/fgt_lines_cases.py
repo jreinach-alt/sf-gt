@@ -26,8 +26,9 @@ line, with a push's contact hold (CF_HIT) — and watched 300 ticks: it
 rejoins across car 5's path while closing on it.
 
 swap: a whole race (the player driven by field_sweep.py's DRIVER, or
-parked: "parked") with each pair of the field's pace swapped at the green
-(rivals 1 and 5, 2 and 4: AISPD, AITOP and the acceleration row), so the
+parked: "parked") with the field's pace reversed at the green (the five
+paces — AISPD, AITOP and the acceleration row — ranked by a lap alone on
+one line and dealt out quickest to car 1, slowest to car 5), so the
 slowest car is on pole and the quickest at the back: every lap crossing,
 every rival-rival contact, the longest give-way and the longest crawl,
 the order along the lap held 2 s, US_PASSN, ticks off the road.
@@ -362,11 +363,24 @@ def swap(event: int, driver: str, laps: int) -> dict:
         while g.race("US_PHASE") == 0:
             m.advance(1)
         cars = g.cars()
-        for x_, y_ in ((1, 5), (2, 4)):
-            for nm in ("AISPD", "AITOP", "ACCROW"):
-                vx, vy = cars[x_][nm], cars[y_][nm]
-                put(m, g, x_, nm, vy)
-                put(m, g, y_, nm, vx)
+        # the reversal, built explicitly: the five paces ranked by a lap
+        # alone on one line (INSIDE, lines_model), the quickest given to car
+        # 1 (the back of the grid) ... the slowest to car 5 (pole). (It was
+        # a pairwise swap, 1 <-> 5 and 2 <-> 4, which reverses only a field
+        # in pace order; phase 2's fields are not — cars 1..4 sit at
+        # +4.0 / +6.5 / +1.0 / +3.5 % of the stock car's lap, so the swap
+        # left the GRAND FINAL's quickest pace on car 1 but its next two on
+        # cars 5 and 3, and on ROOKIE CUP 2 its second-slowest on pole.)
+        # Each car then runs its grid place's line, and WIDE (cars 1 and 2)
+        # is the slow one, so car 2's lap alone can still be the slowest;
+        # on the GRAND FINAL, ROOKIE CUP 2 and STREET CUP 3 no deal of the
+        # five paces does better (the fewest pairs out of order, each on its
+        # own line: the same deal as this).
+        paces = [{nm: cars[i][nm] for nm in ("AISPD", "AITOP", "ACCROW")} for i in range(1, N)]
+        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], INSIDE, laps=2)[1])
+        for i, p in zip(range(1, N), paces):
+            for nm, v in p.items():
+                put(m, g, i, nm, v)
         cars = g.cars()
         pace = {i: {k: cars[i][k] for k in ("AISPD", "AITOP", "ACCROW", "HOME")} for i in range(1, N)}
         # each rival's lap alone on its line, with its (swapped) pace: lines_model
