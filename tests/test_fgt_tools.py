@@ -251,10 +251,52 @@ def test_every_field_is_the_designers_own():
                 for _m, _t, _p, d in field:
                     _n, corner, top = CAT.DRIVERS[d]
                     assert corner >= 1.0 and top >= 1.0, f"{name}: {_n} does not go all out"
-            got = FD.design(e, laps, hard)
+            got = FD.design(e, laps, hard, pair_rule=(e, hard) not in PAIR_RULE_PENDING)
             if got != field:
                 wrong.append(f"{name} hard {hard}: catalogue {field}, designer {got}")
     assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
+
+
+# The flat-out pair rule (field_design.PAIR_TOP, int6) came in while the owner
+# was play-testing the other events' fields, so only ROOKIE CUP 3 and PRO
+# TROPHY 2 were re-designed with it (the brief). These fields break it and
+# are kept as int5 designed them (field_design.design(pair_rule=False)); each
+# entry says how.
+PAIR_RULE_PENDING = {
+    # re-designed with the rule in int6 (cars 1 and 3 at 1116 against 1093 and
+    # 1085) and raced: the MERIDIAN GT at its ceiling came 2nd, 0.10 s (late)
+    # and 0.17 s (late3) behind the pole car — once behind it (1312 against
+    # its 1318) it never got by on SAKURA RING's straights. Rule 1 first:
+    # int5's field kept (the record §7 "int6")
+    (7, False): "PRO TROPHY 2 (SAKURA RING): car 1 1113 against car 2's 1093 (+1.8 %), car 3 1093 against "
+                "car 4's 1085 (+0.7 %)",
+    (4, False): "STREET CUP 2 (RED MESA): car 3 has 1038 against car 4's 1020 (+1.8 %)",
+    (4, True): "STREET CUP 2 HARD (RED MESA): car 3 and car 4 both 1093 (car 3 the slower: "
+               "HARD_TARGETS' shape not met)",
+}
+
+
+def test_every_flat_out_pair_differs_in_top_speed():
+    """Int6 (the int5 audit-1 D2): on a circuit where both cars of a pair
+    rule 5 sets up to pass (car 1 behind car 2, car 3 behind car 4) are flat
+    out on FLAT_OUT of the stations or more, the passer has PAIR_TOP of the
+    held car's top speed — on SAKURA RING pairs at +0.7 % and +1.2 % never
+    passed in whole races, those at +1.8 % and more did (the kernel asks a
+    car to let it by only 1.56 % quicker at the same places). Every field
+    on both settings, from the build's own bytes (lines_model's targets),
+    but those PAIR_RULE_PENDING names — which must still break it (an entry
+    no longer needed goes)."""
+    import field_design as FD
+    bad = []
+    for e, (name, track, *_r) in enumerate(CAT.EVENTS):
+        for hard in (False, True):
+            field = [tuple(x) for x in (CAT.HARD_FIELDS[e] if hard else CAT.EVENTS[e][5])]
+            breaks = FD.pair_breaks(track, field)
+            if (e, hard) in PAIR_RULE_PENDING:
+                assert breaks, f"{name} hard {hard}: meets the pair rule; PAIR_RULE_PENDING no longer needs it"
+            elif breaks:
+                bad.append(f"{name} hard {hard}: (passer, held, tops) {breaks}")
+    assert not bad, "flat-out pairs with too little top speed between them:\n" + "\n".join(bad)
 
 
 # Where the owner's rules cannot all hold for a field (field_design.rules: an

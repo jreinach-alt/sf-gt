@@ -106,6 +106,21 @@ PASSABLE = 0.97          # of the stock car's top speed, at most (cars 1..4: no 
 PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it
 ALLOUT_WIN = 0.5        # NEON HARBOR: every reach car behind the pole car at the flag by this
 
+# (int6, the int5 audit-1 D2) ON A FLAT-OUT CIRCUIT the passes rule 5 designs
+# for happen only where the two cars differ in TOP SPEED: where both are flat
+# out on FLAT_OUT of the stations or more (SAKURA RING, RED MESA) a quicker
+# car's lap lives in the few bends, where no window opens, and the kernel
+# asks a car ahead to let it by only when it is 1.56 % quicker at the same
+# places (fgt_lines.asm fgtl_asks). Measured on SAKURA RING (the record,
+# int5): pairs at +1.8 % top speed or more pass, those at +1.2 % or less
+# never do. So each held-up pair's passer (car 1 behind car 2, car 3 behind
+# car 4) has at least PAIR_TOP of the held car's top speed (AITOP), on
+# NORMAL and HARD, wherever both cars of the pair are flat out on FLAT_OUT
+# of the stations.
+PAIR_TOP = 1.02
+FLAT_OUT = 0.80
+PAIRS = ((1, 2), (3, 4))   # (passer, the car it starts behind)
+
 HARD_WIN = 1.5           # s at the flag: the plausible build ahead of the pole car by this at least
 HARD_PURSE_LEAD = 0.015  # the first three events: the pole car this much quicker a lap than the purse's build
 # HARD cars 1..4 against the stock car's sweep lap: three of them quicker
@@ -174,6 +189,42 @@ def flying(track: int, model: int, tune: int, driver: int, line: int) -> float:
     r = tables().car(model, tune, driver)
     laps = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line, laps=2)
     return laps[1] / 60.0
+
+
+@lru_cache(maxsize=None)
+def flat_share(track: int, model: int, tune: int, driver: int, line: int) -> float:
+    """the share of the lap's stations where a rival alone on `line` is held
+    by its top speed (AITOP), not by the line's corner pace (lines_model's
+    target)."""
+    r = tables().car(model, tune, driver)
+    tr = data().track(track)
+    return sum(tr.target(line, st, r["AISPD"], r["AITOP"]) >= r["AITOP"] for st in range(tr.S)) / tr.S
+
+
+def pair_bound(track: int, passer: tuple, passer_line: int, held: tuple, held_line: int) -> bool:
+    """True where PAIR_TOP binds the pair: both cars flat out on FLAT_OUT of
+    the stations or more. passer / held: (model, tune, driver)."""
+    return (flat_share(track, *passer, passer_line) >= FLAT_OUT
+            and flat_share(track, *held, held_line) >= FLAT_OUT)
+
+
+def pair_ok(track: int, passer: tuple, passer_line: int, held: tuple, held_line: int) -> bool:
+    """the flat-out pair rule: the passer has PAIR_TOP of the held car's top
+    speed, or the pair is not flat out."""
+    if not pair_bound(track, passer, passer_line, held, held_line):
+        return True
+    return tables().car(*passer)["AITOP"] >= PAIR_TOP * tables().car(*held)["AITOP"]
+
+
+def pair_breaks(track: int, field) -> list:
+    """the field's designed pairs that break the flat-out pair rule:
+    [(passer, held, passer AITOP, held AITOP)], cars numbered 1..4."""
+    out = []
+    for a, b in PAIRS:
+        pa, pb = tuple(field[a - 1][i] for i in (0, 1, 3)), tuple(field[b - 1][i] for i in (0, 1, 3))
+        if not pair_ok(track, pa, LINE_BY_CAR[a], pb, LINE_BY_CAR[b]):
+            out.append((a, b, tables().car(*pa)["AITOP"], tables().car(*pb)["AITOP"]))
+    return out
 
 
 def load_laps(path: Path = LAPS_JSON) -> dict:
@@ -259,8 +310,11 @@ def rules(e: int, laps: dict, hard: bool = False) -> dict:
     return out
 
 
-def design(e: int, laps: dict, hard: bool = False) -> list:
-    """five rivals (model, tune, paint, driver), the back of the grid first."""
+def design(e: int, laps: dict, hard: bool = False, pair_rule: bool = True) -> list:
+    """five rivals (model, tune, paint, driver), the back of the grid first.
+    `pair_rule`: the flat-out pair rule (PAIR_TOP, int6); False designs as
+    int5 did (the fields designed before it, kept while the owner plays them:
+    tests/test_fgt_tools.py PAIR_RULE_PENDING)."""
     r = rules(e, laps, hard)
     tr = r["track"]
     s0 = r["s0"]
@@ -292,6 +346,9 @@ def design(e: int, laps: dict, hard: bool = False) -> list:
         # the quickest of them, so the overlaps for passing are kept
         quick = min(flying(tr, *c, 2) for c in cands if tables().car(*c)["AITOP"] <= cap)
         s0 = max(s0, quick / (1 + min(targets)) * (1 + 0.005))
+    # the most top speed a car 1..4 may have: a held car leaves PAIR_TOP of
+    # its own below it for its passer
+    room = cap if cap is not None else max(tables().car(*c)["AITOP"] for c in cands)
     # car 4, then 3, 2, 1: each its target, none quicker than the pole car,
     # and each at least SPACE from its neighbour on the grid ahead
     for k in (4, 3, 2, 1):
@@ -306,6 +363,11 @@ def design(e: int, laps: dict, hard: bool = False) -> list:
                 continue
             if cap is not None and tables().car(*c)["AITOP"] > cap:
                 continue
+            if pair_rule and k in (1, 3) and not pair_ok(tr, c, LINE_BY_CAR[k], picks[k + 1], LINE_BY_CAR[k + 1]):
+                continue
+            if pair_rule and k in (2, 4) and flat_share(tr, *c, LINE_BY_CAR[k]) >= FLAT_OUT \
+                    and tables().car(*c)["AITOP"] * PAIR_TOP > room:
+                continue                                  # (no passer could be quick enough)
             tt = flying(tr, *c, LINE_BY_CAR[k])
             if tt < floor or abs(tt / times[k + 1] - 1) < SPACE:
                 continue
@@ -314,6 +376,7 @@ def design(e: int, laps: dict, hard: bool = False) -> list:
                 + (0.003 * (c[0] != own) if own is not None else 0)
             if best is None or cost < best[0]:
                 best = (cost, c)
+        assert best is not None, f"event {e} hard {hard}: no car {k} meets the rules"
         c = best[1]
         picks[k], times[k] = c, flying(tr, *c, LINE_BY_CAR[k])
         used_cars.add((c[0], c[1]))
