@@ -104,3 +104,28 @@ forge_gt suites.
   follower fields; the player's car's stay stale, so anything placing the
   player against a rival along the lap must use `WP` (a screenshot script
   here took none until it did).
+
+## int5 audit-1 (2026-11-16)
+
+- **surprise / MEDIUM — a module starts its own emulators.**
+  `test_forge_gt_race_rules.py`'s `parked_runs` fixture launches three
+  `field_sweep.py --parked` processes at once, so one pytest process is four
+  emulators for several minutes. With a cap of four, a second module started
+  beside it oversubscribes the machine; here the engine-audio run had to be
+  paused (SIGSTOP / SIGCONT) until the sweeps ended. Say it in the module's
+  docstring ("runtime: … three emulators in parallel") so a brief's cap can
+  count it.
+- **clunky / LOW — `field_sweep.py`'s pass line starts with the event
+  number.** `passes 2 rr 0 passn 0` reads as "2 passes"; the rival-on-rival
+  count is `rr`. Label it (`event 2: rr 0 passn 0`).
+- **clunky / LOW — the bus-stop test's runs inherit the last run's car
+  state.** The same held line took 449 ticks in the test's run order and 495
+  in this audit's (the record notes it). A probe that places the car by
+  writing X / Y / H / SPD should reset every field a run leaves behind, or
+  each run should start from a settled car; otherwise a margin of a few ticks
+  depends on the order of the list.
+- **easy / LOW — the branch under audit was checked out in another
+  worktree.** `git checkout <branch>` fails; `git checkout --detach <sha>`
+  works and is what an audit wants anyway (a fixed commit).
+- **clunky / LOW — the superforge MCP server was not connected** for this
+  session; everything ran through make, pytest and the tools' own scripts.
