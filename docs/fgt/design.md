@@ -1206,7 +1206,7 @@ record' it should display that."*).
   and the stat tables, so when the fields or the rivals' pace are
   re-balanced the seeds follow. On int4 (phase 2's fields and rivals): SUNSET
   BAY MAN 0'39"90, PINE RIDGE STA 0'52"33, NEON HARBOR DEM 0'58"90, RED MESA
-  VET 0'35"41, SAKURA RING MAN 0'33"71, GRAND CIRCUIT MAN 0'59"33
+  VET 0'35"41, SAKURA RING DEM 0'33"80 (int5's re-baked lines; MAN 0'33"71 on int4's), GRAND CIRCUIT MAN 0'59"33
   (`rec_seeds.py --show` says which rival each is: the leader of the last
   event on the circuit, NORMAL's except on GRAND CIRCUIT, where the GRAND
   FINAL's HARD field is quicker; on the laptimes branch's int3 fields they

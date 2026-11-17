@@ -287,7 +287,9 @@ quicker than the player's STOCK AEGIR LM on SUNSET BAY, so the late events'
 pole cars use round 4's quicker-cornering drivers (SURGE … MANIAC, corner
 shares 1.06–1.20) now allowed on every circuit; on SAKURA RING's new
 bus-stop even an AEGIR LM with the MANIAC (33.37 s) cannot reach PRO TROPHY
-2's window (33.38–33.50): recorded as an exception.
+2's window (33.38–33.50): recorded as an exception. (int5: an artefact of
+the stale-floor bake, §7 "int5"; on the re-baked lines a NOVALUX S with the
+DEMON laps 33.45, inside the window, and the exception is gone.)
 
 ## 5. The fields, by the owner's rules
 
@@ -309,8 +311,8 @@ cannot all hold: ROOKIE CUP 1 and 2 (two laps: the PICO 13 at its ceiling
 pays 5 s from the back, the SPARRA RS with two parts 0.4 s, and laps within
 2 % of it), PRO TROPHY 1 (a NOVALUX S with two parts laps quicker than the
 MERIDIAN GT at its ceiling), WORLD GP 2 and the GRAND FINAL (an AEGIR LM with
-two works parts is the ceiling car less one BRK level), PRO TROPHY 2 (no
-rival reaches the window), PRO TROPHY 3 (no all-out rival laps between
+two works parts is the ceiling car less one BRK level), PRO TROPHY 2 until
+int5 (no rival reached the window on the stale-floor bake), PRO TROPHY 3 (no all-out rival laps between
 57.38 and 58.31 s); HARD ROOKIE CUP 1 (the purse's bound is on solo laps),
 HARD STREET CUP 2 (its race cost puts the pole car inside the stock BISON's
 best by 0.05 s a lap), HARD WORLD GP 2 (HARD's money has no AEGIR LM yet:
@@ -369,12 +371,12 @@ the driver, rival-on-rival passes in the race. AFTER is §1's set; BEFORE is int
 |---|---|---|---|---|---|
 | 0 ROOKIE CUP 1 (SUNSET BAY) | 2nd, leader +6.0 (sweep; 1 passes) | 2nd, leader +1.5 (late3; 1 passes) | won by 3.8 (late; 1 passes) | won by 2.3 (late3; 1 passes) |  |
 | 1 ROOKIE CUP 2 (PINE RIDGE) | 2nd, leader +5.9 (sweep; 2 passes) | 2nd, leader +1.3 (brake; 2 passes) | won by 1.7 (sweep; 2 passes) | won by 2.2 (sweep; 2 passes) |  |
-| 2 ROOKIE CUP 3 (SAKURA RING) | 2nd, leader +6.0 (sweep; 2 passes) | won by 1.4 (late; 2 passes) | won by 1.9 (late; 2 passes) |  | ceiling: won by 2.1 (late15; 2 passes)<br>plus2: won by 1.6 (late15; 2 passes) |
+| 2 ROOKIE CUP 3 (SAKURA RING) — int5 | 2nd, leader +5.6 (sweep; 2 passes) | won by 1.6 (late; 2 passes) | won by 2.0 (late; 4 passes) |  | ceiling: won by 2.4 (late15; 4 passes)<br>plus2: won by 1.9 (late15; 2 passes) |
 | 3 STREET CUP 1 (NEON HARBOR) | 2nd, leader +34.0 (sweep; 2 passes) | 2nd, leader +13.6 (late; 2 passes) | won by 4.9 (late; 2 passes) | 2nd, leader +2.3 (late; 2 passes) | plus2: 2nd, leader +8.8 (late15; 2 passes)<br>ceiling: won, field not home (late15; 2 passes) |
 | 4 STREET CUP 2 (RED MESA) | 2nd, leader +2.3 (sweep; 2 passes) | 2nd, leader +2.3 (sweep; 2 passes) | won, field not home (late3; 2 passes) |  |  |
 | 5 STREET CUP 3 (GRAND CIRCUIT) | 2nd, leader +3.9 (sweep; 2 passes) | 2nd, leader +1.5 (sweep; 2 passes) | won, field not home (sweep; 2 passes) |  |  |
 | 6 PRO TROPHY 1 (SUNSET BAY) | 2nd, leader +4.5 (sweep; 2 passes) | 2nd, leader +1.6 (late3; 2 passes) | won by 3.7 (late; 2 passes) | won by 5.1 (late3; 2 passes) |  |
-| 7 PRO TROPHY 2 (SAKURA RING) | 2nd, leader +5.8 (sweep; 1 passes) | 2nd, leader +1.3 (late; 1 passes) | won by 2.6 (late; 2 passes) | won by 2.5 (late; 2 passes) | ceiling: won by 3.5 (late15; 2 passes)<br>plus2: 2nd, leader +0.7 (late15; 1 passes) |
+| 7 PRO TROPHY 2 (SAKURA RING) — int5 | 2nd, leader +4.3 (sweep; 1 passes) | 2nd, leader +1.2 (late; 1 passes) | won by 2.3 (late; 1 passes) | 2nd, leader +0.1 (late; 1 passes) | ceiling: won by 2.6 (late15; 1 passes)<br>plus2: 2nd, leader +0.9 (late15; 1 passes) |
 | 8 PRO TROPHY 3 (NEON HARBOR) | 2nd, leader +20.1 (sweep; 2 passes) | 2nd, leader +0.6 (late; 2 passes) | won by 3.6 (late; 2 passes) | 2nd, leader +0.6 (late; 2 passes) | plus2: 2nd, leader +0.7 (late15; 2 passes)<br>ceiling: won, field not home (late15; 2 passes) |
 | 9 WORLD GP 1 (RED MESA) | 2nd, leader +1.4 (sweep; 2 passes) | won by 1.3 (late; 2 passes) | won by 4.3 (late; 2 passes) |  |  |
 | 10 WORLD GP 2 (PINE RIDGE) | 2nd, leader +0.8 (sweep; 2 passes) | won by 1.1 (brake; 2 passes) | won by 3.8 (sweep; 2 passes) |  |  |
@@ -386,12 +388,12 @@ the driver, rival-on-rival passes in the race. AFTER is §1's set; BEFORE is int
 |---|---|---|---|---|---|---|
 | 0 ROOKIE CUP 1 (SUNSET BAY) | 4th, leader +10.8 (sweep; 2 passes)<br>4th, leader +10.2 (late3; 2 passes) | 2nd, leader +0.7 (late3; 2 passes) | won by 4.1 (late; 2 passes) | won by 1.0 (late3; 4 passes) | 2nd, leader +3.6 (late; 4 passes) |  |
 | 1 ROOKIE CUP 2 (PINE RIDGE) | 4th, leader +12.4 (sweep; 1 passes)<br>4th, leader +11.8 (brake; 1 passes) | 2nd, leader +3.3 (brake; 1 passes) | 2nd, leader +0.4 (sweep; 1 passes) | won by 3.8 (sweep; 1 passes) | 2nd, leader +5.9 (sweep; 1 passes) |  |
-| 2 ROOKIE CUP 3 (SAKURA RING) | 4th, leader +16.4 (sweep; 1 passes) | won by 1.4 (late; 1 passes) | won by 1.9 (late; 1 passes) | won by 1.9 (late; 1 passes) | 3rd, leader +14.7 (late; 1 passes) | plus2: won by 1.7 (late15; 1 passes) |
+| 2 ROOKIE CUP 3 (SAKURA RING) — int5 | 4th, leader +15.0 (sweep; 0 passes) | won by 0.5 (late; 0 passes) | won by 1.9 (late; 0 passes) | won by 1.8 (late; 0 passes) | 3rd, leader +13.9 (late; 0 passes) | plus2: 2nd, leader +4.6 (late15; 0 passes; 1 rescue) |
 | 3 STREET CUP 1 (NEON HARBOR) | 4th, leader +16.6 (sweep; 2 passes) | won by 3.4 (late; 2 passes) | won, field not home (late; 2 passes) | won by 3.4 (late; 2 passes) |  | plus2: won, field not home (late15; 2 passes) |
 | 4 STREET CUP 2 (RED MESA) | 3rd, leader +3.9 (sweep; 1 passes)<br>3rd, leader +2.9 (late3; 1 passes) | won by 3.5 (sweep; 1 passes) | won, field not home (late3; 1 passes) | won, field not home (late3; 1 passes) |  |  |
 | 5 STREET CUP 3 (GRAND CIRCUIT) | 4th, leader +16.1 (sweep; 2 passes) | 2nd, leader +10.6 (sweep; 2 passes) | won, field not home (sweep; 2 passes) | won by 3.7 (sweep; 2 passes) |  |  |
 | 6 PRO TROPHY 1 (SUNSET BAY) | 3rd, leader +2.7 (sweep; 3 passes) | won, field not home (late3; 2 passes) | won, field not home (late; 2 passes) | won by 2.5 (late3; 2 passes) |  |  |
-| 7 PRO TROPHY 2 (SAKURA RING) | 4th, leader +12.4 (sweep; 1 passes) | won by 1.4 (late; 1 passes) | won, field not home (late; 1 passes) | won by 1.6 (late; 1 passes) |  | plus2: won by 1.9 (late15; 1 passes) |
+| 7 PRO TROPHY 2 (SAKURA RING) — int5 | 4th, leader +11.0 (sweep; 2 passes) | won by 2.2 (late; 2 passes) | won, field not home (late; 2 passes) | won by 2.6 (late; 2 passes) |  | plus2: won by 3.1 (late15; 2 passes) |
 | 8 PRO TROPHY 3 (NEON HARBOR) | 4th, leader +15.0 (sweep; 2 passes) | won by 3.8 (late; 2 passes) | won, field not home (late; 2 passes) | won by 3.8 (late; 2 passes) |  | plus2: won, field not home (late15; 2 passes) |
 | 9 WORLD GP 1 (RED MESA) | 4th, leader +6.3 (sweep; 1 passes) | 2nd, leader +2.2 (late; 1 passes) | won by 5.3 (late; 1 passes) | won by 5.3 (late; 1 passes) |  |  |
 | 10 WORLD GP 2 (PINE RIDGE) | won, field not home (sweep; 1 passes)<br>won, field not home (brake; 1 passes) | won, field not home (brake; 1 passes) | won, field not home (sweep; 1 passes) | won by 3.8 (brake; 1 passes) |  |  |
@@ -436,6 +438,72 @@ HARD ROOKIE CUP 3 — the earnings model's build won by
 other ten events' fields and catalogue are byte-identical between the
 builds the tables were raced on and the final one; only SAKURA RING's
 floor and lines differ.
+
+**int5: SAKURA RING's lines re-baked, its two events re-designed**
+(`claude/fgt-int4-sakura-lines`; the ROOKIE CUP 3 and PRO TROPHY 2 rows
+above, marked int5, replace phase 2's). The walls' re-render left
+`art/fgt/tracks/tracks_report.json` at 198 tiles for SAKURA RING (the map
+has 211); `lines_bake.py` counted every tile id from the report's count on
+as grass, so the start line and the grid boxes read as grass and every line
+jinked off them across the start/finish straight (stations 6, 8 and 560:
+0.156–0.219 texel a texel, the limit 0.12). From that jink's curvature the
+bake gave the straight a phantom slow corner AT THE LINE: speed codes
+39–56 (1.2–1.75 texels a tick) where the reference car is flat out (255).
+Every phase 2 SAKURA field was designed, and every race above raced, on
+rivals braking to ~20 % of their speed at the line every lap. The baker
+now reads the tile count from the build's own `fgt_track4_meta.inc`; the
+report is refreshed (only SAKURA RING's entry was stale).
+
+*Where the rivals' time comes from* (`lines_model`, each rival of the
+phase 2 fields alone on its line, stale bake against true bake, by station
+range): 85–90 % on the start/finish straight (stations 520..573 and 0..19:
+the phantom corner and its braking ramp), the rest in the re-acceleration
+through stations 20..229 (the West Arc and the back straight); the bus-stop
+approach and the bus-stop ±0.02 s. ROOKIE CUP 3 NORMAL: +4.28, +4.52,
++4.03, +1.97, +1.70 s a lap (cars 1..5); PRO TROPHY 2 NORMAL +3.78, +3.60,
++3.33, +2.33, +1.48; HARD +1.85..+3.80. A car on the INSIDE line lost less
+(its phantom minimum 56, the others' 39). The lines through the bus-stop
+are identical between the two bakes (offsets and speed codes, stations
+230..329): the gain is the removal of an artefact, not a cut. Per station
+through the bus-stop (stations 264..295, and 34 either side), every line
+and both lanes, at the line and 6 texels either side, 16 points a
+station: road only (no kerb, grass, sand or wall); speed codes from 228
+(7.1 texels a tick) at station 240 down to 64 (2.0) at 264 and held
+64–80 through it (the brake); nearest off-tarmac texel 7.25–12.25 texels,
+nearest wall 13.5–22.25 texels. On the emulator (whole races, every tick a
+rival is in the bus-stop, the floor under its world position): road on
+every tick, all five rivals, ROOKIE CUP 3 (3 laps) and PRO TROPHY 2 (4
+laps).
+
+*The re-design.* `field_design.py --design --write --only 2,7` and the
+same with `--hard`, unchanged rules and start costs, from the measured
+solo laps (four SAKURA RING laps re-measured on the walled floor first:
+41.82, 32.50, 37.15, 41.88 — identical to `solo_laps.json`, measured
+before the walls). The fields: ROOKIE CUP 3 `[(2, 0, 7, 8), (0, 1, 4, 4),
+(1, 0, 1, 18), (0, 0, 6, 1), (2, 2, 3, 14)]`, PRO TROPHY 2 `[(5, 1, 6, 4),
+(3, 0, 3, 20), (4, 2, 0, 25), (5, 0, 5, 15), (6, 2, 2, 29)]`; HARD ROOKIE
+CUP 3 `[(2, 0, 7, 0), (0, 2, 4, 6), (1, 1, 1, 27), (0, 4, 6, 7), (4, 1, 3,
+10)]`, HARD PRO TROPHY 2 `[(5, 3, 6, 3), (3, 3, 3, 0), (6, 0, 0, 23), (5,
+1, 5, 24), (7, 0, 2, 12)]`. Raced once each on the build `5824a5b0…`
+(the rows above). Against the rules: the class car at its ceiling wins
+both (2.0, 2.3 s); the stock car with the sweep 2nd on both (+5.6, +4.3);
+the two-part car wins ROOKIE CUP 3 narrowly (1.6 s) and is 2nd at PRO
+TROPHY 2 (+1.2); PRO TROPHY 2's reach car (NOVALUX S + 2) 2nd by 0.1 s (it
+won by 2.5 before: the rule caps a reach car's win, it does not ask one).
+HARD: the earnings model's build wins both (1.8, 2.6 s; HARD_WIN 1.5), the
+purse 3rd at ROOKIE CUP 3 (+13.9), the stock car 4th on both. PRO TROPHY
+2's exception is gone (its pole car is inside the window). One deviation:
+**HARD ROOKIE CUP 3 has no rival-on-rival pass** in any of its six races
+(rule 5's observation, 1–3 elsewhere; the HARD GRAND FINAL had none in
+phase 2 too). A traced race (stock car, sweep): car 1 (HALCYON C, ACE,
+47.30 alone) ran its laps in 48.38–49.13 behind car 2 (48.47), car 3
+(SPARRA RS, RAZOR, 46.17) in 47.10–47.15 behind car 4 (47.12), all race.
+On SAKURA RING both pairs hold the same top speed (929/256) on the
+straights and arcs, so the quicker car's 2–2.4 % is all in the bus-stop,
+where no window opens. Rival AI unchanged, so left as a finding (HARD has
+no top-speed cap on cars 1..4, NORMAL's PASSABLE rule: field_design).
+The SAKURA RING course-record seed is now DEM 0'33"80 (PRO TROPHY 2's pole
+car, 33.45 s + 1 %; was MAN 0'33"71).
 
 ### BEFORE (int3, reduced)
 

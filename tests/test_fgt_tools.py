@@ -271,7 +271,8 @@ RULE_EXCEPTIONS = {
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     (11, False): "GRAND FINAL: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     # no rival lap inside the window: the nearest that keeps the ceiling's win
-    (7, False): "PRO TROPHY 2: the window starts 0.01 s past the quickest rival (AEGIR LM, MANIAC: 33.37)",
+    # (PRO TROPHY 2 was one until int5: on SAKURA RING's lines re-baked on the
+    # true floor a NOVALUX S with the DEMON laps 33.45, inside 33.38..33.50)
     (8, False): "PRO TROPHY 3: no all-out rival laps 57.38..58.31; 58.32 keeps the ceiling's win",
     # HARD
     (0, True): "ROOKIE CUP 1 HARD: the purse's bound on solo laps (its race costs it 2.2 s more)",
