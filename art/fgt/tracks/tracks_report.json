@@ -128,16 +128,16 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   73,
+   77,
    11,
    60,
-   10,
-   20,
+   7,
+   32,
    2,
    0
   ],
-  "tiles_after": 176,
-  "tiles_before": 176
+  "tiles_after": 189,
+  "tiles_before": 189
  },
  "4": {
   "clockwise": true,

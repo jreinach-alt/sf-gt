@@ -78,6 +78,11 @@ TRACKS = [
     ),
     dict(
         id=3, name="RED MESA", theme="desert",
+        # (int6) the Narrows chicane is walled right behind its kerb on both
+        # sides (at the road edge where no kerb is painted), from 200 texels
+        # before its first corner to 200 after its last, so no flat line cuts
+        # its run-off (the owner: no line off the tarmac beats the tarmac)
+        fields=dict(pockets=((4, 5, "kerb", 200.0),)),
         blurb="desert canyon — long sweepers, sand run-off, one tight chicane",
         pts=[
             (3520, 3400, 440),    # 0 Rattlesnake: the last sweeper, onto the straight

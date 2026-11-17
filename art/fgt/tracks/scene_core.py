@@ -341,10 +341,28 @@ class Fields:
         # the last, closed by the chord between them — is walled off, all but
         # a strip of `strip` texels past the road edge (the kerb and a narrow
         # run-off), so the chicane cannot be cut across. pockets: (first
-        # control point, last control point, strip)
-        for v0, v1, strip in pockets:
+        # control point, last control point, strip[, lead]) — `lead` (int6,
+        # RED MESA's Narrows) walls the outside that many texels of centre
+        # line further before the first corner and after the last, where a
+        # flat line through a short chicane leaves the road on its approach
+        # and its exit. strip "kerb" (int6): the wall stands right behind the
+        # kerb — the kerb's own width past the road edge where the chicane's
+        # corners paint one (kerb_profile, their own radius), at the road
+        # edge itself where none is painted — so no run-off is left between
+        # the road and the wall. (Tried on SAKURA RING's bus-stop for the
+        # int5 audit-1 D3 and reverted: there a car sliding down a wall at
+        # the kerb beat braking by more than one clipping the strip did —
+        # the record, §7 "int6".)
+        for pk in pockets:
+            v0, v1, strip = pk[:3]
+            lead = pk[3] if len(pk) > 3 else 0.0
             arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
             s0, s1 = arcs[v0][0], arcs[v1][1]
+            behind_kerb = None
+            if isinstance(strip, str):
+                assert strip == "kerb", strip
+                behind_kerb = self._behind_kerb(cl, v0, v1, s0 - lead, s1 + lead)
+                strip = 6.0
             ss = np.arange(s0, s1, 4.0)
             ii = np.array([cl.at_s(v) for v in ss])
             px, py = cl.x[ii], cl.y[ii]
@@ -359,7 +377,9 @@ class Fields:
             # ...and the OUTSIDE of its bends and its flat: the ground nearest
             # the chicane's own stretch of centre line is walled off past
             # the same strip, so no wide line runs round it either
-            self.zone &= ~((self.s >= s0) & (self.s <= s1) & (self.edge > strip))
+            self.zone &= ~((self.s >= s0 - lead) & (self.s <= s1 + lead) & (self.edge > strip))
+            if behind_kerb is not None:
+                self.zone &= ~behind_kerb
         self.barrier = dilate(self.zone, 1) & ~self.zone
         self.runoff = self.zone & self.outside_corner & (self.edge > 22) & (tight > 0.45)
         b = border // 8
@@ -371,6 +391,50 @@ class Fields:
         self.border = np.zeros((CELLS, CELLS), dtype=bool)
         self.border[:b] = self.border[-b:] = True
         self.border[:, :b] = self.border[:, -b:] = True
+
+    def _behind_kerb(self, cl, v0, v1, sa, sb):
+        """tiles near the chicane's stretch of centre line (sa..sb) that will
+        be drawn mostly as NEITHER road NOR kerb — the run-off a flat line
+        clips. Worked out as draw_road paints (road_edges' lattice-snapped
+        cuts, the kerb on the outer part of a kerb-zone cut, the 6-texel kerb
+        band along a tile side and the kerb block behind a sliver), with the
+        kerbs of the chicane's own corners (kerb_profile at their radius:
+        every theme kerbs a corner that tight). Walling them puts the wall
+        right behind the kerb, or at the road edge where none is painted."""
+        rmax = max(p.radius for p in cl.pieces if p.kind == "A" and v0 <= p.vertex <= v1)
+        cuts, runs = road_edges(cl, kerb_profile(cl, rmax))
+        edge = np.zeros_like(self.zone)
+        for (tx, ty) in cuts:
+            edge[ty % CELLS, tx % CELLS] = True
+        road = (self.D < self.hw) & ~edge
+        on = {}                                           # tile -> texels of road or kerb
+        blocks = {}
+        for (tx, ty), (P, Q, n, kerb, _o) in cuts.items():
+            sq = [(tx * 8.0, ty * 8.0), (tx * 8.0 + 8, ty * 8.0), (tx * 8.0 + 8, ty * 8.0 + 8),
+                  (tx * 8.0, ty * 8.0 + 8)]
+            inside = clip_half(sq, P[0], P[1], n[0], n[1])
+            out = clip_half(sq, P[0], P[1], -n[0], -n[1])
+            a_in = poly_area(inside) if len(inside) >= 3 else 0.0
+            a_out = poly_area(out) if len(out) >= 3 else 0.0
+            on[(tx, ty)] = on.get((tx, ty), 0.0) + a_in + (a_out if kerb else 0.0)
+            if kerb and a_out < 22.0:
+                ax = (-1 if n[0] > 0 else 1, 0) if abs(n[0]) >= abs(n[1]) else (0, -1 if n[1] > 0 else 1)
+                blocks[(tx + ax[0], ty + ax[1])] = True
+        for t in blocks:
+            if t not in cuts and not road[t[1] % CELLS, t[0] % CELLS]:
+                on[t] = 64.0
+        for P, Q, n, kerb, _o in runs:
+            if not kerb:
+                continue
+            mx, my = (P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2
+            tout = (int(math.floor((mx - 4 * n[0]) / 8)), int(math.floor((my - 4 * n[1]) / 8)))
+            if tout not in cuts and tout not in blocks:
+                on[tout] = on.get(tout, 0.0) + 6.0 * math.hypot(Q[0] - P[0], Q[1] - P[1])
+        cand = (self.s >= sa) & (self.s <= sb) & (self.edge > -12.0) & (self.edge <= 12.0) & ~road
+        out = np.zeros_like(cand)
+        for ty, tx in zip(*np.nonzero(cand)):
+            out[ty, tx] = on.get((int(tx), int(ty)), 0.0) < 36.0      # (a half: the render rounds)
+        return out
 
     def clear_of_road(self, margin):
         """tiles at least `margin` texels past the road edge (kerbs are 6)."""
