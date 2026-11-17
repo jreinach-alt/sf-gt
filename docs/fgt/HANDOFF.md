@@ -97,6 +97,36 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int6: the int5 audit-1's remediation** (`claude/fgt-int6`, from
+`c959fde9`; ROM `b11fbadb…`, silent `42bfb0f5…`; ROM0 2,462 B free, ROM asset space 15,972 B below FARCODE, unchanged). The record:
+`docs/audit/forge_gt-phase2-balance.md` §7 "int6". **D1 closed:** RED
+MESA's Narrows chicane is walled right behind its kerb on both sides from
+200 texels before it to 200 after (`track_defs.py` pockets, strip
+"kerb"); the audit's 175-tick cut (AEGIR LM at its ceiling) is pinned on
+the wall, the best clean line is 199, nothing off the tarmac beats it
+(AEGIR LM, NOVALUX S and BISON V8 at their ceilings); the lines re-bake
+byte-identical; RED MESA's 36 rule-bearing solo laps identical, so
+STREET CUP 2 and WORLD GP 1 keep their fields. New test
+`test_red_mesas_narrows_cannot_be_cut`. **D9 closed:** the shortcut
+probe runs every line from one state (work RAM written back before each
+run) and counts a wall hit (EV_WALL) as off the tarmac. **D3 NOT
+closed:** from one state SAKURA RING's best clean line through the
+bus-stop is 457 ticks and a braked line over the strip onto the wall 440
+(0.28 s); moving the wall to the kerb was tried and made a held
+wall-slide quicker (438 vs 452) — reverted, SAKURA's floor is int5's;
+it needs the owner's call on what a wall costs. The record's "on the
+tarmac" wording is corrected; `test_sakuras_bus_stop_cannot_be_cut_or_
+run_wide` asserts the owner's whole rule and is RED. **D2 partly:**
+`field_design.py`'s flat-out pair rule (PAIR_TOP 1.02 where both cars
+are flat out on 80 % of the stations) and its check; HARD ROOKIE CUP 3
+re-designed with it (passes 2 a race, every target kept); NORMAL PRO
+TROPHY 2 re-designed and raced but the MERIDIAN GT at its ceiling came
+2nd (0.10 s, stuck beside a pole car 0.5 % slower at top speed), so
+int5's field is kept and the race_rules grid-order red stays. Fields
+that break the rule, kept: NORMAL and HARD STREET CUP 2, NORMAL PRO
+TROPHY 2 (`test_fgt_tools.py PAIR_RULE_PENDING`). **D4–D7** (the lines
+constructions): the grind [5] placements widened (passes, [1] too); the contact hold asks CF_FOL only while the car ahead is inside fgtl_seek's window (passes); the let-by [11-4] reads "quicker" on the asker's line as the kernel does — the ask is genuine, but one lift of 543 ticks still trips the 8 s bound (red, real); the swap crawl of 93 ticks has no let-by lift in it (red, real, limit 90 kept). Targeted tests only (by instruction): fgt_tools 20 passed; laptimes 12 passed; race_rules 1 failed, 21 passed (PRO TROPHY 2 grid order, the same laps as int5); round4 — the RED MESA test passed, the SAKURA bus-stop test RED (D3), PRO TROPHY 2 HARD mid-grid start, the purse on ROOKIE CUP 3, RED MESA's mid-grid start and nailed start 5 passed; lines — on the tarmac, grind [5] and [1], contact hold passed, swap crawl and let-by [11-4] red (real). Gates clean (rom0 on both ROMs, cleanroom, width, tick, time, map).
+
 **int5: SAKURA RING's lines** (`claude/fgt-int4-sakura-lines`, from int4
 `5602f974`; ROM `5824a5b0…`, silent `1580cdcb…`; ROM0 2,462 B free). The
 lines baker took the floor's tile count from the committed

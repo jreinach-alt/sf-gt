@@ -209,13 +209,17 @@ on-tarmac check passed; rivals have no wall physics). Renders:
 
 Every off-tarmac or wall-contact line is slower than the best braked run;
 the smallest margin is **32 ticks (0.53 s)** (487 against 455, in the
-probe and again in the test). One held line stays on the tarmac — aiming
-8 texels out, two waypoints ahead, 9 ticks on the kerb's strip, no wall —
-and took 449 ticks in the test's run order (495 in the probe's, where it
-hit the wall: a run's first ticks carry the last run's state), 6 under the
-best braked run the probe's simple controller found: a fast racing line
-through the chicane, not a shortcut, and the braked reference is a fixed
-speed held to the exit, not the best braking. Every aim a driver would
+probe and again in the test). One held line — aiming 8 texels out, two
+waypoints ahead, no wall — took 449 ticks in the test's run order (495 in
+the probe's, where it hit the wall: a run's first ticks carry the last
+run's state), 6 under the best braked run the probe's simple controller
+found. *Corrected in int6 (the int5 audit-1 D3):* this line does NOT stay
+on the tarmac — its 9 ticks are on the run-off strip past the kerb, grass
+under the car (the test's own off-road reading, surface ≥ grass), so under
+the owner's rule it is a shortcut, not a racing line. It is still open
+after int6 (measured from one state it is 451 against a best clean 457,
+and a braked line over the strip onto the wall 440: §7, "int6"). Every
+aim a driver would
 steer (2–3 waypoints ahead) drives off the wall and rejoins; an aim held
 four waypoints ahead pins the car on a wall, where the automatic rescue
 puts it back on the line (and that aim drives it back in). The test:
@@ -388,7 +392,7 @@ the driver, rival-on-rival passes in the race. AFTER is §1's set; BEFORE is int
 |---|---|---|---|---|---|---|
 | 0 ROOKIE CUP 1 (SUNSET BAY) | 4th, leader +10.8 (sweep; 2 passes)<br>4th, leader +10.2 (late3; 2 passes) | 2nd, leader +0.7 (late3; 2 passes) | won by 4.1 (late; 2 passes) | won by 1.0 (late3; 4 passes) | 2nd, leader +3.6 (late; 4 passes) |  |
 | 1 ROOKIE CUP 2 (PINE RIDGE) | 4th, leader +12.4 (sweep; 1 passes)<br>4th, leader +11.8 (brake; 1 passes) | 2nd, leader +3.3 (brake; 1 passes) | 2nd, leader +0.4 (sweep; 1 passes) | won by 3.8 (sweep; 1 passes) | 2nd, leader +5.9 (sweep; 1 passes) |  |
-| 2 ROOKIE CUP 3 (SAKURA RING) — int5 | 4th, leader +15.0 (sweep; 0 passes) | won by 0.5 (late; 0 passes) | won by 1.9 (late; 0 passes) | won by 1.8 (late; 0 passes) | 3rd, leader +13.9 (late; 0 passes) | plus2: 2nd, leader +4.6 (late15; 0 passes; 1 rescue) |
+| 2 ROOKIE CUP 3 (SAKURA RING) — int6 | 4th, leader +15.0 (sweep; 2 passes) | won by 1.3 (late; 2 passes) | won by 3.1 (late; 2 passes) | won by 2.2 (late; 2 passes) | 3rd, leader +13.8 (late; 1 passes) | plus2: won by 1.7 (late15; 2 passes) |
 | 3 STREET CUP 1 (NEON HARBOR) | 4th, leader +16.6 (sweep; 2 passes) | won by 3.4 (late; 2 passes) | won, field not home (late; 2 passes) | won by 3.4 (late; 2 passes) |  | plus2: won, field not home (late15; 2 passes) |
 | 4 STREET CUP 2 (RED MESA) | 3rd, leader +3.9 (sweep; 1 passes)<br>3rd, leader +2.9 (late3; 1 passes) | won by 3.5 (sweep; 1 passes) | won, field not home (late3; 1 passes) | won, field not home (late3; 1 passes) |  |  |
 | 5 STREET CUP 3 (GRAND CIRCUIT) | 4th, leader +16.1 (sweep; 2 passes) | 2nd, leader +10.6 (sweep; 2 passes) | won, field not home (sweep; 2 passes) | won by 3.7 (sweep; 2 passes) |  |  |
@@ -521,6 +525,156 @@ design rule for flat-out circuits (the held-up pairs differing in top
 speed, as NORMAL's PASSABLE cap does for the stock car) or rival behaviour
 — both outside this sprint's brief (targets and rival AI unchanged). In
 whole races the NORMAL PRO TROPHY 2 field still made one rival pass.
+
+**int6: RED MESA's Narrows walled, the shortcut probe from one state, the
+pair rule** (`claude/fgt-int6`, from the int5 audit-1 `c959fde9`; the
+audit `docs/audit/forge_gt-int5-audit-1.md` D1–D9).
+
+*The probe (D9).* Every run through a chicane now starts from one state:
+the race brought to the green with the rivals parked, the whole of work RAM
+read at that frame boundary and written back before each run (the
+emulator wrapper has no savestate; every byte of the race's state is in
+work RAM). Proved: the same held line in any order and after any other
+run gives the same ticks (175, 175, 175); without the restore it read 177
+after another run. A wall hit is now counted as off the tarmac too: with a
+wall near the kerb `fgtr_step` puts the car back on the road the same tick,
+so `CAR_SURF` never reads wall and only the tick's `EV_WALL` shows it.
+
+*RED MESA (D1).* The Narrows chicane (control points 4..5, waypoints
+94.3–100.9) is walled right behind its kerb on both sides — the kerb's own
+width past the road edge where its corners paint one, the road edge
+itself where none is painted — from 200 texels of centre line before its
+first corner to 200 after its last (`track_defs.py` `pockets=((4, 5,
+"kerb", 200.0),)`; `scene_core.Fields._behind_kerb` works out the tiles
+draw_road will paint mostly as neither road nor kerb, from its own
+lattice-snapped cuts). The canyon cliffs the theme already draws "right
+up against the chicane" follow the new barrier line; the sand traps
+beside it are gone. Re-rendered (Blender 4.2.3; a re-render of the
+unchanged circuit first matched the committed `track3_top.png` byte for
+byte), `tracks_convert --check` OK, review images redrawn,
+`tracks_report.json` refreshed (RED MESA: 189 tiles, was 176). The
+lines re-bake byte-identical on all six circuits (`fgt_lines_st.bin`,
+`fgt_lines_cell.bin`, `fgt_lines.inc`); the rivals' clearance through
+the Narrows (stations 250..335, every quarter station, the three lines
+and two lanes): nearest off-tarmac tile 7.05–14.58 texels, unchanged;
+nearest wall 7.05–15.40 texels (was 28.9–35.3). From one state, the AEGIR
+LM at its ceiling (the car the grass cap punishes least), waypoints
+85→105:
+
+| run | before (int5 floor) | after |
+|---|---|---|
+| the audit's cut: held, aiming 4 ahead, 4 texels right | **175** ticks (30 off, least speed 1032) | rescued 5 times, not through in 900 ticks (the fixed aim drives it back into the wall) |
+| quickest held line through | 175 | 236 (aiming 2 ahead, 8 left; 22 ticks on the wall) |
+| quickest line off the tarmac 15 ticks or more | 175 | 226 (braked to 1020, 15 on the wall) |
+| quickest line touching it at all | 175 | 199 (braked to 1020 from waypoint 93, 4 left: one wall tick) |
+| best line fully on the tarmac | 210 (the audit's coarse grid) | **199** (braked to 1000 from waypoint 93, 4–6 left) |
+| field_sweep's drivers (late, late3, late15, sweep, brake) | 249–268, 0 off | 249–268, 0 off (identical) |
+
+The NOVALUX S at its ceiling (WORLD GP 1's class car): best clean 210,
+quickest touching the wall 211; the BISON V8 at its ceiling (STREET CUP
+2's): best clean 224, quickest touching the wall 227. **The owner's
+invariant holds on RED MESA for all three**: no line that leaves the
+tarmac is quicker than the best that stays on it, and every line off it
+15 ticks or more is 26+ ticks slower. (A coarse braked grid — speeds 5 %
+of top apart — first read "best on 205, a wall-brushing line 204"; the
+finer grid closed it: the reference has to be searched finely before a
+margin of a few ticks means anything.) Held lines aimed 4 waypoints ahead
+or 16+ texels off the line pin themselves: the rescue fires 4–5 times and
+the fixed aim drives the car back in; a driver would steer off it.
+Screenshots: `<resume>/int6_shots/narrows_*` (the late driver through it
+in the AEGIR LM; the barrier at the kerb on both sides).
+
+*RED MESA's balance.* The 36 solo laps the designer's rules read on RED
+MESA (STREET CUP 2 and WORLD GP 1: the class cars stock / two parts /
+ceiling by all four bracket drivers, the reach cars, HARD's plausible
+builds) re-measured on the walled floor: **all 36 identical to the
+hundredth** (`solo_laps.json` unchanged). STREET CUP 2 and WORLD GP 1 —
+the two events on RED MESA — keep their fields: their rivals' lines are
+the same bytes and the player's laps the same laps.
+
+*SAKURA RING's strip (D3) — not closed.* From one state, with a finer
+reference (160 braked runs, 650..755 from W0 + 11..14, on the line to 8
+texels out): the best clean line is **457** ticks (650 from W0 + 12); a
+braked line that runs wide over the strip onto the wall **440** (740 from
+W0 + 14, 6 out: 12 ticks off, 8 on the wall), and 22 such lines beat 457;
+the held line aiming 2 ahead 4 out 451 (6 off). The audit's 0.07–0.15 s is
+0.28 s with the fixed probe. And phase 2's "every held line off the road
+15 ticks or more is 32 ticks slower" was a run-order artefact: from one
+state the held line aiming 3 ahead 4 out is 464 (21 off), 7 slower.
+Tried: the wall moved to the kerb, as on RED MESA (every strip tile a
+wall; the rivals' nearest wall 6.95 texels). A held line sliding down the
+new wall took **438** against a best clean 452: a wall slide takes 1/16
+of the speed a tick (`fgtr_step`) — a harder brake than the brakes, and a
+guide rail — so it made the shortcut worse. Reverted: SAKURA's floor is
+int5's, byte for byte. A slower strip surface (sand) was not tried: its
+drag (10/256 a tick) is far weaker than the wall slide that already pays.
+Closing it needs the owner's call on what a wall costs (round 4's open
+question: "should walls cost more speed so wall-riding stops paying") or
+a re-design of the bus-stop's run-off. `test_sakuras_bus_stop_cannot_be_
+cut_or_run_wide` now asserts the owner's whole rule from one state and is
+RED with these numbers.
+
+*The pair rule (D2).* `field_design.py`: on a flat-out circuit — both
+cars of a designed passing pair (car 1 behind car 2, car 3 behind car 4)
+held by their top speed on FLAT_OUT = 80 % of the stations or more
+(lines_model's targets) — the passer has PAIR_TOP = 1.02 of the held
+car's top speed (AITOP), on NORMAL and HARD; the designer applies it (a
+held car leaves PAIR_TOP of the room below it for its passer). Check:
+`test_fgt_tools.py::test_every_flat_out_pair_differs_in_top_speed`.
+Flat-out circuits by that measure: SAKURA RING (0.92–0.93) and RED MESA
+(0.87–0.96 for most pairs). Fields that break it: NORMAL STREET CUP 2
+(car 3 1038 vs car 4 1020, +1.8 %), HARD STREET CUP 2 (cars 3 and 4 both
+1093; car 3 the slower — HARD_TARGETS' shape not met), NORMAL PRO TROPHY 2
+(+1.8 %, +0.7 %) — not re-designed (STREET CUP 2 by the brief; PRO TROPHY
+2 below), named in `PAIR_RULE_PENDING`.
+
+*ROOKIE CUP 3 and PRO TROPHY 2 re-designed* (`--design --write --only
+2,7`, and with `--hard`). NORMAL ROOKIE CUP 3 already meets the rule
+(+2.6 %, +2.5 %) and is unchanged; so does HARD PRO TROPHY 2 (+4.0 %,
++4.6 %). **HARD ROOKIE CUP 3** is `[(1, 2, 7, 16), (0, 2, 4, 6), (1, 4, 1,
+18), (0, 4, 6, 7), (4, 1, 3, 10)]`: cars 1 and 3 now SPARRA RS tune 2 and
+tune 4 (949 vs 929, +2.2 %; 937 vs 918, +2.1 %; laps 47.18 / 48.47 /
+46.18 / 47.12 / 43.12, the pole car unchanged). **NORMAL PRO TROPHY 2** was
+re-designed `[(3, 1, 6, 12), (3, 0, 3, 20), (4, 3, 0, 2), (5, 0, 5, 15),
+(6, 2, 2, 29)]` (1116 vs 1093, +2.1 %; 1116 vs 1085, +2.9 %) and raced:
+the rivals passed (2 a race) but **the MERIDIAN GT at its ceiling came
+2nd** — 0.10 s behind the pole car with late, 0.17 s with late3 (it won
+by 2.6 s with late15). The trace: past the pole car in lap 2 and passed
+back at the bus-stop, it ran the last two and a half laps beside it (1318
+against the pole car's 1312/256: 0.5 %, never enough to get by on
+SAKURA's straights). Rule 1 (the class car at its ceiling wins every
+NORMAL event) first: int5's field is kept and PRO TROPHY 2 stays in
+`PAIR_RULE_PENDING`; the race_rules grid-order red stays (D2 open for
+it). It is the same mechanism one level up: the player's ceiling car and
+the pole car need the pair rule's gap on a flat-out circuit too — a
+change to the pole car's window, so not done here.
+
+Races on the int6 build (one each, frozen copies; passes are
+rival-on-rival):
+
+| row | int5 record | int6 |
+|---|---|---|
+| HARD ROOKIE CUP 3, plausible (SPARRA RS + 10), late | won by 1.8, 0 passes | **won by 2.2, 2 passes** |
+| HARD ROOKIE CUP 3, ceiling, late | won by 1.9, 0 | won by 3.1, 2 |
+| HARD ROOKIE CUP 3, plus2, late | won by 0.5, 0 | won by 1.3, 2 |
+| HARD ROOKIE CUP 3, purse (SPARRA RS + WIDE WHEELS), late | 3rd +13.9, 0 | 3rd +13.8, 1 |
+| HARD ROOKIE CUP 3, stock, sweep | 4th +15.0, 0 | 4th +15.0, 2 |
+| HARD ROOKIE CUP 3, plus2, late15 | 2nd +4.6, 0 (1 rescue) | won by 1.7, 2 |
+| NORMAL ROOKIE CUP 3 (field unchanged), stock, sweep | 2nd +5.6, 2 | 2nd +5.55, 2 |
+| NORMAL ROOKIE CUP 3, plus2, late | won by 1.6, 2 | won by 1.55, 2 |
+| NORMAL ROOKIE CUP 3, ceiling, late | won by 2.0, 4 | won by 2.03, 4 |
+| NORMAL ROOKIE CUP 3, ceiling / plus2, late15 | won by 2.4 / 1.9 | won by 2.37 / 1.85 |
+| NORMAL PRO TROPHY 2 (re-designed, not kept), ceiling: late / late3 / late15 | won by 2.3 (late) | 2nd +0.10 / 2nd +0.17 / won by 2.62 |
+| NORMAL PRO TROPHY 2 (re-designed, not kept): stock sweep / plus2 late / reach late | 2nd +4.3 / 2nd +1.2 / 2nd +0.1 | 2nd +4.32 / 2nd +1.18 / 2nd +0.12 (2 passes each) |
+
+HARD ROOKIE CUP 3 keeps every int5 target (the plausible build wins by
+more than HARD_WIN 1.5 s, the purse 3rd, the stock car off the podium)
+and now has rival-on-rival passes (2 a race; 0 before). The HARD PRO
+TROPHY 2 races of the re-designed pass (its field followed NORMAL's
+models through the designer's own-model preference) are void: with
+NORMAL kept, HARD PRO TROPHY 2 is int5's field and its int5 rows stand.
+The SAKURA RING course-record seed is unchanged (DEM 0'33"80, PRO TROPHY
+2's pole car); `rec_seeds.py --show` gives the HANDOFF's six.
 
 ### BEFORE (int3, reduced)
 

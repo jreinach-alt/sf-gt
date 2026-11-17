@@ -129,3 +129,52 @@ forge_gt suites.
   works and is what an audit wants anyway (a fixed commit).
 - **clunky / LOW — the superforge MCP server was not connected** for this
   session; everything ran through make, pytest and the tools' own scripts.
+
+## int6 — RED MESA's Narrows walled, the shortcut probe from one state, the pair rule (2026-11-16)
+
+- **surprise / HIGH — a wall hit leaves no trace in `CAR_SURF`.**
+  `fgtr_step` puts a car that hits a wall back where it was (or slides it)
+  and writes `SURF_ROAD` the same tick, so a probe that counts "off the
+  road" as `SURF >= 2` reads 0 for a car that scraped a wall for 40 ticks.
+  Phase 2's bus-stop probe was safe only because its walls stood 13 texels
+  out (the grass strip was crossed first). With a wall at the kerb every
+  wall contact must be read from the tick's `US_EV & EV_WALL` (the dog-leg
+  test does). The int6 shortcut tests count both.
+- **surprise / HIGH — a coarse braked reference makes a shortcut out of
+  nothing, and hides a real one.** The probe's braked runs hold one speed
+  through the chicane; on the walled RED MESA the coarse grid (speeds 5 %
+  of top apart) gave "best on the tarmac 205, a wall-brushing line 204";
+  a 20-unit grid found a clean 199. On SAKURA the reverse risk: a 3-tick
+  gap is inside the reference's own resolution. Search the braked speed
+  in steps of ~2 % of top speed around the best before calling a margin.
+- **surprise / HIGH — a wall at the kerb is a brake, not a penalty.**
+  Moving SAKURA's bus-stop wall from 6 texels past the kerb to the kerb
+  itself made a held-throttle line QUICKER (438 against a best clean 452):
+  a wall slide takes 1/16 of the speed a tick (`fgtr_step`), a harder
+  brake than the brakes, and steers the car along the wall. Reverted on
+  SAKURA; on RED MESA's Narrows the same wall holds (no wall line beats the
+  best clean one there). Wall placement can't close a shortcut that a wall
+  slide pays for; that is the open owner question on what a wall costs.
+- **surprise / HIGH — two changes raced together, one blamed.** The first
+  PRO TROPHY 2 races ran on a build with both the kerb wall on SAKURA and
+  the re-designed field; the ceiling car's 2nd place was put on the wall
+  until the same races on the int5 floor gave the same result to the
+  hundredth — it was the field. Freeze one change per raced build, or race
+  the old build alongside.
+- **clunky / MEDIUM — field_design's HARD fields follow NORMAL's models.**
+  A HARD design prefers the NORMAL field's car models (a cost term), so
+  re-designing NORMAL PRO TROPHY 2 changed HARD PRO TROPHY 2 though HARD
+  already met every rule; reverting NORMAL reverted HARD. Design and
+  write NORMAL first, then HARD, and say so in `--write`'s output.
+- **clunky / MEDIUM — WRAM is the whole state, and a restore is a
+  savestate.** The emulator wrapper has no savestate; writing back the 128 KB
+  of work RAM read at a frame boundary makes every probe run start from the
+  same state (proved: the same run in any order gives the same ticks; without
+  it a run moved by 2 ticks after another). `tests/test_forge_gt_round4.py
+  Runs` does it; worth a helper in `fgt_drive`.
+- **clunky / LOW — a fixed-aim bot pins itself on a wall the rescue just
+  freed it from.** Held lines aiming 4 waypoints ahead or 16+ texels off the
+  line never get through the walled Narrows (the rescue fires 4–5 times);
+  the test accepts a run that does not finish only if the rescue fired.
+- **clunky / LOW — the worktree guard refuses compound commands that name
+  git**, so every `git diff`/`git show` had to be its own call.
