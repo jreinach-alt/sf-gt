@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -376,13 +377,20 @@ def kernel_point(b, li, i, f, lat_q=0):
 
 def floor_map(t):
     """the circuit's surface under every 8-texel tile, with patch tiles counted
-    as the grass they were drawn as."""
+    as the grass they were drawn as.
+
+    The tile count is the converter's own for THIS build (fgt_trackN_meta.inc,
+    written beside the map), not art/fgt/tracks/tracks_report.json: that file
+    is rewritten only by a full build_all.py, so a circuit re-rendered on its
+    own leaves it stale, and a stale (low) count reads the newest tiles —
+    phase 2's SAKURA RING: the start line and the grid boxes — as grass."""
     adir = ROOT / "build" / "assets" / "fgt"
     mp = np.frombuffer((adir / f"fgt_track{t}_map.bin").read_bytes(), dtype=np.uint8).reshape(512, 512)
     fl = np.frombuffer((adir / f"fgt_track{t}_flags.bin").read_bytes(), dtype=np.uint8)
-    rep = json.loads((ART / "tracks_report.json").read_text())[str(t)]
+    meta = (adir / f"fgt_track{t}_meta.inc").read_text()
+    used = int(re.search(rf"^FGT_TRACK{t}_TILES_USED\s*=\s*(\d+)", meta, re.M).group(1))
     surf = fl[mp].astype(int)
-    surf[mp >= rep["tiles_after"]] = 2
+    surf[mp >= used] = 2
     return surf
 
 
