@@ -1294,7 +1294,8 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         # ---- HOME at once, on the session's own career ---------------------
         assert s.u8("US_PAGE") == play.MP_HOME, "START in a DEBUG session did not open on HOME"
         rows = s.text_rows()
-        assert "HOME" in rows[2] and "DBG" in rows[2] and "5000000" in rows[2], rows[2]
+        assert "HOME" in rows[2] and "5000000" in rows[2], rows[2]
+        assert "DBG" not in s.text(), "the session's initials are announced on HOME"
         assert "DEBUG MODE" in rows[16]
         assert "DRIVERS" not in s.text() and "NEW DRIVER" not in s.text()
         sav = debug_career(s)
@@ -1312,7 +1313,6 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         g.pick_driver(0)
         assert g.sav() == own, "the career does not load as it was before the code"
         assert "DEBUG MODE" not in s.text() and "SAVE" in s.text_rows()[16]
-        assert "DBG" not in s.text_rows()[2]
         g.home_pick(play.HOME_OPTIONS)                # an ordinary session saves again
         g.tap("a", settle=20)
         assert slot_block(s, 0) == g.sav() and believed(slot_block(s, 0))
@@ -1377,7 +1377,7 @@ def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session()
     """The kit's power-on rule in a DEBUG session (the walk test above holds
     it without the code): the code on the title with a career on the battery,
     START straight to HOME on the session's fresh DBG career (DRIVERS never
-    shown), HOME drawn with DBG and DEBUG MODE, its cursor run round and B
+    shown), HOME drawn with DEBUG MODE, its cursor run round and B
     there (refused) — every place that asks whether this is a DEBUG session
     — and no byte of work RAM, cartridge RAM or video memory read that
     nothing had written. Asked at HOME, before an event is entered
@@ -1390,7 +1390,7 @@ def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session()
         g = s.g
         start_debug(s)
         debug_career(s)
-        assert "DEBUG MODE" in s.text_rows()[16] and "DBG" in s.text_rows()[2]
+        assert "DEBUG MODE" in s.text_rows()[16] and "DBG" not in s.text()
         for _ in range(6):                            # home_count, round the list
             g.tap("down")
         g.tap("b", settle=20)                         # HOME's B: refused

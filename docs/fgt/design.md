@@ -1312,11 +1312,10 @@ only at power-on/reset; there is no other way out).
 - **On screen:** HOME's SAVE row is greyed out (the dim text set locked
   events use) and reads DEBUG MODE, and the cursor never lands on it (the
   list stops one short; A on SAVE is refused too, should it ever be reached).
-  The session's initials, DBG, stand in the same dim set beside HOME's page
-  title — there is no DRIVERS page to show whose career this is. Nothing
-  else on the menus announces it (the owner: *"Gray out the save option and
-  have it say debug mode. That's all you need to do for on screen
-  notice."*).
+  Nothing else on the menus announces it — the session's initials, DBG,
+  are kept in work RAM only and shown nowhere (the owner: *"Gray out the
+  save option and have it say debug mode. That's all you need to do for on
+  screen notice."*).
 
 Prices, prizes and the cars' handling are the game's own.
 

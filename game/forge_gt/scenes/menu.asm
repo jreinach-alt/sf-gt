@@ -1175,10 +1175,9 @@ home_item:
 
 ; home_page: HOME's detail — and, in a DEBUG session (the title's code: the
 ; battery is not written, fgt_save), its SAVE row greyed out, reading DEBUG
-; MODE (the list stops short of it), and the session's driver (DBG, beside
-; the page title: there is no DRIVERS page to show it). DRIVERS shares
-; home_detail, not this.
-HOME_WHO = 2 * 32 + 9                   ; the initials' first cell (title panel)
+; MODE (the list stops short of it). Nothing else on the menus announces
+; it (the owner); the session's initials, DBG, stay in work RAM only.
+; DRIVERS shares home_detail, not this.
 home_page:
     .a16
     .i16
@@ -1190,14 +1189,6 @@ home_page:
     beq home_detail
     lda #MT_DIM
     sta z:FGTT_ATTR
-    ldx #HOME_WHO
-    ldy #0
-:   lda a:US_SAV + SV_NAME, y
-    and #255
-    jsr ::fgtt_putc
-    iny
-    cpy #3
-    bcc :-
     MENU_STR ((ML_ROW0 + 2 * HOME_SAVE) * 32 + ML_COL), ::str_debug
     lda #MT_WHITE
     sta z:FGTT_ATTR
