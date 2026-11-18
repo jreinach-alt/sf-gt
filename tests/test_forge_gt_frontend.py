@@ -1126,6 +1126,55 @@ def enter(s: Session, presses, settle=3):
         s.g.tap(b, settle=settle)
 
 
+def watch_pages(s: Session) -> list:
+    """From now on, EVERY emulated frame of this session reads US_PAGE (work
+    RAM) and fails the test the frame it is DRIVERS or NEW DRIVER: the
+    session's advance is split into single frames (the pad is latched the
+    same at every frame boundary either way, vendor/machine.py). Returns
+    the list the pages are appended to, one per frame."""
+    seen = []
+    orig = s.m.advance
+    at = s.at("US_PAGE")
+
+    def advance(frames=1, pad1=None, pad2=None):
+        for _ in range(frames):
+            orig(1, pad1=pad1, pad2=pad2)
+            page = s.m.read_bytes(W, at, 1)[0]
+            assert page not in (play.MP_FILE, play.MP_NAME), \
+                f"a DEBUG session showed page {page} (DRIVERS / NEW DRIVER) at frame {len(seen)}"
+            seen.append(page)
+        return s.m
+    s.m.advance = advance
+    return seen
+
+
+def start_debug(s: Session) -> list:
+    """Title: the code, then START, watched frame by frame (watch_pages) from
+    the code's first press to HOME with the menu faded in. Returns the
+    pages seen."""
+    s.g.pass_intro()
+    s.m.advance(90)
+    seen = watch_pages(s)
+    enter(s, CODE)
+    s.m.advance(20)
+    assert s.u8("US_CODE") == 1
+    s.g.tap("start")
+    s.g.wait_scene(D.SCENE_MENU)
+    assert s.u8("US_PAGE") == play.MP_HOME, "the DEBUG session did not open on HOME"
+    return seen
+
+
+def debug_career(s: Session) -> bytes:
+    """The career a DEBUG session opens on (work RAM): a fresh one, named
+    DBG, every event open and the debug purse, its garage empty, and a slot
+    (US_SLOT) that is none of the battery's three."""
+    sav = s.g.sav()
+    assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"DBG", sav[SV_NAME:SV_NAME + 3]
+    assert opened(sav) and purse(sav) == 5000000 and garage(sav) == []
+    assert s.u8("US_SLOT") >= 3, f"the DEBUG career is in battery slot {s.u8('US_SLOT')}"
+    return sav
+
+
 def sfx_voices_live(s: Session) -> int:
     """How many of the two sound-effect voices have a live envelope (the audio
     DSP's own registers)."""
@@ -1192,21 +1241,31 @@ def debug_round(s: Session, before: bytes, model: int, part: int, what: str):
     kept("changing an option")
     g.tap("b", settle=70)
     assert s.u8("US_PAGE") == play.MP_HOME
-    kept("the round")
+    kept("leaving OPTIONS")
+    rows = s.text_rows()
+    g.tap("b", settle=70)                            # HOME: no DRIVERS to go back to
+    assert s.u8("US_PAGE") == play.MP_HOME and s.u16("US_MRELOAD", "menu") == 0, \
+        f"{what}: B on HOME left HOME"
+    assert s.text_rows() == rows, f"{what}: B on HOME changed the screen"
+    kept("B on HOME")
 
 
 def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
     """The owner: "Disable saving and don't save the career. That makes it
     play like a true debug mode where you have to buy the car you want to
-    test out and upgrade it each time." With the code entered on the title
-    (a fanfare on the DSP's effect voices, the gold line on the text layer),
-    an existing career and a new one are each opened in work RAM (every
-    event, 5,000,000 CR) and driven through a purchase, a part, a race to the
-    results and an option, and an erase is tried on DRIVERS: after every step
-    all of cartridge RAM (2 KB) is byte-identical to before the code. Chosen
-    again, the existing career opens afresh from its battery copy (nothing of
-    the session in it). After a power cycle the careers load exactly as they
-    were and saving works again."""
+    test out and upgrade it each time" — and: "Make sure these writes and
+    prompts for profile setup are no-ops and get skipped when debug mode is
+    active." With the code entered on the title (a fanfare on the DSP's
+    effect voices, the gold line on the text layer) and a career already on
+    the battery, START goes straight to HOME on a fresh career named DBG in
+    work RAM (every event, 5,000,000 CR, an empty garage, no battery slot):
+    DRIVERS and NEW DRIVER are never shown — US_PAGE is read at EVERY frame
+    from the code's first press to the end of the session. That career is
+    driven through a purchase, a part, a race to the results, an option and
+    B on HOME (refused: nowhere to go back to): after every step
+    all of cartridge RAM (2 KB) is byte-identical to before the code. After
+    a power cycle the career on the battery loads exactly as it was and
+    saving works again."""
     with Session() as s:                              # slot 1: an ordinary career with a car
         s.g.boot_to_home(slot=0, name="OWN")
         s.g.buy_car(1)
@@ -1221,6 +1280,7 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         s.m.advance(120)
         assert sfx_voices_live(s) == 0, "the title plays no effect before the code"
         assert "OPEN" not in s.text() and s.u8("US_CODE") == 0
+        seen = watch_pages(s)
         enter(s, CODE)
         live = 0
         for _ in range(20):
@@ -1231,35 +1291,18 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         assert s.text_attr(24, 3) == 1, "the line is not in the gold set"
         g.tap("start")
         g.wait_scene(D.SCENE_MENU)
-        # ---- DRIVERS: an erase is refused at the FIRST Y — never asked ------
-        # (after two, fgsv_erase's own gate would hide a menu that asked)
-        g.tap("y", settle=20)
-        assert "SURE?" not in s.text(), "a DEBUG session asked SURE? Y: ERASE"
-        assert s.u16("US_MARM", "menu") == 0, "a DEBUG session armed the erase question"
-        g.tap("y", settle=20)
-        assert "SURE?" not in s.text() and s.battery_bytes() == before, "an erase in a DEBUG session"
-        assert list_rows(s)[0] == ">1  OWN"
-        # ---- the existing career ------------------------------------------
-        g.pick_driver(0)
-        sav = g.sav()
-        assert bytes(sav[SV_NAME:SV_NAME + 3]) == b"OWN" and garage(sav) == [(1, 0)]
-        assert purse(sav) == 5000000
-        debug_round(s, before, model=7, part=20, what="existing career")   # AEGIR LM + QUALI MAP (works)
-        g.tap("b", settle=70)                         # HOME -> DRIVERS (a save, normally)
-        assert s.u8("US_PAGE") == play.MP_FILE and s.battery_bytes() == before
-        g.pick_driver(0)                              # ...and back: nothing of the session
-        sav = g.sav()
-        assert garage(sav) == [(1, 0)] and sav[SV_BEST] == 0 and sav[SV_OPT] == own[SV_OPT], \
-            "the session's cars, results or options outlived it"
-        assert opened(sav) and purse(sav) == 5000000, "opened afresh"
-        g.tap("b", settle=70)
-        # ---- a new career: opened, and its slot left as it was ---------------
-        g.pick_driver(1, name="NEW")
-        assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"NEW" and garage(g.sav()) == []
-        debug_round(s, before, model=6, part=18, what="new career")
-        g.tap("b", settle=70)
-        assert list_rows(s)[1:] == ["2  NEW GAME", "3  NEW GAME"], "the new career reached DRIVERS"
+        # ---- HOME at once, on the session's own career ---------------------
+        assert s.u8("US_PAGE") == play.MP_HOME, "START in a DEBUG session did not open on HOME"
+        rows = s.text_rows()
+        assert "HOME" in rows[2] and "DBG" in rows[2] and "5000000" in rows[2], rows[2]
+        assert "DEBUG MODE" in rows[16]
+        assert "DRIVERS" not in s.text() and "NEW DRIVER" not in s.text()
+        sav = debug_career(s)
+        assert bytes(sav[SV_NAME:SV_NAME + 3]) != b"OWN", "the battery's career was opened"
         assert s.battery_bytes() == before
+        debug_round(s, before, model=7, part=20, what="the DBG career")   # AEGIR LM + QUALI MAP (works)
+        assert s.battery_bytes() == before
+        assert len(seen) > 2000 and not {play.MP_FILE, play.MP_NAME} & set(seen)
     with Session(battery="keep") as s:                # power off and on
         g = s.g
         assert s.battery_bytes() == before, "cartridge RAM changed across the power cycle"
@@ -1269,10 +1312,14 @@ def test_the_code_starts_a_debug_session_that_never_writes_the_battery():
         g.pick_driver(0)
         assert g.sav() == own, "the career does not load as it was before the code"
         assert "DEBUG MODE" not in s.text() and "SAVE" in s.text_rows()[16]
+        assert "DBG" not in s.text_rows()[2]
         g.home_pick(play.HOME_OPTIONS)                # an ordinary session saves again
         g.tap("a", settle=20)
         assert slot_block(s, 0) == g.sav() and believed(slot_block(s, 0))
         assert slot_block(s, 0)[SV_OPT] == own[SV_OPT] ^ play.OPT_MPH
+        g.tap("b", settle=70)                         # ...and HOME's B is DRIVERS again
+        g.tap("b", settle=70)
+        assert s.u8("US_PAGE") == play.MP_FILE
 
 
 def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
@@ -1286,14 +1333,14 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
     for debug in (False, True):
         with Session() as s:
             g = s.g
-            g.pass_intro()
-            s.m.advance(90)
             if debug:
-                enter(s, CODE)
-                s.m.advance(20)
-            g.tap("start")
-            g.wait_scene(D.SCENE_MENU)
-            g.pick_driver(0)
+                start_debug(s)                     # (straight to HOME)
+            else:
+                g.pass_intro()
+                s.m.advance(90)
+                g.tap("start")
+                g.wait_scene(D.SCENE_MENU)
+                g.pick_driver(0)
             before = s.battery_bytes()
             row = s.text_rows()[16]
             attrs = [s.text_attr(16, c) for c in range(16, 26)]
@@ -1328,11 +1375,12 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
 
 def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session():
     """The kit's power-on rule in a DEBUG session (the walk test above holds
-    it without the code): the code on the title, DRIVERS with a career on it
-    and a Y there (refused), the career opened, HOME drawn with DEBUG MODE and
-    its cursor run round — every place that asks whether this is a DEBUG
-    session — and no byte of work RAM, cartridge RAM or video memory read
-    that nothing had written. Asked at HOME, before an event is entered
+    it without the code): the code on the title with a career on the battery,
+    START straight to HOME on the session's fresh DBG career (DRIVERS never
+    shown), HOME drawn with DBG and DEBUG MODE, its cursor run round and B
+    there (refused) — every place that asks whether this is a DEBUG session
+    — and no byte of work RAM, cartridge RAM or video memory read that
+    nothing had written. Asked at HOME, before an event is entered
     (US_EVENT, the byte after US_CODE, is first written there)."""
     with Session() as s:
         s.g.boot_to_home(slot=0, name="OWN")
@@ -1340,18 +1388,13 @@ def test_no_uninitialised_memory_is_read_on_the_way_to_home_in_a_debug_session()
         bat = s.battery_bytes()
     with Session(battery=bat, uninit=True) as s:
         g = s.g
-        g.pass_intro()
-        s.m.advance(90)
-        enter(s, CODE)
-        s.m.advance(20)
-        assert s.u8("US_CODE") == 1
-        g.tap("start")
-        g.wait_scene(D.SCENE_MENU)
-        g.tap("y", settle=20)                         # file_erase: refused
-        g.pick_driver(0)
-        assert s.u8("US_PAGE") == play.MP_HOME and "DEBUG MODE" in s.text_rows()[16]
+        start_debug(s)
+        debug_career(s)
+        assert "DEBUG MODE" in s.text_rows()[16] and "DBG" in s.text_rows()[2]
         for _ in range(6):                            # home_count, round the list
             g.tap("down")
+        g.tap("b", settle=20)                         # HOME's B: refused
+        assert s.u8("US_PAGE") == play.MP_HOME
         bad = uninit_reads(s)
         assert not bad, f"uninitialised reads in a DEBUG session: {bad}"
 

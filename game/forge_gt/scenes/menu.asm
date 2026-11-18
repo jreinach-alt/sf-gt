@@ -6,7 +6,9 @@
 ; fixed panel layout; pages that share a backdrop change with a text repaint,
 ; pages that do not go through a blanked reload (fade out, reload, fade in).
 ; The scene opens on DRIVERS (whose career: one of the battery's three, or a
-; new one, which asks for three initials first); OPTIONS hangs off HOME.
+; new one, which asks for three initials first); OPTIONS hangs off HOME. In a
+; DEBUG session (the title's code) it opens on HOME instead, on a debug career
+; made in work RAM (mn_debug_enter): DRIVERS and NEW DRIVER are never shown.
 ;
 ; Every page is a LIST plus a DETAIL strip, described by four routines in the
 ; mp_* tables: how many items, draw item i, draw the detail for the selected
@@ -81,6 +83,7 @@ MT_GREEN = (FGT_TEXT_GREEN << 10) | (1 << 13)
 enter:
     .a16
     .i16
+    jsr mn_debug_enter                  ; (a DEBUG session: HOME, not DRIVERS)
     jsr menu_load                       ; backdrop, panels, text layer, sprites
     jsr menu_page_enter
     sep #$20
@@ -184,13 +187,61 @@ menu_page_enter:
     .i16
     jmp menu_draw
 
+; mn_debug_enter: the menu is entered from the title in a DEBUG session (the
+; title's code, scenes/title.asm, entered this power-on), which asks for HOME,
+; not DRIVERS: no career is chosen or named. (HOME on entry is the title's
+; DEBUG START and nothing else: the title asks for DRIVERS outside one, a
+; race for RESULTS.) Instead a fresh career is begun in work RAM (fgsv_new),
+; named DBG, opened (mn_open: every event, the debug purse) and given
+; FGT_SLOT_DEBUG, a slot that is none of the battery's (fgt_save writes
+; nothing to it, as it writes nothing in a DEBUG session at all); the scene
+; opens on HOME. So every DEBUG
+; session starts from an empty garage: the car to be tested is bought and
+; upgraded each time (the owner's rule). Any other entry — outside a DEBUG
+; session, or back from a race (RESULTS) — is left exactly as it was.
+; US_PAGE is never DRIVERS or NEW DRIVER at any frame of a DEBUG session.
+; In/out A16 I16.
+mn_debug_enter:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_CODE_LONG
+    beq @no
+    lda f:US_PAGE_LONG
+    .assert MP_HOME = 0 && ::FGT_PAGE_HOME = MP_HOME, error, "menu: mn_debug_enter tests HOME as zero"
+    bne @no                             ; (not HOME: RESULTS, or not DEBUG)
+    lda #FGT_SLOT_DEBUG
+    sta f:US_SLOT_LONG
+    rep #$20
+    .a16
+    jsr ::fgsv_new
+    sep #$20
+    .a8
+    lda #'D'
+    sta a:US_SAV + SV_NAME + 0
+    lda #'B'
+    sta a:US_SAV + SV_NAME + 1
+    lda #'G'
+    sta a:US_SAV + SV_NAME + 2
+    rep #$20
+    .a16
+    jmp mn_open
+@no:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rts
+
 ; mn_open: in a DEBUG session (the title's code, scenes/title.asm, entered this
-; power-on) the career just chosen on DRIVERS — read from its slot, or begun on
-; NEW DRIVER — is opened in work RAM: every event unlocked and the purse at
-; least FGT_OPEN_CREDITS (BCD compares as binary). Nothing of it reaches the
-; battery (fgt_save writes nothing in a DEBUG session), so a career chosen
-; again opens afresh from its untouched battery copy: cars and parts are bought
-; anew each session. Outside a DEBUG session it does nothing. In/out A16 I16.
+; power-on) the career in the block is opened in work RAM: every event
+; unlocked and the purse at least FGT_OPEN_CREDITS (BCD compares as binary).
+; Its caller is mn_debug_enter, with the session's fresh DBG career. (DRIVERS'
+; A on a career and NEW DRIVER's finish call it too — no-ops there outside a
+; DEBUG session, and those pages are never shown in one.) Nothing of it
+; reaches the battery (fgt_save writes nothing in a DEBUG session, nor to
+; FGT_SLOT_DEBUG). Outside a DEBUG session it does nothing. In/out A16 I16.
 mn_open:
     .a16
     .i16
@@ -363,6 +414,20 @@ tick:
     cmp #MP_COUNT
     bcs @none                           ; this page has no way back
     pha
+    cmp #MP_FILE                        ; back to DRIVERS (from HOME, or NEW
+    bne @put                            ; DRIVER) in a DEBUG session: there is
+    sep #$20                            ; no DRIVERS in one (mn_debug_enter):
+    .a8                                 ; refused, and nothing saved
+    lda f:US_CODE_LONG
+    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    .a16
+    beq @put
+    pla
+    lda #SFX::menu_deny
+    jmp menu_sfx
+@put:
+    .a16
+    .i16
     cpx #MP_HOME
     bne :+
     jsr ::fgsv_save                     ; HOME -> DRIVERS: the career is put
@@ -1110,7 +1175,10 @@ home_item:
 
 ; home_page: HOME's detail — and, in a DEBUG session (the title's code: the
 ; battery is not written, fgt_save), its SAVE row greyed out, reading DEBUG
-; MODE (the list stops short of it). DRIVERS shares home_detail, not this.
+; MODE (the list stops short of it), and the session's driver (DBG, beside
+; the page title: there is no DRIVERS page to show it). DRIVERS shares
+; home_detail, not this.
+HOME_WHO = 2 * 32 + 9                   ; the initials' first cell (title panel)
 home_page:
     .a16
     .i16
@@ -1122,6 +1190,14 @@ home_page:
     beq home_detail
     lda #MT_DIM
     sta z:FGTT_ATTR
+    ldx #HOME_WHO
+    ldy #0
+:   lda a:US_SAV + SV_NAME, y
+    and #255
+    jsr ::fgtt_putc
+    iny
+    cpy #3
+    bcc :-
     MENU_STR ((ML_ROW0 + 2 * HOME_SAVE) * 32 + ML_COL), ::str_debug
     lda #MT_WHITE
     sta z:FGTT_ATTR
@@ -2948,7 +3024,8 @@ file_ok:
     jsr mn_slot_a
     jsr ::fgsv_read
     bcs @new
-    jsr mn_open                         ; (a DEBUG session opens it, in RAM)
+    jsr mn_open                         ; (a no-op: DRIVERS is never shown in
+                                        ; a DEBUG session, mn_debug_enter)
     lda #SFX::menu_select
     jsr menu_sfx
     lda #MP_HOME
@@ -3206,7 +3283,8 @@ name_input:
     .a16
     .i16
     jsr ::fgsv_save                     ; the career begins: saved to its slot
-    jsr mn_open                         ; (a DEBUG session: opened, in RAM only)
+    jsr mn_open                         ; (a no-op: NEW DRIVER is never shown
+                                        ; in a DEBUG session, mn_debug_enter)
     lda #SFX::menu_select
     jsr menu_sfx
     lda #MP_HOME
@@ -3215,7 +3293,9 @@ name_input:
     .i16
     inc z:US_MCUR
     bra @moved
-    ; ---- B: abandon the driver (nothing was written to the battery) ---------
+    ; ---- B: abandon the driver (nothing was written to the battery). Never
+    ; in a DEBUG session: this page is reached only from DRIVERS' A, and
+    ; DRIVERS is never shown in one (mn_debug_enter) -----------------------
 @back:
     .a16
     .i16

@@ -178,3 +178,26 @@ forge_gt suites.
   the test accepts a run that does not finish only if the rescue fired.
 - **clunky / LOW — the worktree guard refuses compound commands that name
   git**, so every `git diff`/`git show` had to be its own call.
+
+## int7 — a DEBUG session skips DRIVERS and NEW DRIVER (2026-11-18)
+
+- **clunky / LOW — neither ca65 nor pytest is on the agent's default PATH.**
+  `make forge_gt` fails with "ca65: No such file or directory" (cc65 is
+  built under the home toolchains' `src/cc65/bin`), and the system
+  `python3` has no pytest (the repo's `.venv` does). The brief named the
+  TAD compiler's path but not these two; one line each in AGENTS.md's GT
+  section would save the hunt.
+- **clunky / LOW — the worktree guard refuses inline Python heredocs that
+  touch files**, so every scripted multi-site edit had to go through a
+  script file in the scratchpad and a separate run.
+- **surprise / LOW — fgsv_base reads any out-of-range slot as slot 0.**
+  It is meant for noise before the first file is chosen, but it means NO
+  US_SLOT value is safe from aliasing slot 0's writes by itself. int7's
+  debug slot (`FGT_SLOT_DEBUG`, $FF) needed its own gate in `fgsv_save` /
+  `fgsv_erase` (an out-of-range slot writes nothing) to really not alias.
+- **easy / LOW — a per-frame page watch is one wrapper.** Splitting
+  `Machine.advance(n)` into n single frames is input-identical (the pad is
+  latched the same at each boundary), so a test can assert a work-RAM
+  invariant at every frame of a whole session, race included, by replacing
+  `s.m.advance` (`watch_pages` / `no_profile_pages`). Worth a shared helper
+  in `fgt_drive` if a third test wants it.

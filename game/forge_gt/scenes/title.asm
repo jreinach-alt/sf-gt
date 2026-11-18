@@ -123,7 +123,17 @@ tick_far:
     .a8
     lda #SFX::menu_select
     jsl tad_sfx_l
+    lda f:US_CODE_LONG                  ; a DEBUG session: straight to HOME,
+    beq @file                           ; on a career the menu makes for it
+    lda #FGT_PAGE_HOME                  ; (menu.asm mn_debug_enter): DRIVERS
+    bra @page                           ; and NEW DRIVER are never shown
+@file:
+    .a8
+    .i16
     lda #FGT_PAGE_FILE                  ; whose career? (the menu's FILE page)
+@page:
+    .a8
+    .i16
     sta f:US_PAGE_LONG
     jsl title_switch_l                  ; SM_SWITCH "TITLE", "MENU"
     rep #$20
@@ -141,9 +151,11 @@ tick_far:
 ; None of the ten is START, A or B, the title's only keys, and the title is
 ; the only page that listens: no menu can enter it, and nothing on the title
 ; is pressed but START / A / B in normal use. It starts a DEBUG session for
-; the rest of the power-on: every career chosen has every event open and at
-; least FGT_OPEN_CREDITS, in work RAM only (menu.asm mn_open), and nothing is
-; written to the battery (fgt_save). docs/fgt/design.md section 3.
+; the rest of the power-on: START goes straight to HOME on a fresh career
+; named DBG, made in work RAM with every event open and at least
+; FGT_OPEN_CREDITS (menu.asm mn_debug_enter, mn_open) — DRIVERS and NEW
+; DRIVER are never shown — and nothing is written to the battery (fgt_save).
+; docs/fgt/design.md section 3.
 title_code:
     .word JOY_LEFT, JOY_UP, JOY_DOWN, JOY_RIGHT, JOY_UP
     .word JOY_DOWN, JOY_RIGHT, JOY_UP, JOY_L, JOY_R

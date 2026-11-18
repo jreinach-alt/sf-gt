@@ -274,6 +274,10 @@ SV_PB      = 54                 ; u16 x FGT_N_TRACKS (54..65): the career's
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
+FGT_SLOT_DEBUG = $FF            ; US_SLOT in a DEBUG session: no slot of the
+                                ; battery's (fgt_save writes nothing to a slot
+                                ; past FGT_SLOTS, so it cannot alias one)
+.assert FGT_SLOT_DEBUG >= FGT_SLOTS && FGT_SLOT_DEBUG < 256, error, "forge_gt: the DEBUG session's slot is a real slot"
 SV_SIZE    = 72                 ; (64 until format 4). The battery's claims
                                 ; (three of these and the course records) are
                                 ; held to 256 bytes: an SRAM claim past $FF

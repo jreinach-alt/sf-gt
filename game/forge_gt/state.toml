@@ -85,8 +85,9 @@ riv_n = "u16"            # ...how many rivals are near
 riv_t = "u16"            # ...a working value
 code = "u8"             # non-zero: the title's code was entered this power-on
                          # (scenes/title.asm): a DEBUG session until power-off.
-                         # Each career chosen is opened in RAM (scenes/menu.asm
-                         # mn_open) and the battery is never written (fgt_save)
+                         # The menu opens on HOME on a fresh DBG career made in
+                         # RAM (scenes/menu.asm mn_debug_enter, mn_open) and the
+                         # battery is never written (fgt_save)
 res_place = "u8"         # the last race's result: the player's place (1..6)
 res_time = "u16[3]"      # ...and race time: frames (0..59), seconds, minutes
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)

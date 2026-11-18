@@ -51,6 +51,7 @@ import rec_seeds  # noqa: E402
 INC = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 SAVE_VERSION = INC["FGT_SAVE_VERSION"]
 SV_SIZE, SV_PB, SV_NAME, SV_CARS, SV_CAR = INC["SV_SIZE"], INC["SV_PB"], INC["SV_NAME"], 12, 8
+SV_OPT = INC["SV_OPT"]
 CR_SUM, CR_TAB, CR_REC = INC["CR_SUM"], INC["CR_TAB"], INC["CR_REC"]
 CR_SIZE = CR_TAB + len(CAT.TRACK_NAMES) * CR_REC
 RES_NEW_PB, RES_NEW_CR = INC["RES_NEW_PB"], INC["RES_NEW_CR"]
@@ -356,28 +357,57 @@ def test_a_new_cartridge_holds_the_seeded_course_records():
         assert at >= 0
 
 
+def no_profile_pages(s: Session) -> list:
+    """From now on EVERY emulated frame of this session reads US_PAGE (work
+    RAM) and fails the frame it is DRIVERS or NEW DRIVER (the advance split
+    into single frames: the pad is latched the same at each frame boundary
+    either way, vendor/machine.py). Returns the pages seen, one a frame."""
+    seen = []
+    orig = s.m.advance
+    at = s.at("US_PAGE")
+
+    def advance(frames=1, pad1=None, pad2=None):
+        for _ in range(frames):
+            orig(1, pad1=pad1, pad2=pad2)
+            page = s.m.read_bytes(W, at, 1)[0]
+            assert page not in (play.MP_FILE, play.MP_NAME), \
+                f"a DEBUG session showed page {page} (DRIVERS / NEW DRIVER) at frame {len(seen)}"
+            seen.append(page)
+        return s.m
+    s.m.advance = advance
+    return seen
+
+
 def test_a_debug_session_shows_the_banners_and_writes_nothing():
-    """The title's code: a DEBUG session. Its race's laps are timed and held
-    against the stored best and records — the banners show — but nothing is
-    saved: all of cartridge RAM byte for byte as before the code, and the
+    """The title's code: a DEBUG session, which opens on HOME on a fresh
+    career named DBG in work RAM (no DRIVERS, no NEW DRIVER: US_PAGE read at
+    every frame from the code's first press). Its race's laps are timed and
+    held against the stored best and records — the banners show — but
+    nothing is saved: all of cartridge RAM byte for byte as before the code
+    after the purchase, the race, an option and B on HOME (refused), and the
     course records in work RAM untouched too (they are the cartridge's)."""
     track = CAT.EVENTS[0][1]
     with Session() as s:
-        s.g.boot_to_home(name="DBG")
+        s.g.boot_to_home(name="OWN")
         raw = slow_records(s, track, 59 * 60, b"XQZ")
     with Session(battery=raw) as s:
         g = s.g
         before = s.battery_bytes()
         g.pass_intro()
         s.m.advance(90)
+        seen = no_profile_pages(s)
         for b in CODE:
             g.tap(b, settle=3)
         s.m.advance(20)
         assert s.u8("US_CODE") != 0
         g.tap("start")
         g.wait_scene(D.SCENE_MENU)
-        g.pick_driver(0)
+        assert s.u8("US_PAGE") == play.MP_HOME, "START in a DEBUG session did not open on HOME"
+        assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"DBG" and s.u8("US_SLOT") >= 3
+        assert all(pb(g.sav(), t) == 0 for t in range(len(CAT.TRACK_NAMES))), "not a fresh career"
+        assert s.battery_bytes() == before, "opening the DEBUG career wrote to the battery"
         g.buy_car(2)                              # (a DEBUG career buys its car each time)
+        assert s.battery_bytes() == before, "a DEBUG purchase wrote to the battery"
         rec_ram = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
         split = race(s, 0)
         b = board(s)
@@ -386,10 +416,19 @@ def test_a_debug_session_shows_the_banners_and_writes_nothing():
         assert s.m.read_bytes(W, s.at("US_REC"), CR_SIZE) == rec_ram, "a DEBUG race changed the records"
         assert pb(g.sav(), track) == min(split), "the session's career (work RAM) keeps its best"
         assert s.battery_bytes() == before, "a DEBUG session wrote to the battery"
-        g.tap("a", settle=70)
-        g.tap("b", settle=70)
-        g.tap("b", settle=70)                     # HOME -> DRIVERS (a save, normally)
+        g.tap("a", settle=70)                     # RESULTS -> EVENTS
+        g.tap("b", settle=70)                     # -> HOME
+        assert s.u8("US_PAGE") == play.MP_HOME
+        opt = g.sav()[SV_OPT]
+        g.home_pick(play.HOME_OPTIONS)
+        g.tap("a", settle=20)                     # an option changes over (a save, normally)
+        assert g.sav()[SV_OPT] == opt ^ play.OPT_MPH
+        assert s.battery_bytes() == before, "a DEBUG option change wrote to the battery"
+        g.tap("b", settle=70)                     # -> HOME
+        g.tap("b", settle=70)                     # HOME: refused (a save + DRIVERS, normally)
+        assert s.u8("US_PAGE") == play.MP_HOME
         assert s.battery_bytes() == before
+        assert not {play.MP_FILE, play.MP_NAME} & set(seen) and len(seen) > 2000
     with Session(battery="keep") as s:
         assert s.battery_bytes() == before
 

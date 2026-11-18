@@ -52,8 +52,9 @@ to the dealer or the tune shop → the next event.
 light sweeping the logo, glints on the car's headlights and paint, a warm
 glow running round PRESS START (§3, "The title's effects") — and it takes a
 code, entered on the pad, that starts a DEBUG session for that power-on:
-every career chosen has every event unlocked and 5,000,000 CR to buy any car
-with, and nothing is written to the battery (§3, "The code").
+START goes straight to HOME on a fresh career, named DBG, with every event
+unlocked and 5,000,000 CR to buy any car with — no profile is chosen or
+named — and nothing is written to the battery (§3, "The code").
 
 ### 1.1 What a part does
 
@@ -1220,11 +1221,12 @@ record' it should display that."*).
   saved (`fgsv_save` writes nothing). The session's career is a work-RAM
   career like any other, so its best lap there moves with it; the course
   records are the cartridge's and a DEBUG race only compares against them —
-  `US_REC` is not changed, so another career chosen in the same session sees
-  the stored records.
+  `US_REC` is not changed, so the session's later races are held against
+  the stored records too.
 
 **DRIVERS, NEW DRIVER, OPTIONS.** Three more pages of the same list-and-
-detail menu. DRIVERS is where the scene now opens: it reads each slot into
+detail menu. DRIVERS is where the scene now opens (outside a DEBUG session:
+"The code" below — in one, neither DRIVERS nor NEW DRIVER is ever shown): it reads each slot into
 the live block to show its initials, purse and car, A plays the one under
 the cursor and Y erases it — asked twice, like a sale, and any other press
 takes the question back. An empty slot leads to NEW DRIVER, the era's
@@ -1281,30 +1283,40 @@ where you have to buy the car you want to test out and upgrade it each
 time."*): a **DEBUG session** for the rest of that power-on (US_CODE, cleared
 only at power-on/reset; there is no other way out).
 
+- **No profile is chosen or named** (the owner, round 4 int7: *"Make sure
+  these writes and prompts for profile setup are no-ops and get skipped when
+  debug mode is active."*). The title's START in a DEBUG session asks the
+  menu for HOME, not DRIVERS (`title.asm`), and the menu's enter
+  (`menu.asm mn_debug_enter`) begins a fresh career in work RAM there
+  (`fgsv_new`), names it **DBG**, opens it (`mn_open`: every event unlocked,
+  SV_PROG = 11, and the purse raised to 5,000,000 CR — every car ten times
+  over) and gives it `US_SLOT = FGT_SLOT_DEBUG` ($FF), which is none of the
+  battery's three slots. DRIVERS and NEW DRIVER are never shown: `US_PAGE`
+  is never either of them at any frame of the session. HOME's B, which
+  leads to DRIVERS outside a DEBUG session, is refused with the deny sound
+  (and saves nothing); NEW DRIVER's B and DRIVERS' A / Y are the only other
+  ways into or around those pages, and both pages are out of reach. Every
+  DEBUG session therefore starts from an empty garage — the car to be
+  tested is bought and upgraded each time, as the owner asked — and no
+  career on the battery is opened in one.
 - **Nothing is written to the battery.** `fgt_save`'s `fgsv_save` and
   `fgsv_erase` write no cartridge RAM while US_CODE is set — every save point
-  (a purchase, a sale, a part, a change of car, an option, a result, a new
-  driver's initials, HOME's SAVE, HOME → DRIVERS) keeps the career in work
-  RAM only. All of cartridge RAM (2 KB) stays byte for byte as it was before
-  the code; after a power-off or reset every career loads exactly as before
-  and nothing of the session remains.
-- **Every career chosen is opened, in RAM** (`menu.asm mn_open`, from
-  DRIVERS' A on a career and from NEW DRIVER's finish): every event unlocked
-  (SV_PROG = 11) and the purse raised to 5,000,000 CR if it held less (every
-  car ten times over). An existing career is its battery copy plus that
-  opening — its own cars, parts, options and best places as saved; its
-  battery copy is untouched. A new career is a debug career that never
-  reaches the battery: its slot stays as it was (NEW GAME on DRIVERS). Leaving
-  HOME for DRIVERS drops the session's career (DRIVERS reads the slots into
-  the block), so a career chosen again opens afresh from its battery copy:
-  cars and parts are bought anew each time, as the owner asked.
+  (a purchase, a sale, a part, a change of car, an option, a result) keeps
+  the career in work RAM only. Defence in depth: they also write nothing
+  when `US_SLOT` is past the battery's slots (`>= FGT_SLOTS`, so
+  `FGT_SLOT_DEBUG` cannot alias slot 0 through `fgsv_base`'s noise rule),
+  HOME's SAVE is refused, and DRIVERS' erase is refused. All of cartridge
+  RAM (2 KB) stays byte for byte as it was before the code; after a
+  power-off or reset every career loads exactly as before and nothing of
+  the session remains.
 - **On screen:** HOME's SAVE row is greyed out (the dim text set locked
   events use) and reads DEBUG MODE, and the cursor never lands on it (the
   list stops one short; A on SAVE is refused too, should it ever be reached).
-  Nothing else on the menus announces it (the owner: *"Gray out the save
-  option and have it say debug mode. That's all you need to do for on screen
-  notice."*). Y (erase) on DRIVERS is refused with the deny sound, as on an
-  empty slot.
+  The session's initials, DBG, stand in the same dim set beside HOME's page
+  title — there is no DRIVERS page to show whose career this is. Nothing
+  else on the menus announces it (the owner: *"Gray out the save option and
+  have it say debug mode. That's all you need to do for on screen
+  notice."*).
 
 Prices, prizes and the cars' handling are the game's own.
 

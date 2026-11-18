@@ -68,7 +68,10 @@ fgsv_base:
 ;   out:      the block's magic and checksum set; all of it copied to the slot,
 ;             and the course records (US_REC) to their block if they changed
 ;             (US_REC_DIRTY) — except in a DEBUG session (the title's code
-;             was entered this power-on), when the battery is not written at all
+;             was entered this power-on), when the battery is not written at
+;             all, and when US_SLOT is past the battery's slots (>= FGT_SLOTS:
+;             a DEBUG session's FGT_SLOT_DEBUG), when nothing is written either
+;             (two gates: either alone keeps the battery as it was)
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing — SRAM is written through long addressing
 ;   tail:     rts
@@ -83,9 +86,12 @@ fgsv_save:
     sep #$20
     .a8
     lda f:US_CODE_LONG                  ; a DEBUG session: the career lives in
-    rep #$20                            ; work RAM only (docs/fgt/design.md 3)
-    .a16
-    bne @out
+    bne @out8                           ; work RAM only (docs/fgt/design.md 3)
+    lda f:US_SLOT_LONG                  ; ...and a slot that is not one of the
+    cmp #FGT_SLOTS                      ; battery's (a DEBUG session's own,
+    rep #$20                            ; FGT_SLOT_DEBUG) is never written
+    .a16                                ; (rep keeps C)
+    bcs @out
     jsr fgsv_base
     ldy #0
 :   lda a:US_SAV, y
@@ -100,6 +106,12 @@ fgsv_save:
 @out:
     .a16
     .i16
+    rts
+@out8:
+    .a8
+    .i16
+    rep #$20
+    .a16
     rts
 
 ; --- fgsv_read: a battery slot -> the block ----------------------------------
@@ -148,8 +160,9 @@ fgsv_read:
 ;   in:       US_SLOT = the slot; US_CODE (non-zero: a DEBUG session)
 ;   out:      the slot's bytes all cleared in the battery copy (its magic,
 ;             checksum, best laps and everything else): it reads as empty from
-;             now on — except in a DEBUG session, when nothing is written (the
-;             menu refuses the erase first). US_SAV is not touched, nor are
+;             now on — except in a DEBUG session, or with US_SLOT past the
+;             battery's slots, when nothing is written (the menu refuses the
+;             erase first, and never shows DRIVERS in a DEBUG session). US_SAV is not touched, nor are
 ;             the course records (they belong to the cartridge, not a career).
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing
@@ -161,9 +174,12 @@ fgsv_erase:
     sep #$20
     .a8
     lda f:US_CODE_LONG
-    rep #$20                            ; (keeps Z: US_CODE is one byte)
+    bne @out8                           ; DEBUG: the battery is not written
+    lda f:US_SLOT_LONG                  ; ...nor is a slot past the battery's
+    cmp #FGT_SLOTS                      ; (FGT_SLOT_DEBUG)
+    rep #$20                            ; (keeps C)
     .a16
-    bne @out                            ; DEBUG: the battery is not written
+    bcs @out
     jsr fgsv_base
     ldy #(SV_SIZE / 2)
     lda #0
@@ -175,6 +191,12 @@ fgsv_erase:
 @out:
     .a16
     .i16
+    rts
+@out8:
+    .a8
+    .i16
+    rep #$20
+    .a16
     rts
 
 ; --- fgsv_new: a new career ---------------------------------------------------
