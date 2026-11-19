@@ -62,7 +62,7 @@ def main() -> int:
             cost = v - 225 if v >= 225 else v + lines - 225
             frames.append((g.cars()[0]["LAP"], clock_ticks(s), g.race("US_TICKS"), cost))
 
-        place, _f, _laps = g.drive(on_frame=on_frame)
+        place, _f, _laps = g.drive(on_frame=on_frame, unstick=600)
         out.update(lines=lines, place=place, dropped=g.dropped, worst=g.worst_v)
         crossings = []
         for i in range(1, len(frames)):

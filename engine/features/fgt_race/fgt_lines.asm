@@ -1500,7 +1500,7 @@ fgtl_tick:
     adc z:RC_BAND
     phx
     tax
-    lda f:fgt_stats_bin, x              ; 1/65536 texel per tick, per tick
+    lda a:US_ACCROW, x                  ; 1/65536 texel per tick, per tick
     plx
     ldy a:CAR_SURF, x
     jsr fgtr_pull                       ; (half off the road, 3/4 on dirt)

@@ -245,12 +245,16 @@ def countdown_pad(g, rocket: bool) -> dict:
     return {"b": True} if rocket and g.race("US_TIMER") - 1 <= ROCKET_AT else {}
 
 
-def level_rows(levels) -> dict:
-    """The six rows of the stat tables five levels select, as fgtr_stats
-    (fgt_race.asm) writes them into a car's record: VMAX, ACCROW, GRIPROW,
-    AISPD, AISPDD, BRAKE, STEERROW (the driving model reads nothing else of a
-    car; AISPD and AISPDD only the scripted drivers' advice)."""
+def level_rows(levels, model: int, slot: int = 0, final: int = 0) -> dict:
+    """The rows car `model` with five levels and this gearing (its gearbox
+    slot and final drive) drives by, as fgtr_stats (fgt_race.asm) resolves
+    them for the player's car: VMAX, ACCROW (car 0's offset in US_ACCROW),
+    GRIPROW, AISPD, AISPDD (int9), BRAKE, STEERROW — and "_ROW", the 32 words of its
+    acceleration row (US_ACCROW), "_PGEAR" / "_PDIV" its gearbox's tables
+    (gen_game_data.accel_row and gear_combo: the driving model reads nothing
+    else of a car)."""
     import struct
+    import gen_game_data as CAT
     stats = (play.ASSETS / "fgt_stats.bin").read_bytes()
     inc_path = play.ASSETS.parent / "fgt" / "fgt_game.inc"
     if not inc_path.exists():
@@ -262,12 +266,35 @@ def level_rows(levels) -> dict:
             off[k.strip()[8:]] = int(v)
     acc, top, grip, brk, hnd = (max(0, min(15, v)) for v in levels)
     u16 = lambda at: struct.unpack_from("<H", stats, at)[0]  # noqa: E731
-    rows = {"VMAX": u16(off["VMAX"] + 2 * top), "ACCROW": off["ACCTOP"] + (acc * 16 + top) * 32,
-            "GRIPROW": off["GRIP"] + grip * 32, "AISPD": min(255, u16(off["AISPD"] + 2 * grip) >> 1),
-            "BRAKE": u16(off["BRAKE"] + 2 * brk) >> 8, "STEERROW": off["STEER"] + hnd * 32}
-    if "AISPDD" in off:                         # (int9: dirt; a frozen older build has none)
-        rows["AISPDD"] = min(255, u16(off["AISPDD"] + 2 * grip) >> 1)
-    return rows
+    row, vmax = CAT.accel_row(model, acc, top, slot, final)
+    cb = CAT.gear_combo(model, slot, final, top)
+    return {"VMAX": vmax, "ACCROW": 0,
+            "GRIPROW": off["GRIP"] + grip * 64, "AISPD": min(255, u16(off["AISPD"] + 2 * grip) >> 1),
+            "BRAKE": u16(off["BRAKE"] + 2 * brk) >> 8, "STEERROW": off["STEER"] + hnd * 64,
+            "_ROW": row, "_PGEAR": cb.gears, "_PDIV": cb.div,
+            "AISPDD": min(255, u16(off["AISPDD"] + 2 * grip) >> 1)}
+
+
+def put_levels(m, g, rows: dict) -> None:
+    """Write level_rows' rows into the player's car (car 0) — its fields, its
+    acceleration row and its gearbox's tables."""
+    import struct
+    base = g.sym("US_CARS", "race")["start"]
+    for name, v in rows.items():
+        if not name.startswith("_"):
+            m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v))
+    m.write_bytes(W, g.sym("US_ACCROW", "race")["start"], struct.pack("<32H", *rows["_ROW"]))
+    m.write_bytes(W, g.sym("US_PGEAR", "race")["start"], bytes(rows["_PGEAR"]))
+    m.write_bytes(W, g.sym("US_PDIV", "race")["start"], struct.pack("<5H", *rows["_PDIV"]))
+
+
+def parse_levels(text: str, event: int):
+    """--levels A/T/G/B/H[@MODEL.SLOT[.FINAL]] -> (levels, model, slot,
+    final); no model: the event's class car (a key of levels alone is a lap
+    from before int9's gearing)."""
+    import builds as B
+    lv, model, slot, final = B.parse_key(text)
+    return lv, (CLASS_CAR[event] if model is None else model), slot, final
 
 
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
@@ -322,10 +349,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             if solo and phase == 1 and not frames:
                 park_rivals(m, g)
             if levels is not None and phase == 1 and not frames:
-                import struct
-                base = g.sym("US_CARS", "race")["start"]
-                for name, v in level_rows(levels).items():
-                    m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v))
+                put_levels(m, g, level_rows(*levels))
             if solo and phase == 2:
                 break
             if solo and stop_laps and len(crossed[0]) > stop_laps:
@@ -424,8 +448,7 @@ def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict
 
         def put(name, v):
             m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v & 0xFFFF))
-        for name, v in level_rows(levels).items():
-            put(name, v)
+        put_levels(m, g, level_rows(*levels))
         wc = min(range(n), key=lambda i: (path[i][3], i))
         w0, ws = (wc - 10) % n, (wc + 3) % n
         x, y, hd = path[w0][0], path[w0][1], path[w0][2]
@@ -542,7 +565,9 @@ def main() -> int:
     ap.add_argument("--rocket", action="store_true",
                     help=f"a rocket start: B pressed {ROCKET_AT} ticks before the green and held")
     ap.add_argument("--levels", default="",
-                    help="A/T/G/B/H: these five levels' rows written into the player's car at the green")
+                    help="A/T/G/B/H[@MODEL.SLOT[.FINAL]]: these five levels' rows, for that "
+                         "car's engine and gearbox (default: the event's class car, its own box), "
+                         "written into the player's car at the green")
     ap.add_argument("--flying", type=int, default=0, metavar="LAPS",
                     help="with --levels: that many solo flying laps without a standing one (flying_lap)")
     ap.add_argument("--stop-laps", type=int, default=0,
@@ -555,7 +580,7 @@ def main() -> int:
         play.load_map = lambda: json.loads((a.frozen / "symbol_map.json").read_text())
     for e in (int(x) for x in a.events.split(",")):
         if a.flying:
-            r = flying_lap(e, [int(v) for v in a.levels.split("/")], a.driver, a.flying)
+            r = flying_lap(e, parse_levels(a.levels, e), a.driver, a.flying)
             print(f"event {e:2d} flying levels {a.levels} driver {a.driver}: "
                   + " ".join(f"{t:.2f}" for t in r["laps"]) + f" off {100 * r['off']:.0f} %", flush=True)
             continue
@@ -566,7 +591,7 @@ def main() -> int:
             for i, t in r["laps"].items():
                 print(f"  laps {e} {i} " + " ".join(f"{x:.2f}" for x in t), flush=True)
             continue
-        lv = [int(v) for v in a.levels.split("/")] if a.levels else None
+        lv = parse_levels(a.levels, e) if a.levels else None
         print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket,
                    lv, a.stop_laps)
               + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"

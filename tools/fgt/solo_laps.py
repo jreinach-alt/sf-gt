@@ -6,11 +6,12 @@
     python3 tools/fgt/solo_laps.py add RESULTS.jsonl... # merge results measured elsewhere
     python3 tools/fgt/solo_laps.py tuning               # write tools/fgt/tuning_laps.json
 
-A lap is a function of the car's five stat levels alone (the driving model
-reads nothing else of a car: tuning phase 1's remediation, verified to the
-hundredth on cars bought through the pad), so every lap is measured by
-writing the rows five levels select into the player's car record at the
-green, the rivals parked away: `field_sweep.py --flying 1 --levels`, the
+A lap is a function of the car's five stat levels and, since int9, its
+engine and gearbox (its model and gearbox slot: tools/fgt/gearing.py — the
+driving model reads nothing else of a car: tuning phase 1's remediation,
+verified to the hundredth on cars bought through the pad), so every lap is
+measured by writing the rows they select into the player's car record at
+the green, the rivals parked away: `field_sweep.py --flying 1 --levels`, the
 car put on the line before the circuit's slowest bend at its top speed and
 timed over a lap from just past it (the same flying lap as a standing lap
 then a flying one, `--solo --stop-laps 2`, in about half the time), by each driver of the
@@ -19,7 +20,8 @@ bracket (field_sweep.DRIVERS: sweep, late, late3, brake — the owner's
 riders, measured and reported apart).
 
 tools/fgt/solo_laps.json: {"how", "roms": {circuit: md5}, "laps": {circuit:
-{"A/T/G/B/H": {driver: flying lap, s}}}}. The levels a designer needs come
+{"A/T/G/B/H@MODEL.SLOT": {driver: flying lap, s}}}} (builds.key; a key of
+levels alone is a lap measured before int9's gearing). The levels a designer needs come
 from the catalogue (tools/fgt/builds.py): every car stock and at its
 ceiling on the four tuning circuits, and on each event's circuit its class
 car stock / PLUS2 / ceiling, the REACH cars, the purse's and HARD's
@@ -75,7 +77,8 @@ def save(db: dict) -> None:
 
 
 def lap(db: dict, circuit: str, levels, driver: str):
-    return db["laps"].get(circuit, {}).get(B.key(levels), {}).get(driver)
+    k = levels if isinstance(levels, str) else B.key(levels)
+    return db["laps"].get(circuit, {}).get(k, {}).get(driver)
 
 
 def best(db: dict, circuit: str, levels, drivers_=None):
@@ -120,7 +123,7 @@ def missing(db: dict) -> list:
     for circ, lvs in needed().items():
         for lv, drivers in sorted(lvs.items()):
             for d in sorted(drivers):
-                if lap(db, circ, [int(x) for x in lv.split("/")], d) is None:
+                if lap(db, circ, lv, d) is None:
                     out.append((circ, lv, d))
     return out
 
@@ -179,7 +182,7 @@ def main() -> int:
         Path(env["SF_MESEN_HOME"]).mkdir(exist_ok=True)
         if a.files:                                # a list of CIRCUIT|A/T/G/B/H|driver lines
             todo = [tuple(ln.split("|")) for f in a.files for ln in Path(f).read_text().splitlines() if ln.strip()]
-            todo = [x for x in todo if lap(db, x[0], [int(v) for v in x[1].split("/")], x[2]) is None]
+            todo = [x for x in todo if lap(db, x[0], x[1], x[2]) is None]
         else:
             todo = [x for x in missing(db) if (not a.only or x[0] in a.only.split(","))
                     and x[0] not in a.skip.split(",")]
@@ -213,7 +216,7 @@ def main() -> int:
                     if b is None:
                         raise SystemExit(f"{circ} {car[0]} {k} {B.key(lv)}: not every driver measured")
                     c.setdefault(car[0], {})[k] = {
-                        "levels": list(lv), "lap": b[0], "driver": b[1],
+                        "levels": list(lv), "key": B.key(lv), "lap": b[0], "driver": b[1],
                         "by_driver": {d: lap(db, circ, lv, d) for d in drivers(circ)}}
         TUNING.write_text(json.dumps(out, indent=1) + "\n")
         return 0

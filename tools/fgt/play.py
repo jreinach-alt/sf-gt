@@ -46,6 +46,7 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           # int9: a rival's pace scale on dirt, a follower's line's surface
           "AISPDD", "LSURF"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+SV_FINAL = 66            # each garage car's final drive, two bits a slot (forge_gt.inc)
 SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 72
 OPT_MPH, OPT_MANUAL, OPT_HARD = 1, 2, 4
 MP_HOME, MP_FILE, MP_NAME, MP_OPTIONS = 0, 6, 7, 8
@@ -114,6 +115,11 @@ class Career:
         return [{f: words[i * N_CARS + c] for i, f in enumerate(fields)}
                 for c in range(N_CARS)]
 
+    def accrow(self, off: int) -> list:
+        """The acceleration row at offset `off` of US_ACCROW (a car's
+        CF_ACCROW: the 32 words the race's arm built for it, int9)."""
+        return list(struct.unpack("<32H", self.m.read_bytes(W, self.sym("US_ACCROW", "race")["start"] + off, 64)))
+
     def race(self, name):
         return self.m.read_u16(W, self.sym(name, "race")["start"])
 
@@ -121,10 +127,11 @@ class Career:
         return self.m.read_bytes(W, self.sym("ES_SM_CTL")["start"], 1)[0]
 
     # ---- a test aid: write the career, as a save file would ----------------
-    def poke_career(self, credits=None, model=None, parts=0, prog=None):
+    def poke_career(self, credits=None, model=None, parts=0, prog=None, final=None):
         """Overwrite parts of the save block in work RAM (the menu must be
-        showing): credits, the car in garage slot 0 with a parts mask, the
-        newest event unlocked. Then nudge the cursor so the page redraws."""
+        showing): credits, the car in garage slot 0 with a parts mask (and
+        its final drive: 0 STANDARD, 1 SHORT, 2 LONG — SV_FINAL), the newest
+        event unlocked. Then nudge the cursor so the page redraws."""
         s = self.sym("US_SAV")
         b = bytearray(self.sav())
         if credits is not None:
@@ -135,6 +142,7 @@ class Career:
             b[SV_CARS:SV_CARS + 6] = bytes(
                 [model, 255, parts & 255, (parts >> 8) & 255, (parts >> 16) & 255, 0])
             b[SV_CAR] = 0
+            b[SV_FINAL] = (b[SV_FINAL] & ~3) | (final or 0)
         if prog is not None:
             b[SV_PROG] = prog
         self.m.write_bytes(W, s["start"], bytes(b))
@@ -269,9 +277,15 @@ class Career:
         return [struct.unpack_from("<HHBBBB", raw, i) for i in range(0, len(raw), 8)]
 
     def drive(self, max_frames=30000, shots=(), outdir=None, on_frame=None,
-              pace=1.0):
+              pace=1.0, unstick=0):
         """Drive the player's car until the race leaves for the results.
-        Returns (place, frames, lap_frames)."""
+        Returns (place, frames, lap_frames). `unstick`: after that many
+        frames racing without reaching a new waypoint, aim at the next
+        waypoint instead of three on until one is reached — aiming three on,
+        this pure-pursuit driver drives head-on into a wall of RED MESA's
+        walled Narrows (int6) at waypoint 94 and stays there (int9: on the
+        pre-int9 ROM too, for ~50 s a lap; a SELECT rescue puts it back on
+        waypoint 94, facing the same wall)."""
         track = self.g8("US_TRACK")
         path = self.load_path(track)
         n = len(path)
@@ -290,16 +304,20 @@ class Career:
         dirt = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
         shots = sorted(shots)
         pad = {}
+        last_wp, since_wp = None, 0
         for f in range(max_frames):
             if self.scene() != 2:
                 break
             phase = self.race("US_PHASE")
             c = self.cars()[0]
             if phase == 1:
+                since_wp = since_wp + 1 if c["WP"] == last_wp else 0
+                last_wp = c["WP"]
                 # pure pursuit: aim two waypoints on, like the rivals do
                 # (int9: two on dirt — three cut the Narrows' inside wall at
                 # the dirt's pace, and the car was pinned there)
-                tx, ty = aim(path, c["WP"] + (2 if c["SURF"] == 7 else 3), c)
+                ahead = 1 if unstick and since_wp >= unstick else (2 if c["SURF"] == 7 else 3)
+                tx, ty = aim(path, c["WP"] + ahead, c)
                 dx = ((tx - c["X"] + 2048) % 4096) - 2048
                 dy = ((ty - c["Y"] + 2048) % 4096) - 2048
                 want = math.degrees(math.atan2(dx, -dy)) % 360.0

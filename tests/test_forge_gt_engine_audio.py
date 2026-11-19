@@ -1182,18 +1182,25 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     # one not compared; every other is, from each build's own ready.
     segs = load_segments(on, off, region, race)
     la, lb = song_loads(on), song_loads(off)
+    # each segment's load REQUEST frame (the same in both builds): a loader
+    # ready in the very frame it was asked for still let the stopped song
+    # play that frame, so a note there is the old song's, not the new one's
+    # (int9: the race song's last note landed on the sting's request frame
+    # in the build whose segment starts there, and every note of the sting
+    # was paired one off) — left out of the note pairing (the counts keep it)
+    reqs = [None] + [r for r, _y in la]
     for c in range(8):
         a = [r["notes"][c] for r in on["rows"]]
         b = [r["notes"][c] for r in off["rows"]]
         ea, eb = note_events(on, c), note_events(off, c)
-        for a0, a1, b0, b1 in segs:
+        for (a0, a1, b0, b1), req in zip(segs, reqs):
             m = min(a1 - a0, b1 - b0)          # the frames both builds ran from their ready
             for k in range(m):
                 lo, hi = b[b0 + max(k - 1, 0)] - b[b0], b[b0 + min(k + 1, m - 1)] - b[b0]
                 if not lo <= a[a0 + k] - a[a0] <= hi:
                     problems.append((c, a0 + k, "count", a[a0 + k] - a[a0], (lo, hi), (a0, b0)))
-            sa = [(f - a0, lab) for f, lab in ea if a0 <= f < a1]
-            sb = [(f - b0, lab) for f, lab in eb if b0 <= f < b1]
+            sa = [(f - a0, lab) for f, lab in ea if a0 <= f < a1 and f != req]
+            sb = [(f - b0, lab) for f, lab in eb if b0 <= f < b1 and f != req]
             only = [x for x in sa[len(sb):] + sb[len(sa):] if x[0] < m - 1]
             if only:
                 problems.append((c, "notes", (a0, b0), len(sa), len(sb), only[:3]))

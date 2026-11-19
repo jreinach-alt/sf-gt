@@ -594,9 +594,10 @@ fgsn_pitch:
 ;   * the volume: (FGSN_RIV_FAR - d) / 2, at most FGSN_RIV_VMAX — full at
 ;     FGSN_RIV_FAR - 2 * FGSN_RIV_VMAX texels and nearer, silent at FGSN_RIV_FAR;
 ;   * the pitch: the nearest rival's OWN curve (fgt_eng_curve, fgt_eng_pitch)
-;     at the rev step its speed gives through the player's automatic box
-;     (speed in 64ths of its top speed, then fgtr_rev_tab),
-;     four steps lower off the throttle — the same map fgtr_engine uses;
+;     at the rev step its speed gives through a generic automatic box
+;     (speed in 64ths of its top speed, then fgtr_rev_tab: only the player's
+;     car keeps its own gear table at run time), four steps lower off the
+;     throttle;
 ;   * the doppler: when the nearest rival's distance has fallen by
 ;     FGSN_RIV_DOP texels since the last turn it is closing (the pitch up by
 ;     1/64, 27 cents), when it has grown by as much it is going away (down
@@ -777,8 +778,8 @@ fgsn_rival:
     tax
     lda a:fgt_eng_curve, x
     sta a:US_RIV_T
-    ; the speed in 64ths of its top speed — fgtr_engine's map for the player,
-    ; which divides on the ALU; the ALU is the race's (fgt_alu), so here six
+    ; the speed in 64ths of its top speed (the generic map's input; the
+    ; player's own divides on the ALU, and the ALU is the race's (fgt_alu), so here six
     ; steps of shift and subtract, ~120 cycles for the one car heard
     lda a:CAR_SPD, y
     bpl :+

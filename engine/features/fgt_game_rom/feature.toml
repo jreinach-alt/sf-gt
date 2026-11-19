@@ -9,5 +9,5 @@ role = "blob"
 
 [[claims.rom]]
 name = "fgt_stats"
-bytes = 9856             # (int9: + GRIPD 512, AISPDD 32 — dirt)
+bytes = 16640             # (int10: the gearing's tables and int9's dirt rows, GRIPD and AISPDD: 16,624 B)
 dma_source = false

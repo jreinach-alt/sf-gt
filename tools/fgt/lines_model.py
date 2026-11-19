@@ -6,8 +6,10 @@ A rival on a baked line (engine/features/fgt_race/fgt_lines.asm) has no
 physics left to surprise anyone: its pace is the line's speed code for the
 cell times its AISPD (int9: its AISPDD on the circuit's dirt cells), capped
 at its AITOP; under it the car pulls by its own acceleration row for its
-speed band (three quarters of it on dirt), over it it slows at FGT_LN_DECEL;
-it runs CAR_SPD / 256 texels of centre line a tick (4096 a station). This module
+speed band (the 32 words fgtr_stats builds for the car at the race's arm:
+gen_game_data.accel_row; three quarters of it on dirt), over it it slows at
+FGT_LN_DECEL; it runs CAR_SPD / 256 texels of centre line a tick (4096 a
+station). This module
 repeats that integer arithmetic tick for tick, so a rival's lap ALONE (no
 contact, no pass, no catch-up) is a number the build knows — what the field
 design works from (tools/fgt/field_design.py), and what tests and
@@ -18,7 +20,7 @@ the bake's own Python objects): the centre at a station (its block's
 checkpoint and the chords after it), the right of travel (the tangent
 between two chords), and a line's point there — `Track.point`.
 
-    python3 tools/fgt/lines_model.py TRACK --car AISPD AITOP ACCROW LINE [...]
+    python3 tools/fgt/lines_model.py TRACK --car MODEL TUNE DRIVER LINE [...]
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ ASSETS = ROOT / "build" / "assets" / "fgt"
 INC = ROOT / "build" / "fgt" / "fgt_lines.inc"
 
 DECEL = 26          # fgt_lines.asm FGT_LN_DECEL
-BANDS = 16          # forge_gt FGT_BANDS
+BANDS = 32          # forge_gt FGT_BANDS: quarter-texel bands (15 km/h)
 SF_ONE = 4096
 BLOCK = 16
 NL = 3              # real lines; 3 and 4 are the lanes
@@ -95,9 +97,10 @@ class Data:
             self._tracks[t] = Track(self, t)
         return self._tracks[t]
 
-    def accel(self, accrow: int, spd: int) -> int:
-        band = min(spd >> 7, BANDS - 1) * 2
-        return struct.unpack_from("<H", self.stats, accrow + band)[0]
+    def accel(self, accrow, spd: int) -> int:
+        """the pull at speed `spd` (8.8) from a car's acceleration row (its
+        32 words, as the race's arm built them)."""
+        return accrow[min(spd >> 6, BANDS - 1)]
 
 
 class Track:
@@ -235,7 +238,7 @@ def pull(a: int, dirt: bool) -> int:
     return a - (a >> 2) if dirt else a
 
 
-def predict(tr: Track, aispd: int, aitop: int, accrow: int, line: int,
+def predict(tr: Track, aispd: int, aitop: int, accrow, line: int,
             laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0, standing: bool = False,
             aispdd: int | None = None) -> list:
     """Ticks for each lap a follower alone runs on `line`, starting at
@@ -278,14 +281,16 @@ def predict(tr: Track, aispd: int, aitop: int, accrow: int, line: int,
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("track", type=int)
-    ap.add_argument("--car", nargs=4, type=int, action="append", metavar=("AISPD", "AITOP", "ACCROW", "LINE"),
+    ap.add_argument("--car", nargs=4, type=int, action="append", metavar=("MODEL", "TUNE", "DRIVER", "LINE"),
                     required=True)
     ap.add_argument("--laps", type=int, default=3)
     a = ap.parse_args()
+    import field_design as FD
     tr = Data().track(a.track)
-    for aispd, aitop, accrow, line in a.car:
-        laps = predict(tr, aispd, aitop, accrow, line, a.laps)
-        print(f"AISPD {aispd} AITOP {aitop} ACCROW {accrow} line {line}: "
+    for model, tune, driver, line in a.car:
+        p = FD.tables().car(model, tune, driver)
+        laps = predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], line, a.laps, aispdd=p.get("AISPDD"))
+        print(f"model {model} tune {tune} driver {driver} line {line}: "
               + " ".join(f"{n / 60:.2f}" for n in laps) + " s")
     return 0
 

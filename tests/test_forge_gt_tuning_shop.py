@@ -381,6 +381,8 @@ def test_a_car_full_of_parts_stops_at_its_ceilings_in_the_garage_and_the_race():
         g.enter_event(0)
         grid = [s.m.read_u16(D.W, s.at("US_GRID") + 4 + 2 * k) for k in range(5)]
         assert grid == cap, f"the race was handed {grid}, the ceilings are {cap}"
+        gear = s.m.read_bytes(D.W, s.at("US_GRID") + 1, 1)[0]
+        assert gear & 1 == 1, f"the race was handed gearing {gear}: the PICO 13's CLOSE RATIOS are on"
 
 
 @pytest.mark.parametrize("model", [m for m, c in enumerate(CAT.CARS) if c[0] in CAT.CEILING_TRIM])
@@ -418,7 +420,11 @@ def test_a_trimmed_car_bought_to_its_ceilings_part_by_part(model):
             assert after == list(CAT.tuned_levels(model, bought)), \
                 f"{CAT.CARS[model][0]} after {[part_name(q) for q in bought]}: {after}"
             promised = CAT.PROMISES[CAT.PARTS[p][1]]
-            assert any(after[k] > before[k] for k in promised), \
+            gained = any(after[k] > before[k] for k in promised)
+            if CAT.PARTS[p][1] == "GEARBOX":        # (int9: its promise is the gearing too)
+                assert s.u16("US_LVGB") == 1, f"{part_name(p)}: the car's gearbox slot did not change"
+                gained = True
+            assert gained, \
                 f"{CAT.CARS[model][0]}: {part_name(p)} bought after {[part_name(q) for q in bought[:-1]]} " \
                 f"raised {[a - b for a, b in zip(after, before)]}, nothing its kind promises ({promised})"
             g.tap("b", settle=70)
@@ -432,6 +438,9 @@ def test_a_trimmed_car_bought_to_its_ceilings_part_by_part(model):
         g.enter_event(0)
         grid = [s.m.read_u16(D.W, s.at("US_GRID") + 4 + 2 * k) for k in range(5)]
         assert grid == cap, f"the race was handed {grid}, the ceilings are {cap}"
+        gear = s.m.read_bytes(D.W, s.at("US_GRID") + 1, 1)[0]
+        assert gear & 1 == CAT.gear_slot(model, CAT.valid_parts(model)), \
+            f"the race was handed gearing {gear}: the car's gearbox part is on"
 
 
 def test_a_part_that_would_add_nothing_is_flagged_and_refused():

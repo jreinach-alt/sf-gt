@@ -246,7 +246,7 @@ def test_dirt_drives_on_its_own_grip_pull_and_brakes():
     tyres by more than tarmac's 4 degrees (the car drifts)."""
     cl = TG.from_def(track_defs.TRACKS[MESA])
     lv = M.levels(3)
-    T = M.Rows(lv)
+    T = M.Rows(lv, 3)                   # (int10: the gearing's rows are the car's own)
     with Session() as s:
         d = Drive(s, 3)
         spd = 3 * 256
