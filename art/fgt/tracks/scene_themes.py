@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 import scene_core as SC
-from scene_core import (ROAD, KERB, GRASS, SAND, WALL, START, PIT, Scene, Fields,
+from scene_core import (ROAD, KERB, GRASS, SAND, WALL, START, PIT, DIRT, Scene, Fields,
                         disc, leaf, box, dilate, erode, smooth_mask, coarse, noise,
                         place, draw_road)
 
@@ -671,10 +671,25 @@ def theme_desert(sc, cl, F, rng):
         ("cactus_d", "#2c6c3c", WALL), ("cactus", "#48984c", WALL), ("cactus_l", "#78c068", WALL),
         ("shade", "#985c30", GRASS), ("scrub", "#7c8848", GRASS), ("scrub_d", "#5c6c38", GRASS),
         ("bone", "#f0e8d8", GRASS),
+        # (int9) the dry wash: packed earth, part of the circuit (surface
+        # DIRT) — a cooler, darker brown than the pan beside it and lighter
+        # than the tarmac, its edge a dark berm where the tarmac has a line
+        ("dirt", "#7c5a46", DIRT), ("dirt_d", "#5c4232", DIRT), ("dirt_l", "#9c7a5c", DIRT),
+        ("dirt_e", "#4a3428", DIRT),
     ])
     L = {"p": "pan", "l": "pan_l", "d": "pan_d", "s": "sand", "t": "sand_d", "u": "sand_l",
          "c": "cliff", "C": "cliff_d", "T": "top", "U": "top_l", "H": "top_h",
-         "r": "rockb", "R": "rockb_l", "b": "scrub", "B": "scrub_d", "m": "mesa_s"}
+         "r": "rockb", "R": "rockb_l", "b": "scrub", "B": "scrub_d", "m": "mesa_s",
+         "D": "dirt", "k": "dirt_d", "L": "dirt_l"}
+    dirt = sc.art("dirt", L, """
+        DDDkDDDD
+        DLDDDDkD
+        DDDDLDDD
+        kDDDDDDD
+        DDDDDkDL
+        DDLDDDDD
+        DkDDDDLD
+        DDDDkDDD""")
     pan = sc.art("pan", L, """
         pppppppp
         ppppdppp
@@ -789,6 +804,8 @@ def theme_desert(sc, cl, F, rng):
     blocks(sc, cracked, free & (n2 < 0.36))
     sc.z = 5
     st.update(kerb_rmax=300.0, chevron_rmax=200.0)
+    if cl.dirt_ranges:
+        st["dirt"] = (dirt, sc.m("dirt_e"))
     draw_road(sc, cl, F, st)
 
 

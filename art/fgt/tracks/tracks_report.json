@@ -23,16 +23,17 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   86,
+   87,
    22,
-   70,
+   71,
    33,
    20,
    3,
+   0,
    0
   ],
-  "tiles_after": 234,
-  "tiles_before": 234
+  "tiles_after": 236,
+  "tiles_before": 236
  },
  "1": {
   "clockwise": false,
@@ -64,6 +65,7 @@
    15,
    16,
    1,
+   0,
    0
   ],
   "tiles_after": 233,
@@ -99,15 +101,16 @@
    0,
    35,
    3,
-   36
+   36,
+   0
   ],
   "tiles_after": 186,
   "tiles_before": 186
  },
  "3": {
   "clockwise": false,
-  "colours": 28,
-  "colours_out": 28,
+  "colours": 31,
+  "colours_out": 31,
   "err_max": 0.0,
   "err_max_track": 0.0,
   "err_mean": 0.0,
@@ -128,16 +131,17 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   77,
-   11,
-   60,
+   58,
+   13,
+   85,
    7,
    32,
    2,
-   0
+   0,
+   39
   ],
-  "tiles_after": 189,
-  "tiles_before": 189
+  "tiles_after": 236,
+  "tiles_before": 236
  },
  "4": {
   "clockwise": true,
@@ -169,6 +173,7 @@
    9,
    16,
    1,
+   0,
    0
   ],
   "tiles_after": 211,
@@ -212,7 +217,8 @@
    8,
    12,
    3,
-   2
+   2,
+   0
   ],
   "tiles_after": 210,
   "tiles_before": 203

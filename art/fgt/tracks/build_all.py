@@ -5,7 +5,8 @@
 
   1. render_tracks.py   definitions -> Blender -> track<t>_top.png + materials
                         (skipped with --no-render: use the checked-in renders)
-  2. tracks_convert.py  renders -> build/assets/fgt/fgt_track<t>_*  (+ report)
+  2. tracks_convert.py  renders -> build/assets/fgt/fgt_track<t>_*  (+ the
+                        report's rows for the circuits rebuilt)
   3. make_review.py     overview + preview.py screenshots from the converted
                         assets
   4. tracks_convert.py --check   the outputs on disk are what the converter
@@ -34,7 +35,9 @@ def main():
         run(HERE / "render_tracks.py", *ids)
     conv = ROOT / "tools" / "fgt" / "tracks_convert.py"
     sel = ["-t", *ids] if ids else []
-    report = [] if ids else ["--report", HERE / "tracks_report.json"]
+    # (int9) the report's rows for the circuits rebuilt are always refreshed
+    # (tracks_convert merges): a one-circuit rebuild used to leave its row stale
+    report = ["--report", HERE / "tracks_report.json"]
     run(conv, *sel, *report)
     run(HERE / "make_review.py", *ids)
     run(conv, *sel, "--check")

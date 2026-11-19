@@ -38,8 +38,8 @@ import geometry as G       # noqa: E402  the world scale lives there
 
 WORLD = G.WORLD_PX
 CELLS = G.WORLD_TILES      # the tile grid
-ROAD, KERB, GRASS, SAND, WALL, START, PIT = range(7)
-SURFACE_NAMES = ["road", "kerb", "grass", "sand", "wall", "start", "pit"]
+ROAD, KERB, GRASS, SAND, WALL, START, PIT, DIRT = range(8)
+SURFACE_NAMES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt"]
 
 
 def rgb555(hexstr):
@@ -663,6 +663,10 @@ def draw_road(sc, cl, F, style):
       outside: None, or a material painted on the off-road part of every edge
                tile (a pavement); dashes: None or a material; boards: None or
                (panel, bar) materials for the braking boards.
+      dirt: None, or (int9) (pattern, edge material): the tarmac of the
+               centre line's dirt stretches (cl.dirt_ranges, by the tile's
+               nearest centre-line distance) painted as dirt and its edge line
+               as the dirt's edge; no chevrons there (kerbs as anywhere).
     Returns tile masks: road (whole-road tiles), edge (tiles the edge cuts),
     shoulder (off-road tiles that received a kerb block or a pavement band)."""
     kw = kerb_profile(cl, style.get("kerb_rmax", 460.0))
@@ -673,7 +677,16 @@ def draw_road(sc, cl, F, style):
         edge[ty % CELLS, tx % CELLS] = True
     road = (F.D < F.hw) & ~edge
     shoulder = np.zeros((CELLS, CELLS), dtype=bool)
+    dirt = style.get("dirt")
+    on_dirt = np.zeros((CELLS, CELLS), dtype=bool)
+    if dirt is not None:
+        for a, b in cl.dirt_ranges:
+            on_dirt |= (F.s >= a) & (F.s < b)
+
+    def dirty(tx, ty):
+        return bool(on_dirt[ty % CELLS, tx % CELLS])
     tar, line, outside = [], [], []
+    dtar, dline = [], []
     kerbs = []
     kerb_blocks = {}
     for (tx, ty), (P, Q, n, kerb, order) in cuts.items():
@@ -681,10 +694,10 @@ def draw_road(sc, cl, F, style):
               (tx * 8.0, ty * 8.0 + 8)]
         inside = clip_half(sq, P[0], P[1], n[0], n[1])
         if len(inside) >= 3:
-            tar.append(inside)
+            (dtar if dirty(tx, ty) else tar).append(inside)
             band = clip_half(inside, P[0] + 2 * n[0], P[1] + 2 * n[1], -n[0], -n[1])
             if len(band) >= 3:
-                line.append(band)
+                (dline if dirty(tx, ty) else line).append(band)
         out = clip_half(sq, P[0], P[1], -n[0], -n[1])
         if len(out) >= 3:
             if kerb:
@@ -707,8 +720,8 @@ def draw_road(sc, cl, F, style):
         tin = (int(math.floor((mx + 4 * n[0]) / 8)), int(math.floor((my + 4 * n[1]) / 8)))
         tout = (int(math.floor((mx - 4 * n[0]) / 8)), int(math.floor((my - 4 * n[1]) / 8)))
         if tin not in cuts and math.hypot(Q[0] - P[0], Q[1] - P[1]) >= 8.0 - 1e-9:
-            line.append([P, Q, (Q[0] + 2 * n[0], Q[1] + 2 * n[1]),
-                         (P[0] + 2 * n[0], P[1] + 2 * n[1])])
+            (dline if dirty(*tin) else line).append([P, Q, (Q[0] + 2 * n[0], Q[1] + 2 * n[1]),
+                                                     (P[0] + 2 * n[0], P[1] + 2 * n[1])])
         if tout not in cuts and tout not in kerb_blocks:
             if kerb or style.get("outside") is not None:
                 shoulder[tout[1] % CELLS, tout[0] % CELLS] = True
@@ -723,13 +736,19 @@ def draw_road(sc, cl, F, style):
     sc.add_polys(style["kerb"], kerbs)
     # whole-road tiles, as merged runs
     pad = np.zeros((CELLS, 1), dtype=bool)
-    ed = np.diff(np.concatenate([pad, road, pad], axis=1).astype(np.int8), axis=1)
-    ys, x0 = np.nonzero(ed == 1)
-    _, x1 = np.nonzero(ed == -1)
-    sc.add_polys(style["tarmac"], [[(a * 8, y * 8), (b * 8, y * 8), (b * 8, y * 8 + 8),
-                                    (a * 8, y * 8 + 8)] for y, a, b in zip(ys, x0, x1)])
-    sc.add_polys(style["tarmac"], tar)
-    sc.add_polys(style["line"], line)
+    for mat, m, cut_polys, line_polys, line_mat in (
+            (style["tarmac"], road & ~on_dirt, tar, line, style["line"]),
+            (dirt[0] if dirt is not None else None, road & on_dirt, dtar, dline,
+             dirt[1] if dirt is not None else None)):
+        if mat is None:
+            continue
+        ed = np.diff(np.concatenate([pad, m, pad], axis=1).astype(np.int8), axis=1)
+        ys, x0 = np.nonzero(ed == 1)
+        _, x1 = np.nonzero(ed == -1)
+        sc.add_polys(mat, [[(a * 8, y * 8), (b * 8, y * 8), (b * 8, y * 8 + 8),
+                            (a * 8, y * 8 + 8)] for y, a, b in zip(ys, x0, x1)])
+        sc.add_polys(mat, cut_polys)
+        sc.add_polys(line_mat, line_polys)
     # dashed centre line on the straights (street circuits)
     if style.get("dashes") is not None:
         polys = []
@@ -753,6 +772,8 @@ def draw_road(sc, cl, F, style):
         for back in (72.0, 112.0, 176.0, 216.0):
             if back + 60 > prev.length:
                 continue
+            if dirt is not None and bool(cl.dirt[cl.at_s(a - back)]):
+                continue                                  # (no paint on the dirt)
             fr = snap_frame(cl, a - back)
             if abs(fr[1][0]) + abs(fr[1][1]) > 1.5:      # a diagonal frame
                 polys.append(in_frame(fr, [(-8 * sg, 0), (0, 0), (8 * sg, 8), (0, 8)]))
