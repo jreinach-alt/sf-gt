@@ -20,8 +20,13 @@ waypoints (braking for the ones it can see coming), and — the part that
 matters — PULLS OUT TO PASS: a slower car close ahead on its line moves its
 aim PASS_OFF texels to one side until it is by, and to the other side if
 that put it on the grass — on the side of the ROAD the other car is not on
-(so a rival holding the inside of a bend is passed round the outside), and
-never nearer the edge than PASS_EDGE. Without passing it queues behind the
+(so a rival holding the inside of a bend is passed round the outside). The
+offset is FIXED (int10): 15 texels, PASS_EDGE 9 inside the edge of the
+narrowest road on any circuit (48 wide). Until int10 it was read from the
+road's half width two waypoints ahead (min(18, half width - 9)); on int9's
+widened SUNSET BAY straights that put the pass 18 texels out on a 68-wide
+road, and where the road narrowed back to 48 before a bend the car left
+it (PRO TROPHY 1's ceiling run, 6 % of the race off the road). Without passing it queues behind the
 slowest rival for the whole race and the sweep measures the driver, not the
 field (the first two sweeps of this tool's life did exactly that); passing
 on the side nearer the other car, once the rivals held lanes and lines,
@@ -70,8 +75,11 @@ from machine import Machine, MemoryType  # noqa: E402
 
 SR = MemoryType.SnesSaveRam
 W = MemoryType.SnesWorkRam
-PASS_OFF = 18.0          # texels beside the line while passing...
-PASS_EDGE = 9.0          # ...but never nearer the road's edge than this
+PASS_EDGE = 9.0          # texels the pass keeps inside the road's edge...
+PASS_OFF = 24.0 - PASS_EDGE   # ...so, fixed, beside the line while passing: on the
+                              # narrowest road (half width 24) 9 inside its edge
+                              # (int10: fixed, not read from the width ahead — a
+                              # wide straight narrowing to a bend took the car off)
 CUT_PER, CUT_MAX = 19 / 16, 24   # this driver's cut correction (the old steering AI's, kept
                                  # for the driver: the rivals now follow baked lines)
 EV_RESCUE = 1 << 9
@@ -188,9 +196,8 @@ def pad_for(g, cars, path, state) -> tuple:
         bx, by = play.aim(path, wp + 3, c, side=state.get("branch"))
         ux, uy = wrap(bx - ax), wrap(by - ay)
         ul = math.hypot(ux, uy) or 1.0
-        off = min(PASS_OFF, path[(wp + 2) % n][4] - PASS_EDGE)   # ...and stays on the road
-        tx += -uy / ul * off * state["side"]
-        ty += ux / ul * off * state["side"]
+        tx += -uy / ul * PASS_OFF * state["side"]     # fixed: stays on any road (int10)
+        ty += ux / ul * PASS_OFF * state["side"]
     pad = {}
     want = math.degrees(math.atan2(wrap(tx - c["X"]), -wrap(ty - c["Y"]))) % 360.0
     err = ((want - c["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
