@@ -103,7 +103,7 @@ def test_floor_reproduces_the_render(t):
     assert wrong == 0, f"{wrong} pixels differ from the render"
     surf_lut = np.array([TC.SURFACES.index(mm["surface"]) for mm in mats], dtype=np.uint8)
     srf = surf_lut[idx].reshape(512, 8, 512, 8).transpose(0, 2, 1, 3).reshape(512, 512, 64)
-    counts = np.stack([(srf == s).sum(axis=2) for s in range(7)], axis=2)
+    counts = np.stack([(srf == s).sum(axis=2) for s in range(len(TC.SURFACES))], axis=2)
     # the one exception: art/fgt/tracks/surface_patches.py points grass cells
     # near the road at a road-surfaced copy of their tile (same pixels, checked
     # above). Those cells, and only those, are grass in the render and road
@@ -127,17 +127,18 @@ def test_racing_line(t):
     rec = np.frombuffer(files[f"fgt_track{t}_path.bin"], np.uint8).reshape(-1, 8)
     x = rec[:, 0].astype(int) | (rec[:, 1].astype(int) << 8)
     y = rec[:, 2].astype(int) | (rec[:, 3].astype(int) << 8)
-    # every point's tile is road-surfaced — or (int9) through a Y split, where
-    # the point is on the centre line down the island and its flags byte
-    # carries the branches' offset b (bits 1..7), both branch points are
+    # every point's tile is road-surfaced (int9: dirt is the road too) — or
+    # (int9) through a Y split, where the point is on the centre line down the
+    # island and its flags byte carries the branches' offset b (bits 1..7),
+    # both branch points are
     b = rec[:, 7].astype(int) >> 1
     plain = b == 0
-    assert np.isin(flags[m[y[plain] >> 3, x[plain] >> 3]], (0, 5, 6)).all()
+    assert np.isin(flags[m[y[plain] >> 3, x[plain] >> 3]], TC.ROADLIKE).all()
     hd0 = rec[:, 4].astype(float) * 2 * math.pi / 256
     for side in (-1, 1):
         bx = np.round(x + np.cos(hd0) * b * side).astype(int)[~plain]
         by = np.round(y + np.sin(hd0) * b * side).astype(int)[~plain]
-        assert np.isin(flags[m[by >> 3, bx >> 3]], (0, 5, 6)).all()
+        assert np.isin(flags[m[by >> 3, bx >> 3]], TC.ROADLIKE).all()
     # consecutive points 48 +/- 2 apart, and the loop closes
     d = np.hypot(np.roll(x, -1) - x, np.roll(y, -1) - y)
     assert d.min() >= 45.5 and d.max() <= 50.5
@@ -152,7 +153,9 @@ def test_racing_line(t):
     assert sp.min() >= 40 and sp.max() <= 255
     falls = np.roll(sp, -1) < sp - 1
     assert (rec[falls, 7] & 1).all()
-    assert set(np.unique(rec[:, 6])) <= set(range(24, 33))
+    # half widths 24..32 (the start straight), to 34 on a widened straight
+    # (int9; the waypoint box, FGT_WP_REACH 40, holds up to 36)
+    assert set(np.unique(rec[:, 6])) <= set(range(24, 37))
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)

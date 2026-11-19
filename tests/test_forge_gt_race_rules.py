@@ -340,7 +340,7 @@ def test_the_quick_cars_hold_the_inside_and_the_slow_ones_go_wide():
         bend = [lat * (1 if t > 0 else -1) for lat, t, _x, _y in v if abs(t) >= 10]
         assert len(bend) > 300, f"car {i}: too few samples in bends ({len(bend)})"
         inside[i] = sum(bend) / len(bend)
-        off = sum(1 for _l, _t, x, y in v if T.surface(x, y) >= SURF_GRASS)
+        off = sum(1 for _l, _t, x, y in v if SURF_GRASS <= T.surface(x, y) <= SURF_WALL)
         assert off <= len(v) // 100, f"car {i} ({drivers[i - 1][0]}) off the road {off} ticks of {len(v)}"
     report = {i: (drivers[i - 1][0], round(inside[i], 1)) for i in range(1, 6)}
     # the grid's order, back to front, is the bends' order, outside to inside,
@@ -503,7 +503,7 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
             s.m.advance(1)                       # the player stays put
             me = s.g.cars()[0]
             for i, c in enumerate(s.g.cars()[1:], start=1):
-                pace = tr.target(c["LN"], c["ST"], c["AISPD"], c["AITOP"])
+                pace = tr.target(c["LN"], c["ST"], c["AISPD"], c["AITOP"], c["AISPDD"])
                 ahead = (c["LAP"] - me["LAP"]) * n + c["WP"] - me["WP"]
                 band = "far" if ahead >= 24 else "near" if ahead >= 8 else None
                 cap = pace - (pace >> 3 if band == "far" else pace >> 4 if band == "near" else 0)
@@ -525,7 +525,7 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
                     rate.append((i, band, c["ST"], c["TGTE"], cap))
                 prev_st[i] = c["ST"]
                 straight = pace == c["AITOP"] and \
-                    tr.target(c["LN"], (c["ST"] - 2) % tr.S, c["AISPD"], c["AITOP"]) == c["AITOP"]
+                    tr.target(c["LN"], (c["ST"] - 2) % tr.S, c["AISPD"], c["AITOP"], c["AISPDD"]) == c["AITOP"]
                 if straight and c["CTL"] & 2:
                     brakes += 1
         assert seen["near"] > 100 and seen["far"] > 1000, f"the run never put rivals far ahead: {seen}"

@@ -42,7 +42,9 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "ST", "SF", "LN", "HOME", "LAT", "MP", "MK", "ML0", "MHA", "TGT", "CELL",
           "QX", "QY", "QDX", "QDY", "NX", "NY", "NDX", "NDY", "HH", "HD", "PASS", "HIT", "D16",
           "TGTE", "MFROM", "DD0", "DDD", "FOL", "PX0", "PY0", "PX1", "PY1", "TAN",
-          "HELD", "LET", "PCAR", "PACC", "ABRT", "PGAP"]
+          "HELD", "LET", "PCAR", "PACC", "ABRT", "PGAP",
+          # int9: a rival's pace scale on dirt, a follower's line's surface
+          "AISPDD", "LSURF"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 72
 OPT_MPH, OPT_MANUAL, OPT_HARD = 1, 2, 4
@@ -282,6 +284,10 @@ class Career:
         pal = self.m.read_u16(W, self.sym("ES_RGN_PAL")["start"])
         lines = self.lines = 312 if pal else 262
         prev_ticks = None
+        # (int9) the waypoints on dirt (surface 7), from the floor the ROM includes
+        world = (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        surf = (ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
+        dirt = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
         shots = sorted(shots)
         pad = {}
         for f in range(max_frames):
@@ -291,11 +297,17 @@ class Career:
             c = self.cars()[0]
             if phase == 1:
                 # pure pursuit: aim two waypoints on, like the rivals do
-                tx, ty = aim(path, c["WP"] + 3, c)
+                # (int9: two on dirt — three cut the Narrows' inside wall at
+                # the dirt's pace, and the car was pinned there)
+                tx, ty = aim(path, c["WP"] + (2 if c["SURF"] == 7 else 3), c)
                 dx = ((tx - c["X"] + 2048) % 4096) - 2048
                 dy = ((ty - c["Y"] + 2048) % 4096) - 2048
                 want = math.degrees(math.atan2(dx, -dy)) % 360.0
-                have = c["H"] / 65536.0 * 360.0
+                # (int9) on dirt the nose leads the tyres by up to 10 degrees
+                # under steering alone: aim the direction of travel there, or
+                # the pursuit drives the car into the Narrows' walls (a stock
+                # BISON V8 was pinned there in its third lap, aiming the nose)
+                have = (c["VD"] if c["SURF"] == 7 else c["H"]) / 65536.0 * 360.0
                 err = ((want - have + 180.0) % 360.0) - 180.0
                 pad = {}
                 if err > 2.0:
@@ -304,8 +316,10 @@ class Career:
                     pad["left"] = True
                 # the line's advised speed is for the reference grip; a car
                 # with more or less takes it in proportion, as the rivals do
-                advised = path[(c["WP"] + 1) % n][3] * 8 * pace \
-                    * c["AISPD"] / 128.0                            # 8.8
+                # (int9: on dirt by its dirt scale, CF_AISPDD)
+                w = (c["WP"] + 1) % n
+                scale = c.get("AISPDD", c["AISPD"]) if dirt[w] else c["AISPD"]
+                advised = path[w][3] * 8 * pace * scale / 128.0     # 8.8
                 if c["SPD"] > advised + 40:
                     pad["y"] = True
                 elif c["SPD"] < advised:

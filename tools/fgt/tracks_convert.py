@@ -16,7 +16,7 @@ Outputs (docs/fgt/art_bible.md section 3), into build/assets/fgt/:
                                       pixels, each an ABSOLUTE CGRAM index 48..127
     fgt_track<t>_pal.bin       160 B  80 BGR555 words: CGRAM 48..127
     fgt_track<t>_flags.bin     256 B  surface per tile id (0 road 1 kerb 2 grass
-                                      3 sand 4 wall 5 start 6 pit)
+                                      3 sand 4 wall 5 start 6 pit 7 dirt)
     fgt_track<t>_path.bin    N * 8 B  the racing line, one record per ~48 texels
                                       from the start line: x u16, y u16, heading
                                       u8 (256 = full turn, clockwise from north),
@@ -66,9 +66,10 @@ Image.MAX_IMAGE_PIXELS = None
 FLOOR_PAL_BASE = 48
 FLOOR_COLOURS = 80
 MAX_TILES = 256
-SURFACES = ["road", "kerb", "grass", "sand", "wall", "start", "pit"]
-ROADLIKE = (0, 5, 6)                 # surfaces a car is meant to be on
-TRACK_SURF = (0, 1, 5, 6)            # tiles touching these weigh more
+SURFACES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt"]
+ROADLIKE = (0, 5, 6, 7)              # surfaces a car is meant to be on (int9: dirt
+                                     # is the circuit, not run-off)
+TRACK_SURF = (0, 1, 5, 6, 7)         # tiles touching these weigh more
 
 # --- the racing line's speed model (texels/frame, texels/frame^2) -----------
 # The advised speed is the cornering limit sqrt(A_LAT * R) of a reference car,
@@ -323,7 +324,11 @@ def heading_u8(h):
 
 
 def build_path(t, cl, map_ids, flags):
-    v = TG.speed_profile(cl, A_LAT, A_BRAKE)
+    # (int9) on a dirt stretch the reference car's dirt grip and brakes
+    # (gen_game_data: the same reference the rivals' lines are baked for)
+    import gen_game_data as GD
+    v = TG.speed_profile(cl, np.where(cl.dirt, A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT, A_LAT),
+                         np.where(cl.dirt, A_BRAKE * GD.DIRT_BRAKE, A_BRAKE))
     pts = cl.path_points()
     n = len(pts)
     rec = bytearray()
@@ -556,7 +561,8 @@ def main():
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "build" / "assets" / "fgt")
     ap.add_argument("--check", action="store_true",
                     help="verify the existing outputs instead of writing them")
-    ap.add_argument("--report", type=Path, help="write the per-track numbers as JSON")
+    ap.add_argument("--report", type=Path, help="write the per-track numbers as JSON (the "
+                    "circuits converted replace their rows; the others are kept)")
     a = ap.parse_args()
     ids = a.tracks if a.tracks else [t["id"] for t in track_defs.TRACKS]
     report = {}
@@ -583,7 +589,13 @@ def main():
             for name, blob in files.items():
                 (a.out / name).write_bytes(blob)
     if a.report:
-        a.report.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+        # (int9) a run on some circuits refreshes THEIR rows and keeps the
+        # rest: the report is never left with a row from an older render
+        # (int4/int5: a one-circuit rebuild left SAKURA's row stale, and the
+        # line baker read it)
+        old = json.loads(a.report.read_text()) if a.report.exists() else {}
+        old.update(report)
+        a.report.write_text(json.dumps(old, indent=1, sort_keys=True) + "\n")
     if a.check and ok:
         print("tracks_convert: check OK")
     return 0 if ok else 1

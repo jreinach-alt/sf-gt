@@ -263,6 +263,14 @@ road edge is 4 screen pixels per texel at the bottom of the frame.
 | 4 | wall / barrier | solid |
 | 5 | start line | road |
 | 6 | pit / painted run-off | road |
+| 7 | dirt (int9) | the circuit, not run-off: its own grip table (lower, and each GRIP level worth more), 3/4 of the pull, 13/16 of the brakes, a 10° held drift; no cap, no drag; dust and the gravel rumble |
+
+Dirt is a stretch of the lap, not a verge: RED MESA's dry wash (the braking
+zone into the Narrows, the chicane, the straight after it and the Dry Wash
+bend: `track_defs.py` `dirt`) is packed earth from edge to edge, with a dark
+berm where tarmac has its white line and no chevrons; the Narrows keeps its
+kerbs. The rivals' lines are baked with the dirt's grip and pace it by their
+own tyres (`lines_bake.py`, `fgt_lines.asm` fgtl_pace).
 
 A tile takes the surface of the majority of its pixels; the quantiser must not
 merge tiles of different surfaces into one id.

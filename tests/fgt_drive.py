@@ -373,7 +373,7 @@ def rivals_away(s: Session):
         qx = (s.m.read_u16(W, cars + f["QX"] + n * 2) + 2048 * 16) & 0xFFFF
         for name, v in (("X", x), ("OX", x), ("QX", qx), ("QDX", 0), ("QDY", 0), ("LAT", 0),
                         ("MK", 0), ("HIT", 0), ("PASS", 0), ("FOL", 0), ("SPD", 0), ("SPF", 0),
-                        ("AISPD", 0), ("TGT", 0), ("TGTE", 0)):
+                        ("AISPD", 0), ("AISPDD", 0), ("TGT", 0), ("TGTE", 0)):
             s.m.write_bytes(W, cars + f[name] + n * 2, struct.pack("<H", v))
 
 

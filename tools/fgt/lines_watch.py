@@ -185,7 +185,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
         while g.race("US_PHASE") == 0:
             m.advance(1)
         cars = g.cars()
-        params = {i: {k: cars[i].get(k, 0) for k in ("AISPD", "AITOP", "ACCROW", "HOME", "MODEL")}
+        params = {i: {k: cars[i].get(k, 0) for k in ("AISPD", "AISPDD", "AITOP", "ACCROW", "HOME", "MODEL")}
                   for i in range(1, N)}
         if slow_car:
             _put(m, g, slow_car, "AITOP", slow_top)
@@ -343,7 +343,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
     lapt = {i: [(b - a) / 60.0 for a, b in zip(at, at[1:])] for i, at in crossed.items()}
     pred = {}
     for i, p in params.items():
-        pl = LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=3)
+        pl = LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=3, aispdd=p["AISPDD"])
         pred[i] = [t / 60.0 for t in pl]
     return {"event": event, "driver": driver, "frames": racing,
             "off": off, "off_where": off_where, "contact_rr": len(contact_rr), "contact_rr_at": contact_rr[:40],

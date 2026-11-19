@@ -168,9 +168,13 @@ def lattice_directions(pts):
 
 
 def from_def(tdef):
-    """the centre line of a track definition (track_defs.TRACKS entry)."""
+    """the centre line of a track definition (track_defs.TRACKS entry): its
+    `splits` (int9, optional) fork the road round an island, its `widths`
+    (int9, optional) widen its long straights, its `dirt` (int9, optional)
+    marks the stretches surfaced as dirt."""
     return CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"],
-                      splits=tdef.get("splits", ()))
+                      splits=tdef.get("splits", ()), widths=tdef.get("widths"),
+                      dirt=tdef.get("dirt", ()))
 
 
 # --- Y splits (int9): a symmetric fork round an island ------------------------
@@ -229,8 +233,9 @@ def split_profile(sp):
 class CenterLine:
     """The dense centre line: one sample per ~1 texel, s = 0 at the start line."""
 
-    def __init__(self, pts, start_edge, start_at, name="?", splits=()):
+    def __init__(self, pts, start_edge, start_at, name="?", splits=(), widths=None, dirt=()):
         self.name = name
+        self.widths = widths
         pieces = build_pieces(pts)
         # rotate the piece list so the start straight is first
         k = next((i for i, p in enumerate(pieces)
@@ -273,6 +278,12 @@ class CenterLine:
             self.piece[m] = i
         self.s = np.arange(n) * self.ds        # distance from the start line
         self.hw = self._half_width(sraw)
+        # DIRT (int9): the stretches of the lap (centre-line distance from the
+        # start line, from..to) surfaced as dirt — the circuit, not run-off
+        self.dirt_ranges = tuple((float(a), float(b)) for a, b in dirt)
+        self.dirt = np.zeros(n, dtype=bool)
+        for a, b in self.dirt_ranges:
+            self.dirt |= (self.s >= a) & (self.s < b)
         # signed area: + = clockwise on a y-down map
         self.clockwise = float(np.sum(self.x * np.roll(self.y, -1)
                                       - np.roll(self.x, -1) * self.y)) > 0
@@ -327,12 +338,29 @@ class CenterLine:
 
     # -- derived profiles ----------------------------------------------------
     def _half_width(self, sraw, taper=96.0):
-        """24 texels, widening smoothly to 32 along the start straight."""
+        """24 texels, widening smoothly to 32 along the start straight — and
+        (int9, the definition's `widths`) to `half` along every other
+        straight at least `min_len` long: the normal width for `hold` texels
+        at each end of it, then a smoothstep over `taper` (the owner: "wider
+        in certain straightaways on the first race ... but narrow into the
+        curve")."""
         L0 = self.pieces[0].length
         d = np.minimum(sraw, L0 - sraw)            # distance inside piece 0
         t = np.clip(d / taper, 0.0, 1.0)
         t = np.where(sraw < L0, t * t * (3 - 2 * t), 0.0)
-        return ROAD_HALF + (START_HALF - ROAD_HALF) * t
+        hw = ROAD_HALF + (START_HALF - ROAD_HALF) * t
+        w = self.widths
+        if w:
+            for p in self.pieces[1:]:
+                if p.kind != "S" or p.length < w["min_len"]:
+                    continue
+                into = sraw - p.s0
+                inside = (into >= 0) & (into < p.length)
+                e = np.minimum(into, p.length - into) - w["hold"]
+                u = np.clip(e / w["taper"], 0.0, 1.0)
+                u = u * u * (3 - 2 * u)
+                hw = np.where(inside, ROAD_HALF + (w["half"] - ROAD_HALF) * u, hw)
+        return hw
 
     def piece_range(self, i):
         """(s_from, s_to) of piece i measured from the start line (s_to may
@@ -431,14 +459,16 @@ GRID_LAT = 12.0       # lateral offset of the two columns from the centre line
 def speed_profile(cl, a_lat, a_brake, v_top=8.0):
     """advised speed (texels/frame) per dense sample: the cornering limit
     sqrt(a_lat * R), pulled down ahead of each corner by a braking-distance
-    backward pass  v[i] <= sqrt(v[i+1]^2 + 2 a_brake ds)."""
+    backward pass  v[i] <= sqrt(v[i+1]^2 + 2 a_brake ds). a_lat and a_brake
+    may be per dense sample (int9: a dirt stretch's own grip and brakes)."""
     k = np.abs(cl.k)
     v = np.where(k > 1e-9, np.sqrt(a_lat / np.maximum(k, 1e-9)), v_top)
     v = np.minimum(v, v_top)
+    a_brake = np.broadcast_to(np.asarray(a_brake, dtype=np.float64), v.shape)
     for _ in range(2):                       # twice round the loop: it is closed
         for i in range(cl.n - 1, -1, -1):
             nxt = v[(i + 1) % cl.n]
-            lim = math.sqrt(nxt * nxt + 2 * a_brake * cl.ds)
+            lim = math.sqrt(nxt * nxt + 2 * a_brake[i] * cl.ds)
             if v[i] > lim:
                 v[i] = lim
     return v

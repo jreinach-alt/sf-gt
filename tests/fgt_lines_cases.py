@@ -389,15 +389,17 @@ def swap(event: int, driver: str, laps: int) -> dict:
         # on the GRAND FINAL, ROOKIE CUP 2 and STREET CUP 3 no deal of the
         # five paces does better (the fewest pairs out of order, each on its
         # own line: the same deal as this).
-        paces = [{nm: cars[i][nm] for nm in ("AISPD", "AITOP", "ACCROW")} for i in range(1, N)]
-        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], INSIDE, laps=2)[1])
+        paces = [{nm: cars[i][nm] for nm in ("AISPD", "AISPDD", "AITOP", "ACCROW")} for i in range(1, N)]
+        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], INSIDE, laps=2,
+                                            aispdd=p["AISPDD"])[1])
         for i, p in zip(range(1, N), paces):
             for nm, v in p.items():
                 put(m, g, i, nm, v)
         cars = g.cars()
-        pace = {i: {k: cars[i][k] for k in ("AISPD", "AITOP", "ACCROW", "HOME")} for i in range(1, N)}
+        pace = {i: {k: cars[i][k] for k in ("AISPD", "AISPDD", "AITOP", "ACCROW", "HOME")} for i in range(1, N)}
         # each rival's lap alone on its line, with its (swapped) pace: lines_model
-        alone = {i: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=2)[1] / 60.0
+        alone = {i: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=2,
+                               aispdd=p["AISPDD"])[1] / 60.0
                  for i, p in pace.items()}
         if driver == "parked":
             park_player(m, g, path)
@@ -506,7 +508,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 ahead = [cars[k]["SPD"] for k in range(1, N) if k != i and
                          0 < ((cars[k]["ST"] - c["ST"] + S // 2) % S) - S // 2 <= 8]
                 cr = c["SPD"] + 256 < c["TGTE"] and all(c["SPD"] + 256 < v for v in ahead) \
-                    and not c["HIT"] and c["SURF"] < 2 and now - 200 > 300
+                    and not c["HIT"] and not 2 <= c["SURF"] <= 4 and now - 200 > 300
                 crawl_run[i] = crawl_run[i] + (now - tick) if cr else 0
                 crawl_lift[i] = crawl_lift[i] + (now - tick) if cr and c["LET"] else (crawl_lift[i] if cr else 0)
                 if crawl_run[i] > crawl_max[i]:
@@ -670,10 +672,10 @@ def pslow(event: int, where: str, seconds: float = 45.0) -> dict:
         pl = places(tr, line)
         target = pl[where]
         span = pl["straight_len"] if where == "straight" else pl["bend_len"]
-        aispd, aitop = cars[R]["AISPD"], cars[R]["AITOP"]
+        aispd, aitop, aispdd = cars[R]["AISPD"], cars[R]["AITOP"], cars[R]["AISPDD"]
 
         def vh(st):                                  # the held car's speed: 0.6 of the rival's pace there
-            return int(SHARE * tr.target(line, st % S, aispd, aitop))
+            return int(SHARE * tr.target(line, st % S, aispd, aitop, aispdd))
         v = vh(target)
         # the held car put at the stretch's start, gap0 stations ahead of the
         # rival: it is caught there
@@ -801,7 +803,7 @@ def pabrt(event: int, seconds: float = 130.0) -> dict:
                   and cars[r]["LN"] == cars[r]["HOME"]), 5)
         line = cars[R]["HOME"]
         target = places(tr, line)["straight"]
-        aispd, aitop = cars[R]["AISPD"], cars[R]["AITOP"]
+        aispd, aitop, aispdd = cars[R]["AISPD"], cars[R]["AITOP"], cars[R]["AISPDD"]
         gap0 = 8
         s0 = (target + 2) % S
         n = 0
@@ -812,7 +814,7 @@ def pabrt(event: int, seconds: float = 130.0) -> dict:
             m.advance(1)
         cars = g.cars()
         held = Held(m, g, tr, line, (cars[R]["ST"] + gap0) % S, 0,
-                    int(SHARE * tr.target(line, (cars[R]["ST"] + gap0) % S, aispd, aitop)), cars[R]["LAP"])
+                    int(SHARE * tr.target(line, (cars[R]["ST"] + gap0) % S, aispd, aitop, aispdd)), cars[R]["LAP"])
         prev, tick = g.cars(), g.race("US_TICKS")
         t_put = tick
         attempts, was, rp, gaps = [], False, 0, []
@@ -828,7 +830,7 @@ def pabrt(event: int, seconds: float = 130.0) -> dict:
             if on:
                 held.spd = c["SPD"]
             else:
-                v = int(SHARE * tr.target(line, held.st, aispd, aitop))
+                v = int(SHARE * tr.target(line, held.st, aispd, aitop, aispdd))
                 held.spd = max(v, c["SPD"] + 128) if (c["PASS"] & 0x0F) == 1 and ahead_of(tr, c, held) > -3 else v
             held.run(now - tick)
             rp += sum(1 for _i, j in LW.kernel_contacts(prev, cars, now - tick) if j == 0)

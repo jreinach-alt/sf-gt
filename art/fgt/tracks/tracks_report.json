@@ -23,16 +23,17 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   86,
+   87,
    22,
-   70,
+   71,
    33,
    20,
    3,
+   0,
    0
   ],
-  "tiles_after": 234,
-  "tiles_before": 234
+  "tiles_after": 236,
+  "tiles_before": 236
  },
  "1": {
   "clockwise": false,
@@ -64,6 +65,7 @@
    15,
    16,
    1,
+   0,
    0
   ],
   "tiles_after": 233,
@@ -99,22 +101,23 @@
    0,
    42,
    3,
-   37
+   37,
+   0
   ],
   "tiles_after": 196,
   "tiles_before": 196
  },
  "3": {
   "clockwise": false,
-  "colours": 28,
-  "colours_out": 28,
+  "colours": 31,
+  "colours_out": 31,
   "err_max": 0.0,
   "err_max_track": 0.0,
   "err_mean": 0.0,
   "err_mean_changed": 0.0,
   "err_mean_track": 0.0,
   "lap_seconds_at_4_5": 36.80341312099632,
-  "lap_seconds_fast": 29.719469422303654,
+  "lap_seconds_fast": 30.110941732292556,
   "laps": 5,
   "length": 9936.921542669006,
   "map_tiles_changed": 0,
@@ -122,22 +125,23 @@
   "min_gap": 241.45799561770545,
   "name": "RED MESA",
   "path_n": 207,
-  "speed_min": 2.04939015319192,
+  "speed_min": 1.9294370351807992,
   "surface_patch_cells": 0,
   "surface_patch_ids": [],
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   77,
-   11,
-   60,
+   58,
+   13,
+   85,
    7,
    32,
    2,
-   0
+   0,
+   39
   ],
-  "tiles_after": 189,
-  "tiles_before": 189
+  "tiles_after": 236,
+  "tiles_before": 236
  },
  "4": {
   "clockwise": true,
@@ -169,6 +173,7 @@
    4,
    42,
    1,
+   0,
    0
   ],
   "tiles_after": 248,
@@ -212,7 +217,8 @@
    8,
    12,
    3,
-   2
+   2,
+   0
   ],
   "tiles_after": 210,
   "tiles_before": 203

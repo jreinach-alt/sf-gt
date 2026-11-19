@@ -10,14 +10,26 @@ point `edge` (nudged < 8 texels onto the tile grid). trackgeom.from_def turns
 every edge to the nearest of 24 lattice directions before rounding, so the
 coordinates here are the DRAWING; `plot_layouts.py` shows the result.
 `fields` (optional) are scene_core.Fields arguments: how far the run-off
-reaches before the barrier. All six are original layouts — none traces a real
-circuit.
+reaches before the barrier. `widths` (optional, int9) widens every straight
+at least `min_len` long to a half width of `half` texels, the normal 24 kept
+for `hold` texels at each end and a smoothstep over `taper` between
+(trackgeom.CenterLine._half_width). `dirt` (optional, int9) lists the
+stretches of the lap (centre-line distance from the start line, from..to)
+surfaced as dirt: part of the circuit, slower than tarmac, where the tyres
+matter more (docs/fgt/design.md; the art bible's surface code 7). All six are
+original layouts — none traces a real circuit.
 """
 
 TRACKS = [
     dict(
         id=0, name="SUNSET BAY", theme="coast",
         blurb="coast road, palms, evening sea — fast, flowing, forgiving",
+        # (int9) the owner: "wider in certain straightaways on the first race
+        # where you're just getting used to the car, but narrow into the
+        # curve" — the five straights of 560 texels and more 68 wide (the
+        # waypoint box, FGT_WP_REACH 40, holds a half width up to 36), back
+        # to 48 for 160 texels before each bend; the start straight as it was
+        widths=dict(half=34.0, min_len=560.0, hold=160.0, taper=200.0),
         pts=[
             (520, 600, 260),      # 0 Harbour Gate: the last corner, onto the straight
             (2560, 600, 560),     # 1 Breakwater: flat-out right kink
@@ -93,6 +105,11 @@ TRACKS = [
         # its run-off (the owner: no line off the tarmac beats the tarmac)
         fields=dict(pockets=((4, 5, "kerb", 200.0),)),
         blurb="desert canyon — long sweepers, sand run-off, one tight chicane",
+        # (int9) the owner: "Dirt surface ... at least one straight section and
+        # portions of one or two curves" — a dry wash through the canyon
+        # floor: the braking zone into the Narrows, the chicane, the straight
+        # after it and the Dry Wash bend
+        dirt=((4300.0, 6400.0),),
         pts=[
             (3520, 3400, 440),    # 0 Rattlesnake: the last sweeper, onto the straight
             (3520, 880, 600),     # 1 Sun Bowl

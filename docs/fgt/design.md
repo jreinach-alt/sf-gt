@@ -88,6 +88,18 @@ at 1.5° a tick. Grass and sand are always loose; they halve grip and
 acceleration and hold the car to a speed cap (2.2 and 1.4 texels a tick:
 132 and 84 km/h — run wide and the pack is still in sight). Barriers stop a
 head-on hit and slide a glancing one.
+**Dirt** (int9; RED MESA's dry wash, the art bible's surface 7) is the
+circuit, not run-off: no cap, no drag, never "off the road" to the rules,
+the shortcut probe or the rivals. Its grip is its own table, 0.015 +
+0.0028 x GRIP against tarmac's 0.030 + 0.0022 x GRIP (a stock PICO 13 keeps
+64 % of its tarmac grip, an AEGIR LM 86 %, and each GRIP level is worth
+about 1.3 times what it is on tarmac); the pull is 3/4 and the brakes 13/16
+of tarmac's; and the nose may lead the tyres by 10° under steering alone,
+all of it free of scrub, so the car drifts on its own (the handbrake works
+as on tarmac). Dust and the gravel rumble mark it. The rivals' lines are
+baked with the dirt's grip and brakes for the reference car, and on a dirt
+cell a rival is paced by its own tyres' dirt scale (CF_AISPDD) and pulls
+3/4 (`lines_bake.py`, `fgt_lines.asm` fgtl_pace / fgtl_tick).
 
 **Rescue.** Barriers can make a pocket no steering gets out of (the inside
 of a right-angle corner). The player's car on the throttle (and not the
