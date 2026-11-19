@@ -898,12 +898,7 @@ def sunset_runs(v: int, before: int, after: int, model: int, parts: tuple, event
 
 @pytest.mark.parametrize("v,before,after", [
     (0, 10, 4),
-    pytest.param(4, 10, 4, marks=pytest.mark.xfail(strict=True, reason=(
-        "int9, OPEN (not the widths): a held line aiming 4 waypoints ahead 12 texels inside cuts "
-        "Shell Corner's inside grass for 41 ticks and takes 211 against the best clean line's 217 "
-        "(1142..1154 from W0 + 6, 16 texels inside) — tick for tick the same on the int7 floor, "
-        "before the widths (the record). Walling the inside at the kerb (tried, reverted) made a "
-        "held wall-slide quicker still: 200 against 220")))],
+    (4, 10, 4)],
     ids=["harbour-gate", "shell-corner"])
 def test_sunset_bays_wide_straights_open_no_line_off_the_tarmac(v, before, after):
     """Int9 (the owner: "wider in certain straightaways on the first race
@@ -920,8 +915,16 @@ def test_sunset_bays_wide_straights_open_no_line_off_the_tarmac(v, before, after
 
     Measured (int9): Harbour Gate holds — best clean 275 (1001 from W0 + 6,
     8 texels in; late as it drives 275), the quickest line off the tarmac
-    297. Shell Corner does not, and did not before the widths: the
-    xfail's reason. The three flat-out bends the other wide straights run
+    297. Shell Corner did not, and did not before the widths: a held line
+    aiming 4 waypoints ahead 12 texels inside cut its inside grass for 41
+    ticks and took 211 against the best clean line's 217 (a strict xfail).
+    Int10 walls it right behind the kerb, 200 texels either side
+    (track_defs SUNSET BAY `pockets`, RED MESA's lead: at 120 a held wall
+    slide ran onto the exit's outside grass past the wall's end, 201 with 9
+    grass ticks): best clean 220 (1133 from W0 + 6, 8 texels in; late as it
+    drives 228), the only line off the tarmac 248 (one tick); the quickest
+    held line a wall slide, 201 — a gain of 19 ticks the owner accepts
+    ("No change needed to hitting the wall behavior."). The three flat-out bends the other wide straights run
     into (Cliff Sweep, the bluff, Palm Row: 2, 3, 10) were probed with the
     same runs outside the suite: no line off the tarmac beats the best on it
     (195 / 161 / 188, held flat out), though a wide one there costs only

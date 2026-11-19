@@ -719,7 +719,8 @@ def draw_road(sc, cl, F, style):
       dirt: None, or (int9) (pattern, edge material): the tarmac of the
                centre line's dirt stretches (cl.dirt_ranges, by the tile's
                nearest centre-line distance) painted as dirt and its edge line
-               as the dirt's edge; no chevrons there (kerbs as anywhere).
+               as the dirt's edge (kerbs as anywhere); chevron_dirt: the
+               chevrons' material there (int10: surface dirt).
     Returns tile masks: road (whole-road tiles), edge (tiles the edge cuts),
     shoulder (off-road tiles that received a kerb block or a pavement band)."""
     kw = kerb_profile(cl, style.get("kerb_rmax", 460.0))
@@ -824,8 +825,12 @@ def draw_road(sc, cl, F, style):
                     fr = (o + r * side * float(sp["B"]), r, f)
                     polys.append(in_frame(fr, [(-1, 0), (1, 0), (1, 16), (-1, 16)]))
         sc.add_polys(style["dashes"], polys)
-    # corner chevrons: >> painted on the tarmac before every tight corner
-    polys = []
+    # corner chevrons: >> painted on the tarmac before every tight corner —
+    # and (int10) on the dirt, in `chevron_dirt` (the same paint whose
+    # surface is the dirt's, so a chevron never turns a dirt tile into
+    # tarmac by majority: tracks_convert); int9 left them off the dirt and
+    # RED MESA's Narrows lost its chevrons
+    polys, dpolys = [], []
     rmax = style.get("chevron_rmax", 210.0)
     for i, p in enumerate(cl.pieces):
         prev = cl.pieces[i - 1]
@@ -836,17 +841,19 @@ def draw_road(sc, cl, F, style):
         for back in (72.0, 112.0, 176.0, 216.0):
             if back + 60 > prev.length:
                 continue
-            if dirt is not None and bool(cl.dirt[cl.at_s(a - back)]):
-                continue                                  # (no paint on the dirt)
+            on = dpolys if (dirt is not None and style.get("chevron_dirt") is not None
+                            and bool(cl.dirt[cl.at_s(a - back)])) else polys
             fr = snap_frame(cl, a - back)
             if abs(fr[1][0]) + abs(fr[1][1]) > 1.5:      # a diagonal frame
-                polys.append(in_frame(fr, [(-8 * sg, 0), (0, 0), (8 * sg, 8), (0, 8)]))
-                polys.append(in_frame(fr, [(0, 8), (8 * sg, 8), (0, 16), (-8 * sg, 16)]))
+                on.append(in_frame(fr, [(-8 * sg, 0), (0, 0), (8 * sg, 8), (0, 8)]))
+                on.append(in_frame(fr, [(0, 8), (8 * sg, 8), (0, 16), (-8 * sg, 16)]))
             else:
-                polys.append(in_frame(fr, [(-16 * sg, 0), (-8 * sg, 0), (8 * sg, 16), (0, 16)]))
-                polys.append(in_frame(fr, [(0, 16), (8 * sg, 16), (-8 * sg, 32), (-16 * sg, 32)]))
+                on.append(in_frame(fr, [(-16 * sg, 0), (-8 * sg, 0), (8 * sg, 16), (0, 16)]))
+                on.append(in_frame(fr, [(0, 16), (8 * sg, 16), (-8 * sg, 32), (-16 * sg, 32)]))
     if style.get("chevron") is not None:
         sc.add_polys(style["chevron"], polys)
+    if dpolys:
+        sc.add_polys(style["chevron_dirt"], dpolys)
     # braking boards: 3 - 2 - 1 bars on a white panel beside the road at 150,
     # 100 and 50 texels before the same corners (paint on the verge: a tile each)
     if style.get("boards") is not None:

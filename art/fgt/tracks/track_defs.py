@@ -30,6 +30,14 @@ TRACKS = [
         # waypoint box, FGT_WP_REACH 40, holds a half width up to 36), back
         # to 48 for 160 texels before each bend; the start straight as it was
         widths=dict(half=34.0, min_len=560.0, hold=160.0, taper=200.0),
+        # (int10) Shell Corner is walled right behind its kerb (strip "kerb",
+        # RED MESA's and SAKURA RING's construction) from 200 texels before it
+        # to 200 after (RED MESA's lead; at 120 a held wall slide ran onto the
+        # exit's outside grass just past the wall's end): int9 found a held
+        # line cutting its inside grass 6 ticks quicker than the best clean
+        # line; with no grass between road and wall a cut is a wall slide,
+        # which the owner accepts
+        fields=dict(pockets=((4, 4, "kerb", 200.0),)),
         pts=[
             (520, 600, 260),      # 0 Harbour Gate: the last corner, onto the straight
             (2560, 600, 560),     # 1 Breakwater: flat-out right kink

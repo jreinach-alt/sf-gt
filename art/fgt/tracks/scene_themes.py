@@ -717,9 +717,15 @@ def theme_desert(sc, cl, F, rng):
         ("bone", "#f0e8d8", GRASS),
         # (int9) the dry wash: packed earth, part of the circuit (surface
         # DIRT) — a cooler, darker brown than the pan beside it and lighter
-        # than the tarmac, its edge a dark berm where the tarmac has a line
-        ("dirt", "#7c5a46", DIRT), ("dirt_d", "#5c4232", DIRT), ("dirt_l", "#9c7a5c", DIRT),
-        ("dirt_e", "#4a3428", DIRT),
+        # than the tarmac, its edge a dark berm where the tarmac has a line.
+        # (int10) a step darker and greyer (luma ~88 against the pan's ~137;
+        # int9's ~98) and its berm darker: at a distance in Mode 7 the int9
+        # brown ran into the pan and the cliff shade
+        ("dirt", "#6c5044", DIRT), ("dirt_d", "#4c382e", DIRT), ("dirt_l", "#8a6c58", DIRT),
+        ("dirt_e", "#34241c", DIRT),
+        # (int10) the corner chevrons on the dirt: the tarmac's paint (one
+        # step off it in blue, so the render keeps them apart) on surface DIRT
+        ("chevron_d", "#f8d048", DIRT),
     ])
     L = {"p": "pan", "l": "pan_l", "d": "pan_d", "s": "sand", "t": "sand_d", "u": "sand_l",
          "c": "cliff", "C": "cliff_d", "T": "top", "U": "top_l", "H": "top_h",
@@ -850,6 +856,7 @@ def theme_desert(sc, cl, F, rng):
     st.update(kerb_rmax=300.0, chevron_rmax=200.0)
     if cl.dirt_ranges:
         st["dirt"] = (dirt, sc.m("dirt_e"))
+        st["chevron_dirt"] = sc.m("chevron_d")
     draw_road(sc, cl, F, st)
 
 

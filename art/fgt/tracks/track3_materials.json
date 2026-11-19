@@ -347,45 +347,56 @@
    "index": 31,
    "name": "dirt",
    "rgb555": [
-    15,
-    11,
+    13,
+    10,
     8
    ],
    "surface": "dirt",
-   "pixels": 77885
+   "pixels": 76613
   },
   {
    "index": 32,
    "name": "dirt_d",
    "rgb555": [
-    11,
-    8,
-    6
+    9,
+    7,
+    5
    ],
    "surface": "dirt",
-   "pixels": 8692
+   "pixels": 8548
   },
   {
    "index": 33,
    "name": "dirt_l",
    "rgb555": [
-    19,
-    15,
+    17,
+    13,
     11
    ],
    "surface": "dirt",
-   "pixels": 7239
+   "pixels": 7119
   },
   {
    "index": 34,
    "name": "dirt_e",
    "rgb555": [
-    9,
     6,
-    5
+    4,
+    3
    ],
    "surface": "dirt",
    "pixels": 7203
+  },
+  {
+   "index": 35,
+   "name": "chevron_d",
+   "rgb555": [
+    31,
+    26,
+    9
+   ],
+   "surface": "dirt",
+   "pixels": 1536
   }
  ]
 }

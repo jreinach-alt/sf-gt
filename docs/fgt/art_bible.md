@@ -268,8 +268,11 @@ road edge is 4 screen pixels per texel at the bottom of the frame.
 Dirt is a stretch of the lap, not a verge: RED MESA's dry wash (the braking
 zone into the Narrows, the chicane, the straight after it and the Dry Wash
 bend: `track_defs.py` `dirt`) is packed earth from edge to edge, with a dark
-berm where tarmac has its white line and no chevrons; the Narrows keeps its
-kerbs. The rivals' lines are baked with the dirt's grip and pace it by their
+berm where tarmac has its white line; the Narrows keeps its kerbs and (int10)
+its chevrons, painted in a paint of surface dirt (`chevron_d`) so no tile of
+the wash reads as tarmac. int10 darkened and greyed the earth (`dirt`
+#6c5044, berm #34241c) so the wash reads against the pan at a distance in
+Mode 7. The rivals' lines are baked with the dirt's grip and pace it by their
 own tyres (`lines_bake.py`, `fgt_lines.asm` fgtl_pace).
 
 A tile takes the surface of the majority of its pixels; the quantiser must not
