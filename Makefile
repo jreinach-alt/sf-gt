@@ -2047,7 +2047,7 @@ FGT_RECS   := $(FGT_MAP)/fgt_records.inc
 $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
 
-$(FGT_GAME) &: tools/fgt/gen_game_data.py | $(BUILD)
+$(FGT_GAME) &: tools/fgt/gen_game_data.py tools/fgt/gearing.py | $(BUILD)
 	$(PY) tools/fgt/gen_game_data.py $(FGT_A) $(FGT_MAP)
 
 # the engine voice of each car (its pitch curve, its four effects, the part
