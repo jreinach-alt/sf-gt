@@ -988,18 +988,35 @@ def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
     assert flag[4] != "-" and float(flag[4]) > 0, f"event {event}: the leader was not ahead ({flag})"
 
 
+# HARD events where the purse's build may finish off the podium: ROOKIE CUP 3
+# (SAKURA RING, won on its straights, no pass designed there): the owner, at
+# int10 — "the purse finishing 4th is accepted. Keep the stock car off the
+# podium". There the stock class car (sweep) is raced too and must be 4th or
+# worse (the purse's build is the stock car's model with one part: a field
+# that let the purse onto the podium put the stock car there too, int8).
+PURSE_OFF_PODIUM_OK = (2,)
+
+
 @pytest.mark.parametrize("event", [0, 1, 2])
 def test_hard_is_not_won_with_the_starting_purse(event):
     """HARD, "a hard mode that will definitely try your patience": the
     quickest build a new career's 12,000 CR buys (builds.purse), by its
     quickest bracket driver, does not win any of HARD's first three events
-    — but is on the podium, so the career goes on. Read: US_RES_PLACE of a
-    whole race."""
+    — but is on the podium, so the career goes on (on ROOKIE CUP 3, the
+    owner's call, 4th is accepted and the stock car is off the podium:
+    PURSE_OFF_PODIUM_OK). Read: US_RES_PLACE of a whole race."""
     model, parts = B.purse()
     driver = best_driver(event, model, parts)
     place, flag = sweep_race(event, model, parts, driver, hard=True)
     print(f"HARD event {event}, the purse's {B.describe(model, parts)}, {driver}: place {place} {flag}")
-    assert 2 <= place <= 3, f"the starting purse's car finished {place}"
+    if event in PURSE_OFF_PODIUM_OK:
+        assert place >= 2, f"the starting purse's car won ({flag})"
+        stock = B.CLASS_CAR[event]
+        splace, sflag = sweep_race(event, stock, (), "sweep", hard=True)
+        print(f"HARD event {event}, the stock {CAT.CARS[stock][0]} (sweep): place {splace} {sflag}")
+        assert splace >= 4, f"HARD event {event}: the stock class car finished {splace} ({sflag})"
+    else:
+        assert 2 <= place <= 3, f"the starting purse's car finished {place}"
 
 
 @pytest.mark.parametrize("event", [0, 11])
