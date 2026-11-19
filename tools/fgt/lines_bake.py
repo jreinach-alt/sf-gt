@@ -279,11 +279,11 @@ def line_offsets(cl, bend, lane, past_weight, room):
     side, dist = nearest_side(cl, bends(cl), past_weight)
     t = smoothstep(1.0 - dist / 160.0)
     # (int9) a widened straight (track_defs `widths`) keeps the lines where
-    # they were: the extra width is room for the player. (Spreading the
-    # lanes by the extra half width was tried: the rivals then filled the
-    # straight side by side, and PRO TROPHY 1's ceiling car, which wins it
-    # by 3.7 s on the int7 lines, lost its standing lap behind them and
-    # came 2nd — the record, §7 "int9".)
+    # they were: the rivals drive exactly as on int7 (the station blob
+    # re-bakes byte-identical), so SUNSET BAY's two fields race as they were
+    # designed, and the extra width is the player's room. (Spreading the
+    # lanes by the extra half width was tried; it changed where every rival
+    # drives on five straights for no measured gain — the record, §7 "int9".)
     g = side * (lane + (bend - lane) * t)
     left, right = room
     for _ in range(4):
