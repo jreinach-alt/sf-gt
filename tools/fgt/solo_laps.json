@@ -377,64 +377,64 @@
   },
   "SAKURA RING": {
    "10/10/11/9/8": {
-    "brake": 32.7,
-    "late": 32.52,
-    "late3": 32.63,
-    "sweep": 32.85
+    "brake": 36.7,
+    "late": 36.28,
+    "late3": 36.48,
+    "sweep": 37.03
    },
    "10/9/8/7/8": {
-    "brake": 34.13,
-    "late": 33.95,
-    "late3": 34.03,
-    "sweep": 34.25
+    "brake": 38.33,
+    "late": 37.83,
+    "late3": 38.1,
+    "sweep": 38.68
    },
    "11/10/10/9/9": {
-    "brake": 32.72,
-    "late": 32.5,
-    "late3": 32.6,
-    "sweep": 32.83
+    "brake": 36.7,
+    "late": 36.25,
+    "late3": 36.47,
+    "sweep": 37.02
    },
    "11/4/5/6/11": {
-    "brake": 42.07,
-    "late": 41.88,
-    "late3": 41.93,
-    "sweep": 42.17
+    "brake": 45.55,
+    "late": 45.13,
+    "late3": 45.32,
+    "sweep": 45.9
    },
    "11/4/5/8/11": {
-    "brake": 42.0,
-    "late": 41.82,
-    "late3": 41.92,
-    "sweep": 42.17
+    "brake": 45.43,
+    "late": 45.03,
+    "late3": 45.25,
+    "sweep": 45.83
    },
    "3/2/4/4/7": {
-    "brake": 47.38,
-    "late": 47.17,
-    "late3": 47.27,
-    "sweep": 47.58
+    "brake": 51.33,
+    "late": 50.83,
+    "late3": 51.07,
+    "sweep": 51.8
    },
    "3/2/5/5/7": {
-    "brake": 47.27,
-    "late": 47.07,
-    "late3": 47.17,
-    "sweep": 47.47
+    "brake": 51.1,
+    "late": 50.62,
+    "late3": 50.83,
+    "sweep": 51.52
    },
    "6/4/4/4/7": {
-    "brake": 42.58,
-    "late": 42.37,
-    "late3": 42.45,
-    "sweep": 42.73
+    "brake": 46.63,
+    "late": 46.17,
+    "late3": 46.4,
+    "sweep": 47.03
    },
    "7/7/8/7/8": {
-    "brake": 37.0,
-    "late": 36.8,
-    "late3": 36.92,
-    "sweep": 37.15
+    "brake": 41.18,
+    "late": 40.65,
+    "late3": 40.9,
+    "sweep": 41.52
    },
    "9/9/10/8/8": {
-    "brake": 34.03,
-    "late": 33.83,
-    "late3": 33.92,
-    "sweep": 34.17
+    "brake": 38.05,
+    "late": 37.6,
+    "late3": 37.83,
+    "sweep": 38.42
    }
   },
   "SUNSET BAY": {
@@ -570,7 +570,7 @@
   "NEON HARBOR": "dda21919a25b7251d6fc3e19fd410659",
   "PINE RIDGE": "dda21919a25b7251d6fc3e19fd410659",
   "RED MESA": "dda21919a25b7251d6fc3e19fd410659",
-  "SAKURA RING": "dda21919a25b7251d6fc3e19fd410659",
+  "SAKURA RING": "1efa63c87f13b8417d44b78538d5c30a",
   "SUNSET BAY": "dda21919a25b7251d6fc3e19fd410659"
  }
 }

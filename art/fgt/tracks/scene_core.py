@@ -352,7 +352,8 @@ class Fields:
         # the road and the wall. (Tried on SAKURA RING's bus-stop for the
         # int5 audit-1 D3 and reverted: there a car sliding down a wall at
         # the kerb beat braking by more than one clipping the strip did —
-        # the record, §7 "int6".)
+        # the record, §7 "int6". Int8: the owner accepts a wall slide, so
+        # SAKURA RING's bus-stop and Lantern Step both use it now — §7 "int8".)
         for pk in pockets:
             v0, v1, strip = pk[:3]
             lead = pk[3] if len(pk) > 3 else 0.0

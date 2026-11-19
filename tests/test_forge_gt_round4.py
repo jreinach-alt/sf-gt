@@ -547,7 +547,7 @@ def chicane_waypoints(track: int, v0: int, v1: int, before: int, after: int) -> 
     """(W0, W1, END): the racing line's waypoints `before` waypoints before
     the chicane's first corner (control point v0), `after` past its last
     (v1), and its last corner's end — from the circuit's definition
-    (art/fgt/tracks/track_defs.py)."""
+    (art/fgt/tracks/track_defs.py), each a waypoint index (the window may cross the start line)."""
     sys.path.insert(0, str(SUPERFORGE / "art" / "fgt" / "tracks"))
     import trackgeom as TG
     import track_defs
@@ -556,13 +556,20 @@ def chicane_waypoints(track: int, v0: int, v1: int, before: int, after: int) -> 
     step = cl.length / n
     arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
     end = int(round(arcs[v1][1] / step))
-    return int(round(arcs[v0][0] / step)) - before, end + after, end
+    return (int(round(arcs[v0][0] / step)) - before) % n, (end + after) % n, end % n
 
 
 def bus_stop_waypoints() -> tuple:
-    """SAKURA RING's bus-stop (control points 3..6): ~620 texels before it,
+    """SAKURA RING's bus-stop (control points 7..10 since int8; 3..6 before): ~620 texels before it,
     ~430 past it."""
-    return chicane_waypoints(4, 3, 6, 13, 9)
+    return chicane_waypoints(4, 7, 10, 13, 9)
+
+
+def lantern_step_waypoints() -> tuple:
+    """SAKURA RING's Lantern Step (int8, control points 1..4, on the front
+    straight before the start line): ~620 texels before it, ~430 past it
+    (across the start line)."""
+    return chicane_waypoints(4, 1, 4, 13, 9)
 
 
 def narrows_waypoints() -> tuple:
@@ -602,24 +609,26 @@ class Runs:
 
     def _drive(self, pad_for, limit=1500) -> tuple:
         """(ticks to W1 or None, ticks OFF THE TARMAC, the least speed, the
-        automatic rescues). Off
-        the tarmac: the surface under the car grass, sand or wall, or the
-        tick's wall event (EV_WALL) — with the wall right behind the kerb a
-        car that hits it is put back on the road the same tick, so its
-        surface never reads wall."""
+        automatic rescues, ticks ON A WALL). Off the tarmac: the surface
+        under the car grass, sand or wall (the run-off, a cut). On a wall:
+        the tick's wall event (EV_WALL) — with the wall near the kerb a car
+        that hits it is put back on the road the same tick, so its surface
+        never reads wall; int8 counts the two apart (the owner: a wall slide
+        is accepted, a cut over the run-off is not — no_shortcut)."""
         self._put()
-        off, vmin, rescues = 0, 1 << 16, 0
+        off, vmin, rescues, wall = 0, 1 << 16, 0, 0
         for t in range(1, limit):
             cars = self.s.g.cars()
             c = cars[0]
             if c["WP"] == self.w1:
-                return t, off, vmin, rescues
+                return t, off, vmin, rescues, wall
             self.s.m.advance(1, pad1=pad_for(cars, c))
             ev = self.s.g.race("US_EV")
-            off += c["SURF"] >= 2 or bool(ev & EV_WALL)
+            off += c["SURF"] >= 2
+            wall += bool(ev & EV_WALL)
             rescues += bool(ev & EV_RESCUE)
             vmin = min(vmin, c["SPD"])
-        return None, off, vmin, rescues
+        return None, off, vmin, rescues, wall
 
     def aim(self, k: int, lat: float, brake_at=None, brake_to=0) -> tuple:
         """Steering at the line's waypoint k ahead, `lat` texels to its right:
@@ -664,51 +673,75 @@ CUT_MARGIN = 15              # ticks (a quarter of a second): a real cut's loss 
 OFF_TARMAC = 15              # ticks off the road: a line that cut or ran wide, not one that clipped
 
 
+def wall_slide_gain(runs: dict) -> tuple:
+    """(ticks, the best clean run, the best wall-only run): how much quicker
+    the best line whose only contact off the tarmac is a wall (no tick on
+    grass, sand or run-off) is than the best clean line (no off tick, no
+    wall tick); <= 0 where none is quicker. The owner accepts it (int8: "No
+    change needed to hitting the wall behavior."); the record reports it."""
+    clean = {k: r for k, r in runs.items() if r[0] is not None and r[1] == 0 and r[4] == 0}
+    wall = {k: r for k, r in runs.items() if r[0] is not None and r[1] == 0 and r[4] > 0}
+    if not clean or not wall:
+        return 0, None, None
+    bc = min(clean, key=lambda k: clean[k][0])
+    bw = min(wall, key=lambda k: wall[k][0])
+    return clean[bc][0] - wall[bw][0], (bc, clean[bc]), (bw, wall[bw])
+
+
 def no_shortcut(what: str, runs: dict) -> None:
-    """The invariant over every run: each line that left the road at all
-    (a tick or more with the surface under the car grass, sand or wall, or
-    a wall hit) is no quicker than the best line that never left it; one
-    off the road OFF_TARMAC ticks or more — a cut, a wall-scrape, a wide
-    line — is CUT_MARGIN slower than it. A run that does not get through is
-    slower than all of them; it must be one the automatic rescue took back
-    to the line (a fixed aim far off the line drives it back into the wall:
-    a driver would steer off it) — a car left pinned is not. And the
-    drivers as they drive and the best line all get through."""
+    """The invariant over every run (r = (ticks or None, ticks off the
+    tarmac, least speed, rescues, wall ticks): Runs._drive). The owner's
+    rule, as decided at int8 ("No change needed to hitting the wall
+    behavior."): a cut over the grass, sand or run-off never beats the best
+    clean line; a line whose only contact off the tarmac is sliding along a
+    wall is accepted (wall_slide_gain reports by how much it gains). So:
+    each line with a tick or more on grass, sand or run-off is no quicker
+    than the best clean line (no off tick, no wall tick); one off the road
+    OFF_TARMAC ticks or more — a cut, a wide line — is CUT_MARGIN slower
+    than it. A run that does not get through is slower than all of them; it
+    must be one the automatic rescue took back to the line (a fixed aim far
+    off the line drives it back into the wall: a driver would steer off it)
+    — a car left pinned is not. And the drivers as they drive and the best
+    line all get through."""
     print(f"{what}: " + "; ".join(f"{k} {v}" for k, v in runs.items()))
     pinned = [k for k, r in runs.items() if r[0] is None and not r[3]]
     assert not pinned, f"{what}: left on a wall, never rescued: {pinned}"
     drivers = [k for k in runs if k.endswith("as it drives")]
     assert all(runs[k][0] for k in drivers), f"{what}: a driver did not get through: " \
         f"{[(k, runs[k]) for k in drivers]}"
-    on = {k: r for k, r in runs.items() if r[1] == 0 and r[0] is not None}
+    on = {k: r for k, r in runs.items() if r[1] == 0 and r[4] == 0 and r[0] is not None}
     assert on, f"{what}: no run stayed on the tarmac"
     best_k = min(on, key=lambda k: on[k][0])
     best = on[best_k][0]
+    gain, _bc, bw = wall_slide_gain(runs)
+    print(f"{what}: best clean {best_k} {best}; wall-slide gain {gain} ticks ({bw})")
     for k, r in runs.items():
         if r[0] is None:                                  # (rescued: slower than every line through)
             continue
         if r[1] >= OFF_TARMAC:
             assert r[0] >= best + CUT_MARGIN, \
                 f"{what}: {k} ({r}, off the road {r[1]} ticks) is not {CUT_MARGIN} ticks slower than the " \
-                f"best line on the tarmac ({best_k}: {best})"
+                f"best clean line ({best_k}: {best})"
         elif r[1]:
             assert r[0] >= best, \
-                f"{what}: {k} ({r}, off the road {r[1]} ticks) is quicker than the best line on the " \
-                f"tarmac ({best_k}: {best})"
+                f"{what}: {k} ({r}, off the road {r[1]} ticks) is quicker than the best clean line " \
+                f"({best_k}: {best})"
 
 
-def sakura_runs(braked_set: tuple) -> tuple:
-    """The SAKURA RING bus-stop runs (the car the owner named — the SPARRA RS
-    with its best two parts, builds.plus2 — ~620 texels before it at its top
-    speed, rivals parked, every run from one state: Runs): braked runs
-    (braked_set: (lat, waypoints from W0, speed)), field_sweep's drivers as
-    they drive, late15 with its throttle held, and held lines aiming 2 or 3
-    waypoints ahead, -32..+24 texels from the line. Returns (braked, held)."""
+def sakura_runs(braked_set: tuple, where=None, event: int = 2, model: int = 1, parts=None) -> tuple:
+    """The SAKURA RING chicane runs (by default the bus-stop and the car the
+    owner named — the SPARRA RS with its best two parts, builds.plus2, on
+    ROOKIE CUP 3 — ~620 texels before it at its top speed, rivals parked,
+    every run from one state: Runs): braked runs (braked_set: (lat,
+    waypoints from W0, speed)), field_sweep's drivers as they drive, late15
+    with its throttle held, and held lines aiming 2 or 3 waypoints ahead,
+    -32..+24 texels from the line. `where`: (W0, W1, END), the chicane.
+    Returns (braked, held)."""
     import builds as BB
-    w0, w1, end = bus_stop_waypoints()
-    parts = BB.plus2(1)
+    w0, w1, end = where or bus_stop_waypoints()
+    parts = BB.plus2(1) if parts is None else parts
     with Session() as s:
-        onto_grid(s, 2, model=1, parts=sum(1 << p for p in parts))
+        onto_grid(s, event, model=model, parts=sum(1 << p for p in parts))
         D.to_green(s)
         D.rivals_away(s)
         r = Runs(s, 4, w0, w1, end)
@@ -726,31 +759,70 @@ def test_sakuras_bus_stop_cannot_be_cut_or_run_wide():
     deepened the bus-stop (126 texels, 56° sides) and walled it past a
     6-texel strip on both sides — the pocket it encloses and the outside of
     its bends and flat (track_defs.py `pockets`, scene_core.Fields). The
-    owner's rule, whole (no_shortcut): no line through it that leaves the
-    tarmac (a tick on grass, sand or a wall surface, or a wall hit) is
-    quicker than the best line that stays on it, and one off it OFF_TARMAC
-    ticks or more is CUT_MARGIN slower. Over sakura_runs: braked runs (phase
+    owner's rule as decided at int8 (no_shortcut; "No change needed to
+    hitting the wall behavior."): no line through it that cuts over the
+    grass, sand or run-off (a tick with that surface under the car) is
+    quicker than the best clean line (no such tick and no wall hit), and
+    one off it OFF_TARMAC ticks or more is CUT_MARGIN slower; a line whose
+    only contact off the tarmac is a wall slide is accepted, its gain
+    printed (wall_slide_gain). Over sakura_runs: braked runs (phase
     2's four — 620 or 680/256 from W0 + 11 on the line or W0 + 14 8 texels
     out — and int6's finer search: 650, 725 or 740 from W0 + 12 or 14, on
     the line or 6 texels out), the drivers, late15 held and the held lines.
     Int6: every run from one state (Runs: the same held line took 449 ticks
     in one run order and 495 in another, the int5 audit-1 D9), and a wall
-    hit counts (EV_WALL).
+    hit is read (EV_WALL) — int8 counts it apart from the surface.
 
-    RED, the int5 audit-1 D3, open (the record §7 "int6"): from one state
-    the best clean line is 457 ticks (650 from W0 + 12) and a braked line
-    that runs wide over the strip onto the wall 440 (740 from W0 + 14, 6
-    out: 12 ticks off, 8 on the wall); a held line over the strip 451 (6
-    off). Moving the wall to the kerb (int6, tried and reverted) made a held
-    wall-slide quicker still (438 against 452: a slide takes 1/16 of the
-    speed a tick, a harder brake than the brakes) — it needs the owner's
-    call on what a wall costs. Phase 2's "every held line 32 ticks slower"
-    was a run-order artefact: from one state the held line aiming 3 ahead 4
-    texels out is 464 (21 off), 7 slower."""
+    History (the record §7 "int6", "int8"): int6 read this test RED (the
+    int5 audit-1 D3) because it counted a wall hit as leaving the tarmac:
+    from one state the best clean line 457 ticks and a braked line that
+    runs wide over the strip onto the wall 440. The owner settled it at
+    int8 — the wall stays as it is and a wall slide is accepted — so the
+    rule asserted here is the one above; the numbers on the int8 floor are
+    in the record."""
     braked, held = sakura_runs(((0, 11, 620), (0, 11, 680), (8, 14, 620), (8, 14, 680))
                                + tuple((lat, wb, vb) for lat in (0, 6) for wb in (12, 14)
                                        for vb in (650, 725, 740)))
     no_shortcut("the bus-stop", {**braked, **held})
+
+
+LANTERN_CARS = {
+    # ROOKIE CUP 3's car the owner named, the SPARRA RS with its best two
+    # parts (VMAX 988): braked to 810..889 from W0 + 10..11 — the best clean
+    # line the int8 probe found, 483 ticks (849 from 10, 6 out), among them
+    "sparra+2": (2, 1, "plus2", (810, 849, 889), (10, 11)),
+    # PRO TROPHY 2's class car at its ceiling, the MERIDIAN GT (VMAX 1318):
+    # the probe's best clean 401 ticks (962 from 10, 3 out) among them
+    "meridian ceiling": (7, 5, "ceiling", (909, 935, 962), (10, 11)),
+}
+
+
+@pytest.mark.parametrize("car", sorted(LANTERN_CARS))
+def test_sakuras_lantern_step_cannot_be_cut(car):
+    """Int8, the owner: "add a 2nd one of those on the opposite side of the
+    track, but, make it a curve, then a short straight, then another curve
+    ... with the walls". The Lantern Step (track_defs.py control points
+    1..4, on the front straight before the start line): a step into the
+    infield, 320 texels of straight, a step back out — the bus-stop's depth,
+    sides and R 60 corners — walled right behind its kerb on both sides
+    from 120 texels before it to 120 after (`pockets`, strip "kerb"). The
+    owner's rule as decided at int8 (no_shortcut: no cut over grass, sand
+    or run-off beats the best clean line; a wall slide is accepted, its gain
+    printed), from one state (Runs), in two cars: braked runs on the line
+    and 3 or 6 texels out, field_sweep's drivers, late15 held and the held
+    lines aiming 2 or 3 ahead (-32..+24 texels). And it is a braking zone:
+    the quickest line that never brakes (late15 held, the held lines) is
+    CUT_MARGIN slower than the best clean braked line."""
+    import builds as BB
+    event, model, build, speeds, wbs = LANTERN_CARS[car]
+    parts = {"plus2": BB.plus2, "ceiling": BB.ceiling}[build](model)
+    braked, held = sakura_runs(tuple((lat, wb, vb) for lat in (0, 3, 6) for wb in wbs for vb in speeds),
+                               lantern_step_waypoints(), event, model, parts)
+    no_shortcut(f"the Lantern Step, {BB.describe(model, parts)}", {**braked, **held})
+    clean = [r[0] for r in braked.values() if r[0] and not r[1] and not r[4]]
+    flat = [r[0] for r in held.values() if r[0]]
+    assert min(flat) >= min(clean) + CUT_MARGIN, \
+        f"the Lantern Step is no braking zone: held {min(flat)} against braked {min(clean)}"
 
 
 def test_red_mesas_narrows_cannot_be_cut():

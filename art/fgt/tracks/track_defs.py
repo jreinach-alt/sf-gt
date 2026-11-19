@@ -99,21 +99,36 @@ TRACKS = [
     ),
     dict(
         id=4, name="SAKURA RING", theme="park",
-        # a speedway: the wall is close; and (phase 2) the bus-stop's pocket is
-        # walled off past its kerb (6 texels), so it cannot be cut across
-        fields=dict(runoff_in=28.0, runoff_out=(28.0, 64.0), pockets=((3, 6, 6.0),)),
-        blurb="blossom park speedway — very fast: two long arcs and a bus-stop",
+        # a speedway: the wall is close; (phase 2) the bus-stop's pocket and the
+        # outside of its bends are walled off, so it cannot be cut across;
+        # (int8) the Lantern Step, on the front straight opposite it, and the
+        # bus-stop are both walled right behind the kerb (strip "kerb", int6's
+        # construction) from 120 texels before to 120 after: no grass between
+        # road and wall, so a cut is a wall slide — which the owner accepts
+        # ("No change needed to hitting the wall behavior.")
+        fields=dict(runoff_in=28.0, runoff_out=(28.0, 64.0),
+                    pockets=((1, 4, "kerb", 120.0), (7, 10, "kerb", 120.0))),
+        blurb="blossom park speedway — very fast: two long arcs, a bus-stop and the Lantern Step",
         pts=[
             (3776, 2980, 940),    # 0 East Arc, out (onto the front straight)
-            (316, 2980, 940),     # 1 West Arc, in
-            (316, 1100, 940),     # 2 West Arc, out
-            (1500, 1100, 60),     # 3 bus-stop, in (phase 2: 126 deep, was 64)
-            (1584, 1226, 60),     # 4
-            (1720, 1226, 60),     # 5
-            (1804, 1100, 60),     # 6 bus-stop, out
-            (3776, 1100, 940),    # 7 East Arc, in
+            # (int8) the Lantern Step: the owner's second chicane, opposite the
+            # bus-stop — a step into the infield (a curve), a short straight,
+            # a step back out (a curve): the bus-stop's depth and sides (126,
+            # 56°, R 60) with 320 texels of straight between its two halves,
+            # so it brakes twice; the start line moves to the straight after it
+            (2600, 2980, 60),     # 1 Lantern Step, in
+            (2516, 2854, 60),     # 2
+            (2132, 2854, 60),     # 3
+            (2048, 2980, 60),     # 4 Lantern Step, out (onto the start straight)
+            (316, 2980, 940),     # 5 West Arc, in
+            (316, 1100, 940),     # 6 West Arc, out
+            (1500, 1100, 60),     # 7 bus-stop, in (phase 2: 126 deep, was 64)
+            (1584, 1226, 60),     # 8
+            (1720, 1226, 60),     # 9
+            (1804, 1100, 60),     # 10 bus-stop, out
+            (3776, 1100, 940),    # 11 East Arc, in
         ],
-        start=(0, 520),
+        start=(4, 280),
     ),
     dict(
         id=5, name="GRAND CIRCUIT", theme="gp",
