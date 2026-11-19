@@ -103,9 +103,11 @@ FGT_CAR_FIELDS = 68
     CF_WP                       ; the last racing-line waypoint passed
     CF_LAP                      ; laps begun (0 = not yet over the line)
     CF_SURF                     ; surface under the car (art bible codes)
-    CF_ACCROW                   ; the car's rows in the stat tables (byte
-    CF_GRIPROW                  ;   offsets into fgt_stats.bin), fixed for
-    CF_STEERROW                 ;   the race by fgtr_stats
+    CF_ACCROW                   ; the car's acceleration row (its offset
+                                ;   in US_ACCROW, built by fgtr_stats from
+                                ;   its engine and gearbox) and its rows in
+    CF_GRIPROW                  ;   the stat tables (byte offsets into
+    CF_STEERROW                 ;   fgt_stats.bin), fixed for the race
     CF_VMAX                     ; top speed, 8.8
     CF_BRAKE                    ; braking, 8.8 per frame
     CF_AISPD                    ; rival's pace: advised speed scale, 128 = 1.0
@@ -311,6 +313,9 @@ RES_NEW_CR = 2                  ; (bit 1) ...and a new course record
 
 ; --- the race's orders (state.toml `grid`): one record per car ---------------
 GR_MODEL = 0
+GR_GEAR  = 1                    ; (GR_MODEL's high byte) the car's gearing: bit
+                                ; 0 its gearbox slot (1: its class's gearbox
+                                ; part fitted), bits 1..2 its final drive
 GR_PAINT = 2
 GR_LV    = 4                    ; five words: acc, top, grip, brk, hnd
 GR_DRV   = 14                   ; the rival's driver (fgt_driver_tab); 0 for the player

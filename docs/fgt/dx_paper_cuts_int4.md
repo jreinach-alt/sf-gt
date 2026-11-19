@@ -201,3 +201,55 @@ forge_gt suites.
   invariant at every frame of a whole session, race included, by replacing
   `s.m.advance` (`watch_pages` / `no_profile_pages`). Worth a shared helper
   in `fgt_drive` if a third test wants it.
+
+## int9 gearing — a car's pull from its own engine and gearbox (2026-11-19)
+
+- **clunky / HIGH — one emulator process makes the lap measurements the
+  long pole.** A solo flying lap (`field_sweep.py --flying`) took 1 to 4
+  minutes of wall clock on the shared machine; the brief's report (every
+  class's stock, +2 and ceiling on six circuits, before and after, plus the
+  stock fit) is ~200 laps — most of a day at one process, while the tests
+  wait for the same process slot. Measurements were cut to one bracket
+  driver a circuit (each circuit's usual quickest: late3, sweep, late,
+  sweep, late, late) and paused for every test run (`measure.py` resumes:
+  it skips what is done). A cheaper lap (the Python per-frame pad and the
+  816-byte car read each frame) or a second slot would halve it.
+- **surprise / MEDIUM — "a lap is a function of the levels alone" was
+  baked into every balance tool's key.** `solo_laps.json`, `builds.key`,
+  `field_sweep --levels` and `field_design` all keyed laps by A/T/G/B/H;
+  a per-car curve breaks that silently (the same levels on two cars would
+  read each other's laps). Keys are now `A/T/G/B/H@MODEL.SLOT[.FINAL]`
+  (`builds.Build` carries model, gearbox slot and final drive); a key of
+  levels alone is a pre-int9 lap.
+- **surprise / MEDIUM — TOP is most of a lap.** On the `lines_model`
+  proxy a TOP level is worth 1-5 % of a lap and an ACC level 0.1-0.6 %, so
+  a gearbox part could not shed its generic TOP without making every
+  ceiling 1-5 % slower; the brief's "instead of adding generic ACC and
+  TOP" was met for ACC only, the TOP kept as the gearing stat it is.
+  Worth knowing before any future "make part X a shape change" brief.
+- **easy / LOW — the `lines_model` follower is a good fit proxy.** A
+  follower on line 0 at the car's grip pace ranked a curve's lap within
+  ~0.2 % of the console's measured bracket laps (stock fit: proxy residual
+  ≤0.2 %, measured within the same), at 0.1 s a lap instead of minutes.
+  `gearing.py fit` uses it.
+- **clunky / LOW — the worktree guard refuses heredocs that write into the
+  scratchpad**, and `git archive` into the scratchpad was the only way to
+  keep a frozen pre-change tree for baseline measurements (the guard
+  forbids a second git worktree from inside this one).
+- **surprise / MEDIUM — the laps probe's driver pins itself on RED MESA's
+  walled Narrows.** `play.drive`'s pure pursuit (aim three waypoints on)
+  drives head-on into a wall at waypoint 94 and stays there; on the pre-int9
+  ROM it sat ~50 s a lap and still finished inside 30,000 frames, on int9's
+  curve it sat longer and `test_forge_gt_laptimes.py`'s probe hit "the race
+  never ended". A SELECT rescue does not help (it puts the car back on
+  waypoint 94, facing the same wall). `drive(unstick=600)`: ten seconds
+  without a new waypoint and it aims at the next one instead; the probe
+  uses it. The other `drive` callers are unchanged (worth the same option
+  if a frontend or race-rules run ever times out there).
+- **surprise / LOW — the engine-audio note comparison paired notes one off
+  when a song loader is ready on its own request frame.** The stopped
+  song's last note in that frame was counted in the new segment of the
+  build whose loader was ready a frame early; every later note of the
+  sting then compared against its neighbour. A race that ends on another
+  frame phase (int9's) exposed it on NTSC STREET. Notes on a load's request
+  frame are now left out of the pairing (the per-frame counts keep them).

@@ -100,8 +100,8 @@ def test_the_build_is_reproducible_from_its_sources(tmp_path):
 # =============================================================================
 # the model
 # =============================================================================
-def flat_out(lv, ticks=9000):
-    T = M.Rows(lv)
+def flat_out(lv, model, slot=0, ticks=9000):
+    T = M.Rows(lv, model, slot)
     st = dict(SPD=0, SPF=0, H=0, VD=0, SURF=0)
     to_two = None
     for i in range(ticks):
@@ -111,30 +111,45 @@ def flat_out(lv, ticks=9000):
     return st["SPD"], to_two, T
 
 
+def gear_slots(model):
+    return (0, 1) if any(CAT.PARTS[p][1] == "GEARBOX" for p in CAT.valid_parts(model)) else (0,)
+
+
 def test_every_top_level_has_its_own_top_speed_and_the_car_reaches_it():
     """The bug this pins: a top speed that fell in the upper half of a speed
     band was never reached (the band's acceleration was sampled at its centre,
     past the top speed), so two neighbouring TOP levels drove alike and a
-    gearing part could do nothing."""
-    for acc in (0, 5, 15):
-        tops = []
-        for top in range(CAT.LEVELS):
-            v, _t, T = flat_out([acc, top, 5, 5, 5])
-            assert v == T.vmax, f"acc {acc} top {top}: flat out settles at {v}, the row says {T.vmax}"
-            assert abs(v / 256.0 - CAT.vmax(top)) < 0.01
-            tops.append(v)
-        assert all(b > a for a, b in zip(tops, tops[1:])), f"acc {acc}: top speeds {tops}"
+    gearing part could do nothing. Since int9 a car's curve is its own engine
+    and gearbox (tools/fgt/gearing.py), so: every car, with its own box and
+    with its class's gearbox part, at every TOP level it can have (stock to
+    ceiling), flat out from rest settles at its top speed — the level's,
+    or (CLOSE RATIOS without another TOP part: its fifth runs out of revs
+    first) CLOSE_TOP of it — and the top speeds rise level by level."""
+    import gearing as GR
+    for model, car in enumerate(CAT.CARS):
+        lo, hi = CAT.top_range(model)
+        for slot in gear_slots(model):
+            tops = []
+            for top in range(lo, hi + 1):
+                v, _t, T = flat_out([car[6][0], top, 5, 5, 5], model, slot)
+                assert v == T.vmax, f"{car[0]} slot {slot} top {top}: flat out settles at {v}, the row says {T.vmax}"
+                share = GR.CLOSE_TOP if slot and car[1] == "C" and top <= car[6][1] + 1 else 1.0
+                assert abs(v / 256.0 - CAT.vmax(top) * share) < 0.01, (car[0], slot, top, v)
+                tops.append(v)
+            assert all(b > a for a, b in zip(tops, tops[1:])), f"{car[0]} slot {slot}: top speeds {tops}"
 
 
 def test_every_acc_level_is_quicker_than_the_one_below():
-    times = [flat_out([acc, 8, 5, 5, 5], ticks=2000)[1] for acc in range(CAT.LEVELS)]
-    assert all(t is not None for t in times)
-    assert all(b < a for a, b in zip(times, times[1:])), f"ticks to 2 texels/tick by ACC: {times}"
-    assert times[0] > times[-1] * 2, "sixteen levels of engine barely matter"
+    for model, car in enumerate(CAT.CARS):
+        top = car[6][1]
+        times = [flat_out([acc, top, 5, 5, 5], model, ticks=2000)[1] for acc in range(CAT.LEVELS)]
+        assert all(t is not None for t in times), car[0]
+        assert all(b < a for a, b in zip(times, times[1:])), f"{car[0]}: ticks to 2 texels/tick by ACC: {times}"
+        assert times[0] > times[-1] * 2, f"{car[0]}: sixteen levels of engine barely matter: {times}"
 
 
 def test_grip_braking_and_steering_rise_with_their_levels():
-    rows = [M.Rows([5, 5, k, k, k]) for k in range(CAT.LEVELS)]
+    rows = [M.Rows([5, 5, k, k, k], 0) for k in range(CAT.LEVELS)]
     for band in range(1, CAT.BANDS):
         assert all(b.grip[band] > a.grip[band] for a, b in zip(rows, rows[1:])), f"grip, band {band}"
         assert all(b.steer[band] >= a.steer[band] for a, b in zip(rows, rows[1:])), f"steer, band {band}"
@@ -143,7 +158,7 @@ def test_grip_braking_and_steering_rise_with_their_levels():
     assert rows[-1].brake > rows[0].brake * 1.5
     # the slide exists: at speed, the nose can turn faster than the tyres on every car
     for model in range(len(CAT.CARS)):
-        T = M.Rows(M.levels(model))
+        T = M.Rows(M.levels(model), model)
         assert any(T.steer[b] > T.grip[b] for b in range(4, CAT.BANDS)), \
             f"{CAT.CARS[model][0]} can never slide"
 
@@ -440,7 +455,10 @@ def test_every_part_on_a_list_counts_whatever_was_fitted_before():
     raises a level from any state, in any order; on a car with no trim it
     raises every level its line names by its whole line, and on a trimmed
     car by its whole line on every untrimmed stat; so the ceilings are
-    reached only with the whole list on (the last part always adds). The
+    reached only with the whole list on (the last part always adds). A
+    gearbox part (int9) also changes the car's gearbox (its gearbox slot:
+    tools/fgt/gearing.py) whatever its TOP level does: that counts as what it
+    adds, and a car is at its ceiling only with its gearbox part on too. The
     shop's list is its class's own parts, then the next class's (A1-7)."""
     from itertools import combinations
     for m, car in enumerate(CAT.CARS):
@@ -456,11 +474,14 @@ def test_every_part_on_a_list_counts_whatever_was_fitted_before():
                 for sub in combinations(rest, r):
                     a, b = M.levels(m, sub), M.levels(m, list(sub) + [p])
                     gain = [y - x for x, y in zip(a, b)]
+                    geared = M.slot(m, list(sub) + [p]) != M.slot(m, sub)
                     what = f"{car[0]}: {CAT.PARTS[p][0]} after {[CAT.PARTS[q][0] for q in sub]}: {gain}"
-                    assert any(gain), what
+                    assert any(gain) or geared, what
+                    assert geared == (CAT.PARTS[p][1] == "GEARBOX"), what
                     assert all(g == d for g, d, t in zip(gain, line, trim) if not t), what
                     assert all(g == min(d, c - x) for g, d, c, x in zip(gain, line, cap, a)), what
-            assert M.levels(m, rest) != cap, f"{car[0]} is at its ceilings without {CAT.PARTS[p][0]}"
+            assert (M.levels(m, rest), M.slot(m, rest)) != (cap, M.slot(m, lst)), \
+                f"{car[0]} is at its ceilings without {CAT.PARTS[p][0]}"
         k = CAT.CLASSES.index(car[1])
         nxt = CAT.class_parts(CAT.CLASSES[k + 1]) if k + 1 < 4 else []
         own = CAT.class_parts(car[1])
@@ -473,7 +494,8 @@ def test_every_part_raises_a_stat_its_kind_promises_whatever_was_fitted_before()
     exhaust or a flywheel that gave handling, a wheel that gave handling).
     Every part on every car's list, after every subset of the rest of the
     list, raises at least one stat its kind promises (gen_game_data.PROMISES:
-    engine, turbo, exhaust and gearbox parts ACC or TOP; tyres GRIP or BRK;
+    engine, turbo and exhaust parts ACC or TOP; gearbox parts TOP or — always
+    — the car's gearing (int9: its gearbox slot); tyres GRIP or BRK;
     suspension HND or GRIP; brakes BRK; weight ACC, BRK or HND; aero GRIP or
     HND). And the promises are stated for every kind, and each names a stat
     a part of that kind carries."""

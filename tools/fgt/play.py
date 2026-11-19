@@ -86,6 +86,11 @@ class Career:
         return [{f: words[i * N_CARS + c] for i, f in enumerate(fields)}
                 for c in range(N_CARS)]
 
+    def accrow(self, off: int) -> list:
+        """The acceleration row at offset `off` of US_ACCROW (a car's
+        CF_ACCROW: the 32 words the race's arm built for it, int9)."""
+        return list(struct.unpack("<32H", self.m.read_bytes(W, self.sym("US_ACCROW", "race")["start"] + off, 64)))
+
     def race(self, name):
         return self.m.read_u16(W, self.sym(name, "race")["start"])
 
@@ -241,9 +246,15 @@ class Career:
         return [struct.unpack_from("<HHBBBB", raw, i) for i in range(0, len(raw), 8)]
 
     def drive(self, max_frames=30000, shots=(), outdir=None, on_frame=None,
-              pace=1.0):
+              pace=1.0, unstick=0):
         """Drive the player's car until the race leaves for the results.
-        Returns (place, frames, lap_frames)."""
+        Returns (place, frames, lap_frames). `unstick`: after that many
+        frames racing without reaching a new waypoint, aim at the next
+        waypoint instead of three on until one is reached — aiming three on,
+        this pure-pursuit driver drives head-on into a wall of RED MESA's
+        walled Narrows (int6) at waypoint 94 and stays there (int9: on the
+        pre-int9 ROM too, for ~50 s a lap; a SELECT rescue puts it back on
+        waypoint 94, facing the same wall)."""
         track = self.g8("US_TRACK")
         path = self.load_path(track)
         n = len(path)
@@ -258,14 +269,18 @@ class Career:
         prev_ticks = None
         shots = sorted(shots)
         pad = {}
+        last_wp, since_wp = None, 0
         for f in range(max_frames):
             if self.scene() != 2:
                 break
             phase = self.race("US_PHASE")
             c = self.cars()[0]
             if phase == 1:
+                since_wp = since_wp + 1 if c["WP"] == last_wp else 0
+                last_wp = c["WP"]
                 # pure pursuit: aim two waypoints on, like the rivals do
-                tx, ty, _h, spd, _hw, _fl = path[(c["WP"] + 3) % n]
+                ahead = 1 if unstick and since_wp >= unstick else 3
+                tx, ty, _h, spd, _hw, _fl = path[(c["WP"] + ahead) % n]
                 dx = ((tx - c["X"] + 2048) % 4096) - 2048
                 dy = ((ty - c["Y"] + 2048) % 4096) - 2048
                 want = math.degrees(math.atan2(dx, -dy)) % 360.0

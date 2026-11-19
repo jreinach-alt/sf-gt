@@ -27,6 +27,8 @@ lv = "u16[5]"            # a car's five stat levels, resolved (menu scratch
                          # and the hand-off to the race)
 lvhp = "u16"             # ...its power, hp
 lvkg = "u16"             # ...its weight, kg
+lvgb = "u16"             # ...its gearbox slot: 1 when its class's gearbox
+                         # part is fitted (GR_GEAR bit 0)
 grid = "u16[48]"         # the race's orders: per car, model, paint and five
                          # stat levels (forge_gt.inc GR_*)
 mwait = "u8"             # frames of silence still owed before a waiting song loads
@@ -192,6 +194,15 @@ lapc    = "u16"          # the race time at the player's last lap line, race
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
+accrow  = "u16[192]"      # the six cars' acceleration rows: 32 speed bands
+                         # each, built at the arm from the car's engine and
+                         # gearbox (fgt_race.asm fgtr_stats; CF_ACCROW is a
+                         # car's offset in here)
+                         # TICK: ok — a pull per race tick², a race tick is 1/60 s on either console (scenes/race.asm)
+pgear   = "u8[32]"       # the player's gearbox: the gear in each speed band
+pdiv    = "u16[5]"       # ...and each gear's redline speed (8.8 / 16): the
+                         # rev needle's divisor and the manual limiter
+                         # TICK: ok — a speed per race tick, as gcap
 # The six cars, structure-of-arrays: FGT_CAR_FIELDS (68) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so
@@ -231,6 +242,7 @@ mlv     = "u16[5]"       # the stat levels a purchase would give (the bars'
                          # preview); equal to `lv` when nothing is on offer
 mhp     = "u16"          # ...and the power
 mkg     = "u16"          # ...and the weight
+mgb     = "u16"          # ...and the gearbox slot
 mcap    = "u16[5]"       # the car's ceilings (fgt_car_ceil): the most its
                          # parts can make of each level; the bars' cap mark
 mfit    = "u16"          # the car's class as a bit (1 << class index): a

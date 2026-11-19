@@ -60,13 +60,40 @@ def price(model: int, parts=()) -> int:
     return C.CARS[model][5] + sum(C.PARTS[p][2] for p in parts)
 
 
-def levels(model: int, parts=()) -> tuple:
-    return tuple(C.tuned_levels(model, parts))
+class Build(tuple):
+    """A car's five levels, and what else its lap depends on since int9: the
+    model (its engine and gearbox: tools/fgt/gearing.py) and its gearbox
+    slot (1: its class's gearbox part fitted). Compares and unpacks as the
+    five levels."""
+
+    def __new__(cls, lv, model: int, slot: int = 0, final: int = 0):
+        b = super().__new__(cls, tuple(lv))
+        b.model, b.slot, b.final = model, slot, final
+        return b
+
+
+def levels(model: int, parts=(), final: int = 0) -> Build:
+    return Build(C.tuned_levels(model, parts), model, C.gear_slot(model, parts), final)
 
 
 def key(levels_) -> str:
-    """a lap's key in solo_laps.json: the five levels, A/T/G/B/H."""
-    return "/".join(str(v) for v in levels_)
+    """a lap's key in solo_laps.json: the five levels, A/T/G/B/H, then (since
+    int9: a lap is the levels AND the car's engine and gearbox) @MODEL.SLOT,
+    and .FINAL when the final drive is not the standard one."""
+    k = "/".join(str(v) for v in levels_)
+    if isinstance(levels_, Build):
+        k += f"@{levels_.model}.{levels_.slot}"
+        if levels_.final:
+            k += f".{levels_.final}"
+    return k
+
+
+def parse_key(k: str) -> tuple:
+    """(levels, model or None, slot, final) from a key."""
+    lv, _, g = k.partition("@")
+    parts = [int(x) for x in g.split(".")] if g else []
+    return ([int(v) for v in lv.split("/")], parts[0] if parts else None,
+            parts[1] if len(parts) > 1 else 0, parts[2] if len(parts) > 2 else 0)
 
 
 def plus2(model: int, rank=stat_rank) -> tuple:

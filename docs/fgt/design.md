@@ -64,8 +64,8 @@ kernel computes no handling number at run time:
 
 | stat | table | what the driver feels |
 |---|---|---|
-| ACC, TOP | `ACCTOP[acc][top][speed band]` | the acceleration curve, and where it runs out |
-| TOP | `VMAX[top]` | top speed (3.0 + 0.215 × level texels a tick; × 60 = km/h on the HUD) |
+| ACC, TOP, and the car's engine and gearbox | the car's own acceleration row, built at the race's arm (int9, "Gearing" below) | the acceleration curve, its shape, and where it runs out |
+| TOP | the gearbox's top speed | top speed (3.0 + 0.215 × level texels a tick; × 60 = km/h on the HUD; a close box on its own runs out of revs at 98 % of it) |
 | GRIP | `GRIP[grip][band]` | how fast the *direction of travel* may turn: lateral grip ÷ speed |
 | BRK | `BRAKE[brk]` | deceleration |
 | HND | `STEER[hnd][band]` | how fast the *nose* turns |
@@ -167,7 +167,8 @@ stat totals, which did not hold on the road (audit-1 A1-1, A1-2). Now:
   the ceilings are reached only with the whole list on**
   (`tests/test_fgt_tools.py` checks every subset). And (phase 2, tuning
   audit-2 A2-2) every part raises a stat ITS KIND PROMISES from any state
-  (`gen_game_data.PROMISES`: engine, turbo, exhaust and gearbox ACC or TOP;
+  (`gen_game_data.PROMISES`: engine, turbo and exhaust ACC or TOP; gearbox
+  TOP or, since int9, the gearing itself;
   tyres GRIP or BRK; suspension HND or GRIP; brakes BRK; weight ACC, BRK or
   HND; aero GRIP or HND — `check_promises`, run by the generator and by
   `test_every_part_raises_a_stat_its_kind_promises_whatever_was_fitted_before`;
@@ -251,16 +252,152 @@ stat totals, which did not hold on the road (audit-1 A1-1, A1-2). Now:
   is held to the same ceilings (phase 2; the menu's event start, `mn_caps`):
   stock + its tune step on every stat, clamped at its car's ceiling — before,
   only at 15, so HARD's last fields outran a maxed AEGIR LM.
-- The driving tables are unchanged: the five levels still select the rows.
+- The grip, steering and braking tables are unchanged: the levels still
+  select the rows. The acceleration is the car's own (below).
 
-**Manual gears** (an option, kept with the career). The automatic box picks
-the gear from the speed as 64ths of the car's top speed (second from 17,
-third from 29, fourth from 41, fifth from 53). With manual chosen the gear is
-the player's — R up, L down — and that table is only what the speed would
-like: faster than the gear held reaches, the engine is on its limiter and
-pulls nothing; in too high a gear it labours, its pull halved for each gear
-too many (twice at most). There is no bonus for changing gear yourself; it
-is there to be driven. A press is one gear on either console (§4).
+**Gearing** (int9; the owner: *"For tuning, parts that should affect how the
+car is geared should actually affect how the car is geared and the
+acceleration curve. I don't know if we actually did that or just changed one
+overall parameter."* — it was two parameters: ACC scaled one curve,
+`accel0 × (1 − (v/vmax)²)`, the same shape for every car, and TOP stretched
+it; both gearbox parts were +1 ACC +1 TOP like any engine part, and the
+HUD's gear came from fixed 64ths of the top speed and drove nothing but the
+HUD and the note: the research record, `gt_track_ideas.md` §4).
+
+- **The model** (`tools/fgt/gearing.py`). Each car has an ENGINE CHARACTER —
+  its torque against revs, one of four 17-point shape tables (FLAT, a lazy
+  V8: the BISON V8; MID, an ordinary four: SPARRA RS, HALCYON C; PEAKY,
+  little low down and everything at the top: PICO 13, MERIDIAN GT, AEGIR LM;
+  TURBO, lag then a plateau: GLACIER X4, NOVALUX S) — and a FIVE-SPEED
+  GEARBOX: where each gear runs out of revs, as a share of the top speed
+  (fifth just past it, so a stock car is held by drag), how heavy the
+  rotating parts are (a heavy flywheel eats pull in the low gears, where the
+  engine spins fastest against the wheels) and how many ticks a change
+  takes. In each of 32 speed bands of 15 km/h the generator works out the
+  gear the automatic box is in (it changes up at the band edge where the
+  next gear pulls harder, never past a redline) and the pull there: the
+  engine's torque at that gear's revs × the gear's ratio ÷ its rotating
+  mass, less drag, integrated over the band; the band a change lands in
+  also pays the change's lost time. That is a car's **G row** — the pull in
+  128ths of its ACC level's accel0 — per car, gearbox state, final drive
+  and TOP level (`gen_game_data.py` packs them: a combo record of 76 bytes,
+  G, the four shift bands, each gear's redline speed, the top speed and the
+  tune shop's sprint times; `GPTR` points a (car, slot, final, TOP) at its
+  record). ACC is still power to weight: it scales the row. TOP is still
+  gearing and drag: it is where the row runs out.
+- **The stock fit.** Each car's thrust scale and drag share (`GEARBOX` P,
+  dk) are fitted (`gearing.py fit`) so its stock laps on all six circuits
+  are the old curve's, on a proxy (a `lines_model` follower on the line at
+  the car's grip pace; it ranked a curve's lap within ~0.2 % of the
+  console's), then MEASURED: the stock-lap table below. A geared curve
+  fitted to 0–80 % time would have lapped 0.25–1.3 s slower (the research);
+  fitted to the lap, it launches harder and steps at each change instead.
+- **At the race's arm** (`fgt_race.asm fgtr_stats`, far code): each car's
+  row is accel0 × G >> 7 for each of its 32 bands (two 8-bit multiplies a
+  band; the two launch bands, under 30 km/h, capped by traction at 0.022 as
+  before) into its 64 bytes of `US_ACCROW`; its top speed is its record's.
+  For the player's car the arm also writes the gear in each band
+  (`US_PGEAR`) and each gear's redline (`US_PDIV`).
+- **Per tick.** `fgtr_car`'s speed band is a quarter texel now (grip and
+  steering are held over two of them: their tables duplicate each value, so
+  they drive exactly as before); the pull is `US_ACCROW` at the car's offset
+  and band — an absolute read where the old one was long, a cycle cheaper.
+  The rivals pull by their own rows (their own engines and stock gearboxes,
+  at their tuned levels: `lines_model.py` reads the same rows).
+- **The gear, the needle and the note** (`fgtr_engine`): the gear is the
+  player's car's `US_PGEAR` for its band; the revs are the speed as 64ths of
+  that gear's redline (one divide, as before), through `fgtr_rev_n` to the
+  rev step — so the needle climbs through each gear and falls at each
+  upshift by as much as that car's ratios say, and the engine note (which
+  plays the rev step) follows. The one rival heard keeps a generic map
+  (`fgtr_rev_tab`): only the player's car keeps a gear table at run time.
+- **The gearbox parts** reshape the gearing instead of adding the generic
+  +1 ACC (each keeps its +1 TOP: a lap is mostly top speed — a TOP level is
+  1–5 % of a lap, an ACC level 0.1–0.6 % on the proxy, and without it every
+  ceiling build would lap 1–5 % slower):
+  - **CLOSE RATIOS** (class C): the four lower gears closed up toward fifth
+    (their redlines' spread compressed, `CLOSE_EXP` 0.70) — a taller first
+    (a softer launch), smaller steps and the engine nearer its peak through
+    the middle of the range. Its fifth is geared for more power: on its own
+    (the car's TOP at most its stock + the box's own level) the engine runs
+    out of revs at 98 % of the top speed (`CLOSE_TOP`: 4 km/h on a PICO 13);
+    paired with another part that raises TOP (TURBO KIT, RACE MANIFOLD) it
+    pulls all the way.
+  - **LIGHT FLYWHEEL** (classes B and A): the engine revs quicker — 40 % of
+    the rotating mass (`FLY_J`: about +25 % pull in first, +10 % in second)
+    and changes in half the time (`FLY_TS`).
+  - The kind's promise (`PROMISES`, `check_promises`) is now TOP or the
+    gearing itself (`gear_slot`: a gearbox part always changes it), and the
+    shop's NO GAIN guard counts a gearbox change as a gain (`shop_gain`,
+    `US_MGB` against `US_LVGB`). A car's ceilings lose the gearbox part's
+    ACC level (C: PICO 13 9/4/5/7/9, SPARRA RS 10/4/5/8/11; B and A one ACC
+    less each); the ceiling builds' laps are in the table below.
+- **The tune shop** shows it on the detail strip's free row: `0-160 3.91
+  >3.36` — the seconds from rest to 160 km/h (100 mph with the mph option) on
+  the throttle alone, the car as it is and, green after a `>`, as the part
+  on offer would make it when that differs (`md_accel_far`; the times are
+  the generator's, per record and ACC level, `sprint_ticks`, the kernel's
+  own arithmetic). Every part that touches the engine or the gearing moves
+  it — the gearbox parts, which move no ACC bar, included.
+- **The grid** carries the gearing to the race: `GR_GEAR` (the model word's
+  high byte) — bit 0 the gearbox slot (`mn_mask_levels` sets `US_LVGB` for a
+  gearbox part the car's class takes), bits 1–2 the final drive.
+- **Measured** (int9, `tools/fgt/solo_laps.json`: solo flying laps,
+  `field_sweep.py --flying`, keys `A/T/G/B/H@MODEL.SLOT`; before = the
+  pre-int9 ROM's, keys of levels alone). One bracket driver a circuit —
+  SUNSET BAY late3, PINE RIDGE sweep, NEON HARBOR late, RED MESA late,
+  SAKURA RING late, GRAND CIRCUIT sweep — and on RED MESA and where a cell
+  moved most, the rest of the bracket; a cell is the best of the drivers
+  measured both times. **The stock fit**, seconds and change:
+
+| car | SUNSET BAY | PINE RIDGE | NEON HARBOR | RED MESA | SAKURA RING | GRAND CIRCUIT |
+|---|---|---|---|---|---|---|
+| PICO 13 | 54.35 → 54.37 (+0.04) | 71.95 → 72.10 (+0.21) | 80.58 → 80.40 (−0.22) | 53.08 → 53.08 (0.00) | 50.07 → 50.10 (+0.06) | 82.85 → 82.85 (0.00) |
+| SPARRA RS | 51.37 → 51.28 (−0.18) | 68.78 → 68.90 (+0.17) | 77.08 → 77.28 (+0.26) | 49.93 → 49.97 (+0.08) | 47.17 → 47.13 (−0.08) | 79.20 → 79.32 (+0.15) |
+| HALCYON C | 48.75 → 48.68 (−0.14) | 66.02 → 66.03 (+0.02) | 73.25 → 73.47 (+0.30) | 47.07 → 47.05 (−0.04) | 44.50 → 44.45 (−0.11) | 77.68 → 78.03 (+0.45) |
+| BISON V8 | 44.78 → 44.77 (−0.02) | 62.35 → 62.37 (+0.03) | 68.63 → 68.85 (+0.32) | 40.98 → 40.97 (−0.02) | 38.80 → 38.78 (−0.05) | 71.53 → 71.65 (+0.17) |
+| GLACIER X4 | 46.12 → 46.07 (−0.11) | 62.33 → 62.42 (+0.14) | 68.93 → 68.98 (+0.07) | 44.42 → 44.42 (0.00) | 42.03 → 42.00 (−0.07) | 72.63 → 72.90 (+0.37) |
+| MERIDIAN GT | 42.18 → 41.90 (−0.66) | 57.87 → 57.93 (+0.10) | 63.83 → 63.90 (+0.11) | 38.65 → 38.68 (+0.08) | 36.80 → 36.83 (+0.08) | 66.95 → 66.97 (+0.03) |
+| NOVALUX S | 39.60 → 39.67 (+0.18) | 55.48 → 55.62 (+0.25) | 60.87 → 61.10 (+0.38) | 35.93 → 35.77 (−0.45) | 34.00 → 33.97 (−0.09) | 63.92 → 64.07 (+0.23) |
+| AEGIR LM | 37.42 → 37.42 (0.00) | 52.08 → 52.08 (0.00) | 57.12 → 57.27 (+0.26) | 34.13 → 34.13 (0.00) | 32.35 → 32.32 (−0.09) | 59.75 → 59.87 (+0.20) |
+
+  Every car's mean change over the six is within ±0.12 %; 42 of the 48
+  cells are within ±0.3 %. The six outside: the street circuits run a
+  little slow (NEON HARBOR +0.32 / +0.38, GRAND CIRCUIT +0.37 / +0.45 — the
+  geared curve's softer mid-range out of their slow corners; the proxy
+  ranked them within 0.2 %), and two are the drivers' own noise: the
+  MERIDIAN GT on SUNSET BAY is −0.66 % by late3 and +0.46 % by late on the
+  same two ROMs, the NOVALUX S on RED MESA −0.45 % by late (late3: 0.00).
+  `test_each_stock_car_laps_as_it_did_before_int9` holds the mean to
+  ±0.15 % and a cell to ±0.7 %.
+- **The ceilings and the +2 builds** (the class cars; the ceiling builds
+  lose the gearbox part's ACC level and gain its reshape; the +2 builds are
+  the same levels, the curve's shape alone): the ceilings move −0.3 to
+  +0.8 % (one cell +1.2 %: the MERIDIAN GT on GRAND CIRCUIT), the +2 builds
+  −1.0 to +0.7 %; the BISON V8's ceiling on RED MESA −1.9 % is the late
+  driver's old lap (38.90; its bracket best then was 37.08). The record's
+  table: the int9 report. The class overlap on the three tuning circuits
+  is unchanged in kind: every maxed C car inside the stock B band, every
+  maxed B car inside the stock A band (on PINE RIDGE the HALCYON C and
+  BISON V8 are 1.8 / 1.9 % on the quickest stock A car by sweep, under the
+  2 % margin; GLACIER X4 was the one under it before), a maxed A car within
+  0.5 % of the stock AEGIR LM on RED MESA. `tuning_laps.json` (every
+  bracket driver, every car) is NOT re-measured: the balance pass that
+  follows owns it, and `test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road`
+  stays red until then, as do the fields' designer checks (its input laps
+  are keyed by car now, and the fields are being re-designed).
+
+**Manual gears** (an option, kept with the career). The gear is the
+player's — R up, L down — and the car's own box (`US_PGEAR`) is only what
+the speed would like: past the held gear's REDLINE (its own, from the
+car's gearbox) the engine is on its limiter and pulls nothing; in a higher
+gear than the box's it labours, its pull halved for each gear too many
+(twice at most); a lower gear under its redline pulls as the box's gear
+does — the box's own row, its changes' steps included — never more. So a
+manual box can match a well-driven automatic and never beat it
+(`test_manual_gears_can_match_the_automatic_never_beat_it`). The rev needle
+and the note follow the held gear's real revs. A press is one gear on
+either console (§4).
 
 **The rocket start** (round 4; the owner: "a short acceleration boost if
 you hit start accelerating between the last beep and start"). The throttle

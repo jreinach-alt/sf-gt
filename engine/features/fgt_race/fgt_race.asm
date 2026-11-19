@@ -67,6 +67,8 @@ RC_D2    = ES_FGT_RC + 38
 .assert GR_REC = 16 && US_GRID_SIZE = GR_REC * FGT_N_CARS, error, "fgt_race: the grid block is not six 16-byte records"
 .assert US_GRID + US_GRID_SIZE <= (1 << 13), error, "fgt_race: the grid block left the low-RAM mirror"
 .assert ES_R_FGT_STATS_SIZE >= FGT_OFF_AISPD + FGT_LEVELS * 2, error, "fgt_race: the stats claim is smaller than the generated tables"
+.assert US_ACCROW_SIZE = FGT_BANDS * 2 * FGT_N_CARS && US_ACCROW + US_ACCROW_SIZE <= (1 << 13), error, "fgt_race: the acceleration rows are not six of FGT_BANDS words in the low-RAM mirror (they are read with DB=0)"
+.assert US_PGEAR_SIZE = FGT_BANDS && US_PGEAR + US_PGEAR_SIZE <= (1 << 13) && US_PDIV + US_PDIV_SIZE <= (1 << 13), error, "fgt_race: the player's gearbox tables are not in the low-RAM mirror"
 
 FGT_WORLD_MASK = (1 << 12) - 1          ; the world torus, texels
 FGT_GRID_REC   = 6                      ; bytes per grid slot record
@@ -261,9 +263,11 @@ fgtr_smul:
     jmp fgtr_scale
 
 ; --- fgtr_stats: five stat levels -> car X's rows in the stat tables --------
-; In: X = car * 2; RC_LV + 0..4 = acc, top, grip, brk, hnd (a byte each; any
-; value — each is clamped to 0..FGT_LEVELS-1). In/out A16 I16. Clobbers A, Y,
-; RC_T.
+; In: X = car * 2; CAR_MODEL, x; RC_LV + 0..4 = acc, top, grip, brk, hnd (a
+; byte each; any value — each is clamped to 0..FGT_LEVELS-1); RC_LV + 5 = the
+; car's gearing (GR_GEAR: bit 0 its gearbox slot, bits 1..2 its final drive).
+; In/out A16 I16. Clobbers A, Y, RC_T, RC_D0..RC_D2, RC_MAG, RC_ACC and the
+; multiplier.
 ; WIDTH-RISK: the level bytes are read with A16 loads and masked to the low
 ; byte; the neighbouring byte each load also fetches is discarded.
 .macro FGTR_LEVEL slot
@@ -301,36 +305,180 @@ fgtr_camera_l:
 fgtr_stats:
     .a16
     .i16
+    ; ---- the engine and gearbox (tools/fgt/gearing.py): the car's combo
+    ; record, GPTR[((model * 2 + slot) * 3 + final) * 16 + top] ------------
     FGTR_LEVEL 1                        ; top
     sta z:RC_T
+    lda z:RC_LV + 5                     ; the gearing byte (GR_GEAR)
+    and #7
+    sta z:RC_D2
+    lsr
+    cmp #FGT_N_FINALS
+    bcc :+
+    lda #0                              ; (no such final drive: the standard)
+:   .a16
+    .i16
+    sta z:RC_D1                         ; the final drive
+    lda z:RC_D2
+    lsr                                 ; C = the gearbox slot
+    lda a:CAR_MODEL, x                  ; (0..7: fgtr_arm masked it)
+    rol                                 ; model * 2 + slot
+    sta z:RC_D2
+    asl
+    adc z:RC_D2                         ; * 3 (C clear: the sum is < 64)
+    adc z:RC_D1                         ; + the final drive
+    asl
+    asl
+    asl
+    asl                                 ; * 16
+    adc z:RC_T                          ; + top
+    asl                                 ; a word each
+    phx
+    tax
+    lda f:fgt_stats_bin + FGT_OFF_GPTR, x
+    sta z:RC_D0                         ; the record's offset in the blob
+    tax
+    lda f:fgt_stats_bin + FGT_GC_VMAX, x
+    plx
+    sta a:CAR_VMAX, x                   ; the top speed: the record's (a
+                                        ; close box runs out of revs first)
+    FGTR_LEVEL 0                        ; acc
     asl
     phx
     tax
-    lda f:fgt_stats_bin + FGT_OFF_VMAX, x
+    lda f:fgt_stats_bin + FGT_OFF_A0, x
     plx
-    sta a:CAR_VMAX, x
-    FGTR_LEVEL 0                        ; acc
-    asl
-    asl
-    asl
-    asl
-    clc
-    adc z:RC_T                          ; acc * 16 + top
-    asl
-    asl
-    asl
-    asl
-    asl                                 ; 32 bytes per row
-    clc
-    adc #FGT_OFF_ACCTOP
+    sta z:RC_D1                         ; accel0 (1/65536 texel a tick²)
+    ; ---- the acceleration row: accel0 * G >> 7, band by band, into the
+    ; car's 64 bytes of US_ACCROW (CAR_ACCROW: their offset) -----------------
+    txa
+    .repeat 5
+        asl                             ; car * 2 * 32
+    .endrepeat
     sta a:CAR_ACCROW, x
+    tay
+    clc
+    adc #(FGT_LAUNCH_BANDS * 2)
+    sta z:RC_MAG                        ; the end of its launch bands
+    tya
+    clc
+    adc #(FGT_BANDS * 2)
+    sta z:RC_D2                         ; the row's end
+    phx
+    ldx z:RC_D0                         ; X: the record's G bytes
+    ; WIDTH-RISK: the multiplier ports take bytes — one A8 window a band,
+    ; balanced sep/rep; X and Y stay 16-bit throughout
+@band:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:fgt_stats_bin, x              ; G: 128ths of accel0
+    beq @none
+    sta a:$4202
+    lda z:RC_D1                         ; accel0's low byte
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 7
+        lsr                             ; (lo * G) >> 7
+    .endrepeat
+    sta z:RC_ACC
+    sep #$20
+    .a8
+    lda z:RC_D1 + 1                     ; accel0's high byte ($4202 still G)
+    sta a:$4203
+    xba
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    asl                                 ; (hi * G) << 8 >> 7
+    adc z:RC_ACC                        ; (C clear: hi * G < 32768)
+    cpy z:RC_MAG
+    bcs @put
+    cmp #FGT_LAUNCH_CAP                 ; the launch: traction-limited
+    bcc @put
+    lda #FGT_LAUNCH_CAP
+    bra @put
+@none:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    lda #0                              ; past the top speed
+@put:
+    .a16
+    .i16
+    sta a:US_ACCROW, y
+    inx
+    iny
+    iny
+    cpy z:RC_D2
+    bcc @band
+    plx
+    cpx #0
+    bne @rows
+    ; ---- the player's gearbox: the gear in each band and each gear's
+    ; redline (fgtr_engine's HUD gear, rev needle and manual limiter) -------
+    ldy #0
+    lda #1
+    sta z:RC_T                          ; the gear
+@gear:
+    .a16
+    .i16
+    lda z:RC_T
+    cmp #5
+    bcs @gput
+    clc
+    adc z:RC_D0
+    tax
+    lda f:fgt_stats_bin + FGT_GC_SHIFT - 1, x   ; the band the next gear begins at
+    and #255
+    sta z:RC_ACC
+    cpy z:RC_ACC
+    bcc @gput
+    inc z:RC_T
+    bra @gear
+@gput:
+    .a16
+    .i16
+    lda z:RC_T
+    sep #$20
+    .a8
+    sta a:US_PGEAR, y
+    rep #$20
+    .a16
+    iny
+    cpy #FGT_BANDS
+    bcc @gear
+    ldx z:RC_D0
+    ldy #0
+@div:
+    .a16
+    .i16
+    lda f:fgt_stats_bin + FGT_GC_DIV, x
+    and #255
+    sta a:US_PDIV, y
+    inx
+    iny
+    iny
+    cpy #10
+    bcc @div
+    ldx #0
+@rows:
+    .a16
+    .i16
     FGTR_LEVEL 2                        ; grip
     sta z:RC_T
-    asl
-    asl
-    asl
-    asl
-    asl
+    .repeat 6
+        asl                             ; 64 bytes a row: 32 bands
+    .endrepeat
     clc
     adc #FGT_OFF_GRIP
     sta a:CAR_GRIPROW, x
@@ -357,11 +505,9 @@ fgtr_stats:
     and #255                            ; 1/65536 units -> 8.8 per frame
     sta a:CAR_BRAKE, x
     FGTR_LEVEL 4                        ; hnd
-    asl
-    asl
-    asl
-    asl
-    asl
+    .repeat 6
+        asl                             ; 64 bytes a row
+    .endrepeat
     clc
     adc #FGT_OFF_STEER
     sta a:CAR_STEERROW, x
@@ -546,6 +692,8 @@ fgtr_arm_far:
     sta z:RC_LV + 3
     lda a:US_GRID + GR_LV + 8, y
     sta z:RC_LV + 4
+    lda a:US_GRID + GR_GEAR, y          ; its gearbox and final drive
+    sta z:RC_LV + 5
     rep #$20
     .a16
     lda a:US_GRID + GR_DRV, y
@@ -1025,8 +1173,8 @@ fgtr_car:
     .a16
     .i16
     lda a:CAR_SPD, x
-    .repeat 7
-        lsr                             ; half-texel bands
+    .repeat 6
+        lsr                             ; quarter-texel bands
     .endrepeat
     cmp #FGT_BANDS
     bcc :+
@@ -1617,7 +1765,7 @@ fgtr_speed:
     adc z:RC_BAND
     phx
     tax
-    lda f:fgt_stats_bin, x              ; 1/65536 texel per frame, per frame
+    lda a:US_ACCROW, x                  ; 1/65536 texel per frame, per frame
     plx
     ldy a:CAR_SURF, x
     cpy #SURF_GRASS
@@ -2500,17 +2648,21 @@ fgtr_rules:
     rts
 
 ; --- fgtr_engine: the player's gear and rev step ----------------------------
-; The speed as 64ths of the car's own top speed picks a gear and a place in
-; its rev range (fgtr_gear_tab / fgtr_rev_tab); US_REV chases that one step a
-; frame, so a gear change is heard as the note falling. On the grid the
-; throttle revs a standing engine.
+; The car's own gearbox (fgtr_stats: US_PGEAR, the gear the automatic box is
+; in at each speed band; US_PDIV, each gear's redline speed) picks the gear;
+; the revs are the speed as 64ths of that gear's redline speed (rev step
+; from fgtr_rev_n), so an upshift drops the needle as far as the car's own
+; ratios say. US_REV chases that one step a frame, so a gear change is heard
+; as the note falling. On the grid the throttle revs a standing engine.
 ; With MANUAL gears (the career's OPT_MANUAL, while racing) the gear is the
-; player's (fgtr_pad) and the table's is only what the speed would like:
-; faster than the gear held reaches, the engine is on its limiter and pulls
-; nothing; slower than it wants, the engine labours — its pull halved for each
-; gear too high, twice at most — and the note sits low. US_MPULL carries that
-; to fgtr_speed; it is 0 whenever the gearbox is the car's own.
-; In/out A16 I16. Clobbers A, X.
+; player's (fgtr_pad) and the box's is only what the speed would like: past
+; the held gear's redline the engine is on its limiter and pulls nothing; in
+; a higher gear than the box's it labours — its pull halved for each gear too
+; high, twice at most; a lower gear under its redline pulls as the box's
+; gear does (never more: a manual box cannot beat the automatic, it can match
+; it). US_MPULL carries that to fgtr_speed; it is 0 whenever the gearbox is
+; the car's own.
+; In/out A16 I16. Clobbers A, X, Y.
 ; WIDTH-RISK: one A8 window for the divisor port, a balanced sep/rep; the
 ; quotient is read in A16 after the divider's sixteen cycles.
 fgtr_engine:
@@ -2531,30 +2683,18 @@ fgtr_engine:
     .a16
     .i16
     lda a:CAR_SPD
-    sta a:$4204                         ; dividend: the speed, 8.8
-    lda a:CAR_VMAX
     .repeat 6
-        lsr                             ; divisor: top speed / 64
+        lsr                             ; the speed band (fgtr_car's)
     .endrepeat
-    bne :+
-    inc a
-:   .a16
-    .i16
-    sep #$20
-    .a8
-    sta a:$4206
-    rep #$20
-    .a16
-    .repeat 7
-        nop                             ; sixteen cycles before RDDIV is valid
-    .endrepeat
-    lda a:$4214
-    cmp #64
+    cmp #FGT_BANDS
     bcc :+
-    lda #63
+    lda #(FGT_BANDS - 1)
 :   .a16
     .i16
     tax
+    lda a:US_PGEAR, x
+    and #255
+    tay                                 ; Y: the gear the box wants here
     stz a:US_MPULL
     lda z:US_PHASE
     cmp #1
@@ -2562,57 +2702,46 @@ fgtr_engine:
     lda a:US_SAV + SV_OPT
     and #OPT_MANUAL
     beq @auto
-    lda a:fgtr_gear_tab, x
-    and #255
-    cmp z:US_GEAR
-    beq @tab                            ; the gear this speed wants
-    bcc @lug
-    lda #$8000                          ; past the top of the gear held
+    lda z:US_GEAR
+    jsr fgtr_revs                       ; X: 64ths of the held gear's redline
+    cpx #64
+    bcc :+
+    lda #$8000                          ; past the held gear's redline
     sta a:US_MPULL
     ldx #(FGT_REV_STEPS - 1)
     bra @note
-@lug:
-    .a16
+:   .a16
     .i16
+    tya
     eor #$FFFF
     sec
-    adc z:US_GEAR                       ; gears too high: 1..4
+    adc z:US_GEAR                       ; held - wanted
+    beq @tab
+    bmi @tab                            ; a lower gear: the box's pull
     cmp #3
     bcc :+
     lda #2
 :   .a16
     .i16
-    sta a:US_MPULL
-    lda a:fgtr_rev_tab, x
-    and #255
-    lsr
-    ldx a:US_MPULL
-    dex
-    beq :+
-    lsr
-:   .a16
-    .i16
-    cmp #2
-    bcs :+
-    lda #2
-:   .a16
-    .i16
-    tax
-    bra @note
+    sta a:US_MPULL                      ; too high: it labours
+    bra @tab
 @auto:
     .a16
     .i16
-    lda a:fgtr_gear_tab, x
-    and #255
+    tya
     cmp z:US_GEAR
-    beq @tab
+    beq :+
     sta z:US_GEAR
     lda #EV_SHIFT
     tsb z:US_EV
+:   .a16
+    .i16
+    tya
+    jsr fgtr_revs
 @tab:
     .a16
     .i16
-    lda a:fgtr_rev_tab, x
+    lda a:fgtr_rev_n, x
     and #255
     tax
 @note:
@@ -2652,16 +2781,55 @@ fgtr_engine:
     .i16
     rts
 
-; Speed in 64ths of top speed -> gear, and -> rev step. Five gears; first
-; pulls from idle, the others from the middle of the range to the top.
+; fgtr_revs: the player's revs in gear A (1..5) as 64ths of its redline
+; speed: (CAR_SPD * 4) / US_PDIV[A - 1] (8.8 / 16), capped at 64 -> X.
+; In/out A16 I16. Clobbers A, X; Y kept.
+; WIDTH-RISK: one A8 window for the divisor port, a balanced sep/rep.
+fgtr_revs:
+    .a16
+    .i16
+    dec a
+    asl
+    tax
+    lda a:CAR_SPD
+    asl
+    asl                                 ; 64 / 16: the divisor is 16ths
+    sta a:$4204
+    lda a:US_PDIV, x
+    sep #$20
+    .a8
+    sta a:$4206
+    rep #$20
+    .a16
+    .repeat 7
+        nop                             ; sixteen cycles before RDDIV is valid
+    .endrepeat
+    lda a:$4214
+    cmp #64
+    bcc :+
+    lda #64
+:   .a16
+    .i16
+    tax
+    rts
+
+; revs as 64ths of the gear's redline -> rev step: from tickover to the
+; step below the limiter's (FGT_REV_STEPS - 1)
+fgtr_rev_n:
+    .repeat 64, Q
+        .byte 2 + Q * (FGT_REV_STEPS - 3) / 64
+    .endrepeat
+    .byte FGT_REV_STEPS - 2, 0          ; (64: at the redline; the A16 read)
+
+; A RIVAL's note (fgt_snd.asm fgsn_rival, the one rival heard): its speed as
+; 64ths of its top speed through a generic five-speed map — the rivals' own
+; gearboxes drive their pull (fgtr_stats), but only the player's car keeps a
+; gear table at run time. Five gears; first pulls from idle, the others from
+; the middle of the range to the top.
 FGTR_G2 = 17
 FGTR_G3 = 29
 FGTR_G4 = 41
 FGTR_G5 = 53
-fgtr_gear_tab:
-    .repeat 64, Q
-        .byte 1 + (Q >= FGTR_G2) + (Q >= FGTR_G3) + (Q >= FGTR_G4) + (Q >= FGTR_G5)
-    .endrepeat
 fgtr_rev_tab:
     .repeat 64, Q
         .if Q < FGTR_G2

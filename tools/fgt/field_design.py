@@ -152,9 +152,13 @@ class Tables:
         return struct.unpack_from("<H", self.stats, at)[0]
 
     def car(self, model: int, tune: int, driver: int | None) -> dict:
+        """a rival's pace: its acceleration row (the 32 words fgtr_stats
+        builds from its engine and its own gearbox — a rival has no gearbox
+        part — at its tuned levels: gen_game_data.accel_row), its top speed,
+        its AISPD and its driver's AITOP."""
         acc, top, grip, _brk, _hnd = rival_levels(model, tune)
-        vmax = self.u16(self.off["VMAX"] + 2 * top)
-        accrow = self.off["ACCTOP"] + (acc * 16 + top) * 32
+        accrow, vmax = C.accel_row(model, acc, top)
+        accrow = tuple(accrow)
         aispd = min(255, self.u16(self.off["AISPD"] + 2 * grip) >> 1)
         if driver is None:
             return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AITOP": vmax}

@@ -46,6 +46,7 @@ MD_BARS    = 18                         ; the stat labels' column (the bars
 .assert MD_ROW = FGSC_BAR_ROW && MD_BARS + 4 = FGSC_BAR_COL, error, "menu: the stat labels and fgt_screen's bars are not on the same rows"
 .assert US_MLV + 10 <= (1 << 13) && US_MKG < (1 << 13), error, "menu: the preview levels left the low-RAM mirror"
 .assert US_MCAP + 10 <= (1 << 13) && US_MFIT < (1 << 13), error, "menu: the ceilings left the low-RAM mirror"
+.assert US_MGB < (1 << 13) && US_LVGB < (1 << 13), error, "menu: the gearbox slots left the low-RAM mirror"
 
 ; text colour sets (the tile word's palette field) + priority
 MT_WHITE = (FGT_TEXT_WHITE << 10) | (1 << 13)
@@ -730,6 +731,7 @@ mn_base_levels:
     sta a:US_LVHP
     lda a:fgt_car_tab + 5, y
     sta a:US_LVKG
+    stz a:US_LVGB                       ; its own gearbox
     rts
 
 ; mn_slot_levels: garage slot A's levels WITH its fitted parts -> US_LV etc.
@@ -778,6 +780,14 @@ mn_mask_levels:
     lda a:fgt_part_tab + 6, y           ; the classes it fits (+7, the tier,
     and a:US_MFIT                       ; is masked off: US_MFIT < 256)
     beq @next                           ; not this car's: nothing
+    lda a:fgt_part_tab + 5, y           ; a gearbox part reshapes the car's
+    and #255                            ; gearing (tools/fgt/gearing.py): its
+    cmp #FGT_CAT_GEARBOX                ; gearbox slot
+    bne :+
+    lda #1
+    sta a:US_LVGB
+:   .a16
+    .i16
     ldx #0
 @lv:
     .a16
@@ -920,6 +930,8 @@ md_same:
     sta a:US_MHP
     lda a:US_LVKG
     sta a:US_MKG
+    lda a:US_LVGB
+    sta a:US_MGB
     rts
 
 ; mn_wt: a weight in the career's units. In: A = kilograms (0..4095). Out:
@@ -1837,18 +1849,24 @@ shop_preview:
     sta a:US_MHP
     lda a:US_LVKG
     sta a:US_MKG
+    lda a:US_LVGB
+    sta a:US_MGB
     lda a:US_SAV + SV_CAR               ; ...and the car as it is
     and #255
     jmp mn_slot_levels
 
 ; shop_gain: carry SET when the preview raises some level (US_MLV against
-; US_LV). A part on a car's list always does — a car's ceilings are what its
+; US_LV) or changes the car's gearbox (US_MGB against US_LVGB: a gearbox
+; part's reshape, tools/fgt/gearing.py). A part on a car's list always does — a car's ceilings are what its
 ; list adds, less a trim no part's whole line falls inside
 ; (gen_game_data.py ceilings) — so this is the shop's guard, never its rule:
 ; a part that would add nothing is not sold as if it did (audit-1 A1-1). In/out A16 I16. Clobbers A, X.
 shop_gain:
     .a16
     .i16
+    lda a:US_MGB                        ; a gearbox part: the car's gearing
+    cmp a:US_LVGB
+    bne @yes
     ldx #8
 :   lda a:US_MLV, x
     cmp a:US_LV, x
@@ -1937,6 +1955,8 @@ shop_detail:
     .a16
     .i16
     jsr md_stats
+    lda 1,s                             ; the model: the acceleration line
+    jsl md_accel_far
     ; ---- line 1: FITTED, or the price ---------------------------------------
     jsr shop_cur
     jsr shop_has
@@ -2277,6 +2297,12 @@ events_ok:
     sta a:US_GRID + GR_PAINT
     pla
     sta a:US_GRID + GR_MODEL
+    sep #$20
+    .a8
+    lda a:US_LVGB                       ; its gearbox (fgtr_stats: GR_GEAR)
+    sta a:US_GRID + GR_GEAR
+    rep #$20
+    .a16
     stz a:US_GRID + GR_DRV
     jsr ev_rec_y
     sep #$20
@@ -2546,6 +2572,8 @@ rb_s_pb:    .asciiz "PERSONAL BEST"
 rb_s_cr:    .asciiz "COURSE RECORD"
 rb_s_newpb: .asciiz "NEW PERSONAL BEST"
 rb_s_newcr: .asciiz "NEW COURSE RECORD"
+rb_s_t160:  .asciiz "0-160"             ; (the tune shop's acceleration line:
+rb_s_t100:  .asciiz "0-100"             ;  km/h, or mph)
 
 ; each string's offset in rb_strs (rb_puts reads it there, long)
 RBS_LAPS  = rb_s_laps - rb_strs
@@ -2555,6 +2583,8 @@ RBS_PB    = rb_s_pb - rb_strs
 RBS_CR    = rb_s_cr - rb_strs
 RBS_NEWPB = rb_s_newpb - rb_strs
 RBS_NEWCR = rb_s_newcr - rb_strs
+RBS_T160  = rb_s_t160 - rb_strs
+RBS_T100  = rb_s_t100 - rb_strs
 
 ; rb_puts: the string at rb_strs + X, from cell Y; Y = the cell after.
 ; In/out A16 I16. Clobbers A, X.
@@ -2824,6 +2854,174 @@ res_board_far:
     lda #MT_WHITE
     sta z:FGTT_ATTR
     rtl
+
+; =============================================================================
+; the tune shop's acceleration line (row MD_ROW + 3; tools/fgt/gearing.py)
+; =============================================================================
+; "0-160  3.90 >3.35": the race ticks from rest to 160 km/h (100 mph with
+; OPT_MPH), on the throttle alone, as seconds — the car as it is (white),
+; and, green after a '>', as the part on offer would make it when that
+; differs. Every part that changes the engine or the gearing shows here:
+; the gearbox parts' reshape (which moves no stat bar), and an engine part's
+; ACC or TOP. The times are the generator's (gen_game_data.sprint_ticks,
+; per combo record and ACC level), the kernel's own arithmetic.
+MDA_CELL = (MD_ROW + 3) * 32 + MD_COL
+; CONTRACT md_accel_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = the car's model; US_LV / US_LVGB the car as it is, US_MLV /
+;             US_MGB as the offer would make it (shop_preview or md_same)
+;   out:      the line drawn; FGTT_ATTR white
+;   clobbers: A, X, Y, N, Z, C, US_MT0..US_MT2, US_MBCD
+;   assumes:  called with jsl
+;   tail:     rtl
+md_accel_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "md_accel_far"
+    and #7
+    sta z:US_MT2                        ; the model
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    ldx #RBS_T160
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    ldx #RBS_T100
+:   .a16
+    .i16
+    ldy #MDA_CELL
+    jsr rb_puts
+    lda a:US_LVGB
+    ldx a:US_LV + 2
+    ldy a:US_LV + 0
+    jsr mda_ticks
+    sta z:US_MT1                        ; (mda_ticks keeps US_MT1 and US_MT2)
+    ldx #(MDA_CELL + 6)
+    jsr mda_time
+    lda a:US_MGB
+    ldx a:US_MLV + 2
+    ldy a:US_MLV + 0
+    jsr mda_ticks
+    cmp z:US_MT1
+    beq @same
+    pha
+    lda #MT_GREEN
+    sta z:FGTT_ATTR
+    lda #'>'
+    ldx #(MDA_CELL + 11)
+    jsl ::fgtt_putc_l
+    pla
+    jsr mda_time
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+@same:
+    .a16
+    .i16
+    rtl
+
+; mda_ticks: the ticks to the line's speed for car US_MT2 with gearing byte
+; A (GR_GEAR), TOP level X and ACC level Y (each 0..15): its combo record's
+; (GPTR, as fgtr_stats finds it). In/out A16 I16. Clobbers A, X, US_MT0,
+; US_MBCD; Y, US_MT1 and US_MT2 kept.
+mda_ticks:
+    .a16
+    .i16
+    phy                                 ; the ACC level
+    phx                                 ; the TOP level
+    and #7
+    sta z:US_MT0
+    lsr
+    cmp #FGT_N_FINALS
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    sta z:US_MBCD                       ; the final drive
+    lda z:US_MT0
+    lsr                                 ; C = the gearbox slot
+    lda z:US_MT2
+    rol                                 ; model * 2 + slot
+    sta z:US_MT0
+    asl
+    adc z:US_MT0                        ; * 3 (C clear: small)
+    adc z:US_MBCD                       ; + the final drive
+    asl
+    asl
+    asl
+    asl                                 ; * 16
+    adc 1,s                             ; + TOP
+    asl
+    tax
+    pla
+    lda f:fgt_stats_bin + FGT_OFF_GPTR, x
+    clc
+    adc 1,s                             ; + ACC
+    tax
+    pla
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    bne :+
+    lda f:fgt_stats_bin + FGT_GC_T160, x
+    and #255
+    rts
+:   .a16
+    .i16
+    lda f:fgt_stats_bin + FGT_GC_T100M, x
+    and #255
+    rts
+
+; mda_time: A race ticks (0..255) as "S.HH" seconds from cell X; X = the
+; cell after. In/out A16 I16. Clobbers A, X, Y.
+mda_time:
+    .a16
+    .i16
+    ldy #0
+:   cmp #60
+    bcc :+
+    sbc #60                             ; (C set)
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha                                 ; the ticks past the second
+    tya
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    lda #'.'
+    jsl ::fgtt_putc_l
+    pla
+    phx
+    tax
+    lda f:mda_hund, x
+    and #255
+    plx
+    ldy #0
+:   cmp #10
+    bcc :+
+    sbc #10
+    iny
+    bra :-
+:   .a16
+    .i16
+    pha
+    tya
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    pla
+    clc
+    adc #'0'
+    jsl ::fgtt_putc_l
+    rts
+
+; hundredths of a second in r race ticks (0..59): r * 100 / 60
+mda_hund:
+    .repeat 60, R
+        .byte R * 100 / 60
+    .endrepeat
+    .byte 0                             ; (the A16 read of the last entry)
 .popseg
 
 ; res_apply: bank the race just run — prize money, best place, the next

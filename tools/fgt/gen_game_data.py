@@ -9,14 +9,19 @@ tables below, and tuning parts add levels.
 THE FIVE STATS
     ACC    engine power to weight: the acceleration curve's height
     TOP    gearing and aero drag: the speed the curve reaches zero at
+    (and the curve's SHAPE is the car's own engine and gearbox: gearing.py)
     GRIP   tyres (and downforce): lateral acceleration before the car slides
     BRK    brakes: deceleration
     HND    suspension and weight: how fast the nose turns, and how far it may
            lead the direction of travel before the slide is caught
 
 THE MODEL (per car, per frame; speeds in texels/frame, 1 texel = 0.234 m)
-    band   = min(speed / 0.5, 15)
-    accel  = ACCTOP[acc][top][band]         throttle held
+    band   = min(speed / 0.25, 31)
+    accel  = row[band]                      throttle held: the car's own row,
+                                            built once at the race's arm from
+                                            its engine and gearbox (gearing.py:
+                                            accel0(ACC) x G[model][gearbox]
+                                            [final][TOP][band])
     turn   = STEER[hnd][band]               heading rate, steering held
     grip   = GRIP[grip][band]               the most the DIRECTION OF TRAVEL
                                             may turn this frame: a_lat / v
@@ -35,14 +40,23 @@ Usage: gen_game_data.py OUTDIR INCDIR
 """
 from __future__ import annotations
 
+import functools
 import math
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 LEVELS = 16
-BANDS = 16
+BANDS = 32                         # the kernel's speed bands (int9: 32 of a
+                                   # quarter texel, so a gear change lands
+                                   # within 15 km/h of where the box makes it)
 # TICK: ok — per race tick, and a race tick is 1/60 s on either console (game/forge_gt/scenes/race.asm)
-BAND_W = 0.5                       # texels/frame per speed band
+BAND_W = 0.25                      # texels/frame per speed band
+COARSE = 2                         # grip and steering are still sampled on
+                                   # half-texel bands: each value held over
+                                   # two of the kernel's bands (int9 changed
+                                   # how fine the acceleration is, nothing else)
 HEAD = 65536.0 / (2.0 * math.pi)   # heading units per radian
 
 # --- the model's constants ---------------------------------------------------
@@ -103,37 +117,129 @@ def u16(v: float) -> bytes:
     return max(0, min(65535, int(round(v)))).to_bytes(2, "little")
 
 
+# --- the acceleration: engine and gearbox (tools/fgt/gearing.py) ----------------
+# A car's acceleration row is built once, at the race's arm, from
+#   A0[acc]                       accel0 of its ACC level (u16, 1/65536)
+#   GPTR[(model * 6 + slot * 3 + final) * 16 + top]
+#                                 the offset in this blob of its combo record
+#   a combo record (GC_REC bytes) G[32] the pull in 128ths of accel0, band by
+#                                 band; SHIFT[4] the bands gears 2..5 begin at;
+#                                 DIV[5] each gear's redline speed (8.8 / 16:
+#                                 the rev needle's divisor); VMAX the top speed;
+#                                 T160[16] / T100M[16] the race ticks from rest to
+#                                 160 km/h / 100 mph at each ACC level (the tune
+#                                 shop's acceleration line: sprint_ticks)
+# slot: 0 the car's own box, 1 its class's gearbox part fitted (gearbox_slot).
+# A combo exists for every TOP level the car can have (stock .. ceiling: a
+# rival's tune is held at the ceilings too); GPTR clamps any other to the
+# nearest one.
+GC_REC = 76
+GC_SHIFT, GC_DIV, GC_VMAX, GC_T160, GC_T100M = 32, 36, 42, 44, 60
+SPRINT_KMH = int(round(160 / 60 * 256))         # 160 km/h, 8.8 texels a tick
+SPRINT_MPH = int(round(100 * 1.609344 / 60 * 256))  # 100 mph
+
+
+def sprint_ticks(row, vmax88: int, target: int) -> int:
+    """Race ticks from rest to `target` (8.8) on the throttle alone, as the
+    kernel steps the speed (fgtr_speed: the row's pull plus the fraction
+    carried, capped at the top speed); 255 if longer (or never)."""
+    spd = spf = 0
+    for t in range(255):
+        if spd >= target:
+            return t
+        a = row[min(spd >> 6, BANDS - 1)] + spf
+        spf = a & 255
+        spd = min(spd + (a >> 8), vmax88)
+    return 255
+
+
+N_FINALS = 3
+GEAR_SLOTS = 2
+
+
+def gear_slot(model: int, parts=()) -> int:
+    """1 when a gearbox part the car's list carries is fitted, else 0."""
+    ok = set(valid_parts(model))
+    return int(any(p in ok and PARTS[p][1] == "GEARBOX" for p in parts))
+
+
+def top_range(model: int) -> tuple:
+    return CARS[model][6][1], ceilings(model)[1]
+
+
+@functools.lru_cache(maxsize=None)
+def gear_combo(model: int, slot: int, final: int, top: int):
+    """The combo record's contents (gearing.Combo), TOP clamped to the car's
+    range as GPTR clamps it."""
+    import gearing
+    lo, hi = top_range(model)
+    top = max(lo, min(hi, top))
+    car = CARS[model]
+    return gearing.combo(car[0], car[1], car[6][0], slot, final, top, vmax, accel0, car[6][1])
+
+
+def a0_u16(acc: int) -> int:
+    return max(0, min(65535, int(round(accel0(max(0, min(LEVELS - 1, acc))) * 65536.0))))
+
+
+def accel_row(model: int, acc: int, top: int, slot: int = 0, final: int = 0) -> tuple:
+    """(row, vmax): the car's 32-word acceleration row and its top speed
+    (8.8), exactly as fgtr_stats builds them at the race's arm."""
+    import gearing
+    cb = gear_combo(model, slot, final, top)
+    return gearing.row(cb.G, a0_u16(acc)), cb.vmax88
+
+
 def tables() -> tuple[bytes, dict]:
+    import gearing
     out = bytearray()
     off = {}
-    # ACCTOP[acc][top][band]: u16, 1/65536 texel/frame^2
-    off["ACCTOP"] = len(out)
-    for acc in range(LEVELS):
-        for top in range(LEVELS):
-            vm = vmax(top)
-            for b in range(BANDS):
-                v = (b + 0.5) * BAND_W
-                r = min(v / vm, 1.0)
-                a = accel0(acc) * (1.0 - r * r) if v < vm else 0.0
-                # a band that BEGINS below the top speed still pulls: without
-                # this floor a top speed inside a band's upper half was never
-                # reached (the band's centre is past it), so two neighbouring
-                # TOP levels drove alike and a gearing part could do nothing
-                if b * BAND_W < vm:
-                    a = max(a, 0.10 * accel0(acc))
-                # a launch that is not instant: first band is traction-limited
-                if b == 0:
-                    a = min(a, 0.022)
-                out += u16(a * 65536.0)
     off["GRIP"] = len(out)
     for g in range(LEVELS):
         for b in range(BANDS):
-            v = max((b + 0.5) * BAND_W, 0.5)
+            v = max((b // COARSE + 0.5) * BAND_W * COARSE, 0.5)
             out += u16(a_lat(g) / v * HEAD)
     off["STEER"] = len(out)
     for h in range(LEVELS):
         for b in range(BANDS):
-            out += u16(steer(h, (b + 0.5) * BAND_W) * HEAD)
+            out += u16(steer(h, (b // COARSE + 0.5) * BAND_W * COARSE) * HEAD)
+    off["A0"] = len(out)
+    for acc in range(LEVELS):
+        out += a0_u16(acc).to_bytes(2, "little")
+    # the combo records, then the pointer table into them
+    recs = {}
+    blob = bytearray()
+    for m in range(len(CARS)):
+        lo, hi = top_range(m)
+        slots = (0, 1) if any(PARTS[p][1] == "GEARBOX" for p in valid_parts(m)) else (0,)
+        for slot in slots:
+            for fin in range(N_FINALS):
+                for top in range(lo, hi + 1):
+                    cb = gear_combo(m, slot, fin, top)
+                    rec = bytes(cb.G) + bytes(cb.shifts) + bytes(cb.div) + b"\0" \
+                        + cb.vmax88.to_bytes(2, "little")
+                    for target in (SPRINT_KMH, SPRINT_MPH):
+                        rec += bytes(sprint_ticks(gearing.row(cb.G, a0_u16(acc)), cb.vmax88, target)
+                                     for acc in range(LEVELS))
+                    assert len(rec) == GC_REC
+                    if rec not in recs:
+                        recs[rec] = len(blob)
+                        blob += rec
+                    recs[(m, slot, fin, top)] = recs[rec]
+    off["GPTR"] = len(out)
+    gear0 = off["GPTR"] + len(CARS) * GEAR_SLOTS * N_FINALS * LEVELS * 2
+    for m in range(len(CARS)):
+        lo, hi = top_range(m)
+        for slot in range(GEAR_SLOTS):
+            for fin in range(N_FINALS):
+                for top in range(LEVELS):
+                    t = max(lo, min(hi, top))
+                    key = (m, slot, fin, t) if (m, slot, fin, t) in recs else (m, 0, fin, t)
+                    out += (gear0 + recs[key]).to_bytes(2, "little")
+    off["GEAR"] = len(out)
+    assert off["GEAR"] == gear0
+    out += blob
+    assert gearing.BANDS == BANDS
     off["VMAX"] = len(out)
     for t in range(LEVELS):
         out += u16(vmax(t) * 256.0)
@@ -187,8 +293,12 @@ PARTS = [
     ("INTERCOOLER",      "TURBO",   14500, (2, 1, 0, 0, 0),  70,   12, "RACE"),
     ("SPORT EXHAUST",    "EXHAUST", 900,   (1, 0, 0, 0, 1),   8,   -6, "STREET"),
     ("RACE MANIFOLD",    "EXHAUST", 2600,  (1, 1, 0, 0, 0),  17,  -11, "SPORT"),
-    ("CLOSE RATIOS",     "GEARBOX", 4000,  (1, 1, 0, 0, 0),   0,    0, "SPORT"),
-    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (1, 1, 0, 0, 0),   0,   -8, "RACE"),
+    # (int9: the gearbox parts reshape the car's gearing — gearing.py CLOSE_*
+    # and FLY_*: a class-C car's CLOSE RATIOS, a class-B or A car's LIGHT
+    # FLYWHEEL — instead of the generic +1 ACC every engine part gives; each
+    # keeps its TOP, the gearing stat)
+    ("CLOSE RATIOS",     "GEARBOX", 4000,  (0, 1, 0, 0, 0),   0,    0, "SPORT"),
+    ("LIGHT FLYWHEEL",   "GEARBOX", 9000,  (0, 1, 0, 0, 0),   0,   -8, "RACE"),
     ("WIDE WHEELS",      "TYRES",   1500,  (0, 0, 1, 1, 0),   0,    0, "STREET"),
     ("SPORT TYRES",      "TYRES",   4200,  (0, 0, 1, 2, 0),   0,    0, "SPORT"),
     ("RACE COMPOUND",    "TYRES",   9600,  (0, 0, 2, 1, 0),   0,    0, "RACE"),
@@ -220,7 +330,8 @@ CATEGORIES = ["ENGINE", "TURBO", "EXHAUST", "GEARBOX", "TYRES", "SUSPENSION",
 # by tests/test_fgt_tools.py): every part with TOP carries ACC too, so where
 # the trim has taken its TOP it still adds power.
 PROMISES = {
-    "ENGINE": (0, 1), "TURBO": (0, 1), "EXHAUST": (0, 1), "GEARBOX": (0, 1),
+    "ENGINE": (0, 1), "TURBO": (0, 1), "EXHAUST": (0, 1),
+    "GEARBOX": (1,),                    # TOP, and the gearing itself (gear_slot)
     "TYRES": (2, 3),                    # grip, cornering and braking
     "SUSPENSION": (4, 2), "BRAKES": (3,),
     "WEIGHT": (0, 3, 4),                # a lighter car pulls, stops and turns
@@ -328,14 +439,19 @@ def ceilings(model: int) -> tuple:
     trim = CEILING_TRIM.get(name, (0,) * 5)
     out = tuple(s + a - t for s, a, t in zip(CARS[model][6], list_sum(model), trim))
     assert all(0 <= v <= 15 for v in out), (name, out)
-    for p in valid_parts(model):          # a trim never kills a part
-        assert any(d > t for d, t in zip(PARTS[p][3], trim)), (name, PARTS[p][0], trim)
+    for p in valid_parts(model):          # a trim never kills a part (a
+        # gearbox part always reshapes the car's gearing: gear_slot)
+        assert PARTS[p][1] == "GEARBOX" or any(d > t for d, t in zip(PARTS[p][3], trim)), \
+            (name, PARTS[p][0], trim)
+    assert sum(PARTS[p][1] == "GEARBOX" for p in valid_parts(model)) <= 1, name
     return out
 
 
 def check_promises() -> list:
     """Every (car, part, the parts fitted before it) where the part raises
-    no stat its kind promises (PROMISES) — none, by design (A2-2)."""
+    no stat its kind promises (PROMISES) — none, by design (A2-2). A gearbox
+    part's promise is the car's gearing: it always changes the car's gearbox
+    (gear_slot), whatever its TOP level does."""
     from itertools import combinations
     bad = []
     for m, car in enumerate(CARS):
@@ -345,6 +461,8 @@ def check_promises() -> list:
             for r in range(len(rest) + 1):
                 for sub in combinations(rest, r):
                     a, b = tuned_levels(m, sub), tuned_levels(m, list(sub) + [p])
+                    if PARTS[p][1] == "GEARBOX" and gear_slot(m, sub) != gear_slot(m, list(sub) + [p]):
+                        continue
                     if not any(b[k] > a[k] for k in PROMISES[PARTS[p][1]]):
                         bad.append((car[0], PARTS[p][0], [PARTS[q][0] for q in sub]))
     return bad
@@ -536,6 +654,12 @@ def game_inc(off: dict) -> str:
          f"FGT_LEVELS = {LEVELS}", f"FGT_BANDS = {BANDS}"]
     for k, v in off.items():
         L.append(f"FGT_OFF_{k} = {v}")
+    L += [f"FGT_GC_REC = {GC_REC}", f"FGT_GC_SHIFT = {GC_SHIFT}", f"FGT_GC_DIV = {GC_DIV}",
+          f"FGT_GC_VMAX = {GC_VMAX}", f"FGT_GC_T160 = {GC_T160}", f"FGT_GC_T100M = {GC_T100M}",
+          f"FGT_N_FINALS = {N_FINALS}", f"FGT_GEAR_SLOTS = {GEAR_SLOTS}",
+          f"FGT_CAT_GEARBOX = {CATEGORIES.index('GEARBOX')}",
+          f"FGT_LAUNCH_BANDS = {__import__('gearing').LAUNCH_BANDS}",
+          f"FGT_LAUNCH_CAP = {__import__('gearing').LAUNCH_CAP}"]
     L += [f"FGT_COAST = {int(round(COAST * 65536))}",
           f"FGT_SLIP_MAX = {int(round(SLIP_MAX_DEG / 360.0 * 65536))}",
           f"FGT_SLIP_HOLD = {int(round(SLIP_HOLD_DEG / 360.0 * 65536))}",

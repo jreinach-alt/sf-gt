@@ -37,17 +37,26 @@ def levels(model: int, parts=()) -> list:
     return [min(c, max(0, v)) for v, c in zip(lv, CAT.ceilings(model))]
 
 
-class Rows:
-    """The stat-table rows a car with these levels drives by."""
+def slot(model: int, parts=()) -> int:
+    """The car's gearbox slot (int9): 1 when a gearbox part its class takes
+    is fitted. Restated from the catalogue: a GEARBOX part on its list."""
+    cls = CAT.CARS[model][1]
+    return int(any(cls in CAT.TIERS[CAT.PARTS[p][6]] and CAT.PARTS[p][1] == "GEARBOX" for p in parts))
 
-    def __init__(self, lv):
+
+class Rows:
+    """The rows car `model` with these levels and this gearbox slot drives
+    by: its acceleration row and top speed are its engine and gearbox's
+    (tools/fgt/gearing.py, built at the race's arm: CAT.accel_row), the rest
+    the stat tables' rows the levels select."""
+
+    def __init__(self, lv, model: int, slot: int = 0, final: int = 0):
         blob, off = CAT.tables()
         acc, top, grip, brk, hnd = lv
         w = lambda o, n: list(struct.unpack_from(f"<{n}H", blob, o))  # noqa: E731
-        self.acc = w(off["ACCTOP"] + (acc * 16 + top) * 32, 16)
-        self.grip = w(off["GRIP"] + grip * 32, 16)
-        self.steer = w(off["STEER"] + hnd * 32, 16)
-        self.vmax = w(off["VMAX"] + top * 2, 1)[0]
+        self.acc, self.vmax = CAT.accel_row(model, acc, top, slot, final)
+        self.grip = w(off["GRIP"] + grip * 2 * CAT.BANDS, CAT.BANDS)
+        self.steer = w(off["STEER"] + hnd * 2 * CAT.BANDS, CAT.BANDS)
         self.brake = w(off["BRAKE"] + brk * 2, 1)[0] >> 8
         self.slip_max = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
         self.slip_hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
@@ -67,7 +76,7 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     tests/test_forge_gt_race_rules.py checks THAT against the art bible).
     """
     spd, spf, h, vd, surf = st["SPD"], st["SPF"], st["H"], st["VD"], st["SURF"]
-    band = min(spd >> 7, CAT.BANDS - 1)
+    band = min(spd >> 6, CAT.BANDS - 1)
     # ---- the pad: the nose turns at the handling row's rate -----------------
     # (on the handbrake the nose comes round half as fast again)
     rate = T.steer[band] + (T.steer[band] >> 1) if joy & JOY_A else T.steer[band]

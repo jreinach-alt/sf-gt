@@ -235,7 +235,7 @@ def model_speeds(boost: bool, n: int = 60) -> dict:
     pull for FGT_BOOST_TICKS ticks if `boost`. Race tick 201 is the first
     that moves (the green is tick 200)."""
     inc = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
-    T = M.Rows(M.levels(2))
+    T = M.Rows(M.levels(2), 2)
     st = dict(SPD=0, SPF=0, H=0, VD=0, SURF=0)
     out = {}
     for k in range(n):
@@ -391,6 +391,7 @@ def test_each_setting_races_its_own_field(event, hard):
             want = resolved(m, tu, d)
             got = {f: cars[k][f] for f in want}
             got["MODEL"] &= 7
+            got["ACCROW"] = tuple(s.g.accrow(cars[k]["ACCROW"]))   # (int9: the row the arm built)
             assert got == want, f"event {event} hard {hard}: rival {k} {got}, the catalogue says {want}"
         nocatch = s.u16("US_NOCATCH", "race")
         allout = CAT.EVENTS[event][1] in CAT.ALL_OUT_TRACKS

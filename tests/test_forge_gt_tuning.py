@@ -40,7 +40,7 @@ from fgt_drive import G, Session, W  # noqa: E402
 
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402
-from fgt_model import Rows, levels, mirror  # noqa: E402
+from fgt_model import Rows, levels, mirror, slot  # noqa: E402
 
 JOY_B, JOY_Y, JOY_LEFT, JOY_RIGHT = 1 << 15, 1 << 14, 1 << 9, 1 << 8
 SURF_GRASS, SURF_SAND = 2, 3
@@ -120,7 +120,7 @@ def test_every_tick_follows_the_rows_the_cars_parts_select(model, parts):
     lv = levels(model, parts)
     with Session() as s:
         on_the_grid(s, model, parts)
-        trace, checked = drive(s, EXERCISE, Rows(lv))
+        trace, checked = drive(s, EXERCISE, Rows(lv, model, slot(model, parts)))
         assert checked > 330, f"only {checked} ticks were free of contact"
         # the exercise did what it says: the car got up to speed, slid, stopped
         assert max(t["SPD"] for t in trace) > 400
@@ -139,7 +139,7 @@ def test_the_mirror_is_not_vacuous():
         trace, _ = drive(s, EXERCISE)
     # replay the recorded run through mirrors that differ in one stat
     def agrees(lv):
-        T = Rows(lv)
+        T = Rows(lv, 0)
         st = dict(SPD=0, SPF=0, H=trace[0]["H"], VD=trace[0]["VD"], SURF=0)
         prev = None
         for t in trace:
@@ -233,7 +233,7 @@ def test_gearing_raises_the_top_speed_the_hud_shows():
                 best = max(best, val)
             return best
     stock, geared = top_speed([]), top_speed(GEARING)
-    want = lambda parts: int(Rows(levels(0, parts)).vmax / 256.0 * G.KMH_PER_PXF)  # noqa: E731
+    want = lambda parts: int(Rows(levels(0, parts), 0, slot(0, parts)).vmax / 256.0 * G.KMH_PER_PXF)  # noqa: E731
     assert stock == want([]), f"stock top speed reads {stock}, its row says {want([])}"
     assert geared == want(GEARING), \
         f"geared top speed reads {geared}, its row says {want(GEARING)}"
@@ -281,8 +281,9 @@ def path_grip(tr, first, last) -> float:
     out = []
     for p, t in zip(tr[first - 1:last], tr[first:last]):
         w = ((p["VD"] - t["VD"]) & 0xFFFF) / 65536.0 * 2 * math.pi
-        band = min(int(p["SPD"] / 256.0 / CAT.BAND_W), 15)
-        out.append(w * max((band + 0.5) * CAT.BAND_W, 0.5))
+        bw = CAT.BAND_W * CAT.COARSE            # (the grip table's half-texel bands)
+        band = min(int(p["SPD"] / 256.0 / bw), 15)
+        out.append(w * max((band + 0.5) * bw, 0.5))
     return sorted(out)[len(out) // 2]
 
 
@@ -420,9 +421,13 @@ def test_a_tuned_car_covers_the_same_road_in_less_time():
 # ---------------------------------------------------------------------------
 # manual gears (the career's option): R up, L down
 # ---------------------------------------------------------------------------
-# The gearbox's bands, from the kernel's description (fgt_race.asm fgtr_engine):
-# the speed as 64ths of the car's top speed; a gear ends where the next begins.
-GEAR_FROM = {1: 0, 2: 17, 3: 29, 4: 41, 5: 53}
+# The car's own gearbox (int9: tools/fgt/gearing.py, the combo record the
+# race's arm reads): a gear's limiter is its redline speed — the speed at
+# which fgtr_engine's revs (speed * 4 / the gear's divisor) reach 64ths.
+def redline(model: int, gear: int, parts=()) -> float:
+    lv = levels(model, parts)
+    cb = CAT.gear_combo(model, slot(model, parts), 0, lv[1])
+    return 16.0 * cb.div[gear - 1]
 
 
 def manual_grid(s: Session, model=2, event=2):
@@ -444,13 +449,14 @@ def shift(s: Session, button, pad=None):
 def test_manual_gears_run_to_the_limiter_and_a_press_is_one_gear():
     """Throttle held from the lights and nothing else: in an automatic the
     box would be in third inside three seconds. Here the car stays in first,
-    reaches the top of first — 17/64 of its top speed — and sits there on the
-    limiter; each press of R is one gear and the next band of speed."""
+    reaches the top of first — its own first gear's redline (int9: the
+    car's gearbox) — and sits there on the limiter; each press of R is one
+    gear and the next band of speed."""
     with Session() as s:
         manual_grid(s)
         gas = {"b": True}
         vmax = s.g.cars()[0]["VMAX"]
-        top = lambda g: vmax * (GEAR_FROM[g + 1] if g < 5 else 64) / 64.0  # noqa: E731
+        top = lambda g: redline(2, g)  # noqa: E731
         # (the windows are sized to the oval's straight: the car is not steered)
         for gear, ticks in ((1, 140), (2, 140), (3, 200), (4, 90)):
             speeds = []
@@ -460,10 +466,10 @@ def test_manual_gears_run_to_the_limiter_and_a_press_is_one_gear():
                 speeds.append(c["SPD"])
                 assert c["SURF"] == 0 and not s.g.race("US_EV") & (EV_WALL | EV_CONTACT), "the test left the road"
                 assert s.g.race("US_GEAR") == gear, "the box changed gear by itself"
-            assert max(speeds) <= top(gear) + vmax / 64.0 + 8, \
+            assert max(speeds) <= top(gear) + 12, \
                 f"gear {gear}: {max(speeds)} is past the top of the gear ({top(gear):.0f})"
             if gear < 4:                         # (fourth has no room to run out in)
-                assert min(speeds[-50:]) >= top(gear) - vmax / 64.0 - 16, \
+                assert min(speeds[-50:]) >= top(gear) - 16, \
                     f"gear {gear}: the car settled at {speeds[-1]}, short of the gear's top ({top(gear):.0f})"
                 assert s.u16("US_MPULL", "race") & 0x8000 or speeds[-1] < top(gear), \
                     "at the top of the gear, and not on the limiter"
@@ -488,10 +494,33 @@ def test_too_high_a_gear_labours_and_too_low_a_gear_holds_the_car_back():
             assert s.g.race("US_GEAR") == gear and s.g.cars()[0]["SPD"] == 0
             s.m.advance(ticks, pad1={"b": True})
             return s.g.cars()[0]["SPD"]
+    def model(gear, ticks=60):
+        """the rule, restated: each tick pulls the car's row for its band,
+        halved for each gear the held one is above the box's for the speed
+        it ended the last tick at (twice at most; US_MPULL is worked out
+        after the tick's physics), nothing past the held gear's redline."""
+        lv = levels(2)
+        row, vmax = CAT.accel_row(2, lv[0], lv[1])
+        cb = CAT.gear_combo(2, 0, 0, lv[1])
+        spd = spf = 0
+        lug = min(gear - 1, 2)                  # (set on the grid, at rest)
+        for _ in range(ticks):
+            if lug < 0:                         # on the limiter: the throttle is a coast
+                spd = max(spd - 1, 0)
+            else:
+                t = (row[min(spd >> 6, 31)] >> lug) + spf
+                spf, spd = t & 255, min(spd + (t >> 8), vmax)
+            want = cb.gears[min(spd >> 6, 31)]
+            lug = -1 if spd * 4 // cb.div[gear - 1] >= 64 else min(max(gear - want, 0), 2)
+        return spd
     first, second, fifth = sprint(1), sprint(2), sprint(5)
     assert first > 150
-    assert 0.35 * first < second < 0.65 * first, f"second from rest: {second} against first's {first}"
-    assert 0.15 * first < fifth < 0.35 * first, f"fifth from rest: {fifth} against first's {first}"
+    # (int9: the car's own first gear pulls about twice what the old shared
+    # curve did at the line, so the bounds are the rule's own numbers)
+    assert (first, second, fifth) == (model(1), model(2), model(5)), \
+        f"from rest in first, second, fifth: {first, second, fifth}, the rule says {model(1), model(2), model(5)}"
+    assert 0.35 * first < second < 0.8 * first, f"second from rest: {second} against first's {first}"
+    assert 0.15 * first < fifth < 0.5 * first, f"fifth from rest: {fifth} against first's {first}"
     # changing down at speed: the engine is past its limit and pulls nothing
     # until the car has slowed into the gear
     with Session() as s:

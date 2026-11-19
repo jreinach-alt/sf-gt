@@ -390,12 +390,14 @@ def swap(event: int, driver: str, laps: int) -> dict:
         # five paces does better (the fewest pairs out of order, each on its
         # own line: the same deal as this).
         paces = [{nm: cars[i][nm] for nm in ("AISPD", "AITOP", "ACCROW")} for i in range(1, N)]
-        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], INSIDE, laps=2)[1])
+        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], g.accrow(p["ACCROW"]), INSIDE, laps=2)[1])
         for i, p in zip(range(1, N), paces):
             for nm, v in p.items():
                 put(m, g, i, nm, v)
         cars = g.cars()
         pace = {i: {k: cars[i][k] for k in ("AISPD", "AITOP", "ACCROW", "HOME")} for i in range(1, N)}
+        for p in pace.values():                  # (the row itself, int9: lines_model reads it)
+            p["ACCROW"] = g.accrow(p["ACCROW"])
         # each rival's lap alone on its line, with its (swapped) pace: lines_model
         alone = {i: LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], p["HOME"], laps=2)[1] / 60.0
                  for i, p in pace.items()}
