@@ -20,7 +20,13 @@ sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import gen_game_data as CAT  # noqa: E402
 
 JOY_B, JOY_Y, JOY_LEFT, JOY_RIGHT, JOY_A = 1 << 15, 1 << 14, 1 << 9, 1 << 8, 1 << 7
-SURF_GRASS, SURF_SAND = 2, 3
+SURF_GRASS, SURF_SAND, SURF_WALL, SURF_DIRT = 2, 3, 4, 7
+
+
+def offroad(surf: int) -> bool:
+    """grass or sand (or a wall): what halves the grip and the pull — never
+    dirt (int9), which is the circuit."""
+    return SURF_GRASS <= surf <= SURF_WALL
 
 
 def levels(model: int, parts=()) -> list:
@@ -46,6 +52,7 @@ class Rows:
         w = lambda o, n: list(struct.unpack_from(f"<{n}H", blob, o))  # noqa: E731
         self.acc = w(off["ACCTOP"] + (acc * 16 + top) * 32, 16)
         self.grip = w(off["GRIP"] + grip * 32, 16)
+        self.grip_dirt = w(off["GRIPD"] + grip * 32, 16)        # (int9)
         self.steer = w(off["STEER"] + hnd * 32, 16)
         self.vmax = w(off["VMAX"] + top * 2, 1)[0]
         self.brake = w(off["BRAKE"] + brk * 2, 1)[0] >> 8
@@ -53,6 +60,8 @@ class Rows:
         self.slip_hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
         self.slip_free = int(round(CAT.SLIP_FREE_DEG / 360.0 * 65536))
         self.slip_back = int(round(CAT.SLIP_BACK_DEG / 360.0 * 65536))
+        self.slip_hold_dirt = int(round(CAT.SLIP_HOLD_DIRT_DEG / 360.0 * 65536))
+        self.slip_free_dirt = int(round(CAT.SLIP_FREE_DIRT_DEG / 360.0 * 65536))
         self.grass = (int(round(CAT.GRASS_CAP * 256)), int(round(CAT.GRASS_DRAG * 256)))
         self.sand = (int(round(CAT.SAND_CAP * 256)), int(round(CAT.SAND_DRAG * 256)))
 
@@ -62,8 +71,8 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
 
     st: SPD (8.8), SPF (8 more fraction bits), H, VD (65536 = a turn), SURF
     (the surface the car stood on when the tick began: road 0, kerb 1, grass
-    2, sand 3 — the kernel folds the art's other road codes, start line and
-    painted run-off, into 0 when it reads the world, and
+    2, sand 3, dirt 7 (int9) — the kernel folds the art's other road codes,
+    start line and painted run-off, into 0 when it reads the world, and
     tests/test_forge_gt_race_rules.py checks THAT against the art bible).
     """
     spd, spf, h, vd, surf = st["SPD"], st["SPF"], st["H"], st["VD"], st["SURF"]
@@ -76,7 +85,11 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
     if joy & JOY_RIGHT:
         h = (h + rate) & 0xFFFF
     # ---- grip: the direction of travel follows, as fast as the tyres allow --
-    g = T.grip[band] >> 1 if surf >= SURF_GRASS else T.grip[band]
+    dirt = surf == SURF_DIRT
+    if dirt:
+        g = T.grip_dirt[band]                    # (int9) dirt: its own row
+    else:
+        g = T.grip[band] >> 1 if offroad(surf) else T.grip[band]
     d = (h - vd) & 0xFFFF
     sign = 1
     if d >= 0x8000:
@@ -89,17 +102,24 @@ def mirror(st: dict, joy: int, T: Rows) -> dict:
         # a slide needs the HANDBRAKE, or grass under the car: on the road and
         # off it the nose leads by SLIP_HOLD at most, and a slide left over
         # comes back to that SLIP_BACK a tick
-        if (joy & JOY_A) or surf >= SURF_GRASS:
+        hold = T.slip_hold_dirt if dirt else T.slip_hold
+        if (joy & JOY_A) or offroad(surf):
             slip = min(slip, T.slip_max)
-        elif slip > T.slip_hold:
-            slip = max(T.slip_hold, slip - T.slip_back)
+        elif slip > hold:
+            slip = max(hold, slip - T.slip_back)
         h = (vd + sign * slip) & 0xFFFF
-        spd = max(0, spd - (max(0, slip - T.slip_free) >> 7))
+        free = T.slip_free_dirt if dirt else T.slip_free
+        spd = max(0, spd - (max(0, slip - free) >> 7))
     # ---- throttle, brake, coast ---------------------------------------------
     if joy & JOY_Y:
-        spd = max(0, spd - T.brake)
+        b = T.brake - ((3 * T.brake + 8) >> 4) if dirt else T.brake    # (int9: 13/16, rounded)
+        spd = max(0, spd - b)
     elif joy & JOY_B:
-        a = T.acc[band] >> 1 if surf >= SURF_GRASS else T.acc[band]
+        a = T.acc[band]
+        if offroad(surf):
+            a >>= 1
+        elif dirt:
+            a -= a >> 2                          # (int9: three quarters)
         t = a + spf
         spf = t & 255
         spd = min(spd + (t >> 8), T.vmax)

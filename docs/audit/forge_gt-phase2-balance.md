@@ -676,6 +676,104 @@ NORMAL kept, HARD PRO TROPHY 2 is int5's field and its int5 rows stand.
 The SAKURA RING course-record seed is unchanged (DEM 0'33"80, PRO TROPHY
 2's pole car); `rec_seeds.py --show` gives the HANDOFF's six.
 
+**int9: SUNSET BAY's wide straights, RED MESA's dirt** (`claude/fgt-int9-width-dirt`,
+from int7 `01889074`; ROM `88b685ba…`, silent `e938e718…`; ROM0 2,182 B free
+(int7 2,365), FARCODE 26,181 (26,246)). Measured, not re-designed: the
+fields are int7's (another workstream re-designs every field; a final
+balance pass follows).
+
+*What changed.* SUNSET BAY's five straights of 560 texels and more are 68
+wide (half 34; the waypoint box holds 36), back to 48 for 160 texels before
+each bend over a 200-texel smoothstep (`track_defs.py` `widths`,
+`trackgeom._half_width`); the start straight is as it was. RED MESA's dry
+wash — centre-line distance 4,300..6,400: the braking zone into the
+Narrows, the chicane, the straight after it, the Dry Wash bend — is dirt
+(surface 7: the circuit, not run-off). Floors: SUNSET BAY 236 tiles (234),
+RED MESA 236 (189). The rivals' lines re-bake byte-identical in the station
+blob (a widened straight keeps its lines; spreading the lanes was tried and
+reverted); RED MESA's cells carry the dirt speeds and its dirt cells
+(133..199).
+
+*Dirt, measured on the emulator* (`test_dirt_drives_on_its_own_grip_pull_and_brakes`:
+a stock BISON V8, GRIP 4, from 3.0 texels a tick, the same pad on RED
+MESA's dirt straight and on a tarmac straight, every tick against
+`fgt_model.mirror`): 30 ticks of throttle +57 against +76 (0.750); the
+direction of travel under a held RIGHT turns 0.461° a tick against 0.673°
+(0.686 = GRIPD / GRIP at the band); 12 ticks of brakes −132 against −168
+(0.786); the nose leads the tyres by 10.0° against 4.0°. Rivals (a STREET
+CUP 2 start, 45 s): 1,071 samples on dirt cells, every one paced at its
+line's code × CF_AISPDD (below its AISPD), surface dirt; none off the road.
+
+*Solo laps* (`solo_laps.py measure`, 130 laps, on `de98e227…`, which
+differs from the final ROM only in SUNSET BAY's rival lines — the rivals
+are parked in a solo lap): SUNSET BAY within −0.16..+0.01 s of int7 on all
+22 rule-bearing level sets (the bracket drivers keep the line; the width is
+room). RED MESA +0.55..+1.88 s a lap (+1.5..+4.8 %), the low-grip builds
+losing most: BISON V8 stock +1.74, 9/8/4/4/3 +1.88, 8/8/5/6/4 +1.55; the
+AEGIR LM at its ceiling +0.55, the NOVALUX S stock +0.67. The rivals
+(lines_model, alone on their lines): STREET CUP 2 +0.85..+1.38 s, WORLD GP
+1 +0.77..+1.32; SUNSET BAY's ±0.02. RED MESA's course-record seed VET
+0'35"41 → 0'36"18.
+
+*What three GRIP levels are worth on RED MESA* (solo flying laps, the best
+of late / late3; int7 on `d5d4990c…`, int9 on `de98e227…`):
+
+| car | int7: stock → +3 GRIP | int9 |
+|---|---|---|
+| PICO 13 (2/1/3/3/5) | 53.08 → 52.83: 0.25 s | 54.15 → 53.58: **0.57 s** |
+| BISON V8 (6/6/4/4/3) | 40.98 → 40.48: 0.50 s | 42.72 → 41.25: **1.47 s** |
+| NOVALUX S (8/9/9/8/8) | 35.93 → 35.40: 0.53 s | 36.60 → 35.95: **0.65 s** |
+
+*Races* (NORMAL, one each, the player at the back, frozen copies of the
+final build; the stock car by the careful driver, the ceiling car by its
+quickest bracket driver on the new solo laps, and by late — the AFTER
+table's driver — where that differs):
+
+| event | stock (sweep) | ceiling | AFTER table |
+|---|---|---|---|
+| 0 ROOKIE CUP 1 (SUNSET BAY) | 2nd, leader +5.97 | won by 2.97 (late) | 2nd +6.0; won by 3.8 |
+| 6 PRO TROPHY 1 (SUNSET BAY) | 2nd, leader +4.42 | **2nd, leader +0.28** (late; 6 % off the road) | 2nd +4.5; won by 3.7 |
+| 4 STREET CUP 2 (RED MESA) | 2nd, leader +2.87 | won, field not home (late3); won by 0.20 (late, 5 % off) | 2nd +2.3; field not home |
+| 9 WORLD GP 1 (RED MESA) | 2nd, leader +1.45 | won by 2.27 (late); 2nd +2.95 (late3, 4 % off) | 2nd +1.4; won by 4.3 |
+
+Read against the rules: the stock car is 2nd on all four. The ceiling car
+wins three, by more than CEIL_WIN (1.5 s) on ROOKIE CUP 1, STREET CUP 2
+(late3) and WORLD GP 1 (late). PRO TROPHY 1 is the scripted driver, not the
+game: the rivals' lines are int7's byte for byte, and the same race with
+`field_sweep.pad_for`'s pass offset read from the int7 path's widths is
+int7's race to the hundredth (won by 3.72, every lap equal). The driver
+sets its pass offset from the road's half width two waypoints ahead (15
+texels on a 48-wide road, 18 on a 68-wide one), passes further out on the
+wide straights and leaves the road where they narrow (waypoints 43–51,
+98–102, 115–119, 140–144). WORLD GP 1 with late3 is int7's own excursion
+(2nd +2.77 on int7: the same wide line at Rattlesnake, waypoints 177–182,
+in traffic). Open for the balance pass: the driver's pass offset on a
+narrowing road (or a cap at the int7 width), then PRO TROPHY 1's ceiling
+row again.
+
+*The shortcut rule.* RED MESA's Narrows on dirt (the AEGIR LM at its
+ceiling, every run from one state, the braked reference in steps of 20
+around the best, ~1.5 % of its top speed): the best clean line 216 ticks
+(900 from W0 + 7; 199 on tarmac at int6), the quickest line off the tarmac
+217 (880 from W0 + 8, 6 texels left: two ticks on the wall); the drivers as
+they drive 262–286 (late15 / late / sweep), late15 held 298. SUNSET BAY, the corners the wide
+straights run into (the MERIDIAN GT at its ceiling, PRO TROPHY 1's):
+Harbour Gate holds (best clean 275, the quickest off the tarmac 297);
+Cliff Sweep, the bluff and Palm Row are flat out and no line off the
+tarmac beats the best on it (195 / 161 / 188), though a wide one costs
+only 1–12 ticks there. **Shell Corner does not hold, and did not on int7:**
+a held line aiming 4 waypoints ahead 12 texels inside cuts its inside grass
+for 41 ticks and takes 211 against the best clean 217 — tick for tick the
+same on int7's floor (the extra width ends 160 texels before the bend).
+Walling the inside at the kerb was tried and reverted: a held wall-slide
+then took 200 against 220. `test_sunset_bays_wide_straights_open_no_line_off_the_tarmac[shell-corner]`
+is a strict xfail with these numbers; it needs the owner's call (grass is
+5/256 a tick of drag above its cap: a short cut at speed is cheap).
+
+*Frames* (`frame_scan.py 9`, WORLD GP 1, the pack through the dirt):
+NTSC worst 230 of 262 lines (87.8 %), PAL 268 of 312 (int7 269), none
+dropped.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

@@ -198,7 +198,7 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
             for i in range(1, 6):
                 c, p = cars[i], prev[i]
                 online[i] |= c["LN"] < NL
-                off[i] += c["SURF"] >= 2 or LW.offroad(floor.surf(c["X"], c["Y"]))
+                off[i] += 2 <= c["SURF"] <= 4 or LW.offroad(floor.surf(c["X"], c["Y"]))
                 jumps[i] += abs(LW.wrap(c["X"] - p["X"])) > 24 or abs(LW.wrap(c["Y"] - p["Y"])) > 24
             prev, tick = cars, now
         cars = s.g.cars()
@@ -373,7 +373,8 @@ def resolved(model, tune, driver, hard=False):
     worked out in Python from the catalogue (field_design.Tables)."""
     import field_design as FD
     r = FD.tables().car(model, tune, driver)
-    return {"MODEL": model, "ACCROW": r["ACCROW"], "AISPD": r["AISPD"], "AITOP": r["AITOP"]}
+    return {"MODEL": model, "ACCROW": r["ACCROW"], "AISPD": r["AISPD"], "AISPDD": r["AISPDD"],
+            "AITOP": r["AITOP"]}
 
 
 @pytest.mark.parametrize("event,hard", [(0, False), (0, True), (3, False), (3, True), (11, True)])
@@ -616,7 +617,7 @@ class Runs:
                 return t, off, vmin, rescues
             self.s.m.advance(1, pad1=pad_for(cars, c))
             ev = self.s.g.race("US_EV")
-            off += c["SURF"] >= 2 or bool(ev & EV_WALL)
+            off += 2 <= c["SURF"] <= 4 or bool(ev & EV_WALL)
             rescues += bool(ev & EV_RESCUE)
             vmin = min(vmin, c["SPD"])
         return None, off, vmin, rescues
@@ -768,7 +769,8 @@ def test_red_mesas_narrows_cannot_be_cut():
     runs (to 823..1098/256 texel a tick, 60..80 % of its top speed, from
     one or two waypoints before its first corner, on the line or 4..6
     texels to its left — the quickest clean line found, 1000 from 8 at -4,
-    199 ticks, is among them), field_sweep's
+    199 ticks, is among them; int9, the Narrows on dirt: 900 from 7, 216
+    ticks, searched in 20s around it, ~1.5 % of the top speed), field_sweep's
     drivers as they drive, late15 with its throttle held, and held lines
     aiming 2, 3 or 4 waypoints ahead and up to 24 texels either side of the
     line (the audit's quickest cut: 4 ahead, 4 texels right). no_shortcut
@@ -782,12 +784,76 @@ def test_red_mesas_narrows_cannot_be_cut():
         D.rivals_away(s)
         r = Runs(s, 3, w0, w1, end)
         runs = {f"braked to {vb} from {wb} lat {lat}": r.aim(2, lat, w0 + wb, vb)
-                for lat in (0, -4, -6) for wb in (7, 8) for vb in (823, 900, 961, 1000, 1020, 1040, 1098)}
+                for lat in (0, -4, -6) for wb in (7, 8)
+                for vb in (823, 860, 880, 900, 920, 940, 961, 1000, 1020, 1040, 1098)}
         runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late15", "sweep")})
         runs["late15 held"] = r.driver("late15", held=True)
         runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
                      for k in (2, 3, 4) for lat in (0, -4, -8, -16, -24, 4, 8, 16, 24)})
     no_shortcut(f"the Narrows, {BB.describe(7, parts)}", runs)
+
+
+def sunset_runs(v: int, before: int, after: int, model: int, parts: tuple, event: int) -> dict:
+    """(int9) SUNSET BAY's corner at control point `v`, entered off one of its
+    widened straights: the car `model` with `parts` (rivals parked, every run
+    from one state: Runs) put on the line `before` waypoints before the
+    corner at its top speed and timed to `after` waypoints past it. Braked
+    runs (to 64..92 % of its top speed in steps of 2 %, from 4 or 6
+    waypoints before the corner, on the line or 8 texels either side — the
+    extra width's turn-in points), field_sweep's drivers as they drive,
+    late15 with its throttle held, and held lines aiming 2, 3 or 4 waypoints
+    ahead and up to 24 texels either side of the line."""
+    w0, w1, end = chicane_waypoints(0, v, v, before, after)
+    with Session() as s:
+        onto_grid(s, event, model=model, parts=sum(1 << p for p in parts))
+        D.to_green(s)
+        D.rivals_away(s)
+        vmax = s.g.cars()[0]["VMAX"]
+        r = Runs(s, 0, w0, w1, end)
+        runs = {f"braked to {vb} from {wb} lat {lat}": r.aim(2, lat, w0 + wb, vb)
+                for lat in (0, -8, 8) for wb in (before - 6, before - 4)
+                for vb in [int(vmax * k / 100) for k in range(64, 93, 2)]}
+        runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late3", "sweep")})
+        runs["late15 held"] = r.driver("late15", held=True)
+        runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
+                     for k in (2, 3, 4) for lat in (0, -8, -16, -24, 8, 16, 24)})
+    return runs
+
+
+@pytest.mark.parametrize("v,before,after", [
+    (0, 10, 4),
+    pytest.param(4, 10, 4, marks=pytest.mark.xfail(strict=True, reason=(
+        "int9, OPEN (not the widths): a held line aiming 4 waypoints ahead 12 texels inside cuts "
+        "Shell Corner's inside grass for 41 ticks and takes 211 against the best clean line's 217 "
+        "(1142..1154 from W0 + 6, 16 texels inside) — tick for tick the same on the int7 floor, "
+        "before the widths (the record). Walling the inside at the kerb (tried, reverted) made a "
+        "held wall-slide quicker still: 200 against 220")))],
+    ids=["harbour-gate", "shell-corner"])
+def test_sunset_bays_wide_straights_open_no_line_off_the_tarmac(v, before, after):
+    """Int9 (the owner: "wider in certain straightaways on the first race
+    ... but narrow into the curve"): SUNSET BAY's five long straights are 68
+    wide, back to 48 for 160 texels before each bend. The owner's binding
+    rule, whole (no_shortcut): through the corner each widened straight runs
+    into — Harbour Gate (control point 0, R 260, the tightest, off the Palm
+    Row straight) and Shell Corner (4, R 300, off the bluff) — no line that
+    leaves the tarmac is quicker than the best line on it, and one off it
+    OFF_TARMAC ticks or more is CUT_MARGIN slower. The quickest car SUNSET
+    BAY's events bring: PRO TROPHY 1's class car (MERIDIAN GT) at its
+    ceiling. Every run from one state (Runs); the braked reference searched
+    in 2 % steps of the top speed (int6).
+
+    Measured (int9): Harbour Gate holds — best clean 275 (1001 from W0 + 6,
+    8 texels in; late as it drives 275), the quickest line off the tarmac
+    297. Shell Corner does not, and did not before the widths: the
+    xfail's reason. The three flat-out bends the other wide straights run
+    into (Cliff Sweep, the bluff, Palm Row: 2, 3, 10) were probed with the
+    same runs outside the suite: no line off the tarmac beats the best on it
+    (195 / 161 / 188, held flat out), though a wide one there costs only
+    1-12 ticks, under CUT_MARGIN — a flat-out kink's grass is cheap."""
+    import builds as BB
+    parts = BB.ceiling(5)
+    runs = sunset_runs(v, before, after, 5, parts, 6)
+    no_shortcut(f"SUNSET BAY's control point {v}, {BB.describe(5, parts)}", runs)
 
 
 # --- what a career can bring (round 4's remediation; phase 2) --------------------------

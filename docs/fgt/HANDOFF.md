@@ -97,6 +97,28 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int9: SUNSET BAY's wide straights, RED MESA's dirt**
+(`claude/fgt-int9-width-dirt`, from int7 `01889074`; ROM `88b685ba…`,
+silent `e938e718…`; ROM0 2,182 B free, FARCODE 26,181 B free). The record:
+`docs/audit/forge_gt-phase2-balance.md` §7 "int9". SUNSET BAY's five long
+straights are 68 wide, 48 again 160 texels before each bend (`track_defs`
+`widths`); RED MESA's dry wash (the Narrows' braking zone, the chicane, the
+straight after it, the Dry Wash bend) is dirt, surface 7: the circuit, not
+run-off — its own grip table (GRIPD), 3/4 pull, 13/16 brakes, a 10° held
+drift; the rivals' lines baked with it and paced on dirt by their tyres'
+own scale (CF_AISPDD, the dirt cells in `lnb`). Floors 236 / 236 tiles.
+Solo laps re-measured (SUNSET BAY unchanged within 0.16 s; RED MESA
++0.55..+1.88 s); three GRIP levels on RED MESA now 0.57–1.47 s a lap (int7
+0.25–0.53). Fields NOT re-designed: `test_every_field_is_the_designers_own`
+(STREET CUP 2, WORLD GP 1) and the HARD pole windows of PRO TROPHY 1 and
+WORLD GP 1 (by 0.01–0.02 s) are red until the field pass. Races: stock 2nd
+on all four; ceiling wins ROOKIE CUP 1, STREET CUP 2, WORLD GP 1 (late);
+PRO TROPHY 1's ceiling row is 2nd +0.28 — the scripted driver's pass offset
+grows with the road's width, not the game (§7). **Open:** Shell Corner's
+inside grass cut (211 against a best clean 217, the same on int7; a strict
+xfail) needs the owner's call; `field_sweep.pad_for`'s pass offset on a
+narrowing road.
+
 **int6: the int5 audit-1's remediation** (`claude/fgt-int6`, from
 `c959fde9`; ROM `b11fbadb…`, silent `42bfb0f5…`; ROM0 2,462 B free, ROM asset space 15,972 B below FARCODE, unchanged). The record:
 `docs/audit/forge_gt-phase2-balance.md` §7 "int6". **D1 closed:** RED

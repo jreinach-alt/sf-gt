@@ -754,7 +754,8 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
 
     def on_line(i, line):
         p = pace[i]
-        return LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], line, laps=2)[1] / 60.0
+        return LM.predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], line, laps=2,
+                          aispdd=p.get("AISPDD", p["AISPD"]))[1] / 60.0
     for car, by, t0, ticks, _near in r["lets"]:
         assert by, f"rival {car} lifted at {t0 / 60:.1f} s with nobody passing it"
         for b in by:
