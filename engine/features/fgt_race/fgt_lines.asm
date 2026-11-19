@@ -63,8 +63,10 @@ LB_P   = US_LNB + 22                    ; P, three words: pairs 0/1, 0/2, 1/2
 LB_WS  = US_LNB + 28                    ; waypoint -> station
 LB_C   = US_LNB + 30                    ; the checkpoints
 LB_S   = US_LNB + 32                    ; stations a lap
-LB_WORDS = 17
-.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not seventeen words"
+LB_DF  = US_LNB + 34                    ; (int9) the dirt cells: from ...
+LB_DT  = US_LNB + 36                    ; ...to (exclusive; DF = DT: none)
+LB_WORDS = 19
+.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not nineteen words"
 CAR_ST    = US_CARS + CF_ST * FGT_CAR_STRIDE
 CAR_SF    = US_CARS + CF_SF * FGT_CAR_STRIDE
 CAR_LN    = US_CARS + CF_LN * FGT_CAR_STRIDE
@@ -105,6 +107,7 @@ CAR_PCAR  = US_CARS + CF_PCAR * FGT_CAR_STRIDE
 CAR_PACC  = US_CARS + CF_PACC * FGT_CAR_STRIDE
 CAR_ABRT  = US_CARS + CF_ABRT * FGT_CAR_STRIDE
 CAR_PGAP  = US_CARS + CF_PGAP * FGT_CAR_STRIDE
+.assert LB_WORDS * 2 = 38, error, "fgt_lines: fgtl_arm indexes fgtl_trk at track * 38"
 FGTL_ST   = fgt_lines_st_bin
 FGTL_CELL = fgt_lines_cell_bin
 FGTL_CURVE = fgt_lines_st_bin + FGT_LN_CURVE
@@ -235,6 +238,7 @@ fgtl_trk:
     .word .ident(.sprintf("FGT_LN_T%d_P2", TI))
     .word .ident(.sprintf("FGT_LN_T%d_WS", TI)), .ident(.sprintf("FGT_LN_T%d_C", TI))
     .word .ident(.sprintf("FGT_LN_T%d_S", TI))
+    .word .ident(.sprintf("FGT_LN_T%d_DF", TI)), .ident(.sprintf("FGT_LN_T%d_DT", TI))
 .endrepeat
 ; per circuit and grid slot (0 = pole; fgtr_slot says which car takes which):
 ; the slot's station, fraction, lane and offset from the lane (8.8)
@@ -422,12 +426,17 @@ fgtl_arm:
     stz a:US_PASSN
     lda z:FGT_TRACK
     asl
-    sta z:RC_T
-    .repeat 4
+    sta z:RC_T                          ; * 2
+    asl
+    clc
+    adc z:RC_T
+    sta z:RC_T                          ; * 6
+    lda z:FGT_TRACK
+    .repeat 5
         asl
     .endrepeat
     clc
-    adc z:RC_T                          ; track * 34
+    adc z:RC_T                          ; track * 38 (LB_WORDS * 2)
     tax
     ldy #0
 @lnb:
@@ -995,6 +1004,19 @@ fgtl_pace:
     cmp a:CAR_CELL, x
     beq @eased
     sta a:CAR_CELL, x
+    ; (int9) the cell's surface: dirt from LB_DF to LB_DT (the bake's dirt
+    ; cells: lines_bake.py), else the road
+    ldy #SURF_ROAD
+    lda a:LN_T0
+    cmp a:LB_DF
+    bcc :+
+    cmp a:LB_DT
+    bcs :+
+    ldy #SURF_DIRT
+:   .a16
+    .i16
+    tya
+    sta a:CAR_LSURF, x
     lda a:CAR_LN, x
     asl
     tay
@@ -1005,13 +1027,20 @@ fgtl_pace:
     tax
     lda f:FGTL_CELL, x
     plx
-    ; target = code * pace >> 4, as fgtr_ai's (code: 32nds of a texel a tick)
+    ldy a:CAR_LSURF, x
+    ; target = code * pace >> 4, as fgtr_ai's (code: 32nds of a texel a tick;
+    ; the pace on a dirt cell CAR_AISPDD, the dirt code's own scale)
     ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced
     ; sep/rep); X is the car throughout (I16), the A8 loads are bytes
     sep #$20
     .a8
     sta a:$4202
     lda a:CAR_AISPD, x
+    cpy #SURF_DIRT
+    bne :+
+    lda a:CAR_AISPDD, x
+:   .a8
+    .i16
     sta a:$4203
     xba                                 ; eight cycles before RDMPY is valid
     xba
@@ -1338,11 +1367,7 @@ fgtl_tick:
     lda f:fgt_stats_bin, x              ; 1/65536 texel per tick, per tick
     plx
     ldy a:CAR_SURF, x
-    cpy #SURF_GRASS
-    bcc :+
-    lsr
-:   .a16
-    .i16
+    jsr fgtr_pull                       ; (half off the road, 3/4 on dirt)
     clc
     adc a:CAR_SPF, x
     tay
@@ -1723,7 +1748,7 @@ fgtl_place:
     .i16
     cmp #FGT_LN_TARMAC
     bcs :+
-    lda #SURF_ROAD
+    lda a:CAR_LSURF, x                  ; (the road, or int9's dirt)
     sta a:CAR_SURF, x
     rts
 :   .a16
@@ -3502,7 +3527,18 @@ fgtl_here:
     sep #$20
     .a8
     sta a:$4202
+    lda a:CAR_LSURF, x                  ; (int9: this car's cell dirt?)
+    cmp #SURF_DIRT
+    beq @hdirt
     lda a:CAR_AISPD, y                  ; ...times that car's share
+    bra @hmul
+@hdirt:
+    .a8
+    .i16
+    lda a:CAR_AISPDD, y                 ; ...its share on dirt
+@hmul:
+    .a8
+    .i16
     sta a:$4203
     xba                                 ; eight cycles before RDMPY is valid
     xba

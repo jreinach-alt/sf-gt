@@ -58,6 +58,10 @@ def a_lat(grip: int) -> float:          # texels/frame^2 of lateral grip
     return 0.030 + 0.0022 * grip
 
 
+def a_lat_dirt(grip: int) -> float:     # (int9) on DIRT: less grip, and each
+    return 0.015 + 0.0028 * grip         # level worth ~1.3x what it is on tarmac
+
+
 def brake(brk: int) -> float:
     return 0.045 + 0.0030 * brk
 
@@ -86,6 +90,17 @@ SLIP_FREE_DEG = 4.0            # slip the tyres take without scrubbing speed: AL
 # TICK: ok — per race tick, and a race tick is 1/60 s on either console (game/forge_gt/scenes/race.asm)
 SLIP_BACK_DEG = 1.5            # per tick: how fast a slide comes back to the
                                # held angle once the brake is released
+# DIRT (int9; the art bible's surface code 7: a racing surface, part of the
+# circuit, not run-off — no cap, no drag, not "off the road"): its own grip
+# table (a_lat_dirt), the pull and the brakes at these shares (the kernel's
+# arithmetic: a - a/4, b - (3b + 8)/16), and the nose may lead the tyres by
+# SLIP_HOLD_DIRT under steering alone (the car drifts on its own), all of it
+# taken without scrubbing speed, as on tarmac (SLIP_FREE = SLIP_HOLD there)
+DIRT_PULL = 0.75
+DIRT_BRAKE = 13.0 / 16.0
+# TICK: ok — an angle, not a rate
+SLIP_HOLD_DIRT_DEG = 10.0
+SLIP_FREE_DIRT_DEG = 10.0
 GRASS_CAP, GRASS_DRAG = 2.2, 0.020
 SAND_CAP, SAND_DRAG = 1.4, 0.040
 # HARD (an option, kept with the career): the player's car is held to less on
@@ -97,6 +112,10 @@ AI_PACE = 0.94                 # a rival takes a corner at this share of the
 REF_A_LAT = 0.060              # the lateral grip the racing line's advised
                                # speeds were computed for (the track
                                # pipeline's A_LAT, tools/fgt/trackgeom.py)
+# (int9) the grip level the reference stands for, and what that level holds
+# on dirt: the bake's dirt speeds are for it (tools/fgt/lines_bake.py)
+REF_GRIP = (REF_A_LAT - 0.030) / 0.0022
+REF_A_LAT_DIRT = 0.015 + 0.0028 * REF_GRIP
 
 
 def u16(v: float) -> bytes:
@@ -145,6 +164,17 @@ def tables() -> tuple[bytes, dict]:
     off["AISPD"] = len(out)
     for g in range(LEVELS):
         out += u16(AI_PACE * math.sqrt(a_lat(g) / REF_A_LAT) * 256.0)
+    # (int9) GRIPD[grip][band]: GRIP on dirt
+    off["GRIPD"] = len(out)
+    for g in range(LEVELS):
+        for b in range(BANDS):
+            v = max((b + 0.5) * BAND_W, 0.5)
+            out += u16(a_lat_dirt(g) / v * HEAD)
+    # (int9) AISPDD[grip]: AISPD on a dirt cell — the line's dirt speed (baked
+    # for REF_A_LAT_DIRT) scaled to this grip level's dirt grip
+    off["AISPDD"] = len(out)
+    for g in range(LEVELS):
+        out += u16(AI_PACE * math.sqrt(a_lat_dirt(g) / REF_A_LAT_DIRT) * 256.0)
     return bytes(out), off
 
 
@@ -541,6 +571,8 @@ def game_inc(off: dict) -> str:
           f"FGT_SLIP_HOLD = {int(round(SLIP_HOLD_DEG / 360.0 * 65536))}",
           f"FGT_SLIP_FREE = {int(round(SLIP_FREE_DEG / 360.0 * 65536))}",
           f"FGT_SLIP_BACK = {int(round(SLIP_BACK_DEG / 360.0 * 65536))}",
+          f"FGT_SLIP_HOLD_DIRT = {int(round(SLIP_HOLD_DIRT_DEG / 360.0 * 65536))}",
+          f"FGT_SLIP_FREE_DIRT = {int(round(SLIP_FREE_DIRT_DEG / 360.0 * 65536))}",
           f"FGT_GRASS_CAP = {int(round(GRASS_CAP * 256))}",
           f"FGT_GRASS_DRAG = {int(round(GRASS_DRAG * 256))}",
           f"FGT_SAND_CAP = {int(round(SAND_CAP * 256))}",

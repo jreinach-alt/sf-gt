@@ -28,7 +28,8 @@ fgt_sin's 1024 steps a turn hold exactly).
 LINES. Three real lines (INSIDE, MIDDLE, WIDE), each an offset from the
 centre in quarter texels at every station, set by its nearest bend — toward
 the bend's inside (or outside) by `bend` texels through it, by `lane` on the
-straights — smoothed and kept MARGIN inside the road's edge. Two LANES more:
+straights (int9: plus the extra half width of a widened straight) —
+smoothed and kept MARGIN inside the road's edge. Two LANES more:
 constant offsets either side of the centre (the grid's two columns), which
 the cars start on and leave for their own line one at a time once past the
 start line (the start maneuver: nobody crosses the road at the green).
@@ -39,7 +40,13 @@ counted as the grass it was drawn as.
 SPEED. Each line's speed comes from ITS OWN curvature (tracks_convert's
 reference car, a braking pass along its own length), converted to
 centre-line units, stored per CELL of two stations as the minimum over the
-cell and the next, in 32nds of a texel a tick.
+cell and the next, in 32nds of a texel a tick. On the circuit's DIRT (int9:
+track_defs `dirt`, centre-line distances) the reference car's grip is its
+dirt grip (gen_game_data.REF_A_LAT_DIRT) and its brakes DIRT_BRAKE of
+tarmac's; the dirt CELLS — every cell whose code's span (it and the next)
+touches dirt — are one run per circuit, FGT_LN_T<t>_DF .. _DT (exclusive):
+there the kernel scales the code by the car's dirt pace (CF_AISPDD) and the
+car pulls DIRT_PULL of its tarmac pull (fgt_lines.asm fgtl_pace, fgtl_tick).
 
 PASSING. Per PAIR of real lines and cell: how many cells ahead the two stay
 at least PASS_SEP texels apart (a pass on the other line is safe while it
@@ -71,6 +78,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ART))
 import trackgeom as TG      # noqa: E402
 import track_defs           # noqa: E402
+import gen_game_data as GD  # noqa: E402
 from gen_tables import sin_table   # noqa: E402
 
 BAKED = (0, 1, 2, 3, 4, 5)   # every circuit
@@ -81,6 +89,8 @@ BLOCK = 16                   # stations between centre checkpoints
 A_LAT = 0.06                 # tracks_convert.py's reference car
 A_BRAKE = 0.07
 V_TOP = 8.0
+A_LAT_DIRT = A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT   # (int9) the reference car on dirt
+A_BRAKE_DIRT = A_BRAKE * GD.DIRT_BRAKE
 SPEED_UNITS = 32
 MARGIN = 11.0                # texels a line stays inside the road's edge
 GAUSS = 48.0                 # texels: the smoothing of a line's shape
@@ -268,6 +278,11 @@ def line_offsets(cl, bend, lane, past_weight, room):
     """a line's offset per dense sample, texels, + = right of travel."""
     side, dist = nearest_side(cl, bends(cl), past_weight)
     t = smoothstep(1.0 - dist / 160.0)
+    # (int9) a straight widened past the nominal road (track_defs `widths`;
+    # not the start straight, piece 0): its lanes spread by the extra half
+    # width, so the lines run side by side there (+-18 on a 68-wide straight)
+    extra = np.where(cl.piece != 0, np.maximum(cl.hw - TG.ROAD_HALF, 0.0), 0.0)
+    lane = lane + math.copysign(1.0, lane) * extra
     g = side * (lane + (bend - lane) * t)
     left, right = room
     for _ in range(4):
@@ -290,13 +305,15 @@ def line_speed(cl, g):
     dh = (np.roll(h, -1) - np.roll(h, 1) + math.pi) % (2 * math.pi) - math.pi
     dh = gauss_smooth(dh / 2.0, 4.0)
     kap = np.abs(dh) / np.maximum(seg, 1e-6)
-    v = np.where(kap > 1e-9, np.sqrt(A_LAT / np.maximum(kap, 1e-9)), V_TOP)
+    a_lat = np.where(cl.dirt, A_LAT_DIRT, A_LAT)           # (int9: the dirt's grip)
+    a_brk = np.where(cl.dirt, A_BRAKE_DIRT, A_BRAKE)
+    v = np.where(kap > 1e-9, np.sqrt(a_lat / np.maximum(kap, 1e-9)), V_TOP)
     v = np.minimum(v, V_TOP)
     n = cl.n
     for _ in range(2):
         for i in range(n - 1, -1, -1):
             nxt = v[(i + 1) % n]
-            lim = math.sqrt(nxt * nxt + 2 * A_BRAKE * seg[i])
+            lim = math.sqrt(nxt * nxt + 2 * a_brk[i] * seg[i])
             if v[i] > lim:
                 v[i] = lim
     k = seg / cl.ds
@@ -470,6 +487,20 @@ def bake(t: int) -> Baked:
             ii = (np.arange(int(a), int(e) + 1)) % cl.n
             code[c] = min(255, int(math.floor(vc[ii].min() * SPEED_UNITS)))
         b.v.append(code)
+    # ---- (int9) the dirt cells: those whose code's span touches dirt, one run
+    dc = np.zeros(S // CELL, dtype=bool)
+    for c in range(S // CELL):
+        a = b.st_s[c * CELL]
+        e = a + 2 * CELL * (L / S)
+        ii = (np.arange(int(a), int(e) + 1)) % cl.n
+        dc[c] = bool(cl.dirt[ii].any())
+    on = np.nonzero(dc)[0]
+    if len(on) == 0:
+        b.dirt = (0, 0)
+    else:
+        if on[-1] - on[0] + 1 != len(on) or on[0] == 0 or on[-1] == S // CELL - 1:
+            raise BakeError(f"track {t}: the dirt cells are not one run inside the lap")
+        b.dirt = (int(on[0]), int(on[-1]) + 1)
     # ---- passing: per pair of real lines, per cell, the window ---------------
     nc = S // CELL
     apart = np.zeros((len(PAIRS), nc), dtype=bool)
@@ -582,6 +613,8 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
     for b in bs:
         t = b.t
         L.append(f"FGT_LN_T{t}_S = {b.S}")
+        L.append(f"FGT_LN_T{t}_DF = {b.dirt[0]}           ; the dirt cells, from")
+        L.append(f"FGT_LN_T{t}_DT = {b.dirt[1]}           ; ...to (exclusive)")
         L.append(f"FGT_LN_T{t}_NWP = {b.N_WP}")
         for g, (st, sf, lane, lat) in enumerate(b.grid):
             L.append(f"FGT_LN_T{t}_GRID{g}_ST = {st}")
@@ -596,6 +629,8 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
 
 def report(b: Baked, png: Path | None = None):
     cl = b.cl
+    if b.dirt[1]:
+        print(f"track {b.t}: dirt cells {b.dirt[0]}..{b.dirt[1] - 1} (stations {2 * b.dirt[0]}..{2 * b.dirt[1] - 1})")
     print(f"track {b.t} {cl.name}: {b.L:.0f} texels, {b.S} stations of {b.L / b.S:.3f}; "
           f"the kernel's centre within {b.cerr:.2f} texels of the true one, chords "
           f"{b.chord_range[0]:.2f}..{b.chord_range[1]:.2f} texels")

@@ -85,7 +85,7 @@ JOY_R      = 1 << 4
 ; --- the cars block (state.toml `cars`): field f of car c at f * 12 + c * 2 ---
 FGT_N_CARS     = 6
 FGT_CAR_STRIDE = FGT_N_CARS * 2         ; bytes per field
-FGT_CAR_FIELDS = 68
+FGT_CAR_FIELDS = 70
 .enum
     CF_X                        ; world position, whole texels
     CF_Y                        ;   (CF_Y = CF_X + 1: the axis-pair rule)
@@ -171,8 +171,13 @@ FGT_CAR_FIELDS = 68
                                 ; signed: fgtl_pass — a pass that gains nothing in
                                 ; FGT_LN_GAIN turns gives up) and the pass's
                                 ; window (high byte: CF_ABRT's, should it give up)
+    CF_AISPDD                   ; (int9) CF_AISPD on a dirt cell (fgtr_stats:
+                                ; FGT_OFF_AISPDD, times the driver's share)
+    CF_LSURF                    ; (int9) a follower's line's surface at its cell:
+                                ; SURF_ROAD or SURF_DIRT (fgtl_pace, from the
+                                ; circuit's dirt cells; fgtl_place writes it)
 .endenum
-.assert CF_PGAP + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
+.assert CF_LSURF + 1 = FGT_CAR_FIELDS, error, "forge_gt.inc: the car field list does not match FGT_CAR_FIELDS"
 
 ; this frame's controls
 CTL_GAS   = 1 << 0
@@ -231,8 +236,12 @@ SURF_SAND  = 3
 SURF_WALL  = 4
 SURF_START = 5                  ; the start / finish line: road
 SURF_PAINT = 6                  ; painted run-off: road
-; (the kernel folds every code above SURF_WALL into SURF_ROAD when it reads
-; the surface, so a car's CF_SURF is only ever one of the five above)
+SURF_DIRT  = 7                  ; (int9) dirt: the circuit, not run-off — its own
+                                ; grip (FGT_OFF_GRIPD), 3/4 of the pull, 13/16 of
+                                ; the brakes, a wider held slip; no cap, no drag
+; (the kernel folds the start line and painted run-off into SURF_ROAD when it
+; reads the surface, so a car's CF_SURF is only ever road, kerb, grass, sand,
+; wall or dirt; "off the road" is SURF_GRASS..SURF_WALL, never dirt)
 
 ; --- the save block (state.toml `sav`, 64 bytes) -----------------------------
 SV_MAGIC   = 0                  ; 'F', then the format's version (SV_VER)

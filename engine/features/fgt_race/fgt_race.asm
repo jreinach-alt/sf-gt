@@ -43,6 +43,8 @@ CAR_STUCK    = US_CARS + CF_STUCK * FGT_CAR_STRIDE
 CAR_LOST     = US_CARS + CF_LOST * FGT_CAR_STRIDE
 CAR_PROG     = US_CARS + CF_PROG * FGT_CAR_STRIDE
 CAR_AITOP    = US_CARS + CF_AITOP * FGT_CAR_STRIDE
+CAR_AISPDD   = US_CARS + CF_AISPDD * FGT_CAR_STRIDE
+CAR_LSURF    = US_CARS + CF_LSURF * FGT_CAR_STRIDE
 .assert US_PROGI < (1 << 13), error, "fgt_race: US_PROGI left the low-RAM mirror"
 .assert CAR_Y = CAR_X + FGT_CAR_STRIDE && CAR_FY = CAR_FX + FGT_CAR_STRIDE && CAR_OY = CAR_OX + FGT_CAR_STRIDE, error, "fgt_race: the y-axis fields are not one stride after the x-axis fields"
 RC_MAG   = ES_FGT_RC + 0                ; |unit component| (0..256)
@@ -66,7 +68,7 @@ RC_D2    = ES_FGT_RC + 38
 .assert FGT_GAME_FORMAT = 1, error, "fgt_race: fgt_game.inc format changed"
 .assert GR_REC = 16 && US_GRID_SIZE = GR_REC * FGT_N_CARS, error, "fgt_race: the grid block is not six 16-byte records"
 .assert US_GRID + US_GRID_SIZE <= (1 << 13), error, "fgt_race: the grid block left the low-RAM mirror"
-.assert ES_R_FGT_STATS_SIZE >= FGT_OFF_AISPD + FGT_LEVELS * 2, error, "fgt_race: the stats claim is smaller than the generated tables"
+.assert ES_R_FGT_STATS_SIZE >= FGT_OFF_AISPDD + FGT_LEVELS * 2, error, "fgt_race: the stats claim is smaller than the generated tables"
 
 FGT_WORLD_MASK = (1 << 12) - 1          ; the world torus, texels
 FGT_GRID_REC   = 6                      ; bytes per grid slot record
@@ -347,6 +349,19 @@ fgtr_stats:
 :   .a16
     .i16
     sta a:CAR_AISPD, x
+    lda z:RC_T                          ; (int9) ...and on a dirt cell
+    asl
+    phx
+    tax
+    lda f:fgt_stats_bin + FGT_OFF_AISPDD, x
+    plx
+    lsr
+    cmp #255
+    bcc :+
+    lda #255
+:   .a16
+    .i16
+    sta a:CAR_AISPDD, x
     FGTR_LEVEL 3                        ; brk
     asl
     phx
@@ -556,7 +571,10 @@ fgtr_arm_far:
     ; ---- the driver: its share of the corner pace, and of the top speed -------
     ply
     cpx #0
-    beq @nodriver                       ; (the player's car has none)
+    bne :+
+    jmp @nodriver                       ; (the player's car has none)
+:   .a16
+    .i16
     sep #$20
     .a8
     lda a:fgt_driver_tab + 0, y
@@ -578,6 +596,29 @@ fgtr_arm_far:
 :   .a16
     .i16
     sta a:CAR_AISPD, x
+    ; (int9) the same share of its dirt pace
+    ; WIDTH-RISK: one A8 window for the multiplier ports (a balanced sep/rep)
+    sep #$20
+    .a8
+    lda a:fgt_driver_tab + 0, y
+    sta a:$4202
+    lda a:CAR_AISPDD, x
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 7
+        lsr                             ; / 128
+    .endrepeat
+    cmp #255
+    bcc :+
+    lda #255
+:   .a16
+    .i16
+    sta a:CAR_AISPDD, x
     ; top speed * share / 256: two byte products (the top speed is 8.8)
     sep #$20
     .a8
@@ -1467,14 +1508,22 @@ fgtr_grip:
     lda a:CAR_GRIPROW, x
     clc
     adc z:RC_BAND
+    ldy a:CAR_SURF, x
+    cpy #SURF_DIRT
+    bne :+
+    clc
+    adc #(FGT_OFF_GRIPD - FGT_OFF_GRIP) ; (int9) dirt: its own row
+:   .a16
+    .i16
     phx
     tax
     lda f:fgt_stats_bin, x
     plx
-    ldy a:CAR_SURF, x
     cpy #SURF_GRASS
     bcc :+
-    lsr
+    cpy #SURF_DIRT
+    bcs :+
+    lsr                                 ; grass and sand: half
 :   .a16
     .i16
     sta z:RC_T                          ; this frame's grip
@@ -1503,7 +1552,25 @@ fgtr_grip:
     and #CTL_HAND
     bne @loose
     cpy #SURF_GRASS
-    bcs @loose
+    bcc @held
+    cpy #SURF_DIRT
+    bcc @loose
+    ; (int9) on dirt the nose may lead by FGT_SLIP_HOLD_DIRT under steering
+    ; alone: the car drifts on its own
+    lda z:RC_D0
+    cmp #(FGT_SLIP_HOLD_DIRT + 1)
+    bcc @have
+    sbc #FGT_SLIP_BACK                  ; (carry set) a slide coming back
+    cmp #FGT_SLIP_HOLD_DIRT
+    bcs :+
+    lda #FGT_SLIP_HOLD_DIRT
+:   .a16
+    .i16
+    sta z:RC_D0
+    bra @have
+@held:
+    .a16
+    .i16
     lda z:RC_D0
     cmp #(FGT_SLIP_HOLD + 1)
     bcc @have
@@ -1557,8 +1624,19 @@ fgtr_grip:
 :   .a16
     .i16
     lda z:RC_D0
+    cpy #SURF_DIRT                      ; (Y: the surface)
+    beq @freed
     sec
     sbc #FGT_SLIP_FREE
+    bra @free
+@freed:
+    .a16
+    .i16
+    sec
+    sbc #FGT_SLIP_FREE_DIRT             ; (int9) dirt: its wider hold, free
+@free:
+    .a16
+    .i16
     bcs :+
     rts                                 ; inside what the tyres take for nothing
 :   .a16
@@ -1581,6 +1659,45 @@ fgtr_grip:
     .i16
     lda a:CAR_H, x
     sta a:CAR_VD, x
+    rts
+
+; --- fgtr_pull: the pull a surface leaves ------------------------------------
+; In: A = the acceleration row's entry (1/65536 texel a tick, a tick), Y = the
+; surface code. Out: A — halved on grass or sand, three quarters on dirt
+; (int9: a - a/4, gen_game_data.DIRT_PULL), else as it was. In/out A16 I16.
+; Clobbers Y on dirt; X kept.
+; WIDTH-RISK: stack balance — one PHA and one PLY, both A16/I16 (2 bytes)
+;
+; CONTRACT fgtr_pull
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = the pull, Y = the surface code (CF_SURF)
+;   out:      A = the pull that surface leaves
+;   clobbers: N, Z, C, V; Y on dirt
+;   assumes:  nothing
+;   tail:     rts
+fgtr_pull:
+    .a16
+    .i16
+    cpy #SURF_GRASS
+    bcc @as
+    cpy #SURF_DIRT
+    bcs @dirt
+    lsr
+@as:
+    .a16
+    .i16
+    rts
+@dirt:
+    .a16
+    .i16
+    pha
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc 1, s
+    ply                                 ; (drops the pushed word)
     rts
 
 ; --- fgtr_speed: throttle, brake, coast and the surface's drag ---------------
@@ -1620,11 +1737,7 @@ fgtr_speed:
     lda f:fgt_stats_bin, x              ; 1/65536 texel per frame, per frame
     plx
     ldy a:CAR_SURF, x
-    cpy #SURF_GRASS
-    bcc :+
-    lsr
-:   .a16
-    .i16
+    jsr fgtr_pull                       ; (half off the road, 3/4 on dirt)
     cpx #0
     bne @pull
     ldy a:US_MPULL                      ; ...and in too high a gear it labours
@@ -1658,9 +1771,31 @@ fgtr_speed:
 @brake:
     .a16
     .i16
-    lda a:CAR_SPD, x
+    lda a:CAR_BRAKE, x
+    ldy a:CAR_SURF, x
+    cpy #SURF_DIRT
+    bne :+
+    ; (int9) dirt: the brakes at 13/16 — b - (3b + 8) / 16, rounded (a car's
+    ; brakes are 11..23 a tick: shifts alone would leave 0.87..0.93 of them)
+    ; WIDTH-RISK: stack balance — one PHA and one PLY, both A16/I16 (2 bytes)
+    pha
+    asl
+    clc
+    adc 1, s                            ; 3b
+    adc #8                              ; (no carry in: b < 256)
+    lsr
+    lsr
+    lsr
+    lsr
+    eor #$FFFF
     sec
-    sbc a:CAR_BRAKE, x
+    adc 1, s
+    ply
+:   .a16
+    .i16
+    eor #$FFFF
+    sec
+    adc a:CAR_SPD, x                    ; the speed less the brakes
     bcs @surf
     lda #0
     bra @surf
@@ -1829,6 +1964,8 @@ fgtr_surface:
     and #255
     cmp #(SURF_WALL + 1)
     bcc :+
+    cmp #SURF_DIRT
+    beq :+                              ; (int9) dirt is its own surface
     lda #SURF_ROAD                      ; the start line and painted run-off
 :   .a16
     .i16

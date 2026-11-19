@@ -4,9 +4,10 @@ follower's lap worked out in Python.
 
 A rival on a baked line (engine/features/fgt_race/fgt_lines.asm) has no
 physics left to surprise anyone: its pace is the line's speed code for the
-cell times its AISPD, capped at its AITOP; under it the car pulls by its own
-acceleration row for its speed band, over it it slows at FGT_LN_DECEL; it
-runs CAR_SPD / 256 texels of centre line a tick (4096 a station). This module
+cell times its AISPD (int9: its AISPDD on the circuit's dirt cells), capped
+at its AITOP; under it the car pulls by its own acceleration row for its
+speed band (three quarters of it on dirt), over it it slows at FGT_LN_DECEL;
+it runs CAR_SPD / 256 texels of centre line a tick (4096 a station). This module
 repeats that integer arithmetic tick for tick, so a rival's lap ALONE (no
 contact, no pass, no catch-up) is a number the build knows — what the field
 design works from (tools/fgt/field_design.py), and what tests and
@@ -113,6 +114,7 @@ class Track:
         self.poff = [e[f"FGT_LN_T{t}_P{k}"] for k in range(3)]
         self.wsoff = e[f"FGT_LN_T{t}_WS"]
         self.coff = e[f"FGT_LN_T{t}_C"]
+        self.df, self.dt = e.get(f"FGT_LN_T{t}_DF", 0), e.get(f"FGT_LN_T{t}_DT", 0)
         self._p = {}
 
     # ---- the bytes ---------------------------------------------------------
@@ -122,6 +124,10 @@ class Track:
 
     def D(self, line: int, i: int) -> int:
         return s8(self.d.st[self.doff[line] + i])
+
+    def dirt(self, cell: int) -> bool:
+        """(int9) a dirt cell: fgtl_pace's LB_DF <= cell < LB_DT."""
+        return self.df <= cell < self.dt
 
     def code(self, line: int, cell: int) -> int:
         return self.d.cell[self.voff[line] + cell]
@@ -200,23 +206,38 @@ class Track:
         return x >> 4, (x & 15) << 4, y >> 4, (y & 15) << 4
 
     # ---- pace ------------------------------------------------------------------
-    def target(self, line: int, st: int, aispd: int, aitop: int) -> int:
-        return min((self.code(line, st >> 1) * aispd) >> 4, aitop)
+    def target(self, line: int, st: int, aispd: int, aitop: int, aispdd: int | None = None) -> int:
+        """the pace on `line` at station `st`: the cell's code times the
+        car's AISPD — its AISPDD on a dirt cell (int9; None: the AISPD) —
+        never past its AITOP."""
+        c = st >> 1
+        k = aispdd if (aispdd is not None and self.dirt(c)) else aispd
+        return min((self.code(line, c) * k) >> 4, aitop)
+
+
+def pull(a: int, dirt: bool) -> int:
+    """fgtr_pull on a follower's own surface: a - a/4 on dirt (int9)."""
+    return a - (a >> 2) if dirt else a
 
 
 def predict(tr: Track, aispd: int, aitop: int, accrow: int, line: int,
-            laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0) -> list:
+            laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0,
+            aispdd: int | None = None) -> list:
     """Ticks for each lap a follower alone runs on `line`, starting at
     station `st` (fraction `sf`) at speed `spd`; the first lap counted is the
-    one that begins at the first wrap of the station past 0."""
+    one that begins at the first wrap of the station past 0. `aispdd`
+    (int9): the car's pace scale on dirt cells (None: its AISPD there too —
+    only right on a circuit with no dirt)."""
+    if aispdd is None and tr.dt:
+        raise ValueError(f"track {tr.t} has dirt: predict needs the car's AISPDD")
     spf = 0
     out = []
     t = 0
     start = None
     while len(out) < laps and t < 60 * 60 * 20:
-        tgt = tr.target(line, st, aispd, aitop)
+        tgt = tr.target(line, st, aispd, aitop, aispdd)
         if spd < tgt:
-            a = tr.d.accel(accrow, spd) + spf
+            a = pull(tr.d.accel(accrow, spd), tr.dirt(st >> 1)) + spf
             spf = a & 255
             spd = min(spd + (a >> 8), tgt)
         else:
