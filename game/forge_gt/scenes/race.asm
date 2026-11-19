@@ -18,6 +18,7 @@
     .include "fgt_snd.asm"
     .include "fgt_cars.asm"
     .include "fgt_hud.asm"
+    .include "fgt_pause.asm"
     .include "fgt_fx.asm"
 
 ; --- enter: forced blank, NMI masked ----------------------------------------
@@ -267,6 +268,31 @@ tick:
 :   .a16
     .i16
     FGT_PROF 5
+    ; ---- the pause menu chose to leave (fgt_pause.asm, which has already
+    ; dropped the attempt and named the song to come): EXIT TO MENU is the
+    ; race -> menu edge, to EVENTS; RESTART RACE is this scene again, its
+    ; exit and enter run by the fade's switch — sm_request refuses the scene
+    ; that is running, so the request is the phase machine's own two bytes,
+    ; exactly as it would write them (next scene, phase 1: fade out) ---------
+    lda a:US_PMACT
+    beq @stay
+    cmp #FGPM_EXIT
+    sep #$20
+    .a8
+    beq @to_menu                        ; (one SM_SWITCH an edge a scope: the
+                                        ; macro's .defined reads a second as
+                                        ; this scope's own, undefined, symbol)
+    lda #::FGT_SCENE_RACE
+    sta z:ES_SM_CTL + 1                 ; next: the race again
+    lda #1
+    sta z:ES_SM_CTL + 2                 ; phase: fade out
+    jsr ::fade_start_out
+    rep #$20
+    .a16
+    rts
+@stay:
+    .a16
+    .i16
     ; ---- the race is over and its result shown: back to the front end ------
     lda z:US_PHASE
     cmp #3
@@ -287,6 +313,9 @@ tick:
     sta f:US_RES_TIME_LONG + 4
     sep #$20
     .a8
+@to_menu:
+    .a8
+    .i16
     SM_SWITCH "RACE", "MENU"
     rep #$20
     .a16

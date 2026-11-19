@@ -194,6 +194,15 @@ lapc    = "u16"          # the race time at the player's last lap line, race
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
+pmcur   = "u16"          # the pause menu's cursor: 0 RESUME, 1 RESTART RACE,
+                         # 2 EXIT TO MENU (fgt_hud/fgt_pause.asm)
+pmact   = "u16"          # ...what it chose that leaves the race: 0 nothing, 1
+                         # restart it, 2 back to the menu (scenes/race.asm acts)
+pmsnd   = "u16"          # ...the audio driver's state for its sounds: 0 held
+                         # as the pause left it, 1 STOP_SOUND_EFFECTS to send,
+                         # 2 PAUSE_MUSIC_PLAY_SFX to send, 3 effects play
+                         # (the music still held) — fgt_snd.asm fgsn_menu
+pmsfx   = "u16"          # ...a menu sound it wants played: SFX id + 1 (0: none)
 # The six cars, structure-of-arrays: FGT_CAR_FIELDS (68) fields of six u16,
 # field f of car c at  US_CARS + f * 12 + c * 2  (game/forge_gt/forge_gt.inc
 # names the fields and asserts the count). Car 0 is the player. One block so

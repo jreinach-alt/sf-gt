@@ -919,6 +919,19 @@ fgtr_tick:
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtr_tick"
     inc z:US_TICKS
+    ; ---- START pauses the race, on the grid or racing (not after the flag:
+    ; the result is the race's then), and the pause menu takes the pad until
+    ; it is left (fgt_pause.asm: RESUME, RESTART RACE, EXIT TO MENU) ---------
+    lda z:US_PHASE
+    cmp #2
+    bcs :+
+    jsl fgpm_tick_far
+    lda z:US_PAUSE
+    beq :+
+    dec z:US_TICKS                      ; paused: this was not a tick
+    rts
+:   .a16
+    .i16
     lda z:US_PHASE
     bne @racing
     ; ---- the grid: everything holds until the lights go out ----------------
@@ -950,33 +963,6 @@ fgtr_tick:
     jsr fgtr_engine
     jmp fgtr_camera
 @racing:
-    .a16
-    .i16
-    ; ---- START pauses a running race (not in its first second: the start
-    ; lights still own the banner's tiles then) -----------------------------
-    cmp #1
-    bne @run
-    lda z:US_CLOCK + 2
-    ora z:US_CLOCK + 4
-    beq @run
-    lda z:US_SUB
-    and #FGT_SUB_CATCH
-    bne :+                              ; a catch-up tick: the press was taken
-    lda z:ES_INP_PRESS
-    and #JOY_START
-    beq :+
-    lda z:US_PAUSE
-    eor #1
-    sta z:US_PAUSE
-    lda #EV_PAUSE
-    tsb z:US_EV
-:   .a16
-    .i16
-    lda z:US_PAUSE
-    beq @run
-    dec z:US_TICKS                      ; paused: this was not a tick
-    rts
-@run:
     .a16
     .i16
     ldx #0

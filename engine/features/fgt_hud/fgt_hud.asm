@@ -125,7 +125,8 @@ fgth_arm:
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  forced blank and the NMI masked; fgtb_arm has cleared the
 ;             surface; fgtc_arm has run (it owns OBSEL and the OBJ CHR)
-;   tail:     rtl (behind fgth_arm, a jsl away)
+;   tail:     jmp fgpm_arm_far (the pause menu's arm), which rtl's — behind
+;             fgth_arm, a jsl away
 fgth_arm_far:
     .a16
     .i16
@@ -300,7 +301,8 @@ fgth_arm_far:
     stz a:HD_OAM_HI + 0
     stz a:HD_OAM_HI + 2
     stz a:HD_OAM_HI + 4
-    rtl
+    jmp fgpm_arm_far                    ; the pause menu's glyphs and state
+                                        ; (fgt_pause.asm; it rtl's for us)
 .popseg
 
 ; --- fgth_stage: hand one changed dynamic cell to the VBlank upload ---------
@@ -655,7 +657,8 @@ fgth_badge:
     rts
 
 ; --- fgth_call: the start lights, then the banners ---------------------------
-; OAM 0..5 belong to whichever is showing. In/out A16 I16.
+; OAM 0..5 belong to whichever is showing; a pause shows its banner even on
+; the grid (the lights come back with the race). In/out A16 I16.
 ; WIDTH-RISK: one A8 store for the hi-table byte on each path, a balanced
 ; sep/rep around it.
 fgth_call:
@@ -673,6 +676,8 @@ fgth_call:
     dec z:HD_FLT
 :   .a16
     .i16
+    lda z:US_PAUSE                      ; paused (the grid too): the PAUSE
+    bne @banner                         ; banner over the pause menu's panel
     lda z:US_PHASE
     beq @grid
     cmp #1

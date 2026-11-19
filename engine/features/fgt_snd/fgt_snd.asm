@@ -305,6 +305,7 @@ fgsn_tick:
 @nopause:
     .a8
     .i16
+    jsr fgsn_menu                       ; the pause menu's sounds
     ; ---- a rocket start: the tyres spin up (its first tick, the one after
     ; the green — the green's own frame has the start's cue). rocket_squeal,
     ; not the low-priority tyre_squeal: that one waited for count_go to end
@@ -396,6 +397,91 @@ fgsn_tick:
     .i16
     rep #$20
     .a16
+    rts
+
+; --- fgsn_menu: the pause menu's sounds (fgt_hud/fgt_pause.asm) ----------------
+; The pause keys every voice off AND stops the driver playing effects, so a
+; menu sound would wait in the queue until the unpause. The menu's first sound
+; therefore asks the driver, one command a frame, to STOP_SOUND_EFFECTS (the
+; race's: the engine's held note, the rivals', any cue cut off by the pause —
+; nothing is left to come back on its own) and then PAUSE_MUSIC_PLAY_SFX (the
+; music still held, effects playing). From then until the menu is left the
+; engine and the rivals' voice send nothing (US_ENG_HOLD each frame), or the
+; engine's restart logic would start its note again under the menu; the
+; unpause's EV_PAUSE restarts both as it always has (US_ENG_KICK /
+; US_RIV_KICK). A pause left without a sound sends neither command: START,
+; START is the driver's PAUSE / UNPAUSE alone, as before the menu.
+; The menu's sound takes the queue from any race cue still waiting in it (a
+; cue has a lower id, which Tad_QueueSoundEffect would keep: tad-audio.inc
+; makes the queue's two bytes public for exactly this).
+; WIDTH-RISK: entered and left A8 I16 (fgsn_tick's window). US_PMSFX /
+; US_PMSND are words whose high byte is always nought (fgt_pause.asm writes
+; them whole, with values under 256): here only their low bytes are touched.
+; pha / pla are both A8 (a byte each).
+; CONTRACT fgsn_menu
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       US_PAUSE, US_PMSFX, US_PMSND
+;   out:      the menu's sound queued (US_PMSFX nought again); while paused,
+;             the next command of the sequence queued if the queue is free
+;             (US_PMSND stepped), and US_ENG_HOLD set once it has begun
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  after the pause's own command (fgsn_tick) in the same frame
+;   tail:     rts
+fgsn_menu:
+    .a8
+    .i16
+    lda a:US_PMSFX
+    beq @seq
+    dec a
+    pha
+    lda #0
+    sta a:US_PMSFX
+    lda #FGSN_QUEUE_FREE
+    sta z:::Tad_sfxQueue_sfx
+    pla
+    jsr ::Tad_QueueSoundEffect
+    lda a:US_PMSND
+    bne @seq
+    inc a:US_PMSND                      ; the first sound: the sequence begins
+@seq:
+    .a8
+    .i16
+    lda z:US_PAUSE
+    beq @off                            ; (A on RESUME: the unpause plays it)
+    lda a:US_PMSND
+    beq @out
+    cmp #3
+    bcs @hold
+    ldx #0
+    ldy #0
+    cmp #1
+    bne :+
+    lda #TadCommand::STOP_SOUND_EFFECTS
+    bra @cmd
+:   .a8
+    .i16
+    lda #TadCommand::PAUSE_MUSIC_PLAY_SFX
+@cmd:
+    .a8
+    .i16
+    jsr ::Tad_QueueCommand
+    bcc @hold                           ; the queue is busy: again next frame
+    inc a:US_PMSND
+@hold:
+    .a8
+    .i16
+    lda #1
+    sta a:US_ENG_HOLD                   ; (fgt_engine_send clears it)
+@out:
+    .a8
+    .i16
+    rts
+@off:
+    .a8
+    .i16
+    lda #0
+    sta a:US_PMSND                      ; (resumed: the unpause has the driver)
     rts
 
 ; --- fgsn_pitch: the pitch the engine should sound at this frame ---------------
