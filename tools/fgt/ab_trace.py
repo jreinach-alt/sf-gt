@@ -140,7 +140,7 @@ def drive_to_flag(g, t, events):
         if g.race("US_PHASE") == 1:
             racing += 1
             c = g.cars()[0]
-            tx, ty, _h, _spd, _hw, _fl = path[(c["WP"] + 3) % n]
+            tx, ty = play.aim(path, c["WP"] + 3, c)
             dx = ((tx - c["X"] + 2048) % 4096) - 2048
             dy = ((ty - c["Y"] + 2048) % 4096) - 2048
             want = math.degrees(math.atan2(dx, -dy)) % 360.0

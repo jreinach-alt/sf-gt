@@ -199,7 +199,7 @@ def autopilot(s: Session, path, c) -> dict:
     """The scripted driver's pad for this tick: aim three waypoints on, hold
     the line's advised speed scaled to the car's grip."""
     n = len(path)
-    tx, ty = path[(c["WP"] + 3) % n][:2]
+    tx, ty = D.play.aim(path, c["WP"] + 3, c)
     dx = ((tx - c["X"] + 2048) % 4096) - 2048
     dy = ((ty - c["Y"] + 2048) % 4096) - 2048
     err = ((math.degrees(math.atan2(dx, -dy)) - c["H"] / 65536.0 * 360.0 + 180) % 360) - 180

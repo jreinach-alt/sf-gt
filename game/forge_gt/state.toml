@@ -163,9 +163,11 @@ passn   = "u16"          # passes the followers have completed this race
 ls      = "u16[16]"       # a follower's working words (fgt_lines.asm: the
                          # race's direct page is full)
                          # TICK: ok — scratch, not a duration
-lnb     = "u16[17]"      # this circuit's sections of the baked lines (where
+lnb     = "u16[21]"      # this circuit's sections of the baked lines (where
                          # its headings, offsets, speeds, passing windows,
-                         # waypoints and checkpoints start; its stations):
+                         # waypoints and checkpoints start; its stations;
+                         # int9: its Y split's stations, B table and each
+                         # line's branch):
                          # fgt_lines.asm fgtl_arm copies them from fgtl_trk
 rkt     = "u16"          # the rocket start (fgt_race.asm fgtr_rocket): 0 no
                          # throttle pressed since the last beep, 1 pressed

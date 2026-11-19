@@ -82,7 +82,7 @@ with Session() as s:
         gaps = [dist[k] - dist[0] for k in range(1, 6)]
         true = 1 + sum(1 for g in gaps if g > 0)
         c = cars[0]
-        tx, ty = path[(c["WP"] + 3) % n][:2]
+        tx, ty = D.play.aim(path, c["WP"] + 3, c)
         pad = D.steer_to(c, tx, ty)
         adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
         if (f // 600) % 2 == 1:

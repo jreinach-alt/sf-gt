@@ -487,7 +487,10 @@ def through_the_dog_leg(s: Session, w0: int, w1: int, k: int, brake_at=None, bra
     n = len(path)
     base = s.at("US_CARS", "race")
     vmax = s.g.cars()[0]["VMAX"]
-    x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+    # (int9) W0 is in the Warehouse split since it was built: the car is put
+    # on its left-hand branch (the outside of the dog-leg, the line's side)
+    x, y = (int(round(v)) for v in play.aim(path, w0, None, side=-1))
+    hd = path[w0][2]
     for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
                     ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
                     ("WP", (w0 - 1) % n), ("STUCK", 0), ("LOST", 0)):
@@ -497,7 +500,7 @@ def through_the_dog_leg(s: Session, w0: int, w1: int, k: int, brake_at=None, bra
         c = s.g.cars()[0]
         if c["WP"] == w1:
             return t, walls
-        tx, ty = path[(c["WP"] + k) % n][:2]
+        tx, ty = play.aim(path, c["WP"] + k, c)
         pad = D.steer_to(c, tx, ty, dead=1.2)
         ahead = (c["WP"] - brake_at) % n if brake_at is not None else n
         if ahead < n // 2 and c["SPD"] > brake_to:
@@ -589,8 +592,9 @@ class Runs:
     the tick; without the restore it moved by 2). The car is then put on
     waypoint W0 at its top speed, facing along the line."""
 
-    def __init__(self, s: Session, track: int, w0: int, w1: int, end: int):
+    def __init__(self, s: Session, track: int, w0: int, w1: int, end: int, side: int = -1):
         self.s, self.track, self.w0, self.w1, self.end = s, track, w0, w1, end
+        self.side = side             # (int9) a W0 in a Y split: the branch it is put on
         self.path = s.g.load_path(track)
         self.n = len(self.path)
         s.m.advance(1, pad1={})
@@ -601,7 +605,8 @@ class Runs:
         s.m.write_bytes(W, 0, self.snap)
         base = s.at("US_CARS", "race")
         vmax = s.g.cars()[0]["VMAX"]
-        x, y, hd = path[w0][0], path[w0][1], path[w0][2]
+        x, y = (int(round(v)) for v in play.aim(path, w0, None, side=self.side))
+        hd = path[w0][2]
         for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
                         ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
                         ("WP", (w0 - 1) % self.n), ("STUCK", 0), ("LOST", 0)):
@@ -630,7 +635,7 @@ class Runs:
             vmin = min(vmin, c["SPD"])
         return None, off, vmin, rescues, wall
 
-    def aim(self, k: int, lat: float, brake_at=None, brake_to=0) -> tuple:
+    def aim(self, k: int, lat: float, brake_at=None, brake_to=0, side=None) -> tuple:
         """Steering at the line's waypoint k ahead, `lat` texels to its right:
         the throttle held throughout — or from waypoint `brake_at` to the
         chicane's end braking down to `brake_to` and holding it, then the
@@ -643,9 +648,8 @@ class Runs:
         def pad_for(_cars, c):
             if st["brake_at"] is not None and (c["WP"] - end) % n < n // 2:
                 st["brake_at"] = None                      # past the chicane: throttle
-            tx, ty, th = path[(c["WP"] + k) % n][:3]
-            th *= 2 * math.pi / 256
-            pad = D.steer_to(c, tx + math.cos(th) * lat, ty + math.sin(th) * lat, dead=1.2)
+            # (int9) through a Y split: on the branch `side`, or the one it is on
+            pad = D.steer_to(c, *play.aim(path, c["WP"] + k, c, lat, side), dead=1.2)
             if st["brake_at"] is not None and (c["WP"] - st["brake_at"]) % n < n // 2 \
                     and c["SPD"] > brake_to:
                 pad["y"] = True
@@ -654,11 +658,11 @@ class Runs:
             return pad
         return self._drive(pad_for)
 
-    def driver(self, name: str, held: bool = False) -> tuple:
+    def driver(self, name: str, held: bool = False, side=None) -> tuple:
         """field_sweep's driver `name` as it drives — or with its brake never
         pressed and the throttle held (`held`)."""
         import field_sweep as FS
-        state = {"side": 0, "hold": 0, "flip": 0, "driver": name}
+        state = {"side": 0, "hold": 0, "flip": 0, "driver": name, "branch": side}
 
         def pad_for(cars, _c):
             pad, _b = FS.pad_for(self.s.g, cars, self.path, state)

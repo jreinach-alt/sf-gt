@@ -113,6 +113,9 @@ class Track:
         self.poff = [e[f"FGT_LN_T{t}_P{k}"] for k in range(3)]
         self.wsoff = e[f"FGT_LN_T{t}_WS"]
         self.coff = e[f"FGT_LN_T{t}_C"]
+        # (int9) a Y split: its stations, B table and each line's branch
+        self.bs, self.bn = e.get(f"FGT_LN_T{t}_BS", 0), e.get(f"FGT_LN_T{t}_BN", 0)
+        self.boff, self.bside = e.get(f"FGT_LN_T{t}_B", 0), e.get(f"FGT_LN_T{t}_BSIDE", 0)
         self._p = {}
 
     # ---- the bytes ---------------------------------------------------------
@@ -120,8 +123,19 @@ class Track:
         """the chord heading at station i (-1 .. S + 1)."""
         return self.d.st[self.h0 + 1 + i]
 
+    def br(self, line: int, i: int) -> int:
+        """fgtl_br: through the split, the branch on the line's side (quarter
+        texels, signed), else 0."""
+        k = i - self.bs
+        if not 0 <= k < self.bn:
+            return 0
+        b = struct.unpack_from("<H", self.d.st, self.boff + 2 * k)[0]
+        return b if self.bside >> line & 1 else -b
+
     def D(self, line: int, i: int) -> int:
-        return s8(self.d.st[self.doff[line] + i])
+        """the line's offset from the centre line at station i, as the kernel
+        works it out: the byte, and through a split its branch (fgtl_dread)."""
+        return s8(self.d.st[self.doff[line] + i]) + self.br(line, i)
 
     def code(self, line: int, cell: int) -> int:
         return self.d.cell[self.voff[line] + cell]

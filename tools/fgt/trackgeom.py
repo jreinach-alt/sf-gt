@@ -169,13 +169,67 @@ def lattice_directions(pts):
 
 def from_def(tdef):
     """the centre line of a track definition (track_defs.TRACKS entry)."""
-    return CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"])
+    return CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"],
+                      splits=tdef.get("splits", ()))
+
+
+# --- Y splits (int9): a symmetric fork round an island ------------------------
+# A split sits on one AXIS-ALIGNED straight (the rivals' kernel takes a 16-bit
+# offset only where the right of travel is exactly 0 or +-1.0: fgtl_dn). The
+# centre line carries on straight through the middle of the island; the road
+# is two mirror-image BRANCHES either side of it, each at a lateral offset b(u)
+# (texels, u along the straight from the fork) from the centre: an S-bend out
+# (an arc of radius R turning to the lattice slope 1/3, a straight diagonal,
+# an arc back), a parallel run at b = B, and the same S-bend back in. Mirror
+# images by construction: the same length and curvature on either side, so
+# neither is quicker for any car (the owner's no-shortcut rule).
+SPLIT_SLOPE = math.atan2(1.0, 3.0)      # the diagonal: a lattice direction
+
+
+def split_profile(sp):
+    """(u_len, b(u), db/du(u)) of one split definition: dict(edge, at, R, B,
+    run). u from 0 (the fork) to u_len (the merge)."""
+    R, B, run = float(sp["R"]), float(sp["B"]), float(sp["run"])
+    th = SPLIT_SLOPE
+    a1 = R * math.sin(th)                       # the first arc's run
+    b1 = R * (1 - math.cos(th))
+    diag = (B - 2 * b1) / math.sin(th)          # the diagonal's length
+    if diag < 0:
+        raise TrackError(f"split: B {B:.0f} is under the two arcs' {2 * b1:.0f} (R too large)")
+    a2 = a1 + diag * math.cos(th)
+    a3 = a2 + a1                                # the S-bend's run
+    u_len = 2 * a3 + run
+
+    def one(u):                                 # u in [0, a3]: the S-bend out
+        u = np.asarray(u, dtype=np.float64)
+        q = np.clip(u, 0.0, a1)
+        b = np.where(u <= a1, R - np.sqrt(np.maximum(R * R - q * q, 0.0)), 0.0)
+        d = np.where(u <= a1, q / np.sqrt(np.maximum(R * R - q * q, 1e-9)), 0.0)
+        m = (u > a1) & (u <= a2)
+        b = np.where(m, b1 + (u - a1) * math.tan(th), b)
+        d = np.where(m, math.tan(th), d)
+        w = np.clip(a3 - u, 0.0, a1)
+        m = u > a2
+        b = np.where(m, B - (R - np.sqrt(np.maximum(R * R - w * w, 0.0))), b)
+        d = np.where(m, w / np.sqrt(np.maximum(R * R - w * w, 1e-9)), d)
+        return b, d
+
+    def prof(u):
+        u = np.asarray(u, dtype=np.float64)
+        bo, do = one(np.clip(u, 0.0, a3))
+        bi, di = one(np.clip(u_len - u, 0.0, a3))
+        par = (u > a3) & (u < u_len - a3)
+        b = np.where(u <= a3, bo, np.where(par, B, bi))
+        d = np.where(u <= a3, do, np.where(par, 0.0, -di))
+        on = (u >= 0) & (u <= u_len)
+        return np.where(on, b, 0.0), np.where(on, d, 0.0)
+    return u_len, prof, dict(a1=a1, a3=a3, diag=diag, b1=b1)
 
 
 class CenterLine:
     """The dense centre line: one sample per ~1 texel, s = 0 at the start line."""
 
-    def __init__(self, pts, start_edge, start_at, name="?"):
+    def __init__(self, pts, start_edge, start_at, name="?", splits=()):
         self.name = name
         pieces = build_pieces(pts)
         # rotate the piece list so the start straight is first
@@ -222,6 +276,54 @@ class CenterLine:
         # signed area: + = clockwise on a y-down map
         self.clockwise = float(np.sum(self.x * np.roll(self.y, -1)
                                       - np.roll(self.x, -1) * self.y)) > 0
+        # the Y splits: per sample, the branches' offset b either side of the
+        # centre (0 off a split) and its slope db/ds
+        self.br = np.zeros(n)
+        self.brd = np.zeros(n)
+        self.splits = []                       # (s_fork, s_merge, the definition)
+        for sp in splits:
+            k = next((i for i, p in enumerate(pieces)
+                      if p.kind == "S" and p.vertex == sp["edge"]), None)
+            if k is None:
+                raise TrackError(f"{name}: no straight leaves control point {sp['edge']} for a split")
+            p = pieces[k]
+            if min(abs(math.sin(p.h0)), abs(math.cos(p.h0))) > 1e-9:
+                raise TrackError(f"{name}: a split's straight is not axis-aligned")
+            u_len, prof, _ = split_profile(sp)
+            u0 = float(sp["at"])
+            if u0 < 100.0 or u0 + u_len > p.length - 100.0:
+                raise TrackError(f"{name}: the split leaves under 100 texels of its straight either end")
+            m = self.piece == k
+            b, d = prof(sraw[m] - p.s0 - u0)
+            self.br[m], self.brd[m] = b, d
+            a, _b = self.piece_range(k)
+            self.splits.append((a + u0, a + u0 + u_len, dict(sp)))
+
+    # -- the branches of a split -------------------------------------------------
+    def branch(self, side, idx=None):
+        """(x, y, heading) of the branch on `side` (-1 left of travel, +1
+        right): the centre line moved b to that side, turned by atan(db/ds).
+        Off a split, the centre line itself."""
+        if idx is None:
+            idx = slice(None)
+        b, d, h = self.br[idx], self.brd[idx], self.h[idx]
+        return (self.x[idx] + np.cos(h) * b * side, self.y[idx] + np.sin(h) * b * side,
+                h + side * np.arctan(d))
+
+    def branch_offset(self, side, lateral, idx=None):
+        """world points `lateral` texels to the right of the branch on `side`,
+        square to the branch."""
+        x, y, hb = self.branch(side, idx)
+        return x + np.cos(hb) * lateral, y + np.sin(hb) * lateral
+
+    def in_split(self, s, pad=0.0):
+        """is distance s (from the start line) inside a split (b > 0), widened
+        by `pad` texels either end?"""
+        s = np.asarray(s, dtype=np.float64) % self.length
+        out = np.zeros(s.shape, dtype=bool)
+        for a, b, _sp in self.splits:
+            out |= ((s - (a - pad)) % self.length) < (b - a + 2 * pad)
+        return out
 
     # -- derived profiles ----------------------------------------------------
     def _half_width(self, sraw, taper=96.0):

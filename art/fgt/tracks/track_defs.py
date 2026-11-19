@@ -57,6 +57,15 @@ TRACKS = [
     ),
     dict(
         id=2, name="NEON HARBOR", theme="city",
+        # (int9) the Warehouse split, the owner's "Y splits and merges ...
+        # Definitely 1 in the neon harbor tracks": on the top straight (Signal
+        # Tower to the Dog-Leg) the road forks round a walled warehouse block
+        # and joins again — two mirror-image branches 80 texels either side of
+        # the centre line (trackgeom.split_profile: arcs of R 600 to the
+        # lattice slope 1/3 and back, 130 texels parallel), 100 texels after
+        # Signal Tower to 230 before the Dog-Leg (its chevrons stay plain
+        # straight). Symmetric, so neither branch is a shortcut for any car.
+        splits=(dict(edge=6, at=100.0, R=600.0, B=80.0, run=130.0),),
         blurb="night city docks — 90-degree street corners between walls",
         pts=[
             (3400, 3440, 90),     # 0 Pier Head: last corner, onto the waterfront

@@ -519,6 +519,7 @@ def push_max(event: int, cars=(1, 5), sides=(1, -1), settle: float = 25.0) -> li
         track = g.g8("US_TRACK")
         floor = Floor(track, play.ASSETS)
         path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
         while g.race("US_PHASE") == 0:
             m.advance(1)
         clear, px, py = FS._far_from(path)
@@ -540,6 +541,9 @@ def push_max(event: int, cars=(1, 5), sides=(1, -1), settle: float = 25.0) -> li
                     n += 1
                 r = g.cars()[car]
                 d16 = s16(r["D16"])                       # the line's offset here, 1/16 texel
+                # (int9) through a Y split the room is from the line's BRANCH
+                # (fgtl_bump): the line's offset from it
+                d16 -= 4 * tr.br(r["LN"], r["ST"])
                 lat = side * (room - 16) - d16 * 16       # D16 * 16 + LAT just inside ROOM
                 _put(m, g, car, "LAT", lat)
                 _put(m, g, car, "HIT", hit)

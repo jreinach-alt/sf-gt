@@ -45,7 +45,7 @@ def main() -> int:
                 c = s.g.cars()[0]
                 pad = {}
                 if s.g.race("US_PHASE") == 1:
-                    tx, ty = path[(c["WP"] + 3) % n][:2]
+                    tx, ty = D.play.aim(path, c["WP"] + 3, c)
                     pad = D.steer_to(c, tx, ty)
                     adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
                     if c["SPD"] > adv + 40:

@@ -619,7 +619,7 @@ def follow(s: Session, path, frames, each=None):
     for f in range(frames):
         c = s.g.cars()[0]
         at = nearest_index(path, c, at)
-        pad = D.steer_to(c, *path[(at + 3) % n][:2])
+        pad = D.steer_to(c, *D.play.aim(path, at + 3, c))
         adv = path[(at + 1) % n][3] * 8 * c["AISPD"] / 128.0
         if c["SPD"] > adv + 40:
             pad["y"] = True
@@ -838,7 +838,7 @@ def test_the_corner_arrow_points_the_way_the_road_then_goes(art):
             c = s.g.cars()[0]
             if c["LAP"] >= 2 and c["WP"] > near + span + 2:
                 break
-            tx, ty = path[(c["WP"] + 3) % n][:2]
+            tx, ty = D.play.aim(path, c["WP"] + 3, c)
             pad = D.steer_to(c, tx, ty)
             adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
             if c["SPD"] > adv + 40:

@@ -127,8 +127,17 @@ def test_racing_line(t):
     rec = np.frombuffer(files[f"fgt_track{t}_path.bin"], np.uint8).reshape(-1, 8)
     x = rec[:, 0].astype(int) | (rec[:, 1].astype(int) << 8)
     y = rec[:, 2].astype(int) | (rec[:, 3].astype(int) << 8)
-    # every point's tile is road-surfaced
-    assert np.isin(flags[m[y >> 3, x >> 3]], (0, 5, 6)).all()
+    # every point's tile is road-surfaced — or (int9) through a Y split, where
+    # the point is on the centre line down the island and its flags byte
+    # carries the branches' offset b (bits 1..7), both branch points are
+    b = rec[:, 7].astype(int) >> 1
+    plain = b == 0
+    assert np.isin(flags[m[y[plain] >> 3, x[plain] >> 3]], (0, 5, 6)).all()
+    hd0 = rec[:, 4].astype(float) * 2 * math.pi / 256
+    for side in (-1, 1):
+        bx = np.round(x + np.cos(hd0) * b * side).astype(int)[~plain]
+        by = np.round(y + np.sin(hd0) * b * side).astype(int)[~plain]
+        assert np.isin(flags[m[by >> 3, bx >> 3]], (0, 5, 6)).all()
     # consecutive points 48 +/- 2 apart, and the loop closes
     d = np.hypot(np.roll(x, -1) - x, np.roll(y, -1) - y)
     assert d.min() >= 45.5 and d.max() <= 50.5
@@ -216,6 +225,12 @@ def test_minimap_follows_the_centre_line(t):
                 for c in range(8):
                     img[ty * 8 + r, tx * 8 + c] = ((p0 >> (7 - c)) & 1) | (((p1 >> (7 - c)) & 1) << 1)
     cl = TG.from_def(track_defs.TRACKS[t])
-    on = img[(cl.y.astype(int) >> 6), (cl.x.astype(int) >> 6)]
+    # (int9) through a Y split the road is its two branches, not the centre
+    # line down the island between them
+    off = cl.br == 0
+    on = img[(cl.y[off].astype(int) >> 6), (cl.x[off].astype(int) >> 6)]
     assert np.isin(on, (1, 2)).all()
+    for side in (-1, 1):
+        bx, by, _h = cl.branch(side, np.nonzero(~off)[0])
+        assert np.isin(img[by.astype(int) >> 6, bx.astype(int) >> 6], (1, 2)).all()
     assert (img == 2).sum() >= 1

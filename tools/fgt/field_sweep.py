@@ -113,12 +113,15 @@ def wrap(d: float) -> float:
 def pad_for(g, cars, path, state) -> tuple:
     """This tick's pad for the player's car, and the car it is blocked by.
     state["driver"] picks a bracket driver (DRIVERS; "sweep" if absent);
-    state["noline"] is the old spelling of the "noline" driver."""
+    state["noline"] is the old spelling of the "noline" driver; state["branch"]
+    (int9) -1 / +1 takes that branch through a Y split (else the one the car
+    is on: play.aim)."""
     brake_k, corner_k, passes = DRIVERS[state.get("driver") or ("noline" if state.get("noline") else "sweep")]
     c = cars[0]
     n = len(path)
     wp = c["WP"]
-    tx, ty = path[(wp + 2) % n][:2]
+    # (int9) through a Y split: the branch the car is on (play.aim)
+    tx, ty = play.aim(path, wp + 2, c, side=state.get("branch"))
     # ---- aiming two waypoints ahead cuts a bend: move the aim out by what
     # it cuts (1.18 texels per 256th of turn across the target, counted to 24:
     # the old steering AI's correction, before the rivals followed baked
@@ -138,7 +141,7 @@ def pad_for(g, cars, path, state) -> tuple:
     # across the ROAD (not relative to us)
     lh = path[(wp + 1) % n][2] * 2 * math.pi / 256
     lrx, lry = math.cos(lh), math.sin(lh)
-    lx, ly = path[(wp + 1) % n][:2]
+    lx, ly = play.aim(path, wp + 1, c, side=state.get("branch"))
     blocked = None
     for r in cars[1:]:
         ex, ey = wrap(r["X"] - c["X"]), wrap(r["Y"] - c["Y"])
@@ -164,8 +167,8 @@ def pad_for(g, cars, path, state) -> tuple:
     if state["flip"]:
         state["flip"] -= 1
     if state["side"]:
-        ax, ay = path[(wp + 1) % n][:2]
-        bx, by = path[(wp + 3) % n][:2]
+        ax, ay = play.aim(path, wp + 1, c, side=state.get("branch"))
+        bx, by = play.aim(path, wp + 3, c, side=state.get("branch"))
         ux, uy = wrap(bx - ax), wrap(by - ay)
         ul = math.hypot(ux, uy) or 1.0
         off = min(PASS_OFF, path[(wp + 2) % n][4] - PASS_EDGE)   # ...and stays on the road

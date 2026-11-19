@@ -621,8 +621,17 @@ def theme_city(sc, cl, F, rng):
     quay = land & dilate(sea, 8) & ~clear
     street = ((bx % 14) < 2) | ((by % 11) < 2)
     built = land & ~street & ~clear & ~quay
+    # (int9) the Warehouse split: the island between the two branches is one
+    # walled warehouse — the track's own wall ring round it, a yard of
+    # hazard stripes at its two noses, and its roof one block (no street
+    # through it); a neon sign on the roof faces the fork
+    br = cl.br[F.near]
+    isl = (br > 0) & (np.abs(F.lat) < br - F.hw) & ~track
+    wh = isl & ~clear
+    built |= wh
     edge_b = built & ~erode(built, 1)
     kind = ((bx // 14) * 7 + (by // 11) * 13) % 5
+    kind = np.where(wh, 2, kind)
 
     sc.z = 0
     sc.add_rect(water, 0, 0, SC.WORLD, SC.WORLD)
@@ -642,8 +651,43 @@ def theme_city(sc, cl, F, rng):
     for c in range(4):
         blocks(sc, conts[c], stacks & (pick == c))
     blocks(sc, wall, ring)
+    # the island's noses: its yard (inside the wall ring, off the roof) within
+    # 120 texels of either tip, striped
+    yard = isl & ~ring & ~wh
+    hazard = sc.art("hazard", dict(L, Y="neon_y"), """
+        YYYYkkkk
+        kYYYYkkk
+        kkYYYYkk
+        kkkYYYYk
+        kkkkYYYY
+        YkkkkYYY
+        YYkkkkYY
+        YYYkkkkY""")
+    signs = []
+    for sa, sb, _sp in cl.splits:
+        tips = (F.s - sa) % cl.length
+        mine = isl & (tips < sb - sa)
+        ta, tb = tips[mine].min(), tips[mine].max()          # the island's two tips
+        near_tip = (tips < ta + 120) | (tips > tb - 120)
+        blocks(sc, hazard, yard & mine & near_tip)
+        # the sign: on the roof's first whole tiles, square across the centre line
+        cols = np.nonzero((wh & (tips < sb - sa)).any(axis=0))[0]
+        rows = np.nonzero((wh & (tips < sb - sa)).any(axis=1))[0]
+        if len(cols):
+            j = cl.at_s(sa)
+            fwd_x = math.sin(cl.h[j]) > 0.5
+            x0 = (cols.min() + 1) * 8.0 if fwd_x else (cols.max() - 2) * 8.0
+            y0 = float(np.round((rows.min() + rows.max() + 1) / 2.0) * 8.0 - 8.0)
+            signs.append((x0, y0))
     sc.z = 4
     occ = ~(erode(built, 1)) | F.border
+    for x0, y0 in signs:
+        occ[int(y0) // 8 - 1:int(y0) // 8 + 3, int(x0) // 8 - 1:int(x0) // 8 + 4] = True
+        sc.add_stamps([(sc.m("wall_k"), [box(0, 0, 24, 16)]), (sc.m("neon_c"), [box(1, 1, 23, 15)]),
+                       (sc.m("wall_k"), [box(2, 2, 22, 14)]),
+                       (sc.m("neon_y"), [np.array([(12, 3), (18, 7), (6, 7)], dtype=np.float32),
+                                         np.array([(6, 9), (18, 9), (12, 13)], dtype=np.float32)])],
+                      [(x0, y0)])
     for col in ("neon_p", "neon_c", "neon_y"):
         sign = [(sc.m("wall_k"), [box(0, 0, 16, 8)]), (sc.m(col), [box(1, 1, 15, 7)]),
                 (sc.m("wall_k"), [box(3, 3, 13, 5)])]

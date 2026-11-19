@@ -275,3 +275,40 @@ forge_gt suites.
 - **clunky / LOW — the shared scratchpad.** Other agents' files appeared in
   the session scratchpad (`res_*.jsonl`, `g9/`) during the run; every
   helper here used distinct names, but a shared directory invites a clash.
+
+## int9 split — NEON HARBOR's Warehouse split (2026-11-19)
+
+- **surprise / MEDIUM — a reach box widened every way breaks the running
+  order.** The research's plan gave a split waypoint a 112-texel box (it
+  sits in the island, 80 off either branch). Widened along the road too, the
+  player reaches each split waypoint ~70 texels earlier than before, while
+  a rival reaches it at its station (the bake's WS, 40 texels before):
+  the place badge would have put a player 40 texels behind a rival on the
+  other branch ahead of it. The box widens ACROSS the road only (by the
+  record's b; the waypoints are axis-aligned there) — caught designing
+  `test_the_place_is_right_with_cars_on_both_branches`, not by a red run.
+- **clunky / MEDIUM — ten copies of "aim at path[wp + k]".** Every scripted
+  driver (play.py, field_sweep.py, ab_trace, badge_late, vblank_probe and
+  five test modules) read the racing line's records directly; with the
+  waypoints down the island each would have driven into the warehouse.
+  They all go through `play.aim` now (the branch the car is on, or a chosen
+  one). A shared "where does a driver steer" helper should have existed.
+- **surprise / MEDIUM — a test that places the car by waypoint landed it in
+  a building.** `test_the_dog_leg_cannot_be_taken_flat_out`'s W0 (13
+  waypoints before the Dog-Leg) is inside the split now; `Runs._put` put
+  the car at the record's x, y — in the warehouse. Both put the car on a
+  branch (`play.aim(..., side=-1)`). Any probe that seeds a car from a path
+  record needs the same on a circuit with a split.
+- **surprise / LOW — numpy before MesenCore segfaults a test module.** A
+  new test module importing numpy above `fgt_drive` died in
+  `mesen_runner._eager_preload_mesen_core` (no Python traceback, a core
+  dump). Import `fgt_drive` (machine, MesenCore) first; worth a line in
+  the conftest or AGENTS.md.
+- **clunky / LOW — no_literals reads an immediate as an address.**
+  `and #$4000` (a heading's east/west bit) failed the build as "an
+  allocated address (VRAM claim ES_V_FGT_OBJ_CHR base $4000)"; a named
+  equate (`FGT_HEAD_EW`) passes. The message says what to do, but a bit
+  mask is not an address.
+- **clunky / LOW — the worktree guard** refused `cd … && git show … >`
+  chains and inline heredocs that also named a pipe of tools; each git
+  call went alone, scripts through the scratchpad (as int6–int8 noted).

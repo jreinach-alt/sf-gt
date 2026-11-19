@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-19, int8: SAKURA RING's Lantern Step, varied fields)
+# SUPERFORGE GT — handoff (updated 2026-11-19, int9: NEON HARBOR's Warehouse split)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,25 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int9: NEON HARBOR's Warehouse split** (`claude/fgt-int9-neon-split`, from
+int8 `b771743d`; ROM md5s in the last commit message). The owner's "Y splits
+and merges ... Definitely 1 in the neon harbor tracks". The top straight
+forks round a walled warehouse block into two mirror-image branches (80
+texels either side of the centre line, R 600 kinks, stations 358–420,
+waypoints 120–139) and joins again before the Dog-Leg. What changed and how
+each system copes: `docs/fgt/design.md` §1.2 "NEON HARBOR's Warehouse
+split"; the measurements: `docs/audit/forge_gt-phase2-balance.md` §7
+"int9". The waypoints stay down the island and carry the branches' offset
+(the path record's flags byte); the race's reach box widens across the road
+only; rescue and the drive home use the car's branch; rivals INSIDE (cars
+4, 5) take the right branch, MIDDLE / WIDE the left (`fgtl_br`), no change
+of line across the island (`fgtl_xok`). Branch probe from one state: PICO
+13 586 / 587 ticks, MERIDIAN GT 448 / 449, AEGIR LM 396 / 398. Every NEON
+target row raced as int8 had it; 0 rival-rival contacts; frame scans PAL
+281 / 276 of 312. Fields and solo laps NOT re-measured or re-designed (a
+balance pass follows). Scripted drivers steer through `play.aim` (the
+branch the car is on). Tests: `tests/test_forge_gt_split.py`.
 
 **int8: SAKURA RING's Lantern Step; varied fields with a long tail**
 (`claude/fgt-int8-sakura2-fields`, from int7 `01889074`; ROM and silent

@@ -54,6 +54,32 @@ def load_map():
     return json.loads((ROOT / "build/fgt/symbol_map.json").read_text())
 
 
+def branch_b(rec) -> int:
+    """a path record's branch offset (int9): through a Y split the waypoint
+    stays on the centre line, in the island, and its flags byte's bits 1..7
+    say how far either side of it the branches run (0 off a split)."""
+    return rec[5] >> 1
+
+
+def aim(path, i, c, lat=0.0, side=None) -> tuple:
+    """The point a driver steers at for waypoint i (wrapped) and car c (its
+    X, Y), `lat` texels to the right of travel: the waypoint — or, through a
+    Y split, the same point on a branch (`side` -1 left, +1 right; by default
+    the side of the centre line the car is on, + when on it: the race's own
+    rule for its rescue and its drive home, fgt_race.asm fgtr_wp_pt_far)."""
+    x, y, h, _sp, _hw, fl = path[i % len(path)]
+    th = h * 2 * math.pi / 256
+    rx, ry = math.cos(th), math.sin(th)
+    b = fl >> 1
+    if b:
+        if side is None:
+            dx = ((c["X"] - x + 2048) % 4096) - 2048
+            dy = ((c["Y"] - y + 2048) % 4096) - 2048
+            side = 1 if dx * rx + dy * ry >= 0 else -1
+        lat += side * b
+    return x + rx * lat, y + ry * lat
+
+
 class Career:
     """The game, driven through pad 1. Every wait is in emulated frames."""
 
@@ -265,7 +291,7 @@ class Career:
             c = self.cars()[0]
             if phase == 1:
                 # pure pursuit: aim two waypoints on, like the rivals do
-                tx, ty, _h, spd, _hw, _fl = path[(c["WP"] + 3) % n]
+                tx, ty = aim(path, c["WP"] + 3, c)
                 dx = ((tx - c["X"] + 2048) % 4096) - 2048
                 dy = ((ty - c["Y"] + 2048) % 4096) - 2048
                 want = math.degrees(math.atan2(dx, -dy)) % 360.0

@@ -354,7 +354,7 @@ def test_the_corner_arrow_stays_up_through_a_change_of_grade():
         up = []
         for f in range(3600):
             c = s.g.cars()[0]
-            tx, ty = path[(c["WP"] + 3) % n][:2]
+            tx, ty = D.play.aim(path, c["WP"] + 3, c)
             pad = D.steer_to(c, tx, ty)
             adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
             if c["SPD"] > adv + 40:
@@ -526,7 +526,7 @@ def test_the_badge_is_the_running_order_measured_along_the_circuit(event):
         # ---- then through the field ----------------------------------------------
         for f in range(240, 5040):
             c = s.g.cars()[0]
-            tx, ty = path[(c["WP"] + 3) % n][:2]
+            tx, ty = D.play.aim(path, c["WP"] + 3, c)
             pad = D.steer_to(c, tx, ty)
             adv = path[(c["WP"] + 1) % n][3] * 8 * c["AISPD"] / 128.0
             if ((f - 240) // 600) % 2:

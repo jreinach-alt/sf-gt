@@ -714,6 +714,61 @@ through the bus-stop). A braking zone: every line that never brakes is
 46–52 ticks slower than the best braked one. The record §7 "int8";
 `test_sakuras_lantern_step_cannot_be_cut`.
 
+**NEON HARBOR's Warehouse split** (int9; the owner: "Y splits and merges.
+Not a lot, not on every course. Definitely 1 in the neon harbor tracks.").
+On the top straight (Signal Tower to the Dog-Leg) the road forks round a
+walled warehouse block and joins again: two MIRROR-IMAGE branches, 80
+texels either side of the centre line (an arc of R 600 to the lattice
+slope 1/3, a short diagonal, an arc back, 130 texels parallel, the same
+back in: `track_defs.py` `splits`, `trackgeom.split_profile`), from 100
+texels after Signal Tower to 230 before the Dog-Leg (x 880–1880 at y 720;
+stations 358–420, waypoints 120–139). Each branch is 1,020 texels against
+the centre's 1,001; the kinks are R 600, flat out for every stock car.
+- **Geometry.** The centre line runs on straight down the island; a split
+  is an offset profile b(s) on it (`CenterLine.br`). The floor's distances
+  are to the nearer branch (`scene_core.Fields`), the road's edges are the
+  branches' outer edges plus one closed chain round the island
+  (`edge_chains`); the island is the city's own wall ring round a
+  warehouse roof, hazard stripes at its two noses and a fork sign on the
+  roof. The floor: 196 tiles (was 186).
+- **The race's waypoints** stay on the centre line, in the island; the
+  path record's flags byte carries b (bits 1..7; the waypoint is
+  axis-aligned, asserted). `fgtr_track` widens a waypoint's box by b
+  ACROSS the road only, so a car on either branch counts every waypoint
+  and is past it where it always was (the running order, US_PLACE, is
+  distance down the straight on either branch). The rescue (SELECT, the
+  stuck rule, the lost line) and the drive home after the flag use the
+  branch on the car's side of the centre (`fgtr_wp_pt_far`); WRONG WAY
+  needs nothing (the branches turn 18°). The minimap draws the two
+  branches (2.5 of its pixels apart) and not the centre between them.
+- **The rivals.** Each line is baked to a branch (lines_bake.py
+  `split_sides`): INSIDE (cars 4, 5) the right-hand one, on the inside of
+  the Dog-Leg; MIDDLE and WIDE (cars 1–3) the left; the lanes their own
+  side. A line's byte there is its offset from its branch; the kernel adds
+  the branch's offset on the line's side wherever it reads a line's
+  offset (`fgtl_br`: `fgtl_dread`, `fgtl_ddiff`, `fgtl_dat`,
+  `fgtl_pline`) — the right of travel there is exactly 0 / 1.0, so
+  `fgtl_dn` takes the 16-bit sum — and a push is held to FGT_LN_ROOM of
+  the BRANCH's centre. No change of line between the branches begins from
+  32 stations before the split to its end (`fgtl_xok`: a pass looks only
+  at lines on its own branch there, a car goes home after it); everything
+  else — the pass rule, the merge's "lines meet: the one behind yields" —
+  is the kernel as it was.
+- ROM0 2,365 → 2,010 B free (FGT_PROFILE 1,975 → 1,620); FARCODE
+  26,246 → 26,161. Per tick: nothing measurable. The profiling build,
+  PRO TROPHY 3 with the sweep's driver, the rivals' stamps (rival_cost.py's
+  rule) on ticks with a car in the split against the rest: NTSC mean 37.9
+  / 37.8 lines, 99th centile 59 / 59, worst 75 / 87; PAL 35.3 / 35.4, 55 /
+  55, 79 / 91; the whole race tick NTSC mean 64.9 / 65.4, worst 103 / 118.
+  Whole races frame by frame (`frame_scan.py`): STREET CUP 1 NTSC 219 of
+  262, PAL 281 of 312; PRO TROPHY 3 231 / 276; none dropped.
+- **The no-shortcut rule** (`test_neither_branch_is_quicker_for_any_car`):
+  from one restored state ~430 texels before Signal Tower to past the
+  merge, the best run on each branch: PICO 13 586 / 587 ticks, MERIDIAN
+  GT 448 / 449, AEGIR LM 396 / 398 (0.03 s); every mirror pair of runs within a
+  tick or two.
+`tests/test_forge_gt_split.py`; the record §7 "int9".
+
 **The grid by the last finish** (round 4: "track the last finish position
 of the player's car, and place them there on the starting grid"). The
 results page writes the place to the career (`SV_LAST`, byte 53 of the

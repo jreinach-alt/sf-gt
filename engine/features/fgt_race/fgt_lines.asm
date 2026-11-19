@@ -63,8 +63,12 @@ LB_P   = US_LNB + 22                    ; P, three words: pairs 0/1, 0/2, 1/2
 LB_WS  = US_LNB + 28                    ; waypoint -> station
 LB_C   = US_LNB + 30                    ; the checkpoints
 LB_S   = US_LNB + 32                    ; stations a lap
-LB_WORDS = 17
-.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not seventeen words"
+LB_BS  = US_LNB + 34                    ; (int9) the Y split: its first station,
+LB_BN  = US_LNB + 36                    ; ...how many (0: no split),
+LB_BT  = US_LNB + 38                    ; ...its B table (a word a station),
+LB_BSIDE = US_LNB + 40                  ; ...each line's branch (bit k: line k right)
+LB_WORDS = 21
+.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not twenty-one words"
 CAR_ST    = US_CARS + CF_ST * FGT_CAR_STRIDE
 CAR_SF    = US_CARS + CF_SF * FGT_CAR_STRIDE
 CAR_LN    = US_CARS + CF_LN * FGT_CAR_STRIDE
@@ -235,6 +239,8 @@ fgtl_trk:
     .word .ident(.sprintf("FGT_LN_T%d_P2", TI))
     .word .ident(.sprintf("FGT_LN_T%d_WS", TI)), .ident(.sprintf("FGT_LN_T%d_C", TI))
     .word .ident(.sprintf("FGT_LN_T%d_S", TI))
+    .word .ident(.sprintf("FGT_LN_T%d_BS", TI)), .ident(.sprintf("FGT_LN_T%d_BN", TI))
+    .word .ident(.sprintf("FGT_LN_T%d_B", TI)), .ident(.sprintf("FGT_LN_T%d_BSIDE", TI))
 .endrepeat
 ; per circuit and grid slot (0 = pole; fgtr_slot says which car takes which):
 ; the slot's station, fraction, lane and offset from the lane (8.8)
@@ -420,14 +426,20 @@ fgtl_arm:
     .a16
     .i16
     stz a:US_PASSN
+    .assert LB_WORDS * 2 = 42, error, "fgt_lines: fgtl_arm takes a circuit's sections as 42 bytes"
     lda z:FGT_TRACK
     asl
-    sta z:RC_T
-    .repeat 4
-        asl
-    .endrepeat
+    sta z:RC_T                          ; * 2
+    asl
+    asl                                 ; * 8
+    pha                                 ; [* 8] (A16: a word)
+    asl
+    asl                                 ; * 32
     clc
-    adc z:RC_T                          ; track * 34
+    adc 1, s                            ; * 40
+    clc
+    adc z:RC_T                          ; track * 42
+    plx                                 ; (the * 8 dropped: I16, a word)
     tax
     ldy #0
 @lnb:
@@ -893,12 +905,110 @@ fgtl_step1:
     jsr fgtl_pace
     jmp fgtl_wp
 
+; --- fgtl_br: a line's branch at a station (int9: a Y split) ------------------
+; Through the circuit's split (stations LB_BS .. LB_BS + LB_BN - 1) a line's
+; baked byte is its offset from its BRANCH's centre; the branch is B (the
+; split's table at LB_BT, quarter texels) to the line's side of the centre
+; line (LB_BSIDE: bit k set, line k's branch is to the right of travel).
+; This is what to add to the byte; off the split, or a circuit with none
+; (LB_BN 0), nothing. The bake keeps the right of travel exactly 0 or 1.0
+; there (lines_bake.py split_sides), so fgtl_dn takes the sum whole.
+; In: A = a station (0 .. S), Y = line * 2. Out: A = the offset (signed
+; quarter texels). In/out A16 I16. Clobbers N, Z, C; X, Y kept.
+fgtl_br:
+    .a16
+    .i16
+    sec
+    sbc a:LB_BS
+    cmp a:LB_BN
+    bcs @off                            ; (off the split, or none)
+    phx
+    asl
+    clc
+    adc a:LB_BT
+    tax
+    lda a:LB_BSIDE
+    and a:fgtl_bit, y
+    beq @left
+    lda f:FGTL_ST, x
+    plx
+    rts
+@left:
+    .a16
+    .i16
+    lda #0
+    sec
+    sbc f:FGTL_ST, x
+    plx
+    rts
+@off:
+    .a16
+    .i16
+    lda #0
+    rts
+fgtl_bit:
+    .word 1, 2, 4, 8, 16                ; line k's bit in LB_BSIDE
+.assert FGT_LN_NLL = 5, error, "fgt_lines: fgtl_bit names five lines and lanes"
+
+; --- fgtl_xok: may follower X change line to line A here? (int9) --------------
+; Not across a Y split's island: between two lines on different branches
+; (LB_BSIDE), from FGT_LN_XLEAD stations before the split to its end — a
+; change begun there would carry the car through the island (a maneuver runs
+; up to 512 texels: 32 stations). A pass looks at the other lines (fgtl_pass
+; @cand) and a car goes home (@home) only where this says it may; elsewhere,
+; and on any circuit without a split (every line on one side), always.
+; In: A = the new line, X = car * 2. Out: C set = it may. In/out A16 I16.
+; Clobbers A, Y, LN_T1; X kept.
+fgtl_xok:
+    .a16
+    .i16
+    asl
+    tay
+    lda a:fgtl_bit, y
+    and a:LB_BSIDE
+    sta a:LN_T1                         ; the new line's branch: 0 left, else right
+    lda a:CAR_LN, x
+    asl
+    tay
+    lda a:fgtl_bit, y
+    and a:LB_BSIDE
+    beq @l
+    lda a:LN_T1                         ; (from the right: to the right?)
+    bne @ok
+    bra @zone
+@l:
+    .a16
+    .i16
+    lda a:LN_T1                         ; (from the left: to the left?)
+    beq @ok
+@zone:
+    .a16
+    .i16
+    lda a:LB_BN
+    clc
+    adc #FGT_LN_XLEAD
+    sta a:LN_T1
+    lda a:CAR_ST, x
+    clc
+    adc #FGT_LN_XLEAD
+    sec
+    sbc a:LB_BS
+    cmp a:LN_T1                         ; (C clear: inside the guard)
+    rts
+@ok:
+    .a16
+    .i16
+    sec
+    rts
+
 ; --- fgtl_dread: the line's offsets at a station and the next ---------------
 ; In: A = i, LN_L = the line, LN_CAR = car * 2. Out: LN_D0 = D[i], LN_D1 =
-; D[i + 1] (signed quarter texels); X = the car. In/out A16 I16. Clobbers A, Y.
+; D[i + 1] (signed quarter texels: through a split, from the centre line —
+; fgtl_br); X = the car. In/out A16 I16. Clobbers A, Y, LN_T0.
 fgtl_dread:
     .a16
     .i16
+    sta a:LN_T0                         ; (i)
     tax
     lda a:LN_L
     asl
@@ -926,6 +1036,20 @@ fgtl_dread:
     .i16
     sta a:LN_D1
     ldx a:LN_CAR
+    lda a:LN_L                          ; (int9) through a split: the branch
+    asl                                 ;  on the line's side
+    tay
+    lda a:LN_T0
+    jsr fgtl_br
+    clc
+    adc a:LN_D0
+    sta a:LN_D0
+    lda a:LN_T0
+    inc a
+    jsr fgtl_br
+    clc
+    adc a:LN_D1
+    sta a:LN_D1
     rts
 
 ; --- fgtl_ddiff: the old line less the new, at this station and the next ----
@@ -972,6 +1096,24 @@ fgtl_ddiff:
     sbc a:LN_D1
     sec
     sbc a:CAR_DD0, x
+    sta a:CAR_DDD, x
+    lda a:CAR_MFROM, x                  ; (int9) the old line's branch too (the
+    dec a                               ;  new line's is in LN_D0 / LN_D1)
+    asl
+    tay
+    lda a:CAR_ST, x
+    jsr fgtl_br
+    sta a:LN_T0
+    clc
+    adc a:CAR_DD0, x
+    sta a:CAR_DD0, x
+    lda a:CAR_ST, x
+    inc a
+    jsr fgtl_br
+    sec
+    sbc a:LN_T0
+    clc
+    adc a:CAR_DDD, x
     sta a:CAR_DDD, x
     rts
 
@@ -2025,12 +2167,23 @@ fgtl_bump:
     clc
     adc a:CAR_LAT, x
     sta a:LN_T0                         ; the offset it would have
-    lda a:CAR_D16, x
+    phy                                 ; (int9) through a split: from its
+    lda a:CAR_LN, x                     ;  branch's centre, not the centre
+    asl                                 ;  line down the island
+    tay
+    lda a:CAR_ST, x
+    jsr fgtl_br
+    asl
+    asl
+    eor #$FFFF
+    sec
+    adc a:CAR_D16, x
+    ply
     .repeat 4
         asl                             ; the line's, 8.8
     .endrepeat
     clc
-    adc a:LN_T0                         ; ...from the centre line
+    adc a:LN_T0                         ; ...from the centre line (the branch's)
     bpl :+
     eor #$FFFF
     inc a
@@ -2136,6 +2289,28 @@ fgtl_dat:
     asl
     sec
     sbc a:LN_T1                         ; D[i + 1] - D[i]
+    ; (int9) through a split, each with the branch on the line's side
+    ; WIDTH-RISK: two words pushed (A16) and two pulled (I16) on the one path
+    pha                                 ; [the bytes' difference]
+    lda a:CAR_ST, x
+    jsr fgtl_br
+    asl
+    asl
+    pha                                 ; [B at i, 1/16 texel]
+    clc
+    adc a:LN_T1
+    sta a:LN_T1                         ; D[i], 1/16 texel
+    lda a:CAR_ST, x
+    inc a
+    jsr fgtl_br
+    asl
+    asl
+    sec
+    sbc 1, s
+    clc
+    adc 3, s                            ; D[i + 1] - D[i]
+    ply
+    ply
     jsr fgtl_lerp
     clc
     adc a:LN_T1
@@ -2760,6 +2935,13 @@ fgtl_pline:
     ora #$FF00
 :   .a16
     .i16
+    pha                                 ; (int9) through a split: its branch
+    lda a:CAR_ST
+    jsr fgtl_br
+    clc
+    adc 1, s
+    sta 1, s
+    pla
     asl
     asl
     sec
@@ -3871,6 +4053,11 @@ fgtl_pass:
     cmp a:CAR_LN, x
     beq @nc                             ; (this car's: it is in the way there)
     phy
+    jsr fgtl_xok                        ; (int9: not across a split's island)
+    ply
+    bcc @nc
+    tya
+    phy
     jsr fgtl_window
     ply
     cmp a:LN_U1Y
@@ -4231,6 +4418,12 @@ fgtl_pass:
     bne :+
     jmp fgtl_homed                      ; (on its own line already: a car that
                                         ;  let a quicker one by at the start)
+:   .a16
+    .i16
+    lda a:CAR_HOME, x                   ; (int9) not across a split's island:
+    jsr fgtl_xok                        ;  later
+    bcs :+
+    rts
 :   .a16
     .i16
     lda a:CAR_HOME, x

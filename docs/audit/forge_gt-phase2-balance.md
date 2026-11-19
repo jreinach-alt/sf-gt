@@ -1081,6 +1081,81 @@ tests `2 passed`. Gates: rom0-check (with the silent ROM: 36,861 B of code
 identical; ROM0 2,365 B free), cleanroom, width-check, tick-check,
 time-check, map-check — each exit 0.
 
+**int9: NEON HARBOR's Warehouse split** (`claude/fgt-int9-neon-split`,
+from int8 `b771743d`). The owner: "Y splits and merges. Not a lot, not on
+every course. Definitely 1 in the neon harbor tracks." The research
+(the resume folder's `research/gt_track_ideas.md` §2) recommended one
+symmetric split on the top straight; built as recommended, with the
+rivals on both branches. What it is: `docs/fgt/design.md` §1.2 "NEON
+HARBOR's Warehouse split". Fields NOT re-designed (the brief: a balance
+pass follows); measured here.
+
+*The branches, from one restored state* (`Runs`; W0 = waypoint 105, ~430
+texels before Signal Tower, at top speed; W1 = 142, past the merge; the
+three bracket drivers as they drive and braked runs, five speeds from
+W0 + 7, the same set on each branch; ticks left / right branch):
+
+| car (stock) | late | late15 | sweep | braked 1.2 / 1.26 / 1.3 / 1.34 / 1.4 × corner speed | best |
+|---|---|---|---|---|---|
+| PICO 13 | 609 / 609 | 597 / 598 | 621 / 620 | 598/598, 592/592, 586/587, 604/607, 620/622 | **586 / 587** |
+| MERIDIAN GT | 471 / 470 | 465 / 466 | 481 / 481 | 460/461, 455/455, 450/451, 448/449, 486/488 | **448 / 449** |
+| AEGIR LM | 418 / 418 | 408 / 409 | 427 / 426 | 403/403, 400/401, 398/400, 396/398, 407/409 | **396 / 398** |
+
+A wider search per car (13 coarse runs and 4 refined a side, scratch
+`probe_branch.py`) gave the same bests (586 / 587, 448 / 449, 396 / 398).
+The left branch is at most 2 ticks (0.033 s) quicker, the right never;
+mirror runs differ by 0–3 ticks (the approach: Signal Tower's exit and
+the Dog-Leg's entry are both on the left). No run left the tarmac.
+Before the split (int8) this stretch was one road; the research's
+asymmetric quay road was 1.9–2.3 s quicker.
+
+*Rivals* (`lines_watch.py`, whole races with the sweep's driver, and the
+test's parked runs): STREET CUP 1 — every rival's lap within 0.02 s of
+`lines_model.py` alone, 0 ticks off the road, 0 rival-rival contacts, no
+pass begun; PRO TROPHY 3 — laps within 0.03 s of `lines_model.py`, 0 off
+the road, 0 rival-rival contacts, four passes begun (two by), one
+completing at station 422 (the merge) without contact. Parked, two laps
+each: both branches used, every rival on its line's branch by 40+ texels,
+no contact from 16 stations before the fork to 32 past the merge.
+
+*The events' target rows* (one whole race each, `field_sweep.py --laps`):
+STREET CUP 1 — NORMAL stock HALCYON C (sweep) 2nd (the leader 2.67 s
+ahead); NORMAL ceiling HALCYON C (late) 1st by 4.82 s; NORMAL reach
+GLACIER X4 + 2 (late) 2nd, 2.40 s behind; HARD plausible BISON V8 (late)
+1st by 3.07 s; HARD stock (sweep) 4th. PRO TROPHY 3 — NORMAL stock NOVALUX S
+(sweep) 2nd (4.88 s behind); NORMAL ceiling NOVALUX S + 5 (late) 1st by
+3.53 s; NORMAL reach NOVALUX S + 2 (late) 2nd, 0.60 s behind; HARD
+plausible MERIDIAN GT + 5 (late) 1st by 3.70 s; HARD stock (sweep) 4th.
+Every row as int8 targeted it (NORMAL ceiling wins, stock car 2nd, no
+NEON reach win; HARD plausible wins, stock off the podium).
+
+*Frame scans* (`frame_scan.py`, the sweep's driver, through the run home):
+STREET CUP 1 NTSC 219 of 262 (83.6 %), PAL 281 of 312 (90.1 %); after the
+flag 160 / 192. PRO TROPHY 3 NTSC 231 (88.2 %), PAL 276 (88.5 %); after
+the flag 154 / 203. None dropped. The rivals' cost a tick with a car in
+the split against without (profiling build, PRO TROPHY 3): NTSC mean
+37.9 / 37.8 lines, worst 75 / 87; PAL 35.3 / 35.4, worst 79 / 91.
+
+*Tests* (ROM `74b28bd7…`, silent `5d166996…`): `test_forge_gt_split.py`
+`12 passed`; `test_fgt_tools.py` 21 passed and `test_fgt_tracks.py`
+`44 passed` (its racing-line and minimap checks made split-aware);
+`test_forge_gt_laptimes.py` `12 passed`; `test_forge_gt_race_rules.py`
+`22 passed`; round 4's dog-leg, chicane and NEON reach tests `7 passed`;
+`test_forge_gt_lines.py` `5 failed, 20 passed` — the push test (its
+helper placed the car from the centre line; split-aware now, `1 passed`)
+and four reds that are int8's own, the same messages and numbers on
+`b771743d` rebuilt from source (`4 failed, 2 passed` there): the pass count
+(US_PASSN 2 against 3), the contact hold at station 348, the reversed
+swap's held-up cars, ROOKIE CUP 2's 34 ticks off the road. Gates:
+rom0-check (with the silent ROM: 37,301 B of code identical; ROM0 2,010 B
+free), cleanroom, width-check, tick-check, time-check, map-check — each
+exit 0.
+
+*Not changed and not re-measured:* the solo laps (`solo_laps.json`) and
+the fields designed from them: NEON HARBOR's player lap is ~19 texels
+longer on either branch (+0.05–0.1 s a lap); the rivals' baked lines
+there are capped at their top speed through the R 600 kinks.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

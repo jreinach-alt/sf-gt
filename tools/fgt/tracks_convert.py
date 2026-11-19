@@ -332,11 +332,25 @@ def build_path(t, cl, map_ids, flags):
         nxt = pts[(i + 1) % n]
         braking = v[nxt] < v[j] - 0.02
         sp = min(255, int(round(v[j] * SPEED_UNITS)))
-        rec += bytes([x & 255, x >> 8, y & 255, y >> 8, heading_u8(cl.h[j]), sp,
-                      int(round(cl.hw[j])), 1 if braking else 0])
-        if flags[map_ids[y >> 3, x >> 3]] not in ROADLIKE:
-            raise ConvertError(f"track {t}: path point {i} ({x}, {y}) is on "
-                               f"{SURFACES[flags[map_ids[y >> 3, x >> 3]]]}, not road")
+        # (int9) through a Y split the waypoint stays on the centre line, in
+        # the island; its flags byte carries the branches' offset b (texels,
+        # bits 1..7): the race's reach box, the rescue and the drive home put
+        # a car on the branch it is on (fgt_race.asm fgtr_track, fgtr_wp_pt)
+        b = int(round(cl.br[j]))
+        if b > 127:
+            raise ConvertError(f"track {t}: path point {i}: a branch {b} texels off (the byte holds 127)")
+        hu = heading_u8(cl.h[j])
+        if b and hu & 63:
+            raise ConvertError(f"track {t}: path point {i} in a split is not axis-aligned (heading {hu})")
+        rec += bytes([x & 255, x >> 8, y & 255, y >> 8, hu, sp,
+                      int(round(cl.hw[j])), (1 if braking else 0) | (b << 1)])
+        checks = [(x, y)] if not b else [
+            (int(round(cl.x[j] + math.cos(cl.h[j]) * b * sd)), int(round(cl.y[j] + math.sin(cl.h[j]) * b * sd)))
+            for sd in (-1, 1)]
+        for cx, cy in checks:
+            if flags[map_ids[cy >> 3, cx >> 3]] not in ROADLIKE:
+                raise ConvertError(f"track {t}: path point {i} ({cx}, {cy}) is on "
+                                   f"{SURFACES[flags[map_ids[cy >> 3, cx >> 3]]]}, not road")
     xs = cl.x[pts]
     ys = cl.y[pts]
     d = np.hypot(np.roll(xs, -1) - xs, np.roll(ys, -1) - ys)
@@ -391,8 +405,16 @@ def build_minimap(cl):
     """64 x 64, 2bpp: 1 = road, 2 = start/finish, 3 = outline around the road."""
     n = 64
     img = np.zeros((n, n), dtype=np.uint8)
-    xs = (cl.x.astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
-    ys = (cl.y.astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
+    # (int9) through a Y split: the two branches, not the centre line down the
+    # island between them
+    on = cl.br > 0
+    px, py = [cl.x[~on]], [cl.y[~on]]
+    for side in (-1, 1):
+        bx, by, _h = cl.branch(side, np.nonzero(on)[0])
+        px.append(bx)
+        py.append(by)
+    xs = (np.concatenate(px).astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
+    ys = (np.concatenate(py).astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
     road = np.zeros((n, n), dtype=bool)
     road[ys, xs] = True
     ring = np.zeros_like(road)

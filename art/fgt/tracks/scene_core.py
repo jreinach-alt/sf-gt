@@ -35,6 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "fgt"))
 import geometry as G       # noqa: E402  the world scale lives there
+import trackgeom as TG     # noqa: E402  (int9: a split's profile)
 
 WORLD = G.WORLD_PX
 CELLS = G.WORLD_TILES      # the tile grid
@@ -302,6 +303,20 @@ class Fields:
                  runoff_radius=260.0, border=208, pockets=()):
         idx = np.arange(0, cl.n, 4)
         cx, cy = cl.x[idx], cl.y[idx]
+        if cl.splits:
+            # (int9) a Y split: through it the road is its two branches, not
+            # the centre line (which runs down the island) — distances are to
+            # the nearer branch's centre, each point standing for its centre-
+            # line sample (s, the heading, the half width)
+            on = cl.br[idx] > 0
+            parts_x, parts_y, parts_i = [cl.x[idx[~on]]], [cl.y[idx[~on]]], [idx[~on]]
+            for side in (-1, 1):
+                bx, by, _h = cl.branch(side, idx[on])
+                parts_x.append(bx)
+                parts_y.append(by)
+                parts_i.append(idx[on])
+            cx, cy = np.concatenate(parts_x), np.concatenate(parts_y)
+            idx = np.concatenate(parts_i)
         g = np.arange(CELLS) * 8.0 + 4.0
         self.near = np.empty((CELLS, CELLS), dtype=np.int32)
         self.D = np.empty((CELLS, CELLS), dtype=np.float32)
@@ -587,6 +602,42 @@ Q_FINE = 8.0 / 3.0       # 4 lattice points per tile side: 42 cuts, +-1.33 texel
 Q_COARSE = 4.0           # 3 per side: 16 cuts, +-2 texels
 
 
+def edge_chains(cl, kerb_w):
+    """the road's edges as closed dense polylines: [(ex, ey, kerb width,
+    curvature, rx, ry)] — rx, ry a point on the road side of each sample (the
+    centre line, or through a split the branch's centre). Off a split: the
+    two sides at the half width, as they always were. Through a split (int9)
+    the two sides follow the OUTER edges of the branches, and the island
+    between them is one more closed chain: the left branch's right edge out
+    to the merge, the right branch's left edge back to the fork."""
+    out = []
+    on = cl.br > 0
+    for side, kw in ((-1, kerb_w[0]), (1, kerb_w[1])):
+        ex, ey = cl.offset(side * cl.hw)
+        rx, ry = cl.x, cl.y
+        if on.any():
+            bx, by = cl.branch_offset(side, side * cl.hw)
+            cx, cy, _h = cl.branch(side)
+            ex, ey = np.where(on, bx, ex), np.where(on, by, ey)
+            rx, ry = np.where(on, cx, rx), np.where(on, cy, ry)
+        out.append((ex, ey, kw, cl.k, rx, ry))
+    for a, b, _sp in cl.splits:
+        lx, ly = cl.branch_offset(-1, cl.hw)              # the left branch's right edge
+        rx2, ry2 = cl.branch_offset(1, -cl.hw)            # the right branch's left edge
+        lat = (lx - cl.x) * np.cos(cl.h) + (ly - cl.y) * np.sin(cl.h)
+        ii = np.nonzero(on & (lat < 0) & cl.in_split(cl.s))[0]
+        ii = ii[(cl.s[ii] >= a) & (cl.s[ii] <= b)]
+        if not len(ii):
+            continue
+        lcx, lcy, _h = cl.branch(-1, ii)
+        rcx, rcy, _h = cl.branch(1, ii)
+        ex = np.concatenate([lx[ii], rx2[ii][::-1]])
+        ey = np.concatenate([ly[ii], ry2[ii][::-1]])
+        out.append((ex, ey, np.zeros(len(ex)), np.zeros(len(ex)),
+                    np.concatenate([lcx, rcx[::-1]]), np.concatenate([lcy, rcy[::-1]])))
+    return out
+
+
 def road_edges(cl, kerb_w, q_plain=Q_FINE, q_kerb=Q_COARSE, tight_r=0.0):
     """snap both road edges to the tile lattice. Returns
     cuts: {(tx, ty): (P, Q, n, kerb, order)} — the tile's cut P->Q, the unit
@@ -594,28 +645,29 @@ def road_edges(cl, kerb_w, q_plain=Q_FINE, q_kerb=Q_COARSE, tight_r=0.0):
           its running index along the chain;
     runs: [(P, Q, n, kerb, order)] — cuts that lie along a whole tile side."""
     cuts, runs = {}, []
-    for side, kw in ((-1, kerb_w[0]), (1, kerb_w[1])):
-        ex, ey = cl.offset(side * cl.hw)
+    for ex, ey, kw, kk, rx, ry in edge_chains(cl, kerb_w):
         qs = np.where(kw > 3.0, q_kerb, q_plain)
         if tight_r > 0:                       # tight corners: the coarse lattice
-            qs = np.where(np.abs(cl.k) > 1.0 / tight_r, q_kerb, qs)
+            qs = np.where(np.abs(kk) > 1.0 / tight_r, q_kerb, qs)
         ch = snapped_chain(ex, ey, qs)
         m = len(ch)
+        nn = len(ex)
         order = 0
         for a in range(m):
             x0, y0, _, u0 = ch[a]
             x1, y1, u1, _ = ch[(a + 1) % m]
             if u1 < u0:
-                u1 += cl.n
+                u1 += nn
             um = 0.5 * (u0 + u1)
-            i0 = int(math.floor(um)) % cl.n
+            i0 = int(math.floor(um)) % nn
             f = um - math.floor(um)
-            i1 = (i0 + 1) % cl.n
+            i1 = (i0 + 1) % nn
             mx = ex[i0] + f * (ex[i1] - ex[i0])
             my = ey[i0] + f * (ey[i1] - ey[i0])
-            # into the road: towards the centre line
-            cxm = cl.x[i0] - mx
-            cym = cl.y[i0] - my
+            # into the road: towards the centre line (a branch's own centre
+            # through a split)
+            cxm = rx[i0] - mx
+            cym = ry[i0] - my
             dx, dy = x1 - x0, y1 - y0
             ln = math.hypot(dx, dy)
             if ln < 1e-9:
@@ -739,8 +791,19 @@ def draw_road(sc, cl, F, style):
                 continue
             a, b = cl.piece_range(i)
             for s in np.arange(a + 40, b - 56, 32.0):
+                if cl.in_split(s, pad=24.0):
+                    continue                   # (int9: no dashes down the island)
                 fr = snap_frame(cl, s)
                 polys.append(in_frame(fr, [(-1, 0), (1, 0), (1, 16), (-1, 16)]))
+        # ...and down the middle of each branch where it runs parallel (axis-
+        # aligned there, B a whole number of tiles off: the same dash tiles)
+        for sa, sb, sp in cl.splits:
+            _u, _prof, info = TG.split_profile(sp)
+            for s in np.arange(sa + info["a3"] + 8, sb - info["a3"] - 16 + 1e-6, 32.0):
+                o, r, f = snap_frame(cl, s)
+                for side in (-1, 1):
+                    fr = (o + r * side * float(sp["B"]), r, f)
+                    polys.append(in_frame(fr, [(-1, 0), (1, 0), (1, 16), (-1, 16)]))
         sc.add_polys(style["dashes"], polys)
     # corner chevrons: >> painted on the tarmac before every tight corner
     polys = []

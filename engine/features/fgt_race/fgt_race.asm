@@ -71,6 +71,8 @@ RC_D2    = ES_FGT_RC + 38
 FGT_WORLD_MASK = (1 << 12) - 1          ; the world torus, texels
 FGT_GRID_REC   = 6                      ; bytes per grid slot record
 FGT_GRID_TRACK = 6 * FGT_GRID_REC       ; bytes per track in fgt_grid_tab
+FGT_HEAD_EW    = 1 << 14                ; a heading (65536ths) with this bit is east or west
+                                        ; of an axis-aligned four (fgtr_wp_pt_far)
 
 ; --- fgtr_unit: heading -> the forward unit vector --------------------------
 ; CONTRACT fgtr_unit
@@ -742,6 +744,80 @@ fgtr_lap_far:
     .i16
     rtl
 
+; --- fgtr_wp_pt_far: a waypoint's point, on the car's branch (int9) -----------
+; Through a Y split the waypoint is on the centre line, in the island, and its
+; record's flags byte carries the branches' offset b (bits 1..7); the
+; converter keeps such waypoints on an axis-aligned straight (heading 0, 64,
+; 128 or 192). The branch on the car's side of the centre is b along the
+; right of travel's axis, toward the car: x for a heading 0 / 128, y for 64 /
+; 192 (the sign of the right of travel cancels: toward the car is toward the
+; car either way). A car exactly on the centre takes the + branch. Off a
+; split (b = 0): the waypoint itself. The rescue puts a car there, the drive
+; home after the flag aims at it.
+; CONTRACT fgtr_wp_pt_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = a waypoint's record offset (fgtr_wp_rec), Y = car * 2
+;   out:      RC_D0 / RC_D1 = the point (texels), RC_D2 = its heading
+;             (65536ths: the record's 256ths in the high byte)
+;   clobbers: A, N, Z, C, RC_ACC; X and Y kept
+;   assumes:  fgtr_arm has set the track's tables
+;   tail:     rtl
+fgtr_wp_pt_far:
+    .a16
+    .i16
+    lda f:fgt_paths_bin + 0, x
+    sta z:RC_D0
+    lda f:fgt_paths_bin + 2, x
+    sta z:RC_D1
+    lda f:fgt_paths_bin + 4, x
+    and #255
+    xba                                 ; 256ths of a turn -> heading units
+    sta z:RC_D2
+    lda f:fgt_paths_bin + 7, x
+    and #$FE
+    beq @out                            ; (not in a split)
+    lsr
+    sta z:RC_ACC                        ; b
+    lda z:RC_D2
+    and #FGT_HEAD_EW
+    bne @y
+    lda a:CAR_X, y                      ; (travel north / south: across is x)
+    sec
+    sbc z:RC_D0
+    jsr @toward
+    adc z:RC_D0                         ; (C clear)
+    sta z:RC_D0
+    rtl
+@y:
+    .a16
+    .i16
+    lda a:CAR_Y, y                      ; (travel east / west: across is y)
+    sec
+    sbc z:RC_D1
+    jsr @toward
+    adc z:RC_D1
+    sta z:RC_D1
+@out:
+    .a16
+    .i16
+    rtl
+; the car's side (A = car - waypoint on the axis, the 4096-texel torus) ->
+; A = +b or -b, C clear
+@toward:
+    .a16
+    .i16
+    and #FGT_WORLD_MASK
+    cmp #((FGT_WORLD_MASK + 1) / 2)
+    lda z:RC_ACC
+    bcc :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    clc
+    rts
+
 ; --- fgtr_split_far: the lap the player has just finished, timed -------------
 ; (fgtr_lap_far's, on the crossing that is not the start.) The race time "now" is the clock's frames / seconds / minutes in
 ; race ticks PLUS ONE: fgtr_rules counts this tick into the clock after the
@@ -1247,18 +1323,21 @@ fgtr_ai:
     adc #FGT_AI_LOOK
     jsr fgtr_wp_rec
     ldy z:RC_CAR
-    lda f:fgt_paths_bin + 0, x
+    lda f:fgt_paths_bin + 5, x
+    and #255
+    pha                                 ; [the advised speed code]
+    jsl fgtr_wp_pt_far                  ; the point (on the car's branch, in a
+    lda z:RC_D0                         ;  split: int9)
     sec
     sbc a:CAR_X, y
     jsr fgtr_wrap
     sta z:RC_D0                         ; dx
-    lda f:fgt_paths_bin + 2, x
+    lda z:RC_D1
     sec
     sbc a:CAR_Y, y
     jsr fgtr_wrap
     sta z:RC_D1                         ; dy
-    lda f:fgt_paths_bin + 5, x
-    and #255
+    pla
     sta z:RC_D2                         ; the advised speed code
     tyx
     ; ---- lateral miss = sin * dy + cos * dx (forward = (sin, -cos)) --------
@@ -1839,7 +1918,15 @@ fgtr_surface:
 ; The racing line is the lap: a car has passed waypoint n when it comes within
 ; FGT_WP_REACH of it, and the next FGT_WP_LOOK are tried each frame so a wide
 ; line through a corner cannot strand it. Wrapping past the last waypoint
-; begins a lap. In: X = car * 2. In/out A16 I16. Clobbers A, Y; X kept.
+; begins a lap. Through a Y split (int9) a waypoint stays on the centre line,
+; in the island, and its record carries the branches' offset b (the flags
+; byte's bits 1..7, tools/fgt/tracks_convert.py; the waypoint axis-aligned):
+; its box is b wider ACROSS the road either way, so a car on either branch,
+; on any lane of it, reaches it (no other road is that near a split) — and
+; no wider along it, so a car is past a waypoint where it always was, on
+; either branch (the running order: fgtr_rules, fgtl_wp's stations). In: X
+; = car * 2. In/out A16 I16. Clobbers A, Y, RC_SCL, RC_MAG, RC_ACC, RC_SGN;
+; X kept.
 fgtr_track:
     .a16
     .i16
@@ -1847,8 +1934,6 @@ fgtr_track:
     sta z:RC_D0
     lda #FGT_WP_REACH
     sta z:RC_D2
-    lda #(FGT_WP_REACH * 2 + 1)
-    sta z:RC_T
     ; the next waypoint every frame; the look-ahead ones on this car's turn,
     ; one frame in four (cars take turns: the frame count plus the car number)
     ldy #1
@@ -1868,8 +1953,6 @@ fgtr_track:
     ldy #FGT_SEEK_LOOK
     lda #FGT_SEEK_REACH
     sta z:RC_D2
-    lda #(FGT_SEEK_REACH * 2 + 1)
-    sta z:RC_T
 @count:
     .a16
     .i16
@@ -1886,22 +1969,50 @@ fgtr_track:
     sta z:RC_STEPX
     lda f:fgt_paths_bin + 2, x
     sta z:RC_STEPY
+    lda f:fgt_paths_bin + 7, x
+    and #$FE
+    lsr                                 ; b: 0 off a split
+    clc
+    adc z:RC_D2
+    tay                                 ; across the road: the reach and b
+    lda f:fgt_paths_bin + 4, x
+    and #(FGT_HEAD_EW >> 8)
+    beq :+
+    lda z:RC_D2                         ; (east / west: across is y)
+    sta z:RC_SCL
+    sty z:RC_ACC
+    bra :++
+:   .a16
+    .i16
+    sty z:RC_SCL                        ; (north / south: across is x)
+    lda z:RC_D2
+    sta z:RC_ACC
+:   .a16
+    .i16
     plx
+    lda z:RC_SCL                        ; the box: the reach either way of it
+    asl
+    inc a
+    sta z:RC_MAG
+    lda z:RC_ACC
+    asl
+    inc a
+    sta z:RC_SGN
     lda z:RC_STEPX
     sec
     sbc a:CAR_X, x
     clc
-    adc z:RC_D2
+    adc z:RC_SCL
     and #FGT_WORLD_MASK
-    cmp z:RC_T
+    cmp z:RC_MAG
     bcs @next
     lda z:RC_STEPY
     sec
     sbc a:CAR_Y, x
     clc
-    adc z:RC_D2
+    adc z:RC_ACC
     and #FGT_WORLD_MASK
-    cmp z:RC_T
+    cmp z:RC_SGN
     bcs @next
     lda z:RC_D0
     cmp a:CAR_WP, x
@@ -1926,7 +2037,10 @@ fgtr_track:
     .a16
     .i16
     dec z:RC_D1
-    bne @try
+    beq :+
+    jmp @try
+:   .a16
+    .i16
     ; ---- nothing reached: a MOVING car is using up its allowance ------------
     lda a:CAR_SPD, x
     cmp #(1 << 8)
@@ -2086,15 +2200,10 @@ fgtr_rescue_now:
     .i16
     lda z:RC_T
     jsr fgtr_wp_rec
-    lda f:fgt_paths_bin + 0, x
-    sta z:RC_D0
-    lda f:fgt_paths_bin + 2, x
-    sta z:RC_D1
-    lda f:fgt_paths_bin + 4, x
-    and #255
-    xba                                 ; 256ths of a turn -> heading units
-    sta z:RC_D2
-    plx
+    lda 1, s
+    tay                                 ; the car
+    jsl fgtr_wp_pt_far                  ; the waypoint (on the car's branch, in
+    plx                                 ;  a split: int9), its heading
     lda z:RC_D0
     sta a:CAR_X, x
     sta a:CAR_OX, x

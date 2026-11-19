@@ -253,6 +253,11 @@ def floor_room(cl, t):
             s = surf[(np.floor(y).astype(int) % 4096) >> 3, (np.floor(x).astype(int) % 4096) >> 3]
             r = np.where((s >= 2) & (s <= 4), d, r)
         r = np.minimum(r - CHECK_OFF - FLOOR_PAD, cl.hw - MARGIN)
+        # (int9) through a split a line is an offset from its BRANCH's centre,
+        # and the floor read from the centre line meets the island: the
+        # branch's own half width less the margin (check_surface reads every
+        # line on the floor as the kernel draws it)
+        r = np.where(cl.br > 0, cl.hw - MARGIN, r)
         # smooth, and never over the raw room: the least over 3 sigma either
         # way, then the Gaussian (each sample an average of values that are
         # all at most the raw room there)
@@ -354,12 +359,19 @@ def centre(b):
     b.chord_range = (min(lens), max(lens))
 
 
+def dfull(b, li, i) -> int:
+    """line li's offset from the centre at station i as the kernel works it
+    out (fgtl_br): the baked byte, plus through a split the branch's offset
+    on that line's side (quarter texels)."""
+    return b.D[li][i] + b.side[li] * b.B[i % b.S]
+
+
 def kernel_point(b, li, i, f, lat_q=0):
     """where the kernel puts a car on line li at station i, fraction f
     (0..255), lat_q quarter texels off it: 12.4 (x, y) — fgtl_station /
     fgtl_step / fgtl_place repeated."""
     S = b.S
-    d0, d1 = b.D[li][i], b.D[li][i + 1]
+    d0, d1 = dfull(b, li, i), dfull(b, li, i + 1)
     n0, n1 = b.N[i], b.N[i + 1]
     p0, p1 = b.P[i], b.P[i + 1]
     qx, qy = (p0[0] + dn(d0, n0[0])) & 0xFFFF, (p0[1] + dn(d0, n0[1])) & 0xFFFF
@@ -417,6 +429,50 @@ def check_surface(b, step=16):
     return out
 
 
+XLEAD = 32                   # stations before a split no change of line may
+                             # cross between its branches (the longest
+                             # maneuver's run, 512 texels: fgt_lines.asm
+                             # FGT_LN_XLEAD)
+
+
+def split_sides(b):
+    """(int9) a Y split: B[i], the branches' offset at each station (quarter
+    texels, 0 off it), the stations it spans (S0, N: B > 0 on S0 .. S0+N-1),
+    and each line's and lane's branch (side -1 left of travel, +1 right) —
+    INSIDE takes the branch on the inside of the first bend after the merge,
+    MIDDLE and WIDE the other; the LEFT lane the left, RIGHT the right. The
+    kernel needs the right of travel exactly 0 or +-1.0 at every station of
+    it and the one either side (fgtl_dn's 16-bit path): asserted. No split:
+    B all 0, every side +1, N 0."""
+    cl, S = b.cl, b.S
+    b.B = np.array([int(round(float(sample(cl, cl.br, s)) * 4)) for s in b.st_s], dtype=int)
+    b.side = [1] * NLL
+    b.S0, b.SN = 0, 0
+    if not cl.splits:
+        return
+    if len(cl.splits) > 1:
+        raise BakeError(f"track {b.t}: one split a circuit (fgt_lines.asm's LB_BS / LB_BN)")
+    on = np.nonzero(b.B > 0)[0]
+    b.S0, b.SN = int(on[0]), int(on[-1] - on[0] + 1)
+    if b.SN != len(on):
+        raise BakeError(f"track {b.t}: the split's stations are not one run")
+    if b.S0 < XLEAD or b.S0 + b.SN >= S:
+        raise BakeError(f"track {b.t}: a split must not cross the start line (stations {b.S0}..)")
+    sb = b.cl.splits[0][1]
+    nxt = min(((p.s0 - cl.start_at - sb) % cl.length, p.sign)
+              for p in cl.pieces if p.kind == "A")
+    inside = nxt[1]
+    for li, (name, *_r) in enumerate(LINES):
+        b.side[li] = inside if name == "INSIDE" else -inside
+    for k, (name, off) in enumerate(LANES):
+        b.side[NL + k] = -1 if off < 0 else 1
+    for i in range(b.S0 - 1, b.S0 + b.SN + 1):
+        n = b.N[i % S]
+        if sorted(abs(v) for v in n) != [0, 256]:
+            raise BakeError(f"track {b.t}: the right of travel at split station {i} is {n}, "
+                            f"not axis-aligned (fgtl_dn takes a 16-bit offset only there)")
+
+
 def bake(t: int) -> Baked:
     tdef = track_defs.TRACKS[t]
     cl = TG.from_def(tdef)
@@ -437,11 +493,14 @@ def bake(t: int) -> Baked:
         b.g[name] = line_offsets(cl, bend, lane, pw, b.room)
     for name, off in LANES:
         b.g[name] = np.full(cl.n, off)
+    split_sides(b)
     # ---- the offsets ON THE KERNEL'S CENTRE: the designed point's distance
-    # from P along the kernel's right of travel, quarter texels -------------
+    # from P along the kernel's right of travel, quarter texels (through a
+    # split: from the centre, the branch's offset included — the byte baked
+    # is that less side * B, fgtl_br adds it back) --------------------------
     b.D = []
-    for name in b.names:
-        g = b.g[name]
+    for li, name in enumerate(b.names):
+        g = b.g[name] + b.side[li] * cl.br
         d = []
         gs = sample(cl, g, b.st_s)
         hs = sample(cl, cl.h, b.st_s, angle=True)
@@ -452,7 +511,7 @@ def bake(t: int) -> Baked:
             ey = ((ly - s16(b.P[i][1]) + 32768) % 65536) - 32768
             nx, ny = b.N[i]
             q = (ex * nx + ey * ny) / 256.0 / 16.0 * 4.0       # quarter texels
-            q = int(round(q))
+            q = int(round(q)) - b.side[li] * b.B[i]
             if abs(q) > 127:
                 raise BakeError(f"track {t} {name}: an offset over 31.75 texels at station {i}")
             d.append(q)
@@ -460,8 +519,8 @@ def bake(t: int) -> Baked:
         b.D.append(d)
     # ---- speeds: per line, per cell ------------------------------------------
     b.v, b.vc_dense = [], {}
-    for name in b.names:
-        vc, _vp, _k = line_speed(cl, b.g[name])
+    for li, name in enumerate(b.names):
+        vc, _vp, _k = line_speed(cl, b.g[name] + b.side[li] * cl.br)
         b.vc_dense[name] = vc
         code = np.zeros(S // CELL, dtype=int)
         for c in range(S // CELL):
@@ -475,7 +534,7 @@ def bake(t: int) -> Baked:
     apart = np.zeros((len(PAIRS), nc), dtype=bool)
     for p, (la, lb) in enumerate(PAIRS):
         for c in range(nc):
-            apart[p, c] = all(abs(b.D[la][c * CELL + k] - b.D[lb][c * CELL + k]) >= PASS_SEP * 4
+            apart[p, c] = all(abs(dfull(b, la, c * CELL + k) - dfull(b, lb, c * CELL + k)) >= PASS_SEP * 4
                               for k in range(CELL))
     b.win = np.zeros((len(PAIRS), nc), dtype=int)
     for p in range(len(PAIRS)):
@@ -544,6 +603,8 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
             put(A, f"T{t}_D{li}", bytes(int(v) & 255 for v in b.D[li]))
         put(A, f"T{t}_WS", struct.pack(f"<{b.N_WP}H", *[int(v) for v in b.ws]))
         put(A, f"T{t}_C", b"".join(struct.pack("<HH", *cp) for cp in b.C))
+        # (int9) the split's B, a word a station from its first (none: nothing)
+        put(A, f"T{t}_B", struct.pack(f"<{b.SN}H", *[int(v) for v in b.B[b.S0:b.S0 + b.SN]]))
     for k, (name, off) in enumerate(LANES):
         put(A, f"LANE{k}", bytes([int(round(off * 4)) & 255] * (smax + 2)))
     curve, slope = curve_tables()
@@ -579,10 +640,20 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
          f"FGT_LN_DMAX = {max([abs(int(v)) for b in bs for li in range(NL) for v in b.D[li]] + [abs(int(round(off * 4))) for _n, off in LANES])}"]
     for k, v in eq.items():
         L.append(f"FGT_LN_{k} = {v}")
+    smin = min(b.S for b in bs)
+    L.append(f"FGT_LN_XLEAD = {XLEAD}           ; stations before a split no change of line crosses it")
     for b in bs:
         t = b.t
         L.append(f"FGT_LN_T{t}_S = {b.S}")
         L.append(f"FGT_LN_T{t}_NWP = {b.N_WP}")
+        # (int9) the split: its first station, how many, each line's branch
+        # (bit k set: line k takes the right-hand one)
+        if b.SN and b.S0 - XLEAD < smin // 2:
+            raise BakeError(f"track {t}: the split's guard (from station {b.S0 - XLEAD}) reaches "
+                            f"the first half-lap where the lanes merge (fgtl_pass)")
+        L.append(f"FGT_LN_T{t}_BS = {b.S0}")
+        L.append(f"FGT_LN_T{t}_BN = {b.SN}")
+        L.append(f"FGT_LN_T{t}_BSIDE = {sum(1 << k for k in range(NLL) if b.side[k] > 0) if b.SN else 0}")
         for g, (st, sf, lane, lat) in enumerate(b.grid):
             L.append(f"FGT_LN_T{t}_GRID{g}_ST = {st}")
             L.append(f"FGT_LN_T{t}_GRID{g}_SF = {sf}")

@@ -114,7 +114,11 @@ def test_every_line_and_lane_is_on_the_tarmac_with_a_margin():
                             where.append(i)
             assert tot > 25000 and bad == 0, \
                 f"track {t} line {line}: {bad} of {tot} samples off the tarmac, at stations {where[:8]}"
-            drift = max(abs(tr.D(line, i + 1) - tr.D(line, i)) for i in range(tr.S)) / 4.0 / 16.0
+            # (int9: through NEON HARBOR's split a line follows its branch,
+            # which bends out at the slope 1/3 — the drift is across the
+            # branch's own road, the line's offset less the branch's)
+            drift = max(abs((tr.D(line, i + 1) - tr.br(line, i + 1)) - (tr.D(line, i) - tr.br(line, i)))
+                        for i in range(tr.S)) / 4.0 / 16.0
             assert drift < 0.12, f"track {t} line {line}: crosses the road at {drift:.3f} texel a texel"
 
 
