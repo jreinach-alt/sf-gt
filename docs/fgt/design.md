@@ -402,6 +402,30 @@ HUD and the note: the research record, `gt_track_ideas.md` §4).
   same two ROMs, the NOVALUX S on RED MESA −0.45 % by late (late3: 0.00).
   `test_each_stock_car_laps_as_it_did_before_int9` holds the mean to
   ±0.15 % and a cell to ±0.7 %.
+- **What it costs** (the profiling build's stamps, 2,400 frames each of
+  vblank_probe's three events and its scripted driver, before → after): the
+  race tick with sound, mean 67.5 / 65.9 / 68.0 → 66.9 / 65.9 / 68.6 lines;
+  the player's car's own step 10.1 → 10.0–10.1 lines — no change the
+  stamps can see (the row read is a cycle cheaper, the gear and revs a
+  table and the same one divide as before). The arm builds the rows once:
+  the race's setup frame (`frame_scan.py --setup`, six circuits) worst 106 /
+  108 → 128–161 of 262 lines (~16,000 cycles for six rows of 32 bands, two
+  multiplies a band), the screen still dark, none dropped. ROM0 2,365 →
+  2,131 B free (the shop's line, the gear and rev code; milestone 2's left /
+  right), FARCODE 26,246 → 25,588 B free; the stats blob 9,312 → 15,568 B
+  (claim 16 KB).
+- **The rivals**: they pull by their own rows (`lines_model` reads the same
+  ones: `field_design.Tables.car` → `gen_game_data.accel_row`). The baked
+  lines do not read acceleration (no re-bake). Every rival's parked laps
+  (`field_sweep.py --parked 3`, ROOKIE CUP 3 and WORLD GP 1) against
+  `lines_model`'s: within 0.01–0.06 s (the usual 0.07).
+- **The class races** (one race each, `field_sweep.py --laps`, the class car
+  stock with the sweep's driver and at its ceiling with the circuit's
+  driver; before → after): ROOKIE CUP 2 stock 2nd, leader +5.92 → +5.98 s,
+  ceiling won by 1.70 → 3.32 s; STREET CUP 2 stock 4th with a rescue (a
+  messy run of the old build's) → 2nd, leader +1.65 s, ceiling field not
+  home both; WORLD GP 1 stock 2nd, leader +1.40 → +1.37 s, ceiling won by
+  4.32 → 4.25 s. No §7 outcome (docs/audit/forge_gt-phase2-balance.md) flips.
 - **The ceilings and the +2 builds** (the class cars; the ceiling builds
   lose the gearbox part's ACC level and gain its reshape; the +2 builds are
   the same levels, the curve's shape alone): the ceilings move −0.3 to
