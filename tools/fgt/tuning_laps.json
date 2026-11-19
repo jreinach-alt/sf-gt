@@ -12,11 +12,11 @@
       3,
       5
      ],
-     "lap": 54.35,
+     "lap": 54.32,
      "driver": "late3",
      "by_driver": {
-      "late3": 54.35,
-      "late": 55.5
+      "late3": 54.32,
+      "late": 54.93
      }
     },
     "maxed": {
@@ -47,7 +47,7 @@
      "lap": 51.18,
      "driver": "late",
      "by_driver": {
-      "late3": 51.37,
+      "late3": 51.33,
       "late": 51.18
      }
     },
@@ -140,10 +140,10 @@
       6,
       6
      ],
-     "lap": 46.12,
+     "lap": 46.13,
      "driver": "late3",
      "by_driver": {
-      "late3": 46.12,
+      "late3": 46.13,
       "late": 47.93
      }
     },
@@ -172,10 +172,10 @@
       7,
       8
      ],
-     "lap": 42.18,
+     "lap": 42.02,
      "driver": "late3",
      "by_driver": {
-      "late3": 42.18,
+      "late3": 42.02,
       "late": 43.02
      }
     },
@@ -530,13 +530,13 @@
       3,
       5
      ],
-     "lap": 53.08,
+     "lap": 54.15,
      "driver": "late",
      "by_driver": {
-      "sweep": 53.32,
-      "late": 53.08,
-      "late3": 53.13,
-      "brake": 53.23
+      "sweep": 54.52,
+      "late": 54.15,
+      "late3": 54.23,
+      "brake": 54.35
      }
     },
     "maxed": {
@@ -547,13 +547,13 @@
       7,
       9
      ],
-     "lap": 44.33,
-     "driver": "late",
+     "lap": 45.32,
+     "driver": "late3",
      "by_driver": {
-      "sweep": 44.52,
-      "late": 44.33,
-      "late3": 44.37,
-      "brake": 44.45
+      "sweep": 45.52,
+      "late": 45.85,
+      "late3": 45.32,
+      "brake": 45.33
      }
     }
    },
@@ -566,13 +566,13 @@
       4,
       7
      ],
-     "lap": 49.93,
+     "lap": 50.92,
      "driver": "late",
      "by_driver": {
-      "sweep": 50.18,
-      "late": 49.93,
-      "late3": 50.02,
-      "brake": 50.1
+      "sweep": 51.28,
+      "late": 50.92,
+      "late3": 50.98,
+      "brake": 51.1
      }
     },
     "maxed": {
@@ -583,13 +583,13 @@
       8,
       11
      ],
-     "lap": 44.27,
-     "driver": "late",
+     "lap": 45.07,
+     "driver": "late3",
      "by_driver": {
-      "sweep": 44.45,
-      "late": 44.27,
-      "late3": 44.3,
-      "brake": 44.37
+      "sweep": 45.42,
+      "late": 46.23,
+      "late3": 45.07,
+      "brake": 45.27
      }
     }
    },
@@ -602,13 +602,13 @@
       5,
       6
      ],
-     "lap": 47.07,
+     "lap": 47.88,
      "driver": "late",
      "by_driver": {
-      "sweep": 47.3,
-      "late": 47.07,
-      "late3": 47.13,
-      "brake": 47.2
+      "sweep": 48.22,
+      "late": 47.88,
+      "late3": 47.97,
+      "brake": 48.05
      }
     },
     "maxed": {
@@ -619,13 +619,13 @@
       9,
       10
      ],
-     "lap": 38.43,
+     "lap": 39.05,
      "driver": "late",
      "by_driver": {
-      "sweep": 38.63,
-      "late": 38.43,
-      "late3": 38.5,
-      "brake": 38.57
+      "sweep": 39.42,
+      "late": 39.05,
+      "late3": 39.17,
+      "brake": 39.3
      }
     }
    },
@@ -638,13 +638,13 @@
       4,
       3
      ],
-     "lap": 40.98,
+     "lap": 42.72,
      "driver": "late3",
      "by_driver": {
-      "sweep": 41.33,
-      "late": 43.5,
-      "late3": 40.98,
-      "brake": 41.23
+      "sweep": 43.17,
+      "late": 46.98,
+      "late3": 42.72,
+      "brake": 42.93
      }
     },
     "maxed": {
@@ -655,13 +655,13 @@
       8,
       7
      ],
-     "lap": 37.08,
+     "lap": 38.0,
      "driver": "late3",
      "by_driver": {
-      "sweep": 37.35,
-      "late": 38.9,
-      "late3": 37.08,
-      "brake": 37.27
+      "sweep": 38.38,
+      "late": 40.98,
+      "late3": 38.0,
+      "brake": 38.23
      }
     }
    },
@@ -674,13 +674,13 @@
       6,
       6
      ],
-     "lap": 44.42,
+     "lap": 45.07,
      "driver": "late",
      "by_driver": {
-      "sweep": 44.62,
-      "late": 44.42,
-      "late3": 44.5,
-      "brake": 44.55
+      "sweep": 45.37,
+      "late": 45.07,
+      "late3": 45.13,
+      "brake": 45.22
      }
     },
     "maxed": {
@@ -691,13 +691,13 @@
       10,
       10
      ],
-     "lap": 38.3,
+     "lap": 38.87,
      "driver": "late",
      "by_driver": {
-      "sweep": 38.52,
-      "late": 38.3,
-      "late3": 38.37,
-      "brake": 38.43
+      "sweep": 39.25,
+      "late": 38.87,
+      "late3": 39.03,
+      "brake": 39.13
      }
     }
    },
@@ -710,13 +710,13 @@
       7,
       8
      ],
-     "lap": 38.65,
+     "lap": 39.42,
      "driver": "late",
      "by_driver": {
-      "sweep": 38.93,
-      "late": 38.65,
-      "late3": 38.77,
-      "brake": 38.87
+      "sweep": 39.95,
+      "late": 39.42,
+      "late3": 39.58,
+      "brake": 39.78
      }
     },
     "maxed": {
@@ -727,13 +727,13 @@
       9,
       9
      ],
-     "lap": 34.28,
-     "driver": "late",
+     "lap": 35.28,
+     "driver": "late3",
      "by_driver": {
-      "sweep": 34.85,
-      "late": 34.28,
-      "late3": 34.45,
-      "brake": 34.73
+      "sweep": 35.75,
+      "late": 37.0,
+      "late3": 35.28,
+      "brake": 35.58
      }
     }
    },
@@ -746,13 +746,13 @@
       8,
       8
      ],
-     "lap": 35.93,
-     "driver": "late3",
+     "lap": 36.6,
+     "driver": "late",
      "by_driver": {
-      "sweep": 36.37,
-      "late": 36.48,
-      "late3": 35.93,
-      "brake": 36.23
+      "sweep": 37.33,
+      "late": 36.6,
+      "late3": 36.87,
+      "brake": 37.18
      }
     },
     "maxed": {
@@ -763,13 +763,13 @@
       10,
       9
      ],
-     "lap": 34.03,
-     "driver": "late",
+     "lap": 34.98,
+     "driver": "late3",
      "by_driver": {
-      "sweep": 34.55,
-      "late": 34.03,
-      "late3": 34.2,
-      "brake": 34.43
+      "sweep": 35.37,
+      "late": 35.55,
+      "late3": 34.98,
+      "brake": 35.22
      }
     }
    },
@@ -782,13 +782,13 @@
       11,
       10
      ],
-     "lap": 34.13,
+     "lap": 34.73,
      "driver": "late3",
      "by_driver": {
-      "sweep": 34.47,
-      "late": 36.1,
-      "late3": 34.13,
-      "brake": 34.35
+      "sweep": 35.13,
+      "late": 36.62,
+      "late3": 34.73,
+      "brake": 35.0
      }
     },
     "maxed": {
@@ -799,13 +799,13 @@
       12,
       11
      ],
-     "lap": 33.02,
+     "lap": 33.57,
      "driver": "late3",
      "by_driver": {
-      "sweep": 33.25,
-      "late": 34.77,
-      "late3": 33.02,
-      "brake": 33.15
+      "sweep": 33.9,
+      "late": 35.47,
+      "late3": 33.57,
+      "brake": 33.77
      }
     }
    }
