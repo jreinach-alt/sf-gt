@@ -282,3 +282,112 @@ def test_each_stock_car_laps_as_it_did_before_int9():
     assert not bad, "stock laps moved:\n" + "\n".join(bad)
     off = {n: f"{100 * v:+.2f} %" for n, v in means.items() if abs(v) > FIT_MEAN}
     assert not off, f"a stock car's mean lap moved: {off}"
+
+
+# =============================================================================
+# milestone 2: the final drive (a setting, not a part)
+# =============================================================================
+FIN_ROW = 20                # the tune shop's FINAL row (menu.asm MDA_FIN_ROW)
+ACCEL_ROW = 25              # ...and its acceleration line (MD_ROW + 3)
+
+
+def shop(s: Session, model: int, parts=(), final=0):
+    s.g.boot_to_home()
+    s.g.poke_career(credits=500000, model=model, parts=sum(1 << p for p in parts), prog=11, final=final)
+    s.g.home_pick(3)
+    s.m.advance(30)
+
+
+def sav_final(s: Session) -> int:
+    return s.g.sav()[66] & 3
+
+
+def test_the_final_drive_is_chosen_in_the_tune_shop_and_kept():
+    """The tune shop's left / right: SHORT <- STANDARD -> LONG, a press past
+    either end refused. The row reads FINAL and the setting with its arrows;
+    the save byte's two bits for the car (SV_FINAL) follow; the acceleration
+    line's time is the generator's for that final drive (shorter with SHORT,
+    longer with LONG); and the race arms the car with that final drive's row
+    and top speed (GR_GEAR bits 1..2 -> fgtr_stats)."""
+    import builds as B
+    model = 2
+    lv = levels(model)
+    with Session() as s:
+        shop(s, model)
+        t = {}
+        for press, want, name in ((None, 0, "FINAL < STD >"), ("left", 1, "FINAL  SHORT>"),
+                                  ("left", 1, "FINAL  SHORT>"), ("right", 0, "FINAL < STD >"),
+                                  ("right", 2, "FINAL <LONG  "), ("right", 2, "FINAL <LONG  ")):
+            if press:
+                s.g.tap(press, settle=20)
+            assert sav_final(s) == want, f"after {press}: SV_FINAL {sav_final(s)}, want {want}"
+            row = s.text_rows()[FIN_ROW]
+            assert row[2:15] == name, f"after {press}: {row!r}"
+            line = s.text_rows()[ACCEL_ROW][2:17]
+            cb = CAT.gear_combo(model, 0, want, lv[1])
+            ticks = 2 * CAT.sprint_units(CAT.accel_row(model, lv[0], lv[1], 0, want)[0], cb.vmax88, CAT.SPRINT_KMH)
+            secs = f"{ticks // 60}.{(ticks % 60) * 100 // 60:02d}"
+            assert line.startswith("0-160") and line[6:10] == secs, f"final {want}: {line!r}, want {secs}"
+            t[want] = ticks
+        assert t[1] < t[0] < t[2], f"0-160 ticks by final drive {t}"
+        # the race, LONG: the car armed with that final drive's row and top speed
+        s.g.tap("b", settle=70)
+        s.g.enter_event(3)
+        while s.g.race("US_PHASE") == 0:
+            s.m.advance(1)
+        grid = s.m.read_bytes(W, s.at("US_GRID"), 2)
+        assert grid[1] == 2 << 1, f"GR_GEAR {grid[1]}"
+        row, vmax = CAT.accel_row(model, lv[0], lv[1], 0, 2)
+        assert rom_row(s) == row and s.g.cars()[0]["VMAX"] == vmax
+        assert B.key(B.levels(model, final=2)).endswith("@2.0.2")
+
+
+def test_a_new_car_comes_with_the_standard_final_drive():
+    """A car bought into a garage slot starts STANDARD, whatever the slot's
+    last car had (the dealer clears the slot's two bits)."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=500000, model=0, prog=11, final=1)
+        assert sav_final(s) == 1
+        b = bytearray(s.g.sav())
+        b[66] = 0b01010101                      # every slot SHORT
+        s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
+        s.g.buy_car(1)
+        slot = s.g.sav()[8]
+        assert slot != 0 and (s.g.sav()[66] >> (2 * slot)) & 3 == 0, f"slot {slot}: {s.g.sav()[66]:08b}"
+        assert s.g.sav()[66] & 3 == 1, "the car already in slot 0 lost its final drive"
+
+
+def test_no_final_drive_is_quickest_on_every_circuit():
+    """The trade is sized so each setting wins somewhere: for every build
+    measured with all three final drives on all six circuits
+    (tools/fgt/solo_laps.json, keys @MODEL.SLOT[.FINAL]), no final drive is
+    the quickest on every circuit — SHORT wins somewhere, LONG wins
+    somewhere."""
+    import json
+    db = json.loads((SUPERFORGE / "tools" / "fgt" / "solo_laps.json").read_text())["laps"]
+    builds = {}
+    for circ, laps in db.items():
+        for k, by in laps.items():
+            if "@" not in k:
+                continue
+            base, _, g = k.partition("@")
+            parts = g.split(".")
+            fin = int(parts[2]) if len(parts) > 2 else 0
+            for d, t in by.items():
+                builds.setdefault((base, ".".join(parts[:2])), {}).setdefault(circ, {}).setdefault(d, {})[fin] = t
+    checked = 0
+    for b, circs in builds.items():
+        # a circuit counts with a driver measured on all three settings there
+        full = {}
+        for c, by_d in circs.items():
+            for d, f in sorted(by_d.items()):
+                if set(f) == {0, 1, 2}:
+                    full[c] = f
+                    break
+        if len(full) < 6:
+            continue
+        checked += 1
+        best = {c: min(f, key=f.get) for c, f in full.items()}
+        assert 1 in best.values() and 2 in best.values(), f"{b}: {best} ({full})"
+    assert checked >= 2, "fewer than two builds measured with every final drive on all six circuits"

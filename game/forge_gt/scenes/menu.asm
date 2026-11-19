@@ -46,7 +46,7 @@ MD_BARS    = 18                         ; the stat labels' column (the bars
 .assert MD_ROW = FGSC_BAR_ROW && MD_BARS + 4 = FGSC_BAR_COL, error, "menu: the stat labels and fgt_screen's bars are not on the same rows"
 .assert US_MLV + 10 <= (1 << 13) && US_MKG < (1 << 13), error, "menu: the preview levels left the low-RAM mirror"
 .assert US_MCAP + 10 <= (1 << 13) && US_MFIT < (1 << 13), error, "menu: the ceilings left the low-RAM mirror"
-.assert US_MGB < (1 << 13) && US_LVGB < (1 << 13), error, "menu: the gearbox slots left the low-RAM mirror"
+.assert US_MGB < (1 << 13) && US_LVGB < (1 << 13) && US_LVFIN < (1 << 13), error, "menu: the gearbox slots left the low-RAM mirror"
 
 ; text colour sets (the tile word's palette field) + priority
 MT_WHITE = (FGT_TEXT_WHITE << 10) | (1 << 13)
@@ -739,6 +739,10 @@ mn_base_levels:
 mn_slot_levels:
     .a16
     .i16
+    pha
+    jsr mn_final                        ; its final drive -> US_LVFIN
+    sta a:US_LVFIN
+    pla
     jsr mn_slot_x
     lda a:US_SAV + SVC_MODEL, x
     and #255
@@ -846,6 +850,65 @@ mn_mask_levels:
     dex
     bpl @clamp
     clc
+    rts
+
+; mn_final: garage slot A's final drive (SV_FINAL, two bits a slot) -> A:
+; 0 STANDARD, 1 SHORT, 2 LONG (3 reads as 0). In/out A16 I16. Clobbers X.
+mn_final:
+    .a16
+    .i16
+    and #3
+    asl
+    tax                                 ; the slot's shift
+    lda a:US_SAV + SV_FINAL
+    and #255
+    cpx #0
+    beq @got
+:   lsr
+    dex
+    bne :-
+@got:
+    .a16
+    .i16
+    and #3
+    cmp #3
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    rts
+
+; mn_final_set: garage slot X's final drive := A (0..2). In/out A16 I16.
+; Clobbers A, X, US_MT0.
+; WIDTH-RISK: the mask and value are built in A16 and only the low byte is
+; written back, in a balanced A8 window (SV_FINAL is one byte).
+mn_final_set:
+    .a16
+    .i16
+    and #3
+    sta z:US_MT0                        ; the value, shifted into place below
+    txa
+    and #3
+    asl
+    tax                                 ; the slot's shift
+    lda #3                              ; its mask
+    cpx #0
+    beq @m
+:   asl
+    asl z:US_MT0
+    dex
+    bne :-
+@m:
+    .a16
+    .i16
+    eor #$FFFF
+    and a:US_SAV + SV_FINAL
+    ora z:US_MT0
+    sep #$20
+    .a8
+    sta a:US_SAV + SV_FINAL
+    rep #$20
+    .a16
     rts
 
 ; mn_caps: model A's ceilings -> US_MCAP (five words, each <= 15), and its
@@ -1659,6 +1722,9 @@ dealer_ok:
     sta a:US_SAV + SV_CAR
     rep #$20
     .a16
+    ldx z:US_MT2                        ; a new car: the standard final drive
+    lda #0
+    jsr mn_final_set
     jsr ::fgsv_save
     lda #SFX::purchase
     jsr menu_sfx
@@ -2031,6 +2097,56 @@ shop_detail:
     pla
     jmp mn_show
 
+; shop_lr: left / right on the tune shop choose the car's FINAL DRIVE (int9
+; milestone 2; tools/fgt/gearing.py FINALS): left shorter, right longer —
+; SHORT, STANDARD, LONG. Free, at once, kept per car (SV_FINAL); a press
+; past either end is refused. In/out A16 I16. Clobbers A, X, Y, US_MT0.
+shop_lr:
+    .a16
+    .i16
+    jsr mn_cur_model
+    bcs @deny
+    lda a:US_SAV + SV_CAR
+    and #255
+    jsr mn_final
+    tax
+    lda a:mn_fin_pos, x                 ; its place, shortest first
+    and #255
+    tay
+    lda z:ES_INP_PRESS
+    and #JOY_RIGHT
+    beq @left
+    cpy #2
+    bcs @deny
+    iny
+    bra @set
+@left:
+    .a16
+    .i16
+    cpy #0
+    beq @deny
+    dey
+@set:
+    .a16
+    .i16
+    lda a:US_SAV + SV_CAR
+    and #255
+    tax
+    lda a:mn_pos_fin, y
+    and #255
+    jsr mn_final_set
+    jsr ::fgsv_save
+    lda #SFX::menu_select
+    jsr menu_sfx
+    jmp menu_draw
+@deny:
+    .a16
+    .i16
+    lda #SFX::menu_deny
+    jmp menu_sfx
+mn_fin_pos: .byte 1, 0, 2, 1            ; final drive -> place (SHORT 0, STANDARD 1, LONG 2)
+mn_pos_fin: .byte 1, 0, 2, 0            ; place -> final drive (and the A16 read's pad)
+
 ; shop_rec_y: Y = the selected part's record offset. In/out A16 I16. Clobbers
 ; X.
 shop_rec_y:
@@ -2299,7 +2415,9 @@ events_ok:
     sta a:US_GRID + GR_MODEL
     sep #$20
     .a8
-    lda a:US_LVGB                       ; its gearbox (fgtr_stats: GR_GEAR)
+    lda a:US_LVFIN                      ; its gearbox and final drive
+    asl                                 ; (fgtr_stats: GR_GEAR)
+    ora a:US_LVGB
     sta a:US_GRID + GR_GEAR
     rep #$20
     .a16
@@ -2574,6 +2692,10 @@ rb_s_newpb: .asciiz "NEW PERSONAL BEST"
 rb_s_newcr: .asciiz "NEW COURSE RECORD"
 rb_s_t160:  .asciiz "0-160"             ; (the tune shop's acceleration line:
 rb_s_t100:  .asciiz "0-100"             ;  km/h, or mph)
+rb_s_final: .asciiz "FINAL"             ; (the tune shop's final drive row:
+rb_s_fin0:  .asciiz " STD "             ;  each name five cells)
+rb_s_fin1:  .asciiz "SHORT"
+rb_s_fin2:  .asciiz "LONG "
 
 ; each string's offset in rb_strs (rb_puts reads it there, long)
 RBS_LAPS  = rb_s_laps - rb_strs
@@ -2585,6 +2707,10 @@ RBS_NEWPB = rb_s_newpb - rb_strs
 RBS_NEWCR = rb_s_newcr - rb_strs
 RBS_T160  = rb_s_t160 - rb_strs
 RBS_T100  = rb_s_t100 - rb_strs
+RBS_FINAL = rb_s_final - rb_strs
+RBS_FIN0  = rb_s_fin0 - rb_strs
+RBS_FIN1  = rb_s_fin1 - rb_strs
+RBS_FIN2  = rb_s_fin2 - rb_strs
 
 ; rb_puts: the string at rb_strs + X, from cell Y; Y = the cell after.
 ; In/out A16 I16. Clobbers A, X.
@@ -2866,6 +2992,8 @@ res_board_far:
 ; ACC or TOP. The times are the generator's (gen_game_data.sprint_ticks,
 ; per combo record and ACC level), the kernel's own arithmetic.
 MDA_CELL = (MD_ROW + 3) * 32 + MD_COL
+MDA_FIN_ROW = 20                        ; the final drive's row (int9 M2): over the
+                                        ; backdrop, under the turntable
 ; CONTRACT md_accel_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -2892,14 +3020,20 @@ md_accel_far:
     .i16
     ldy #MDA_CELL
     jsr rb_puts
-    lda a:US_LVGB
+    lda a:US_LVFIN
+    asl
+    ora a:US_LVGB
     ldx a:US_LV + 2
     ldy a:US_LV + 0
     jsr mda_ticks
     sta z:US_MT1                        ; (mda_ticks keeps US_MT1 and US_MT2)
+    asl                                 ; (pairs of ticks)
     ldx #(MDA_CELL + 6)
     jsr mda_time
-    lda a:US_MGB
+    jsr mda_final
+    lda a:US_LVFIN
+    asl
+    ora a:US_MGB
     ldx a:US_MLV + 2
     ldy a:US_MLV + 0
     jsr mda_ticks
@@ -2912,6 +3046,7 @@ md_accel_far:
     ldx #(MDA_CELL + 11)
     jsl ::fgtt_putc_l
     pla
+    asl                                 ; (pairs of ticks)
     jsr mda_time
     lda #MT_WHITE
     sta z:FGTT_ATTR
@@ -2920,7 +3055,49 @@ md_accel_far:
     .i16
     rtl
 
-; mda_ticks: the ticks to the line's speed for car US_MT2 with gearing byte
+; mda_final: the final drive row (MDA_FIN_CELL): "FINAL < STD >", the arrows
+; where left / right can still move it (shop_lr). In/out A16 I16. Clobbers
+; A, X, Y.
+MDA_FIN_CELL = MDA_FIN_ROW * 32 + MD_COL
+mda_final:
+    .a16
+    .i16
+    ldx #RBS_FINAL
+    ldy #MDA_FIN_CELL
+    jsr rb_puts
+    lda a:US_LVFIN
+    and #3
+    tax
+    lda #' '
+    cpx #1
+    beq :+                              ; (SHORT: nothing shorter)
+    lda #'<'
+:   .a16
+    .i16
+    phx
+    ldx #(MDA_FIN_CELL + 6)
+    jsl ::fgtt_putc_l
+    plx
+    lda f:mda_fin_s, x
+    and #255
+    phx
+    tax
+    ldy #(MDA_FIN_CELL + 7)
+    jsr rb_puts
+    plx
+    lda #' '
+    cpx #2
+    beq :+                              ; (LONG: nothing longer)
+    lda #'>'
+:   .a16
+    .i16
+    ldx #(MDA_FIN_CELL + 12)
+    jsl ::fgtt_putc_l
+    rts
+mda_fin_s: .byte RBS_FIN0, RBS_FIN1, RBS_FIN2, RBS_FIN0
+
+; mda_ticks: the time to the line's speed (pairs of race ticks: the record's
+; byte) for car US_MT2 with gearing byte
 ; A (GR_GEAR), TOP level X and ACC level Y (each 0..15): its combo record's
 ; (GPTR, as fgtr_stats finds it). In/out A16 I16. Clobbers A, X, US_MT0,
 ; US_MBCD; Y, US_MT1 and US_MT2 kept.
@@ -2971,7 +3148,7 @@ mda_ticks:
     and #255
     rts
 
-; mda_time: A race ticks (0..255) as "S.HH" seconds from cell X; X = the
+; mda_time: A race ticks (0..510) as "S.HH" seconds from cell X; X = the
 ; cell after. In/out A16 I16. Clobbers A, X, Y.
 mda_time:
     .a16
@@ -3686,7 +3863,7 @@ mp_alt:
     .word .loword(file_erase), .loword(mn_none), .loword(mn_none)
 mp_lr:
     .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
-    .word .loword(mn_none), .loword(mn_none), .loword(mn_none)
+    .word .loword(shop_lr), .loword(mn_none), .loword(mn_none)
     .word .loword(mn_none), .loword(mn_none), .loword(options_lr)
 mp_title:
     .word .loword(::str_p_home), .loword(::str_p_garage), .loword(::str_p_dealer)

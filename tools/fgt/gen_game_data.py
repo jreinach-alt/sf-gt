@@ -126,9 +126,10 @@ def u16(v: float) -> bytes:
 #                                 band; SHIFT[4] the bands gears 2..5 begin at;
 #                                 DIV[5] each gear's redline speed (8.8 / 16:
 #                                 the rev needle's divisor); VMAX the top speed;
-#                                 T160[16] / T100M[16] the race ticks from rest to
-#                                 160 km/h / 100 mph at each ACC level (the tune
-#                                 shop's acceleration line: sprint_ticks)
+#                                 T160[16] / T100M[16] the time from rest to
+#                                 160 km/h / 100 mph at each ACC level, in PAIRS of
+#                                 race ticks (the tune shop's acceleration line:
+#                                 sprint_units; up to 8.5 s)
 # slot: 0 the car's own box, 1 its class's gearbox part fitted (gearbox_slot).
 # A combo exists for every TOP level the car can have (stock .. ceiling: a
 # rival's tune is held at the ceilings too); GPTR clamps any other to the
@@ -142,15 +143,21 @@ SPRINT_MPH = int(round(100 * 1.609344 / 60 * 256))  # 100 mph
 def sprint_ticks(row, vmax88: int, target: int) -> int:
     """Race ticks from rest to `target` (8.8) on the throttle alone, as the
     kernel steps the speed (fgtr_speed: the row's pull plus the fraction
-    carried, capped at the top speed); 255 if longer (or never)."""
+    carried, capped at the top speed); 510 if longer (or never)."""
     spd = spf = 0
-    for t in range(255):
+    for t in range(510):
         if spd >= target:
             return t
         a = row[min(spd >> 6, BANDS - 1)] + spf
         spf = a & 255
         spd = min(spd + (a >> 8), vmax88)
-    return 255
+    return 510
+
+
+def sprint_units(row, vmax88: int, target: int) -> int:
+    """sprint_ticks in the byte the ROM keeps: pairs of ticks, rounded up
+    (a LONG final drive on a stock PICO 13 is past 255 ticks)."""
+    return min(255, (sprint_ticks(row, vmax88, target) + 1) // 2)
 
 
 N_FINALS = 3
@@ -219,7 +226,7 @@ def tables() -> tuple[bytes, dict]:
                     rec = bytes(cb.G) + bytes(cb.shifts) + bytes(cb.div) + b"\0" \
                         + cb.vmax88.to_bytes(2, "little")
                     for target in (SPRINT_KMH, SPRINT_MPH):
-                        rec += bytes(sprint_ticks(gearing.row(cb.G, a0_u16(acc)), cb.vmax88, target)
+                        rec += bytes(sprint_units(gearing.row(cb.G, a0_u16(acc)), cb.vmax88, target)
                                      for acc in range(LEVELS))
                     assert len(rec) == GC_REC
                     if rec not in recs:

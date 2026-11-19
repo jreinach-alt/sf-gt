@@ -125,9 +125,18 @@ FLY_J = 0.40                        # LIGHT FLYWHEEL: the rotating mass times th
 FLY_TS = 0.50                       # ...and a change takes this share of the time
 
 # ---- the final drive (a setting, not a part: STANDARD, SHORT, LONG) ------------
+# Set per car in the tune shop (left / right), free, any time. A SHORT final
+# multiplies every gear's ratio: more pull at every speed, every gear's
+# redline (and the top speed) a little lower; a LONG one the other way. A
+# lap is mostly top speed (TOP: 1-5 % of a lap a level; ACC 0.1-0.6 %), so
+# the top-speed side is kept small and the pull side large: sized on the
+# proxy so SHORT wins the street circuits (NEON HARBOR, GRAND CIRCUIT, and
+# for the stronger cars PINE RIDGE) and LONG the fast ones (RED MESA, SAKURA
+# RING, SUNSET BAY) by a few tenths — no setting quickest everywhere for
+# any car, stock or at its ceiling (the record's table: design.md §1.1).
 FINALS = ("STANDARD", "SHORT", "LONG")
-FINAL_TOP = (1.0, 1.0, 1.0)         # (milestone 2 sizes these)
-FINAL_PULL = (1.0, 1.0, 1.0)
+FINAL_TOP = (1.0, 0.99, 1.01)       # the top speed (and every redline) times this
+FINAL_PULL = (1.0, 1.12, 0.88)      # the pull at every speed times this
 
 
 def gearbox(name: str, cls: str, slot: int, fin: int = 0, paired: bool = True) -> dict:

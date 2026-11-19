@@ -272,7 +272,13 @@ SV_PB      = 54                 ; u16 x FGT_N_TRACKS (54..65): the career's
                                 ; best lap on each circuit, in race ticks (1/60
                                 ; s; 0 = no lap there yet). Lap times and
                                 ; records: design.md §3
-                                ; bytes 52 and 66..71: spare (summed)
+SV_FINAL   = 66                 ; each garage car's final drive (int9 M2): two
+                                ; bits a slot, slot k at bits 2k..2k+1 — 0
+                                ; STANDARD, 1 SHORT, 2 LONG (3 reads as 0). A
+                                ; zeroed byte is every car STANDARD, so a
+                                ; career saved before it reads as it was: no
+                                ; format bump
+                                ; bytes 52 and 67..71: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds

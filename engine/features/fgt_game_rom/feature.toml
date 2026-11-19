@@ -9,5 +9,5 @@ role = "blob"
 
 [[claims.rom]]
 name = "fgt_stats"
-bytes = 9312
+bytes = 16384
 dma_source = false

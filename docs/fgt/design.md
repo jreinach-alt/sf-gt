@@ -342,6 +342,38 @@ HUD and the note: the research record, `gt_track_ideas.md` §4).
 - **The grid** carries the gearing to the race: `GR_GEAR` (the model word's
   high byte) — bit 0 the gearbox slot (`mn_mask_levels` sets `US_LVGB` for a
   gearbox part the car's class takes), bits 1–2 the final drive.
+- **The final drive** (int9 milestone 2: a SETTING, not a part — a part
+  that traded top speed for pull would break the owner's rule that no part
+  takes a level away, tuning phase 1). SHORT / STANDARD / LONG, per car, in
+  the tune shop: left shorter, right longer (`shop_lr`), free, at once,
+  shown on the row FINAL (`< STD >`, the arrows where it can still move)
+  and in the acceleration line, which is worked out for the car's setting.
+  SHORT multiplies the pull at every speed by 1.12 and puts every gear's
+  redline, the top speed with them, at 0.99; LONG 0.88 and 1.01
+  (`gearing.py FINAL_PULL`, `FINAL_TOP`). A lap is mostly top speed, so the
+  top-speed side is kept to a percent and the pull side made large: sized
+  on the proxy so SHORT wins the street circuits (NEON HARBOR, GRAND
+  CIRCUIT) and LONG the fast ones (RED MESA, SAKURA RING, SUNSET BAY) by a
+  few tenths, and no setting is quickest everywhere for any car, stock or
+  at its ceiling; measured below (`test_no_final_drive_is_quickest_on_every_circuit`).
+  Stored two bits a car in the career's spare byte 66 (`SV_FINAL`: slot k
+  at bits 2k..2k+1, 0 STANDARD) — a zeroed byte is every car STANDARD, so
+  no save-format bump; a car bought into a slot starts STANDARD (the dealer
+  clears its bits). The race reads it through `GR_GEAR` bits 1..2; `GPTR`
+  has a combo per final drive (the stats blob grew to 15.6 KB, its claim
+  to 16 KB). Measured, solo flying laps against STANDARD (the stock-fit
+  table's drivers):
+
+| build | SUNSET BAY | PINE RIDGE | NEON HARBOR | RED MESA | SAKURA RING | GRAND CIRCUIT |
+|---|---|---|---|---|---|---|
+| PICO 13 stock, SHORT | +0.75 % | +0.04 % | **−0.60 %** | +0.66 % | +0.60 % | **−0.22 %** |
+| PICO 13 stock, LONG | **−0.72 %** | +0.07 % | +0.85 % | **−0.57 %** | **−0.54 %** | +0.54 % |
+| MERIDIAN GT stock, SHORT | +0.79 % | **−0.35 %** | **−0.86 %** | +0.44 % | +0.61 % | +0.46 % |
+| MERIDIAN GT stock, LONG | **−0.48 %** | −0.05 % | −0.03 % | **−0.72 %** | **−0.62 %** | −0.13 % |
+
+  Each setting is the quickest somewhere and none everywhere: SHORT on
+  the street circuits (and PINE RIDGE for the stronger car), LONG on the
+  fast ones; the PICO 13 is quickest STANDARD on PINE RIDGE.
 - **Measured** (int9, `tools/fgt/solo_laps.json`: solo flying laps,
   `field_sweep.py --flying`, keys `A/T/G/B/H@MODEL.SLOT`; before = the
   pre-int9 ROM's, keys of levels alone). One bracket driver a circuit —

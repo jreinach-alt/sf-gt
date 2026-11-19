@@ -44,6 +44,7 @@ FIELDS = ["X", "Y", "FX", "FY", "OX", "OY", "H", "VD", "SPD", "SPF", "MODEL",
           "TGTE", "MFROM", "DD0", "DDD", "FOL", "PX0", "PY0", "PX1", "PY1", "TAN",
           "HELD", "LET", "PCAR", "PACC", "ABRT", "PGAP"]
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
+SV_FINAL = 66            # each garage car's final drive, two bits a slot (forge_gt.inc)
 SV_NAME, SV_OPT, SV_LAST, SV_SIZE = 48, 51, 53, 72
 OPT_MPH, OPT_MANUAL, OPT_HARD = 1, 2, 4
 MP_HOME, MP_FILE, MP_NAME, MP_OPTIONS = 0, 6, 7, 8
@@ -98,10 +99,11 @@ class Career:
         return self.m.read_bytes(W, self.sym("ES_SM_CTL")["start"], 1)[0]
 
     # ---- a test aid: write the career, as a save file would ----------------
-    def poke_career(self, credits=None, model=None, parts=0, prog=None):
+    def poke_career(self, credits=None, model=None, parts=0, prog=None, final=None):
         """Overwrite parts of the save block in work RAM (the menu must be
-        showing): credits, the car in garage slot 0 with a parts mask, the
-        newest event unlocked. Then nudge the cursor so the page redraws."""
+        showing): credits, the car in garage slot 0 with a parts mask (and
+        its final drive: 0 STANDARD, 1 SHORT, 2 LONG — SV_FINAL), the newest
+        event unlocked. Then nudge the cursor so the page redraws."""
         s = self.sym("US_SAV")
         b = bytearray(self.sav())
         if credits is not None:
@@ -112,6 +114,7 @@ class Career:
             b[SV_CARS:SV_CARS + 6] = bytes(
                 [model, 255, parts & 255, (parts >> 8) & 255, (parts >> 16) & 255, 0])
             b[SV_CAR] = 0
+            b[SV_FINAL] = (b[SV_FINAL] & ~3) | (final or 0)
         if prog is not None:
             b[SV_PROG] = prog
         self.m.write_bytes(W, s["start"], bytes(b))

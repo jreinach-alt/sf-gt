@@ -29,6 +29,8 @@ lvhp = "u16"             # ...its power, hp
 lvkg = "u16"             # ...its weight, kg
 lvgb = "u16"             # ...its gearbox slot: 1 when its class's gearbox
                          # part is fitted (GR_GEAR bit 0)
+lvfin = "u16"            # ...its final drive (SV_FINAL: 0 STANDARD, 1 SHORT,
+                         # 2 LONG; GR_GEAR bits 1..2)
 grid = "u16[48]"         # the race's orders: per car, model, paint and five
                          # stat levels (forge_gt.inc GR_*)
 mwait = "u8"             # frames of silence still owed before a waiting song loads
