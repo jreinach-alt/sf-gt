@@ -260,7 +260,9 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                 # ---- a pass the kernel began (on a line, not a merge), and how it ended
                 ps, pq = c["PASS"], prev[i]["PASS"]
                 if i not in ep_open and ps and not (ps & 32) and c["LN"] < 3:
-                    ep_open[i] = {"passer": i, "passed": (ps & 14) >> 1, "start": now}
+                    ep_open[i] = {"passer": i, "passed": (ps & 14) >> 1, "start": now, "got": False}
+                if i in ep_open and ps & 16:
+                    ep_open[i]["got"] = True        # (int10) PS_GOT: the kernel's "by" (4 stations clear)
                     if c["LN"] != prev[i]["LN"]:
                         # onto the passing line: its strip must have been clear of
                         # everyone from three behind to five ahead (fgtl_clear;
@@ -273,7 +275,7 @@ def watch(event: int, driver: str = "sweep", max_frames: int = 40000, laps: int 
                     j = e["passed"]
                     pi = (c["LAP"] * S + c["ST"]) * 4096 + c["SF"]
                     pj = (cars[j]["LAP"] * S + cars[j]["ST"]) * 4096 + cars[j]["SF"]
-                    e.update(end=now, by=pi > pj)
+                    e.update(end=now, by=pi > pj, lead=round((pi - pj) / 4096, 2))
                     episodes.append(e)
             prev = cars
             for i, c in enumerate(cars):

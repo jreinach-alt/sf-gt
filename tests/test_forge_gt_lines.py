@@ -444,9 +444,17 @@ def test_passes_are_made_on_another_line_without_touching(passing):
     r = passing
     assert len(r["passes"]) >= 3, f"only {len(r['passes'])} changes of order"
     assert r["passn"] >= 1, "no pass made on another line"
-    by = [e for e in r["episodes"] if e["by"]]
-    assert r["passn"] == len(by), \
-        f"US_PASSN {r['passn']}, but {len(by)} of the kernel's passes got by: {r['episodes']}"
+    # (int10) "got by" as the kernel counts it: four stations clear of the
+    # passed car (PS_GOT, fgt_lines.asm @gained / @back). A pass that dropped
+    # back and went home a station or two ahead — the passer ahead when its
+    # pass ended, but never clear — is not one (int8's GRAND FINAL: US_PASSN 2
+    # against 3 passes "ahead when they ended")
+    got = [e for e in r["episodes"] if e["got"]]
+    assert r["passn"] == len(got), \
+        f"US_PASSN {r['passn']}, but {len(got)} of the kernel's passes got by: {r['episodes']}"
+    assert all(e["by"] for e in got), f"a pass counted with the passer not ahead: {r['episodes']}"
+    assert all(e["lead"] < 4 for e in r["episodes"] if e["by"] and not e["got"]), \
+        f"a pass that ended four stations clear and was not counted: {r['episodes']}"
     assert r["contact_rr"] == 0, f"rivals touched on {r['contact_rr']} ticks: {r['contact_rr_at'][:10]}"
     assert r["contact_unknown"] == 0, f"{r['contact_unknown']} contacts with nobody near"
     assert not r["pass_unclear"], f"passes begun onto a strip that was not clear: {r['pass_unclear'][:5]}"
@@ -566,17 +574,27 @@ def test_a_rival_in_a_contact_hold_still_follows_the_car_ahead():
         # window (one to three stations ahead): a rival put three behind
         # drops out of it as soon as the car ahead crosses a station first,
         # and then follows nobody by design (int6, the int5 audit-1 D7)
-        inwin = [f for _d, f, g in hold[:8] if 1 <= g <= 3]
-        if len(inwin) >= 2:
+        # (int10) ...and only on the rival's own turns (fgtl_seek runs one
+        # tick in four in the hold: (car + US_TICKS) & 3 = 0). int8's GRAND
+        # CIRCUIT field put the car ahead at 3, 4, 4, 4, 4, 3, 4 stations
+        # (read after each frame) through a hold at station 348: in the window
+        # on two ticks, neither of them the rival's turn — it never looked, by
+        # design, and "two hold ticks in the window" read that as blind. A
+        # placement exercises the rule when the car ahead is in the window on
+        # one of the rival's turns or the rival follows it (a car ahead that
+        # crosses a station during the frame reads a station further after it)
+        inwin = [f for _d, f, g, turn in hold[:8] if 1 <= g <= 3 and turn]
+        if inwin or any((f & 0x0F) == (5 * 2 | 1) for _d, f, _g, _t in hold[:8]):
             seen += 1
-            assert any((f & 0x0F) == (5 * 2 | 1) for f in inwin[1:]), \
+        if inwin:
+            assert any((f & 0x0F) == (5 * 2 | 1) for f in inwin), \
                 f"rival {s['b']} at station {s['station']}: blind through the hold with the car ahead in its " \
-                f"window (CF_FOL, stations ahead {[(f, g) for _d, f, g in hold]})"
-        assert max(d for d, _f, _g in hold[4:]) <= 16, \
-            f"rival {s['b']}: {max(d for d, _f, _g in hold[4:]) / 256:.2f} texels a tick faster than the car " \
+                f"window on its turn (CF_FOL, stations ahead, turn {[(f, g, t) for _d, f, g, t in hold]})"
+        assert max(d for d, _f, _g, _t in hold[4:]) <= 16, \
+            f"rival {s['b']}: {max(d for d, _f, _g, _t in hold[4:]) / 256:.2f} texels a tick faster than the car " \
             f"ahead in the hold"
         assert s["pair_run"] <= 2, f"rival {s['b']}: {s['pair_ticks']} contact ticks, {s['pair_run']} on end"
-    assert seen >= 2, f"only {seen} placements with the car ahead in the window for two hold ticks: {sc}"
+    assert seen >= 2, f"only {seen} placements with the car ahead in the window on the rival's turn or followed: {sc}"
 
 
 def test_a_rival_held_up_by_a_slower_one_gets_by():
@@ -639,6 +657,21 @@ def test_a_give_way_in_a_reversed_grid_neither_grinds_nor_crawls():
 HELD_UP = 1.015          # the owner's "genuinely held up": a lap alone (lines_model) at least
                          # this much quicker than the car ahead (decision 2: ~1.5 %)
 OFF_PUSHED = 30          # ticks: a rival the player's car shoved toward the edge, waiting
+                         # (until int10; now PUSH_LEAD / OFF_BACK, below)
+# (int10) A rival off the road is one the player's car shoved there: its last
+# contact with the player's car at most PUSH_LEAD ticks before the spell began
+# (or during it) — none leaves the road on its own — and it is back on the
+# road at most OFF_BACK ticks after that contact. Measured on int8's ROOKIE
+# CUP 2 field (the swap's quickest pace dealt to car 1, at the back, beside
+# the player's stock car): the sweep's driver, pulling out round a train of
+# slower rivals, leaned on car 1 alongside it through a bend for ~105 contact
+# ticks and pushed it 28 texels off its WIDE line, onto the grass; it eased
+# back at the kernel's rejoin rate and was on the road 213 ticks after the
+# last contact — 181 ticks off the road in all, which OFF_PUSHED read as a
+# rival that could not hold its line. It had held it (0 texels off) to the
+# first contact tick.
+PUSH_LEAD = 120
+OFF_BACK = 300
 
 
 def genuine(r) -> list:
@@ -737,16 +770,24 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     on the passing line (its CF_FOL names another car), never twice running
     behind the same one (that is traffic, and traffic moves on); the genuinely quicker cars (1.5 %, held behind)
     ahead at the end on the GRAND FINAL; no rival-rival contact; a rival off
-    the road OFF_PUSHED ticks at most (the sweep's driver, passing a field
-    it is far quicker than, shoves a rival beside it toward the edge, and
-    the rival now waits there for the player's car to be clear instead of
-    rejoining into it: 16 ticks on ROOKIE CUP 2)."""
+    the road only where the player's car shoved it there (the sweep's
+    driver, passing a field it is far quicker than, shoves a rival beside it
+    toward the edge, and the rival waits there for the player's car to be
+    clear instead of rejoining into it: 16 ticks on ROOKIE CUP 2 at int7),
+    and back on it OFF_BACK after the shove (int10: PUSH_LEAD, OFF_BACK)."""
     r = case("swap", event, "sweep", laps)
     alone = {int(k): v for k, v in r["alone"].items()}
     print(f"alone {alone}; held order {r['held_order']}; lets {r['lets']}; aborts {r['aborts']}; "
           f"fol {r['fol']}; player-behind runs {r['let_behind']}")
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
-    assert max(r["off"].values()) <= OFF_PUSHED, f"rivals off the road (ticks): {r['off']}"
+    print(f"off the road (ticks) {r['off']}; spells [car, from, to, the last contact with the "
+          f"player's car] {r['off_spells']}")
+    for car, t0, t1, lastc in r["off_spells"]:
+        assert lastc is not None and lastc >= t0 - PUSH_LEAD, \
+            f"rival {car} left the road at {t0 / 60:.1f} s with no shove from the player's car " \
+            f"(its last contact {lastc})"
+        assert t1 - lastc <= OFF_BACK, \
+            f"rival {car} still off the road {(t1 - lastc) / 60:.1f} s after the player's car shoved it"
     # (int6, the int5 audit-1 D5) "quicker" as the kernel measures it
     # (fgtl_meas): both cars' paces on the ASKER's line — each car's lap
     # alone on its own line made a rival 1.6 % quicker on the line it asked

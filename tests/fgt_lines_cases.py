@@ -353,7 +353,11 @@ def bump(event: int, max_scen: int = 3) -> dict:
                     prev, tick = cars, now
                     if cars[b]["HIT"]:              # through the hold: its speed less car 5's, CF_FOL
                         ahead = ((cars[A_]["ST"] - cars[b]["ST"] + S // 2) % S) - S // 2
-                        sc["hold"].append((cars[b]["SPD"] - cars[A_]["SPD"], cars[b]["FOL"], ahead))
+                        # (int10) and whether this tick was the car's turn: it
+                        # looks for the car ahead (fgtl_seek) only on ticks where
+                        # (car + US_TICKS) & 3 is 0 (fgt_lines.asm, the hold)
+                        sc["hold"].append((cars[b]["SPD"] - cars[A_]["SPD"], cars[b]["FOL"], ahead,
+                                           (b + now) & 3 == 0))
                     sc["nearest"] = min(sc["nearest"], max(abs(LW.wrap(cars[A_]["X"] - cars[b]["X"])),
                                                            abs(LW.wrap(cars[A_]["Y"] - cars[b]["Y"]))))
                 pair = [c[0] for c in sc["contacts"] if {c[1], c[2]} == {b, A_}]
@@ -408,6 +412,11 @@ def swap(event: int, driver: str, laps: int) -> dict:
         seen = [c["LAP"] for c in prev]
         crossed = {i: [] for i in range(1, N)}
         rr, off = [], {i: 0 for i in range(1, N)}
+        # (int10) each spell a rival is off the road: [car, first tick, last
+        # tick, its last contact with the player's car before the spell began
+        # or during it (ticks from the green, None: none)] — to tell a rival
+        # the player's car shoved off from one that left the road on its own
+        last_rp, off_spells, open_off = {}, [], {}
         yield_run = {i: 0 for i in range(1, N)}
         yield_max = {i: 0 for i in range(1, N)}
         crawl_run = {i: 0 for i in range(1, N)}
@@ -442,6 +451,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
                     rr.append((now, i, j))
                 else:
                     rp += 1
+                    last_rp[i] = now - green
             c0 = cars[0]
             for i in range(1, N):
                 c = cars[i]
@@ -499,6 +509,11 @@ def swap(event: int, driver: str, laps: int) -> dict:
                     seen[i] = c["LAP"]
                     crossed[i].append(now)
                 off[i] += LW.offroad(floor.surf(c["X"], c["Y"]))
+                if LW.offroad(floor.surf(c["X"], c["Y"])):
+                    sp = open_off.setdefault(i, [i, now - green, now - green, last_rp.get(i)])
+                    sp[2], sp[3] = now - green, last_rp.get(i)
+                elif i in open_off:
+                    off_spells.append(open_off.pop(i))
                 y = bool(c["PASS"] & 128)
                 yield_run[i] = yield_run[i] + (now - tick) if y else 0
                 yield_max[i] = max(yield_max[i], yield_run[i])
@@ -551,7 +566,8 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
                 "held_order": list(held) if held else None, "green": green,
                 "let_behind": let_behind + [v for v in behind_run.values() if v],
-                "abort_list": abort_list, "attempts": attempts}
+                "abort_list": abort_list, "attempts": attempts,
+                "off_spells": off_spells + list(open_off.values())}
 
 
 # --- the round-4 race remediation-3: the player's car passed as a rival is -----
