@@ -28,8 +28,8 @@ fgt_sin's 1024 steps a turn hold exactly).
 LINES. Three real lines (INSIDE, MIDDLE, WIDE), each an offset from the
 centre in quarter texels at every station, set by its nearest bend — toward
 the bend's inside (or outside) by `bend` texels through it, by `lane` on the
-straights (int9: plus the extra half width of a widened straight) —
-smoothed and kept MARGIN inside the road's edge. Two LANES more:
+straights (int9: the same on a widened straight — its extra width is the
+player's room) — smoothed and kept MARGIN inside the road's edge. Two LANES more:
 constant offsets either side of the centre (the grid's two columns), which
 the cars start on and leave for their own line one at a time once past the
 start line (the start maneuver: nobody crosses the road at the green).
@@ -278,11 +278,12 @@ def line_offsets(cl, bend, lane, past_weight, room):
     """a line's offset per dense sample, texels, + = right of travel."""
     side, dist = nearest_side(cl, bends(cl), past_weight)
     t = smoothstep(1.0 - dist / 160.0)
-    # (int9) a straight widened past the nominal road (track_defs `widths`;
-    # not the start straight, piece 0): its lanes spread by the extra half
-    # width, so the lines run side by side there (+-18 on a 68-wide straight)
-    extra = np.where(cl.piece != 0, np.maximum(cl.hw - TG.ROAD_HALF, 0.0), 0.0)
-    lane = lane + math.copysign(1.0, lane) * extra
+    # (int9) a widened straight (track_defs `widths`) keeps the lines where
+    # they were: the extra width is room for the player. (Spreading the
+    # lanes by the extra half width was tried: the rivals then filled the
+    # straight side by side, and PRO TROPHY 1's ceiling car, which wins it
+    # by 3.7 s on the int7 lines, lost its standing lap behind them and
+    # came 2nd — the record, §7 "int9".)
     g = side * (lane + (bend - lane) * t)
     left, right = room
     for _ in range(4):
