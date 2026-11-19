@@ -253,3 +253,10 @@ forge_gt suites.
   sting then compared against its neighbour. A race that ends on another
   frame phase (int9's) exposed it on NTSC STREET. Notes on a load's request
   frame are now left out of the pairing (the per-frame counts keep them).
+- **surprise / MEDIUM — a new generator module is not a make prerequisite
+  until someone says so.** `fgt_stats.bin`'s rule named only
+  `gen_game_data.py`; with the gear model in `gearing.py`, an incremental
+  build after changing only the model kept the old tables, and a shop test
+  read times from a stale blob for twenty minutes of debugging. The rule
+  now names both (4b90556b). Any generator that imports a sibling module
+  has the same hole.
