@@ -156,13 +156,15 @@ class Tables:
         vmax = self.u16(self.off["VMAX"] + 2 * top)
         accrow = self.off["ACCTOP"] + (acc * 16 + top) * 32
         aispd = min(255, self.u16(self.off["AISPD"] + 2 * grip) >> 1)
+        aispdd = min(255, self.u16(self.off["AISPDD"] + 2 * grip) >> 1)     # (int9: dirt)
         if driver is None:
-            return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AITOP": vmax}
+            return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AISPDD": aispdd, "AITOP": vmax}
         _n, corner, share = C.DRIVERS[driver]
         cb, tb = int(round(corner * 128)), min(255, int(round(share * 256)))
         aispd = min(255, (cb * aispd) >> 7)
+        aispdd = min(255, (cb * aispdd) >> 7)
         aitop = ((tb * (vmax & 255)) >> 8) + tb * (vmax >> 8)
-        return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AITOP": aitop}
+        return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AISPDD": aispdd, "AITOP": aitop}
 
 
 _DATA = None
@@ -187,7 +189,8 @@ def tables() -> Tables:
 def flying(track: int, model: int, tune: int, driver: int, line: int) -> float:
     """seconds: a rival's flying lap alone on `line` (lines_model)."""
     r = tables().car(model, tune, driver)
-    laps = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line, laps=2)
+    laps = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line, laps=2,
+                      aispdd=r["AISPDD"])
     return laps[1] / 60.0
 
 
@@ -198,7 +201,8 @@ def flat_share(track: int, model: int, tune: int, driver: int, line: int) -> flo
     target)."""
     r = tables().car(model, tune, driver)
     tr = data().track(track)
-    return sum(tr.target(line, st, r["AISPD"], r["AITOP"]) >= r["AITOP"] for st in range(tr.S)) / tr.S
+    return sum(tr.target(line, st, r["AISPD"], r["AITOP"], r["AISPDD"]) >= r["AITOP"]
+               for st in range(tr.S)) / tr.S
 
 
 def pair_bound(track: int, passer: tuple, passer_line: int, held: tuple, held_line: int) -> bool:

@@ -110,6 +110,23 @@ def wrap(d: float) -> float:
     return ((d + 2048) % 4096) - 2048
 
 
+_DIRT = {}
+
+
+def dirt_at(g, path) -> list:
+    """(int9) per waypoint: is it on dirt (the art bible's surface 7), read
+    from the floor the ROM includes (play.ASSETS: the frozen copy's, if any).
+    A driver's advised speed there is the line's dirt speed times the car's
+    dirt pace scale (CF_AISPDD), as a rival's is (fgt_lines.asm fgtl_pace)."""
+    key = (id(path), str(play.ASSETS))
+    if key not in _DIRT:
+        t = g.g8("US_TRACK")
+        world = (play.ASSETS / "fgt_world.bin").read_bytes()[t * 0x40000:(t + 1) * 0x40000]
+        surf = (play.ASSETS / "fgt_surfaces.bin").read_bytes()[t * 256:(t + 1) * 256]
+        _DIRT[key] = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
+    return _DIRT[key]
+
+
 def pad_for(g, cars, path, state) -> tuple:
     """This tick's pad for the player's car, and the car it is blocked by.
     state["driver"] picks a bracket driver (DRIVERS; "sweep" if absent);
@@ -159,7 +176,7 @@ def pad_for(g, cars, path, state) -> tuple:
         state["hold"] -= 1
         if not state["hold"]:
             state["side"] = 0
-    if state["side"] and c["SURF"] >= 2 and not state["flip"]:
+    if state["side"] and 2 <= c["SURF"] <= 4 and not state["flip"]:
         state["side"], state["flip"] = -state["side"], 40     # on the grass: the other side
     if state["flip"]:
         state["flip"] -= 1
@@ -181,8 +198,10 @@ def pad_for(g, cars, path, state) -> tuple:
     # ---- the speed to be doing now so as to make every advised speed ahead
     brake = max(c["BRAKE"], 1)
     target = 1e9
+    dirt = dirt_at(g, path)
     for k in range(1, 9):
-        adv = path[(wp + k) % n][3] * 8 * c["AISPD"] / 128.0 * corner_k
+        scale = c.get("AISPDD", c["AISPD"]) if dirt[(wp + k) % n] else c["AISPD"]
+        adv = path[(wp + k) % n][3] * 8 * scale / 128.0 * corner_k
         dist = 48.0 * max(k - 1, 0) + 10
         target = min(target, math.sqrt(adv * adv + 2.0 * brake * brake_k * dist * 256.0))
     if c["SPD"] > target + 24:
@@ -219,7 +238,8 @@ def countdown_pad(g, rocket: bool) -> dict:
 def level_rows(levels) -> dict:
     """The six rows of the stat tables five levels select, as fgtr_stats
     (fgt_race.asm) writes them into a car's record: VMAX, ACCROW, GRIPROW,
-    AISPD, BRAKE, STEERROW (the driving model reads nothing else of a car)."""
+    AISPD, AISPDD, BRAKE, STEERROW (the driving model reads nothing else of a
+    car; AISPD and AISPDD only the scripted drivers' advice)."""
     import struct
     stats = (play.ASSETS / "fgt_stats.bin").read_bytes()
     inc_path = play.ASSETS.parent / "fgt" / "fgt_game.inc"
@@ -232,9 +252,12 @@ def level_rows(levels) -> dict:
             off[k.strip()[8:]] = int(v)
     acc, top, grip, brk, hnd = (max(0, min(15, v)) for v in levels)
     u16 = lambda at: struct.unpack_from("<H", stats, at)[0]  # noqa: E731
-    return {"VMAX": u16(off["VMAX"] + 2 * top), "ACCROW": off["ACCTOP"] + (acc * 16 + top) * 32,
+    rows = {"VMAX": u16(off["VMAX"] + 2 * top), "ACCROW": off["ACCTOP"] + (acc * 16 + top) * 32,
             "GRIPROW": off["GRIP"] + grip * 32, "AISPD": min(255, u16(off["AISPD"] + 2 * grip) >> 1),
             "BRAKE": u16(off["BRAKE"] + 2 * brk) >> 8, "STEERROW": off["STEER"] + hnd * 32}
+    if "AISPDD" in off:                         # (int9: dirt; a frozen older build has none)
+        rows["AISPDD"] = min(255, u16(off["AISPDD"] + 2 * grip) >> 1)
+    return rows
 
 
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
@@ -308,7 +331,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             if phase == 1:
                 pad, blocked = pad_for(g, cars, path, state)
                 c = cars[0]
-                off += c["SURF"] >= 2
+                off += 2 <= c["SURF"] <= 4
                 rescues += bool(g.race("US_EV") & EV_RESCUE)
                 frames += 1
                 if trace and frames % trace == 0:
@@ -411,7 +434,7 @@ def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict
                     break
             prev = c["WP"]
             if marks:
-                off += c["SURF"] >= 2
+                off += 2 <= c["SURF"] <= 4
                 ticks += 1
             pad, _b = pad_for(g, cars, path, state)
             m.advance(1, pad1=pad)

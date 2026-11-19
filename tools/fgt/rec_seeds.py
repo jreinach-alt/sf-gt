@@ -54,7 +54,8 @@ def designed_laps(track: int):
                 m, tune, _paint, drv = r
                 car = FD.tables().car(m, tune, drv)
                 laps = LM.predict(FD.data().track(track), car["AISPD"], car["AITOP"],
-                                  car["ACCROW"], FD.LINE_BY_CAR[k + 1], laps=2)
+                                  car["ACCROW"], FD.LINE_BY_CAR[k + 1], laps=2,
+                                  aispdd=car["AISPDD"])
                 out.append((laps[1], e, diff, k, r))
     return out
 
