@@ -28,7 +28,8 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-three sound effects, twenty of them the engine voices and six the rivals' (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
 **Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
-pauses, SELECT puts the car back on the racing line; with manual gears (an
+pauses (on the grid too: a small menu — RESUME, RESTART RACE, EXIT TO MENU —
+up / down and A, START resumes), SELECT puts the car back on the racing line; with manual gears (an
 option) R changes up and L down. Menus: d-pad, A / START accepts, B goes
 back; in the garage Y sells the car shown, and on DRIVERS Y erases the career
 shown (each asked twice).
@@ -1080,6 +1081,41 @@ A menu page that reloads its backdrop fades the screen without a scene
 change, and the music is not touched. (A pause is the driver's own: it holds
 everything, and resumes.)
 
+**The pause menu** (`engine/features/fgt_hud/fgt_pause.asm`; the owner: "the
+pause menu should have a 'restart race' and 'exit to menu' option if you
+want to quit without saving progress"). START pauses the race on the grid or
+racing — never after the flag, when the result is the race's — and a panel
+opens under the PAUSE banner (which takes the lights' place on the grid):
+RESUME, RESTART RACE, EXIT TO MENU, in the front end's colours (white, the
+cursor's item gold behind a '>'), with its move and select sounds. The panel
+is BG3 text in the sky band's last four rows; its glyphs are the font's
+capitals on a solid dark ground, made at the race's enter into the slots of
+the lower-case letters (which the race never draws), so the sky does not
+show through a letter.
+- **RESTART RACE** runs the race scene's exit and enter again through the
+  fade (the phase machine's own request: `sm_request` refuses the scene that
+  is running), so every race variable is armed afresh from the orders the
+  menu left: the same car, field, difficulty and start lights; the circuit's
+  song is loaded again (from its top) in the fade's frames.
+  `test_a_restarted_race_runs_exactly_as_a_fresh_one_on_hard` drives a
+  restarted race and a fresh one under the same pad and finds them identical
+  frame for frame.
+- **EXIT TO MENU** goes to EVENTS — where RESULTS' CONTINUE goes — with the
+  menu's song faded in as after RESULTS.
+- **Nothing of the attempt is kept**: the race writes the career nowhere (the
+  prize, progress, best lap, course record and battery write are all
+  RESULTS', which only a finished race reaches), and the menu drops the lap
+  splits (`US_LAPN`). In a DEBUG session EXIT lands on EVENTS, not HOME, so the
+  DBG career is not begun again.
+- **Sound.** The pause still sends the driver's PAUSE (every voice keyed off,
+  effects held too); the menu's first sound asks it, a command a frame, to
+  STOP_SOUND_EFFECTS (the engine's held note, the rivals', any cut-off cue)
+  and then PAUSE_MUSIC_PLAY_SFX, and holds the engine and rivals' sends while
+  the menu is open (`fgsn_menu`). A pause left with START alone sends nothing
+  more than before. A restart or an exit asks for no engine voice during the
+  fade, and the song load that follows resets the driver: nothing is left
+  sounding.
+
 **A song for each circuit.** `fgt_track_song` gives the coast, the mountain
 road, the city at night, the desert, the short ring and the grand circuit
 their own; the first build chose by circuit number modulo four.
@@ -1632,6 +1668,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_tuning_shop.py` (10) | tuning phase 1 and its remediation: per class, the shop's rows — its class's list, then the next class's greyed, nothing below, wrapping at the end — (text palette dim exactly when the class cannot take the part), the detail line (NOT FOR CLASS x / A: BUY), the FITS caption, the part's picture (the works parts' from the badges' sheet) and the four class badges in OAM, their tiles in VRAM against the ROM, the tags' palettes in CGRAM against the ROM, the screenshot's pixels; a part the class cannot take refused (career and battery unchanged); **every part bought alone through the shop on a stock car of its class raises US_LV and the bars by its whole line** (audit-1 A1-3: a part zeroed in the ROM turns it red); a car full of parts at its ceilings in US_LV, the garage's bars and the race's orders, the last part's preview its whole line; the NO GAIN guard (ceilings patched in the console's ROM memory: shown, no power/weight gain, refused); the dealer's badge for all eight cars and the bars' ticks at their ceilings; the garage's badge following the car shown |
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
+| `test_forge_gt_pause_menu.py` (8) | (int8) the pause menu through the pad: its three labels, cursor and colour sets read from the BG3 map in VRAM, the backed glyphs in the text CHR against the font file, screenshot pixels of the panel's ground and the gold cursor against CGRAM, one screenshot per highlighted option; a pause on the grid holds the countdown under the PAUSE banner; RESTART RACE from the final lap: the grid again (countdown, clock nought, LAP 1/n, the lights), cartridge RAM byte-identical with no write counted, the career unchanged, then the restarted race's finish paid once and the slot written once; a restarted race (HARD) identical frame for frame to a fresh one under the same pad; EXIT TO MENU to EVENTS with the career and battery untouched, the menu's song, then a race run normally; a DEBUG session's exit and restart touching nothing; ten restarts on the grid with the same stack pointer, race state and audio globals each time; the menu's move sound on an effect channel, no engine under the menu, nothing of the race left playing after a restart or an exit; paused on the very tick that would cross the line: no flag while paused, one after, paid and saved once |
 | `test_forge_gt_audio.py` (7) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads; the race hands the menu its song slice back — TAD's own transfer size 512 before the green, 64 after the flag, 512 on the menu's first frame (audit-8 A8-3 a) |
 | `test_forge_gt_engine_audio.py` (49) | (the int3 integration: the engine-send state written before it is read, from power-on — the detector asked at HOME with those bytes zeroed at power-on; and the parts cases no career can buy since tuning phase 1 — BISON V8 / GLACIER X4 with an exhaust, AEGIR LM with a turbo and an exhaust — kept as constructed cases, the bits poked) the engine voice, read from the S-DSP: its VxPITCH every frame a point of the car's own curve (from `engine_voices.py`, not the ROM's table) and exactly it once the revs hold, three cars; the sample each car and parts combination plays (eight cases: the part KINDS, a factory turbo); a lift-off bending the same voice through the pattern of the variant it plays (a factory turbo flutters stock), and a stock car not at all; the restart's GAIN rise; the countdown and the rocket squeal over the engine, and the engine back after the squeal; with two events holding both channels the engine waits for one to END (the driver's own channel state); the rivals — one near in its own family at its own curve's pitch for its speed (five families), fading with distance and dropping as it passes, two near as the pack, and an event (five kinds) taking the RIVALS' channel, playing out, the rivals fading back in; the rivals' voice at its curve's pitch from the first frame it is heard, at a start and at a fade back in; an event taking the rival's channel when the rival is on channel 9 and the engine on 8; and, over whole races (two races, a pause, the flag, the sting, the results) on both consoles against a control build that never sends the pitch nor plays the rivals: every music command sent in its frame and the sequence identical, nothing waiting behind ours, every music channel's NOTES the same (the driver's own note count and each note's position, instrument and pitch, each within a frame; every song load asked for on the same frame, only the loader's ready a frame apart), no event ever ended early by the engine or the rivals, the song tick rate the same on NTSC and PAL |
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
@@ -1813,7 +1850,7 @@ melody is taken from an existing game.
   own fix (`det_mesh.py`).
 - **Balance** is by the scripted driver, not by play-testing with people.
 - **Content the game does not have**: time trial, two players, replays, an
-  options screen, a pause menu (pause cannot quit a race), a paint shop for
+  options screen, a paint shop for
   the player's car, an ending after the final, lap records, named rivals.
   RESULTS is a few lines of text. "Animated" models means rendered turns,
   palette-cycled wheels and brake lamps — not steering lock, roll or

@@ -201,3 +201,42 @@ forge_gt suites.
   invariant at every frame of a whole session, race included, by replacing
   `s.m.advance` (`watch_pages` / `no_profile_pages`). Worth a shared helper
   in `fgt_drive` if a third test wants it.
+
+## int8 pause — RESUME / RESTART RACE / EXIT TO MENU (2026-11-18)
+
+- **surprise / MEDIUM — two `SM_SWITCH` of the same edge in one scene scope
+  do not assemble.** The macro's `.defined(ES_E_<SRC>_TO_<DST>_DST)` is true
+  at the first expansion; the `lda #ES_E_...` it emits inside `.scope race`
+  makes ca65 open a scope-local forward symbol of that name, so the second
+  expansion's `.defined` answers for the scope's own (undefined) symbol and
+  the build stops with "game.toml declares no [[edge]] RACE -> MENU" — an
+  edge that plainly exists. Worked round by branching to the one existing
+  `SM_SWITCH` (scenes/race.asm `@to_menu`). Fix in the macro: test
+  `.defined(::ES_E_...)` and load `#::ES_E_...` (scope-qualified).
+- **clunky / LOW — `sm_request` cannot reload the running scene** ("asking for
+  the scene already running is a no-op"), so a restart has to write the phase
+  machine's two bytes itself (next scene, phase 1) and call `fade_start_out`.
+  A `sm_request_reload` in scene_mgr would be the honest home, but the file
+  lands in every game's ROM, so it was left alone.
+- **surprise / LOW — the race's text CHR is exactly full** (96 glyphs + the
+  32-tile minimap = 128 tiles = the claim), so a panel with a solid ground had
+  nowhere to put its tiles; the race never draws lower case, so the backed
+  capitals overwrite those slots at enter. Worth a sentence in fgt_text's
+  header if another scene needs private glyphs.
+- **surprise / LOW — the audio driver plays no effect while PAUSED** (TAD's
+  `Tad_Process` sends the effect queue only in the PLAYING states), so a menu
+  sound under the existing pause would wait for the unpause. Needs
+  STOP_SOUND_EFFECTS then PAUSE_MUSIC_PLAY_SFX, and the engine's restart
+  logic held off, or it starts the engine note again under the menu.
+- **clunky / LOW — width_lint conflates cheap-local labels across two
+  routines in one file** when the first falls through into the second:
+  `@row` in `fgpm_clear` and `@row` in `fgpm_touch` were read as one label
+  ("annotation-contradicts-arrival"). Renaming one made it go.
+- **easy / LOW — CLAUDE.md names `make zp-check`; this lineage has no such
+  target** (DP is claimed through the allocator). Noted so the next brief
+  does not ask for it.
+- **easy / LOW — the CPU's S register is reachable from a Machine test**
+  through `GetConsoleState` at the park (SnesCpuState A + 6), with
+  `mesen_runner._validate_snes_state_layout` as the guard
+  (tests/test_forge_gt_pause_menu.py `stack_pointer`). A shared accessor in
+  `machine.py` would save the next test the offsets.

@@ -30,7 +30,7 @@ MP_FILE    = 6
 MP_NAME    = 7
 MP_OPTIONS = 8
 MP_COUNT   = 9
-.assert MP_RESULTS = ::FGT_PAGE_RESULTS && MP_FILE = ::FGT_PAGE_FILE, error, "menu: forge_gt.inc's page ids are stale"
+.assert MP_RESULTS = ::FGT_PAGE_RESULTS && MP_FILE = ::FGT_PAGE_FILE && MP_EVENTS = ::FGT_PAGE_EVENTS, error, "menu: forge_gt.inc's page ids are stale"
 
 ; --- the list's geometry, in text cells --------------------------------------
 ML_ROW0    = 6                          ; first item's row

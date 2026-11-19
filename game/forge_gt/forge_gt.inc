@@ -317,6 +317,7 @@ GR_DRV   = 14                   ; the rival's driver (fgt_driver_tab); 0 for the
 GR_REC   = 16
 
 FGT_PAGE_HOME    = 0
+FGT_PAGE_EVENTS  = 4            ; where EXIT TO MENU lands (fgt_pause.asm)
 FGT_PAGE_RESULTS = 5
 FGT_PAGE_FILE    = 6
 

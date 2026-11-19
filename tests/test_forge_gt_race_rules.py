@@ -13,8 +13,8 @@ parked (three emulators at once, several minutes).
                circuit does
   wrong way    facing against the lap raises the banner (blinking), turning
                back clears it
-  pause        freezes the cars and the clock, shows its banner, and resumes;
-               the pad's START is ignored during the start lights
+  pause        freezes the cars and the clock (on the grid, the countdown),
+               shows its banner, and resumes;
   barriers     the car is never inside a wall tile of the world file, however
                it is driven at one; contact throws sparks (OAM)
   off road     grass holds the car to its cap and throws dust
@@ -782,13 +782,22 @@ def test_wrong_way_raises_the_banner_and_turning_back_clears_it(art):
 def test_pause_freezes_cars_and_clock_and_resumes(art):
     with Session() as s:
         D.on_grid(s, event=0)
-        # START during the lights does nothing
+        # START during the lights pauses too (int8: the pause menu restarts or
+        # leaves the race from the grid): the countdown holds, the PAUSE banner
+        # takes the lights' place, and START goes on with the countdown
         s.m.advance(60)
         s.g.tap("start")
-        assert s.g.race("US_PAUSE") == 0
+        assert s.g.race("US_PAUSE") == 1
+        timer = s.g.race("US_TIMER")
+        s.m.advance(30)
+        assert s.g.race("US_TIMER") == timer and banner_shown(s, art) == "PAUSE"
+        s.g.tap("start")
+        assert s.g.race("US_PAUSE") == 0 and s.g.race("US_TIMER") < timer
         D.to_green(s)
         s.m.advance(20, pad1={"b": True})
-        s.g.tap("start")                         # ...nor in the race's first second
+        s.g.tap("start")                         # ...and in the race's first second
+        assert s.g.race("US_PAUSE") == 1
+        s.g.tap("start")
         assert s.g.race("US_PAUSE") == 0
         s.m.advance(120, pad1={"b": True})
         s.m.advance(2, pad1={"start": True, "b": True})
