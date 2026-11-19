@@ -241,7 +241,7 @@ def theme_coast(sc, cl, F, rng):
     sc.add_stamps(palm_g, place(rng, grass_ok, 3, 3, 0.55 * near, occ))
     sc.add_stamps(palm_s, place(rng, sand_ok, 3, 3, 0.10, occ))
     for col in ("brolly_r", "brolly_y"):
-        brolly = [(sc.m("shade_s"), [disc(5.5, 5.5, 3.2, 10)]),
+        brolly = [(sc.m("shade_s"), [disc(5.2, 5.2, 2.6, 10)]),
                   (sc.m(col), [disc(4, 4, 3.4, 10)]),
                   (sc.m("foam"), [disc(4, 4, 1.2, 6)])]
         sc.add_stamps(brolly, place(rng, sand_ok, 1, 1, 0.07, occ, lattice=(2, 2)))
