@@ -192,7 +192,13 @@ def test_the_splits_are_each_laps_time_and_sum_to_the_race_time(probes, region):
     seen = [x[0]["clock"]] + [b["clock"] - a["clock"] for a, b in zip(x, x[1:])]
     slack = [0 if c["ticks_in_frame"] == 1 else 1 for c in x]
     for k, (got, want, sl) in enumerate(zip(split, seen, slack)):
-        assert want - sl <= got <= want + (sl if k else 0) and abs(sum(split[:k + 1]) - x[k]["clock"]) <= sl, \
+        # (int8) the lap BEFORE may have begun on a two-tick frame too: the
+        # clock read at that frame's end is then a tick past its crossing, so
+        # the difference reads one short (PAL STREET CUP 2 on int8's field:
+        # crossings 21064 on a two-tick frame and 25427, stored 4364 = 25427
+        # - 21063, and the splits sum to the clock exactly)
+        pre = slack[k - 1] if k else 0
+        assert want - sl <= got <= want + (sl if k else 0) + pre and abs(sum(split[:k + 1]) - x[k]["clock"]) <= sl, \
             f"{region} lap {k + 1}: stored {got}, the clock at the line says {want} (slack {sl})"
     assert sum(split) == p["res_time"], f"{region}: splits {split} sum {sum(split)}, race time {p['res_time']}"
     assert x[-1]["clock"] == p["res_time"], "the clock moved on after the flag"

@@ -205,10 +205,12 @@ class Track:
 
 
 def predict(tr: Track, aispd: int, aitop: int, accrow: int, line: int,
-            laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0) -> list:
+            laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0, standing: bool = False) -> list:
     """Ticks for each lap a follower alone runs on `line`, starting at
     station `st` (fraction `sf`) at speed `spd`; the first lap counted is the
-    one that begins at the first wrap of the station past 0."""
+    one that begins at the first wrap of the station past 0. `standing`:
+    the ticks to that first wrap come first (from rest at the line: the
+    standing lap), then the `laps` laps."""
     spf = 0
     out = []
     t = 0
@@ -229,6 +231,9 @@ def predict(tr: Track, aispd: int, aitop: int, accrow: int, line: int,
                 st = 0
                 if start is not None:
                     out.append(t + 1 - start)
+                elif standing:
+                    out.append(t + 1)
+                    laps += 1
                 start = t + 1
         t += 1
     return out

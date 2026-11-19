@@ -418,8 +418,9 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
     crosses the line, read every fourth frame. On every event: the measured
     order of the five flying laps is the designed order, each car more than
     the measurement's resolution apart (0.1 s: no near-ties a race could
-    flip, audit-8 A8-4), car 5 (pole) the quickest, car 1 quicker than car 2
-    and car 3 quicker than car 4 (the passes phase 2 designed); and the
+    flip, audit-8 A8-4), car 5 (pole) the quickest, each designed passer
+    quicker than the car it starts behind (field_design.pairs_for: car 1
+    behind car 2 and car 3 behind car 4; on SAKURA RING, int8, car 1 only); and the
     parked car never moved."""
     import field_design as FD
     laps, parked = parked_runs["laps"], parked_runs["parked"]
@@ -438,11 +439,11 @@ def test_every_field_is_on_the_grid_in_its_measured_pace_order(parked_runs):
         want = sorted(range(5), key=lambda i: designed[i])
         report[name] = (flying, [round(x, 2) for x in designed])
         if order != want or not all(flying[order[i + 1]] > flying[order[i]] + 0.1 for i in range(4)) \
-                or order[0] != 4 or not flying[0] < flying[1] or not flying[2] < flying[3]:
+                or order[0] != 4 or not all(flying[a - 1] < flying[b - 1] for a, b in FD.pairs_for(track, e)):
             wrong.append(name)
     assert not wrong, "the field does not run in its designed pace order (cars 1 -> 5, back -> " \
         "pole: flying lap s measured / designed, each more than 0.1 s apart, the pole car quickest, " \
-        "car 1 quicker than car 2 and car 3 than car 4): " + \
+        "each designed passer quicker than the car it starts behind, field_design.pairs_for): " + \
         "; ".join(f"{n} {report[n][0]} / {report[n][1]}" for n in wrong)
 
 

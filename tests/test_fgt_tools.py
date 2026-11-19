@@ -232,48 +232,96 @@ def test_every_field_is_the_designers_own():
     exact laps (lines_model.py over the build's blobs) and the player's
     measured solo laps (tools/fgt/solo_laps.json) for the builds the
     catalogue makes (tools/fgt/builds.py). No hand edits, no correction
-    table. And each is a field: three cars or tunes and four drivers at
-    least, five paints — the event's own on both settings — tune steps 0..3
-    on NORMAL and 0..5 on HARD (held at the car's ceilings); on the all-out
-    circuit every driver uses all of the car's top speed and at least the
-    line's corner pace. (Minutes: every candidate's lap is simulated.)"""
+    table. And each is a field (int8, the owner's "make them varied"): five
+    different (model, tune) pairs, FD.TUNE_SPREAD tune steps and
+    FD.MODEL_SPREAD models at least, four drivers at least, five paints —
+    the event's own on both settings — tune steps 0..3 on NORMAL and 0..5
+    on HARD (held at the car's ceilings); on the all-out circuit every
+    driver uses all of the car's top speed and at least the line's corner
+    pace; and car 5 (pole) is the owner's leader, kept exactly from int7
+    (FD.LEADERS) — but where the circuit changed under it (SAKURA RING,
+    int8) and its lap left the pole window: the window's pole car then.
+    (Minutes: every candidate's lap is simulated.)"""
     import field_design as FD
     laps = FD.load_laps()
     wrong = []
     for e, (name, track, _l, _c, _p, rivals) in enumerate(CAT.EVENTS):
         for hard, field in ((False, rivals), (True, CAT.HARD_FIELDS[e])):
             field = [tuple(x) for x in field]
-            assert len({(m, t) for m, t, _p, _d in field}) >= 3, f"{name} hard {hard}: the field is one car"
+            if (e, hard) not in FD.KEPT:            # (kept as int7 had it: the reason in KEPT)
+                assert len({(m, t) for m, t, _p, _d in field}) == 5, f"{name} hard {hard}: a car and tune twice"
+                assert len({t for _m, t, _p, _d in field}) >= FD.TUNE_SPREAD, f"{name} hard {hard}: tunes"
+                assert len({m for m, _t, _p, _d in field}) >= FD.MODEL_SPREAD, f"{name} hard {hard}: models"
             assert len({d for _m, _t, _p, d in field}) >= 4, f"{name} hard {hard}: the field is one driver"
+            m5, t5, _p5, d5 = field[4]
+            assert FD.LEADERS[(e, hard)] == INT7_LEADERS[(e, hard)], f"{name} hard {hard}: LEADERS edited"
+            if (m5, t5, d5) != INT7_LEADERS[(e, hard)]:
+                # only where the circuit changed under the leader (int8:
+                # SAKURA RING's Lantern Step) and its lap left the pole window
+                r = FD.rules(e, laps, hard)
+                lap = FD.flying(track, *INT7_LEADERS[(e, hard)], 0)
+                assert track == 4 and not r["lo"] - 0.005 <= lap <= r["hi"] + 0.005, \
+                    f"{name} hard {hard}: the leader changed without cause"
             assert [p for *_r, p, _d in field] == [p for *_r, p, _d in rivals], f"{name} HARD: not its paints"
             assert all(0 <= t < (FD.HARD_TUNES if hard else 4) for _m, t, _p, _d in field)
             if track in CAT.ALL_OUT_TRACKS:
                 for _m, _t, _p, d in field:
                     _n, corner, top = CAT.DRIVERS[d]
                     assert corner >= 1.0 and top >= 1.0, f"{name}: {_n} does not go all out"
-            got = FD.design(e, laps, hard, pair_rule=(e, hard) not in PAIR_RULE_PENDING)
+            got = FD.design(e, laps, hard)
             if got != field:
                 wrong.append(f"{name} hard {hard}: catalogue {field}, designer {got}")
     assert not wrong, "fields the designer does not give:\n" + "\n".join(wrong)
 
 
-# The flat-out pair rule (field_design.PAIR_TOP, int6) came in while the owner
-# was play-testing the other events' fields, so only ROOKIE CUP 3 and PRO
-# TROPHY 2 were re-designed with it (the brief). These fields break it and
-# are kept as int5 designed them (field_design.design(pair_rule=False)); each
-# entry says how.
-PAIR_RULE_PENDING = {
-    # re-designed with the rule in int6 (cars 1 and 3 at 1116 against 1093 and
-    # 1085) and raced: the MERIDIAN GT at its ceiling came 2nd, 0.10 s (late)
-    # and 0.17 s (late3) behind the pole car — once behind it (1312 against
-    # its 1318) it never got by on SAKURA RING's straights. Rule 1 first:
-    # int5's field kept (the record §7 "int6")
-    (7, False): "PRO TROPHY 2 (SAKURA RING): car 1 1113 against car 2's 1093 (+1.8 %), car 3 1093 against "
-                "car 4's 1085 (+0.7 %)",
-    (4, False): "STREET CUP 2 (RED MESA): car 3 has 1038 against car 4's 1020 (+1.8 %)",
-    (4, True): "STREET CUP 2 HARD (RED MESA): car 3 and car 4 both 1093 (car 3 the slower: "
-               "HARD_TARGETS' shape not met)",
+# int8: the leaders the owner keeps ("Having that top car race out ahead ...
+# is good"), as int7 (01889074) had them — (model, tune, driver), pinned here
+# apart from field_design.LEADERS so neither can drift alone
+INT7_LEADERS = {
+    (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
+    (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
+    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 30),
+    (0, True): (2, 0, 19), (1, True): (1, 2, 5), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
+    (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
+    (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 30),
 }
+
+
+def test_every_field_strings_out_behind_its_leader():
+    """Int8, the owner after play-testing: "the cars behind it all seem to be
+    piled up and there isn't the long tail with gaps between the cars". On
+    both settings, from the build's own bytes (lines_model, the rivals'
+    exact laps alone): the leader (car 5) quickest; behind it the four in
+    pace order each at least FD.TAIL_GAP a lap slower than the one ahead,
+    each gap at least the one before (they grow down the order); and over
+    the event's whole race their predicted finishes (from rest, alone) at
+    least FD.TAIL_FINISH s apart, growing too (field_design.tail_check, with
+    the variety rules) — but for a field FD.KEPT names (int7's kept: the
+    rules cannot all hold there). The whole races on the emulator: the record §7
+    "int8"."""
+    import field_design as FD
+    bad = []
+    for e, (name, track, nlaps, *_r) in enumerate(CAT.EVENTS):
+        for hard in (False, True):
+            field = [tuple(x) for x in (CAT.HARD_FIELDS[e] if hard else CAT.EVENTS[e][5])]
+            broken = FD.tail_check(track, field, nlaps)
+            if (e, hard) in FD.KEPT:
+                # int7's field kept (FD.KEPT names why the int8 rules cannot
+                # all hold there): it must still need the exception
+                assert broken, f"{name} hard {hard}: keeps the tail rules; FD.KEPT no longer needs it"
+                assert field == [tuple(x) for x in FD.KEPT[(e, hard)][0]], f"{name} hard {hard}: not int7's"
+                continue
+            if broken:
+                bad.append(f"{name} hard {hard}: {broken}")
+    assert not bad, "fields without the tail:\n" + "\n".join(bad)
+
+
+# The flat-out pair rule (field_design.PAIR_TOP, int6) came in while the owner
+# was play-testing the other events' fields; int6 kept three fields that broke
+# it (NORMAL and HARD STREET CUP 2, NORMAL PRO TROPHY 2). Int8 re-designed all
+# twenty-four with it: none is pending (an entry here names a field that
+# breaks it and why).
+PAIR_RULE_PENDING = {}
 
 
 def test_every_flat_out_pair_differs_in_top_speed():
@@ -291,7 +339,7 @@ def test_every_flat_out_pair_differs_in_top_speed():
     for e, (name, track, *_r) in enumerate(CAT.EVENTS):
         for hard in (False, True):
             field = [tuple(x) for x in (CAT.HARD_FIELDS[e] if hard else CAT.EVENTS[e][5])]
-            breaks = FD.pair_breaks(track, field)
+            breaks = FD.pair_breaks(track, field, e, hard)
             if (e, hard) in PAIR_RULE_PENDING:
                 assert breaks, f"{name} hard {hard}: meets the pair rule; PAIR_RULE_PENDING no longer needs it"
             elif breaks:
@@ -312,6 +360,14 @@ RULE_EXCEPTIONS = {
     (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     (11, False): "GRAND FINAL: AEGIR LM + 2 parts is the ceiling car less one BRK level",
+    # int8: on the Lantern Step floor the ceiling car's race from the back
+    # costs 5.8 s (it ran 2nd, 0.27 s, to a pole car inside the old window):
+    # rule 1 first, so int7's leader is kept and a SPARRA RS with two parts
+    # wins by more than REACH_WIN
+    (2, False): "ROOKIE CUP 3: the SPARRA RS at its ceiling pays 5.8 s from the back on SAKURA RING's "
+                "two chicanes; the SPARRA RS + 2 laps within 1.2 s of it",
+    (7, False): "PRO TROPHY 2: the MERIDIAN GT at its ceiling pays 4.7 s from the back (2nd by 1.00 s to a "
+                "37.17 pole car); the NOVALUX S + 2 laps within 0.03 s of it",
     # no rival lap inside the window: the nearest that keeps the ceiling's win
     # (PRO TROPHY 2 was one until int5: on SAKURA RING's lines re-baked on the
     # true floor a NOVALUX S with the DEMON laps 33.45, inside 33.38..33.50)

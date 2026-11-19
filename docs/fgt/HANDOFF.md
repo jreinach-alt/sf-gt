@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-16, int4: phase 2 balance + lap times and records)
+# SUPERFORGE GT — handoff (updated 2026-11-19, int8: SAKURA RING's Lantern Step, varied fields)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,51 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int8: SAKURA RING's Lantern Step; varied fields with a long tail**
+(`claude/fgt-int8-sakura2-fields`, from int7 `01889074`; ROM and silent
+ROM md5s in the last commit message). The record:
+`docs/audit/forge_gt-phase2-balance.md` §7 "int8" (and §2's note on the
+owner's wall decision). **SAKURA RING** has a second chicane on the front
+straight opposite the bus-stop (control points 1..4, stations 517–562):
+a step into the infield, 320 texels of straight, a step back out (the
+bus-stop's depth, sides and R 60 corners), chevrons on its approach and its
+short straight; the start line moves to the straight after it (lap 9,294
+texels, 194 waypoints, 580 stations). Both chicanes are walled right
+behind the kerb on both sides, 120 texels either side (the bus-stop's wall
+moved from 6 texels out). The owner on walls: "No change needed to hitting
+the wall behavior." — the shortcut rule is now: no cut over grass, sand or
+run-off beats the best clean line; a wall slide is accepted and reported
+(`Runs._drive` counts wall ticks apart; `no_shortcut`, `wall_slide_gain`).
+Lantern Step: a braking zone (the best line that never brakes 46–52 ticks
+slower), wall-slide gain 1–3 ticks; the bus-stop's 25 ticks (0.42 s). Lines
+re-baked from the build's floor, every line 8.3+ texels from off-tarmac and
+9.1+ from a wall through the new chicane; 40 SAKURA solo laps re-measured
+(+3.4–4.3 s a lap). **The fields**: the owner's "are they all the same
+car?" — partly yes (ROOKIE CUP 1 and 2 were stock PICO 13s and SPARRA RSs
+differing by driver: phase 2's PASSABLE rule allowed nothing else), and
+every field piled cars 4 and 1 within 0.1–0.6 s a lap. `field_design.py`
+now keeps each leader and searches the four behind it together: five
+different (model, tune) pairs, three tunes and three models, in pace order
+2.0 % a lap and 1.0 s over the race apart at least, the gaps growing; the
+grid in pace order where designed passes did not happen (SAKURA RING,
+ROOKIE CUP 2, STREET CUP 1). Kept as int7 (`KEPT`, targets first): NORMAL
+ROOKIE CUP 1 and WORLD GP 2, HARD PRO TROPHY 1 and GRAND FINAL. One leader
+changed (HARD PRO TROPHY 2: AEGIR LM tune 0, HOTSHOT → VETERAN; its old lap
+left the window on the new floor). Whole races (one each): NORMAL ceiling
+wins 12/12, stock car 2nd 12/12, no NEON reach win; HARD plausible wins
+12/12, purse 2nd/2nd/4th. Parked tails 2.9–12.8 s between neighbours on
+the ten re-designed NORMAL fields. Course-record seed SAKURA RING DEM
+0'38"21. ROM `b3742193…`, silent `be85758c…`; ROM0 2,365 B free. **Still red:**
+round 4's `test_hard_is_not_won_with_the_starting_purse[2]` — HARD ROOKIE
+CUP 3's purse is 4th (it does not win; it should make the podium): on the
+new SAKURA RING it cannot pass a rival with its own top speed, and a field
+slow enough on the straights for it puts the stock car on the podium too —
+the owner's call (the record, §7 "int8"). Targeted tests: fgt_tools 21
+passed; race_rules 22 passed (PRO TROPHY 2's grid-order red gone); round4
+shortcut + event-2/7 cases 6 passed, 1 failed (the purse); laptimes 11
+passed, 1 failed then fixed in the test (6 passed on re-run); lines tarmac 2
+passed. Gates clean.
 
 **int6: the int5 audit-1's remediation** (`claude/fgt-int6`, from
 `c959fde9`; ROM `b11fbadb…`, silent `42bfb0f5…`; ROM0 2,462 B free, ROM asset space 15,972 B below FARCODE, unchanged). The record:

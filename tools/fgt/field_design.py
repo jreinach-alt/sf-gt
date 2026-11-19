@@ -46,6 +46,16 @@ best of the bracket (sweep, late, late3, brake) as "a good driver":
 
 Rivals are held to their car's ceilings, the player's (menu.asm): a rival's
 levels are stock + its tune step, clamped there (rival_levels).
+
+INT8 (the owner: "make them varied", a "long tail with gaps"): the pole car
+is kept (LEADERS); cars 1..4 are searched for together (design: no two of
+the five share a (model, tune), TUNE_SPREAD tunes and MODEL_SPREAD models,
+models one class either side of the class car's; in pace order behind the
+leader each TAIL_GAP a lap and TAIL_FINISH over the race behind the one
+ahead, the gaps growing; on NORMAL the nearest STOCK_GAIN s over the race
+slower than the stock car's sweep lap, every one at most PASSABLE_ALLOUT of
+its top speed). `tail` / `tail_check` state and check it; KEPT names the
+fields kept as int7 had them, and why.
 """
 from __future__ import annotations
 
@@ -76,13 +86,17 @@ REACH_WIN = 2.5          # s at the flag: a reach car ahead of the pole car by n
 # §4): the pole car's lap times the laps, less the player's solo laps, less
 # the margin at the flag. START_COST_DEFAULT where none was measured.
 START_COST = {
-    # NORMAL: the class car at its ceiling, by its quickest driver
-    (0, False): 5.0, (1, False): 3.0, (2, False): 2.3, (3, False): 2.5, (4, False): 3.2,
-    (5, False): 2.5, (6, False): 4.2, (7, False): 2.0, (8, False): 1.7, (9, False): 2.1,
+    # NORMAL: the class car at its ceiling, by its quickest driver (int8: ROOKIE
+    # CUP 3 re-measured on the Lantern Step floor — the SPARRA RS at its ceiling
+    # 2nd by 0.27 s to a 46.87 pole car: 3 x (46.87 - 45.03) + 0.27; PRO TROPHY
+    # 2, the MERIDIAN GT at its ceiling 2nd by 1.00 s to a 37.17 one: 4.7; HARD
+    # PRO TROPHY 2, the plausible MERIDIAN GT 2nd by 0.3 s to the 39.72 AEGIR LM: 8.8)
+    (0, False): 5.0, (1, False): 3.0, (2, False): 5.8, (3, False): 2.5, (4, False): 3.2,
+    (5, False): 2.5, (6, False): 4.2, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
     (10, False): 4.1, (11, False): 3.2,
     # HARD: the earnings model's build, by its quickest driver
     (0, True): 4.2, (1, True): 1.9, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
-    (5, True): 2.6, (6, True): 3.1, (7, True): 2.2, (8, True): 1.3, (9, True): 5.4,
+    (5, True): 2.6, (6, True): 3.1, (7, True): 8.8, (8, True): 1.3, (9, True): 5.4,
     (10, True): 3.9, (11, True): 2.6,
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
@@ -102,8 +116,9 @@ LEAD_MIN = 0.008         # the pole car this much quicker a lap than the stock c
 # behind the pole car (rule 1's podium).
 TARGETS = (0.040, 0.065, 0.010, 0.035)
 SPACE = 0.012            # cars on the grid next to each other at least this far apart a lap
-PASSABLE = 0.97          # of the stock car's top speed, at most (cars 1..4: no slipstream)
-PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it
+PASSABLE = 0.97          # of the stock car's top speed, at most (int8: cars 3 and 4 on FLAT_TRACKS)
+FLAT_TRACKS = (3, 4)     # RED MESA, SAKURA RING: the pair rule's flat-out circuits (int6's measure)
+PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it (int8: everywhere)
 ALLOUT_WIN = 0.5        # NEON HARBOR: every reach car behind the pole car at the flag by this
 
 # (int6, the int5 audit-1 D2) ON A FLAT-OUT CIRCUIT the passes rule 5 designs
@@ -127,6 +142,129 @@ HARD_PURSE_LEAD = 0.015  # the first three events: the pole car this much quicke
 # than it (with the pole car four), car 1 held up by car 2 and car 3 by car 4
 HARD_TARGETS = (-0.005, 0.020, -0.030, -0.010)
 HARD_TUNES = 6           # a HARD rival's tune step 0..5 (held at the car's ceilings)
+
+# --- int8: varied fields with a long tail -------------------------------------
+# The owner, after play-testing ROOKIE CUP 2/3 and STREET CUP 1: "Having that
+# top car race out ahead ... is good, I can't catch up to that guy in the
+# first car with the initial wallet. I'm concerned that the cars behind it
+# all seem to be piled up and there isn't the long tail with gaps between the
+# cars in conjunction with a variance in performance and tuning that I'd
+# expect to see. Are they all the same car with the same features? If so,
+# fix that, make them varied." (They were: NORMAL ROOKIE CUP 2 ran three
+# stock PICO 13s and two SPARRA RSs; the cars behind the leader sat 0.2-0.6 s
+# a lap apart in the middle of the order.)
+#
+# THE LEADER is kept exactly (LEADERS: car 5 of every field as int7 had it).
+# THE OTHER FOUR, in pace order behind it — car 3, car 4, car 1, car 2 (car 1
+# still starts behind car 2 and car 3 behind car 4, and passes: rule 5) —
+#   * VARIETY: no two of the five share a (model, tune); at least TUNE_SPREAD
+#     tune steps and MODEL_SPREAD models among the five; models of the event
+#     class car's class or one either side (CLASS_SPAN: the cars "legal and
+#     sensible" for the event);
+#   * THE TAIL: each car at least TAIL_GAP a lap slower than the one ahead of
+#     it in pace order, and each gap at least the one before it (the gaps
+#     grow down the order) — at TAIL_TARGETS of the stock car's sweep lap on
+#     NORMAL (all four slower than it: the stock car is 2nd) and
+#     HARD_TAIL_TARGETS on HARD (two quicker than it, with the leader three:
+#     the stock car off the podium);
+#   * over a whole race, the same: each car's predicted finish (lines_model,
+#     from rest, alone) at least TAIL_FINISH behind the one ahead, the gaps
+#     growing (tail_check).
+# The owner's targets come first (the class car at its ceiling wins, the
+# stock car 2nd on NORMAL, no reach car wins NEON HARBOR, HARD's career and
+# purse rules, the flat-out pair rule); the tail fits around them.
+LEADERS = {
+    (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
+    (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
+    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 30),
+    (0, True): (2, 0, 19), (1, True): (1, 2, 5), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
+    (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
+    (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 30),
+}
+PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
+# ...but where the designed passes do not happen the grid is the pace order
+# (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
+# (NO_PASS: the INSIDE and MIDDLE lines are never 15 texels apart for 20
+# cells; parked, the first int8 ROOKIE CUP 3's car 3 — 2.0 % a lap and 2.6 %
+# of top speed the quicker — sat behind car 4 all three laps, 0.1 s apart at
+# the flag, and PRO TROPHY 2's car 1 — 3.0 % the quicker — behind car 2 all
+# four, 0.2 s apart), and on NORMAL ROOKIE CUP 2 and STREET CUP 1
+# (NO_PASS_EVENTS: parked, car 3, 2.1 % and 2.0 % a lap the quicker, sat
+# behind car 4 to the flag, 0.5 s and 0.1 s apart)
+NO_PASS = (4,)
+NO_PASS_EVENTS = ((1, False), (3, False))
+
+
+def no_pass(track: int, e=None, hard: bool = False) -> bool:
+    return track in NO_PASS or (e, hard) in NO_PASS_EVENTS
+
+
+def pace_cars(track: int, e=None, hard: bool = False) -> tuple:
+    """the grid's cars 1..4 in their designed pace order."""
+    return (4, 3, 2, 1) if no_pass(track, e, hard) else PACE_CARS
+
+
+def pairs_for(track: int, e=None, hard: bool = False) -> tuple:
+    """the designed passing pairs (passer, the car it starts behind)."""
+    return () if no_pass(track, e, hard) else PAIRS
+
+
+TAIL_TARGETS = (0.010, 0.035, 0.065, 0.100)
+HARD_TAIL_TARGETS = (-0.045, -0.020, 0.010, 0.045)
+TAIL_GAP = 0.020                # a lap, at least, between neighbours in pace order behind the leader
+# NORMAL: the stock car (sweep) passes the nearest of the four from the back
+# of the grid: that car at least STOCK_GAIN s slower over the race (a short
+# race moves the targets out: ROOKIE CUP 1, two laps, the stock car finished
+# 0.12 s behind a car 3.0 % slower a lap in the first int8 design)
+STOCK_GAIN = 2.5
+# HARD, the first three events: the purse's build on the podium (round 4's
+# test: it does not win, but the career goes on) — the second of the four at
+# least PURSE_PODIUM s slower over the race than it (int8: HARD ROOKIE CUP
+# 3's first tail field put the purse's SPARRA RS 4th, 0.53 s off 3rd)
+PURSE_PODIUM = 2.5
+# ...and on a FLAT_TRACKS circuit the second and those behind no quicker than
+# the purse's top speed (HARD ROOKIE CUP 3: the purse's SPARRA RS sat 0.55 s
+# behind a tune-4 SPARRA RS 0.85 s a lap slower but 8 % quicker on the straights).
+# NOT ENOUGH on SAKURA RING: with this rule the purse still ran 4th, 0.80 s
+# behind a SPARRA RS of its own top speed; only rivals under 97 % of it (and
+# then the stock car is on the podium too: the purse and the stock SPARRA RS
+# share their top speed) would let it by — the record, §7 "int8": open
+TAIL_FINISH = 1.0               # s over the race, at least, between neighbours' predicted finishes
+TUNE_SPREAD = 3
+MODEL_SPREAD = 3
+CLASS_SPAN = 1
+BEAM = 60                       # candidates a pace slot the search tries (best first)
+# Events whose int7 field is kept: the int8 rules cannot all hold there, and
+# the owner's targets come first (the brief: keep the field, record why).
+KEPT = {
+    (0, False): (
+        [(0, 0, 1, 16), (1, 0, 6, 8), (0, 0, 3, 18), (0, 0, 0, 3), (4, 0, 5, 15)],
+        "ROOKIE CUP 1 (two laps, the stock PICO 13's 823 top speed): of the cars one class either "
+        "side, only three (model, tune) pairs lap more than 2.5 s slower than the stock car over the "
+        "race (PICO 13 tune 0, PICO 13 tune 1 and SPARRA RS tune 0, the last two only with LEARNER "
+        "or NOVICE); a fourth different pair laps at most +2.7 % (the tune-2 PICO 13 with LEARNER), "
+        "faster on the straights than the stock car. The varied field the rules allow put the stock "
+        "PICO 13 (sweep) 3rd, 0.12 s behind that car: rule 1's podium first."),
+    (10, False): (
+        [(6, 0, 7, 29), (3, 3, 4, 30), (5, 2, 1, 27), (7, 0, 6, 14), (7, 1, 3, 11)],
+        "WORLD GP 2: the varied tail field ([(7, 2, 7, 17), (6, 3, 4, 19), (5, 3, 1, 26), (5, 0, 6, 30), "
+        "(7, 1, 3, 11)]) left the AEGIR LM at its ceiling (sweep) 2nd, 1.2 s behind the pole car; int7's "
+        "field (five different cars and tunes, four models; cars 1..4 0.3-1.4 s a lap apart, short of "
+        "TAIL_GAP) won by 3.8 s in phase 2: rule 1 first."),
+    (6, True): (
+        [(2, 4, 3, 25), (5, 1, 0, 14), (3, 0, 5, 29), (4, 3, 2, 11), (2, 3, 7, 28)],
+        "PRO TROPHY 1 HARD: the varied tail field ([(3, 2, 3, 11), (6, 1, 0, 4), (4, 5, 5, 20), (5, 0, "
+        "2, 12), (2, 3, 7, 28)]) left HARD's plausible build (the BISON V8 with nine parts, late3) 2nd, "
+        "1.00 s behind the pole car; int7's field (five different cars and tunes, four models; cars 1..4 "
+        "0.03-0.58 s a lap apart) won by 2.5 s in phase 2: HARD's career rule first."),
+    (11, True): (
+        [(7, 2, 2, 27), (7, 1, 7, 28), (5, 3, 4, 30), (6, 3, 1, 29), (6, 2, 6, 30)],
+        "GRAND FINAL HARD: the varied tail field ([(5, 5, 2, 30), (5, 4, 7, 28), (7, 0, 4, 29), "
+        "(6, 4, 1, 27), (6, 2, 6, 30)]) left HARD's plausible build (the AEGIR LM at its ceiling, "
+        "sweep) 2nd, 0.35 s behind the pole car it caught in lap 4 and could not pass; int7's field "
+        "(already five different cars and tunes; its cars 1..4 1.3 % a lap apart, short of TAIL_GAP) "
+        "is kept: HARD's career rule first."),
+}
 
 
 def rival_levels(model: int, tune: int) -> list:
@@ -216,11 +354,11 @@ def pair_ok(track: int, passer: tuple, passer_line: int, held: tuple, held_line:
     return tables().car(*passer)["AITOP"] >= PAIR_TOP * tables().car(*held)["AITOP"]
 
 
-def pair_breaks(track: int, field) -> list:
+def pair_breaks(track: int, field, e=None, hard: bool = False) -> list:
     """the field's designed pairs that break the flat-out pair rule:
     [(passer, held, passer AITOP, held AITOP)], cars numbered 1..4."""
     out = []
-    for a, b in PAIRS:
+    for a, b in pairs_for(track, e, hard):
         pa, pb = tuple(field[a - 1][i] for i in (0, 1, 3)), tuple(field[b - 1][i] for i in (0, 1, 3))
         if not pair_ok(track, pa, LINE_BY_CAR[a], pb, LINE_BY_CAR[b]):
             out.append((a, b, tables().car(*pa)["AITOP"], tables().car(*pb)["AITOP"]))
@@ -310,11 +448,16 @@ def rules(e: int, laps: dict, hard: bool = False) -> dict:
     return out
 
 
-def design(e: int, laps: dict, hard: bool = False, pair_rule: bool = True) -> list:
+def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True) -> list:
     """five rivals (model, tune, paint, driver), the back of the grid first.
-    `pair_rule`: the flat-out pair rule (PAIR_TOP, int6); False designs as
-    int5 did (the fields designed before it, kept while the owner plays them:
-    tests/test_fgt_tools.py PAIR_RULE_PENDING)."""
+    The pole car: LEADERS' (int8, the owner's: kept exactly), or with
+    `keep_leader` False the one phase 2's window picks. Cars 1..4: the
+    int8 rules (variety, the tail) and the flat-out pair rule (PAIR_TOP,
+    int6), the cheapest field by the targets' cost the search finds. An
+    event in KEPT keeps its int7 field (the int8 rules cannot all hold
+    there: the reason beside it)."""
+    if keep_leader and (e, hard) in KEPT:
+        return [tuple(x) for x in KEPT[(e, hard)][0]]
     r = rules(e, laps, hard)
     tr = r["track"]
     s0 = r["s0"]
@@ -336,52 +479,162 @@ def design(e: int, laps: dict, hard: bool = False, pair_rule: bool = True) -> li
                           (tr not in C.ALL_OUT_TRACKS or lap(c) <= r["hi"])] \
             or [c for c in cands if lap(c) >= floor] or cands
     lead = min(pool, key=lambda c: (abs(flying(tr, *c, 0) - r["aim"]), c[1], c))
-    picks, times = {5: lead}, {5: flying(tr, *lead, 0)}
-    used_cars, used_drv = {(lead[0], lead[1])}, {lead[2]: 1}
-    targets = HARD_TARGETS if hard else TARGETS
-    cap = None if hard else (PASSABLE_ALLOUT if tr in C.ALL_OUT_TRACKS else PASSABLE) * r["stock_vmax"]
-    if cap is not None:
+    if keep_leader:
+        # int8: the owner's leader, kept exactly — unless the circuit
+        # changed under it (SAKURA RING's Lantern Step) and its lap left a
+        # window some rival fits: then the pole car the window picks,
+        # preferring the leader's own car and tune (the owner's targets first)
+        own = LEADERS[(e, hard)]
+        lead = own
+        if inside and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005:
+            lead = min(inside, key=lambda c: ((c[0], c[1]) != (own[0], own[1]), c[0] != own[0],
+                                              abs(flying(tr, *c, 0) - r["aim"]), c))
+    t5 = flying(tr, *lead, 0)
+    targets = HARD_TAIL_TARGETS if hard else TAIL_TARGETS
+    # NORMAL: the stock car passes cars 1..4, each at most PASSABLE_ALLOUT of
+    # its top speed (int8: under phase 2's PASSABLE, 0.97, a stock PICO 13's
+    # 823 admits only a stock PICO 13 or a LEARNER in the next car up, so
+    # ROOKIE CUP 1 and 2 could only be "all the same car" — the owner's
+    # complaint. PASSABLE_ALLOUT is the all-out circuit's figure, where the
+    # stock car has been 2nd past rivals that quick since round 4) — but on
+    # a FLAT_TRACKS circuit the two nearest its pace (car 3, car 4) at most
+    # PASSABLE: there the laps are won on the straights, and the first int8
+    # ROOKIE CUP 3 (cars 3 and 4 at 104 % and 99.5 % of the stock SPARRA
+    # RS's top speed) left the stock car 4th behind both (the record, §7)
+    caps = {k: None for k in PACE_CARS}
+    if not hard:
+        for k in PACE_CARS:
+            share = PASSABLE if tr in FLAT_TRACKS and k in (3, 4) else PASSABLE_ALLOUT
+            caps[k] = share * r["stock_vmax"]
+    cls = B.class_of(CLASS_CAR[e])
+    cands = [c for c in cands if abs(B.class_of(c[0]) - cls) <= CLASS_SPAN]
+    if not hard:
         # where every car the stock car can pass on a straight is slower than
         # the targets (a flat-out circuit: SAKURA RING), the targets move with
         # the quickest of them, so the overlaps for passing are kept
-        quick = min(flying(tr, *c, 2) for c in cands if tables().car(*c)["AITOP"] <= cap)
-        s0 = max(s0, quick / (1 + min(targets)) * (1 + 0.005))
-    # the most top speed a car 1..4 may have: a held car leaves PAIR_TOP of
-    # its own below it for its passer
-    room = cap if cap is not None else max(tables().car(*c)["AITOP"] for c in cands)
-    # car 4, then 3, 2, 1: each its target, none quicker than the pole car,
-    # and each at least SPACE from its neighbour on the grid ahead
-    for k in (4, 3, 2, 1):
-        want = s0 * (1 + targets[k - 1])
-        need_car = len(used_cars) + (k - 1) < 3
-        need_drv = len(used_drv) + (k - 1) < 4
-        own = r["rivals"][k - 1][0] if hard else None
-        floor = times[5] * (1 + SPACE)
-        best = None
-        for c in cands:
-            if need_car and (c[0], c[1]) in used_cars or need_drv and c[2] in used_drv:
+        quick = min(flying(tr, *c, LINE_BY_CAR[pace_cars(tr, e, hard)[0]]) for c in cands
+                    if tables().car(*c)["AITOP"] <= caps[pace_cars(tr, e, hard)[0]])
+        s0 = max(s0, quick / (1 + targets[0]) * (1 + 0.005))
+    want = [s0 * (1 + t) for t in targets]
+    if not hard and want[0] < s0 + STOCK_GAIN / r["laps"]:
+        shift = s0 + STOCK_GAIN / r["laps"] - want[0]
+        want = [w + shift for w in want]
+    lap_of = {k: {c: flying(tr, *c, LINE_BY_CAR[k]) for c in cands
+                  if caps[k] is None or tables().car(*c)["AITOP"] <= caps[k]} for k in PACE_CARS}
+    best = [None]
+
+    nl = r["laps"]
+    pu_lv = B.levels(*B.purse())
+    purse_vmax = tables().u16(tables().off["VMAX"] + 2 * pu_lv[1])
+
+    def step(i, picks, times, fins, gap, fgap, cost):
+        if best[0] is not None and cost >= best[0][0]:
+            return
+        if i == 4:
+            five = [lead] + list(picks.values())
+            if len({c[1] for c in five}) < TUNE_SPREAD or len({c[0] for c in five}) < MODEL_SPREAD \
+                    or len({c[2] for c in five}) < 4:
+                return
+            best[0] = (cost, dict(picks))
+            return
+        k = pace_cars(tr, e, hard)[i]
+        used = {(c[0], c[1]) for c in picks.values()} | {(lead[0], lead[1])}
+        models = [c[0] for c in picks.values()] + [lead[0]]
+        tunes = [c[1] for c in picks.values()] + [lead[1]]
+        drvs = [c[2] for c in picks.values()] + [lead[2]]
+        left = 4 - i                              # (cars still to pick: can they spread it?)
+        if len(set(tunes)) + left < TUNE_SPREAD or len(set(models)) + left < MODEL_SPREAD \
+                or len(set(drvs)) + left < 4:
+            return
+        opts = []
+        for c, tt in lap_of[k].items():
+            if (c[0], c[1]) in used:
                 continue
-            if cap is not None and tables().car(*c)["AITOP"] > cap:
-                continue
-            if pair_rule and k in (1, 3) and not pair_ok(tr, c, LINE_BY_CAR[k], picks[k + 1], LINE_BY_CAR[k + 1]):
-                continue
-            if pair_rule and k in (2, 4) and flat_share(tr, *c, LINE_BY_CAR[k]) >= FLAT_OUT \
-                    and tables().car(*c)["AITOP"] * PAIR_TOP > room:
-                continue                                  # (no passer could be quick enough)
-            tt = flying(tr, *c, LINE_BY_CAR[k])
-            if tt < floor or abs(tt / times[k + 1] - 1) < SPACE:
-                continue
-            cost = abs(tt / want - 1) + 0.006 * ((c[0], c[1]) in used_cars) \
-                + 0.004 * used_drv.get(c[2], 0) + 0.0005 * c[1] \
-                + (0.003 * (c[0] != own) if own is not None else 0)
-            if best is None or cost < best[0]:
-                best = (cost, c)
-        assert best is not None, f"event {e} hard {hard}: no car {k} meets the rules"
-        c = best[1]
-        picks[k], times[k] = c, flying(tr, *c, LINE_BY_CAR[k])
-        used_cars.add((c[0], c[1]))
-        used_drv[c[2]] = used_drv.get(c[2], 0) + 1
+            if i == 0:
+                if tt < t5 * (1 + SPACE) or (not hard and tt < s0 + STOCK_GAIN / nl):
+                    continue
+            else:
+                g = tt / times[-1] - 1
+                if g < max(TAIL_GAP, gap):
+                    continue
+                if i == 1 and "purse" in r and tt < r["purse"][0][0] + PURSE_PODIUM / nl:
+                    continue                      # (HARD: the purse's car is on the podium)
+                if "purse" in r and tr in FLAT_TRACKS and tables().car(*c)["AITOP"] > purse_vmax:
+                    continue                      # (...and can pass them on a flat-out circuit)
+            held = {b: a for a, b in pairs_for(tr, e, hard)}
+            if k in held and not pair_ok(tr, picks[held[k]], LINE_BY_CAR[held[k]], c, LINE_BY_CAR[k]):
+                continue                          # (the passer picked first: car 3, car 1)
+            cc = abs(tt / want[i] - 1) + 0.004 * models.count(c[0]) + 0.004 * drvs.count(c[2]) \
+                + 0.002 * tunes.count(c[1]) + 0.002 * abs(B.class_of(c[0]) - cls)
+            opts.append((cc, c, tt))
+        opts.sort()
+        tried = 0
+        for cc, c, tt in opts:
+            if tried == BEAM:
+                break
+            fin = race_time(tr, *c, LINE_BY_CAR[k], nl)
+            if i and (fin - fins[-1] < TAIL_FINISH or fin - fins[-1] < fgap - 0.05):
+                continue                          # (the finishes string out too, growing)
+            tried += 1
+            picks[k] = c
+            step(i + 1, picks, times + [tt], fins + [fin], tt / times[-1] - 1 if i else 0.0,
+                 fin - fins[-1] if i else 0.0, cost + cc)
+            del picks[k]
+
+    step(0, {}, [t5], [race_time(tr, *lead, 0, nl)], 0.0, 0.0, 0.0)
+    assert best[0] is not None, f"event {e} hard {hard}: no field meets the rules"
+    picks = best[0][1]
+    picks[5] = lead
     return [(picks[k][0], picks[k][1], r["rivals"][k - 1][2], picks[k][2]) for k in (1, 2, 3, 4, 5)]
+
+
+def pace(track: int, field) -> list:
+    """the field's flying laps alone (s), cars 1..5 on their grid places' lines."""
+    return [flying(track, m, tu, d, LINE_BY_CAR[k + 1]) for k, (m, tu, _p, d) in enumerate(field)]
+
+
+@lru_cache(maxsize=None)
+def race_time(track: int, model: int, tune: int, driver: int, line: int, nlaps: int) -> float:
+    """s: a rival's whole race alone on `line` from rest at the line
+    (lines_model: the standing lap and nlaps - 1 flying ones)."""
+    r = tables().car(model, tune, driver)
+    t = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line,
+                   laps=nlaps - 1, standing=True)
+    return sum(t) / 60.0
+
+
+def tail(track: int, field, nlaps: int) -> dict:
+    """the tail behind the leader: the cars in pace order (grid numbers
+    1..5, the leader first), their laps, the lap gaps between neighbours (a
+    share of the quicker's lap) and their predicted finishes' gaps (s)."""
+    t = pace(track, field)
+    order = sorted(range(5), key=lambda k: t[k])
+    fin = [race_time(track, field[k][0], field[k][1], field[k][3], LINE_BY_CAR[k + 1], nlaps) for k in order]
+    return {"order": [k + 1 for k in order], "laps": [t[k] for k in order],
+            "gaps": [t[order[i + 1]] / t[order[i]] - 1 for i in range(4)],
+            "finish": fin, "finish_gaps": [fin[i + 1] - fin[i] for i in range(4)]}
+
+
+def tail_check(track: int, field, nlaps: int) -> list:
+    """the int8 rules a field breaks (empty: it keeps them): the leader
+    first; behind it TAIL_GAP a lap between neighbours and TAIL_FINISH over
+    the race, both growing down the order; the variety rules."""
+    tl = tail(track, field, nlaps)
+    out = []
+    if tl["order"][0] != 5:
+        out.append(f"car {tl['order'][0]} quicker than the leader")
+    g, f = tl["gaps"][1:], tl["finish_gaps"][1:]
+    if min(g) < TAIL_GAP - 1e-9 or any(b < a - 1e-9 for a, b in zip(g, g[1:])):
+        out.append("lap gaps " + ", ".join(f"{100 * x:.2f} %" for x in g))
+    if min(f) < TAIL_FINISH or any(b < a - 0.05 for a, b in zip(f, f[1:])):
+        out.append("finish gaps " + ", ".join(f"{x:.2f}" for x in f))
+    if len({(m, tu) for m, tu, _p, _d in field}) < 5:
+        out.append("a (model, tune) twice")
+    if len({tu for _m, tu, _p, _d in field}) < TUNE_SPREAD:
+        out.append(f"fewer than {TUNE_SPREAD} tune steps")
+    if len({m for m, _t, _p, _d in field}) < MODEL_SPREAD:
+        out.append(f"fewer than {MODEL_SPREAD} models")
+    return out
 
 
 def show(e: int, laps: dict, field, hard=False) -> None:
@@ -391,6 +644,11 @@ def show(e: int, laps: dict, field, hard=False) -> None:
     print(f"{e:2d} {r['name']:13s} {'HARD ' if hard else ''}sweep {s0:6.2f} | "
           + " ".join(f"{x:6.2f}({100 * (x / s0 - 1):+5.1f}%)" for x in t)
           + f" | pole window {r['lo']:.2f}..{r['hi']:.2f}{' CONFLICT' if r['conflict'] else ''}")
+    tl = tail(tr, field, r["laps"])
+    print("     tail: cars " + " > ".join(str(k) for k in tl["order"]) + "; laps apart "
+          + ", ".join(f"{100 * g:.1f} %" for g in tl["gaps"]) + "; finishes apart "
+          + ", ".join(f"{g:.1f}" for g in tl["finish_gaps"]) + " s"
+          + ("" if not tail_check(tr, field, r["laps"]) else f"; BREAKS {tail_check(tr, field, r['laps'])}"))
 
 
 def describe_rules(e: int, laps: dict, hard: bool) -> str:

@@ -700,6 +700,20 @@ late15 held — is at least 32 ticks slower than the best braked run (487
 against 455), and a car on a wall drives off it and rejoins
 (`test_sakuras_bus_stop_cannot_be_cut_or_run_wide`).
 
+**SAKURA RING's Lantern Step** (int8; the owner: "add a 2nd one of those on
+the opposite side of the track, but, make it a curve, then a short
+straight, then another curve"). On the front straight before the start
+line (control points 1..4): a step into the infield with the bus-stop's
+depth, sides and R 60 corners, 320 texels of straight, a step back out;
+the start line moves to the straight after it. Both chicanes are walled
+right behind the kerb on both sides, 120 texels either side of them. The
+owner on the walls: "No change needed to hitting the wall behavior." — so
+the rule is: no cut over grass, sand or run-off beats the best clean line;
+a wall slide is accepted (gain 1–3 ticks through the Lantern Step, 25
+through the bus-stop). A braking zone: every line that never brakes is
+46–52 ticks slower than the best braked one. The record §7 "int8";
+`test_sakuras_lantern_step_cannot_be_cut`.
+
 **The grid by the last finish** (round 4: "track the last finish position
 of the player's car, and place them there on the starting grid"). The
 results page writes the place to the career (`SV_LAST`, byte 53 of the
@@ -745,14 +759,23 @@ makes from the catalogue. "A good driver" is the best of the bracket
   margin), cars 1..4 slower than it;
 - where those cannot all hold (an empty window: `tests/test_fgt_tools.py
   RULE_EXCEPTIONS` names each), rule 1 first — the ceiling car wins;
-- passes (rule 5): cars 1..4 at 4.0, 6.5, 1.0 and 3.5 % slower than the
-  stock car's sweep lap — car 1 starts behind car 2 and car 3 behind car 4,
-  each about 2.4 % quicker than the car ahead of it, so each is held up
-  and passes (a rival asks to be let by 1.56 % quicker: §1.2 "Held up").
-  The grid is no longer the pace order; the lines still go by grid place.
-  None of cars 1..4 has more than 97 % of the stock car's top speed (106 %
-  on NEON HARBOR); on a flat-out circuit (SAKURA RING) the targets move
-  with the quickest car that leaves;
+- passes (rule 5): car 1 starts behind car 2 and car 3 behind car 4, each
+  quicker than the car ahead of it, so each is held up and passes (a rival
+  asks to be let by 1.56 % quicker: §1.2 "Held up"). The grid is not the
+  pace order; the lines still go by grid place;
+- (int8, the owner: "make them varied", "the long tail with gaps") the
+  pole car is kept; behind it the four are searched for together: no two
+  of the five share a (model, tune), three tune steps and three models at
+  least, cars one class either side of the class car's; in pace order
+  (car 3, car 4, car 1, car 2) at 1.0, 3.5, 6.5 and 10.0 % slower than the
+  stock car's sweep lap on NORMAL (−4.5, −2.0, +1.0, +4.5 % on HARD), each
+  at least 2.0 % a lap and 1.0 s over the race behind the one ahead, the
+  gaps growing down the order; on NORMAL the nearest at least 2.5 s slower
+  over the race than the stock car, every one at most 106 % of the stock
+  car's top speed — 97 % for cars 3 and 4 on the flat-out circuits (RED
+  MESA, SAKURA RING), where the targets move with the quickest car that
+  leaves (`field_design.py`; ROOKIE CUP 1 keeps its int7 field: only three
+  slow (model, tune) pairs exist in its class range, the record §7 "int8");
 - every rival is held to its car's ceilings (§1.1), so the last events'
   pole cars need quick-cornering drivers: round 4's all-out drivers
   (SURGE … MANIAC) are allowed on every circuit.
@@ -1207,7 +1230,7 @@ record' it should display that."*).
   and the stat tables, so when the fields or the rivals' pace are
   re-balanced the seeds follow. On int4 (phase 2's fields and rivals): SUNSET
   BAY MAN 0'39"90, PINE RIDGE STA 0'52"33, NEON HARBOR DEM 0'58"90, RED MESA
-  VET 0'35"41, SAKURA RING DEM 0'33"80 (int5's re-baked lines; MAN 0'33"71 on int4's), GRAND CIRCUIT MAN 0'59"33
+  VET 0'35"41, SAKURA RING DEM 0'38"21 (int8, the Lantern Step; DEM 0'33"80 on int5's floor, MAN 0'33"71 on int4's), GRAND CIRCUIT MAN 0'59"33
   (`rec_seeds.py --show` says which rival each is: the leader of the last
   event on the circuit, NORMAL's except on GRAND CIRCUIT, where the GRAND
   FINAL's HARD field is quicker; on the laptimes branch's int3 fields they

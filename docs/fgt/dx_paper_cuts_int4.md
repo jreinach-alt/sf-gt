@@ -201,3 +201,77 @@ forge_gt suites.
   invariant at every frame of a whole session, race included, by replacing
   `s.m.advance` (`watch_pages` / `no_profile_pages`). Worth a shared helper
   in `fgt_drive` if a third test wants it.
+
+## int8 — SAKURA RING's Lantern Step, varied fields with a long tail (2026-11-19)
+
+- **surprise / HIGH — the "all the same car" fields were a design rule, not
+  an accident.** Phase 2's `PASSABLE` (cars 1..4 at most 97 % of the stock
+  car's top speed) admits, under a stock PICO 13's 823, only a stock PICO 13
+  or a LEARNER-driven car one top level up: ROOKIE CUP 1 and 2 could be
+  nothing but stock PICO 13s differing by driver. The owner's complaint was
+  the rule working. Int8 moved cars 1..4 to `PASSABLE_ALLOUT` (1.06, NEON
+  HARBOR's figure) and searched the four together; ROOKIE CUP 1 still could
+  not be both varied and keep the stock car 2nd (only three slow
+  (model, tune) pairs exist in the class range), so it keeps int7's field
+  (`field_design.KEPT`). A rule that narrows a choice to one value should
+  say so where it is defined.
+- **surprise / HIGH — a designed pass is not a pass.** Rule 5's pairs
+  (car 1 behind car 2, car 3 behind car 4, the passer 2.0–3.0 % a lap the
+  quicker) often never passed in a short race: parked, ROOKIE CUP 1 (0.33 s
+  apart at the flag), ROOKIE CUP 2 (0.5 s), STREET CUP 1 (0.1 s), and on
+  SAKURA RING both pairs (0.1 s, 0.2 s: its INSIDE and MIDDLE lines are
+  never 15 texels apart for 20 cells). The held pair finishes together and
+  the tail collapses there. `lines_model` laps a rival ALONE, so a design
+  that relies on a pass cannot see this; only a parked whole race does.
+  Int8 puts those grids in pace order (`NO_PASS`, `NO_PASS_EVENTS`). A
+  `lines_model` that also played out the designed pass would catch it at
+  design time.
+- **surprise / HIGH — a race's start cost moves with the circuit and the
+  field.** `START_COST` was measured on phase 2's floor and fields; after
+  the Lantern Step the ceiling car paid 5.8 s (ROOKIE CUP 3, was 2.3) and
+  4.7 s (PRO TROPHY 2, was 2.0) from the back, and lost both races to
+  pole cars "inside" their windows; with the new tails, WORLD GP 2's
+  ceiling car (NORMAL) and HARD's plausible builds at PRO TROPHY 1 and the
+  GRAND FINAL lost by 0.35–1.22 s (stuck behind a pole car they caught
+  late). The margins phase 2 designed (1.5 s) are smaller than what a
+  changed field moves them by: re-race every target row after any field
+  change, and re-measure `START_COST` where a circuit changes.
+- **surprise / MEDIUM — the shortcut probe counted a wall slide as a cut.**
+  `Runs._drive` added `EV_WALL` ticks into "off the tarmac"; the owner's
+  decision ("No change needed to hitting the wall behavior.") needs the two
+  apart. It now returns surface-off ticks and wall ticks separately and
+  `no_shortcut` asserts only on the first. On int6's 6-texel strip the
+  bus-stop's quickest held line touched 5 ticks of strip grass on its way
+  to the wall (447 against a best clean 456): a "cut" by the letter. Moving
+  the wall to the kerb there (as at the new Lantern Step) leaves no grass
+  between road and wall, so the same lines are pure wall slides (accepted).
+- **clunky / MEDIUM — `chicane_waypoints` assumed a chicane never crosses
+  the start line.** The Lantern Step's window does (W1 past the line): the
+  unwrapped waypoint was never reached and every run would have run to its
+  1,500-tick limit. It returns indices mod the waypoint count now.
+- **clunky / MEDIUM — the field search is slow.** Designing all 24 fields
+  together (four cars at once, finishes predicted) takes about 15 minutes of
+  CPU; `test_every_field_is_the_designers_own` pays it. Fine overnight,
+  costly in a quick loop: `--only` is the fast path.
+- **clunky / LOW — the worktree guard refuses heredocs, `source`, and
+  compound commands that name git**, so every helper went through a script
+  file in the scratchpad; a `cat > /dev/null` typed in a hurry blocked a
+  shell for two minutes on stdin.
+- **easy / LOW — a SAKURA wall change does not move a clean lap.** The 40
+  SAKURA solo laps measured on the floor with only the Lantern Step walled
+  at the kerb and again with the bus-stop walled there too agree within
+  0.04 s (37 pairs): the bracket drivers' laps are clean; walls only matter to the
+  lines that touch them.
+- **surprise / MEDIUM — two owner rules can conflict on one circuit.** On
+  the Lantern Step floor HARD ROOKIE CUP 3's purse (SPARRA RS + WIDE
+  WHEELS) and its stock car (SPARRA RS) share their top speed, and SAKURA
+  RING is won on the straights: a field that lets the purse onto the podium
+  lets the stock car on too. Recorded as open for the owner, not forced.
+- **clunky / LOW — a timing test's slack covered one end of a lap.** The
+  laptimes split test allowed a two-tick frame at the crossing that ends a
+  lap but not at the one that begins it; a new field moved a PAL crossing
+  onto such a frame and the split read one tick long. The slack now covers
+  both ends.
+- **clunky / LOW — the shared scratchpad.** Other agents' files appeared in
+  the session scratchpad (`res_*.jsonl`, `g9/`) during the run; every
+  helper here used distinct names, but a shared directory invites a clash.

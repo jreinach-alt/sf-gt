@@ -229,7 +229,7 @@ to the Mode 7 format. The same centre line emits the driving data.
 | 1 | PINE RIDGE | alpine forest | medium speed, linked esses, one hairpin |
 | 2 | NEON HARBOR | night city docks | 90-degree street corners between walls |
 | 3 | RED MESA | desert canyon | long sweepers, sand run-off, one tight chicane |
-| 4 | SAKURA RING | blossom park speedway | very fast: two long arcs and a bus-stop |
+| 4 | SAKURA RING | blossom park speedway | very fast: two long arcs, a bus-stop and (int8) the Lantern Step, its walled two-step chicane with a short straight |
 | 5 | GRAND CIRCUIT | purpose-built grand prix track | technical: hairpins, chicane, gravel traps |
 
 Rules of the road:
