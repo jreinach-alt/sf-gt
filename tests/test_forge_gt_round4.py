@@ -570,6 +570,15 @@ def test_the_dog_leg_cannot_be_taken_flat_out():
         flat = [through_the_dog_leg(s, w0, w1, k) for k in (1, 2, 3)]
         braked = [through_the_dog_leg(s, w0, w1, 2, w0 + wb, vb)
                   for wb in (6, 9, 12) for vb in (420, 540, 660, 780, 900)]
+        # (int11) and later, finer: NEON's pavement is wall since int11, and
+        # the grid above, whose best braked line ran over it (563 at int10),
+        # now rides the wall (620). int11's converged probe (151 runs) finds
+        # the clean braked line from W0 + 11 at 0.68 of the top speed (533,
+        # releasing at the dog-leg's end; held to W1 as here, 563 against
+        # flat out's 626)
+        vmax = s.g.cars()[0]["VMAX"]
+        braked += [through_the_dog_leg(s, w0, w1, 2, w0 + wb, int(vmax * f / 100))
+                   for wb in (10, 11) for f in (64, 66, 68, 70, 72)]
     f = min(t for t, _w in flat if t)
     b = min(t for t, _w in braked if t)
     print(f"the dog-leg: flat out {f} ticks {flat}, braked {b} ticks")
