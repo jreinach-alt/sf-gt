@@ -672,7 +672,12 @@ OFF_PUSHED = 30          # ticks: a rival the player's car shoved toward the edg
 # back at the kernel's rejoin rate and was on the road 213 ticks after the
 # last contact — 181 ticks off the road in all, which OFF_PUSHED read as a
 # rival that could not hold its line. It had held it (0 texels off) to the
-# first contact tick.
+# first contact tick. (int14, the int10 audit-1 A1-10) That acceptance path —
+# a spell off the road that a shove explains — was MEASURED only on int8's
+# field: on int10's and later ROOKIE CUP 2 fields the swap race leaves no
+# rival off the road at all (0 ticks), so the test passes on its strict path
+# (no spell) and PUSH_LEAD / OFF_BACK are not exercised there; they stand as
+# int8 measured them.
 PUSH_LEAD = 120
 OFF_BACK = 300
 

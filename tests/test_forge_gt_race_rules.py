@@ -669,26 +669,53 @@ def test_a_car_that_cuts_the_line_is_found_again_and_one_that_skips_too_far_is_b
         lost_wp = (c["WP"] - 40) % n
         cars = s.at("US_CARS", "race")
         s.m.write_bytes(W, cars + 13 * 12, struct.pack("<H", lost_wp))      # CF_WP
-        seen = {}
+        seen, prev = {}, []
 
         def until_rescue(f, c, at):
             if s.g.race("US_EV") & (1 << 9):
-                seen["at"] = (f, c)
+                seen["at"] = (f, c, prev[-1], prev[-2])
                 return False
+            prev[:] = (prev + [dict(c)])[-2:]
         follow(s, path, 1500, until_rescue)
         assert "at" in seen, "a car the race had lost for good was never brought back"
-        f, c = seen["at"]
+        f, c, before, before2 = seen["at"]
         assert f > 450, f"brought back after only {f} ticks"
         # (int10) at the waypoint it was seen at — or, where that waypoint is
-        # still ahead of the car along the line's direction there, one before
-        # it (fgtr_rescue_now steps back up to FGT_RESCUE_BACK, 6: a rescue
-        # never carries a car forward). On the gearing's rows the car runs
-        # further in its ten seconds, round bends where waypoint 36's direction
-        # puts it "behind" that waypoint: it was set down two back (34)
+        # still ahead of the car along the line's direction there, the one
+        # before it, and so on (fgtr_rescue_now steps back up to
+        # FGT_RESCUE_BACK - 1, five: a rescue never carries a car forward).
+        # On the gearing's rows the car runs further in its ten seconds,
+        # round bends where waypoint 36's direction puts it "behind" that
+        # waypoint: it was set down two back (34)
         back = next((k for k in range(6) if (c["X"], c["Y"]) == tuple(path[(lost_wp - k) % n][:2])), None)
         assert back is not None and c["WP"] == lost_wp, \
             f"put at {(c['X'], c['Y'])}, not on waypoints {lost_wp - 5}..{lost_wp} (WP {c['WP']})"
         assert c["LAP"] == 1 and c["SPD"] == 0
+        # (int14, the int10 audit-1 A1-9) ...and the step-back rule's own
+        # condition, read off the car where the rescue found it (the tick
+        # before it, within one tick's run of the car): every waypoint it
+        # stepped back over was still AHEAD of the car along the line's
+        # direction there, and the one it stopped at was not — unless it
+        # stopped at the furthest back a rescue goes
+        import math
+        tick = math.hypot(before["X"] - before2["X"], before["Y"] - before2["Y"]) + 2
+
+        def past(k):
+            """how far past waypoint lost_wp - k, along the line's direction
+            there (toward the next waypoint), the car was"""
+            x, y = path[(lost_wp - k) % n][:2]
+            nx, ny = path[(lost_wp - k + 1) % n][:2]
+            ux = (nx - x + 2048) % 4096 - 2048
+            uy = (ny - y + 2048) % 4096 - 2048
+            ln = math.hypot(ux, uy) or 1.0
+            dx = (before["X"] - x + 2048) % 4096 - 2048
+            dy = (before["Y"] - y + 2048) % 4096 - 2048
+            return (dx * ux + dy * uy) / ln
+        ahead = [(lost_wp - k, round(past(k), 1)) for k in range(back + 1)]
+        print(f"rescued {back} back from {lost_wp}: past each waypoint (texels) {ahead}, a tick {tick:.1f}")
+        assert all(past(k) < tick for k in range(back)), \
+            f"stepped back over a waypoint the car was already past: {ahead}"
+        assert back == 5 or past(back) > -tick, f"stepped back {back}, short of a waypoint still ahead: {ahead}"
 
 
 def test_holding_the_brake_is_not_being_stuck(art):

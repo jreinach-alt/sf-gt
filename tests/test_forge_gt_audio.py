@@ -93,8 +93,20 @@ def test_the_engine_note_rises_with_the_revs_the_hud_shows():
     tarmac (no grass, sand or wall surface, no painted run-off under it, no
     wall hit) for the whole run. It was 700 frames unsteered from ROOKIE CUP
     3's grid, and since int8 moved SAKURA RING's start that run spent 279 of
-    them on the grass."""
+    them on the grass.
+
+    (int14, the int13 audit-2 A2-4) A real gearbox runs the needle through
+    the LOW steps in first gear in 2-6 frames each, so one start never gives
+    a low step the 8 frames a step's median needs, and the test read the
+    bin, not the note (steps heard 15..22). The car is a car, not a dyno:
+    from the green it is launched LAUNCHES times down the start straight,
+    each launch LAUNCH frames of throttle and then braked to rest on the
+    road, before the full-throttle run up the gears; only throttle frames are
+    heard (never a braking frame: the lift-off bends are a different note),
+    so every step the needle passes is heard for 8 frames or more across the
+    launches — the bin, the span and the monotone rule unchanged."""
     import play
+    LAUNCHES, LAUNCH = 4, 70
     with Session() as s:
         D.on_grid(s, event=3, model=5)           # a quick car, NEON HARBOR
         D.rivals_away(s)
@@ -102,25 +114,39 @@ def test_the_engine_note_rises_with_the_revs_the_hud_shows():
         path = s.g.load_path(s.g.g8("US_TRACK"))
         floor = D.Track(s.g.g8("US_TRACK"))
         by_rev, srcs, off = {}, {}, []
-        for f in range(1500):
-            rev = s.g.race("US_REV")
-            c = s.g.cars()[0]
-            pad = D.steer_to(c, *play.aim(path, c["WP"] + 3, c), dead=1.2)
-            pad["b"] = True
-            s.m.advance(1, pad1=pad)
-            c = s.g.cars()[0]
-            if 2 <= c["SURF"] <= 4 or floor.surface(c["X"], c["Y"]) not in (0, 1, 5) \
-                    or s.g.race("US_EV") & (1 << 5):
-                off.append(f)
-                break                            # (the run ends where the road does)
-            for v in SFX_VOICES:
-                vv = voices(s)[v]
-                if vv["env"] > 0 and vv["pitch"]:
-                    srcs[vv["src"]] = srcs.get(vv["src"], 0) + 1
-                    by_rev.setdefault(rev, []).append((vv["src"], vv["pitch"]))
-        print(f"on the tarmac for {f} frames; frames per rev step "
-              f"{ {r: len(v) for r, v in sorted(by_rev.items())} }")
-        assert f >= 480, f"the run left the tarmac or hit a wall after {f} frames"
+        # the plan: (frames, throttle) legs — LAUNCHES launches, each braked
+        # to rest, then the full-throttle run, which ends where the road does
+        legs = [(LAUNCH, True), (300, False)] * LAUNCHES + [(1500, True)]
+        f, last = 0, 0
+        for leg, (n, throttle) in enumerate(legs):
+            for _ in range(n):
+                rev = s.g.race("US_REV")
+                c = s.g.cars()[0]
+                if not throttle and c["SPD"] == 0:
+                    break                        # (at rest: the next launch)
+                pad = D.steer_to(c, *play.aim(path, c["WP"] + 3, c), dead=1.2)
+                pad["b" if throttle else "y"] = True
+                s.m.advance(1, pad1=pad)
+                f += 1
+                c = s.g.cars()[0]
+                if 2 <= c["SURF"] <= 4 or floor.surface(c["X"], c["Y"]) not in (0, 1, 5) \
+                        or s.g.race("US_EV") & (1 << 5):
+                    off.append((leg, f))
+                    break                        # (the run ends where the road does)
+                if not throttle:
+                    continue
+                last += leg == len(legs) - 1
+                for v in SFX_VOICES:
+                    vv = voices(s)[v]
+                    if vv["env"] > 0 and vv["pitch"]:
+                        srcs[vv["src"]] = srcs.get(vv["src"], 0) + 1
+                        by_rev.setdefault(rev, []).append((vv["src"], vv["pitch"]))
+            if off:
+                break
+        print(f"on the tarmac for {f} frames ({LAUNCHES} launches, then {last} flat out); frames per "
+              f"rev step { {r: len(v) for r, v in sorted(by_rev.items())} }")
+        assert not off or off[0][0] == len(legs) - 1, f"a launch left the tarmac or hit a wall: {off}"
+        assert last >= 420, f"the full-throttle run left the tarmac or hit a wall after {last} frames"
         assert srcs, "the effect voices never sounded"
         engine_src = max(srcs, key=srcs.get)     # what they played most: the engine
         assert srcs[engine_src] > 300, f"effect voices' samples: {srcs}"
