@@ -544,13 +544,14 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
                 # stations ahead, on the road, free of contact
                 ahead = [cars[k]["SPD"] for k in range(1, N) if k != i and
                          0 < ((cars[k]["ST"] - c["ST"] + S // 2) % S) - S // 2 <= 8]
-                # (int10) and not on a dirt cell: there a car pulls at 3/4 of
-                # its row (int9), and every rival out of RED MESA's Narrows on
-                # the dry wash read 116-159 "crawl" ticks at stations 323-331,
-                # car 5 (never held up) among them — the dirt's pull, not a crawl
-                cr = c["SPD"] + 256 < c["TGTE"] and all(c["SPD"] + 256 < v for v in ahead) \
-                    and not c["HIT"] and not 2 <= c["SURF"] <= 4 and now - 200 > 300 \
-                    and not tr.dirt(c["ST"] >> 1)
+                # (int11, the int10 audit-1 A1-1) and only WITH a car in that
+                # window: with nobody ahead `all([])` was true, so a car still
+                # pulling up to its pace out of a slow corner read as a crawl —
+                # every rival out of RED MESA's Narrows on the dirt (int10 left
+                # the dirt cells out instead, 21 % of that lap) and the GRAND
+                # FINAL swap's car 2 (95 ticks, lapping at its own pace)
+                cr = bool(ahead) and c["SPD"] + 256 < c["TGTE"] and all(c["SPD"] + 256 < v for v in ahead) \
+                    and not c["HIT"] and not 2 <= c["SURF"] <= 4 and now - 200 > 300
                 crawl_run[i] = crawl_run[i] + (now - tick) if cr else 0
                 crawl_lift[i] = crawl_lift[i] + (now - tick) if cr and c["LET"] else (crawl_lift[i] if cr else 0)
                 if crawl_run[i] > crawl_max[i]:

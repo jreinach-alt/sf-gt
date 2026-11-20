@@ -730,9 +730,10 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
     assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
     assert max(r["yield_max"].values()) <= 180, f"a give-way of {r['yield_max']} ticks"
-    # (the crawl reading counts a car more than a texel a tick under its pace
-    # with nobody slower ahead: pulling out of RED MESA's hairpin takes a
-    # car 1.5-1.9 s — car 5, never held up, reads 113 ticks)
+    # (the crawl reading counted a car more than a texel a tick under its
+    # pace with nobody slower ahead: pulling out of RED MESA's hairpin takes
+    # a car 1.5-1.9 s — car 5, never held up, read 113 ticks. int11: a crawl
+    # needs a car in the window ahead — fgt_lines_cases.py)
     assert max(r["crawl_max"].values()) <= 150, f"a crawl of {r['crawl_max']} ticks"
     for j, i in pairs:
         spells, still = stuck_spells(r, j, i)
