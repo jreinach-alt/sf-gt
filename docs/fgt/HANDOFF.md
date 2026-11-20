@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int11: the int10 audit-1 remediation)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int12: GRAND CIRCUIT's patches and hairpins)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,25 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int12: GRAND CIRCUIT's patches and hairpins; the split's mirror test**
+(`claude/fgt-int12`, from int11 `25f19d8b`; ROM and silent ROM md5s in the
+last commit message). The record: `docs/audit/forge_gt-phase2-balance.md`
+§7 "int12". What changed in the game: GRAND CIRCUIT's surface patches are
+gone (383 grass cells beside the hairpins' exits that drove as road; no
+rival line, lane or race tick used them, the player's lines did) — grass
+drives as grass; the East Hairpin is walled right behind its kerb on its
+inside (its inside grass cut paid by 2 ticks), the West Hairpin on both
+sides (its cut was wide onto the exit's outside grass, also by 2); 212
+floor tiles; the lines byte-identical. GRAND CIRCUIT's 54 solo laps
+re-measured (the scripted `sweep`/`brake` drivers lost 1–3 s a lap to the
+grass they used to drive as road); the GRAND FINAL's NORMAL field
+re-designed and its HARD (KEPT) leader given a slower driver (DEMON for
+MANIAC, int10's LEADER_CHANGES way), the course-record seed following;
+STREET CUP 3's fields kept (its targets hold). Tools: the patch-tile rule
+reads the converter's `PATCH_FIRST` (`TILES_USED` counts the patches, so
+the old rule marked none); `fgt_drive.Track.drawn`; round 4's hairpin
+tests; the split's mirror pairs compared where neither run rides a wall.
 
 **int11: the int10 audit-1 remediation** (`claude/fgt-int11`, from the
 audit's branch `0a240dad`; ROM and silent ROM md5s in the last commit
@@ -423,6 +442,36 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+**int12's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int12"):
+0. **The owner's look at GRAND CIRCUIT's hairpins**: the East walled
+   behind its inside kerb, the West behind both kerbs (its outside sand
+   run-off is stands behind the wall now): `<resume>/int12_shots/`.
+   The surface patches are gone (rollout item 4 below: decided — no rival
+   needed them; grass drives as grass).
+1. **STREET CUP 3's fields are int11's, the designer's are not** (the
+   brief re-designs only where a target breaks; STREET CUP 3's all hold:
+   NORMAL stock 2nd, ceiling wins, HARD plausible wins, stock 4th), so
+   `test_every_field_is_the_designers_own` names STREET CUP 3 NORMAL and
+   HARD. Either re-design them (`field_design.py --design --only 5 --write`
+   and `--hard`) and re-race the four rows, or accept.
+2. **HARD GRAND FINAL's plausible build wins with `sweep`, not with
+   `late`** (its quickest solo driver now: 58.88 against 59.88): `late`
+   loses 2–3 s a lap passing three cars at 59.7–60.1. Round 4's
+   `test_hard_is_won_with_upgrades[11]` races the solo-quickest driver.
+   A slower car 3 or 4 in the KEPT field, or the varied tail field with
+   the stock car's "off the podium" re-checked, would settle it; the
+   record has the numbers.
+3. **The East Hairpin's CUT_MARGIN** (int6's stricter rule; the owner's
+   binding rule holds): the converged probe's quickest grass line, wide on
+   the exit's outside for 15 ticks, is 254 against the best clean 244 —
+   10 over, not 15. Not in the test's grid (it would read red, as Harbour
+   Gate does; int11 item 3 asks the owner the same question).
+4. **`test_only_a_quicker_rival_asks_to_be_let_by_…[11-4]`** reads red on
+   the re-designed GRAND FINAL NORMAL field: rival 4 lifted 527 ticks at
+   181.9 s (the test allows 480). Rival AI untouched; the field changed.
+   Not re-derived.
+5. int11's items 0 (the mirror test), 1 and 2 are done.
+
 **int11's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int11"):
 0. **NEON HARBOR's walls at the road's edge (the pavement made wall) — the
    owner's look.** It closes every pavement cut. The Dog-Leg stays a
@@ -478,7 +527,8 @@ the rollout's.)
    the fields' margins).
 2. **The fields' margins**: the leader's lead (0.3–1.3 s, aimed at 1.5–3) against "a better driver can win" (six of twelve now) is the owner's trade (impl record §4); deterministic but brittle — re-run the twelve-event round after any kernel or field change.
 3. **A5-3 (deferred):** a held d-pad flat out runs wide instead of scrubbing.
-4. **The surface patch** (`art/fgt/tracks/surface_patches.py`, GRAND CIRCUIT):
+4. **The surface patch** — DONE at int12: removed (no rival line, lane or race tick
+   used it; the player's lines did). Was (`art/fgt/tracks/surface_patches.py`, GRAND CIRCUIT):
    no rival needs it any more (every line is checked with it counted as
    grass); it still makes those grass cells drive as road for the player —
    keep or drop is a feel decision for the owner.

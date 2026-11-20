@@ -1792,6 +1792,187 @@ NEON's Signal Tower in and out, the Dog-Leg, Pier Head.
   `CAR_SURF`- or floor-reading probe can see — the paint problem again, on
   another surface. (HANDOFF §4 item 4 already asks whether to keep them.)
 
+**int12: GRAND CIRCUIT's patches and hairpins; the split's mirror test**
+(`claude/fgt-int12`, from int11 `25f19d8b`; ROM md5s in the last commit
+message). Tools and every result file: `<resume>/int12_tools/` (`probe2.py`
+— int11's, now reading the patch tiles from `PATCH_FIRST` and repeating the
+three classes' descents until a whole pass moves none of them; `summ.py`;
+`cut/*.json`; `patch_lines.py`, `patch_race.py`; `laps/`; `rows/`).
+
+*1. The surface patches.* GRAND CIRCUIT's 383 patch cells (ids 203–209,
+the grass within 3 tiles of the road beside the East and West Hairpins'
+exits) were drawn as grass and driven as road, and nothing saw them:
+`TILES_USED` (210) counts the patch copies, so `lines_bake.floor_map`'s
+`mp >= TILES_USED`, the lines test's `Floor` and int11's probe all marked
+none. Evidence, on int11's build (`7e34af7f…`):
+
+| question | answer |
+|---|---|
+| any rival line or lane over a patch cell? (`patch_lines.py`: every line and lane as the kernel draws it, every 1/16 station, centre and ±6 texels) | **none** (0 samples on any of the five) |
+| the bake with the patches read as grass | offsets byte-identical (the room moves 0.19 texel, no byte) |
+| any rival on a patch in a whole race? (`patch_race.py`, field_sweep's driver; STREET CUP 3 and GRAND FINAL, NORMAL and HARD) | **0 ticks** for all five rivals in all four races |
+| the player's lines | field_sweep's `sweep` 375–418 ticks a race over them (waypoints 116–120 and 167–171); the West Hairpin's converged "clean" line (224) **17**; the East's grass cut (240) 19 more |
+
+The patches were made for rivals that ran wide before they followed baked
+lines; none needs them now, and they were a road only the player's lines
+used. Removed (`surface_patches.PATCHES` empty; the mechanism stays):
+grass that looks like grass drives as grass. The converter writes
+`FGT_TRACKn_PATCH_FIRST` (the first patch id; = TILES_USED with none);
+`floor_map`, the lines test's `Floor`, `fgt_drive.Track.drawn` (round 4's
+`Runs` counts a tick there as off the tarmac) and the probe read it;
+`test_grid_and_meta` holds the mask to the converter's patch-cell count (the
+patches put back in memory: 311 cells; int11's rule read 0). The lines
+re-bake byte-identical; only GRAND CIRCUIT's floor surface bytes moved.
+
+*2. The hairpins* (the AEGIR LM at its ceiling, GRAND FINAL; every run from
+one state; a grid and a local refinement of each class until a whole pass
+moves none):
+
+| hairpin, floor | runs | best clean | quickest line with grass under it | verdict |
+|---|---|---|---|---|
+| East (6–7), int11 (patches unseen) | 130 | 244 | 240 (25 grass + 19 patch ticks, the inside at 111–113) | grass beats by 4 |
+| West (9–10), int11 (patches unseen) | 139 | "224" — over 17 patch ticks: not clean | 224 | no clean line found |
+| East, patches gone | 184 | 244 (aim 2, 16 out, braked to 0.46 from W0 + 8) | **242** (24 ticks, the inside at the apex, 111–113) | **grass beats by 2** |
+| West, patches gone | 184 + 62 | 227 (aim 3, 24 right, braked to 0.44 from W0 + 8) | **225** (18 ticks, run wide onto the EXIT's OUTSIDE, 168–170) | **grass beats by 2** |
+| East, walled behind the kerb on its inside (shipped) | 149 + 52 | **244** | 254 (15 ticks wide on the exit's outside, 117–118); the old cut a wall contact (639) | ok by 10 |
+| West, walled on its inside only | 48+ | 227 | 225 (the exit's outside, as before) | grass beats by 2 — the cut was on the outside |
+| West, walled behind the kerb on both sides (shipped) | 140 | **227** | none (no line in the grid leaves the tarmac); a wall slide 225 (accepted) | ok |
+
+East: `pockets (6, 7, "kerb", 180.0, "inside")` (Harbour Gate's
+construction; `scene_core.Fields` now takes an "inside" pocket over a run
+of corners that turn the same way — a hairpin's two arcs). West: `(9, 10,
+"kerb", 180.0)`, both sides (RED MESA's Narrows' construction; its outside
+sand run-off is now stands behind the wall). Re-rendered (Blender 4.2.3),
+`tracks_convert --check` OK; GRAND CIRCUIT 212 floor tiles (203 after the
+patches went; 256 the limit); the lines re-bake byte-identical. Wall
+physics untouched; no rival AI change. Round 4:
+`test_grand_circuits_hairpins_cannot_be_cut[east-hairpin, west-hairpin]`
+(`no_shortcut` over each hairpin's coarse grid, the converged
+neighbourhoods, the drivers and the held lines).
+
+*3. GRAND CIRCUIT's laps moved.* All 54 recorded solo laps re-measured on
+the final floor (`e375d473…`, the fields' bytes aside; the 46 keyed since
+the gearing written to `solo_laps.json`; the walls do not move them: two
+laps measured on the floor without walls are the walled floor's to the
+hundredth). Field_sweep's `sweep` and `brake` drivers ran over the patches
+and now run on the grass (+1.1 … +3.4 s a lap); `late` and `late3` gain
+1.1–1.7 s (the West's outside wall holds a wide exit on the road). The
+best of the bracket, the figure the fields are designed against:
+
+| build (levels@model) | int11 best | int12 best |
+|---|---|---|
+| AEGIR LM ceiling 12/11/13/12/11@7.0 (GRAND FINAL ceiling / HARD plausible) | 57.95 (sweep) | 58.88 (late) |
+| AEGIR LM stock 11/10/12/11/10@7.0 (GRAND FINAL stock) | 59.33 (brake; sweep 59.87) | 60.83 (late; sweep 61.58) |
+| GLACIER X4 stock 6/4/7/6/6@4.0 (STREET CUP 3 stock) | 72.90 (sweep) | 72.73 (late; sweep 74.85) |
+| GLACIER X4 ceiling 10/7/9/10/10@4.1 | 65.52 (sweep) | 65.67 (late) |
+| BISON V8 plausible 8/8/8/7/6@3.0 (HARD STREET CUP 3) | 66.37 (sweep) | 66.20 (late) |
+
+The target rows (one whole race each, NTSC, the player from the back,
+`field_sweep.py E --laps --driver D --car M --parts … [--hard] --frozen`;
+`<resume>/int12_tools/rows/`). First on int11's fields over the final floor
+(`e375d473…`):
+
+| row | result | target |
+|---|---|---|
+| NORMAL STREET CUP 3 stock (sweep) | 2nd, leader +6.8 | holds |
+| NORMAL GRAND FINAL stock (sweep) | **3rd**, leader +3.7 (car 3 ahead by 1.4) | **broken** |
+| HARD GRAND FINAL plausible (AEGIR LM ceiling, late) | **3rd**, leader +5.5 | **broken** |
+
+So the GRAND FINAL was re-designed (`field_design.py --design --only 11
+--write`: NORMAL; its leader the window's pick, NOVALUX S t3 DEMON 59.73,
+MANIAC's 58.95 having left the window 59.66..59.77). HARD GRAND FINAL is a
+KEPT field (int7's): its leader keeps its car and tune with a slower
+driver, NOVALUX S t2 DEMON (60.00, inside the window 59.56..60.34), the way
+int10 changed HARD ROOKIE CUP 1 and 2 (`LEADER_CHANGES`); its
+`RULE_EXCEPTIONS` entry (pole over the window) is no longer needed.
+STREET CUP 3's targets hold and its fields stay as they were — the brief
+re-designs only where a target breaks — so `field_design --design` now
+gives a different STREET CUP 3 field than the catalogue (the tail is
+placed against the stock car's sweep lap, which moved): see the tests.
+
+On the final ROM (`186ea25f…`):
+
+NORMAL
+
+| event | stock (sweep) | ceiling |
+|---|---|---|
+| 5 STREET CUP 3 | 2nd, leader +6.8 (on `e375d473…`: event 5's bytes the final's) | won, field not home (late) |
+| 11 GRAND FINAL | 2nd, leader +1.8 | won by 0.55 (late) |
+
+HARD
+
+| event | plausible | stock (sweep) |
+|---|---|---|
+| 5 STREET CUP 3 | won by 2.6 (BISON V8 + six parts, late) | 4th, leader +22.1 |
+| 11 GRAND FINAL | won by 2.9 (AEGIR LM ceiling, **sweep**); **3rd, leader +1.7 (late)** | 4th, leader +11.2 |
+
+HARD GRAND FINAL's plausible build wins with `sweep` (int10's winning
+driver there) but not with `late`, now its quickest solo driver (58.88
+against sweep's 59.88): `late` loses 2–3 s a lap passing three cars that
+lap 59.7–60.1 (laps 61.3 and 61.6 in traffic, 58.9 clear). Round 4's
+`test_hard_is_won_with_upgrades` races the solo-quickest driver — see the
+tests. Course records: GRAND CIRCUIT's seed follows the field (`rec_seeds`
+at the build): DEM 3620 ticks (HARD GRAND FINAL's car 4, NOVALUX S t3
+DEMON, 59.73 s + 1 %; the quickest designed lap now that MANIAC left),
+was MAN 3573; every other circuit's seed byte-identical.
+
+*4. The split's mirror test* (`test_neither_branch_is_quicker_for_any_car`):
+every run clean (a wall slide accepted), each branch's best within NOISE
+of the other's, every mirror pair where neither run touches a wall within
+NOISE (at least three such pairs) and the quickest wall-free run on each
+branch within NOISE. On int12's first build (NEON HARBOR's bytes are
+int11's and the final's): `12 passed in 940.54s (0:15:40)`; wall-free pairs
+PICO 13 6 (best 588/589), MERIDIAN GT 7 (447/448), AEGIR LM 6 (398/399);
+the wall-riding pairs 4–18 ticks apart (739/722 with 46/34 wall ticks).
+
+*Tests and gates (int12; targeted, at most four emulator / pytest
+processes, race_rules alone, the worktree's own pytest config)* on the
+final ROM `186ea25f…` (silent `6f2c9442…`; the split on `920f5b9d…`, whose
+NEON HARBOR bytes are the final's). Summary lines, verbatim:
+
+```
+round4 -k hairpins:                      2 passed, 40 deselected in 2352.60s (0:39:12)
+round4 -k hard_is_won:                   1 failed, 1 passed, 40 deselected in 458.52s (0:07:38)   ([11]: late 3rd, above)
+test_forge_gt_split:                     12 passed in 940.54s (0:15:40)
+test_fgt_tracks:                         44 passed in 24.70s
+test_fgt_tools:                          3 failed, 18 passed in 408.68s (0:06:48)
+test_fgt_tools (after the stale GRAND FINAL exception went):
+                                         2 failed, 1 passed, 18 deselected in 340.04s (0:05:40)   (STREET CUP 3 not re-designed; PINE RIDGE overlap 1.8 %, accepted)
+lines -k "tarmac_with_a_margin or held_up_by_a_slower or (only_a_quicker and 11)":
+                                         1 failed, 2 passed, 22 deselected in 560.38s (0:09:20)   ([11-4]: rival 4 lifted 527 ticks, below)
+test_forge_gt_laptimes:                  12 passed in 910.49s (0:15:10)
+test_forge_gt_race_rules (alone):        22 passed in 1267.57s (0:21:07)
+```
+
+Hairpins (the test's own runs): East best clean 244 (braked to 0.46 from
+W0 + 8, aiming 2, 20 texels out), no line off the tarmac quicker, wall-slide
+gain −11; West best clean 227 (0.44 from W0 + 8, aiming 3, 24 right),
+wall-slide gain 0. Gates on the final tree, each exit 0: `rom0-check
+FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (ROM0 1,517 B free, FARCODE
+24,932 B free, `39023 B of code identical`, the profiling build ok),
+`cleanroom`, `width-check` (0 findings), `tick-check`, `time-check`,
+`map-check` (0 NEW). Driven screenshots (GRAND FINAL, the AEGIR LM, sweep),
+the floor checked against the world every 15 frames (158 checks, 0
+mismatched): `<resume>/int12_shots/` — each hairpin's way in, apex, exit and
+its old patch area (`east_patch`: the driver on the grass there, surface
+2), and `gc_east_patch.png` / `gc_west_patch.png` (int11's patch cells
+over the render and the floor).
+
+*Left red, and why:*
+* `test_every_field_is_the_designers_own`: STREET CUP 3 NORMAL and HARD —
+  its targets hold, so its fields were not re-designed (the brief);
+  `field_design --design --only 5 [--hard] --write` and four races settle it.
+* `test_hard_is_won_with_upgrades[11]`: the solo-quickest driver (`late`)
+  finishes 3rd; `sweep` wins by 2.9 s (above).
+* `test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again[11-4]`:
+  rival 4 lifted for 527 ticks at 181.9 s (the limit 480) in the
+  re-designed GRAND FINAL NORMAL field; rival AI untouched — the field
+  composition is what changed. Not re-derived (time).
+* The PINE RIDGE class overlap (1.8 %): carried, accepted.
+* The East Hairpin's CUT_MARGIN: the probe's 254-tick wide line (15 ticks
+  on the exit's outside grass, 10 over the best clean) is outside the
+  test's grid; int6's margin would read it red, as at Harbour Gate.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

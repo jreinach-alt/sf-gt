@@ -707,3 +707,48 @@ Cross-reference: `docs/audit/forge_gt-int10-audit-1.md`; the record
   for kills); killing "what it found" killed three waiters, one carrying
   the merge step. Wait on a PID (`kill -0 $pid`) or an output file, never on
   a pattern that appears in the waiting command.
+
+## int12 — GRAND CIRCUIT's patches and hairpins, the split's mirror test (2026-11-20)
+
+Cross-reference: the record `docs/audit/forge_gt-phase2-balance.md` §7 "int12".
+
+- **surprise / HIGH — a mask that selects nothing is a silent tautology.**
+  `lines_bake.floor_map`'s "patch tiles as the grass they were drawn as"
+  was `mp >= TILES_USED`, and TILES_USED counts the patch copies, so it
+  marked none of GRAND CIRCUIT's 383 patch cells — from the day the patches
+  were made. Every "every line checked with the patches counted as grass"
+  claim since (HANDOFF §4 item 4 among them) was vacuous, and the West
+  Hairpin's converged "clean" reference (224) ran 17 ticks over them. The
+  fix names the boundary (`FGT_TRACKn_PATCH_FIRST`) and the tracks test now
+  asserts the mask's cell count equals the converter's patch count, so the
+  rule cannot silently select nothing again. When a test or tool says "X
+  counted as Y", assert how many X it found.
+- **surprise / MEDIUM — the scripted player driver lives on the patches.**
+  field_sweep's `sweep` driver ran 375..418 ticks a race over GRAND
+  CIRCUIT's patch cells (the rivals 0): its target rows and the solo laps
+  were measured on grass that drove as road. Removing a "drives as road"
+  exception moves the PLAYER's measured laps, not the rivals'.
+- **clunky / LOW — the worktree guard refuses long `cp`/`tar` chains that
+  end in a VCS command, and `$W` from a sourced env file is empty in the
+  next shell.** Put multi-step file shuffles in a script under the tools
+  folder; one VCS command per call.
+- **surprise / MEDIUM — read WHICH side the cut is on before walling.**
+  int11 recorded the West Hairpin as "ties, wall its inside like the East";
+  with the patches gone the West's paying line ran wide onto the EXIT's
+  OUTSIDE (lat +22, waypoints 168–170), so the inside wall changed nothing
+  (225 against 227 before and after; ~30 min of render, build and probe).
+  The probe's `wps_off` and the line's lateral say which side; the pocket
+  goes there (the West needed both sides).
+- **clunky / MEDIUM — int11's probe refines each class once, in order.**
+  A refinement of the grass lines can turn up a better CLEAN line (the
+  walled West's first run: clean 230 found while refining the off class),
+  which then never gets refined itself. `<resume>/int12_tools/probe2.py`
+  now repeats the three classes' descents until a whole pass moves none.
+  Seed the grid with the previous probe's converged points too: a fresh
+  coarse grid on a changed floor started 3 ticks off the known best.
+- **surprise / MEDIUM — the solo-quickest driver is not the race-quickest.**
+  After the floor changed, `late` became the AEGIR LM's quickest solo
+  driver on GRAND CIRCUIT (58.88 against sweep's 59.88) but finishes 3rd
+  in HARD GRAND FINAL where `sweep` wins by 2.9 s: `late` loses 2–3 s a lap
+  passing. Tests that pick "the quickest bracket driver" from solo laps
+  (`best_driver`) inherit this; race both before calling a target broken.
