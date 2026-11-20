@@ -587,3 +587,48 @@ forge_gt suites.
   gearing's 24 final-drive laps and its stock-fit "before" laps, which two
   gearing tests read; they surfaced only in the suite. `solo_laps.py need`
   knows the designers' set, not the tests'.
+
+## int10 audit-1 (2026-11-19)
+
+Cross-reference: `docs/audit/forge_gt-int10-audit-1.md`.
+
+- **surprise / MEDIUM — `CAR_SURF` cannot see painted run-off.**
+  `fgtr_surface` writes the start line (5) and painted run-off (6) into the
+  car's surface field as road (`fgt_race.asm`, the end of `fgtr_surface`).
+  Every shortcut probe that counts "off the tarmac" from `CAR_SURF`
+  (round 4's `Runs._drive`, the split test's "every run clean") is blind to
+  a line over NEON HARBOR's 2,725 or GRAND CIRCUIT's 812 paint tiles. The
+  audit's first NEON probe read zero paint ticks while the floor file under
+  the car read paint on 83 of 84 runs. Read the floor file under the car
+  (`fgt_drive.Track.surface`) alongside `CAR_SURF` when the question is
+  "where did the car drive", not "what physics applied".
+- **clunky / MEDIUM — the crawl proxy reads acceleration as a crawl.** The
+  swap case's crawl is "a texel under target and under every car ahead
+  within 8 stations" — with no car ahead `all([])` is true. Two reds in a
+  row (WORLD GP 1 on dirt, the GRAND FINAL's 95) were cars pulling up to
+  their target with nobody ahead; int10 excluded the dirt instead of fixing
+  the proxy, which hides 21 % of RED MESA from every crawl reading.
+- **clunky / LOW — pytest in a worktree takes the main checkout's ini.**
+  The int10 tree has no `pytest.ini`, so pytest walks up to
+  the main checkout's `pytest.ini` (`rootdir` printed in every header), whose
+  `pythonpath = .` is the other lineage's root. Harmless for the GT modules
+  (they put their own tree first) but a silent cross-lineage import path.
+- **surprise / LOW — a red test's first assertion hides the ones the owner
+  cares about.** The nailed-start test fails on its plain-start premise and
+  never reaches the rocket-start assertions; the numbers it prints show
+  those would pass. Order assertions so the owner's invariant is checked
+  first, or report all of them.
+- **clunky / LOW — an exhaustive restored-state probe is slow.** 324 runs
+  through the Lantern Step from one state took ~45 minutes in one process
+  (the per-tick Python reads, not the emulator); an 84-run grid ~7–11
+  minutes. Budget probes by run count before launching.
+- **surprise / HIGH — a shortcut test is only as good as its clean-line
+  search.** Harbour Gate's test read "best clean 275, quickest off 275, a
+  tie"; a braked line aiming 3 ahead at 0.78 of VMAX (outside the test's
+  grid) runs clean in 267, and a grass clip at the entry beats it (264).
+  The invariant "no off line beats the best clean line" passes whenever
+  the clean search is weak. Search the clean reference at least as hard as
+  the cuts (aim distance × braking point × target speed), and treat a tie
+  as a red to investigate, not a pass. Only the corners someone already
+  suspected are tested: PINE RIDGE's S (9–10) has no test and a probable
+  6-tick grass gain.
