@@ -1690,7 +1690,7 @@ a surface-6 cell on any circuit (`lines_paint.py`: every line and lane as
 the kernel interpolates it, every 1/16 station, centre and ±6 texels), and
 the bake with paint read as off the road is byte-identical — the rivals'
 laps cannot move. NEON HARBOR's solo laps, re-measured on the final ROM:
-32 of the 45 since the gearing moved, by 0.08 s at most (0.1 %; a bracket
+39 of the 53 since the gearing moved, by 0.08 s at most (0.1 %; a bracket
 driver's line that brushed the pavement now brushes a wall), written to
 `solo_laps.json`. The target rows raced again on the final ROM (round 4's
 `test_no_car_a_new_career_brings_wins_on_neon_harbor`): STREET CUP 1's
@@ -1743,6 +1743,39 @@ WORLD GP 1 and STREET CUP 3 genuinely-quicker passed.
 * Manual gears: from STREET CUP 1's grid every run keeps the tarmac for the
   whole 420 ticks (int10 accepted 240 on SAKURA RING) — passed; the old
   window holds on the gearing model.
+
+*Tests and gates (int11; targeted, at most four emulator / pytest
+processes, the worktree's own pytest config)* on the final ROM `7e34af7f…`
+(silent `51a178a1…`; the Harbour Gate run on `11993afb…`, an
+intermediate build whose SUNSET BAY bytes are the final's). Summary lines, verbatim:
+
+```
+round4 -k "wide_straights and harbour":  1 failed, 39 deselected in 1824.32s (0:30:24)   (CUT_MARGIN, above)
+round4 -k "wide_straights and shell":    1 passed, 39 deselected in 1247.34s (0:20:47)
+round4 -k "pole_or_mid_grid or nailed or dog_leg or neon_harbor":
+                                         1 failed, 11 passed, 28 deselected in 922.01s (0:15:22)   (the Dog-Leg, before its fix)
+round4 -k dog_leg (fixed):               1 passed, 39 deselected in 320.23s (0:05:20)
+round4 -k "bus_stop or narrows":         2 passed, 38 deselected in 1145.96s (0:19:05)
+round4 -k lantern:                       1 failed, 1 passed, 38 deselected in 753.74s (0:12:33)   ([sparra+2]: int8's braking-zone premise, 493 / 496 as int10; accepted)
+lines (the swap / give-way / genuinely quicker [9-5], [5-3]):
+                                         4 passed, 21 deselected in 939.61s (0:15:39)
+test_forge_gt_split:                     3 failed, 9 passed in 944.69s (0:15:44)   (mirror runs on the walls, above)
+tuning + gearing (arc, tyres, limiter, labours, manual gears):
+                                         7 passed, 27 deselected in 190.80s (0:03:10)
+test_forge_gt_audio + test_fgt_tracks:   1 failed, 50 passed in 208.36s (0:03:28)   (the engine note, above)
+test_fgt_tools:                          1 failed, 20 passed in 407.13s (0:06:47)   (PINE RIDGE overlap 1.8 %, accepted)
+test_forge_gt_race_rules (alone):        22 passed in 1324.20s (0:22:04)
+```
+
+laptimes not run: the seeded course records (`build/fgt/fgt_records.inc`)
+are byte-identical to int10's. Gates on the final tree, each exit 0:
+`rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (ROM0 1,517 B free,
+FARCODE 24,932 B free, `39023 B of code identical`, the profiling build
+ok), `cleanroom`, `width-check` (0 findings), `tick-check`, `time-check`,
+`map-check` (0 NEW). Driven screenshots, the floor checked against the
+world every 15 frames (437 checks, 0 mismatched): `<resume>/int11_shots/`
+— Harbour Gate's way in, apex and exit (the wall behind the inside kerb),
+NEON's Signal Tower in and out, the Dog-Leg, Pier Head.
 
 *Found on the way, not fixed (out of int11's scope):*
 * **GRAND CIRCUIT's East Hairpin (6–7): a grass cut beats the converged
