@@ -329,6 +329,12 @@ def test_every_field_strings_out_behind_its_leader():
             broken = FD.tail_check(track, field, nlaps)
             if (e, hard) in FD.KEPT:
                 assert field == [tuple(x) for x in FD.KEPT[(e, hard)][0]], f"{name} hard {hard}: not the kept one"
+                if (e, hard) in FD.KEPT_BY_RACE:
+                    # (int13) kept because the designer's own field lost a
+                    # raced target: it keeps the tail rules all the same
+                    if broken:
+                        bad.append(f"{name} hard {hard} (KEPT_BY_RACE): {broken}")
+                    continue
                 # int7's field kept (FD.KEPT names why the int8 rules cannot
                 # all hold there): it must still need the exception
                 assert broken, f"{name} hard {hard}: keeps the tail rules; FD.KEPT no longer needs it"

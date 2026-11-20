@@ -301,7 +301,18 @@ KEPT = {
         "from lap 3, +0.15 s), 1st by 1.22 s with sweep: a slower pole car puts car 4 behind the "
         "stock car. Kept by hand, the owner's targets first: the int7 leader's car and tune with "
         "STORM (60.80, LEADER_CHANGES), cars 3 and 4 0.2-0.7 % behind it (the record, §7 \"int13\")."),
+    (5, True): (
+        [(3, 5, 0, 14), (2, 1, 5, 28), (6, 0, 2, 19), (4, 4, 7, 13), (5, 2, 4, 10)],
+        "STREET CUP 3 HARD (int13): int11's field, which keeps the tail rules; the designer's on "
+        "int12's GRAND CIRCUIT laps ([(4, 3, 0, 2), (3, 1, 5, 21), (2, 5, 2, 18), (0, 4, 7, 28), "
+        "(5, 2, 4, 10)], cars 1..4 further back of the stock car's moved sweep lap) left HARD's "
+        "plausible build (the BISON V8 with six parts, late) 2nd, 0.42 s behind the pole car; "
+        "int11's field won by 2.6 s on int12's floor: HARD's career rule first."),
 }
+# Of those, the fields kept because the designer's own lost a target when it
+# was raced, not because the int8 rules cannot hold: they keep the tail rules
+# (test_every_field_strings_out_behind_its_leader holds them to it).
+KEPT_BY_RACE = {(5, True)}
 
 
 def rival_levels(model: int, tune: int) -> list:
