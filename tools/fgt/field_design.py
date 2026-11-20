@@ -95,7 +95,10 @@ START_COST = {
     (5, False): 2.5, (6, False): 4.2, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
     (10, False): 4.1, (11, False): 3.2,
     # HARD: the earnings model's build, by its quickest driver
-    (0, True): 4.2, (1, True): 1.9, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
+    # (int10, the gearing's rows: HARD ROOKIE CUP 1, the plausible SPARRA RS 2nd by 0.85 s
+    # to a 50.20 pole car: 2 x (50.20 - 47.53) + 0.85; ROOKIE CUP 2, 2nd by 0.72 s to
+    # 66.68: 2 x (66.68 - 64.80) + 0.72)
+    (0, True): 6.2, (1, True): 4.5, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
     (5, True): 2.6, (6, True): 3.1, (7, True): 8.8, (8, True): 1.3, (9, True): 5.4,
     (10, True): 3.9, (11, True): 2.6,
 }
@@ -177,10 +180,16 @@ LEADERS = {
     (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
     (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
     (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 30),
-    (0, True): (2, 0, 19), (1, True): (1, 2, 5), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
+    (0, True): (2, 0, 10), (1, True): (1, 2, 10), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
     (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
     (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 30),
 }
+# (int10) Two leaders changed, by the owner's HARD rule (the career build
+# wins): on the gearing's rows HARD ROOKIE CUP 1's HALCYON C t0 SHARP (50.20)
+# beat the plausible SPARRA RS (late3) by 0.85 s and HARD ROOKIE CUP 2's
+# SPARRA RS t2 BRAKER (66.68) beat its plausible build by 0.72 s. Each keeps
+# its car and tune with a slower driver, VETERAN (51.17, 67.47 s): the purse
+# (2nd by 2.9 s and 3rd by 7.8 s against the old leaders) still does not win.
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
@@ -217,6 +226,15 @@ TAIL_GAP = 0.020                # a lap, at least, between neighbours in pace or
 # race moves the targets out: ROOKIE CUP 1, two laps, the stock car finished
 # 0.12 s behind a car 3.0 % slower a lap in the first int8 design)
 STOCK_GAIN = 2.5
+# (int10) ...more where the race measured it: STREET CUP 2's first int10 field
+# put car 3 2.0 % a lap over the stock car's sweep lap, just 2.5 s over the
+# race, and the stock car (sweep) finished 3rd, 1.3 s behind it — its laps in
+# the field 43.85 / 44.33 against 43.13 alone (traffic on RED MESA's dirt)
+STOCK_GAIN_AT = {4: 4.0}
+
+
+def stock_gain(e: int) -> float:
+    return STOCK_GAIN_AT.get(e, STOCK_GAIN)
 # HARD, the first three events: the purse's build on the podium (round 4's
 # test: it does not win, but the career goes on) — the second of the four at
 # least PURSE_PODIUM s slower over the race than it (int8: HARD ROOKIE CUP
@@ -524,8 +542,8 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True) -> 
                     if tables().car(*c)["AITOP"] <= caps[pace_cars(tr, e, hard)[0]])
         s0 = max(s0, quick / (1 + targets[0]) * (1 + 0.005))
     want = [s0 * (1 + t) for t in targets]
-    if not hard and want[0] < s0 + STOCK_GAIN / r["laps"]:
-        shift = s0 + STOCK_GAIN / r["laps"] - want[0]
+    if not hard and want[0] < s0 + stock_gain(e) / r["laps"]:
+        shift = s0 + stock_gain(e) / r["laps"] - want[0]
         want = [w + shift for w in want]
     lap_of = {k: {c: flying(tr, *c, LINE_BY_CAR[k]) for c in cands
                   if caps[k] is None or tables().car(*c)["AITOP"] <= caps[k]} for k in PACE_CARS}
@@ -559,7 +577,7 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True) -> 
             if (c[0], c[1]) in used:
                 continue
             if i == 0:
-                if tt < t5 * (1 + SPACE) or (not hard and tt < s0 + STOCK_GAIN / nl):
+                if tt < t5 * (1 + SPACE) or (not hard and tt < s0 + stock_gain(e) / nl):
                     continue
             else:
                 g = tt / times[-1] - 1
