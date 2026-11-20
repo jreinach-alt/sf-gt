@@ -269,13 +269,20 @@ def test_every_field_is_the_designers_own():
                 assert len({m for m, _t, _p, _d in field}) >= FD.MODEL_SPREAD, f"{name} hard {hard}: models"
             assert len({d for _m, _t, _p, d in field}) >= 4, f"{name} hard {hard}: the field is one driver"
             m5, t5, _p5, d5 = field[4]
-            assert FD.LEADERS[(e, hard)] == INT7_LEADERS[(e, hard)], f"{name} hard {hard}: LEADERS edited"
-            if (m5, t5, d5) != INT7_LEADERS[(e, hard)]:
-                # only where the circuit changed under the leader (int8:
-                # SAKURA RING's Lantern Step) and its lap left the pole window
+            # (int10) a leader changed only where a target forced it, and
+            # then its car and tune kept (FD.LEADER_CHANGES: the reason there)
+            was = FD.LEADER_CHANGES.get((e, hard), FD.LEADERS[(e, hard)])
+            assert was == INT7_LEADERS[(e, hard)], f"{name} hard {hard}: LEADERS edited"
+            assert FD.LEADERS[(e, hard)][:2] == was[:2], f"{name} hard {hard}: a changed leader's car or tune"
+            if (m5, t5, d5) != INT7_LEADERS[(e, hard)] and (e, hard) not in FD.LEADER_CHANGES:
+                # only where the circuit or the cars changed under the leader
+                # (int8: SAKURA RING's Lantern Step; int10: the gearing's rows
+                # and NEON HARBOR's split moved HARD STREET CUP 1's GLACIER X4
+                # t1 STORM to 70.15, under its window's 70.33) and its lap left
+                # the pole window
                 r = FD.rules(e, laps, hard)
                 lap = FD.flying(track, *INT7_LEADERS[(e, hard)], 0)
-                assert track == 4 and not r["lo"] - 0.005 <= lap <= r["hi"] + 0.005, \
+                assert not r["lo"] - 0.005 <= lap <= r["hi"] + 0.005, \
                     f"{name} hard {hard}: the leader changed without cause"
             assert [p for *_r, p, _d in field] == [p for *_r, p, _d in rivals], f"{name} HARD: not its paints"
             assert all(0 <= t < (FD.HARD_TUNES if hard else 4) for _m, t, _p, _d in field)
@@ -386,11 +393,20 @@ RULE_EXCEPTIONS = {
     # no rival lap inside the window: the nearest that keeps the ceiling's win
     # (PRO TROPHY 2 was one until int5: on SAKURA RING's lines re-baked on the
     # true floor a NOVALUX S with the DEMON laps 33.45, inside 33.38..33.50)
-    (8, False): "PRO TROPHY 3: no all-out rival laps 57.38..58.31; 58.32 keeps the ceiling's win",
+    # (int10: PRO TROPHY 3's pole car is inside its window again; removed)
     # HARD
-    (0, True): "ROOKIE CUP 1 HARD: the purse's bound on solo laps (its race costs it 2.2 s more)",
+    (0, True): "ROOKIE CUP 1 HARD: the plausible build's race cost (6.2 s, int10) wants the pole car "
+               "at 51.38 or slower, the purse's bound 50.07 or quicker; raced at 51.17: the plausible "
+               "build wins by 5.0 s, the purse 2nd",
     (10, True): "WORLD GP 2 HARD: the plausible build is slower than the stock AEGIR LM",
-    (4, True): "STREET CUP 2 HARD: its race cost (6.5 s) puts the pole car 0.05 s a lap inside the stock BISON V8's best",
+    # int10 (STREET CUP 2 HARD's pole car is inside its window again; removed)
+    (1, True): "ROOKIE CUP 2 HARD: the plausible build's race cost (4.5 s) wants the pole car at 67.80 "
+               "or slower, the purse's bound 67.35 or quicker; raced at 67.47: the plausible build "
+               "wins by 1.9 s, the purse 3rd",
+    (6, True): "PRO TROPHY 1 HARD: int7's field (KEPT); the window is empty on the gearing's laps; "
+               "raced: the plausible BISON V8 wins by 3.5 s",
+    (11, True): "GRAND FINAL HARD: int7's field (KEPT); its pole car 0.09 s a lap over the window's "
+                "top; raced: the AEGIR LM at its ceiling wins by 5.2 s, the stock car 4th",
 }
 
 

@@ -190,6 +190,8 @@ LEADERS = {
 # SPARRA RS t2 BRAKER (66.68) beat its plausible build by 0.72 s. Each keeps
 # its car and tune with a slower driver, VETERAN (51.17, 67.47 s): the purse
 # (2nd by 2.9 s and 3rd by 7.8 s against the old leaders) still does not win.
+# ...the int7 leader each replaced (the test holds every other leader to int7's)
+LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
