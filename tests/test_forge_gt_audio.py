@@ -85,20 +85,42 @@ def test_music_plays_on_the_title_in_the_menu_and_in_the_race():
 def test_the_engine_note_rises_with_the_revs_the_hud_shows():
     """Through a start and up the gears: on the frames an effect voice is
     sounding the engine sample, group its pitch by the rev step. Higher steps
-    must be higher notes, and the ladder's ends about two octaves apart."""
+    must be higher notes, and the ladder's ends about two octaves apart.
+
+    (int11, the int10 audit-1 A1-4) The run is a measurement of the engine
+    on the road: flat out and STEERED along the racing line from STREET CUP
+    1's grid onto NEON HARBOR's long top straight, and it must stay on the
+    tarmac (no grass, sand or wall surface, no painted run-off under it, no
+    wall hit) for the whole run. It was 700 frames unsteered from ROOKIE CUP
+    3's grid, and since int8 moved SAKURA RING's start that run spent 279 of
+    them on the grass."""
+    import play
     with Session() as s:
-        D.on_grid(s, event=2, model=5)           # a quick car on the oval
+        D.on_grid(s, event=3, model=5)           # a quick car, NEON HARBOR
         D.rivals_away(s)
         D.to_green(s)
-        by_rev, srcs = {}, {}
-        for _ in range(700):
+        path = s.g.load_path(s.g.g8("US_TRACK"))
+        floor = D.Track(s.g.g8("US_TRACK"))
+        by_rev, srcs, off = {}, {}, []
+        for f in range(1500):
             rev = s.g.race("US_REV")
-            s.m.advance(1, pad1={"b": True})
+            c = s.g.cars()[0]
+            pad = D.steer_to(c, *play.aim(path, c["WP"] + 3, c), dead=1.2)
+            pad["b"] = True
+            s.m.advance(1, pad1=pad)
+            c = s.g.cars()[0]
+            if 2 <= c["SURF"] <= 4 or floor.surface(c["X"], c["Y"]) not in (0, 1, 5) \
+                    or s.g.race("US_EV") & (1 << 5):
+                off.append(f)
+                break                            # (the run ends where the road does)
             for v in SFX_VOICES:
                 vv = voices(s)[v]
                 if vv["env"] > 0 and vv["pitch"]:
                     srcs[vv["src"]] = srcs.get(vv["src"], 0) + 1
                     by_rev.setdefault(rev, []).append((vv["src"], vv["pitch"]))
+        print(f"on the tarmac for {f} frames; frames per rev step "
+              f"{ {r: len(v) for r, v in sorted(by_rev.items())} }")
+        assert f >= 480, f"the run left the tarmac or hit a wall after {f} frames"
         assert srcs, "the effect voices never sounded"
         engine_src = max(srcs, key=srcs.get)     # what they played most: the engine
         assert srcs[engine_src] > 300, f"effect voices' samples: {srcs}"

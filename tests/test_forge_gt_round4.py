@@ -43,6 +43,7 @@ from fgt_drive import Session, W  # noqa: E402
 
 SV_LAST = 53
 EV_RESCUE, EV_WALL, EV_CONTACT = 1 << 9, 1 << 5, 1 << 6
+SURF_PAINT = 6        # painted run-off (tools/fgt/tracks_convert.py SURFACES "pit"): the kernel drives it as road
 NL = 3                       # real lines; 3, 4 the lanes
 FIELD = {n: i for i, n in enumerate(play.FIELDS)}
 PLAYER_CONTACT = 10          # rival ticks touching the player's car in a start's 30 s (N4)
@@ -140,6 +141,14 @@ def test_the_place_a_race_ends_in_is_saved_and_starts_the_next_grid():
         assert s.g.race("US_PLACE") == 2
 
 
+def ahead_of_player(p: dict, r: dict) -> float:
+    """texels car r is ahead of the player's car p along p's heading (< 0: behind)."""
+    import math
+    import lines_watch as LW
+    h = p["H"] / 65536.0 * 2 * math.pi
+    return LW.wrap(r["X"] - p["X"]) * math.sin(h) - LW.wrap(r["Y"] - p["Y"]) * math.cos(h)
+
+
 # (the last, PRO TROPHY 2 on HARD from mid-grid: the player's car and rival 3
 # side by side for four seconds, 96 contact ticks and the rival shoved onto
 # the grass for 156 — the round-4 race audit-2 N4)
@@ -162,7 +171,13 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
     they see each other (decision 4, N4: they follow it, wait to rejoin
     until it is clear, and do not merge or cut back in across it): rival
     ticks of contact with the player — the kernel's hold with the player's
-    box within a push of the rival's — PLAYER_CONTACT at most."""
+    box within a push of the rival's — PLAYER_CONTACT at most, counting
+    only the contacts a RIVAL initiates: the rival level with the player's
+    car or behind it along the player's heading. (int11, the int10 audit-1
+    A1-3: on ROOKIE CUP 1 from pole all 25 counted ticks were the leader 7-12
+    texels AHEAD of the player — the sweep's script driving into the back of
+    it on the throttle; the test is of the rivals' awareness, not the
+    script's.)"""
     import field_sweep as FS
     import lines_watch as LW
     with Session() as s:
@@ -183,7 +198,7 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
         state = {"side": 0, "hold": 0, "flip": 0}
         online = [False] * 6
         off, jumps = [0] * 6, [0] * 6
-        rivals_touch, with_player, rescues = [], 0, 0
+        rivals_touch, with_player, rescues, player_into = [], 0, 0, 0
         prev, tick = s.g.cars(), s.g.race("US_TICKS")
         for t in range(30 * 60):
             pad, _ = FS.pad_for(s.g, prev, path, state)
@@ -192,6 +207,8 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
             for i, j in LW.kernel_contacts(prev, cars, now - tick):
                 if j:
                     rivals_touch.append((t, i, j))
+                elif ahead_of_player(cars[0], cars[i]) > 0:
+                    player_into += 1           # (the player's car ran into it)
                 else:
                     with_player += 1
             rescues += bool(s.g.race("US_EV") & EV_RESCUE)
@@ -211,7 +228,8 @@ def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rock
             assert c["LAP"] >= 1 and c["WP"] > 20, f"rival {i} is not round its lap: lap {c['LAP']} wp {c['WP']}"
             assert c["STUCK"] == 0, f"rival {i} is counting towards a rescue"
         print(f"event {event} last {last} rocket {rocket} hard {hard}: {with_player} rival ticks of "
-              f"contact with the player in 30 s")
+              f"contact with the player in 30 s (and {player_into} with the player's car running "
+              f"into a rival ahead of it)")
         assert with_player <= PLAYER_CONTACT, \
             f"event {event}: {with_player} rival ticks of contact with the player in 30 s"
 
@@ -349,22 +367,38 @@ def start_lead(event: int, last: int, rocket: bool) -> dict:
 def test_a_nailed_start_pulls_away_from_the_cars_beside(event):
     """The owner: "it should be pretty obvious when you nail the start time
     as you accelerate away from the pack". From mid-grid (the slot for 3rd)
-    with the event's field: the car beside and a row ahead (slot 2nd, the
-    field's second quickest, rival 4) stays ahead of a plain start through
-    the first second; a rocket start is ahead of it by more than a car's
-    length (2 x FGT_CAR_RADIUS) at one second, and the player is at least
-    40 texels (two grid rows) further up the road than from a plain start
-    at two seconds. Read: every car's world position, both starts."""
+    with the event's field, against the car beside and a row ahead (slot
+    2nd, the field's second quickest, rival 4): a rocket start is clear of
+    it by more than a car's length (2 x FGT_CAR_RADIUS) at one second, and
+    the player is at least 40 texels (two grid rows) further up the road
+    than from a plain start at two seconds — while a plain start is NOT
+    clear of it at one second (the clear lead is the nailed start's).
+    Read: every car's world position, both starts; every assertion is
+    reported before the test fails.
+
+    (int11, the int10 audit-1 A1-3: the plain-start premise was "rival 4
+    stays AHEAD of a plain start through the first second". Since the
+    gearing (int9) WORLD GP 1's class car launches as quickly as rival 4
+    and was level with it at one second (0 texels), so the test stopped
+    before the rocket's own assertions, which held: +32 at 1 s, +52 at
+    2 s. What the premise is for is that a plain start is not already
+    clear of the pack.)"""
     radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
     plain, rocket = start_lead(event, 3, False), start_lead(event, 3, True)
     assert plain["rkt"] == 0 and rocket["rkt"] == 1
     lead = {k: {t: r[t][0] - r[t][4] for t in (60, 120)} for k, r in (("plain", plain), ("rocket", rocket))}
+    gain = rocket[120][0] - plain[120][0]
     print(f"event {event}: lead over rival 4 (texels) at 1 s / 2 s: {lead}; "
-          f"gain at 1 s / 2 s: {rocket[60][0] - plain[60][0]:+.0f} / {rocket[120][0] - plain[120][0]:+.0f}")
-    assert lead["plain"][60] < 0, f"a plain start was past rival 4 at one second ({lead['plain'][60]:+.0f})"
-    assert lead["rocket"][60] > 2 * radius, f"the rocket start is {lead['rocket'][60]:+.0f} texels on rival 4 at one second"
-    assert rocket[120][0] - plain[120][0] >= 40, \
-        f"the rocket start gained {rocket[120][0] - plain[120][0]:+.0f} texels in two seconds"
+          f"gain at 1 s / 2 s: {rocket[60][0] - plain[60][0]:+.0f} / {gain:+.0f}")
+    bad = []
+    if not lead["rocket"][60] > 2 * radius:
+        bad.append(f"the rocket start is {lead['rocket'][60]:+.0f} texels on rival 4 at one second "
+                   f"(not a car's length, {2 * radius})")
+    if not gain >= 40:
+        bad.append(f"the rocket start gained {gain:+.0f} texels in two seconds")
+    if not lead["plain"][60] <= 2 * radius:
+        bad.append(f"a plain start was already clear of rival 4 at one second ({lead['plain'][60]:+.0f})")
+    assert not bad, "; ".join(bad)
 
 
 # --- 4. difficulty -----------------------------------------------------------------
@@ -599,6 +633,7 @@ class Runs:
         self.side = side             # (int9) a W0 in a Y split: the branch it is put on
         self.path = s.g.load_path(track)
         self.n = len(self.path)
+        self.floor = D.Track(track)  # (int11) the floor under the car: paint
         s.m.advance(1, pad1={})
         self.snap = s.m.read_region(W)
 
@@ -617,11 +652,15 @@ class Runs:
     def _drive(self, pad_for, limit=1500) -> tuple:
         """(ticks to W1 or None, ticks OFF THE TARMAC, the least speed, the
         automatic rescues, ticks ON A WALL). Off the tarmac: the surface
-        under the car grass, sand or wall (the run-off, a cut). On a wall:
-        the tick's wall event (EV_WALL) — with the wall near the kerb a car
-        that hits it is put back on the road the same tick, so its surface
-        never reads wall; int8 counts the two apart (the owner: a wall slide
-        is accepted, a cut over the run-off is not — no_shortcut)."""
+        under the car grass, sand or wall (the run-off, a cut) — or, read
+        off the FLOOR under the car (int11, the int10 audit-1 A1-6), painted
+        run-off: the kernel writes a paint (pit-surface, 6) tile into the
+        car's SURF as road (fgt_race.asm fgtr_surface), so SURF alone never
+        saw a line over it. On a wall: the tick's wall event (EV_WALL) —
+        with the wall near the kerb a car that hits it is put back on the
+        road the same tick, so its surface never reads wall; int8 counts the
+        two apart (the owner: a wall slide is accepted, a cut over the
+        run-off is not — no_shortcut)."""
         self._put()
         off, vmin, rescues, wall = 0, 1 << 16, 0, 0
         for t in range(1, limit):
@@ -631,7 +670,9 @@ class Runs:
                 return t, off, vmin, rescues, wall
             self.s.m.advance(1, pad1=pad_for(cars, c))
             ev = self.s.g.race("US_EV")
-            off += 2 <= c["SURF"] <= 4       # grass, sand, wall (int9: dirt, 7, is the road)
+            # grass, sand, wall (int9: dirt, 7, is the road); painted run-off
+            # from the floor (int11)
+            off += 2 <= c["SURF"] <= 4 or self.floor.surface(c["X"], c["Y"]) == SURF_PAINT
             wall += bool(ev & EV_WALL)
             rescues += bool(ev & EV_RESCUE)
             vmin = min(vmin, c["SPD"])
@@ -890,6 +931,27 @@ def sunset_runs(v: int, before: int, after: int, model: int, parts: tuple, event
         runs = {f"braked to {vb} from {wb} lat {lat}": r.aim(2, lat, w0 + wb, vb)
                 for lat in (0, -8, 8) for wb in (before - 6, before - 4)
                 for vb in [int(vmax * k / 100) for k in range(64, 93, 2)]}
+        # (int11, the int10 audit-1 A1-2) braked lines aiming FURTHER ahead
+        # too — the audit's resolution: 3 or 4 waypoints ahead, -8..+8 texels
+        # in 4s, braking from W0 + before-5 or before-4 to 78..88 % of the top
+        # speed in 2 % steps. Harbour Gate's best clean line (267, braked to
+        # 0.78 aiming 3 ahead) and the grass line that beat it (264, 0.86
+        # aiming 4 ahead) were both outside the aim-2 grid above, which read
+        # them as a 275 = 275 tie
+        runs.update({f"braked to {vb} from {wb} aiming {k} ahead lat {lat}": r.aim(k, lat, w0 + wb, vb)
+                     for k in (3, 4) for lat in (-8, -4, 0, 4, 8) for wb in (before - 5, before - 4)
+                     for vb in [int(vmax * f / 100) for f in range(78, 89, 2)]})
+        # ...and the wide entry: braked late from the OUTSIDE of the
+        # approach (16..24 texels left), aiming 3 or 4 ahead, to 76..80 % —
+        # int11's converged probe (372 runs, grid and local refinement)
+        # found Harbour Gate's best clean line there (253, aiming 4 ahead 16
+        # texels out, braked to 0.78 from W0 + 11; the quickest line with a
+        # tick on the grass 255); with only the lines above, the test's
+        # clean reference (267) was beaten by a line with one grass tick at
+        # the exit (265) that the true best clean line beats by 12
+        runs.update({f"braked to {vb} from {wb} aiming {k} ahead lat {lat}": r.aim(k, lat, w0 + wb, vb)
+                     for k in (3, 4) for lat in (-24, -20, -16) for wb in range(before - 2, before + 2)
+                     for vb in [int(vmax * f / 100) for f in (76, 78, 80)]})
         runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late3", "sweep")})
         runs["late15 held"] = r.driver("late15", held=True)
         runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
@@ -929,7 +991,25 @@ def test_sunset_bays_wide_straights_open_no_line_off_the_tarmac(v, before, after
     into (Cliff Sweep, the bluff, Palm Row: 2, 3, 10) were probed with the
     same runs outside the suite: no line off the tarmac beats the best on it
     (195 / 161 / 188, held flat out), though a wide one there costs only
-    1-12 ticks, under CUT_MARGIN — a flat-out kink's grass is cheap."""
+    1-12 ticks, under CUT_MARGIN — a flat-out kink's grass is cheap.
+
+    Int11 (the int10 audit-1 A1-2): the audit found Harbour Gate's best
+    clean line 267 (outside this test's grid, which read a 275 = 275 tie)
+    and a braked line clipping its inside grass at the entry at 264. Harbour
+    Gate is walled right behind its kerb on its INSIDE (180 texels either
+    side; both sides would take the floor past 256 tiles), and the braked
+    search is wider: aiming 3 or 4 ahead at the audit's resolution, and the
+    wide entry braked late. Measured on the int11 floor (this test): best
+    clean 253 (aiming 4 ahead 16 texels out, braked to 1028 from W0 + 11);
+    the inside grass lines are wall contacts now; the quickest line with
+    grass under it 255 (one tick at the exit) — no grass line beats the
+    clean one. What stays red is int6's stricter margin: a line run wide
+    onto the exit's outside grass for 31 ticks takes 257, 4 ticks over the
+    best clean line, not CUT_MARGIN (15). Walling the exit's outside too
+    (int11, tried: 256 tiles with 40..180 texels past the arc) moves the
+    same thing to the entry's outside (a wide line 17 ticks on its grass,
+    5 over the best clean 250). Only both sides walled the whole way would
+    hold it, and that is 277 tiles."""
     import builds as BB
     parts = BB.ceiling(5)
     runs = sunset_runs(v, before, after, 5, parts, 6)

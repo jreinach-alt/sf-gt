@@ -216,7 +216,7 @@ def test_manual_gears_can_match_the_automatic_never_beat_it():
     changed up early, it is never ahead of the automatic at any tick."""
     def run(manual, policy, ticks=420):
         with Session() as s:
-            on_the_grid(s, 2, (), manual=manual)
+            on_the_grid(s, 2, (), event=3, manual=manual)
             gears = rom_gears(s)
             out, press = [], 0
             for _ in range(ticks):
@@ -243,9 +243,13 @@ def test_manual_gears_can_match_the_automatic_never_beat_it():
     # tarmac: unsteered, int8's SAKURA RING (the start line on the shorter
     # straight after the Lantern Step) runs a car off the road inside 420
     # ticks, and from there its speed is the grass's and the wall's, not the
-    # gearbox's
+    # gearbox's. (int11, the int10 audit-1 A1-11: int10 accepted a window cut
+    # to 240 ticks, which can stop before the upper gears; launched from
+    # STREET CUP 1's grid on NEON HARBOR's long waterfront straight, as the
+    # tuning tests do (CORNER_EVENT), every run keeps the tarmac for the
+    # whole 420 — the window the test had before int8)
     n = min(next((i for i, (_v, off) in enumerate(r) if off), len(r)) for r in runs)
-    assert n >= 240, f"a launch left the tarmac after {n} ticks"
+    assert n == len(runs[0]), f"a launch left the tarmac after {n} ticks"
     auto, matched, limiter, early = ([v for v, _off in r[:n]] for r in runs)
     for name, tr in (("matched", matched), ("to the limiter", limiter), ("early", early)):
         ahead = [i for i, (a, m) in enumerate(zip(auto, tr)) if m > a]
