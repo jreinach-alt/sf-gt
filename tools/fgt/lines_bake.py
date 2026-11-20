@@ -407,7 +407,7 @@ def kernel_point(b, li, i, f, lat_q=0):
 
 def floor_map(t):
     """the circuit's surface under every 8-texel tile, with patch tiles counted
-    as the grass they were drawn as.
+    as the grass they were drawn as (ids from the meta's PATCH_FIRST up).
 
     The tile count is the converter's own for THIS build (fgt_trackN_meta.inc,
     written beside the map), not art/fgt/tracks/tracks_report.json: that file
@@ -418,9 +418,12 @@ def floor_map(t):
     mp = np.frombuffer((adir / f"fgt_track{t}_map.bin").read_bytes(), dtype=np.uint8).reshape(512, 512)
     fl = np.frombuffer((adir / f"fgt_track{t}_flags.bin").read_bytes(), dtype=np.uint8)
     meta = (adir / f"fgt_track{t}_meta.inc").read_text()
-    used = int(re.search(rf"^FGT_TRACK{t}_TILES_USED\s*=\s*(\d+)", meta, re.M).group(1))
+    # (int12) the patch tiles are PATCH_FIRST..TILES_USED-1: TILES_USED
+    # counts them, so `mp >= TILES_USED` (int11 and before) marked none of
+    # GRAND CIRCUIT's 383 patch cells — every line was checked with them as road
+    first = int(re.search(rf"^FGT_TRACK{t}_PATCH_FIRST\s*=\s*(\d+)", meta, re.M).group(1))
     surf = fl[mp].astype(int)
-    surf[mp >= used] = 2
+    surf[mp >= first] = 2
     return surf
 
 

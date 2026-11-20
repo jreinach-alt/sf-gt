@@ -681,7 +681,10 @@ class Runs:
             ev = self.s.g.race("US_EV")
             # grass, sand, wall (int9: dirt, 7, is the road); painted run-off
             # from the floor (int11)
-            off += 2 <= c["SURF"] <= 4 or self.floor.surface(c["X"], c["Y"]) == SURF_PAINT
+            # (int12) and a surface patch's tiles as the grass they are drawn
+            # as (Track.drawn: GRAND CIRCUIT's patches until int12)
+            fs = self.floor.drawn(c["X"], c["Y"])
+            off += 2 <= c["SURF"] <= 4 or fs == SURF_PAINT or 2 <= fs <= 3
             wall += bool(ev & EV_WALL)
             rescues += bool(ev & EV_RESCUE)
             vmin = min(vmin, c["SPD"])

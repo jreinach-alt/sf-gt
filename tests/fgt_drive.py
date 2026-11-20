@@ -393,8 +393,18 @@ class Track:
         self.world = (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
         self.surf = (ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
 
+        # (int12) a surface-patch tile (art/fgt/tracks/surface_patches.py,
+        # ids from the converter's PATCH_FIRST) is drawn as grass and driven
+        # as road: surface() is what the kernel drives, drawn() what is drawn
+        self.patch_first = equates(ASSETS / f"fgt_track{track}_meta.inc")[f"FGT_TRACK{track}_PATCH_FIRST"]
+
     def surface(self, x, y) -> int:
         return self.surf[self.world[((int(y) % 4096) >> 3) * 512 + ((int(x) % 4096) >> 3)]]
+
+    def drawn(self, x, y) -> int:
+        """the surface as drawn: a patch tile reads grass (2)"""
+        tile = self.world[((int(y) % 4096) >> 3) * 512 + ((int(x) % 4096) >> 3)]
+        return 2 if tile >= self.patch_first else self.surf[tile]
 
     def nearest(self, x, y, code: int, radius=700):
         """The nearest tile centre of surface `code` to (x, y), or None."""

@@ -67,7 +67,7 @@ def model():
 
 class Floor:
     """The ROM's floor under a world texel (the packed world and surface
-    table), with a surface patch's tiles (ids past the converter's own count:
+    table), with a surface patch's tiles (ids from the converter's PATCH_FIRST:
     art/fgt/tracks/surface_patches.py) counted as the grass they were drawn as."""
 
     def __init__(self, track):
@@ -80,7 +80,10 @@ class Floor:
         # re-rendered on its own leaves it stale — phase 2's SAKURA RING: 211
         # tiles, the report 198, so its start line and grid boxes (tiles
         # 198..207, start and road) read as grass here
-        self.real = D.equates(D.ASSETS / f"fgt_track{track}_meta.inc")[f"FGT_TRACK{track}_TILES_USED"]
+        # (int12) ...and the patch tiles are PATCH_FIRST..TILES_USED-1:
+        # TILES_USED counts them, so `tile >= TILES_USED` (int11 and before)
+        # counted none of GRAND CIRCUIT's 383 patch cells as grass
+        self.real = D.equates(D.ASSETS / f"fgt_track{track}_meta.inc")[f"FGT_TRACK{track}_PATCH_FIRST"]
 
     def bad(self, x, y) -> bool:
         tile = self.world[((y % 4096) >> 3) * 512 + ((x % 4096) >> 3)]

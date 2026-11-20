@@ -397,6 +397,13 @@ def build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v):
                   f"{P}GRID{i}_HEADING = {h}"]
     lines += [
         f"{P}TILES_USED  = {stats['tiles_after']}      ; tile ids 0..N-1 are in use",
+        # (int12) the first surface-patch tile (art/fgt/tracks/surface_patches.py):
+        # ids PATCH_FIRST..TILES_USED-1 are drawn as grass and driven as road.
+        # TILES_USED counts them, so a reader that wants the floor AS DRAWN
+        # (lines_bake.floor_map, the probes) reads this, not TILES_USED
+        f"{P}PATCH_FIRST = {stats.get('patch_first', stats['tiles_after'])}      ; "
+        + ("no surface-patch tile" if stats.get("patch_first", stats["tiles_after"]) == stats["tiles_after"]
+           else "patch tiles PATCH_FIRST..TILES_USED-1: drawn as grass, driven as road"),
         f"{P}COLOURS_USED = {stats['colours_out']}     ; of the 80 floor colours",
         f"{P}SPEED_UNITS = {SPEED_UNITS}       ; path speed byte = texels/frame * this",
         f"{P}SPEED_MIN   = {int(round(v.min() * SPEED_UNITS))}       ; slowest advised speed on the lap",
@@ -469,6 +476,7 @@ def patch_surfaces(t, map_ids, tiles, flags, stats):
             d = e
         sel[y0:y1, x0:x1] |= (d & (s == grass))[y0:y1, x0:x1]
     n = stats["tiles_after"]
+    stats["patch_first"] = int(n)
     ids = []
     for src in np.unique(map_ids[sel]):
         if n >= MAX_TILES:
