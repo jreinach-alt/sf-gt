@@ -90,10 +90,13 @@ START_COST = {
     # CUP 3 re-measured on the Lantern Step floor — the SPARRA RS at its ceiling
     # 2nd by 0.27 s to a 46.87 pole car: 3 x (46.87 - 45.03) + 0.27; PRO TROPHY
     # 2, the MERIDIAN GT at its ceiling 2nd by 1.00 s to a 37.17 one: 4.7; HARD
-    # PRO TROPHY 2, the plausible MERIDIAN GT 2nd by 0.3 s to the 39.72 AEGIR LM: 8.8)
+    # PRO TROPHY 2, the plausible MERIDIAN GT 2nd by 0.3 s to the 39.72 AEGIR LM: 8.8;
+    # (int14, the int13 audit-2's LOW: the margin 0.55 s against CEIL_WIN's 1.5)
+    # GRAND FINAL re-measured on int12's floor and field: the AEGIR LM at its
+    # ceiling (late) won by 0.55 s against a 59.73 pole car: 6 x (59.73 - 58.88) - 0.55)
     (0, False): 5.0, (1, False): 3.0, (2, False): 5.8, (3, False): 2.5, (4, False): 3.2,
     (5, False): 2.5, (6, False): 4.2, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
-    (10, False): 4.1, (11, False): 3.2,
+    (10, False): 4.1, (11, False): 4.55,
     # HARD: the earnings model's build, by its quickest driver
     # (int10, the gearing's rows: HARD ROOKIE CUP 1, the plausible SPARRA RS 2nd by 0.85 s
     # to a 50.20 pole car: 2 x (50.20 - 47.53) + 0.85; ROOKIE CUP 2, 2nd by 0.72 s to
@@ -103,9 +106,11 @@ START_COST = {
     (10, True): 3.9, (11, True): 2.6,
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
-# quickest reach car), by its quickest driver
+# quickest reach car), by its quickest driver (int14: the GRAND FINAL's,
+# the AEGIR LM with QUALI MAP and VENTURI FLOOR (late), 2nd by 0.25 s to the
+# same 59.73 pole car: 6 x (59.73 - 59.05) + 0.25)
 REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 6: 0.7, 7: 1.4, 8: 1.2, 9: 3.4,
-              10: 5.6, 11: 1.8}
+              10: 5.6, 11: 4.33}
 START_COST_DEFAULT = 3.5
 
 
@@ -301,6 +306,17 @@ KEPT = {
         "from lap 3, +0.15 s), 1st by 1.22 s with sweep: a slower pole car puts car 4 behind the "
         "stock car. Kept by hand, the owner's targets first: the int7 leader's car and tune with "
         "STORM (60.80, LEADER_CHANGES), cars 3 and 4 0.2-0.7 % behind it (the record, §7 \"int13\")."),
+    (11, False): (
+        [(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)],
+        "GRAND FINAL NORMAL (int14): rule 1 first. On the floor int14 walled, the ceiling car "
+        "(late) sat behind the window's pole car (NOVALUX S t2 DEMON, 60.00 — the window "
+        "59.94..60.11 with START_COST / REACH_COST measured) from lap 3 and was 2nd by 0.60 s; "
+        "with int7's car and tune and STORM (60.80, as HARD's) it wins with the field not home. "
+        "The reach car (the AEGIR LM with two parts, 58.97 a lap against the ceiling's 58.93) "
+        "wins by as much: no pole car separates two cars that close (the test's "
+        "RULE_EXCEPTIONS). Cars 1..4 the designer's own on the laps before int14's walls, the "
+        "only field of six the lines suite's let-by test passed with the window's pole car "
+        "(the int14 note below); the tail rules kept (cars 3 > 4 > 1 > 2, 2.2 / 2.9 / 2.9 % a lap)."),
     (5, True): (
         [(3, 5, 0, 14), (2, 1, 5, 28), (6, 0, 2, 19), (4, 4, 7, 13), (5, 2, 4, 10)],
         "STREET CUP 3 HARD (int13): int11's field, which keeps the tail rules; the designer's on "
@@ -312,7 +328,42 @@ KEPT = {
 # Of those, the fields kept because the designer's own lost a target when it
 # was raced, not because the int8 rules cannot hold: they keep the tail rules
 # (test_every_field_strings_out_behind_its_leader holds them to it).
-KEPT_BY_RACE = {(5, True)}
+KEPT_BY_RACE = {(5, True), (11, False)}
+
+# (int14, the int13 audit-2 A2-2) The lines suite races each event's field
+# REVERSED (tests/fgt_lines_cases.py swap: the five paces ranked by a lap
+# alone on INSIDE, the quickest dealt to car 1 at the back, each car on its
+# grid place's line, the sweep's driver racing) and holds every let-by to
+# 8 s and every pair to two passes given up. int12's NORMAL GRAND FINAL
+# field put the MERIDIAN GT t3 behind the AEGIR LM t0 there, 2.1 % on the
+# asker's line (MIDDLE), and the AEGIR LM lifted 8.8 s on the third ask.
+# The kernel's passing is not in lines_model, so the gaps the swap deals
+# (swap_gaps) cannot be designed to: raced on six fields, the let-by test
+# turned down every gap pattern but one — car 1-2, 2-3, 3-4, 4-5 on the
+# asker's line, % — [2.97, 1.44, 2.08, 1.12] (int12: a 527-tick lift),
+# [3.01, 3.00, 0.39, 3.96] (a pass given up three times), [3.01, 3.00,
+# 0.52, 3.85] and [3.01, 3.00, 1.01, 3.11] (627-tick lifts, cars 1-2),
+# [5.08, 1.18, 1.86, 1.31] (499 ticks, 3-4), [5.13, 5.00, -0.02, 5.05]
+# (671 ticks, 1-2, at the start) — and passed [5.13, 1.31, 1.98, 0.97] on
+# both int14 floors with the window's pole car (DEMON, 60.00). On the
+# walled floor that pole car held the ceiling car 2nd (rule 1 broken), so
+# KEPT (11, False) gives it STORM (60.80); raced in reverse the field then
+# lifts no car over 4.7 s and gives no pass up twice running, but car 3
+# (64.77 alone) is still behind car 5 (65.92) at the flag — red, rule 1
+# first (the record §7 "int14"). A field to race, not a rule to design to.
+
+
+def swap_gaps(track: int, five) -> list:
+    """The swap's deal of five (model, tune, driver) paces: each car k (1..4)
+    against the car it starts behind, k + 1 — how much slower that car is on
+    car k's line (a fraction; + it is slower)."""
+    order = sorted(five, key=lambda c: (flying(track, *c, 0), c))
+    out = []
+    for k in range(1, 5):
+        ln = LINE_BY_CAR[k]
+        a, b = flying(track, *order[k - 1], ln), flying(track, *order[k], ln)
+        out.append(b / a - 1)
+    return out
 
 
 def rival_levels(model: int, tune: int) -> list:
@@ -504,14 +555,16 @@ def rules(e: int, laps: dict, hard: bool = False) -> dict:
     return out
 
 
-def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True) -> list:
+def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True, veto=None) -> list:
     """five rivals (model, tune, paint, driver), the back of the grid first.
     The pole car: LEADERS' (int8, the owner's: kept exactly), or with
     `keep_leader` False the one phase 2's window picks. Cars 1..4: the
     int8 rules (variety, the tail) and the flat-out pair rule (PAIR_TOP,
     int6), the cheapest field by the targets' cost the search finds. An
     event in KEPT keeps its int7 field (the int8 rules cannot all hold
-    there: the reason beside it)."""
+    there: the reason beside it). `veto` (int14, a tool's hook: the
+    designer's next best): a callable on the four picks {car: (model,
+    tune, driver)} that turns a complete field down."""
     if keep_leader and (e, hard) in KEPT:
         return [tuple(x) for x in KEPT[(e, hard)][0]]
     r = rules(e, laps, hard)
@@ -590,6 +643,8 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True) -> 
             five = [lead] + list(picks.values())
             if len({c[1] for c in five}) < TUNE_SPREAD or len({c[0] for c in five}) < MODEL_SPREAD \
                     or len({c[2] for c in five}) < 4:
+                return
+            if veto is not None and veto(dict(picks)):
                 return
             best[0] = (cost, dict(picks))
             return

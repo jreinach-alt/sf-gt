@@ -388,6 +388,9 @@ RULE_EXCEPTIONS = {
     (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     # (int12: GRAND FINAL NORMAL's re-designed pole car is inside its window, 59.66..59.77; removed)
+    (11, False): "GRAND FINAL (int14): on the walled floor the ceiling car sat behind the window's pole car "
+                 "(60.00) and was 2nd; STORM (60.80) lets it win — and the reach car, 0.04 s a lap slower, "
+                 "with it (field_design KEPT)",
     # int8: on the Lantern Step floor the ceiling car's race from the back
     # costs 5.8 s (it ran 2nd, 0.27 s, to a pole car inside the old window):
     # rule 1 first, so int7's leader is kept and a SPARRA RS with two parts

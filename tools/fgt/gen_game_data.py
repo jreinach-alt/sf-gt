@@ -650,7 +650,7 @@ EVENTS = [
     ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
      [(6, 0, 7, 29), (3, 3, 4, 30), (5, 2, 1, 27), (7, 0, 6, 14), (7, 1, 3, 11)]),
     ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
-     [(5, 3, 2, 26), (5, 1, 7, 28), (7, 2, 4, 0), (7, 0, 1, 23), (6, 3, 6, 29)]),
+     [(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)]),
 ]
 # HARD: each event's field on that difficulty — the same five slots, slowest
 # first, designed with tools/fgt/field_design.py --design --hard against
