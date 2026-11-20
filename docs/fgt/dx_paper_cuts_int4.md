@@ -781,3 +781,39 @@ Cross-reference: the record `docs/audit/forge_gt-phase2-balance.md` §7 "int13".
   heredocs or `sleep`.** Write helper scripts with the Write tool into the
   tools folder and run them as one plain command; wait on files with an
   until-loop in its own call.
+
+## int13 audit-2 (2026-11-20)
+
+Cross-reference: `docs/audit/forge_gt-int13-audit-2.md` (validating int11,
+int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
+
+- **surprise / MEDIUM — a restored-state probe window that starts inside a
+  corner complex measures nothing.** `Runs._put` sets the car on W0 at its
+  TOP speed. On GRAND CIRCUIT's Infield right → chicane → Clubhouse run
+  (control points 11–14, links of one or two waypoints) every W0 a few
+  waypoints before the chicane is inside or just after another corner, so
+  every one of 84 lines left the road at the first corner (all "off", none
+  clean) and one window read a 24-tick "cut" that was only the car arriving
+  at an impossible speed. Probe complexes with the entry speed the path
+  advises at W0 (`play.load_path` byte 3 / `SPEED_UNITS`), or start before
+  the complex's first corner; the round-4 `Runs` has no such option.
+- **clunky / MEDIUM — a lines-suite red can sit "not re-derived" for two
+  rounds.** `let_by[11-4]` went red when int12 re-designed NORMAL GRAND
+  FINAL's field and int13 re-ran it, red, without reading its own output:
+  the printed `lets` list shows car 3 asking car 4 three times and car 4
+  lifting 8.8 s the third time — the round-4 N2 behaviour the test exists
+  for. A field change should re-run the lines suite's swap cases on that
+  field and read the `lets` / `aborts` lines before calling a red unrelated.
+- **clunky / LOW — the shared scratchpad already held an earlier audit's
+  files under the same names** (`cut/harbour.json`, `cut/shell.json`,
+  `pytest.ini`, `rows.py`). A probe that writes `cut/<case>.json` silently
+  overwrites, or worse is read back as, a previous session's result. Give
+  every audit its own subfolder.
+- **surprise / LOW — the race's first "lap" in a driven-screenshot script is
+  the grid.** The grid stands behind the start line, so a lap counter that
+  ticks on the waypoint wrap reads lap 2 for the first racing lap; a shot
+  list keyed to lap 1 silently captures nothing (`missed [...]`).
+- **easy / LOW — the floor census settles a circuit at once.** Counting the
+  built floor's cells by surface (as drawn, PATCH_FIRST respected) showed
+  NEON HARBOR has no grass, sand or paint cell at all since int11: no
+  off-tarmac line can exist there, before any driving.
