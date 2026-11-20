@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int12: GRAND CIRCUIT's patches and hairpins)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int13: HARD GRAND FINAL and STREET CUP 3's fields)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,21 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int13: HARD GRAND FINAL and STREET CUP 3, the fields**
+(`claude/fgt-int13`, from int12 `bc0a14b4`; ROM and silent ROM md5s in the
+last commit message). The record: `docs/audit/forge_gt-phase2-balance.md`
+§7 "int13". What changed in the game: three fields, nothing else (no lap,
+line, rival-AI, wall or car-stat byte). HARD GRAND FINAL is KEPT by hand:
+the pole car the int7 leader's NOVALUX S t2 with STORM (60.80, over its
+window — `RULE_EXCEPTIONS`), cars 3 and 4 0.2–0.7 % behind it, cars 1 and 2
+the designer's; the best car at its ceiling now wins with `late` (5.20 s),
+`late3` and `sweep` (both with the field not home), the stock car (`sweep`)
+4th. The designer's varied tail field cannot: raced, `late3` sat behind its
+60.00 pole car and was 2nd. NORMAL STREET CUP 3 is the designer's (stock
+2nd, ceiling wins); HARD STREET CUP 3 keeps int11's field because the
+designer's lost (the plausible BISON V8 2nd by 0.42) — `KEPT_BY_RACE`, which
+keeps the tail rules. Course-record seeds unmoved.
 
 **int12: GRAND CIRCUIT's patches and hairpins; the split's mirror test**
 (`claude/fgt-int12`, from int11 `25f19d8b`; ROM and silent ROM md5s in the
@@ -441,6 +456,25 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**int13's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int13"):
+0. **HARD GRAND FINAL's stock car with `late` is 2nd** (2.65 s behind the
+   pole car; with `sweep`, the target row, 4th). The pole car at 60.80 is
+   over the window (the stock car's `late` lap 60.83 less LEAD_MIN) so that
+   `sweep` and `late3` get by it; a field that also kept the stock car's
+   `late` off the podium needs three cars quicker than its race pace yet
+   passable by `sweep` — int7's field was that and `late` was 3rd in it.
+   The owner's call: accept, or decide which driver "the stock car" means
+   on HARD.
+1. **HARD GRAND FINAL breaks TAIL_GAP** (cars 3 and 4 0.2–0.7 % behind the
+   pole car): the tail and the targets cannot all hold there (the record's
+   arithmetic); KEPT says why.
+2. int12's items 1 and 2 (STREET CUP 3's fields, HARD GRAND FINAL with
+   `late`) are done; int12's item 4 (`let_by[11-4]`, the NORMAL GRAND FINAL
+   field, untouched here) reads the same, rival 4 527 ticks at 181.9 s:
+   the swap case races NORMAL's field, which int13 did not change.
+3. Seen in int12's rows, not in int13's scope: NORMAL GRAND FINAL's ceiling
+   car wins by 0.55 s with `late` (CEIL_WIN asks 1.5).
 
 **int12's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int12"):
 0. **The owner's look at GRAND CIRCUIT's hairpins**: the East walled

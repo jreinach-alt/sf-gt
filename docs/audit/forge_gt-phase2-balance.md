@@ -1973,6 +1973,113 @@ over the render and the floor).
   on the exit's outside grass, 10 over the best clean) is outside the
   test's grid; int6's margin would read it red, as at Harbour Gate.
 
+**int13: HARD GRAND FINAL and STREET CUP 3, the fields** (`claude/fgt-int13`,
+from int12 `bc0a14b4`; ROM md5s in the last commit message). Tools and every
+result file: `<resume>/int13_tools/` (`try.py` — an event's rules, its field
+and the designer's with KEPT lifted; `cands.py`, `tail.py` — the pole and
+tail candidates; `rows/` — every race below). Every row: one whole race,
+NTSC, the player from the back, `field_sweep.py E --laps --driver D --car M
+--parts … [--hard] --frozen`. No lap, line, rival-AI, wall or car-stat byte
+moved; only three fields did.
+
+*1. HARD GRAND FINAL.* The best car at its ceiling (the AEGIR LM, levels
+12/11/13/12/11 — also HARD's plausible build here, one row) laps 58.88 /
+59.45 / 59.88 alone with `late` / `late3` / `sweep`; the stock car's
+`sweep` lap is 61.58 (its best, `late`, 60.83). The pole window is
+59.56..60.34. KEPT was lifted and the designer's varied tail field raced
+(`frozen/c1`, `3f94f2e8…`):
+
+| field | ceiling, late | ceiling, late3 | ceiling, sweep | stock, sweep |
+|---|---|---|---|---|
+| designer's: `[(5,2,2,30), (7,4,7,23), (7,1,4,25), (6,3,1,26), (6,2,6,29)]`, pole DEMON 60.00, cars 3/4 60.75 / 61.97 | won by 3.18 | **2nd, +0.15** (held behind the pole car from lap 3: 60.22 / 60.05 / 60.12 against its 60.17 / 60.15 / 60.18) | won by 1.22 (stuck behind it to the last lap, then 58.87) | 4th, 0.83 s off 3rd |
+| **shipped (KEPT by hand)**: `[(5,2,2,30), (7,4,7,23), (5,3,4,29), (7,0,1,26), (6,2,6,28)]`, pole NOVALUX S t2 **STORM 60.80**, cars 3/4 60.90 / 61.25 | **won by 5.20** | **won, the field not home** (pole car 4 laps in, on 60.8: ~5.4 s) | **won, the field not home** (~4.3 s) | **4th**, 5.5 s off 3rd (+9.2 on the pole car) |
+
+Why the designer cannot do it: the pole car has to be slow enough that the
+`sweep` and `late3` drivers (racing at 59.4–60.0) get by it — against
+60.00 both sat behind it — and the stock car (racing at ~61.8–62.0 with
+`sweep`) has to finish behind cars 3 and 4. The tail rules put car 3 1.2 %
+(SPACE) and car 4 2.0 % more (TAIL_GAP) behind the pole car: from a 60.00
+pole car car 4 is at 61.97 and beat the stock car by only 0.83 s; from any
+slower one it is behind it. So the owner's targets first (int7's way, the
+reason in `KEPT[(11, True)]`): the int7 leader's car and tune with a slower
+driver (`LEADER_CHANGES`, as int10 and int12), cars 3 and 4 0.2–0.7 %
+behind it (short of TAIL_GAP — `test_every_field_strings_out` requires a
+KEPT field to break the tail), cars 1 and 2 the designer's. Variety holds:
+five (model, tune) pairs, four tunes, three models, five drivers, the
+event's paints. The pole car is over the window (60.80 > 60.34):
+`RULE_EXCEPTIONS[(11, True)]`. Raced with the stock car's best driver too
+(`late`): **2nd, 2.65 s behind the pole car** (cars 3 and 4 1.4 / 0.9 s
+behind it) — the pole car still beats the stock car, but the stock car with
+`late` is on the podium; the owner's target row (the stock car, `sweep`)
+holds. A field that put the stock car's `late` off the podium needs three
+cars quicker than its ~61.3 race pace and slow enough for `sweep` to pass:
+int7's field was that, and `late` finished 3rd in it.
+
+*2. STREET CUP 3.* `field_design.py --design --only 5 --write`, and with
+`--hard` (`frozen/c1`):
+
+| row | result | target |
+|---|---|---|
+| NORMAL stock (sweep) | 2nd, leader +6.87 | holds |
+| NORMAL ceiling (GLACIER X4 + nine parts, late) | won, the field not home | holds |
+| HARD stock (sweep) | 4th, leader +20.75 | holds |
+| HARD plausible (BISON V8 + six parts, late) | **2nd, leader +0.42** | **broken** |
+
+NORMAL takes the designer's field (`[(0,3,0,25), (4,3,5,8), (2,2,2,12),
+(3,0,7,18), (5,1,4,21)]`). HARD keeps int11's (`[(3,5,0,14), (2,1,5,28),
+(6,0,2,19), (4,4,7,13), (5,2,4,10)]`, won by 2.6 s on int12's floor, int12's
+rows): `KEPT[(5, True)]` with the reason, and `KEPT_BY_RACE` — a field kept
+because the designer's own lost a raced target, which still keeps the tail
+rules (the strings-out test holds it to them instead of requiring it to
+break them).
+
+*3. Course records.* Unmoved: GRAND CIRCUIT's seed is NORMAL GRAND FINAL's
+pole car (NOVALUX S t3 DEMON, 59.73 s + 1 % = 3620 ticks, DEM), which no
+field change touched; every circuit's seed byte-identical (`rec_seeds.py
+--show`). The laptimes suite was not re-run.
+
+On the final ROM (`f2b6b08a…`; the rows above on `frozen/c1` `3f94f2e8…`
+(event 5 NORMAL, the final's bytes) and `frozen/c2` `10c15193…` (event 11
+HARD, the final's bytes); HARD STREET CUP 3's bytes are int12's final's):
+
+| event | NORMAL stock | NORMAL ceiling | HARD plausible | HARD stock |
+|---|---|---|---|---|
+| 5 STREET CUP 3 | 2nd, +6.87 | won | won by 2.6 (int12's row, same bytes) | 4th (int12: +22.1) |
+| 11 GRAND FINAL | (int12's: 2nd, +1.8) | (int12's: won by 0.55) | won with late (5.20), late3, sweep | 4th (sweep); 2nd with late |
+
+*Tests and gates (int13; targeted, at most four emulator / pytest
+processes, race_rules alone, the worktree's own pytest config)* on the final
+ROM `f2b6b08a…` (silent `337f2faf…`). Summary lines, verbatim:
+
+```
+test_fgt_tools:                          1 failed, 20 passed in 381.48s (0:06:21)   (the PINE RIDGE class overlap 1.8 %, carried and accepted)
+round4 -k "hard_is_won or hard_is_not_won":
+                                         5 passed, 37 deselected in 1042.62s (0:17:22)
+lines -k let_by:                         1 failed, 1 passed, 23 deselected in 464.19s (0:07:44)   ([11-4]: rival 4 lifted 527 ticks at 181.9 s, as int12)
+test_forge_gt_race_rules (alone):        22 passed in 1306.16s (0:21:46)
+```
+
+`test_every_field_is_the_designers_own`, `…_strings_out_behind_its_leader`,
+`…_flat_out_pair…` and `…_keeps_the_owners_rules…` pass. Round 4's
+`test_hard_is_won_with_upgrades[11]` races `late` (the solo-quickest): won
+by 5.20 s on the final ROM, the c2 row to the hundredth. The let-by test's
+[11-4] races the swap case on NORMAL's GRAND FINAL field, which int13 did not
+change: the same 527-tick lift at 181.9 s (the limit 480), not re-derived.
+The laptimes suite was not run: no seed moved. Gates on the final tree,
+each exit 0: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (ROM0
+1,517 B free, FARCODE 24,932 B free, `39023 B of code identical`, the
+profiling build ok), `cleanroom`, `width-check` (0 findings), `tick-check`,
+`time-check`, `map-check` (0 NEW).
+
+*Left red, and why:*
+* `test_the_lap_table_…_overlap_on_the_road`: the PINE RIDGE class overlap
+  (1.8 %), carried and accepted.
+* `let_by[11-4]`: NORMAL GRAND FINAL's field (int12's), untouched.
+* Not a test, a row: HARD GRAND FINAL's stock car with `late` is 2nd
+  (above); with `sweep`, the owner's target row, 4th.
+* Not in scope, seen in int12's rows: NORMAL GRAND FINAL's ceiling car wins
+  by 0.55 s with `late` (CEIL_WIN asks 1.5).
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

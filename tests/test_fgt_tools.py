@@ -416,7 +416,7 @@ RULE_EXCEPTIONS = {
                 "window's 60.34 (the stock AEGIR LM's best lap, late 60.83, less LEAD_MIN); inside it "
                 "(DEMON, 60.00) the ceiling car's late3 was held behind it, 2nd. Raced at 60.80: the "
                 "ceiling car wins with late by 5.2 s, late3 and sweep with the field not home; the "
-                "stock car 4th with sweep and with late",
+                "stock car 4th with sweep (2nd with late, 2.65 s behind the pole car)",
 }
 
 

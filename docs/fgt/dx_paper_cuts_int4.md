@@ -752,3 +752,32 @@ Cross-reference: the record `docs/audit/forge_gt-phase2-balance.md` §7 "int12".
   in HARD GRAND FINAL where `sweep` wins by 2.9 s: `late` loses 2–3 s a lap
   passing. Tests that pick "the quickest bracket driver" from solo laps
   (`best_driver`) inherit this; race both before calling a target broken.
+
+## int13 — HARD GRAND FINAL and STREET CUP 3's fields (2026-11-20)
+
+Cross-reference: the record `docs/audit/forge_gt-phase2-balance.md` §7 "int13".
+
+- **surprise / MEDIUM — the designer never says a field is infeasible; it
+  clamps.** HARD GRAND FINAL's HARD_TAIL_TARGETS ask for car 3 at 58.81 (4.5 %
+  under the stock car's sweep lap) — quicker than the player's ceiling — and
+  the search silently takes the nearest the SPACE / TAIL_GAP rules allow
+  (60.75, 61.97). Whether "stock car off the podium" can hold at all is
+  arithmetic on three numbers (pole car, +1.2 %, +2.0 % against the stock
+  car's race pace) that nothing prints. Do that sum before racing; a
+  `--rules` line saying "the tail does not fit between X and Y" would have
+  saved one round of four races.
+- **surprise / MEDIUM — near-pace pole cars are walls for the scripted
+  drivers.** `late3` (59.45 alone) and `sweep` (59.88) both sat behind a
+  60.00 pole car for laps (late3 2nd by 0.15); at 60.80 both won with the
+  field not home. The pole window's low end uses only the quickest solo
+  driver plus one measured start cost, so "wins with every quick driver"
+  is not something the window can express — race each driver.
+- **clunky / LOW — KEPT meant only "the int8 rules cannot hold".** A field
+  kept because the designer's own field lost a raced target (HARD STREET
+  CUP 3) keeps the tail rules, and the strings-out test failed it for that.
+  `field_design.KEPT_BY_RACE` now names those; the test holds them to the
+  tail instead.
+- **clunky / LOW — the worktree guard refuses compound shell lines with
+  heredocs or `sleep`.** Write helper scripts with the Write tool into the
+  tools folder and run them as one plain command; wait on files with an
+  until-loop in its own call.
