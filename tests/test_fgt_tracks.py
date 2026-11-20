@@ -188,6 +188,14 @@ def test_grid_and_meta(t):
     sx, sy = eq[P + "START_X"], eq[P + "START_Y"]
     ahead = (int(sx + fwd[0] * 4), int(sy + fwd[1] * 4))
     assert flags[m[ahead[1] >> 3, ahead[0] >> 3]] == 5
+    # (int12) PATCH_FIRST..TILES_USED-1 are the surface-patch tiles, and
+    # exactly those: a reader that counts the floor as drawn (lines_bake
+    # floor_map, the probes) marks `m >= PATCH_FIRST`, and that mask is the
+    # patched cells — until int12 it read `m >= TILES_USED` and matched none
+    first, used = eq[P + "PATCH_FIRST"], eq[P + "TILES_USED"]
+    assert first <= used == stats["tiles_after"]
+    assert list(range(first, used)) == stats.get("surface_patch_ids", [])
+    assert int((m >= first).sum()) == stats.get("surface_patch_cells", 0)
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)
