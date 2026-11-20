@@ -23,6 +23,17 @@ rec = "u8[40]"           # THE COURSE RECORDS: every circuit's quickest lap and
                          # TICK: ok — lap times in race ticks, 1/60 s on either console (scenes/race.asm)
 rec_dirty = "u8"         # non-zero: `rec` differs from the battery's copy (a
                          # seeding, a record set) — the next save writes it
+level = "u8"             # (max modes) THE DIFFICULTY of the career being
+                         # played, 0..10: 0 NORMAL, 1 HARD, 2..10 MAX 1X..9X
+                         # (forge_gt.inc FGT_LV_*), decoded from the save
+                         # block (SV_LEVEL, or OPT_HARD for a career saved
+                         # before it) by fgt_level.asm fgt_level_far — at the
+                         # race's arm (so it is the race's level from the grid
+                         # to RESULTS) and wherever the menu reads the level.
+                         # The ending reads it at RESULTS (design.md §1.2)
+money = "u8[12]"         # (max modes) BCD sums at the level's rate
+                         # (fgt_level.asm fgt_money_far): +0 a price or a
+                         # prize, +4 scratch, +8 the race's prize (RESULTS)
 lv = "u16[5]"            # a car's five stat levels, resolved (menu scratch
                          # and the hand-off to the race)
 lvhp = "u16"             # ...its power, hp
@@ -191,6 +202,15 @@ gcap    = "u16"          # the player's speed cap on grass this race (8.8:
                          # TICK: ok — a speed per race tick, and a race tick is 1/60 s on either console (scenes/race.asm)
 scap    = "u16"          # ...and on sand
                          # TICK: ok — a speed per race tick, as gcap
+lndec   = "u16"          # (max modes) a follower's braking to its pace,
+                         # 8.8 a tick: FGT_LN_DECEL, (1 + p)^2 times it on
+                         # MAX (fgt_maxlv.asm fgtr_lv_arm)
+                         # TICK: ok — a deceleration per race tick, a race tick is 1/60 s on either console (scenes/race.asm)
+lndec2  = "u16"          # ...twice it (close behind the car it follows)
+                         # TICK: ok — the same, doubled
+lvsrc   = "u8[32]"       # (max modes) a rival's acceleration row on MAX:
+                         # the band of the stock row each band takes its
+                         # pull from (fgt_maxlv.asm)
 lapc    = "u16"          # the race time at the player's last lap line, race
                          # ticks (fgt_race.asm fgtr_split: the next split is
                          # the time since)

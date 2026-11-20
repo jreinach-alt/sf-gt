@@ -674,6 +674,52 @@ TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
                "SAKURA RING", "GRAND CIRCUIT"]
 START_CREDITS = 12000
 SELL_PERCENT = 60
+
+# --- the difficulty ladder (max modes; design.md §1.2 "Difficulty") ----------
+# NORMAL, HARD, then MAX, MAX 2X .. MAX 9X: level 0..10 (forge_gt.inc FGT_LV_*).
+# MAX nX is level n + 1 and p = n * LEVEL_STEP per cent. On every MAX level a
+# prize is x (1 - p) and a price x (1 + p), each rounded UP to the next 100 CR
+# (fgt_level.asm fgt_money_far, in BCD); resale is SELL_PERCENT of what was
+# paid. NORMAL and HARD keep the catalogue's own numbers. The rivals' pace on
+# MAX is the race's (fgt_maxlv.asm). The owner: no balance pass; past some
+# level progress becomes impossible, by design.
+LEVEL_NAMES = ["NORMAL", "HARD", "MAX"] + [f"MAX {n}X" for n in range(2, 10)]
+LEVEL_STEP = 10                         # per cent a MAX step adds
+LEVEL_MAX = 2                           # the first MAX level
+
+
+def level_n(level: int) -> int:
+    """n of MAX nX (MAX: 1); 0 on NORMAL and HARD."""
+    return level - 1 if level >= LEVEL_MAX else 0
+
+
+def level_cost(price: int, level: int) -> int:
+    """A price on `level`: x (1 + p), rounded up to the next 100 CR."""
+    if level < LEVEL_MAX:
+        return price
+    w = price * (100 + LEVEL_STEP * level_n(level))
+    return -(-w // 10000) * 100
+
+
+def level_prize(prize: int, level: int) -> int:
+    """A prize on `level`: x (1 - p), rounded up to the next 100 CR."""
+    if level < LEVEL_MAX:
+        return prize
+    w = prize * (100 - LEVEL_STEP * level_n(level))
+    return -(-w // 10000) * 100
+
+
+def sale_price(model: int, level_bought: int) -> int:
+    """What the dealer pays for a car bought on `level_bought`: SELL_PERCENT
+    of what was paid (on NORMAL the catalogue price's, as fgt_sell_tab was)."""
+    return level_cost(CARS[model][5], level_bought) * SELL_PERCENT // 100
+
+
+# every price a whole hundred (so the resale's x 6 / 10 is exact, and is the
+# old table's price * 60 // 100 // 10 * 10 on NORMAL)
+assert all(c[5] % 100 == 0 for c in CARS) and all(p[2] % 100 == 0 for p in PARTS)
+assert all(sale_price(m, 0) == c[5] * SELL_PERCENT // 100 // 10 * 10 for m, c in enumerate(CARS))
+assert SELL_PERCENT % 10 == 0
 # what one tune step adds to a rival: (acc, top, grip, brk, hnd)
 RIVAL_TUNE = (1, 1, 1, 1, 1)
 
@@ -747,10 +793,10 @@ def game_inc(off: dict) -> str:
         assert len(rows) <= SHOP_ROWS_MAX
         L.append(f"    .byte {', '.join(str(p) for p in rows + [255] * (SHOP_ROWS_MAX - len(rows)))}"
                  f"   ; class {c}")
-    L.append("; what the dealer pays for a car: SELL_PERCENT of its price (4 BCD)")
-    L.append("fgt_sell_tab:")
-    for name, _cls, _hp, _kg, _drv, price, _st in CARS:
-        L.append(f"    .byte {bcd4(price * SELL_PERCENT // 100 // 10 * 10)}   ; {name}")
+    # (what the dealer pays for a car — SELL_PERCENT of the price paid, at
+    # the level it was bought at — is worked out on the console: fgt_level.asm
+    # fgt_sale_far, sale_price below; the table it had, fgt_sell_tab, went
+    # with the max modes)
     L.append("; parts: acc, top, grip, brk, hnd (signed), category, the classes it "
              "fits (bit k: CLASSES[k]), tier (0 street .. 4 works); "
              "hp.w (signed); kg.w (signed); price (4 BCD)")

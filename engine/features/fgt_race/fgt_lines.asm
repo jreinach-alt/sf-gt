@@ -1547,7 +1547,7 @@ fgtl_tick:
     ; (and following the player's car, whatever the distance: it may be far
     ; slower than a rival ever is — slowed, or stopped — and a rival closing
     ; on it at the line's rate ran into it, the round-4 race remediation-3)
-    ldy #FGT_LN_DECEL
+    ldy a:US_LNDEC                      ; (FGT_LN_DECEL; on MAX x (1 + p)^2: fgt_maxlv.asm)
     lda a:CAR_FOL, x
     bit #(FL_CLOSE | FL_BACK)
     bne @hard
@@ -1557,7 +1557,7 @@ fgtl_tick:
 @hard:
     .a16
     .i16
-    ldy #(2 * FGT_LN_DECEL)
+    ldy a:US_LNDEC2                     ; (2 * FGT_LN_DECEL; on MAX x (1 + p)^2)
 :   .a16
     .i16
     sty a:LN_T1
