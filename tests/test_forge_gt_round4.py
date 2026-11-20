@@ -1190,7 +1190,7 @@ def sweep_runs(track: int, event: int, model: int, v0: int, v1: int, before: int
 # each class's converged neighbourhood (k, lat1, lat2, wa, wb, frac, wr, wb2,
 # frac2: Runs.line)
 WALLED = {
-    # GRAND CIRCUIT's Esses (2-4): before the wall a held line aiming 4 ahead
+    # GRAND CIRCUIT's Esses (2-4): before the wall a line aiming 4 ahead
     # braked to 0.80 cut all three bends' insides, 434 (108 off ticks) against the best
     # clean line 437; walled both sides behind the kerb: clean 437, no line off the tarmac
     "gc-esses": (5, 11, 7, 2, 4, 7, 8,

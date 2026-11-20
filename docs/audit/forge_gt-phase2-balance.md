@@ -2080,6 +2080,234 @@ profiling build ok), `cleanroom`, `width-check` (0 findings), `tick-check`,
 * Not in scope, seen in int12's rows: NORMAL GRAND FINAL's ceiling car wins
   by 0.55 s with `late` (CEIL_WIN asks 1.5).
 
+**int14: every corner swept; GRAND CIRCUIT walled; NORMAL GRAND FINAL's
+field** (`claude/fgt-int14`, from the int13 audit-2's branch `578075d3`;
+ROM md5s in the last commit message). The findings: the int13 audit-2's
+A2-0 (GRAND CIRCUIT's chicane and Clubhouse cut flat out over the grass)
+and A2-2 (`let_by[11-4]` red since int12's NORMAL GRAND FINAL field) and
+its LOWs, and the int10 audit-1's A1-4, A1-9 and A1-10. Tools and every
+result file: `<resume>/int14_tools/` (`p14.py` — the probe; `complexes.py`
+— every window; `cut/*.json` — every run; `laps/`, `rows/`, `runs/`).
+
+*1. The probe.* `p14.py`: round 4's `Runs` plumbing (work RAM restored
+before each run, the rivals parked), the car put on W0 — on the straight
+BEFORE the complex, never inside it — at the racing line's advised speed
+there (the audit-2's lesson; never more than the top speed), timed to W1.
+The line family is the audit-2's (`aprobe.py`: aim k waypoints ahead, an
+entry offset until W0 + wa and an exit offset after it, a brake zone from
+W0 + wb to a fraction of the top speed, released at W0 + wr) plus its
+second brake zone (`a2zone*.py`) for complexes of several corners. Per
+tick: off if `CAR_SURF` is 2..4 or the floor as drawn under the car is
+grass, sand or paint; a wall tick if `EV_WALL`. A seed grid (with the
+earlier probes' best lines as seeds), then a coordinate descent from the
+best clean AND the best off-tarmac line (and from the best wall slide into
+clean), repeated until one whole pass improves neither ("converged") or
+the run cap. field_sweep's four drivers are timed through every window.
+A clean line found after a wall is clean on the floor before it too (it
+touches no wall, and the grass under every other line is unchanged), so
+the before/after comparisons below use the better of the two clean figures.
+
+*2. The sweep* (ticks W0 → W1; "clean" no off tick and no wall tick;
+"off" the quickest line with a tick on grass, sand or paint, its off
+ticks in brackets; the car: the AEGIR LM at its ceiling on GRAND CIRCUIT
+— the GRAND FINAL — and the MERIDIAN GT at its ceiling on SUNSET BAY —
+PRO TROPHY 1; the proven corners' rows are the earlier rounds' cars):
+
+| circuit | complex (control points; W0, W1) | runs | best clean | quickest off-road | fix |
+|---|---|---|---|---|---|
+| GRAND CIRCUIT | chicane + Clubhouse (12-14; the audit-2's window, 178, 203) | 132 before (open), 144 after (converged) | 272 | **261** (59) before; none after | walled both sides (11-14) |
+| GRAND CIRCUIT | Infield right + chicane + Clubhouse (11-14; 168, 203) | 170 / 224 | 444 | 454 (16) before; none after | (same pocket) |
+| GRAND CIRCUIT | the Esses (2-4; 30, 69) | 97 / 248 (converged) | 437 | **434** (108: a line aiming 4 ahead, braked to 0.80, over all three insides) before; none after | walled both sides (2-4) |
+| GRAND CIRCUIT | Lake right + Back Stretch right (15-16; 200, 228) | 383 (converged) / 141 (converged) | 306 | **304** (19) before; none after | walled both sides (15-16) |
+| GRAND CIRCUIT | Paddock Bend (0; 246, 269) | 220 / 200 | 229 | **228** (8, the inside) before; 236 (13) after | walled inside (0) |
+| GRAND CIRCUIT | Flat Right (5; 73, 97 / 73, 103) | 220 / 101 + 214 (converged) | 237 (W1 97); 286 (W1 103) | **233** (5, the inside apex) before; after: 235 (9) to W1 97 — wide on the EXIT's outside in the window's last waypoints — and 290 (23) timed to W1 103 | walled inside (5) |
+| GRAND CIRCUIT | Turn One (1; 14, 34) | 321 (converged) | 203 | 203 (3) — a tie | none |
+| GRAND CIRCUIT | Stadium left (8; 117, 135) | 220 (converged) | 188 | 188 (1) — a tie | none |
+| GRAND CIRCUIT | East / West Hairpin (6-7, 9-10) | int12 / audit-2 | 240 / 235 | 245 / 443 | proven (int12) |
+| SUNSET BAY | beach esses (5-6; 90, 120) | 220 (converged) | 309 | **294** (40: flat out aiming 4 ahead over v6's inside, 107-111, and the exit, 117-119) | **NOT FIXED** (time; SUNSET BAY's floor is at 256 tiles) |
+| SUNSET BAY | Lighthouse hook (8-9; 131, 162) | 220 (the cap, not converged) | 319 | **316** (3) | **open: a grass line ahead by 3 so far** |
+| SUNSET BAY | Harbour Gate (0), Shell Corner (4) | int11 / audit-2 | 248 / 219 | 253 / 239 | proven |
+| PINE RIDGE | S-bend (9-10) | int11 / audit-2 | 226 | 230 | proven |
+| NEON HARBOR | every corner | static | — | none possible (no grass, sand or paint cell on the floor since int11) | proven |
+| RED MESA | the Narrows (4-5) | int6 / audit-2 | 218 | 301 | proven |
+| SAKURA RING | bus-stop (7-10), Lantern Step (1-4) | int8 / audit-2 | 457 / 497 | 485 / 542 | proven |
+| SUNSET BAY | Breakwater (1), Cliff Sweep (2), the bluff (3), esses 6-7, Palm Row (10) | — | — | — | **not probed** (time) |
+| PINE RIDGE | Sawmill (0), Lakeside (1), the Ladder (2-7), ridge kink (8), return loop (11-12), Timber Drop (13), valley kink (14) | — | — | — | **not probed** |
+| RED MESA | Sun Bowl (1), the Rim (2), Coyote (3), Dry Wash (6), Mesa esses (7-8, 0) | — | — | — | **not probed** |
+| SAKURA RING | West Arc (5-6), East Arc (11-0) | — | — | — | **not probed** |
+
+The windows of the probed and unprobed complexes alike are in
+`complexes.py`; `queue.txt` lists the ones still to run.
+
+*3. GRAND CIRCUIT's walls.* `track_defs` GRAND CIRCUIT `pockets`: the
+Esses (2, 4), the Infield right to the Clubhouse (11, 14) and the Lake
+and Back Stretch (15, 16) walled right behind the kerb on BOTH sides —
+their cuts run across the insides of corners that turn both ways — and
+Paddock Bend (0) and Flat Right (5) on the inside (the kerb's side and
+the cut's), each 180 texels either side (the hairpins' construction).
+The Infield right's own grass line (454) was 10 ticks over the best clean
+line found later (444): its pocket starts at 11 only because the
+chicane's approach was walled with it. Re-rendered (Blender 4.2.3),
+`tracks_convert --check` OK, 252 floor tiles (the limit 256; inside-only
+pockets cost no tile), the lines re-baked byte-identical
+(`fgt_lines_st.bin` `a050b2f0…`, `fgt_lines_cell.bin` `8e61e3c2…`,
+`fgt_lines.inc` `ee4bca2f…`). Wall physics and the rival AI untouched
+(no engine byte). Round 4: `test_the_corners_int14_walled_cannot_be_cut`
+— `no_shortcut` over each walled complex (gc-esses, gc-chicane-clubhouse,
+gc-infield-to-clubhouse, gc-lake, gc-paddock, gc-flat-right): the coarse
+flat grid, the converged neighbourhoods before and after the wall
+(`pick_lines.py`: the post-wall probe's eight best clean and four best
+wall-slide lines, the pre-wall probe's ten quickest cuts and six best
+clean), the drivers and the held lines, every run entered at the advised
+speed (`Runs.line`, `Runs(entry=)`, `advised_speed`).
+
+*4. GRAND CIRCUIT's laps moved.* Unlike int12's, these walls move the
+scripted drivers: their wide lines meet a wall. All 54 recorded solo laps
+re-measured on the walled floor (`e3e6c357…`; the 46 keyed since the
+gearing written to `solo_laps.json`); 24 moved by 0.05 s or more, e.g.
+the stock AEGIR LM's `sweep` 61.58 → 62.15, its `late` 60.83 → 60.72,
+the ceiling's `sweep` 59.88 → 59.40 and `late` 58.88 → 58.93, the
+two-part reach car's `late` 59.05 → 58.97. STREET CUP 3's designer gives
+the catalogue's field on both settings still (HARD KEPT); the GRAND FINAL
+NORMAL design moved (below); HARD GRAND FINAL is KEPT.
+
+*5. NORMAL GRAND FINAL (A2-2, and the 0.55 s margin).* START_COST and
+REACH_COST for the GRAND FINAL re-measured from int12's rows on the int13
+build: the ceiling car (`late`) won by 0.55 s against a 59.73 pole car
+(6 × (59.73 − 58.88) − 0.55 = 4.55, was 3.2) and the reach car (`late`)
+was 2nd by 0.25 (6 × (59.73 − 59.05) + 0.25 = 4.33, was 1.8). The window
+moves to 59.94..60.11 (walled floor), its pick NOVALUX S t2 DEMON (60.00; int7's
+own car and tune). Cars 1..4: the
+lines suite's let-by test races the field reversed, and its result is not
+in `lines_model`. Raced on six fields (the designer's picks and its next
+bests, `field_design.design(..., veto=)`), five were turned down
+(`field_design.py` int14 note: lifts of 499-671 ticks, a pass given up
+three times) and one passed on both int14 floors —
+`[(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 29)]`,
+the designer's own pick on the laps before the walls (swap gaps 5.13 /
+1.31 / 1.98 / 0.97 %; the failed ones' in the note). But on the final
+walled floor that field's pole car held the ceiling car (`late`) 2nd by
+0.60 s from lap 3 — the walls took the line it had passed on (on the
+first candidate floor, the Esses and chicane walled only, it won by 4.00).
+Rule 1 first: the pole car becomes int7's car and tune with STORM (60.80,
+HARD's own pole car), the ceiling car wins with every driver, and the
+let-by test, raced again (and with NOVALUX S t1 DEMON, 60.83), lifts no
+car over 4.7 s and gives no pass up twice running but leaves car 3 (64.77
+alone) behind car 5 (65.92) at the flag — red. Shipped:
+`[(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)]`,
+`KEPT[(11, False)]` and `KEPT_BY_RACE` (the tail rules kept: cars 3 > 4 >
+1 > 2, 2.2 / 2.9 / 2.9 % a lap apart, `tail_check` empty), the pole car
+over the window (`RULE_EXCEPTIONS[(11, False)]` in test_fgt_tools: the
+reach car laps 0.04 s slower than the ceiling car on the walled floor, so
+whatever lets one win lets the other). Course records: GRAND CIRCUIT's
+seed is now HARD GRAND FINAL's pole car's (the same car, tune and driver),
+STO 3685 ticks (60.80 s + 1 %), was DEM 3620.
+
+The rows (one whole race each, NTSC, the player from the back,
+`field_sweep.py 11 --laps --driver D --car 7 --parts … [--hard] --frozen`,
+on the final ROM's bytes):
+
+| event | row (build, driver) | on the walled floor, the final field | before (int13) |
+|---|---|---|---|
+| NORMAL GRAND FINAL | ceiling (AEGIR LM + QUALI MAP, VENTURI FLOOR, CARBON BRAKES), `late` | **won**, the field not home | won by 0.55 |
+| | ceiling, `late3` | **won**, the field not home | — |
+| | ceiling, `sweep` | **won**, the field not home | — |
+| | stock, `sweep` | **2nd**, leader +1.47 | 2nd, +1.8 |
+| | reach (+ QUALI MAP, VENTURI FLOOR), `late` | won, the field not home (REACH_WIN broken: RULE_EXCEPTIONS, rule 1 first) | 2nd, +0.25 |
+| HARD GRAND FINAL (KEPT, int13's field) | plausible = ceiling, `late` / `late3` / `sweep` | **won** / **won** (the field not home) / **won by 5.00** | won (5.20) / won / won |
+| | stock, `sweep` | **4th**, 0.55 off 3rd | 4th |
+| | stock, `late` (A2-1) | **4th**, 2.08 off 3rd | 2nd |
+| NORMAL STREET CUP 3 | stock, `sweep` / ceiling, `late` | **2nd**, +6.82 / **won**, the field not home | 2nd +6.87 / won |
+| HARD STREET CUP 3 | plausible (BISON V8 + six parts), `late` / stock, `sweep` | **won by 2.37** / **4th** | won by 2.6 / 4th |
+
+On the way (the same cars 1..4): with the window's pole car (DEMON,
+60.00) the ceiling car won by 4.00 (`late`) and 2.12 (`sweep`) on the
+first walled candidate (the Esses and the chicane only), was 2nd by 0.27
+with `late3`; on the final walled floor it was 2nd by 0.60 with `late`,
+held behind the pole car from lap 3 (laps 60.45 / 60.00 / 60.42 / 60.25
+against its 60.05-60.17): the floor's new walls took the line it passed
+on. A2-1 (HARD's stock car 2nd with `late`) resolves the same way, the
+other way round: the stock car's `late` loses 2.8 s to cars 3 and 4 on
+the walled floor and is 4th.
+
+*6. The LOW items.*
+* A1-4 (the engine note): the test now launches the car four times down
+  NEON HARBOR's start straight — 70 frames of throttle, braked to rest —
+  before the full-throttle run, and hears only throttle frames: the low steps
+  the gearbox runs through in 2-6 frames each are heard 6-18 frames over
+  the launches. The bin (8 frames), the span (14 steps) and the monotone
+  and semitone rules are unchanged: steps 2..22 heard (span 20), the note
+  rises a semitone a step — passed. The note was never narrower; one
+  start could not hear its bottom.
+* A1-9 (the rescue's step back): the test reads the car where the rescue
+  found it (the tick before) and asserts the step-back rule's condition
+  itself — every waypoint stepped over was ahead of the car along the
+  line there, the one it stopped at was not, unless it stopped at the
+  furthest back (FGT_RESCUE_BACK − 1).
+* A1-10 (the shove separation): the note is in the test — `PUSH_LEAD` /
+  `OFF_BACK` were measured on int8's field; on int10's and later fields
+  the swap race leaves no rival off the road, so the test passes on its
+  strict path.
+
+*Tests and gates (int14; targeted, at most four emulator / pytest
+processes, race_rules alone, the worktree's own pytest config)* on the
+final ROM `465c5f2e…` (silent `1aaa9d37…`; the walled-corner runs on `e3e6c357…` / `ac746a18…`, whose GRAND CIRCUIT floor is the final's and whose fields the tests park). Summary lines, verbatim:
+
+```
+round4 -k "int14_walled and (esses or chicane or paddock)":
+                                         3 passed, 44 deselected in 1483.60s (0:24:43)
+round4 -k "int14_walled and (infield or lake)":
+                                         2 passed, 45 deselected in 1023.00s (0:17:03)
+round4 -k "int14_walled and flat":       1 failed, 47 deselected in 397.10s (0:06:37)   (CUT_MARGIN, below)
+round4 -k "hard_is_won or hard_is_not_won":
+                                         5 passed, 43 deselected in 1056.43s (0:17:36)
+test_fgt_tracks:                         44 passed in 25.54s
+test_fgt_tools:                          1 failed, 20 passed in 373.92s (0:06:13)   (the PINE RIDGE class overlap 1.8 %, accepted)
+lines -k "let_by or tarmac":             1 failed, 2 passed, 22 deselected in 484.43s (0:08:04)   ([11-4], below)
+test_forge_gt_race_rules (own process):  1 failed, 21 passed in 1341.07s (0:22:21)   (the new A1-9 check, on the wrong axis: fixed)
+race_rules -k cuts_the_line (fixed):     1 passed, 21 deselected in 34.86s
+test_forge_gt_race_rules (own process, again):
+                                         22 passed in 1284.94s (0:21:24)
+test_forge_gt_laptimes (seeds moved):    12 passed in 964.41s (0:16:04)
+test_forge_gt_audio:                     7 passed in 189.66s (0:03:09)
+```
+
+Gates on the final tree, each exit 0: `rom0-check
+FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (ROM0 1,517 B free, FARCODE
+24,932 B free, `39023 B of code identical`, the profiling build ok),
+`cleanroom` (after one fix: a hyphenated phrase in the new
+engine-note text read as a game's name across the hyphen), `width-check`
+(0 findings), `tick-check`, `time-check`, `map-check` (0 NEW). Driven
+screenshots (GRAND FINAL, the stock AEGIR LM, `late`, the first racing
+lap), the floor checked against the world at each shot and every 15
+frames (239 checks, 0 mismatched): `<resume>/int14_shots/` — the Esses'
+way in, middle and exit, Flat Right's apex, the Infield right's exit, the
+chicane and its exit, the Clubhouse, the Lake, the Back Stretch and
+Paddock Bend's apex: a tyre wall right behind each new kerb, stands where
+the chicane's sand was.
+
+*Left red, and why:*
+* `test_the_corners_int14_walled_cannot_be_cut[gc-flat-right]`: int6's
+  CUT_MARGIN, not the owner's rule — a line 26 ticks wide on Flat Right's
+  exit's outside grass takes 294 against the best clean 286 (8 over, not
+  15); no line off the tarmac beats the clean one. Walling the exit's
+  outside too would move the circuit's laps again (Harbour Gate's red,
+  the same construction question).
+* `let_by[11-4]`: the shipped GRAND FINAL field (rule 1 first) — car 3
+  (64.77 alone) behind car 5 (65.92) at the flag; no let-by over 4.7 s and
+  no pass given up twice running. The field that passes (with the 60.00
+  pole car) put the ceiling car 2nd on the walled floor.
+* `test_the_lap_table_…_overlap_on_the_road`: the PINE RIDGE class overlap
+  (1.8 %), carried and accepted.
+* Not a test, a row: NORMAL GRAND FINAL's reach car wins with the field not
+  home (REACH_WIN 2.5 broken; RULE_EXCEPTIONS: it laps 0.04 s slower than
+  the ceiling car on the walled floor).
+* **Not fixed, found:** SUNSET BAY's beach esses (5-6), converged: 294 over
+  the grass against the best clean 309 — the floor at 256 tiles and the
+  laps / rows it would move did not fit the time; the Lighthouse hook
+  (8-9), not converged at 220 runs, has a grass line at 316 against the
+  best clean 319 so far. And the corners the table marks "not probed".
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

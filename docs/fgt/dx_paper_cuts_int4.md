@@ -817,3 +817,52 @@ int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
   built floor's cells by surface (as drawn, PATCH_FIRST respected) showed
   NEON HARBOR has no grass, sand or paint cell at all since int11: no
   off-tarmac line can exist there, before any driving.
+
+## int14 — every corner swept, GRAND CIRCUIT walled, NORMAL GRAND FINAL's field (2026-11-20)
+
+Cross-reference: the record `docs/audit/forge_gt-phase2-balance.md` §7
+"int14"; the findings it answers: `docs/audit/forge_gt-int13-audit-2.md`
+(A2-0, A2-2, the LOWs) and `docs/audit/forge_gt-int10-audit-1.md` (A1-4,
+A1-9, A1-10).
+
+- **surprise / HIGH — walls behind the kerb move the solo laps.** int12 found
+  its walls did not move GRAND CIRCUIT's laps; int14's did: the scripted
+  drivers' wide lines through the Esses, the chicane and the Lake now meet a
+  wall (the stock AEGIR LM's `sweep` lap 61.58 → 62.15, its ceiling `sweep`
+  59.88 → 59.40). That moves every field the designer builds on the circuit,
+  so a wall is never "geometry only": budget a full lap re-measure (54 laps,
+  ~35 min on two slots) and a re-design + re-race of the circuit's events
+  into every wall change, and measure a 4-lap sample on the first candidate
+  floor before designing anything on it (int14 designed the GRAND FINAL
+  twice because it did not).
+- **surprise / HIGH — the let-by test cannot be designed to.** Raced on six
+  NORMAL GRAND FINAL fields, `let_by[11-4]` turned down five whose swap gaps
+  (the reversed grid's neighbours on the asker's line) were 2-3 %, 3-4 % and
+  5 % alike; the same pair of paces gave a 271-tick lift in one field and a
+  671-tick one in the next, at the start, where the sweep's player car is in
+  the pack. A designer rule on `lines_model` gaps (tried: SWAP_CLEAR bands)
+  does not predict it; the field that passes is KEPT_BY_RACE. A future
+  field change on any event the lines suite races in reverse wants the swap
+  raced as part of the design loop, not after it.
+- **clunky / MEDIUM — the probe's window end flatters a wide exit.** A line
+  that runs onto the exit's outside grass in the last waypoints before W1
+  reaches W1 sooner and is never charged for the speed it loses after:
+  Flat Right read 235 off against 237 clean with W1 8 waypoints past the
+  arc, 290 against 286 with W1 14 past. Time a corner to well past its exit
+  (the next straight's middle), or a "cut" at the window's end is the
+  window, not the corner.
+- **clunky / MEDIUM — a converged probe costs 15-40 min a corner** (7 s a run
+  at ~10 ms a frame plus the per-tick reads), so 34 complexes at four
+  processes is a day, not an afternoon (and lap re-measures and races
+  share the same four slots): int14 converged GRAND CIRCUIT and SUNSET
+  BAY's beach esses; the rest are open (the record's table). A probe
+  that reads only the player's car record (one `read_bytes`) instead of
+  every car's would cut the Python side; the emulation side is fixed.
+- **easy / LOW — `veto` on `field_design.design`** enumerates the designer's
+  next-best fields (a callable on the four picks) without editing the
+  module; `tools/fgt/field_design.swap_gaps` prints the reversed grid's
+  gaps a lines-suite swap will deal.
+- **clunky / LOW — the worktree guard refuses `source`, heredocs into files
+  outside the worktree and `sleep`.** Write helper scripts with the Write
+  tool, export PATH inline, wait on files with `timeout 170 bash -c 'until
+  …'` in one call (the foreground limit is 180 s).

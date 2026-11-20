@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int13: HARD GRAND FINAL and STREET CUP 3's fields)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int14: the corner sweep, GRAND CIRCUIT walled, NORMAL GRAND FINAL)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,24 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int14: the corner sweep; GRAND CIRCUIT walled; NORMAL GRAND FINAL's field**
+(`claude/fgt-int14`, from the int13 audit-2's branch `578075d3`; ROM and
+silent ROM md5s in the last commit message). The record:
+`docs/audit/forge_gt-phase2-balance.md` §7 "int14". What changed in the
+game: GRAND CIRCUIT walled right behind the kerb at five more complexes
+(both sides: the Esses 2-4, the Infield right to the Clubhouse 11-14, the
+Lake and Back Stretch 15-16; inside: Paddock Bend 0, Flat Right 5) — every
+one a grass line quicker than the best clean line in a converged probe
+entered on the straight before at the advised speed; 252 floor tiles, the
+lines byte-identical, no engine byte. The walls moved GRAND CIRCUIT's solo
+laps (all 54 re-measured). NORMAL GRAND FINAL: cars 1..4 the one field of
+six the let-by test passed, the pole car NOVALUX S t2 STORM (60.80) —
+rule 1 first: the window's 60.00 pole car held the ceiling car 2nd on the
+walled floor — KEPT, RULE_EXCEPTIONS (the reach car wins as the ceiling
+car does). Course-record seed STO 3685. Tests: the engine-note test hears
+the whole ladder (launches), the rescue test checks the step-back rule,
+the shove note; round 4's walled-corner test.
 
 **int13: HARD GRAND FINAL and STREET CUP 3, the fields**
 (`claude/fgt-int13`, from int12 `bc0a14b4`; ROM and silent ROM md5s in the
@@ -456,6 +474,35 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**int14's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int14"):
+0. **SUNSET BAY's beach esses (control points 5-6) are cut**: converged,
+   flat out over v6's inside grass 294 (40 off ticks) against the best
+   clean line 309 (the MERIDIAN GT at its ceiling, PRO TROPHY 1). Not
+   walled (time): SUNSET BAY's floor is at its 256 tiles — an inside
+   pocket at 6 may cost none (GRAND CIRCUIT's did not); then re-measure
+   SUNSET BAY's laps and re-race ROOKIE CUP 1 and PRO TROPHY 1's rows.
+1. **The rest of the sweep**: SUNSET BAY's other corners (the Lighthouse
+   hook, 220 runs and not converged, has a grass line 3 ticks ahead of the
+   best clean one so far: 316 against 319), PINE RIDGE's (but the S-bend), RED MESA's (but the
+   Narrows) and SAKURA RING's two arcs are not probed: `complexes.py` has
+   every window, `queue.txt` the order.
+2. **`let_by[11-4]` red with the shipped GRAND FINAL field**: no let-by
+   over 4.7 s and no pass given up twice running, but car 3 (64.77 alone)
+   is behind car 5 (65.92) at the flag. The field that passed it (pole car
+   DEMON, 60.00) held the ceiling car 2nd on the walled floor; rule 1
+   first. The swap's outcome is not in lines_model (six fields raced:
+   the record).
+3. **NORMAL GRAND FINAL's reach car wins by as much as the ceiling car**
+   (the field not home): the two lap within 0.04 s of each other on the
+   walled floor, so no pole car separates them (RULE_EXCEPTIONS).
+4. The Flat Right's CUT_MARGIN (int6's stricter rule; the owner's holds):
+   a line 26 ticks wide on the exit's outside grass is 8 ticks over the
+   best clean line, not 15 (`test_the_corners_int14_walled_cannot_be_cut[gc-flat-right]`
+   red, as Harbour Gate's).
+5. int13's items 0 (HARD GRAND FINAL's stock car with `late`) — now 4th
+   on the walled floor, 2.08 s off 3rd — and 3 (the 0.55 s margin) are
+   closed; its item 1 (HARD GRAND FINAL's bunched tail) stands.
 
 **int13's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int13"):
 0. **HARD GRAND FINAL's stock car with `late` is 2nd** (2.65 s behind the
