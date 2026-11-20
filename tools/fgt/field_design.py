@@ -229,8 +229,10 @@ STOCK_GAIN = 2.5
 # (int10) ...more where the race measured it: STREET CUP 2's first int10 field
 # put car 3 2.0 % a lap over the stock car's sweep lap, just 2.5 s over the
 # race, and the stock car (sweep) finished 3rd, 1.3 s behind it — its laps in
-# the field 43.85 / 44.33 against 43.13 alone (traffic on RED MESA's dirt)
-STOCK_GAIN_AT = {4: 4.0}
+# the field 43.85 / 44.33 against 43.13 alone (traffic on RED MESA's dirt); at
+# 4.0 s (car 3 +3.1 %) 3rd again, 0.77 s behind it: its laps from the back
+# 48.30 / 44.83 / 44.08 against car 3's 47.33 / 44.83 / 44.67
+STOCK_GAIN_AT = {4: 6.0}
 
 
 def stock_gain(e: int) -> float:
