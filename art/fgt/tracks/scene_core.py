@@ -372,6 +372,16 @@ class Fields:
         for pk in pockets:
             v0, v1, strip = pk[:3]
             lead = pk[3] if len(pk) > 3 else 0.0
+            # (int11, SUNSET BAY's Harbour Gate) a fifth element "inside":
+            # one corner walled on its inside only — the side its kerb is
+            # on and the side a cut takes — leaving the outside's run-off as
+            # it was (the floor's 256 tiles: walling both sides of an R 260
+            # arc costs ~25)
+            side = np.ones_like(self.zone)
+            if len(pk) > 4:
+                assert pk[4] == "inside" and v0 == v1, pk
+                sg = next(p.sign for p in cl.pieces if p.kind == "A" and p.vertex == v0)
+                side = self.right if sg > 0 else ~self.right
             arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
             s0, s1 = arcs[v0][0], arcs[v1][1]
             behind_kerb = None
@@ -393,9 +403,9 @@ class Fields:
             # ...and the OUTSIDE of its bends and its flat: the ground nearest
             # the chicane's own stretch of centre line is walled off past
             # the same strip, so no wide line runs round it either
-            self.zone &= ~((self.s >= s0 - lead) & (self.s <= s1 + lead) & (self.edge > strip))
+            self.zone &= ~((self.s >= s0 - lead) & (self.s <= s1 + lead) & (self.edge > strip) & side)
             if behind_kerb is not None:
-                self.zone &= ~behind_kerb
+                self.zone &= ~(behind_kerb & side)
         self.barrier = dilate(self.zone, 1) & ~self.zone
         self.runoff = self.zone & self.outside_corner & (self.edge > 22) & (tight > 0.45)
         b = border // 8

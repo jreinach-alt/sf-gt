@@ -25,15 +25,15 @@
   "surface_tiles": [
    88,
    22,
-   69,
+   68,
    28,
-   42,
+   47,
    3,
    0,
    0
   ],
-  "tiles_after": 252,
-  "tiles_before": 252
+  "tiles_after": 256,
+  "tiles_before": 256
  },
  "1": {
   "clockwise": false,

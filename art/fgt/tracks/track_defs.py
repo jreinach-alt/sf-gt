@@ -36,8 +36,14 @@ TRACKS = [
         # exit's outside grass just past the wall's end): int9 found a held
         # line cutting its inside grass 6 ticks quicker than the best clean
         # line; with no grass between road and wall a cut is a wall slide,
-        # which the owner accepts
-        fields=dict(pockets=((4, 4, "kerb", 200.0),)),
+        # which the owner accepts. (int11) Harbour Gate walled behind its
+        # kerb the same way, 180 texels either side, on its INSIDE only (the
+        # kerb's side and the cut's; the outside keeps its sand run-off): the
+        # int10 audit-1 (A1-2) found a braked line clipping its inside grass
+        # at the entry 3 ticks quicker than the best clean line. Both sides
+        # at 200 took the floor to 277 tiles, the inside at 200 to 258; the
+        # inside at 180 fits the 256 with nothing approximated
+        fields=dict(pockets=((0, 0, "kerb", 180.0, "inside"), (4, 4, "kerb", 200.0))),
         pts=[
             (520, 600, 260),      # 0 Harbour Gate: the last corner, onto the straight
             (2560, 600, 560),     # 1 Breakwater: flat-out right kink
