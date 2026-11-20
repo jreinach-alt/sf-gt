@@ -637,8 +637,12 @@ class Runs:
     the tick; without the restore it moved by 2). The car is then put on
     waypoint W0 at its top speed, facing along the line."""
 
-    def __init__(self, s: Session, track: int, w0: int, w1: int, end: int, side: int = -1):
+    def __init__(self, s: Session, track: int, w0: int, w1: int, end: int, side: int = -1, entry=None):
         self.s, self.track, self.w0, self.w1, self.end = s, track, w0, w1, end
+        # (int14) the speed the car is put on W0 at: the racing line's
+        # advised speed there (advised_speed), never more than the top
+        # speed — or (None) the top speed, as every window before int14
+        self.entry = entry
         self.side = side             # (int9) a W0 in a Y split: the branch it is put on
         self.path = s.g.load_path(track)
         self.n = len(self.path)
@@ -654,7 +658,8 @@ class Runs:
         x, y = (int(round(v)) for v in play.aim(path, w0, None, side=self.side))
         hd = path[w0][2]
         for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("FX", 128), ("FY", 128),
-                        ("H", hd << 8), ("VD", hd << 8), ("SPD", vmax), ("SPF", 0),
+                        ("H", hd << 8), ("VD", hd << 8),
+                        ("SPD", vmax if self.entry is None else min(vmax, self.entry)), ("SPF", 0),
                         ("WP", (w0 - 1) % self.n), ("STUCK", 0), ("LOST", 0)):
             s.m.write_bytes(W, base + FIELD[name] * 12, struct.pack("<H", v))
 
@@ -707,6 +712,37 @@ class Runs:
             pad = D.steer_to(c, *play.aim(path, c["WP"] + k, c, lat, side), dead=1.2)
             if st["brake_at"] is not None and (c["WP"] - st["brake_at"]) % n < n // 2 \
                     and c["SPD"] > brake_to:
+                pad["y"] = True
+            else:
+                pad["b"] = True
+            return pad
+        return self._drive(pad_for)
+
+    def line(self, k: int, lat1: float, lat2: float, wa: int, wb, frac: float, wr,
+             wb2=None, frac2: float = 1.0) -> tuple:
+        """(int14) The int13 audit-2's line family (its probe, aprobe.py, and
+        int14's corner sweep, p14.py): steering at the line's waypoint k
+        ahead, lat1 texels right of it until the car passes W0 + wa, then
+        lat2; brake zone 1 from W0 + wb until W0 + wr (None: the window's
+        end) down to frac of the top speed; brake zone 2 (wb2 not None) from
+        W0 + wb2 to the window's end down to frac2; the throttle otherwise
+        (wb None: no zone 1)."""
+        path, n, w0 = self.path, self.n, self.w0
+        span = (self.end - w0) % n + 2
+        vmax = self.s.g.cars()[0]["VMAX"]
+        wr = span if wr is None or wr < 0 else wr
+
+        def pad_for(_cars, c):
+            rel = (c["WP"] - w0) % n
+            if rel > n // 2:
+                rel -= n
+            pad = D.steer_to(c, *play.aim(path, c["WP"] + k, c, lat1 if rel < wa else lat2), dead=1.2)
+            tgt = None
+            if wb is not None and wb <= rel < wr:
+                tgt = frac
+            elif wb2 is not None and wb2 <= rel <= span:
+                tgt = frac2
+            if tgt is not None and c["SPD"] > int(vmax * tgt):
                 pad["y"] = True
             else:
                 pad["b"] = True
@@ -1106,6 +1142,292 @@ def test_grand_circuits_hairpins_cannot_be_cut(which):
     v0, v1, braked = HAIRPINS[which]
     runs = hairpin_runs(v0, v1, 10, 4, braked)
     no_shortcut(f"GRAND CIRCUIT's {which}, {BB.describe(7, BB.ceiling(7))}", runs)
+
+
+def advised_speed(track: int, w: int, path) -> int:
+    """(int14) the racing line's advised speed at waypoint w, in SPD units
+    (the path record's speed byte over the circuit's FGT_TRACKn_SPEED_UNITS)."""
+    import re
+    su = int(re.search(rf"FGT_TRACK{track}_SPEED_UNITS\s*=\s*(\d+)",
+                       (D.ASSETS / f"fgt_track{track}_meta.inc").read_text()).group(1))
+    return int(path[w][3] * 256 / su)
+
+
+def sweep_runs(track: int, event: int, model: int, v0: int, v1: int, before: int, after: int,
+               lines: list) -> dict:
+    """(int14) A corner complex from control point v0 to v1, the car `model`
+    at its ceiling on `event`'s grid (rivals parked, every run from one
+    state: Runs) put on the line on the straight `before` waypoints before
+    the complex at the racing line's ADVISED speed there (never more than
+    its top speed: the int13 audit-2's lesson — a window started inside a
+    corner complex at the top speed measures nothing), timed to `after`
+    waypoints past it. `lines`: Runs.line's family — the complex's coarse
+    grid and int14's converged probe's neighbourhoods of its best clean line
+    and its quickest line off the tarmac (on the floor before the wall and
+    after it); then field_sweep's drivers as they drive, late15 with its
+    throttle held, and held lines aiming 2, 3 or 4 ahead up to 24 texels
+    either side."""
+    import builds as BB
+    w0, w1, end = chicane_waypoints(track, v0, v1, before, after)
+    with Session() as s:
+        onto_grid(s, event, model=model, parts=sum(1 << p for p in BB.ceiling(model)))
+        D.to_green(s)
+        D.rivals_away(s)
+        path = s.g.load_path(track)
+        r = Runs(s, track, w0, w1, end, entry=advised_speed(track, w0, path))
+        runs = {f"line {ln}": r.line(*ln) for ln in lines}
+        runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late3", "sweep")})
+        runs["late15 held"] = r.driver("late15", held=True)
+        runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
+                     for k in (2, 3, 4) for lat in (0, -8, -16, -24, 8, 16, 24)})
+    return runs
+
+
+# (int14) every corner complex int14's sweep walled: (track, event, model at
+# its ceiling, v0, v1, before, after, the lines) — <resume>/int14_tools/p14.py,
+# a seed grid and a coordinate descent of the clean and the off-road classes
+# until a whole pass moves neither; the lines below are its grid's core and
+# each class's converged neighbourhood (k, lat1, lat2, wa, wb, frac, wr, wb2,
+# frac2: Runs.line)
+WALLED = {
+    # GRAND CIRCUIT's Esses (2-4): before the wall a held line aiming 4 ahead
+    # braked to 0.80 cut all three bends' insides, 434 (108 off ticks) against the best
+    # clean line 437; walled both sides behind the kerb: clean 437, no line off the tarmac
+    "gc-esses": (5, 11, 7, 2, 4, 7, 8,
+                      [(2, 0, 4, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 4, 4, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 0, 8, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 8, 8, 0, 4, 0.65, 21, None, 1.0),
+                      (2, -4, 4, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 4, 8, 0, 4, 0.65, 21, None, 1.0),
+                      (2, -8, 4, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 8, 4, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 0, 4, 0, 5, 0.65, 21, None, 1.0),
+                      (2, 0, 0, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 4, 0, 0, 4, 0.65, 21, None, 1.0),
+                      (2, 8, 0, 0, 4, 0.65, 21, None, 1.0),
+                      (4, 0, 0, 0, 4, 0.8, 33, None, 1.0),
+                      (4, 0, 0, 0, 1, 0.8, 33, None, 1.0),
+                      (4, 16, 16, 0, 1, 0.8, 33, None, 1.0),
+                      (4, -16, -16, 0, 1, 0.8, 33, None, 1.0),
+                      (4, 16, 16, 0, 4, 0.8, 33, None, 1.0),
+                      (3, 0, 0, 0, 4, 0.65, 33, None, 1.0),
+                      (2, 16, 16, 0, 4, 0.65, 33, None, 1.0),
+                      (3, -16, -16, 0, 4, 0.65, 33, None, 1.0),
+                      (3, 0, 0, 0, 1, 0.65, 33, None, 1.0),
+                      (2, 16, 16, 0, 1, 0.65, 33, None, 1.0),
+                      (2, 0, 0, 0, 4, 0.65, 33, None, 1.0),
+                      (2, 0, 0, 0, 1, 0.65, 33, None, 1.0),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+    # the chicane and the Clubhouse (12-14), W0 6 waypoints before the chicane
+    # (the int13 audit-2 A2-0's window): before, flat out over the inside grass 261 (59 off
+    # ticks) against clean 272; walled both sides: clean 272, no line off the tarmac
+    "gc-chicane-clubhouse": (5, 11, 7, 12, 14, 6, 6,
+                      [(2, -6, -6, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -10, -6, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -6, -10, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -10, -10, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -2, -6, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -14, -6, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, 2, -6, 0, 5, 0.82, 8, 14, 0.62),
+                      (2, -6, -6, 2, 5, 0.82, 8, 14, 0.62),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, 2, 0.9, 8, 14, 0.7),
+                      (3, -20, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -12, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -20, -20, 0, None, 1.0, 0, None, 1.0),
+                      (3, 12, 12, 0, 2, 0.9, 8, 14, 0.7),
+                      (3, -12, -12, 0, 2, 0.9, 8, 14, 0.7),
+                      (2, -10, -10, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, -6, -10, 0, 5, 0.82, 8, 14, 0.6),
+                      (4, 16, 16, 0, 0, 0.8, 21, None, 1.0),
+                      (4, 16, 16, 0, 3, 0.8, 21, None, 1.0),
+                      (2, -12, -12, 0, 2, 0.8, 8, 14, 0.6),
+                      (2, -6, -6, 0, 5, 0.82, 5, 14, 0.6),
+                      (2, -6, -6, 0, None, 1.0, 0, 14, 0.6),
+                      (2, -6, -6, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, -10, -6, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, -2, -6, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, -14, -6, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, 2, -6, 0, 5, 0.82, 8, 14, 0.6),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+    # the Infield right to the Clubhouse (11-14), from the straight after the
+    # West Hairpin: before, the quickest grass line 454; after, clean 444, no line off
+    "gc-infield-to-clubhouse": (5, 11, 7, 11, 14, 6, 6,
+                      [(2, -24, 8, 4, 4, 0.64, 31, None, 1.0),
+                      (2, -16, 8, 4, 4, 0.62, 31, None, 1.0),
+                      (2, -24, 8, 4, 4, 0.62, 30, None, 1.0),
+                      (2, -20, 8, 4, 4, 0.62, 31, None, 1.0),
+                      (2, -24, 8, 2, 4, 0.62, 31, None, 1.0),
+                      (2, -24, 4, 4, 4, 0.62, 31, None, 1.0),
+                      (2, -24, 0, 4, 4, 0.62, 31, None, 1.0),
+                      (2, -24, 8, 4, 4, 0.62, 31, None, 1.0),
+                      (3, 4, 0, 0, 3, 0.67, 31, None, 1.0),
+                      (3, 8, 0, 0, 3, 0.67, 31, None, 1.0),
+                      (3, 12, 0, 0, 3, 0.67, 31, None, 1.0),
+                      (3, -4, 0, 0, 3, 0.67, 31, None, 1.0),
+                      (3, 0, 0, 0, 3, 0.67, 31, None, 1.0),
+                      (3, 8, 8, 0, 3, 0.65, 31, None, 1.0),
+                      (3, 0, 0, 0, 2, 0.65, 31, None, 1.0),
+                      (3, 0, 8, 0, 3, 0.65, 31, None, 1.0),
+                      (3, 4, 4, 0, 3, 0.65, 31, None, 1.0),
+                      (3, 0, 4, 0, 3, 0.65, 31, None, 1.0),
+                      (2, -32, 0, 6, 2, 0.6, 31, None, 1.0),
+                      (2, -32, 8, 6, 2, 0.6, 31, None, 1.0),
+                      (3, 0, 0, 0, 3, 0.65, 31, None, 1.0),
+                      (3, 0, 0, 2, 3, 0.65, 31, None, 1.0),
+                      (2, -24, 8, 6, 2, 0.62, 31, None, 1.0),
+                      (2, -24, 8, 4, 2, 0.6, 31, None, 1.0),
+                      (2, -24, 8, 6, 3, 0.6, 31, None, 1.0),
+                      (2, -16, 8, 6, 2, 0.6, 31, None, 1.0),
+                      (2, -24, 8, 6, 2, 0.6, 30, None, 1.0),
+                      (2, -24, 0, 6, 2, 0.6, 31, None, 1.0),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+    # the Lake right and the Back Stretch right (15-16): before, 304 over the
+    # inside grass (19 ticks) against clean 306 (converged); walled both sides: clean 306, no line off
+    "gc-lake": (5, 11, 7, 15, 16, 7, 8,
+                      [(3, -16, -8, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -20, -8, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -12, -8, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -24, -8, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -8, -8, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -16, -12, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -20, -12, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -16, -16, 0, 5, 0.67, 17, None, 1.0),
+                      (3, -16, -8, 0, 5, 0.69, 17, None, 1.0),
+                      (3, -20, -8, 0, 5, 0.69, 17, None, 1.0),
+                      (3, -12, -8, 0, 5, 0.69, 17, None, 1.0),
+                      (3, -24, -8, 0, 5, 0.69, 17, None, 1.0),
+                      (3, -16, -4, 0, 5, 0.67, 16, None, 1.0),
+                      (3, -16, -4, 0, 5, 0.67, 14, None, 1.0),
+                      (3, -20, -4, 0, 5, 0.67, 16, None, 1.0),
+                      (3, -12, -4, 0, 5, 0.67, 16, None, 1.0),
+                      (3, -24, -4, 0, 5, 0.67, 16, None, 1.0),
+                      (3, -8, -4, 0, 5, 0.67, 16, None, 1.0),
+                      (3, -16, -4, 2, 5, 0.67, 16, None, 1.0),
+                      (3, -16, -4, 0, 5, 0.67, 15, None, 1.0),
+                      (3, -16, -8, 2, 5, 0.67, 17, None, 1.0),
+                      (3, -16, -4, 0, 5, 0.67, 13, None, 1.0),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+    # Paddock Bend (0): before, 228 with 8 ticks on the inside grass against
+    # clean 229; walled on its inside: clean 229, the quickest line off 236
+    "gc-paddock": (5, 11, 7, 0, 0, 10, 8,
+                      [(3, -12, 16, 10, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 12, 10, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 20, 10, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 8, 10, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 24, 10, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 16, 10, 9, 0.73, 16, None, 1.0),
+                      (3, -12, 16, 10, 8, 0.75, 16, None, 1.0),
+                      (3, -12, 16, 10, 9, 0.75, 17, None, 1.0),
+                      (3, -8, 16, 10, 8, 0.75, 17, None, 1.0),
+                      (3, -12, 16, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -12, 12, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -12, 16, 8, 9, 0.75, 16, None, 1.0),
+                      (3, -12, 20, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -16, 16, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -16, 12, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -20, 16, 8, 9, 0.75, 17, None, 1.0),
+                      (3, -8, 24, 10, 8, 0.75, 17, None, 1.0),
+                      (3, -8, 12, 10, 8, 0.75, 17, None, 1.0),
+                      (3, -8, 20, 10, 8, 0.75, 17, None, 1.0),
+                      (3, -12, 12, 10, 9, 0.75, 17, None, 1.0),
+                      (3, -12, 20, 10, 9, 0.75, 17, None, 1.0),
+                      (3, -12, 8, 10, 9, 0.75, 17, None, 1.0),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+    # Flat Right (5): before, 233 with 5 ticks on the inside grass at its apex
+    # against clean 239; walled on its inside: timed further past it (14 waypoints: a line run
+    # wide onto the exit's outside grass only gains on a window that ends there), clean 286,
+    # the quickest line off 290
+    "gc-flat-right": (5, 11, 7, 5, 5, 10, 14,
+                      [(3, -12, 8, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -12, 4, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -12, 0, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -12, 12, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -12, 16, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -12, 8, 10, 8, 0.75, 13, None, 1.0),
+                      (3, -12, 8, 10, 8, 0.75, 14, None, 1.0),
+                      (3, -20, 8, 10, 8, 0.75, 13, None, 1.0),
+                      (3, -8, 8, 10, 8, 0.75, 12, None, 1.0),
+                      (3, -8, 12, 10, 8, 0.75, 12, None, 1.0),
+                      (4, -16, -20, 0, 7, 0.8, 15, None, 1.0),
+                      (3, -4, 8, 10, 8, 0.75, 12, None, 1.0),
+                      (4, -20, -20, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -12, -20, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -24, -20, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -8, -20, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -16, -20, 0, 8, 0.8, 18, None, 1.0),
+                      (4, -16, -24, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -20, -24, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -16, -28, 0, 7, 0.8, 15, None, 1.0),
+                      (4, -24, -28, 0, 7, 0.8, 15, None, 1.0),
+                      (3, -24, 8, 10, 8, 0.75, 15, None, 1.0),
+                      (3, -16, 8, 10, 7, 0.75, 15, None, 1.0),
+                      (3, -16, 16, 10, 7, 0.75, 15, None, 1.0),
+                      (3, -24, 8, 10, 7, 0.75, 14, None, 1.0),
+                      (3, -24, 8, 10, 7, 0.75, 15, None, 1.0),
+                      (3, -24, 4, 10, 7, 0.75, 15, None, 1.0),
+                      (2, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (2, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (2, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (3, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (3, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (3, 16, 16, 0, None, 1.0, 0, None, 1.0),
+                      (4, -16, -16, 0, None, 1.0, 0, None, 1.0),
+                      (4, 0, 0, 0, None, 1.0, 0, None, 1.0),
+                      (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
+}
+
+
+@pytest.mark.parametrize("which", sorted(WALLED))
+def test_the_corners_int14_walled_cannot_be_cut(which):
+    """Int14 (the int13 audit-2 A2-0, and its sweep of every corner of every
+    circuit). The owner's binding rule, whole (no_shortcut), through each
+    corner complex int14 walled right behind the kerb — the record §7
+    "int14" has each one's converged numbers before the wall and after."""
+    import builds as BB
+    track, event, model, v0, v1, before, after, lines = WALLED[which]
+    runs = sweep_runs(track, event, model, v0, v1, before, after, lines)
+    no_shortcut(f"{which}, {BB.describe(model, BB.ceiling(model))}", runs)
 
 
 # --- what a career can bring (round 4's remediation; phase 2) --------------------------

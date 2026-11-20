@@ -193,6 +193,19 @@ TRACKS = [
             (2600, 2920, 140),    # 16 Back Stretch right
         ],
         start=(0, 900),
-        fields=dict(pockets=((6, 7, "kerb", 180.0, "inside"), (9, 10, "kerb", 180.0))),
+        # (int12) the East Hairpin walled right behind its inside kerb, the
+        # West behind both. (int14, the int13 audit-2 A2-0 and the sweep of
+        # every corner: a converged probe from the straight before each
+        # complex at the line's advised speed) walled right behind the kerb
+        # on both sides where a line over the grass beat the best clean one
+        # through a run of corners — the Esses (2-4), the Infield right, the
+        # chicane and the Clubhouse (11-14), the Lake and the Back Stretch
+        # (15-16) — and on the inside of a single corner — Paddock Bend (0),
+        # Flat Right (5); 180 texels either side; 252 floor tiles. Turn One
+        # (1) and the Stadium left (8) tie (a grass line no quicker than the
+        # best clean one): the record §7 "int14"
+        fields=dict(pockets=((6, 7, "kerb", 180.0, "inside"), (9, 10, "kerb", 180.0),
+                             (2, 4, "kerb", 180.0), (11, 14, "kerb", 180.0), (15, 16, "kerb", 180.0),
+                             (0, 0, "kerb", 180.0, "inside"), (5, 5, "kerb", 180.0, "inside"))),
     ),
 ]
