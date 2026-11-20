@@ -367,8 +367,13 @@ def bump(event: int, max_scen: int = 3) -> dict:
     return {"event": event, "scenarios": res}
 
 
-def swap(event: int, driver: str, laps: int) -> dict:
-    """A reversed-pace grid (see the module)."""
+def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
+    """A reversed-pace grid (see the module). `deal` "held" (int10): the deal
+    of the five paces to the five grid places, of all 120, that holds the most
+    cars up — a rival at least 2 % quicker alone ON ITS OWN LINE than a car it
+    starts behind — then the most pairs out of order (the GRAND FINAL's int8 /
+    int10 fields, dealt by the INSIDE-line lap, put the quicker paces on the
+    slow WIDE line: laps alone within 2 % of each other, at most one pair)."""
     with Machine(str(play.ROM)) as m:
         g = LW._boot(m, event)
         track = g.g8("US_TRACK")
@@ -396,6 +401,20 @@ def swap(event: int, driver: str, laps: int) -> dict:
         paces = [{nm: cars[i][nm] for nm in ("AISPD", "AISPDD", "AITOP", "ACCROW")} for i in range(1, N)]
         paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], g.accrow(p["ACCROW"]), INSIDE,
                                             laps=2, aispdd=p["AISPDD"])[1])
+        if deal == "held":
+            import itertools
+            homes = [cars[i]["HOME"] for i in range(1, N)]
+            lap = {(k, h): LM.predict(tr, p["AISPD"], p["AITOP"], g.accrow(p["ACCROW"]), h, laps=2,
+                                      aispdd=p["AISPDD"])[1]
+                   for k, p in enumerate(paces) for h in set(homes)}
+
+            def score(perm):                     # perm[i]: the pace of car i + 1
+                t = [lap[(perm[i], homes[i])] for i in range(N - 1)]
+                held = sum(1 for j in range(N - 1) for i in range(j + 1, N - 1) if t[i] >= t[j] * 1.02)
+                out = sum(1 for j in range(N - 1) for i in range(j + 1, N - 1) if t[i] > t[j])
+                return held, out
+            best = max(itertools.permutations(range(N - 1)), key=score)
+            paces = [paces[k] for k in best]
         for i, p in zip(range(1, N), paces):
             for nm, v in p.items():
                 put(m, g, i, nm, v)
@@ -423,6 +442,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
         yield_max = {i: 0 for i in range(1, N)}
         crawl_run = {i: 0 for i in range(1, N)}
         crawl_max = {i: 0 for i in range(1, N)}
+        crawl_at = {i: None for i in range(1, N)}
         # (int6) the same reading with the ticks a car is LIFTING for a
         # let-by left out (CF_LET: the asker's pass, bounded by the let-by
         # rule's own 8 s, not a crawl), and the longest crawl spell's lifted
@@ -524,12 +544,19 @@ def swap(event: int, driver: str, laps: int) -> dict:
                 # stations ahead, on the road, free of contact
                 ahead = [cars[k]["SPD"] for k in range(1, N) if k != i and
                          0 < ((cars[k]["ST"] - c["ST"] + S // 2) % S) - S // 2 <= 8]
+                # (int10) and not on a dirt cell: there a car pulls at 3/4 of
+                # its row (int9), and every rival out of RED MESA's Narrows on
+                # the dry wash read 116-159 "crawl" ticks at stations 323-331,
+                # car 5 (never held up) among them — the dirt's pull, not a crawl
                 cr = c["SPD"] + 256 < c["TGTE"] and all(c["SPD"] + 256 < v for v in ahead) \
-                    and not c["HIT"] and not 2 <= c["SURF"] <= 4 and now - 200 > 300
+                    and not c["HIT"] and not 2 <= c["SURF"] <= 4 and now - 200 > 300 \
+                    and not tr.dirt(c["ST"] >> 1)
                 crawl_run[i] = crawl_run[i] + (now - tick) if cr else 0
                 crawl_lift[i] = crawl_lift[i] + (now - tick) if cr and c["LET"] else (crawl_lift[i] if cr else 0)
                 if crawl_run[i] > crawl_max[i]:
                     crawl_lift_max[i] = crawl_lift[i]
+                if crawl_run[i] > crawl_max[i]:
+                    crawl_at[i] = [c["ST"], c["LAP"], tr.dirt(c["ST"] >> 1)]   # (int10) where
                 crawl_max[i] = max(crawl_max[i], crawl_run[i])
                 cn = cr and not c["LET"]
                 crawl_run_nl[i] = crawl_run_nl[i] + (now - tick) if cn else (crawl_run_nl[i] if cr else 0)
@@ -561,7 +588,7 @@ def swap(event: int, driver: str, laps: int) -> dict:
         return {"event": event, "driver": driver, "alone": alone,
                 "laps": {i: [(b - a) / 60.0 for a, b in zip(v, v[1:])] for i, v in crossed.items()},
                 "rr": rr[:40], "rr_ticks": len(rr), "off": off, "yield_max": yield_max, "crawl_max": crawl_max,
-                "crawl_max_unlifted": crawl_max_nl, "crawl_lifted": crawl_lift_max,
+                "crawl_max_unlifted": crawl_max_nl, "crawl_at": crawl_at, "crawl_lifted": crawl_lift_max,
                 "pace": pace, "changes": changes, "final_order": orders[-1][1] if orders else None,
                 "passn": g.race("US_PASSN"), "place": g.race("US_PLACE"), "trace": trace,
                 "lets": lets + list(open_lets.values()), "aborts": aborts, "rp_ticks": rp,
@@ -955,7 +982,7 @@ def main() -> int:
     elif kind == "bump":
         out = bump(int(sys.argv[2]))
     elif kind == "swap":
-        out = swap(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]))
+        out = swap(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), *sys.argv[5:6])
     elif kind == "pslow":
         out = pslow(int(sys.argv[2]), sys.argv[3])
     elif kind == "pabrt":

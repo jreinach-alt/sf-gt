@@ -505,12 +505,17 @@ def test_menu_text_stays_inside_its_panels():
     sprites on the showroom wall (tuning phase 1's audit, A1-8) — on the
     tune shop's page only (tuning audit-2 A2-5: the exemption applied on
     every page, so a stray glyph there on HOME, the DEALER or the GARAGE
-    would have passed)."""
+    would have passed). And (int10) the tune shop's FINAL row, the final
+    drive the gearing added under the car (row 20, cols 2..14)."""
     panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
     fits = (1, 4, 9, 9)                          # the tune shop's FITS caption
+    # (int10) ...and its FINAL row (int9 gearing: the final drive, a setting
+    # shown on the showroom floor under the car, row 20 — menu.asm
+    # MDA_FIN_ROW — "FINAL < STD >", cols 2..14), on the tune shop's page only
+    final = (2, 14, 20, 20)
 
     def check(s, what, shop=False):
-        allowed = panels + [fits] if shop else panels
+        allowed = panels + [fits, final] if shop else panels
         for r, row in enumerate(s.text_rows()):
             for c, ch in enumerate(row):
                 if ch != " ":

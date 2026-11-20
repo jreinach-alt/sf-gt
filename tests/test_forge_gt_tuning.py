@@ -256,6 +256,14 @@ def test_brake_parts_shorten_the_stop():
 
 
 LEAD_IN = 240          # ticks of throttle from the grid of the oval before the corner
+# (int10) the grid these unsteered runs start from: STREET CUP 1's (NEON
+# HARBOR's long top straight). They were sized to SAKURA RING's front straight
+# (ROOKIE CUP 3) until int8 moved its start line onto the short straight after
+# the Lantern Step: there the held LEFT kept the tarmac 46 / 39 / 30 ticks
+# (PICO 13 / HALCYON C / MERIDIAN GT, under the 40 asked) and a throttle-only
+# run 344 of the 570 the manual-gears windows need; from STREET CUP 1's grid
+# 53 / 50 / 46 and 600+ (tools/fgt probe on the int10 build)
+CORNER_EVENT = 3
 
 
 def lead_of(t) -> int:
@@ -268,7 +276,7 @@ def corner_from_the_grid(model, parts, corner):
     the whole trace and how many ticks of the corner the car was on tarmac and
     untouched (a held LEFT from the last grid slot has about fifty before it
     runs out of road: the arc at 150 km/h is wider than the circuit)."""
-    tr = run(model, parts, [(LEAD_IN, {"b": True})] + corner, event=2)
+    tr = run(model, parts, [(LEAD_IN, {"b": True})] + corner, event=CORNER_EVENT)
     n = next((i for i, t in enumerate(tr[LEAD_IN:])
               if t["SURF"] != 0 or t["ev"] & (EV_WALL | EV_CONTACT)), len(tr) - LEAD_IN)
     return tr, n
@@ -430,7 +438,8 @@ def redline(model: int, gear: int, parts=()) -> float:
     return 16.0 * cb.div[gear - 1]
 
 
-def manual_grid(s: Session, model=2, event=2):
+def manual_grid(s: Session, model=2, event=None):
+    event = CORNER_EVENT if event is None else event
     s.g.boot_to_home()
     s.g.poke_career(credits=0, model=model, prog=11)
     s.g.set_options(manual=True)

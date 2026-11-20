@@ -612,7 +612,7 @@ def test_a_rival_held_up_by_a_slower_one_gets_by():
     no rival-rival contact (the kernel's hold), no wheel off the road, no
     give-way over 3 s and no crawl over 1.5 s (more than a texel a tick under
     its pace and every car ahead)."""
-    r = case("swap", 11, "parked", 3)
+    r = case("swap", 11, "parked", 3, "held")    # (int10: the deal that holds the most cars up)
     alone = {int(k): v for k, v in r["alone"].items()}
     # (quicker car, the slower car it started behind: a higher number is further up the grid)
     pairs = [(j, i) for j in alone for i in alone if i > j and alone[i] >= alone[j] * 1.02]
