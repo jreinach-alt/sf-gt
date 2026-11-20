@@ -566,11 +566,13 @@ def test_the_start_line_and_painted_run_off_drive_as_road(art):
     above kerb, and the Python model carried the same rule, so the
     tick-for-tick test agreed by construction. Here the expectation is the
     bible's: from rest, the same throttle gives the same speed on codes 0, 5
-    and 6 — and clearly less on grass."""
+    and 6 — and clearly less on grass. (int11: NEON HARBOR's pavement, its
+    painted run-off, is wall now — the int10 audit-1 A1-6 — so code 6 is
+    GRAND CIRCUIT's pit apron.)"""
     bible = (SUPERFORGE / "docs" / "fgt" / "art_bible.md").read_text()
     assert "| 5 |" in bible and "| 6 |" in bible, "the art bible no longer lists codes 5 and 6"
     found = {}
-    for event in (3, 0):                         # NEON HARBOR (painted run-off), SUNSET BAY
+    for event in (5, 0):                         # GRAND CIRCUIT (the pit apron), SUNSET BAY
         T = D.Track(CAT.EVENTS[event][1])
         spots = {}
         for ty in range(8, 504):                 # a tile of each surface, from the world file

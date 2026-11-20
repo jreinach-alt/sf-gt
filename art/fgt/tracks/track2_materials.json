@@ -120,7 +120,7 @@
     12,
     15
    ],
-   "surface": "pit",
+   "surface": "wall",
    "pixels": 133778
   },
   {
@@ -131,7 +131,7 @@
     15,
     18
    ],
-   "surface": "pit",
+   "surface": "wall",
    "pixels": 40942
   },
   {

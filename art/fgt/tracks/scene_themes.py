@@ -477,8 +477,19 @@ def theme_alpine(sc, cl, F, rng):
 def theme_city(sc, cl, F, rng):
     st = common_road_mats(sc, "#2c3040", "#343848", "#c8d0e0", "#e83878", "#f0f0f8",
                           "#40e0f0")
+    # (int11, the int10 audit-1 A1-6) the pavement — NEON HARBOR's painted
+    # run-off, the one-tile strip between the road's edge and the walls —
+    # is WALL: the owner's rule names run-off ("no grass, sand or run-off
+    # line may beat the best clean line"), and as surface 6 (pit) the kernel
+    # drove it as road, so a line over it was the quickest through the
+    # corners. Given grass's surface it still paid (grass drags 5/256 a
+    # tick: a few ticks' clip is cheap) — the walls stand right behind the
+    # kerb instead, as at every other walled corner, so a line onto the
+    # pavement is a wall slide (accepted: "No change needed to hitting the
+    # wall behavior."). Its look is unchanged; no rival line or lane comes
+    # within six texels of it, and the lines bake byte-identical
     mats(sc, [
-        ("pave", "#586078", PIT), ("pave_l", "#707890", PIT),
+        ("pave", "#586078", WALL), ("pave_l", "#707890", WALL),
         ("wall_k", "#141824", WALL), ("wall_m", "#38425c", WALL),
         ("lamp_c", "#40e8f0", WALL), ("lamp_m", "#f850b0", WALL),
         ("ground", "#1c2030", WALL), ("ground_l", "#262c40", WALL),

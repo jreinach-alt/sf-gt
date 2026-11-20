@@ -262,7 +262,7 @@ road edge is 4 screen pixels per texel at the bottom of the frame.
 | 3 | sand / gravel | very heavy drag |
 | 4 | wall / barrier | solid |
 | 5 | start line | road |
-| 6 | pit / painted run-off | road |
+| 6 | pit (GRAND CIRCUIT's pit apron) | road. Not run-off: NEON HARBOR's pavement, the painted strip between its road edge and its walls, was surface 6 until int11 and is surface 4 (wall) since — the owner's rule: no run-off line may beat the best clean line; as grass it still paid |
 | 7 | dirt (int9) | the circuit, not run-off: its own grip table (lower, and each GRIP level worth more), 3/4 of the pull, 13/16 of the brakes, a 10° held drift; no cap, no drag; dust and the gravel rumble |
 
 Dirt is a stretch of the lap, not a verge: RED MESA's dry wash (the braking
