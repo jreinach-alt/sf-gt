@@ -1,0 +1,78 @@
+**int10: the integration and the final balance pass** (`claude/fgt-int10`,
+from int9 split `b62cc6a0`, with int8 pause `a0d884a4`, int9 width/dirt
+`46317353` and int9 gearing `2a35aa4b` merged; ROM md5s in the last commit
+message).
+
+*The merges.* Every conflict was resolved by keeping both features:
+
+| where | one side | the other | int10 |
+|---|---|---|---|
+| `fgt_lines.asm`, `state.toml` `lnb` | the split's BS/BN/B/BSIDE at words 17..20 (21 words) | width/dirt: the dirt's DF/DT at words 17..18 (19 words) | 23 words: the split at 17..20, the dirt at 21..22; `fgtl_arm` indexes `fgtl_trk` at track × 46 |
+| `trackgeom.py` | `CenterLine(splits=)` | `CenterLine(widths=, dirt=)` | all three |
+| `lines_model.predict` | `standing` (int8); the acceleration row itself (gearing) | `aispdd` (width/dirt) | all three; every caller passes the dirt pace (`race_time`, `gearing.proxy_laps`, `lines_model.main`, `lines_watch`, the swap case) |
+| `play.py` driver | `play.aim` (split); `unstick` (gearing) | two waypoints ahead on dirt | `aim(path, wp + (1 when unsticking, 2 on dirt, else 3))` |
+| round 4's shortcut probe | off-tarmac and wall ticks counted apart (int8) | dirt (7) is road: off = surface 2..4 | off = 2..4, wall ticks apart |
+| `test_fgt_tracks` racing line | the split's branch points | `TC.ROADLIKE` (dirt) | branch points checked against `ROADLIKE` |
+| `state.toml` | the pause's words (int8) | the gearing's `accrow` / `pgear` / `pdiv` | all; the car block 70 fields (width/dirt's two) |
+| `fgt_stats` claim | gearing 16,384 B | width/dirt's GRIPD / AISPDD | 16,640 B (the blob 16,624); GRIPD at the gearing's 32 bands; claim sites re-packed (`blob_order.py --write`) |
+| `fgt_race.asm` | gearing's US_ACCROW asserts | the claim covering AISPDD | both; `fgtr_pull`'s 3/4 on dirt applies to the US_ACCROW pull (the dirt test against the mirror, every tick) |
+| `field_sweep.level_rows`, `fgt_model.Rows` | the gearing's per-car rows | AISPDD, GRIPD | both |
+| `solo_laps.json`, `tracks_report.json` | | | re-measured / regenerated |
+| tests | `test_manual_gears…` launched unsteered on int7's SAKURA RING start | int8 put the start on the short straight after the Lantern Step | compared while every run is on the tarmac |
+
+Clean build after the gearing merge: ROM0 1,517 B free (int9 split 2,010;
+gearing alone 2,131), FARCODE 24,932 B free.
+
+*Step 2, the five known issues:*
+
+1. **int9's in-game width/dirt shots were a teleport artefact, not a render
+   bug.** They were taken by restoring work RAM at the green and writing the
+   car to a far waypoint: the floor streams round the camera incrementally,
+   so the camera jumped onto ground the VRAM had never received. Reproduced
+   (`assert_floor_matches_world` at the teleported points): 1,269 of 1,586,
+   1,406 of 1,485 and 1,538 of 1,611 visible tiles not the world's. Driven
+   there in a race (`late`, the MERIDIAN GT, PRO TROPHY 1 and STREET CUP 2):
+   every visible tile matches the world at every shot, and in a floor check
+   every 15 frames (155 round SUNSET BAY, 121 round RED MESA, 0 mismatched).
+   Every int9wd in-game view is re-shot by driving (`<resume>/int10_shots/`).
+   Driven, the dirt at a distance ran into the desert pan and the cliff
+   shade: the earth is a step darker and greyer (`#6c5044`, berm `#34241c`;
+   luma ~88 against the pan's ~137, was ~98).
+2. **RED MESA's Narrows has its chevrons back** — six, as on int7 (four
+   before the first corner, two before the second), on the dirt in
+   `chevron_d`: the chevron paint with surface DIRT (in the tarmac's paint a
+   chevron could turn a dirt tile into tarmac by majority; that is why int9
+   left them off).
+3. **SUNSET BAY's Shell Corner is walled right behind its kerb**, 200 texels
+   either side (`pockets=((4, 4, "kerb", 200.0),)`; at 120 a held wall
+   slide ran onto the exit's outside grass past the wall's end: 201 ticks
+   with 9 grass ticks). Measured (the MERIDIAN GT at its ceiling, one state,
+   before the gearing merge): best clean 220 (1133 from W0 + 6, 8 texels
+   in; late as it drives 228, late3 231, sweep 235), the only line off the
+   tarmac 248 (one tick), the quickest held line a wall slide, 201 — a gain
+   of 19 ticks, accepted. `test_sunset_bays_wide_straights_open_no_line_off_the_tarmac[shell-corner]`
+   is a passing test of the rule (was a strict xfail). The wall's tiles
+   took the floor to 257; the beach umbrellas' shade now stays in its own
+   tile (5 tiles → 2): 252, nothing approximated.
+4. **The scripted driver's pass offset is fixed**: 15 texels (PASS_EDGE 9
+   inside the narrowest road), no longer read from the width ahead.
+5. **The lines tests** (on the build before the gearing merge). ROOKIE CUP
+   2's swap rival off the road was car 1 — dealt the field's quickest pace
+   at the back, beside the player's stock car — which held its WIDE line (0
+   texels off) until the sweep's driver, pulling out round a train of
+   slower rivals, leaned on it through a bend at PINE RIDGE's stations
+   157–170 for ~105 contact ticks and pushed it 28 texels off; it eased back
+   at the kernel's rejoin rate: 181 ticks off the road. Not the field's car
+   and line: the test now tells a shove from a car leaving the road
+   (`off_spells`: none leaves the road without contact from the player's
+   car in the 2 s before; back on it within 5 s of the last contact: 117
+   ticks measured). The other three: US_PASSN 2 against 3 (the kernel counts
+   a pass four stations clear, PS_GOT; the third "ahead when it ended" was
+   1 → 2, which dropped back and went home 3.68 stations ahead — the test
+   counts the kernel's passes and checks an uncounted one ended under four
+   stations clear; green); the contact hold at station 348 (the car ahead in
+   fgtl_seek's window on two hold ticks, neither the rival's turn — seek
+   runs one tick in four in the hold; the test reads the window on the
+   rival's turns; green); the reversed swap's held-up cars (GRAND FINAL: on
+   int8's field the deal by INSIDE-line lap put the quicker paces on the
+   slow WIDE line, laps alone 61.33–62.58 s, no pair 2 % apart).
