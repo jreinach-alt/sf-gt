@@ -1607,6 +1607,158 @@ wall, RED MESA's dirt and chevrons (every int9wd view under its own name),
 SAKURA RING's Lantern Step, NEON HARBOR's split, the pause menu, ROOKIE
 CUP 2's field strung out and its result.
 
+**int11: the int10 audit-1 remediation** (`claude/fgt-int11`, from the
+audit's branch at `0a240dad`; ROM md5s in the last commit message). The
+audit: `docs/audit/forge_gt-int10-audit-1.md`. Every shortcut probe below
+drives the player's car from ONE restored state (round 4's `Runs`
+plumbing: work RAM written back before each run, the car on W0 at its top
+speed, the rivals parked) and counts, per tick, the car's surface, the
+race's wall event AND the floor under the car (`fgt_drive.Track.surface`,
+which sees painted run-off). Each probe is a grid and then a LOCAL
+REFINEMENT of each class until it stops moving (coordinate descent from
+the class's best: aim ±1 waypoint, offset ±2 / ±4 texels, brake point ±1
+waypoint, target ±0.01 / ±0.02 of VMAX; classes clean, clean-or-wall-slide,
+off the road). Tools and every result file: `<resume>/int11_tools/`
+(`probe2.py`, `summ.py`, `cut/*.json`).
+
+*A1-2 (HIGH), SUNSET BAY's Harbour Gate.* Walled right behind its kerb as
+Shell Corner, 180 texels either side, on its INSIDE only (`pockets`
+`(0, 0, "kerb", 180.0, "inside")`; `scene_core.Fields` takes the fifth
+element). The floor decided the shape: both sides at 200 took SUNSET BAY
+to 277 tiles, the inside at 200 to 258, the inside at 180 to 256 with
+nothing approximated. Re-rendered (Blender 4.2.3), `tracks_convert
+--check` OK, the lines re-baked byte-identical.
+
+| Harbour Gate (MERIDIAN GT ceiling, PRO TROPHY 1) | best clean | quickest line with grass under it |
+|---|---|---|
+| int10, the suite | 275 | 275 (84 ticks off: a tie) |
+| int10, the audit's probe | 267 | 264 (31 ticks, the inside at the entry) |
+| int10, int11's probe | 258 | 255 (6 ticks, the inside at the apex) |
+| int11 (walled), converged probe (372 runs) | **253** (aim 4, 16 out, braked to 0.78 from W0 + 11) | **255** (1 tick, the exit's outside) |
+| int11, the suite (widened) | **253** | 255; 257 with 31 ticks on the exit's outside |
+
+The inside grass lines are wall contacts now; no grass line beats the
+clean one. The suite's braked search is widened to the audit's resolution
+and past it (aim 3–4 at −8..+8 texels from W0 + 5/6 to 0.78–0.88; the wide
+entry, aim 3–4 at −24..−16 from W0 + 8..11 to 0.76–0.80): without the
+wide entry its clean reference read 267 and a line with one grass tick at
+the exit (265) "beat" it. **Left red:** int6's stricter CUT_MARGIN — a line
+run wide onto the exit's outside grass for 31 ticks takes 257, 4 over the
+best clean line, not 15. Walling the exit's outside as well was tried (256
+tiles, from 40 to 180 texels past the arc): the clean line fell to 250, and
+a line wide on the ENTRY's outside grass (17 ticks) took 255, 5 over it —
+the same red one corner earlier. Only both sides walled the whole way would
+hold the margin (277 tiles); not shipped. The owner's rule holds.
+
+SUNSET BAY's solo laps, re-measured on the final ROM (`7e34af7f…`): all
+52 measured since the gearing (every lap the rules read, and the rest on
+the circuit) are the int10 laps to the hundredth — no lap moved, so
+ROOKIE CUP 1's and PRO TROPHY 1's target rows stand as raced at int10
+(`solo_laps.json` carries the new ROM's md5 for the circuit). Shell
+Corner's widened test: best clean 214, its wall slide 200 — passed.
+
+*A1-13, PINE RIDGE's S-bend (control points 9–10, AEGIR LM ceiling, WORLD
+GP 2).* Two independent probes (a 104-run and a 120-run grid round the
+audit's lines, each refined to a stop) converge on the same pair: **best
+clean 230** (aim 3, on the line, braked to 0.46 from W0 + 9), the quickest
+line with grass under it **231** (1 tick at waypoint 156). The audit's 236
+grass line is 6 ticks slower than the converged clean line: no wall, no
+test needed; recorded here.
+
+*A1-6, painted run-off.* (a) `Runs._drive` (round 4; the split test reuses
+it) reads the floor under the car as well as `CAR_SURF`: a paint tick
+counts as off the tarmac. (b) The survey:
+
+| circuit | surface-6 cells | where | lines over it vs the best line off it | verdict |
+|---|---|---|---|---|
+| SUNSET BAY, PINE RIDGE, RED MESA, SAKURA RING | 0 | — | — | nothing to cut |
+| GRAND CIRCUIT | 812 | the pit lane's apron, behind its pit wall, reachable only across 3+ cells of grass | 12 lines aimed 40..64 texels right down the start straight: none touched it, every one 212+ ticks slower (928+ grass ticks) | not usable |
+| NEON HARBOR | 2,725 | the pavement: a one-cell strip between the road's edge and the walls, everywhere (depth 1 from the road) | Pier Head 172 vs 184, Customs House 182 vs 190 (no clean line exists: the AEGIR LM at its ceiling touches a wall in every line; the reference is the best line off the paint); Signal Tower 372 vs 387 / 367 vs 421 (the audit) | **cuts pay, every corner probed** |
+
+(c) The smallest change, from data. Grass's drag in the floor data was
+tried first (one material pair's surface flag): it still paid — Pier Head
+170 (10 ticks on the pavement) vs 185, Customs House 185 vs 192 — a few
+ticks of grass drag (5/256 a tick above its cap) cost nothing. As WALL —
+the construction of every walled corner: nothing between the road and the
+wall — NEON HARBOR's floor has road, kerb, wall and the start line only, so
+every line through every corner is clean or a wall slide (accepted):
+Pier Head's quickest line 175, Customs House 189, the next corner 179, all
+wall slides. One surface flag (`scene_themes.py` `pave`, `pave_l`): no
+tile, no pixel, no line moved (196 tiles; the lines re-bake byte-identical).
+Wall physics untouched. (d) No rival line or lane comes within 6 texels of
+a surface-6 cell on any circuit (`lines_paint.py`: every line and lane as
+the kernel interpolates it, every 1/16 station, centre and ±6 texels), and
+the bake with paint read as off the road is byte-identical — the rivals'
+laps cannot move. NEON HARBOR's solo laps, re-measured on the final ROM:
+32 of the 45 since the gearing moved, by 0.08 s at most (0.1 %; a bracket
+driver's line that brushed the pavement now brushes a wall), written to
+`solo_laps.json`. The target rows raced again on the final ROM (round 4's
+`test_no_car_a_new_career_brings_wins_on_neon_harbor`): STREET CUP 1's
+reach build 2nd, the leader +1.85 s; PRO TROPHY 3's NOVALUX S +
+INTERCOOLER, RACE COMPOUND 2nd, +1.33 (int10: +1.3) — decision 3 holds.
+
+What the wall moved: two tests that time lines riding NEON's walls.
+**The Dog-Leg** (`test_the_dog_leg_cannot_be_taken_flat_out`, STREET CUP
+1's HALCYON C stock): int10 flat out 596 against braked 563 (its best
+braked lines ran over the pavement); on the int11 floor its braked grid
+read 620 (riding the wall) against flat out 626 — red. A converged probe
+(151 runs) found the clean braked line its grid missed: from W0 + 11 to
+0.68 of the top speed, 533 (held to W1 as the test holds it, 563). The
+test now includes those lines: flat out 626 against braked 563, a
+braking zone by 63 ticks — passed (`1 passed … in 320.23s`). **Left red:
+the split's mirror runs** (`test_neither_branch_is_quicker_for_any_car[0, 5, 7]`): each
+branch's BEST run still matches the other's within 3 ticks (the owner's
+"neither branch is a shortcut" holds), but single braked runs that ride
+the walls now differ by 4–17 ticks between the two branches (wall ticks 46
+against 34): the walls' lattice is not mirror-exact where the pavement was.
+Both read the walls at the road's edge, which the owner's decision 1
+accepts; reverting the pavement to paint would bring them back and the cut
+with them.
+
+*A1-1, the crawl measure* (`tests/fgt_lines_cases.py`): a crawl tick now
+needs a car in the 8-station window ahead; the dirt exclusion is gone.
+GRAND FINAL's swap: longest crawls {1: 6, 2: 1, 3: 0, 4: 0, 5: 0} (car 2
+was 95) — the red resolves on its merits; ROOKIE CUP 2's give-way 10;
+WORLD GP 1 and STREET CUP 3 genuinely-quicker passed.
+
+*The test-construction reds.*
+
+* ROOKIE CUP 1 from pole: the contact count takes only contacts a rival
+  makes (the rival level with the player's car or behind it along its
+  heading). 0 (and 25 ticks of the sweep's script running into the leader
+  ahead of it); all seven start cases pass.
+* WORLD GP 1's nailed start: the premise is now "a plain start is not
+  already clear of rival 4" (a car's length, 2 × FGT_CAR_RADIUS), every
+  assertion reported before the test fails. [0]: plain −7, rocket +24 at
+  1 s, +64 at 2 s; [9]: plain 0, rocket +32, +52 — both pass.
+* The engine note: flat out and steered from STREET CUP 1's grid until the
+  car first leaves the tarmac or touches a wall (538 frames, NEON
+  HARBOR's start straight). **Left red, reported, not loosened**: the rev
+  steps heard for 8 frames or more are 15..22 (span 7); the same run on the
+  build without the gearing (`689e90ce`) hears 12..21 (span 9) — genuinely
+  narrower at the bottom, where a real gearbox runs the needle through the
+  low steps in first gear in 1–3 frames each. Both are under the 14 the
+  test asks; the old run met it only on the grass. The pitch range heard is
+  wider (977..3632 against 977..3412; `probe_note2.py`).
+* Manual gears: from STREET CUP 1's grid every run keeps the tarmac for the
+  whole 420 ticks (int10 accepted 240 on SAKURA RING) — passed; the old
+  window holds on the gearing model.
+
+*Found on the way, not fixed (out of int11's scope):*
+* **GRAND CIRCUIT's East Hairpin (6–7): a grass cut beats the converged
+  clean line, 240 against 244** (AEGIR LM ceiling, GRAND FINAL; 25 ticks on
+  the inside grass at waypoints 111–113; 130 runs, the clean search refined
+  six rounds from 279 to 244). The West Hairpin (9–10) ties: 224 = 224 (one
+  grass tick). No test covers either. The same remedy as SUNSET BAY (the
+  inside behind the kerb) would close it; GRAND CIRCUIT has 46 tiles spare.
+* **GRAND CIRCUIT's surface patches are not counted as grass anywhere.**
+  `tracks_report.json` lists 383 patch cells (tile ids 203–209); the
+  converter's `TILES_USED` is 210, so `lines_bake.floor_map`'s "patch tiles
+  as the grass they were drawn as" (`mp >= used`) marks none of them, and
+  no probe sees them (they read road). A line over them is a cut no
+  `CAR_SURF`- or floor-reading probe can see — the paint problem again, on
+  another surface. (HANDOFF §4 item 4 already asks whether to keep them.)
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

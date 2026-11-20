@@ -632,3 +632,78 @@ Cross-reference: `docs/audit/forge_gt-int10-audit-1.md`.
   as a red to investigate, not a pass. Only the corners someone already
   suspected are tested: PINE RIDGE's S (9–10) has no test and a probable
   6-tick grass gain.
+
+## int11 — the int10 audit-1 remediation (2026-11-20)
+
+Cross-reference: `docs/audit/forge_gt-int10-audit-1.md`; the record
+`docs/audit/forge_gt-phase2-balance.md` §7 "int11".
+
+- **surprise / HIGH — a shortcut verdict moves with the clean search, in
+  both directions.** Harbour Gate after its wall: the audit's grid (aim 3–4
+  ahead, −8..+8 texels, braked from W0 + 5/6) read best clean 267 and found
+  a line with one grass tick at the exit at 265 — a red. Local refinement
+  of BOTH searches (coordinate descent from each class's best: aim ±1,
+  offset ±2/4, brake point ±1, target ±0.01/0.02) walked the clean line to
+  253 (a wide entry, braked a waypoint later), and the quickest grass line
+  to 255. PINE RIDGE's S the same way: the audit's 242 clean / 236 grass
+  became 230 clean / 231 grass. A grid plus a local descent of each class
+  until neither moves is the minimum; a fixed grid in one test is a sample.
+- **surprise / HIGH — grass drag does not close a run-off cut; a wall
+  does.** NEON HARBOR's pavement given grass's surface still paid: a line
+  clipping it for five ticks and riding the walls beat the best line off it
+  by 7–15 ticks (grass drags 5/256 a tick above its cap — a few ticks cost
+  nothing). The record already said it for grass ("a short cut at speed is
+  cheap"); it holds for any drag surface. The fix that works is the one
+  every walled corner uses: nothing between the road and the wall.
+- **clunky / MEDIUM — walling both sides of an R 260 corner costs ~25
+  floor tiles.** SUNSET BAY had 4 spare; Shell Corner's construction at
+  Harbour Gate took it to 277. The cut was on the inside, so a pocket now
+  takes a fifth element, "inside" (scene_core.Fields), and 180 texels of
+  lead fits (256). Count tiles before rendering anything walled
+  (`tiles.py`-style: unique 8 × 8 blocks of the indexed render).
+- **surprise / MEDIUM — a sidewalk surface is a material property, so one
+  line changes a whole circuit.** NEON's 2,725 pavement cells are one
+  material pair; changing its surface flag changed no tile, no pixel and no
+  rival line (the bake reads 2..4 as off the road either way: checked by
+  re-baking with the flag flipped before building). Probe that first — it
+  turns a "wall every corner" job into one line.
+- **surprise / MEDIUM — GRAND CIRCUIT's East Hairpin has a grass cut no test
+  covers** (found while surveying the paint): AEGIR LM at its ceiling, a
+  braked line 25 ticks over the inside grass at waypoints 111–113, 240
+  against the best clean line's 244 after six rounds of local refinement.
+  Not in int11's scope; recorded with its numbers for the next pass. Every
+  corner of every circuit wants the same converged probe, not only the ones
+  someone already suspected.
+- **clunky / LOW — the worktree guard refuses `source` with a heredoc and
+  `cd … && git …` chains**; scripts in the tools folder and plain one-git
+  commands work.
+- **surprise / LOW — the engine-note test cannot be fixed by measuring
+  properly.** Steered and kept on the tarmac (NEON HARBOR's start straight,
+  538 frames to the first corner), the steps heard for 8 frames or more are
+  15..22 on int11 and 12..21 on the build without the gearing: both under
+  the 14-step span the test asks. The old run met it only because the grass
+  held the revs low.
+- **surprise / MEDIUM — closing a run-off surface moves every test that
+  timed lines over it.** NEON HARBOR's pavement made wall: the Dog-Leg's
+  braked reference (563) had run over the pavement, and now hits the wall
+  (620), so "flat out is a quarter-second slower" went red until a
+  converged probe found the clean braked line the grid missed (533; the
+  test's own hold to W1: 563 against 626 flat out); the split's mirror runs
+  that ride the walls differ by 4–17 ticks. Before changing a
+  surface, list the tests whose best runs touch it (the floor under the car
+  per tick says so) and re-derive their references.
+- **clunky / MEDIUM — the solo-lap file mixes history with live laps.**
+  Keys without `@model.slot` are laps measured BEFORE the gearing (the
+  stock-fit test's "before"); re-measuring "every lap on the circuit"
+  re-times them on today's ROM (SUNSET BAY: +3..+7.6 s on five of them).
+  Only keys with `@` are written back; the re-measure must skip the others.
+- **surprise / LOW — `TILES_USED` counts the surface-patch tiles**, so
+  `lines_bake.floor_map`'s "patch tiles as grass" (`mp >= used`) marks none
+  of GRAND CIRCUIT's 383 patch cells; a probe looking for them by tile id
+  finds none either. Read `tracks_report.json`'s `surface_patch_ids`.
+- **surprise / LOW — `pgrep -f` in a wait loop matches the wait loop.** An
+  `until ! pgrep -f "remeasure.py NEON"` waiter never ended because its own
+  shell's command line holds the pattern (HANDOFF §5 warns of exactly this
+  for kills); killing "what it found" killed three waiters, one carrying
+  the merge step. Wait on a PID (`kill -0 $pid`) or an output file, never on
+  a pattern that appears in the waiting command.

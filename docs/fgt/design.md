@@ -915,9 +915,16 @@ the start line moves to the straight after it. Both chicanes are walled
 right behind the kerb on both sides, 120 texels either side of them. The
 owner on the walls: "No change needed to hitting the wall behavior." — so
 the rule is: no cut over grass, sand or run-off beats the best clean line;
-a wall slide is accepted (gain 1–3 ticks through the Lantern Step, 25
-through the bus-stop). A braking zone: every line that never brakes is
-46–52 ticks slower than the best braked one. The record §7 "int8";
+a wall slide is accepted. On the int10 floor (the SPARRA RS with its best
+two parts, from one state) a wall slide gains 10 ticks through the Lantern
+Step (486 on a braked line with 4 wall ticks against the best clean line's
+496; the int10 audit-1's finer search: 484 against 498) and 14 through
+the bus-stop (450 against 464). The Lantern Step is a braking zone for
+a line that keeps off its walls; the quickest line that never brakes,
+493, rides them (10 wall ticks, no grass) and is 3 ticks under the best
+clean braked line — accepted under the same rule. (int8 measured every
+never-braking line 46–52 ticks slower and wall-slide gains of 1–3 ticks;
+the int10 merges moved those.) The record §7 "int8", "int10", "int11";
 `test_sakuras_lantern_step_cannot_be_cut`.
 
 **NEON HARBOR's Warehouse split** (int9; the owner: "Y splits and merges.

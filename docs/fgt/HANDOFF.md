@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-19, int10: the integration and the final balance pass)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int11: the int10 audit-1 remediation)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,26 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int11: the int10 audit-1 remediation** (`claude/fgt-int11`, from the
+audit's branch `0a240dad`; ROM and silent ROM md5s in the last commit
+message). The record: `docs/audit/forge_gt-phase2-balance.md` §7 "int11"
+(every probe's numbers, the paint survey, what stays red). What changed in
+the game: SUNSET BAY's Harbour Gate walled right behind its kerb on its
+inside, 180 texels either side (the floor's 256 tiles: both sides would be
+277) — the inside grass cut is a wall contact now, best clean 253 against
+the quickest grass line 255; NEON HARBOR's pavement (the one-cell painted
+strip between the road's edge and the walls, surface 6, which the kernel
+drove as road and which paid 8–15 ticks a corner) is WALL — given grass's
+surface it still paid; as wall every line there is clean or a wall slide.
+No tile, pixel or rival line moved for it; wall physics and the rival AI
+untouched. PINE RIDGE's S (9–10) converged clean 230 against grass 231: no
+change. Tests: `Runs._drive` reads the floor under the car (paint); the
+Harbour Gate search widened; the crawl reading needs a car ahead (dirt
+counted again); the pole start counts only contacts a rival makes; the
+nailed start's plain premise is "not already clear"; the engine note runs
+steered on the tarmac; manual gears launch from STREET CUP 1's grid over
+the whole 420 ticks; code 6's drive test uses GRAND CIRCUIT's pit apron.
 
 **int10: the integration and the final balance pass** (`claude/fgt-int10`,
 from int9 split `b62cc6a0`; int8 pause, int9 width/dirt and int9 gearing
@@ -403,15 +423,40 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
-**int10's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int10", the reds):
-Harbour Gate (SUNSET BAY) has a held run-off line equal to its best clean
-line — wall it at the kerb as Shell Corner (the floor has 4 tiles to
-spare); SAKURA RING's Lantern Step is no longer a braking zone for the
-SPARRA RS + 2 on the gearing's pull (a wall slide, 3 ticks: accepted by
-the owner's rule, int8's margin red); the PINE RIDGE class overlap (1.8 %);
-the engine-note test's rev span on a real gearbox; two round-4 start
-tests (pole contact on ROOKIE CUP 1, WORLD GP 1's rival 4 level with a
-plain start); the GRAND FINAL swap's 95-tick corner-exit crawl.
+**int11's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int11"):
+0. **NEON HARBOR's walls at the road's edge (the pavement made wall) — the
+   owner's look.** It closes every pavement cut. The Dog-Leg stays a
+   braking zone (flat out 626 against a clean braked 563; the test's braked
+   grid is finer, its old best had run over the pavement). Left red: the
+   split's single mirror runs that ride the walls differ by 4–17 ticks
+   between the branches (each branch's BEST still matches the other's
+   within 3: neither is a shortcut) — compare mirror pairs only where both
+   are wall-free, or accept. NEON solo laps moved ≤ 0.08 s; both NEON
+   target rows re-raced and hold.
+1. **GRAND CIRCUIT's East Hairpin (6–7): a grass cut beats the best clean
+   line found, 240 against 244** (AEGIR LM ceiling, 25 ticks on the inside
+   grass; found by int11's survey, not in its scope). The West Hairpin ties
+   (224 = 224). Wall the East Hairpin's inside behind its kerb as Harbour
+   Gate (46 tiles spare), add a test, re-measure GRAND CIRCUIT's laps.
+2. **GRAND CIRCUIT's surface patches (383 cells, tile ids 203–209) are
+   invisible**: drawn as grass, driven as road, and `lines_bake.floor_map`'s
+   `mp >= TILES_USED` (210) marks none of them as grass. Decide (item 4
+   below) and, if kept, make the probes and the bake count them.
+3. Harbour Gate's CUT_MARGIN red: no grass line beats the clean one (253 /
+   255), but a line wide on the exit's outside grass (31 ticks) is 4 ticks
+   over it, not 15. Holding int6's margin needs both sides walled the whole
+   way (277 tiles: free tiles elsewhere on SUNSET BAY first) — or the owner
+   accepts the binding rule alone.
+4. Every corner of every circuit wants the converged probe
+   (`<resume>/int11_tools/probe2.py`), not only the suspected ones.
+5. Carried, accepted by the owner: the PINE RIDGE class overlap (1.8 %), the
+   HARD stock-car exceptions (PRO TROPHY 1, WORLD GP 2), ROOKIE CUP 1's int7
+   field, the Lantern Step's wall slides (its "braking zone" assertion red).
+6. The engine-note test: steered on the tarmac the steps heard (≥ 8 frames)
+   span 15..22 — narrower than the 12..21 the build without the gearing
+   gives on the same run (and both under the 14 asked): reported, not
+   loosened. The pitch range heard is wider (977..3632 against 977..3412).
+   The owner's ears decide.
 
 (Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`,
 `…-remediation-2.md` and `…-remediation-3.md` — the rivals' passing when
