@@ -1028,6 +1028,86 @@ def test_sunset_bays_wide_straights_open_no_line_off_the_tarmac(v, before, after
     no_shortcut(f"SUNSET BAY's control point {v}, {BB.describe(5, parts)}", runs)
 
 
+def hairpin_runs(v0: int, v1: int, before: int, after: int, braked: list) -> dict:
+    """(int12) GRAND CIRCUIT's hairpin from control point v0 to v1 with the
+    AEGIR LM at its ceiling (the GRAND FINAL's class car: the quickest car
+    the circuit sees), rivals parked, every run from one state (Runs): put
+    on the line `before` waypoints before the hairpin at its top speed and
+    timed to `after` waypoints past it. `braked`: (aim k waypoints ahead,
+    lat texels right of the line, brake from W0 + wb, to frac of the top
+    speed) — the corner's grid and the converged neighbourhoods of its best
+    clean line and its quickest line off the tarmac; then field_sweep's
+    drivers as they drive, late15 with its throttle held, and held lines
+    aiming 2, 3 or 4 ahead up to 24 texels either side."""
+    import builds as BB
+    w0, w1, end = chicane_waypoints(5, v0, v1, before, after)
+    with Session() as s:
+        onto_grid(s, 11, model=7, parts=sum(1 << p for p in BB.ceiling(7)))
+        D.to_green(s)
+        D.rivals_away(s)
+        vmax = s.g.cars()[0]["VMAX"]
+        r = Runs(s, 5, w0, w1, end)
+        runs = {}
+        for k, lat, wb, fr in braked:
+            key = f"braked to {fr} from {wb} aiming {k} ahead lat {lat}"
+            if key not in runs:
+                runs[key] = r.aim(k, lat, w0 + wb, int(vmax * fr))
+        runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late3", "sweep")})
+        runs["late15 held"] = r.driver("late15", held=True)
+        runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
+                     for k in (2, 3, 4) for lat in (0, -8, -16, -24, 8, 16, 24)})
+    return runs
+
+
+def grid(ks, lats, wbs, fracs) -> list:
+    return [(k, lat, wb, fr) for k in ks for lat in lats for wb in wbs for fr in fracs]
+
+
+# (int12) each hairpin: (v0, v1, the braked runs) — the corner's coarse grid
+# and the converged probe's neighbourhoods (aim, lateral, brake point,
+# target): <resume>/int12_tools/probe2.py, a grid and a local refinement of
+# the clean and the off-road classes until neither moves
+HAIRPINS = {
+    "east-hairpin": (6, 7, grid((2, 3, 4), (-16, 0, 16), (6, 8), (0.4, 0.5, 0.6))
+                     + grid((2, 3), (-20, -16, -12, -8, -4), (7, 8, 9), (0.44, 0.46))),
+    "west-hairpin": (9, 10, grid((2, 3, 4), (-16, 0, 16), (6, 8), (0.4, 0.5, 0.6))
+                     + grid((2, 3), (16, 20, 24, 28), (7, 8, 9), (0.44, 0.46))),
+}
+
+
+@pytest.mark.parametrize("which", sorted(HAIRPINS))
+def test_grand_circuits_hairpins_cannot_be_cut(which):
+    """Int12 (int11's survey: the East Hairpin's inside grass beat the best
+    clean line found, 240 against 244; the West tied, 224 = 224). The owner's
+    binding rule, whole (no_shortcut): through GRAND CIRCUIT's two hairpins
+    (control points 6-7 and 9-10, R 88 each side, a 180-degree turn) no line
+    that leaves the tarmac is quicker than the best line on it, and one off
+    it OFF_TARMAC ticks or more is CUT_MARGIN slower — with the GRAND FINAL's
+    class car, the AEGIR LM, at its ceiling (the quickest car GRAND CIRCUIT
+    sees).
+
+    Measured, the converged probe (a grid and a local refinement of each
+    class), the AEGIR LM at its ceiling: on int11 the surface patches (grass
+    drawn, road driven) hid both answers — the East's grass cut ran 19 ticks
+    over them, the West's best "clean" line (224) 17. With the patches gone
+    (int12, grass drives as grass): the East best clean 244 against a grass
+    line at 242 (24 ticks on the inside grass at waypoints 111-113), the
+    West 227 against 225 (18 ticks on the EXIT's OUTSIDE grass at 168-170,
+    run wide). So the East is walled right behind the kerb on its INSIDE,
+    180 texels either side (track_defs GRAND CIRCUIT `pockets`, Harbour
+    Gate's construction; no floor tile added): best clean 244, the quickest
+    line with grass under it 254 (15 ticks wide on the exit's outside), the
+    old cut a wall contact (639). The West's inside wall alone left its
+    exit's outside cut (225 against 227), so the West is walled behind the
+    kerb on BOTH sides, 180 texels either side (RED MESA's Narrows'
+    construction; 212 floor tiles): no line in the probe's grid leaves the
+    tarmac; best clean 227 — the record §7 "int12"."""
+    import builds as BB
+    v0, v1, braked = HAIRPINS[which]
+    runs = hairpin_runs(v0, v1, 10, 4, braked)
+    no_shortcut(f"GRAND CIRCUIT's {which}, {BB.describe(7, BB.ceiling(7))}", runs)
+
+
 # --- what a career can bring (round 4's remediation; phase 2) --------------------------
 # The builds come from the catalogue (tools/fgt/builds.py) and each one's
 # driver from the measured solo laps (tools/fgt/solo_laps.json: the best of

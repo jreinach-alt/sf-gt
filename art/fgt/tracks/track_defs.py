@@ -193,5 +193,6 @@ TRACKS = [
             (2600, 2920, 140),    # 16 Back Stretch right
         ],
         start=(0, 900),
+        fields=dict(pockets=((6, 7, "kerb", 180.0, "inside"), (9, 10, "kerb", 180.0))),
     ),
 ]

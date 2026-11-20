@@ -196,7 +196,7 @@
   "map_tiles_changed_pct": 0.0,
   "min_gap": 175.55895874977807,
   "name": "GRAND CIRCUIT",
-  "patch_first": 203,
+  "patch_first": 212,
   "path_n": 280,
   "speed_min": 1.9595917942265424,
   "surface_patch_cells": 0,
@@ -204,16 +204,16 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   86,
+   87,
    22,
-   70,
+   67,
    8,
-   12,
+   23,
    3,
    2,
    0
   ],
-  "tiles_after": 203,
-  "tiles_before": 203
+  "tiles_after": 212,
+  "tiles_before": 212
  }
 }

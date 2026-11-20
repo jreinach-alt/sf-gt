@@ -377,10 +377,14 @@ class Fields:
             # on and the side a cut takes — leaving the outside's run-off as
             # it was (the floor's 256 tiles: walling both sides of an R 260
             # arc costs ~25)
+            # (int12, GRAND CIRCUIT's hairpins) ...or a run of corners that all
+            # turn the same way (a hairpin's two arcs): its inside is one side
             side = np.ones_like(self.zone)
             if len(pk) > 4:
-                assert pk[4] == "inside" and v0 == v1, pk
-                sg = next(p.sign for p in cl.pieces if p.kind == "A" and p.vertex == v0)
+                assert pk[4] == "inside", pk
+                sgs = {p.sign for p in cl.pieces if p.kind == "A" and v0 <= p.vertex <= v1}
+                assert len(sgs) == 1, (pk, sgs)
+                sg = sgs.pop()
                 side = self.right if sg > 0 else ~self.right
             arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
             s0, s1 = arcs[v0][0], arcs[v1][1]
