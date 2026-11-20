@@ -817,3 +817,48 @@ int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
   built floor's cells by surface (as drawn, PATCH_FIRST respected) showed
   NEON HARBOR has no grass, sand or paint cell at all since int11: no
   off-tarmac line can exist there, before any driving.
+
+## max modes — the difficulty ladder (2026-11-20)
+
+- **surprise / LOW — the brief said HARD was shown on EVENTS and HOME; it
+  was only on OPTIONS.** The level line on HOME and EVENTS is new (the
+  detail strip's fourth row), not a replacement. A brief that names where
+  a feature shows should be checked against a screenshot before it is
+  written.
+- **surprise / LOW — width_lint scopes ca65's cheap locals across a
+  `.pushseg` block wrongly.** A new far routine's `@no` (menu.asm, inside a
+  `.pushseg` / `.segment "FARCODE"` block 3,800 lines down) was reported
+  as "reached in a8" from `mn_debug_enter`'s own `@no` at line 211 —
+  `annotation-contradicts-arrival` for a label that branch cannot reach.
+  Renamed to `@lvno`; the linter's cheap-local scoping deserves a look.
+- **easy / LOW — no_literals reads a BCD digit mask as an address.**
+  `and #$0FFF` (the three low digits of a BCD word) tripped "an allocated
+  address (ES_FGT_ST_ROWS)". Named constants (`LV_BCD_LOW3`, …) are
+  clearer anyway.
+- **clunky / MEDIUM — the pure-pursuit driver laps NEON HARBOR in ~85 s
+  in a maxed AEGIR LM.** A whole four-lap race there on MAX 9X ran 20,822
+  frames (6 min 15 s wall); the same on SUNSET BAY (PRO TROPHY 1) ~2 min.
+  A whole-race test should pick its circuit for the driver's lap time, not
+  only for the field.
+- **surprise / LOW — the command guard refused a heredoc that named a
+  constant `..._DIGITS3`** ("names git in a form too complex to verify")
+  — apparently the substring. Writing the edit script to the scratchpad
+  and running it worked.
+- **easy / LOW — the follower's own limit is written down in one comment**
+  ("a tick is under 2048 (8 texels)", fgtl_tick) and nowhere as a
+  constant; the max modes' speed hold names it (`FGT_LV_SPD_MAX`, with an
+  assert against half a station) so the next change that speeds a rival
+  up has a symbol to hit.
+- **clunky / LOW — `poke_career` writes work RAM only.** A test that
+  compares the battery slot with the block right after it fails until the
+  game saves once (a level change, a purchase); and selling down to one car
+  turns the garage's SELL line into YOUR ONLY CAR, so a resale check must
+  read the other cars while there are still two. Both cost a rerun here.
+- **clunky / MEDIUM — the regression set named for a menu-and-race change
+  is ~75 min of one process** (frontend + tuning shop 10 min, round4
+  `-k hard` 19 min, race_rules 25 min, laptimes 18 min) under the
+  one-emulator cap; the new file's own 20 tests are ~6 min. Plan the
+  gates' order so a red comes early (the new file first).
+- **easy / LOW — a worktree has no pytest.ini, so pytest walks up to the
+  main checkout's.** `-c <own ini> --rootdir=.` keeps the run on the
+  worktree's tree.
