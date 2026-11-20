@@ -405,8 +405,7 @@ RULE_EXCEPTIONS = {
                "wins by 1.9 s, the purse 3rd",
     (6, True): "PRO TROPHY 1 HARD: int7's field (KEPT); the window is empty on the gearing's laps; "
                "raced: the plausible BISON V8 wins by 3.5 s",
-    (11, True): "GRAND FINAL HARD: int7's field (KEPT); its pole car 0.09 s a lap over the window's "
-                "top; raced: the AEGIR LM at its ceiling wins by 5.2 s, the stock car 4th",
+    # int12 (GRAND FINAL HARD's pole car, DEMON since int12, is inside its window; removed)
 }
 
 
