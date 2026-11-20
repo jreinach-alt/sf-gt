@@ -1,6 +1,130 @@
 {
  "how": "A lap is a function of the car's five stat levels alone (the driving model\nreads nothing else of a car: tuning phase 1's remediation, verified to the\nhundredth on cars bought through the pad), so every lap is measured by\nwriting the rows five levels select into the player's car record at the\ngreen, the rivals parked away: `field_sweep.py --flying 1 --levels`, the\ncar put on the line before the circuit's slowest bend at its top speed and\ntimed over a lap from just past it (the same flying lap as a standing lap\nthen a flying one, `--solo --stop-laps 2`, in about half the time), by each driver of the\nbracket (field_sweep.DRIVERS: sweep, late, late3, brake \u2014 the owner's\n\"design against the best of the bracket\"; late10 and late15, the walls'\nriders, measured and reported apart).\n\nint9: a key A/T/G/B/H@MODEL.SLOT[.FINAL] is a lap of that car's own engine and gearbox (tools/fgt/gearing.py), measured on the ROM roms_int9 names; a key of levels alone is a lap of the curve every car drove by before int9 (roms), kept for the stock fit's comparison (tests/test_forge_gt_gearing.py)",
  "laps": {
+  "GRAND CIRCUIT": {
+   "10/7/9/10/10@4.1": {
+    "brake": 66.65,
+    "late": 66.9,
+    "late3": 66.52,
+    "sweep": 65.52
+   },
+   "11/10/12/11/10@7.0": {
+    "brake": 59.33,
+    "late": 62.32,
+    "late3": 61.38,
+    "sweep": 59.87
+   },
+   "12/11/13/11/11@7.0": {
+    "brake": 57.58,
+    "late": 60.47,
+    "late3": 61.28,
+    "sweep": 58.02
+   },
+   "12/11/13/12/11@7.0": {
+    "brake": 60.35,
+    "late": 60.38,
+    "late3": 61.03,
+    "sweep": 57.95
+   },
+   "6/4/4/4/7@1.0": {
+    "brake": 78.42,
+    "late": 77.15,
+    "late3": 77.78,
+    "sweep": 74.47
+   },
+   "6/4/7/6/6@4.0": {
+    "brake": 73.42,
+    "late": 73.83,
+    "late3": 73.97,
+    "sweep": 72.9
+   },
+   "8/8/8/7/6@3.0": {
+    "brake": 66.75,
+    "late": 67.5,
+    "late3": 67.03,
+    "sweep": 66.37
+   },
+   "9/6/7/6/6@4.0": {
+    "brake": 70.42,
+    "late": 70.48,
+    "late3": 70.57,
+    "sweep": 69.65
+   },
+   "9/8/4/4/3@3.0": {
+    "brake": 73.15,
+    "late": 70.3,
+    "late3": 71.35,
+    "sweep": 71.57
+   }
+  },
+  "NEON HARBOR": {
+   "10/10/10/9/9@5.1": {
+    "brake": 58.82,
+    "late": 57.85,
+    "late3": 58.35,
+    "sweep": 59.3
+   },
+   "10/10/11/9/8@6.0": {
+    "brake": 59.5,
+    "late": 58.38,
+    "late3": 58.93,
+    "sweep": 59.98
+   },
+   "11/10/11/10/9@6.1": {
+    "brake": 58.57,
+    "late": 57.55,
+    "late3": 58.02,
+    "sweep": 59.07
+   },
+   "4/3/5/5/6@2.0": {
+    "brake": 74.75,
+    "late": 73.53,
+    "late3": 74.13,
+    "sweep": 75.27
+   },
+   "6/4/4/4/7@1.0": {
+    "brake": 72.6,
+    "late": 71.57,
+    "late3": 72.18,
+    "sweep": 73.17
+   },
+   "6/6/4/4/3@3.0": {
+    "brake": 69.97,
+    "late": 68.9,
+    "late3": 69.58,
+    "sweep": 70.62
+   },
+   "7/5/5/5/6@2.0": {
+    "brake": 69.47,
+    "late": 68.27,
+    "late3": 68.8,
+    "sweep": 69.97
+   },
+   "8/7/9/9/10@2.1": {
+    "brake": 63.38,
+    "late": 62.28,
+    "late3": 62.72,
+    "sweep": 63.98
+   },
+   "8/9/9/8/8@6.0": {
+    "brake": 62.33,
+    "late": 61.13,
+    "late3": 61.67,
+    "sweep": 62.9
+   },
+   "9/6/7/6/6@4.0": {
+    "brake": 65.82,
+    "late": 64.58,
+    "late3": 65.18,
+    "sweep": 66.5
+   },
+   "9/8/4/4/3@3.0": {
+    "brake": 66.08,
+    "late": 64.98,
+    "late3": 65.63,
+    "sweep": 66.62
+   }
+  },
   "PINE RIDGE": {
    "10/10/10/9/9@5.1": {
     "brake": 53.67,
@@ -385,6 +509,8 @@
   }
  },
  "roms": {
+  "GRAND CIRCUIT": "2b3f08fe4d9b1656770c0ded4082b240",
+  "NEON HARBOR": "2b3f08fe4d9b1656770c0ded4082b240",
   "PINE RIDGE": "2b3f08fe4d9b1656770c0ded4082b240",
   "RED MESA": "2b3f08fe4d9b1656770c0ded4082b240",
   "SAKURA RING": "2b3f08fe4d9b1656770c0ded4082b240",
