@@ -199,9 +199,12 @@ PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace or
 # the flag, and PRO TROPHY 2's car 1 — 3.0 % the quicker — behind car 2 all
 # four, 0.2 s apart), and on NORMAL ROOKIE CUP 2 and STREET CUP 1
 # (NO_PASS_EVENTS: parked, car 3, 2.1 % and 2.0 % a lap the quicker, sat
-# behind car 4 to the flag, 0.5 s and 0.1 s apart)
+# behind car 4 to the flag, 0.5 s and 0.1 s apart); (int10) and NORMAL WORLD
+# GP 1 (RED MESA, the dry wash on dirt: parked, car 1 — designed 40.85 a lap,
+# 4.3 % the quicker — sat behind car 2 all five laps and finished 0.3 s behind
+# it, its laps 42.80 against car 2's 42.53)
 NO_PASS = (4,)
-NO_PASS_EVENTS = ((1, False), (3, False))
+NO_PASS_EVENTS = ((1, False), (3, False), (9, False))
 
 
 def no_pass(track: int, e=None, hard: bool = False) -> bool:
