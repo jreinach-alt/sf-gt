@@ -1,0 +1,59 @@
+# fgt_end — SUPERFORGE GT's ending (scene-scoped, the menu's): played once
+# after each GRAND FINAL won in first place. A championship title card, the
+# player's car on a podium under fireworks, a short credits roll, then HOME
+# (docs/fgt/design.md §3 "The ending").
+#
+# The menu shows it as one more page (MP_END) on the event backdrop, darkened
+# to night by the colour-math unit. Its code is all in the far code bank
+# (FARCODE): the menu's bank-$80 part is a jsl at each of the page machine's
+# hooks. The fireworks are 8x8 sprites in three palettes; their eight tiles
+# (and the podium's "1") are uploaded by fgt_show into its OBJ claim's spare
+# columns (fgsh_fx_far), which also selects 8x8 small sprites for the page.
+# The credits roll scrolls BG3 (fgt_text_bg's BG3VOFS, written in VBlank by
+# fgtb_vofs_nmi from US_ENDARM / US_ENDVOFS).
+name = "fgt_end"
+role = "feature"
+depends = ["oam_sprites", "fgt_show", "fgt_screen", "fgt_text_bg"]
+
+[[claims.oam]]
+name = "fgt_end_oam"
+sprites = 112            # the podium's "1" (two 8x8, slots +0, +1), then
+at = 8                   # FGEN_SLOTS (12) fireworks of FGEN_P (9) particles
+                         # each (slots +2..+109; +110, +111 spare so the claim
+                         # ends on a high-table byte: 8..119 are bytes 2..29).
+                         # Behind fgt_show's car (0, 1) in OAM: a firework
+                         # crossing the car goes behind it
+
+[[claims.cgram]]
+name = "fgt_end_pal"
+words = 48
+at = 208                 # OBJ palettes 5..7: GOLD, ICE, ROSE (tools/fgt/end_fx.py)
+
+[[claims.wram]]
+name = "fgt_end_st"
+bytes = 48               # the page: section, its frame count, the level, the
+                         # launch schedule, the random state, the roll, the
+                         # credits cursor, the ending owed, scratch
+                         # (fgt_end.asm EN_*)
+
+[[claims.wram]]
+name = "fgt_end_sl"
+bytes = 168              # the twelve fireworks: state, x, y, vy, age, OAM
+                         # attribute, burst set (seven arrays of 12 words)
+
+[[claims.wram]]
+name = "fgt_end_pt"
+bytes = 864              # the 108 particles: x, y, vx, vy (8.8, four arrays
+                         # of 108 words)
+
+[[claims.wram]]
+name = "fgt_end_band"
+bytes = 56               # sprites drawn this frame in each 8-line band of the
+                         # picture (28 words): the per-line cap
+
+[[claims.reg]]
+name = "fgt_end_math"
+registers = ["CGWSEL", "CGADSUB", "COLDATA"]
+                         # night: the fixed colour subtracted from BG1 and the
+                         # backdrop while the ending is on screen; the off
+                         # state ($30 / $00) written back when it is left

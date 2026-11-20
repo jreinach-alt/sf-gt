@@ -40,3 +40,35 @@ fgtb_arm:
     rep #$20
     .a16
     rts
+
+; --- fgtb_vofs_nmi: the ending's credits roll (VBlank) -----------------------
+; Only in a scene that asks for it (FGTB_ROLL, defined before the include:
+; the menu's). While the ending rolls its credits (US_ENDARM's
+; FGT_ENDARM_ROLL, engine/features/fgt_end) BG3VOFS is the roll's
+; US_ENDVOFS, written here, in VBlank, so the text layer moves between
+; frames and never inside one; otherwise nothing is written (fgtb_arm's -1
+; stands). US_ENDARM is zeroed at power-on, so this reads nothing
+; uninitialised on any frame of the menu.
+.ifdef FGTB_ROLL
+; CONTRACT fgtb_vofs_nmi
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   out:      BG3VOFS written while the roll is on
+;   clobbers: A, N, Z
+;   assumes:  VBlank
+;   tail:     rts
+fgtb_vofs_nmi:
+    .a8
+    .i16
+    SF_ASSERT_WIDTH 8, 16, "fgtb_vofs_nmi"
+    lda f:US_ENDARM_LONG
+    and #::FGT_ENDARM_ROLL
+    beq :+
+    lda f:US_ENDVOFS_LONG
+    sta a:$2112                         ; BG3VOFS, low byte
+    lda f:US_ENDVOFS_LONG + 1
+    sta a:$2112                         ; ...and high
+:   .a8
+    .i16
+    rts
+.endif

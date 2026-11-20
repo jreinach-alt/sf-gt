@@ -102,6 +102,16 @@ lapt = "u16[6]"          # the race's lap splits: each lap's time, in race
                          # sum to the race time
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 lapn = "u8"              # ...how many of them this race has stored
+endarm = "u8"            # the ending (engine/features/fgt_end): what of it is
+                         # armed (forge_gt.inc FGT_ENDARM_*): its sprites, 8x8
+                         # OBJ size and colour math (the next menu load
+                         # disarms them); the credits roll's BG3 scroll (the
+                         # NMI writes endvofs). Zeroed at power-on
+endvofs = "u16"          # ...the roll's BG3VOFS (written before the bit is set)
+endlv = "u8"             # TEST HOOK: non-zero, the ending's level accessor
+                         # (fgt_end.asm fgen_level) returns endlv - 1 instead of
+                         # the career's difficulty. Zeroed at power-on; the game
+                         # never writes it (tests/test_forge_gt_ending.py does)
 res_rec = "u8"           # the last race's records (RES_NEW_PB, RES_NEW_CR):
                          # what the RESULTS page announces
 

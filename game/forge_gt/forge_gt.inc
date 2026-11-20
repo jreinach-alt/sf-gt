@@ -287,7 +287,14 @@ SV_FINAL   = 66                 ; each garage car's final drive (int9 M2): two
                                 ; zeroed byte is every car STANDARD, so a
                                 ; career saved before it reads as it was: no
                                 ; format bump
-                                ; bytes 52 and 67..71: spare (summed)
+SV_CHAMP   = 71                 ; the CHAMPION mark (the ending): the highest
+                                ; difficulty level the GRAND FINAL has been won
+                                ; at, + 1 (1 NORMAL, 2 HARD, 3..11 MAX ..
+                                ; MAX 9X); 0 never won. Raised by RESULTS
+                                ; (fgt_end.asm fgen_win_far), never lowered. A
+                                ; zeroed byte is "never", so a career saved
+                                ; before it reads as it was: no format bump
+                                ; bytes 52 and 67..70: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
@@ -337,6 +344,10 @@ GR_DRV   = 14                   ; the rival's driver (fgt_driver_tab); 0 for the
 GR_REC   = 16
 
 FGT_PAGE_HOME    = 0
+; US_ENDARM (the ending, engine/features/fgt_end): what of it is armed
+FGT_ENDARM_ON    = 1            ; its sprites, 8x8 OBJ size and colour math
+FGT_ENDARM_ROLL  = 2            ; the credits roll: the NMI writes US_ENDVOFS
+                                ; to BG3VOFS (fgt_text_bg.asm fgtb_vofs_nmi)
 FGT_PAGE_EVENTS  = 4            ; where EXIT TO MENU lands (fgt_pause.asm)
 FGT_PAGE_RESULTS = 5
 FGT_PAGE_FILE    = 6

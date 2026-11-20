@@ -282,6 +282,7 @@ sm_nmi_hook:
     cmp #FGT_SCENE_MENU
     bne :+
     jsr menu::fgsh_nmi
+    jsr menu::fgtb_vofs_nmi             ; (the ending's credits roll)
     jmp menu::fgsc_bars_nmi
 :   .a8
     .i16
@@ -1355,6 +1356,8 @@ MAIN:
     sta f:US_RES_PLACE_LONG
     sta f:US_PAGE_LONG
     sta f:US_LAPN_LONG                  ; (no race's laps yet)
+    sta f:US_ENDARM_LONG                ; the ending: nothing of it armed
+    sta f:US_ENDLV_LONG                 ; ...and its test hook off
     rep #$20
     .a16
     jsl fgsv_rec_boot_far               ; the course records, or their seeds

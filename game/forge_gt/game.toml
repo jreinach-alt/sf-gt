@@ -19,7 +19,7 @@ features = ["fgt_screen", "fgt_text_bg", "fgt_title"]
 
 [[scene]]
 id = "menu"
-features = ["fgt_screen", "fgt_text_bg", "fgt_show"]
+features = ["fgt_screen", "fgt_text_bg", "fgt_show", "fgt_end"]
 
 [[scene]]
 id = "race"

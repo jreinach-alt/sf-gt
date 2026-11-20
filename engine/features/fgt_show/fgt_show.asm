@@ -50,6 +50,12 @@ FGSH_T_PARTS = 192                      ; ...of the parts' sheet (row 12 on)
 ; sheet is full at twenty (five bands of four, OBJ 192..511).
 .assert FGT_TAG_MINI_C = 64 && FGT_TAG_MINI_B = 66 && FGT_TAG_MINI_A = 96 && FGT_TAG_MINI_S = 98, error, "fgt_show: the small badges are not the first slot of the second band"
 .assert FGT_TAG_PART_5 = 68 && FGT_TAG_PART_19 = 268, error, "fgt_show: the pictures are not four to a 64-tile band"
+; The car's slot is the first eight columns of rows 0..3; row 0's last eight
+; (OBJ 8..15) hold the ending's sprites while it is shown (fgsh_fx_far,
+; engine/features/fgt_end: the fireworks and the podium's "1").
+FGSH_T_FX     = 8                       ; first OBJ tile of the ending's sprites
+FGSH_FX_TILES = 8
+.assert FGSH_T_FX >= 8 && FGSH_T_FX + FGSH_FX_TILES <= 16, error, "fgt_show: the ending's tiles are not in row 0's spare columns"
 FGSH_N_SHEET_PARTS = 20                 ; the parts' sheet's pictures; the rest
 .assert FGT_N_PARTS = FGSH_N_SHEET_PARTS + 3 && FGT_TAG_PART_20 = 68 && FGT_TAG_PART_21 = 72 && FGT_TAG_PART_22 = 76, error, "fgt_show: the works parts' pictures are not the badges' second band's slots 1..3"
 FGSH_PAL_BADGE = 1 << 9                 ; (tile word: bits 9..11 are the OBJ palette)
@@ -124,6 +130,48 @@ fgsh_disarm:
     bpl :-
     stz a:FGSH_OAM_HI + 0               ; sprites 0..7: small, x bit 8 clear
     rts
+
+; --- fgsh_fx_far: the ending's sprites (far code) -----------------------------
+.pushseg
+.segment "FARCODE"
+; CONTRACT fgsh_fx_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = the tiles' address in THIS bank (FARCODE), Y = their bytes
+;             (at most FGSH_FX_TILES tiles)
+;   out:      the tiles in OBJ FGSH_T_FX.. (row 0's columns 8..15, beside the
+;             car's slot); OBSEL: 8x8 small sprites and 32x32 large (the car
+;             is two 32x32 either way; the tags' 16x16 are not shown). The
+;             next fgsh_arm puts 16x16 back
+;   clobbers: A, N, Z, C, the fgt_sh_up channel's $43xx file
+;   assumes:  forced blank and the NMI masked
+;   tail:     rtl
+fgsh_fx_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "fgsh_fx_far"
+    stx a:FGSH_UP + 2                   ; A1T
+    sty a:FGSH_UP + 5                   ; DAS (single-shot: set every transfer)
+    lda #(ES_V_FGT_SH_CHR + FGSH_T_FX * 16)
+    sta a:$2116                         ; VMADD
+    sep #$20
+    .a8
+    lda #$80
+    sta a:$2115                         ; VMAIN: +1 word after the high byte
+    lda #ES_D_FGT_SH_UP_DMAP
+    sta a:FGSH_UP + 0
+    lda #ES_D_FGT_SH_UP_BBAD
+    sta a:FGSH_UP + 1
+    lda #^fgsh_fx_far                   ; (the tiles are in this bank)
+    sta a:FGSH_UP + 4                   ; A1B
+    lda #(1 << ES_D_FGT_SH_UP_CH)
+    sta a:$420B
+    lda #((1 << 5) | ES_V_FGT_SH_CHR_OBSEL_BASE)
+    sta a:$2101                         ; OBSEL: 8x8 + 32x32
+    rep #$20
+    .a16
+    rtl
+.popseg
 
 ; --- fgsh_set: put a car on the turntable ------------------------------------
 ; CONTRACT fgsh_set

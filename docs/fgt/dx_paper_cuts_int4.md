@@ -817,3 +817,43 @@ int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
   built floor's cells by surface (as drawn, PATCH_FIRST respected) showed
   NEON HARBOR has no grass, sand or paint cell at all since int11: no
   off-tarmac line can exist there, before any driving.
+
+## ending — the GRAND FINAL's ending (2026-11-20)
+
+- **surprise / MEDIUM — `Machine.screenshot` spends a frame, so a per-frame
+  counter read around it "drops" one.** The frame-budget test read the
+  ending's tick counter every frame and took two screenshots on the way; the
+  counter stepped by 2 across each and the test called it a dropped frame (a
+  false overrun, ~10 min to see). `vendor/machine.py` says so, the trailer's
+  `tcommon.py` works around it (`FlushVideoFrame` + `TakeScreenshotToFile`),
+  `tests/fgt_drive.Session.screenshot` does not mention it. Reset the
+  witness after any screenshot, or capture without advancing.
+- **surprise / LOW — width-lint scopes cheap local labels by name across a
+  file.** Two `@out` labels in different routines of `fgt_end.asm`, one
+  reached in A8 and one annotated `.a16`, were merged into one label with
+  both routines' arrivals (`annotation-contradicts-arrival`). ca65 scopes
+  them per routine; the lint does not. Renaming one (`@lv_out`) cleared it.
+- **clunky / LOW — `rom0_check` reads `.word label - base` in a far table as
+  a 16-bit pointer to a far label.** A table of string OFFSETS in FARCODE
+  (`.word str - fgen_strs`) failed the gate 36 times; an equate per offset
+  (`FGEN_C3 = fgen_c_3 - fgen_strs`, as `menu.asm`'s `RBS_*`) passes. The
+  gate cannot tell an offset from an address; the convention is in menu.asm
+  only, not in design.md §3's FARCODE rules.
+- **clunky / LOW — no_literals reads `cmp #(256 - 8)` as an ADDRESS operand
+  256.** The immediate check keys on the character before the number (`(`),
+  so a parenthesised immediate expression is judged as an address. Write the
+  folded value (`#248`) or a named equate.
+- **clunky / LOW — a CONTRACT block's entry/exit lines take no prose
+  token.** `entry: A16 I16 DB=0 (jsl)` is "contract-malformed"; the far
+  routines' jsl / rtl goes in the `tail:` line only.
+- **easy / LOW — `tad-compiler check` catches a sound effect's note out of a
+  sample's range at once** (the clap sample has one note); the patched
+  compiler in `~/toolchains/tad-sf/` reproduces the committed export byte
+  for byte (only the .incbin file name differs when exported elsewhere), so
+  adding an effect is a two-file edit and one export.
+- **clunky / LOW — the worktree still has no pytest.ini** (int4's entry):
+  `-c /dev/null --rootdir .` keeps the main checkout's ini out.
+- **easy / LOW — OAM y is the picture row** (`tests/frame_geometry.py`
+  `REAL_Y_BIAS`): a sprite at OAM y is drawn from scanline y + 1, which is
+  PNG row 7 + y, i.e. picture row y. A pixel check that added the "+1" read
+  the tile's next row.
