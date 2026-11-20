@@ -1,5 +1,5 @@
 {
- "how": "A lap is a function of the car's five stat levels alone (the driving model\nreads nothing else of a car: tuning phase 1's remediation, verified to the\nhundredth on cars bought through the pad), so every lap is measured by\nwriting the rows five levels select into the player's car record at the\ngreen, the rivals parked away: `field_sweep.py --flying 1 --levels`, the\ncar put on the line before the circuit's slowest bend at its top speed and\ntimed over a lap from just past it (the same flying lap as a standing lap\nthen a flying one, `--solo --stop-laps 2`, in about half the time), by each driver of the\nbracket (field_sweep.DRIVERS: sweep, late, late3, brake \u2014 the owner's\n\"design against the best of the bracket\"; late10 and late15, the walls'\nriders, measured and reported apart).\n\nint9: a key A/T/G/B/H@MODEL.SLOT[.FINAL] is a lap of that car's own engine and gearbox (tools/fgt/gearing.py), measured on the ROM roms_int9 names; a key of levels alone is a lap of the curve every car drove by before int9 (roms), kept for the stock fit's comparison (tests/test_forge_gt_gearing.py)",
+ "how": "A lap is a function of the car's five stat levels alone (the driving model\nreads nothing else of a car: tuning phase 1's remediation, verified to the\nhundredth on cars bought through the pad), so every lap is measured by\nwriting the rows five levels select into the player's car record at the\ngreen, the rivals parked away: `field_sweep.py --flying 1 --levels`, the\ncar put on the line before the circuit's slowest bend at its top speed and\ntimed over a lap from just past it (the same flying lap as a standing lap\nthen a flying one, `--solo --stop-laps 2`, in about half the time), by each driver of the\nbracket (field_sweep.DRIVERS: sweep, late, late3, brake \u2014 the owner's\n\"design against the best of the bracket\"; late10 and late15, the walls'\nriders, measured and reported apart).\n\nint9: a key A/T/G/B/H@MODEL.SLOT[.FINAL] is a lap of that car's own engine and gearbox (tools/fgt/gearing.py), measured on the ROM `roms` names; a key of levels alone is a lap of the curve every car drove by before int9, measured on int10's floors without the gearing (roms_before_gearing), kept for the stock fit's comparison (tests/test_forge_gt_gearing.py)",
  "laps": {
   "GRAND CIRCUIT": {
    "10/7/9/10/10@4.1": {
@@ -7,6 +7,9 @@
     "late": 66.9,
     "late3": 66.52,
     "sweep": 65.52
+   },
+   "11/10/12/11/10": {
+    "sweep": 59.75
    },
    "11/10/12/11/10@7.0": {
     "brake": 59.33,
@@ -26,11 +29,23 @@
     "late3": 61.03,
     "sweep": 57.95
    },
+   "2/1/3/3/5": {
+    "sweep": 82.85
+   },
+   "3/2/4/4/7": {
+    "sweep": 79.2
+   },
+   "4/3/5/5/6": {
+    "sweep": 77.68
+   },
    "6/4/4/4/7@1.0": {
     "brake": 78.42,
     "late": 77.15,
     "late3": 77.78,
     "sweep": 74.47
+   },
+   "6/4/7/6/6": {
+    "sweep": 72.63
    },
    "6/4/7/6/6@4.0": {
     "brake": 73.42,
@@ -38,11 +53,20 @@
     "late3": 73.97,
     "sweep": 72.9
    },
+   "6/6/4/4/3": {
+    "sweep": 71.53
+   },
+   "7/7/8/7/8": {
+    "sweep": 66.95
+   },
    "8/8/8/7/6@3.0": {
     "brake": 66.75,
     "late": 67.5,
     "late3": 67.03,
     "sweep": 66.37
+   },
+   "8/9/9/8/8": {
+    "sweep": 63.92
    },
    "9/6/7/6/6@4.0": {
     "brake": 70.42,
@@ -76,6 +100,18 @@
     "late3": 58.02,
     "sweep": 59.07
    },
+   "11/10/12/11/10": {
+    "late": 57.15
+   },
+   "2/1/3/3/5": {
+    "late": 80.65
+   },
+   "3/2/4/4/7": {
+    "late": 77.17
+   },
+   "4/3/5/5/6": {
+    "late": 73.33
+   },
    "4/3/5/5/6@2.0": {
     "brake": 74.75,
     "late": 73.53,
@@ -87,6 +123,12 @@
     "late": 71.57,
     "late3": 72.18,
     "sweep": 73.17
+   },
+   "6/4/7/6/6": {
+    "late": 69.0
+   },
+   "6/6/4/4/3": {
+    "late": 68.7
    },
    "6/6/4/4/3@3.0": {
     "brake": 69.97,
@@ -100,11 +142,17 @@
     "late3": 68.8,
     "sweep": 69.97
    },
+   "7/7/8/7/8": {
+    "late": 63.88
+   },
    "8/7/9/9/10@2.1": {
     "brake": 63.38,
     "late": 62.28,
     "late3": 62.72,
     "sweep": 63.98
+   },
+   "8/9/9/8/8": {
+    "late": 60.93
    },
    "8/9/9/8/8@6.0": {
     "brake": 62.33,
@@ -150,6 +198,9 @@
     "brake": 52.7,
     "sweep": 52.67
    },
+   "11/10/12/11/10": {
+    "sweep": 52.08
+   },
    "11/10/12/11/10@7.0": {
     "brake": 51.73,
     "sweep": 52.08
@@ -162,9 +213,15 @@
     "brake": 52.08,
     "sweep": 50.58
    },
+   "2/1/3/3/5": {
+    "sweep": 71.95
+   },
    "2/1/3/3/5@0.0": {
     "brake": 71.57,
     "sweep": 72.1
+   },
+   "3/2/4/4/7": {
+    "sweep": 68.8
    },
    "3/2/4/4/7@1.0": {
     "brake": 71.82,
@@ -173,6 +230,9 @@
    "3/2/5/5/7@1.0": {
     "brake": 68.85,
     "sweep": 68.38
+   },
+   "4/3/5/5/6": {
+    "sweep": 66.02
    },
    "4/3/5/5/6@2.0": {
     "brake": 67.85,
@@ -186,13 +246,22 @@
     "brake": 68.68,
     "sweep": 64.78
    },
+   "6/4/7/6/6": {
+    "sweep": 62.33
+   },
    "6/4/7/6/6@4.0": {
     "brake": 62.35,
     "sweep": 62.42
    },
+   "6/6/4/4/3": {
+    "sweep": 62.37
+   },
    "6/6/4/4/3@3.0": {
     "brake": 66.38,
     "sweep": 62.37
+   },
+   "7/7/8/7/8": {
+    "sweep": 57.87
    },
    "7/7/8/7/8@5.0": {
     "brake": 57.52,
@@ -205,6 +274,9 @@
    "8/7/9/9/10@2.1": {
     "brake": 56.22,
     "sweep": 56.63
+   },
+   "8/9/9/8/8": {
+    "sweep": 55.48
    },
    "8/9/9/8/8@6.0": {
     "brake": 55.22,
@@ -258,6 +330,9 @@
     "late3": 34.97,
     "sweep": 35.37
    },
+   "11/10/12/11/10": {
+    "late": 36.62
+   },
    "11/10/12/11/10@7.0": {
     "brake": 34.98,
     "late": 36.53,
@@ -270,17 +345,26 @@
     "late3": 34.02,
     "sweep": 33.88
    },
+   "2/1/3/3/5": {
+    "late": 54.15
+   },
    "2/1/3/3/5@0.0": {
     "brake": 54.3,
     "late": 54.12,
     "late3": 54.2,
     "sweep": 54.45
    },
+   "3/2/4/4/7": {
+    "late": 50.92
+   },
    "3/2/4/4/7@1.0": {
     "brake": 51.07,
     "late": 50.88,
     "late3": 50.95,
     "sweep": 51.22
+   },
+   "4/3/5/5/6": {
+    "late": 47.88
    },
    "4/3/5/5/6@2.0": {
     "brake": 48.02,
@@ -294,17 +378,26 @@
     "late3": 45.93,
     "sweep": 46.25
    },
+   "6/4/7/6/6": {
+    "late": 45.07
+   },
    "6/4/7/6/6@4.0": {
     "brake": 45.17,
     "late": 45.05,
     "late3": 45.1,
     "sweep": 45.33
    },
+   "6/6/4/4/3": {
+    "late": 46.98
+   },
    "6/6/4/4/3@3.0": {
     "brake": 42.92,
     "late": 46.55,
     "late3": 42.65,
     "sweep": 43.13
+   },
+   "7/7/8/7/8": {
+    "late": 39.42
    },
    "7/7/8/7/8@5.0": {
     "brake": 39.73,
@@ -323,6 +416,9 @@
     "late": 42.73,
     "late3": 39.45,
     "sweep": 40.05
+   },
+   "8/9/9/8/8": {
+    "late": 36.6
    },
    "8/9/9/8/8@6.0": {
     "brake": 37.12,
@@ -386,6 +482,15 @@
     "late3": 37.87,
     "sweep": 38.4
    },
+   "11/10/12/11/10": {
+    "late": 35.92
+   },
+   "2/1/3/3/5": {
+    "late": 53.73
+   },
+   "3/2/4/4/7": {
+    "late": 50.83
+   },
    "3/2/4/4/7@1.0": {
     "brake": 51.28,
     "late": 50.8,
@@ -398,17 +503,32 @@
     "late3": 50.78,
     "sweep": 51.4
    },
+   "4/3/5/5/6": {
+    "late": 48.1
+   },
    "6/4/4/4/7@1.0": {
     "brake": 46.68,
     "late": 46.2,
     "late3": 46.43,
     "sweep": 47.03
    },
+   "6/4/7/6/6": {
+    "late": 45.43
+   },
+   "6/6/4/4/3": {
+    "late": 43.05
+   },
+   "7/7/8/7/8": {
+    "late": 40.65
+   },
    "7/7/8/7/8@5.0": {
     "brake": 41.17,
     "late": 40.68,
     "late3": 40.9,
     "sweep": 41.47
+   },
+   "8/9/9/8/8": {
+    "late": 38.02
    }
   },
   "SUNSET BAY": {
@@ -444,6 +564,9 @@
     "late": 37.37,
     "late3": 37.73
    },
+   "11/10/12/11/10": {
+    "late3": 37.42
+   },
    "11/10/12/11/10@7.0": {
     "late": 36.97,
     "late3": 37.42
@@ -452,10 +575,16 @@
     "late": 38.02,
     "late3": 36.13
    },
+   "2/1/3/3/5": {
+    "late3": 54.32
+   },
    "2/1/3/3/5@0.0": {
     "late": 54.82,
     "late3": 54.37,
     "sweep": 54.67
+   },
+   "3/2/4/4/7": {
+    "late3": 51.33
    },
    "3/2/4/4/7@1.0": {
     "late": 51.15,
@@ -464,6 +593,9 @@
    "3/2/5/5/7@1.0": {
     "late": 50.83,
     "late3": 51.08
+   },
+   "4/3/5/5/6": {
+    "late3": 48.75
    },
    "4/3/5/5/6@2.0": {
     "late": 48.53,
@@ -481,13 +613,22 @@
     "late": 48.65,
     "late3": 47.47
    },
+   "6/4/7/6/6": {
+    "late3": 46.13
+   },
    "6/4/7/6/6@4.0": {
     "late": 47.72,
     "late3": 46.07
    },
+   "6/6/4/4/3": {
+    "late3": 44.78
+   },
    "6/6/4/4/3@3.0": {
     "late": 46.12,
     "late3": 44.77
+   },
+   "7/7/8/7/8": {
+    "late3": 42.02
    },
    "7/7/8/7/8@5.0": {
     "late": 43.22,
@@ -497,6 +638,9 @@
    "8/7/9/9/10@2.1": {
     "late": 42.38,
     "late3": 41.15
+   },
+   "8/9/9/8/8": {
+    "late3": 39.6
    },
    "8/9/9/8/8@6.0": {
     "late": 40.7,
@@ -516,12 +660,12 @@
   "SAKURA RING": "2b3f08fe4d9b1656770c0ded4082b240",
   "SUNSET BAY": "2b3f08fe4d9b1656770c0ded4082b240"
  },
- "roms_int9": {
-  "GRAND CIRCUIT": "7df843ef50f03b1c63b24d7975ab67ef",
-  "NEON HARBOR": "7df843ef50f03b1c63b24d7975ab67ef",
-  "PINE RIDGE": "7df843ef50f03b1c63b24d7975ab67ef",
-  "RED MESA": "7df843ef50f03b1c63b24d7975ab67ef",
-  "SAKURA RING": "7df843ef50f03b1c63b24d7975ab67ef",
-  "SUNSET BAY": "7df843ef50f03b1c63b24d7975ab67ef"
+ "roms_before_gearing": {
+  "GRAND CIRCUIT": "689e90ce46bdd0523fe223278aa9eab8",
+  "NEON HARBOR": "689e90ce46bdd0523fe223278aa9eab8",
+  "PINE RIDGE": "689e90ce46bdd0523fe223278aa9eab8",
+  "RED MESA": "689e90ce46bdd0523fe223278aa9eab8",
+  "SAKURA RING": "689e90ce46bdd0523fe223278aa9eab8",
+  "SUNSET BAY": "689e90ce46bdd0523fe223278aa9eab8"
  }
 }
