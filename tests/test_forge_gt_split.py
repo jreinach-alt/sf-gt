@@ -447,10 +447,23 @@ def test_neither_branch_is_quicker_for_any_car(model):
     merge to a waypoint past it, timed in race ticks: field_sweep's three
     drivers as they drive and braked runs (to five speeds round the
     corner's best, from one waypoint), the same set on each branch. The
-    quickest run on each branch within NOISE ticks of the other's, every
-    pair of mirror runs within NOISE of each other, and every run clean (no
-    tick off the tarmac). Measured at int9: PICO 13 586 / 587, MERIDIAN GT
-    448 / 449, AEGIR LM 396 / 398 (a finer braking search; the record §7 "int9")."""
+    quickest run on each branch within NOISE ticks of the other's (neither
+    branch is a shortcut), every run clean (no tick off the tarmac; a wall
+    slide is accepted, the owner's decision 1), and every pair of mirror
+    runs that are both WALL-FREE within NOISE of each other — as is the
+    quickest wall-free run on each branch. Measured at int9: PICO 13 586 /
+    587, MERIDIAN GT 448 / 449, AEGIR LM 396 / 398 (a finer braking search;
+    the record §7 "int9").
+
+    Int12: int11 made NEON HARBOR's pavement wall (the one-cell painted
+    strip between the road's edge and the walls), so the walls now stand
+    at the road's edge, and their tile lattice is not mirror-exact where
+    the pavement was: a single braked run that rides a wall differs between
+    the branches by 4-18 ticks (46 wall ticks against 34) while each
+    branch's best still matches the other's within NOISE. A wall slide's
+    time is the wall's lattice, not the branch, so a mirror pair is compared
+    only where neither run touches a wall; the bests are compared whatever
+    they touch."""
     import gen_game_data as CAT
     import test_forge_gt_round4 as R4
     vc = math.sqrt(CAT.a_lat(CAT.CARS[model][6][2]) * 100.0) * 256
@@ -465,10 +478,17 @@ def test_neither_branch_is_quicker_for_any_car(model):
             for k in (1.2, 1.26, 1.3, 1.34, 1.4):
                 runs[f"braked {k}"] = r.aim(2, 0.0, PROBE_W0 + 7, int(vc * k), side=side)
             res[side] = runs
-    print(f"model {model}: " + "; ".join(f"{k} {res[-1][k][0]}/{res[1][k][0]}" for k in res[-1]))
+    print(f"model {model}: " + "; ".join(f"{k} {res[-1][k][0]}/{res[1][k][0]} "
+                                         f"(wall {res[-1][k][4]}/{res[1][k][4]})" for k in res[-1]))
     for side, runs in res.items():
         assert all(v[0] and not v[1] for v in runs.values()), f"branch {side}: a run off the tarmac {runs}"
     best = {side: min(v[0] for v in runs.values()) for side, runs in res.items()}
     assert abs(best[-1] - best[1]) <= NOISE, f"model {model}: the branches' best {best}"
-    for k in res[-1]:
+    # (int12) mirror pairs where neither run touches a wall (r[4]: wall ticks)
+    free = [k for k in res[-1] if not res[-1][k][4] and not res[1][k][4]]
+    print(f"model {model}: wall-free mirror pairs {free}")
+    assert len(free) >= 3, f"model {model}: only {len(free)} wall-free mirror pairs: {res}"
+    for k in free:
         assert abs(res[-1][k][0] - res[1][k][0]) <= NOISE, f"model {model} {k}: {res[-1][k]} / {res[1][k]}"
+    bfree = {side: min(v[0] for v in runs.values() if not v[4]) for side, runs in res.items()}
+    assert abs(bfree[-1] - bfree[1]) <= NOISE, f"model {model}: the branches' best wall-free {bfree}"
