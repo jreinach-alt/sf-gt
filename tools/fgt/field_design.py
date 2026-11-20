@@ -182,7 +182,7 @@ LEADERS = {
     (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 30),
     (0, True): (2, 0, 10), (1, True): (1, 2, 10), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
     (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
-    (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 29),
+    (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 28),
 }
 # (int10) Two leaders changed, by the owner's HARD rule (the career build
 # wins): on the gearing's rows HARD ROOKIE CUP 1's HALCYON C t0 SHARP (50.20)
@@ -196,6 +196,9 @@ LEADERS = {
 # HARD GRAND FINAL's NOVALUX S t2 MANIAC 58.95 (KEPT, int7's field): raced,
 # the plausible build 3rd, the leader +5.5 s. The same car and tune with a
 # slower driver, DEMON (60.00, inside the window 59.56..60.34).
+# (int13) ...and slower again, STORM (60.80, over the window: the test's
+# RULE_EXCEPTIONS): with DEMON the ceiling car's late3 sat behind the pole car
+# from lap 3 and finished 2nd (KEPT's (11, True) entry has the races).
 LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
@@ -288,12 +291,16 @@ KEPT = {
         "1.00 s behind the pole car; int7's field (five different cars and tunes, four models; cars 1..4 "
         "0.03-0.58 s a lap apart) won by 2.5 s in phase 2: HARD's career rule first."),
     (11, True): (
-        [(7, 2, 2, 27), (7, 1, 7, 28), (5, 3, 4, 30), (6, 3, 1, 29), (6, 2, 6, 29)],
-        "GRAND FINAL HARD: the varied tail field ([(5, 5, 2, 30), (5, 4, 7, 28), (7, 0, 4, 29), "
-        "(6, 4, 1, 27), (6, 2, 6, 30)]) left HARD's plausible build (the AEGIR LM at its ceiling, "
-        "sweep) 2nd, 0.35 s behind the pole car it caught in lap 4 and could not pass; int7's field "
-        "(already five different cars and tunes; its cars 1..4 1.3 % a lap apart, short of TAIL_GAP) "
-        "is kept: HARD's career rule first. (int12: its pole car MANIAC -> DEMON, LEADER_CHANGES.)"),
+        [(5, 2, 2, 30), (7, 4, 7, 23), (5, 3, 4, 29), (7, 0, 1, 26), (6, 2, 6, 28)],
+        "GRAND FINAL HARD (int13): the best car at its ceiling laps 58.88 / 59.45 / 59.88 alone "
+        "(late / late3 / sweep) and the stock car's sweep lap is 61.58, 2.8 % slower; the tail "
+        "rules want 1.2 % + 2.0 % between the pole car and car 4, and the stock car off the podium "
+        "wants car 4 ahead of it. Raced, the varied tail field ([(5, 2, 2, 30), (7, 4, 7, 23), "
+        "(7, 1, 4, 25), (6, 3, 1, 26), (6, 2, 6, 29)], the pole car DEMON 60.00, car 4 61.97) left "
+        "the stock car 4th by 0.83 s and the ceiling car 2nd with late3 (held behind the pole car "
+        "from lap 3, +0.15 s), 1st by 1.22 s with sweep: a slower pole car puts car 4 behind the "
+        "stock car. Kept by hand, the owner's targets first: the int7 leader's car and tune with "
+        "STORM (60.80, LEADER_CHANGES), cars 3 and 4 0.2-0.7 % behind it (the record, §7 \"int13\")."),
 }
 
 

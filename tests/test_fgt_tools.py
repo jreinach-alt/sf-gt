@@ -328,10 +328,10 @@ def test_every_field_strings_out_behind_its_leader():
             field = [tuple(x) for x in (CAT.HARD_FIELDS[e] if hard else CAT.EVENTS[e][5])]
             broken = FD.tail_check(track, field, nlaps)
             if (e, hard) in FD.KEPT:
+                assert field == [tuple(x) for x in FD.KEPT[(e, hard)][0]], f"{name} hard {hard}: not the kept one"
                 # int7's field kept (FD.KEPT names why the int8 rules cannot
                 # all hold there): it must still need the exception
                 assert broken, f"{name} hard {hard}: keeps the tail rules; FD.KEPT no longer needs it"
-                assert field == [tuple(x) for x in FD.KEPT[(e, hard)][0]], f"{name} hard {hard}: not int7's"
                 continue
             if broken:
                 bad.append(f"{name} hard {hard}: {broken}")
@@ -406,6 +406,11 @@ RULE_EXCEPTIONS = {
     (6, True): "PRO TROPHY 1 HARD: int7's field (KEPT); the window is empty on the gearing's laps; "
                "raced: the plausible BISON V8 wins by 3.5 s",
     # int12 (GRAND FINAL HARD's pole car, DEMON since int12, is inside its window; removed)
+    (11, True): "GRAND FINAL HARD (int13, KEPT): the pole car NOVALUX S t2 STORM laps 60.80, over the "
+                "window's 60.34 (the stock AEGIR LM's best lap, late 60.83, less LEAD_MIN); inside it "
+                "(DEMON, 60.00) the ceiling car's late3 was held behind it, 2nd. Raced at 60.80: the "
+                "ceiling car wins with late by 5.2 s, late3 and sweep with the field not home; the "
+                "stock car 4th with sweep and with late",
 }
 
 
