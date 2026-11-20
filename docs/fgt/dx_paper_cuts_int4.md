@@ -497,3 +497,81 @@ forge_gt suites.
   read times from a stale blob for twenty minutes of debugging. The rule
   now names both (4b90556b). Any generator that imports a sibling module
   has the same hole.
+
+## int10 — the integration (pause, widths/dirt, the split, gearing) and the final balance pass (2026-11-19)
+
+- **surprise / MEDIUM — three test modules started at once raced `make forge_gt`.**
+  Every GT test module runs `make forge_gt` in its session fixture; three
+  started in the same second after a commit had touched a build input, the
+  three makes relinked `build/forge_gt.sfc` together and one module errored
+  at collection with `ld65: Error: Read error at position 8269824 (file
+  corrupt?)` — five errors that read like a broken build. Build once, then
+  start the modules (`make -q forge_gt` says whether a module's own make will
+  be a no-op).
+- **surprise / HIGH — int9's in-game "broken render" shots were a teleport
+  artefact.** The width/dirt shots were taken by restoring work RAM from the
+  green and writing the player's car to a far waypoint: the Mode 7 floor
+  streams round the camera incrementally (the streamer's state is in work
+  RAM, the floor in VRAM), so the camera jumped onto ground the VRAM had
+  never received — `assert_floor_matches_world` read 1,269–1,538 of ~1,500
+  visible tiles wrong there. Driven to the same points every visible tile
+  matches the world (a floor check every 15 frames: 155 round SUNSET BAY,
+  121 round RED MESA, 0 mismatched). A screenshot is evidence only of the
+  path that produced it: drive to the point, or check the floor against the
+  world before believing the picture.
+- **clunky / MEDIUM — merging two `lnb` extensions is a layout change, not a
+  text conflict.** The split (4 words from word 17) and the dirt (2 words
+  from word 17) both claimed the words after LB_S; keeping both moves the
+  dirt to words 21..22, the table to 23 words and `fgtl_arm`'s multiply to
+  × 46 — three sites in the ASM, one in state.toml, none in the generator
+  (it emits symbols, not offsets). The asserts catch a wrong count; only a
+  dirt test would catch a wrong offset.
+- **clunky / LOW — a chevron on the dirt would have turned dirt tiles into
+  tarmac.** The road paint's material is surface ROAD and a tile's surface is
+  its majority; int9 dropped the chevrons on the dirt rather than solve it.
+  int10 paints them in a second paint material of surface DIRT (one step off
+  in colour so the flat render keeps them apart).
+- **surprise / MEDIUM — walling a corner can overflow the floor's 256 tiles.**
+  Shell Corner's wall (barrier against the road edge round an R 300 arc)
+  added 21 tiles: 257, the converter approximated 12 tiles and
+  `test_floor_reproduces_the_render[0]` went red. The beach umbrellas' shade
+  spilled into the next tile, a new tile every time; kept in their own tile
+  they take 2, not 5. `tracks_convert`'s "tiles N -> 256" line is the thing
+  to read after any art change.
+- **surprise / MEDIUM — a test's off-road bound read a shove by the player's
+  car as a rival that cannot hold its line.** ROOKIE CUP 2's swap case: the
+  sweep's driver leaned on car 1 alongside it for ~105 contact ticks and
+  pushed it 28 texels off its line; the rival eased back and the count read
+  181 ticks. Recording each spell with the rival's last contact with the
+  player's car (`off_spells`) told the two apart in one run; the bare
+  per-car count could not.
+- **clunky / MEDIUM — a branch forked before two others changed a shared API
+  merges clean and fails at run time.** The gearing (from int7) turned a
+  car's ACCROW from a table offset into the row itself (`Rows(lv, model)`,
+  `predict(accrow=row)`); width/dirt (from int7) made `predict` raise without
+  a dirt pace on a circuit with dirt; int8 added `race_time` without it. All
+  auto-merged; the dirt test (`Rows(lv)`), `race_time`, `gearing.proxy_laps`
+  and `lines_model.main` each failed only when run. Grep every caller of a
+  changed signature across the merged tree, not only the conflicted hunks.
+- **clunky / LOW — the stats blob outgrew its claim in the merge.** The
+  gearing sized `fgt_stats` at 16,384 B for its 15.6 KB; int9's dirt rows
+  (GRIPD 1,024 B + AISPDD 32) took the merged blob to 16,624 and the build
+  failed at the blob's `.res` ("Invalid number of bytes"), far from the
+  claim; then `blob_order.py --write` re-packed the claim sites.
+- **surprise / MEDIUM — a gearing test assumed int7's SAKURA RING.** The
+  manual-gears test launches unsteered for 420 ticks from ROOKIE CUP 3's
+  grid; int8 moved the start line onto the short straight after the Lantern
+  Step, so every run left the road and "matched is ahead" read the grass.
+  It now compares the runs while all are on the tarmac.
+- **surprise / MEDIUM — "before the gearing" laps are only comparable on the
+  same floors.** The gearing's stock-fit test compares solo laps keyed
+  before / after it; merged onto int8/int9's floors (the Lantern Step, the
+  dirt) its "before" laps were int7's floors' and it read −9 %.
+- **surprise / HIGH — a forced OS restart mid-pass wiped /tmp**: the
+  scratchpad (scripts, frozen builds, logs, drafts of this record) and the
+  emulator cores went with it; the solo-lap re-measure had written 8 of 300
+  laps. What survived was what had been committed. Commit each sub-step's
+  data as it lands, and keep drafts of the record in the tree, not in /tmp.
+- **clunky / LOW — the worktree guard** refused one-line Python edits and
+  `cd … && git …` chains whose text it could not verify; most multi-site
+  edits went through script files in the scratchpad (as int6–int9 noted).
