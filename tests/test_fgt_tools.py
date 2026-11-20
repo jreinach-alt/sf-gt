@@ -381,7 +381,7 @@ RULE_EXCEPTIONS = {
     (1, False): "ROOKIE CUP 2: two laps; the SPARRA RS + 2 laps within 0.4 % of the PICO 13 at its ceiling",
     (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
-    (11, False): "GRAND FINAL: AEGIR LM + 2 parts is the ceiling car less one BRK level",
+    # (int12: GRAND FINAL NORMAL's re-designed pole car is inside its window, 59.66..59.77; removed)
     # int8: on the Lantern Step floor the ceiling car's race from the back
     # costs 5.8 s (it ran 2nd, 0.27 s, to a pole car inside the old window):
     # rule 1 first, so int7's leader is kept and a SPARRA RS with two parts
