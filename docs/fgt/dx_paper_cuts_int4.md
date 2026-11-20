@@ -575,3 +575,15 @@ forge_gt suites.
 - **clunky / LOW — the worktree guard** refused one-line Python edits and
   `cd … && git …` chains whose text it could not verify; most multi-site
   edits went through script files in the scratchpad (as int6–int9 noted).
+- **surprise / MEDIUM — a circuit change broke tests that were never run on
+  it.** int8 moved SAKURA RING's start onto the short straight after the
+  Lantern Step; four tuning tests (and a gearing one) launch unsteered from
+  ROOKIE CUP 3's grid and were sized to the old front straight. They passed
+  on the gearing branch (int7's floor) and failed only in int10's full
+  pass. Tests that drive a fixed script from a grid should name the grid
+  for its geometry (`CORNER_EVENT`) and assert the run stayed on the road.
+- **clunky / MEDIUM — the solo-lap file is shared by tests nobody lists.**
+  Re-measuring "every lap the rules read" from an empty file dropped the
+  gearing's 24 final-drive laps and its stock-fit "before" laps, which two
+  gearing tests read; they surfaced only in the suite. `solo_laps.py need`
+  knows the designers' set, not the tests'.

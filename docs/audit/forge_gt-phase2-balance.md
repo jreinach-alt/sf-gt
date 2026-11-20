@@ -1500,6 +1500,113 @@ the designed fields): SUNSET BAY MAN 0'39"83, PINE RIDGE STA 0'52"33, NEON
 HARBOR DEM 0'59"03, RED MESA VET 0'36"18, SAKURA RING DEM 0'38"20, GRAND
 CIRCUIT MAN 0'59"55.
 
+*Tests and gates (int10, step 4: the one full pass; at most four emulator
+or pytest processes, race_rules alone, the ROM-rebuilding modules in a
+second copy of the tree)* on the final ROM `767747fe…` (silent
+`ff3be05f…`). Each module's summary line, verbatim:
+
+```
+test_forge_gt_round4: 4 failed, 36 passed in 5685.68s (1:34:45)
+test_forge_gt_lines: 2 failed, 23 passed in 3462.30s (0:57:42)
+test_forge_gt_split: 12 passed in 1005.53s (0:16:45)
+test_forge_gt_laptimes: 12 passed in 1096.39s (0:18:16)
+test_forge_gt_pause_menu: 8 passed in 747.82s (0:12:27)
+test_forge_gt_tuning: 4 failed, 18 passed in 500.60s (0:08:20)
+test_forge_gt_tuning_shop: 14 passed in 184.10s (0:03:04)
+test_forge_gt_gearing: 1 failed, 11 passed in 185.61s (0:03:05)
+test_forge_gt_dirt: 5 passed in 53.36s
+test_forge_gt_rom0: 21 passed in 45.63s
+test_forge_gt_engine_audio: 49 passed in 1992.71s (0:33:12)
+test_fgt_capture_silent: 4 passed in 8.01s
+test_forge_gt_audio: 1 failed, 6 passed in 199.83s (0:03:19)
+test_forge_gt_intro: 19 passed in 153.22s (0:02:33)
+test_forge_gt_frontend: 1 failed, 40 passed in 473.93s (0:07:53)
+test_forge_gt_race_view: 26 passed in 520.24s (0:08:40)
+test_forge_gt_region: 11 passed in 619.87s (0:10:19)
+test_fgt_cars_convert: 16 passed in 5.81s
+test_fgt_show_convert: 60 passed in 11.52s
+test_fgt_sky_convert: 30 passed in 5.06s
+test_fgt_ui_convert: 20 passed in 3.45s
+test_fgt_tools: 1 failed, 20 passed in 476.84s (0:07:56)
+test_fgt_tracks: 44 passed in 25.93s
+test_forge_gt_race_rules: 1 failed, 21 passed in 1318.04s (0:21:58)
+```
+
+Fixed and re-run (only the failures), each test construction:
+
+* `test_forge_gt_tuning` ×4 (the held-LEFT arc, the tyres, manual gears to
+  the limiter, too high / too low a gear): sized to SAKURA RING's int7
+  front straight, which int8 replaced (held LEFT on tarmac 46 / 39 / 30
+  ticks, 40 asked; throttle-only 344 of 570). On the gearing branch alone
+  (int7's floor) all four pass; they start from STREET CUP 1's grid now
+  (`CORNER_EVENT`: 53 / 50 / 46, 600+): `4 passed`.
+* `test_menu_text_stays_inside_its_panels` (also red on the gearing branch
+  alone): the gearing's FINAL row sits under the car on the showroom floor
+  (row 20, cols 2..14), like FITS; exempted on the tune shop's page: `1 passed`.
+* `test_no_final_drive_is_quickest_on_every_circuit`: its 24 final-drive
+  laps were in the laps file the re-measure replaced; re-measured on int10
+  (and `test_each_stock_car_laps_as_it_did_before_int9` on the re-based
+  before-laps): `2 passed`.
+* `test_a_genuinely_quicker_rival_gets_by_within_two_laps[9-5]`: crawl 159
+  > 150, every rival's longest at stations 323–331 on the dirt out of the
+  Narrows (car 5, never held up, 116) — the dirt's 3/4 pull; dirt cells left
+  out of the reading: `passed`.
+* `test_a_car_that_cuts_the_line_is_found_again_and_one_that_skips_too_far_is_brought_back`:
+  the rescue set the car down at waypoint 34, two before the 36 it was seen
+  at — `fgtr_rescue_now` steps back while the waypoint is still ahead of
+  the car along the line (up to FGT_RESCUE_BACK, 6), and on the gearing's
+  rows the car had run further in its ten seconds; the test accepts the
+  rule's step-back: `1 passed`.
+
+**Left red, with the evidence** (none is a brief target; none was fixed by
+changing the AI, the wall physics or a car's stats):
+
+* `test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road`:
+  PINE RIDGE, the HALCYON C at its ceiling 56.22 against the stock NOVALUX S
+  55.22 — 1.8 %, under the 2 % margin (the gearing's record found 1.8–1.9 %
+  too). Recorded, as asked; no target needs a stat change.
+* `test_the_engine_note_rises_with_the_revs_the_hud_shows`: rev steps heard
+  9..21 (span 12, 14 asked) — the same on the gearing branch alone (9..22):
+  with a real gearbox the needle falls at each upshift and the low steps
+  pass in first gear in fewer than the eight frames the reading needs. The
+  gearing's, not the merge's.
+* `test_a_rival_held_up_by_a_slower_one_gets_by` (GRAND FINAL, the "held"
+  deal now holds three cars up and every one got by): car 2's longest crawl
+  95 ticks against 90, at station 402 on its second lap, with no lifted
+  tick in it — the slowest car's pull out of a slow corner (cars 3, 4, 5:
+  75–83 at the same corners); int6 left the same assertion red at 93.
+* round 4 `test_sakuras_lantern_step_cannot_be_cut[sparra+2]`: "no braking
+  zone" — the quickest line that never brakes (aiming 2 ahead, 16 texels
+  right) took 493 ticks with 10 wall ticks and none on the grass, against
+  the best clean braked line's 496 (braked lines touching the wall 486).
+  The owner's rule holds (no grass line beats the clean one; the gain is a
+  wall slide, accepted); int8's braking-zone margin does not, on the
+  gearing's pull.
+* round 4 `test_sunset_bays_wide_straights_open_no_line_off_the_tarmac[harbour-gate]`:
+  a held line aiming 3 ahead 24 texels right ran 84 ticks off the tarmac
+  and took 275 — equal to the best clean line (275), not CUT_MARGIN slower.
+  It does not beat the clean line (the owner's rule holds, by zero ticks);
+  walling Harbour Gate at its kerb as Shell Corner is the next step (the
+  floor has 4 tiles to spare).
+* round 4 `test_a_player_on_pole_or_mid_grid_does_not_break_the_start[0-1-False-False]`:
+  ROOKIE CUP 1 (int7's KEPT field), the player on pole: 25 rival ticks of
+  contact with the player in 30 s (10 asked) — the rivals' launch on their
+  own rows (the gearing) round a pole car; the AI is not changed.
+* round 4 `test_a_nailed_start_pulls_away_from_the_cars_beside[9]`: WORLD GP
+  1's re-designed field — rival 4 (the MERIDIAN GT t1) is level with a plain
+  start at one second (0 texels; "stays ahead" asks < 0).
+
+Gates on the final tree: rom0-check (with `FGT_ROM0_ALSO` the silent ROM:
+39,023 B of code identical; ROM0 1,517 B free, FARCODE 24,932 B free),
+cleanroom, width-check, tick-check, time-check, map-check — each exit 0.
+
+In-game screenshots, every one driven (no teleport), each with the Mode 7
+floor checked against the world file (0 mismatched):
+`<resume>/int10_shots/` — SUNSET BAY's wide straights and Shell Corner's
+wall, RED MESA's dirt and chevrons (every int9wd view under its own name),
+SAKURA RING's Lantern Step, NEON HARBOR's split, the pause menu, ROOKIE
+CUP 2's field strung out and its result.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

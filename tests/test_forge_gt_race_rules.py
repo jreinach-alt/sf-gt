@@ -677,7 +677,15 @@ def test_a_car_that_cuts_the_line_is_found_again_and_one_that_skips_too_far_is_b
         assert "at" in seen, "a car the race had lost for good was never brought back"
         f, c = seen["at"]
         assert f > 450, f"brought back after only {f} ticks"
-        assert (c["X"], c["Y"]) == tuple(path[lost_wp][:2]) and c["WP"] == lost_wp
+        # (int10) at the waypoint it was seen at — or, where that waypoint is
+        # still ahead of the car along the line's direction there, one before
+        # it (fgtr_rescue_now steps back up to FGT_RESCUE_BACK, 6: a rescue
+        # never carries a car forward). On the gearing's rows the car runs
+        # further in its ten seconds, round bends where waypoint 36's direction
+        # puts it "behind" that waypoint: it was set down two back (34)
+        back = next((k for k in range(6) if (c["X"], c["Y"]) == tuple(path[(lost_wp - k) % n][:2])), None)
+        assert back is not None and c["WP"] == lost_wp, \
+            f"put at {(c['X'], c['Y'])}, not on waypoints {lost_wp - 5}..{lost_wp} (WP {c['WP']})"
         assert c["LAP"] == 1 and c["SPD"] == 0
 
 

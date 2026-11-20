@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-19, int9: NEON HARBOR's Warehouse split)
+# SUPERFORGE GT — handoff (updated 2026-11-19, int10: the integration and the final balance pass)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -96,6 +96,31 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int10: the integration and the final balance pass** (`claude/fgt-int10`,
+from int9 split `b62cc6a0`; int8 pause, int9 width/dirt and int9 gearing
+merged; ROM `767747fe…`, silent `ff3be05f…`; ROM0 1,517 B free, FARCODE
+24,932 B free). The record: `docs/audit/forge_gt-phase2-balance.md` §7
+"int10" (every conflict and how it was kept both ways; step 2's five
+fixes; every field, its laps and gaps; every target row). What changed in
+the game: SUNSET BAY's Shell Corner walled right behind its kerb, 200
+texels either side (int9's inside grass cut is gone; the quickest held
+line is a wall slide, 201 against a best clean 220); RED MESA's Narrows has
+its chevrons on the dirt again (`chevron_d`, surface dirt) and the dirt is
+darker and greyer; the beach umbrellas' shade stays in its tile (the floor
+252 tiles); `lnb` is 23 words (the split and the dirt); the stats claim
+16,640 B. The balance: all 300 solo laps re-measured on the merged build
+(`solo_laps.json`, `tuning_laps.json`), every field re-designed by int8's
+rules (`field_design.py --design --write`), every target row raced: NORMAL
+ceiling wins 12/12, stock 2nd 12/12, NEON's reach cars 2nd; HARD's plausible
+build wins 12/12, the purse 2nd/3rd/3rd in the first three, the stock car
+off the podium but on PRO TROPHY 1 (3rd, int7's KEPT field) and WORLD GP 2
+(won: the phase-2 exception). Leaders: int7's, but HARD ROOKIE CUP 1 / 2 (a
+slower driver in the same car: the career rule) and HARD STREET CUP 1 (the
+window's pick). int9wd's "broken" in-game shots were a teleport artefact
+(the floor streams round the camera); every view was re-shot by driving
+(`<resume>/int10_shots/`). Scripted drivers: a fixed 15-texel pass offset.
+Tests: see §7 "int10" for the suite and what is red.
 
 **int9: NEON HARBOR's Warehouse split** (`claude/fgt-int9-neon-split`, from
 int8 `b771743d`; ROM md5s in the last commit message). The owner's "Y splits
@@ -377,6 +402,16 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**int10's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int10", the reds):
+Harbour Gate (SUNSET BAY) has a held run-off line equal to its best clean
+line — wall it at the kerb as Shell Corner (the floor has 4 tiles to
+spare); SAKURA RING's Lantern Step is no longer a braking zone for the
+SPARRA RS + 2 on the gearing's pull (a wall slide, 3 ticks: accepted by
+the owner's rule, int8's margin red); the PINE RIDGE class overlap (1.8 %);
+the engine-note test's rev span on a real gearbox; two round-4 start
+tests (pole contact on ROOKIE CUP 1, WORLD GP 1's rival 4 level with a
+plain start); the GRAND FINAL swap's 95-tick corner-exit crawl.
 
 (Round 4's race side, remediated: `docs/audit/forge_gt-round4-race-remediation-1.md`,
 `…-remediation-2.md` and `…-remediation-3.md` — the rivals' passing when
