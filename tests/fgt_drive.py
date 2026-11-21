@@ -99,6 +99,19 @@ class Session:
         """All of cartridge RAM, as it is now."""
         return self.m.read_bytes(SR, 0, self.m.get_memory_size(SR))
 
+    def battery_writes(self) -> tuple:
+        """(int17) The memory system's write counter of every byte of
+        cartridge RAM since power-on (Machine.writes): the output surface for
+        "nothing was written" — unlike a byte compare, it also catches a write
+        of the value already there."""
+        return tuple(self.m.writes(SR, a) for a in range(self.m.get_memory_size(SR)))
+
+    def assert_no_battery_writes(self, since: tuple, what: str):
+        """No byte of cartridge RAM written since `since` (battery_writes)."""
+        now = self.battery_writes()
+        hit = [a for a, (b, c) in enumerate(zip(since, now)) if b != c]
+        assert not hit, f"{what}: {len(hit)} cartridge-RAM byte(s) written, first {[hex(a) for a in hit[:8]]}"
+
     # ---- symbols -----------------------------------------------------------
     def sym(self, name, scene=None):
         return self.g.sym(name, scene)

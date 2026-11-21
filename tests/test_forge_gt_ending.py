@@ -573,6 +573,103 @@ def test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_endin
     assert mean3 >= mean2 and most3 >= most2, ((mean2, most2), (mean3, most3))
 
 
+def ending_unskipped(s: Session, climb: int = 100) -> dict:
+    """From the card, no button pressed, to HOME, a frame at a time: the
+    ending's tick counter steps once a frame (no frame dropped), the main
+    loop's stamp (US_LOAD_V) is inside the frame, and on every podium frame
+    from `climb` on (the first shells' climb) the fireworks are counted in
+    OAM as the PPU holds it, no sprite on the picture outside fgt_show's and
+    the ending's claims and no line past 32 sprites / 34 slivers. Returns the
+    sections seen, the frames, the dearest frame and the podium counts."""
+    lines = 312 if s.u16("ES_RGN_PAL") else 262
+    lo, hi = oam_claim(s)
+    show = s.sym("ES_O_FGT_SH_OAM", "menu")
+    prev = en(s, "EN_FR")
+    worst, frames, secs, counts = 0, 0, set(), []
+    for f in range(4000):
+        s.m.advance(1)
+        if s.u8("US_PAGE") != MP_END:
+            break
+        if s.u16("US_MRELOAD", "menu"):
+            prev = None                             # (a blanked reload: no tick)
+            continue
+        now = en(s, "EN_FR")
+        if prev is not None:
+            assert now == (prev + 1) & 0xFFFF, f"frame {f}: the ending's tick dropped a frame ({prev} -> {now})"
+        prev = now
+        sec = en(s, "EN_SEC")
+        secs.add(sec)
+        v = s.u16("US_LOAD_V")
+        worst = max(worst, v - 225 if v >= 225 else v + (lines - 225))
+        frames += 1
+        if sec == SEC["SEC_POD"] and en(s, "EN_T") >= climb:
+            o = s.oam()
+            stray = [e["i"] for e in o if e["y"] < 224 and not (lo <= e["i"] < hi)
+                     and not (show["start"] <= e["i"] < show["start"] + show["size"])]
+            assert not stray, f"frame {f}: sprites outside the claims on the picture: {stray}"
+            counts.append(sum(1 for e in o[lo + 2:hi] if e["y"] < 224))
+            spr, sl = line_load(s)
+            assert max(spr) <= 32 and max(sl) <= 34, f"frame {f}: a line holds {max(spr)} sprites / {max(sl)} slivers"
+    else:
+        raise AssertionError("the ending never left")
+    for _ in range(200):
+        if s.u8("US_PAGE") == play.MP_HOME and s.u16("US_MRELOAD", "menu") == 0:
+            break
+        s.m.advance(1)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    s.m.advance(30)                                 # (HOME drawn: leave_ending's settle)
+    return {"secs": secs, "frames": frames, "worst": worst, "lines": lines, "counts": counts}
+
+
+def test_a_grand_final_won_at_max_9x_through_options_plays_the_whole_ending():
+    """(int17, audit A1-4) MAX 9X reached the game's way — the career has won
+    the GRAND FINAL at MAX 8X (the mark, SV_CHAMP 10, the only poke), the
+    LEVEL row stepped ten times right on OPTIONS, US_ENDLV never written.
+    The GRAND FINAL won there pays MAX 9X's prize (RESULTS' PRIZE line and
+    the credits, against gen_game_data.level_prize), the battery's mark is
+    11, and the card says MAX 9X with no unlock line (nothing is above it).
+    Unskipped to HOME: every section runs, the tick steps once a frame, no
+    frame overruns, and the podium's fireworks (OAM, every frame) stay inside
+    their claim and the per-line limits. Then NORMAL (ten steps left), won:
+    the mark stays 11, and MAX 9X's sky is far fuller than NORMAL's (mean at
+    least four times, the most at once higher) — both reached on OPTIONS."""
+    with Session() as s:
+        a_career(s)
+        open_to(s, 10)
+        ladder_to(s, "r" * 10, 10, shot=SHOTS / "options_max9x.png")
+        assert s.u8("US_ENDLV") == 0, "the test hook is on"
+        g = s.g
+        before = credits(g.sav())
+        race_to_results(s)
+        assert s.u8("US_LEVEL") == 10 and s.u8("US_ENDLV") == 0
+        want = CAT.level_prize(CAT.EVENTS[GF][4][0], 10)
+        m = re.search(r"PRIZE\s+(\d+)", s.text_rows()[23])
+        assert m and int(m.group(1)) == want, (s.text_rows()[23], want)
+        assert credits(g.sav()) - before == want, f"paid {credits(g.sav()) - before}, the formula {want}"
+        blk = slot(s)
+        assert believed(blk) and blk[SV_CHAMP] == 11, blk[SV_CHAMP]
+        continue_(s)
+        wait_section(s, SEC["SEC_CARD"])
+        assert card_values(s.text_rows())["LEVEL"] == "MAX 9X"
+        assert unlock_line(s) == "", unlock_line(s)
+        s.screenshot(SHOTS / "card_max9x_options.png")
+        run = ending_unskipped(s)
+        c9 = run["counts"]
+        print(f"MAX 9X through OPTIONS: {run['frames']} frames, the dearest {run['worst']} of {run['lines']} "
+              f"lines; fireworks mean {sum(c9) / len(c9):.2f}, most {max(c9)} over {len(c9)} podium frames")
+        assert run["secs"] >= {SEC["SEC_CARD"], SEC["SEC_POD"], SEC["SEC_ROLL"], SEC["SEC_HOLD"]}, run["secs"]
+        assert run["worst"] < run["lines"], run["worst"]
+        assert max(c9) <= CONST["FGEN_SLOTS"] * FX["FGEN_P"]
+        assert slot(s) == blk, "the ending changed the career on the battery"
+        champion_mark(s, 10)
+        ladder_to(s, "l" * 10, 0)
+        mean0, most0, blk = ladder_win(s, 0)
+        assert believed(blk) and blk[SV_CHAMP] == 11, "a lower win lowered the mark"
+    mean9 = sum(c9) / len(c9)
+    print(f"fireworks (mean, most): NORMAL {mean0:.2f} / {most0}, MAX 9X {mean9:.2f} / {max(c9)}")
+    assert mean9 >= 4 * mean0 and max(c9) > most0, ((mean0, most0), (mean9, max(c9)))
+
+
 # ---- (int16) the unlock: a MAX level opens with the GRAND FINAL won below it --
 def options_levels(s: Session) -> list:
     """OPTIONS from HOME: the LEVEL row's name (in VRAM) stepped left until a
@@ -692,12 +789,18 @@ def test_a_career_saved_above_its_open_levels_is_held_down_on_load():
 def test_a_debug_session_offers_every_level_and_writes_nothing():
     """(int16) The title's code: OPTIONS offers all eleven levels, NORMAL to
     MAX 9X (the row in VRAM), with no GRAND FINAL won — in work RAM only:
-    all of cartridge RAM is byte for byte as before the code."""
+    all of cartridge RAM is byte for byte as before the code, and (int17,
+    audit A1-4) no byte of it was WRITTEN at all — the memory system's write
+    counters, so a write of the value already there fails too. The
+    instrument is checked first: the career's own start does write."""
     with Session() as s:
+        w0 = s.battery_writes()
         s.g.boot_to_home(name="OWN")
+        assert s.battery_writes() != w0, "the write counters missed a new career's save"
     with Session(battery="keep") as s:
         g = s.g
         before = s.battery_bytes()
+        w0 = s.battery_writes()
         g.pass_intro()
         s.m.advance(90)
         for b in CODE:
@@ -710,17 +813,20 @@ def test_a_debug_session_offers_every_level_and_writes_nothing():
         assert g.sav()[SV_CHAMP] == 0
         assert options_levels(s) == LEVEL_NAMES
         assert s.battery_bytes() == before, "a DEBUG session's levels wrote the battery"
+        s.assert_no_battery_writes(w0, "a DEBUG session's levels")
 
 
 def test_a_debug_session_plays_the_ending_and_writes_nothing():
     """The title's code (a DEBUG session): its GRAND FINAL win plays the
     ending — card, podium, roll, HOME — and all of cartridge RAM is byte for
-    byte as before the code."""
+    byte as before the code, and (int17, audit A1-4) not one byte of it was
+    written (the write counters)."""
     with Session() as s:
         s.g.boot_to_home(name="OWN")
     with Session(battery="keep") as s:
         g = s.g
         before = s.battery_bytes()
+        w0 = s.battery_writes()
         g.pass_intro()
         s.m.advance(90)
         for b in CODE:
@@ -742,6 +848,7 @@ def test_a_debug_session_plays_the_ending_and_writes_nothing():
         s.m.advance(30)
         leave_ending(s)
         assert s.battery_bytes() == before, "a DEBUG session's ending wrote to the battery"
+        s.assert_no_battery_writes(w0, "a DEBUG session's race, win and ending")
 
 
 # ---- waiting, and the frame budget ------------------------------------------------

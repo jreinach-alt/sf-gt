@@ -314,17 +314,24 @@ def test_a_whole_race_at_max_9x_finishes_clean():
     held at the engine's speed limit) on MAX 9X, the player in a maxed AEGIR
     LM driven by the pure-pursuit driver to the flag. Every
     rival's speed stays under the engine's limit; none stands still for good
-    (its waypoint moves at least every 15 s); every rival is home (CF_PLACE)
-    or the race ends normally to RESULTS; the floor in VRAM matches the
+    (its waypoint moves at least every 15 s); (int17, audit A1-4) EVERY rival
+    is home under its own power — its CF_PLACE, which only the line sets, read
+    on every frame of the race — before the race leaves for RESULTS (so the
+    player, at MAX 9X's pace, is last: 6th); the floor in VRAM matches the
     world map every ten seconds; no frame is dropped."""
     event = 6
     track = CAT.EVENTS[event][1]
     with Session() as s:
         g = s.g
         onto_grid(s, event, MAX9X, model=7, parts=(1 << 24) - 1)
-        state = {"wp": [None] * 6, "since": [0] * 6, "worst": [0] * 6, "top": 0, "floor": 0}
+        state = {"wp": [None] * 6, "since": [0] * 6, "worst": [0] * 6, "top": 0, "floor": 0,
+                 "home": [None] * 6}
+        places = s.at("US_CARS", "race") + CF["PLACE"] * 12
 
         def on(f, gg):
+            for k, p in enumerate(struct.unpack("<6H", s.m.read_bytes(W, places, 12))):
+                if p and state["home"][k] is None:
+                    state["home"][k] = (p, f)
             if f % 15:
                 return
             cs = gg.cars()
@@ -348,6 +355,11 @@ def test_a_whole_race_at_max_9x_finishes_clean():
               f"longest a rival stood on one waypoint {max(state['worst'])} frames, "
               f"{state['floor']} floor checks, dropped {g.dropped}, worst {g.worst_v} of {g.lines}")
         assert s.u8("US_PAGE") == MP_RESULTS and 1 <= place <= 6
+        print("home (place, frame):", state["home"])
+        missing = [k for k in range(1, 6) if state["home"][k] is None]
+        assert not missing, f"rival(s) {missing} never finished: {state['home']}"
+        assert sorted(p for p, _f in state["home"]) == list(range(1, 7)), state["home"]
+        assert state["home"][0][0] == place == 6, (place, state["home"])
         hard_top = max(rival_on(m, tu, d, HARD)["AITOP"] for m, tu, _p, d in CAT.HARD_FIELDS[event])
         assert state["top"] > hard_top, f"no rival ran past HARD's quickest top speed ({hard_top})"
         assert max(state["worst"]) < 15 * 60, "a rival stood on one waypoint for 15 s"
@@ -503,12 +515,16 @@ def test_a_debug_session_at_max_writes_nothing():
     """The title's code, then MAX on OPTIONS, a car bought at MAX's price, a
     race won to RESULTS at MAX's prize: the career in work RAM shows each,
     and all of cartridge RAM is what it was before the session's first
-    press. Read: cartridge RAM byte for byte, the block in work RAM."""
+    press — and (int17, audit A1-4) not one byte of it WRITTEN since, so a
+    write of the value already there fails too. Read: cartridge RAM byte for
+    byte and the memory system's write counter of each of its bytes, the
+    block in work RAM."""
     with Session() as s:
         g = s.g
         g.pass_intro()
         s.m.advance(90)
         before = s.battery_bytes()
+        w0 = s.battery_writes()
         for b in CODE:
             g.tap(b, settle=3)
         s.m.advance(20)
@@ -522,13 +538,16 @@ def test_a_debug_session_at_max_writes_nothing():
         g.tap("right")
         g.tap("right")
         assert g.sav()[SV_LEVEL] == MAX and s.battery_bytes() == before
+        s.assert_no_battery_writes(w0, "a DEBUG session's level change")
         g.tap("b", settle=30)
         cash = credits(g.sav())
         g.buy_car(2)
         assert cash - credits(g.sav()) == CAT.level_cost(CAT.CARS[2][5], MAX)
         assert s.battery_bytes() == before, "a purchase at MAX wrote the battery"
+        s.assert_no_battery_writes(w0, "a DEBUG session's purchase at MAX")
         cash = credits(g.sav())
         g.enter_event(0)
         finish_as(s, 1)
         assert credits(g.sav()) - cash == CAT.level_prize(CAT.EVENTS[0][4][0], MAX)
         assert s.battery_bytes() == before, "a race at MAX wrote the battery"
+        s.assert_no_battery_writes(w0, "a DEBUG session's race at MAX")
