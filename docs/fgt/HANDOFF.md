@@ -118,6 +118,30 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**nit: a driver in the SPARRA RS** (`claude/fgt-nit-driver`, from
+`claude/fgt-int17-audit2` `19b726c9`; ROM `d26c9f19…`, silent `9344ec63…`).
+The roadster's cockpit is the only open one, so the owner's driver is seen
+there: an original figure (`car_models.driver`) in a stock-car racing
+firesuit look — white full-face helmet, dark visor, paint-coloured crest,
+a suit in the car's paint with darker panels and two plain white chest
+patches, black collar and gloves on a black wheel. It sits on the centre
+line in a new single centre seat (an off-centre driver would change seats
+wherever a frame is mirrored); the two roll hoops moved outboard and are
+trim grey now, so they do not merge with the helmet. Only existing palette
+roles are used (art bible section 2, "The driver"). Model 1 alone was
+re-rendered (race tiers, still, showroom turntable). The other seven
+models' strips are byte-identical (pinned in
+`tests/fixtures/fgt/car_art_pins_pre_driver.json`). Against int17b's ROM
+only the car claim's windows 55..60, the showroom's 96..97 and the header
+checksum differ. Size change: 0 B, because frames are fixed-size 4bpp.
+`render_car.py` now canonicalises ellipsoids (`det_mesh.install()`), so a
+re-render is reproducible: 25 raw frames from two runs were pixel-identical. Tests:
+`test_only_the_sparra_rs_strips_changed`,
+`test_the_sparra_rs_driver_wears_a_white_helmet` (cars convert), and
+`test_the_sparra_rs_driver_s_helmet_is_on_the_screen_from_behind_and_turning`
+(race view, screenshot pixels against the art's helmet, astern and both
+turning sides). Screenshots: `<resume>/nit_shots/driver_*.png`.
+
 **int17: int16 audit-1's findings, and each MAX level a fresh climb**
 (`claude/fgt-int17`, from `claude/fgt-int16-audit1` `c604f633`; one commit
 an item; final ROM `fee3d4ed…`, silent ROM `5aa5caa2…`; audit

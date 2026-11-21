@@ -770,6 +770,96 @@ def test_a_cars_slot_always_holds_the_rom_frame_its_sprites_claim():
         assert len({t for _n, t, _a in checked}) >= 4, "few tiers were exercised"
 
 
+CAR_ART = SUPERFORGE / "art" / "fgt" / "cars" / "frames"
+HELMET = 12                                  # palette role: lamp white
+
+
+def helmet_pixels(tier: int, angle: int) -> list:
+    """The SPARRA RS driver's helmet in the stored frame (tier, angle), as
+    (column, row) pixels of the frame box — the largest 4-connected patch of
+    the lamp-white role, read from the ARTIST'S strip (not from the ROM, not
+    from VRAM)."""
+    from PIL import Image
+    bw, bh, _ = G.TIERS[tier]
+    im = Image.open(CAR_ART / f"car1_t{tier}.png")
+    px = im.load()
+    white = {(x, y) for y in range(bh) for x in range(bw) if px[angle * bw + x, y] == HELMET}
+    best, seen = [], set()
+    for p in sorted(white):
+        if p in seen:
+            continue
+        cur, stack = [], [p]
+        seen.add(p)
+        while stack:
+            x, y = stack.pop()
+            cur.append((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in white and q not in seen:
+                    seen.add(q)
+                    stack.append(q)
+        if len(cur) > len(best):
+            best = cur
+    return best
+
+
+def test_the_sparra_rs_driver_s_helmet_is_on_the_screen_from_behind_and_turning(tmp_path):
+    """The owner's nit: a driver in the SPARRA RS. Driven, not placed: a new
+    career's garage holds the SPARRA RS, the race is entered from the menu and
+    the car is driven on the pad — astern down the straight, then steered
+    right and left at speed, so the camera sees the car from a turning angle
+    on both sides of the mirror (a flipped frame). At each, once the player's
+    slot has held one frame for several ticks and VRAM holds that frame, the
+    SCREENSHOT is read where the art strip puts the helmet (mirrored for a
+    flipped frame, placed by the car's OAM box): every helmet pixel must be
+    the helmet's colour — entry 12 of the player's palette in CGRAM."""
+    meta = D.equates(D.GEN / "fgt_tracks.inc")
+    seen = {}
+    with Session() as s:
+        race(s, event=0, model=1)
+        assert s.g.cars()[0]["MODEL"] == 1
+        to_green(s, pad={"b": True})
+        cs = s.at("ES_FGT_CS", "race")
+        script = [("astern", 150, {"b": True}), ("right", 40, {"b": True, "right": True}),
+                  ("left", 70, {"b": True, "left": True})]
+        for what, frames, pad in script:
+            steady, last = 0, None
+            for f in range(frames):
+                s.m.advance(1, pad1=pad)
+                have = s.m.read_u16(D.W, cs)
+                steady = steady + 1 if have == last else 0
+                last = have
+                tier, flip, angle = have >> 8, bool(have & 0x80), have & 0x7F
+                if what in seen or have == NONE or steady < 4 or tier != 0:
+                    continue
+                if (what == "astern") != (angle == 0) or (what == "left") != flip:
+                    continue
+                vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_OBJ_CHR", "race"), 0, 8, 6)
+                if vram != D.car_frame_rom(s, 1, 0, angle):
+                    continue
+                box = car_boxes(s)[0]
+                ax, ay = meta["FGT_CAR_T0_ANCHOR_X"], meta["FGT_CAR_T0_ANCHOR_Y"]
+                assert (box[2] - box[0], box[3] - box[1]) == (64, 48)
+                if not flip:
+                    assert (box[0] + ax, box[1] + ay) == (128, G.CAR_LINE)
+                want = D.rgb555(pal(s, 0)[HELMET])
+                img = s.screenshot(tmp_path / f"{what}.png")
+                if s.m.read_u16(D.W, cs) != have:
+                    continue                     # it changed under the capture: try again
+                helmet = helmet_pixels(0, angle)
+                assert len(helmet) >= 11, f"{what}: the art's helmet is {len(helmet)} px"
+                wrong = []
+                for x, y in helmet:
+                    sx = box[0] + (63 - x if flip else x)
+                    sy = box[1] - 1 + y          # crop row r is scanline r + 1
+                    got = img.getpixel((sx, sy))
+                    if got != want:
+                        wrong.append((sx, sy, got))
+                assert not wrong, (f"{what} (angle {angle}, flip {flip}): {len(wrong)} of "
+                                   f"{len(helmet)} helmet pixels are not {want}: {wrong[:4]}")
+                seen[what] = (angle, flip, len(helmet))
+    assert set(seen) == {"astern", "right", "left"}, f"views checked: {seen}"
+
+
 def pal(s: Session, n: int) -> tuple:
     """Car n's sixteen colours, from CGRAM."""
     return s.cgram(128 + n * 16, 16)

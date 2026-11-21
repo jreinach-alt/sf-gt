@@ -273,3 +273,84 @@ def test_the_checked_in_art_converts_and_decodes_back(tmp_path):
             dec = dec.transpose(0, 1, 3, 2, 4).reshape(33, bh, bw)
             want = px.reshape(bh, 33, bw).transpose(1, 0, 2)
             assert np.array_equal(dec, want), f"car{m} t{t}"
+
+
+# =============================================================================
+# the SPARRA RS's driver (nits): model 1 re-rendered, the other seven untouched
+# =============================================================================
+PINS = REPO / "tests" / "fixtures" / "fgt" / "car_art_pins_pre_driver.json"
+LAMP = 12                                    # palette role: lamp white — the helmet
+
+
+def _sha(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def largest_blob(mask: np.ndarray) -> np.ndarray:
+    """The largest 4-connected region of `mask` (a flood fill written here)."""
+    h, w = mask.shape
+    seen = np.zeros_like(mask, bool)
+    best = np.zeros_like(mask, bool)
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        cur = np.zeros_like(mask, bool)
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        while stack:
+            y, x = stack.pop()
+            cur[y, x] = True
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    stack.append((yy, xx))
+        if cur.sum() > best.sum():
+            best = cur
+    return best
+
+
+def test_only_the_sparra_rs_strips_changed():
+    """Re-rendering one model must not move a pixel of another: every other
+    model's race strips, still and showroom strip are the exact bytes they
+    were before the driver went in (the car library is rebuilt per Blender
+    process, so this is checked, not assumed), and every one of model 1's
+    differs."""
+    pins = json.loads(PINS.read_text())["sha256"]
+    assert len(pins) == 8 * 7 + 8 + 8
+    for rel, want in sorted(pins.items()):
+        have = _sha(ART / rel)
+        if "car1_" in rel or "show_car1" in rel:
+            assert have != want, f"{rel}: still the pre-driver art"
+        else:
+            assert have == want, f"{rel}: another model's strip changed"
+
+
+def solid_square(mask: np.ndarray, k: int) -> bool:
+    """Whether `mask` holds a solid k x k block anywhere."""
+    h, w = mask.shape
+    return any(mask[y:y + k, x:x + k].all() for y in range(h - k + 1) for x in range(w - k + 1))
+
+
+@pytest.mark.parametrize("rel", ["frames/car1_t0.png", "showroom/frames/show_car1.png"])
+def test_the_sparra_rs_driver_wears_a_white_helmet(rel):
+    """The helmet is the figure's read at sprite scale. In every view from
+    dead astern round to the flank (a = 0..20: the race's chase views and
+    the turntable's back half) the largest patch of the lamp-white role holds
+    a solid 3 x 3 block — a helmet shell; no roll hoop, lamp or glass glint on
+    this car is that solid (the pre-driver strips have one in 4 of those 21
+    race views and 1 of the showroom's). In the two end-on views the patch
+    is on the centre line: the driver sits there (an off-centre one would
+    change seats wherever the engine mirrors a frame). From the front the
+    visor and the crest stripe split the shell, so the size test stops at
+    the flank."""
+    px = np.asarray(Image.open(ART / rel))
+    for a in range(33):
+        fr = px[:, a * 64:(a + 1) * 64]
+        blob = largest_blob(fr == LAMP)
+        if a <= 20:
+            assert solid_square(blob, 3), f"{rel} angle {a}: no solid helmet in the white patch"
+        if a in (0, 32):
+            xs = np.nonzero(blob)[1]
+            assert abs((xs.min() + xs.max()) / 2 - 31.5) <= 0.5, \
+                f"{rel} angle {a}: the helmet is off the centre line (x {xs.min()}..{xs.max()})"

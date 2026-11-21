@@ -1100,3 +1100,47 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   first screenshot names were off by one level. Readers of `SV_CHAMP`
   should take the name from `forge_gt.inc`'s comment, not from "the mark
   opens MAX".
+
+## nits (2026-11-20)
+
+### The SPARRA RS's driver
+
+- **surprise / MEDIUM — nothing checks that a model is left-right
+  symmetric.** The art bible says every model must be (the engine draws half
+  the circle by H-flipping), but the pipeline only forces the two end-on
+  views symmetric, silently, in `pixelate.py`; a lopsided part elsewhere
+  just swaps sides wherever a frame is mirrored. Two traps came up here:
+  a driver in one of the roadster's two seats (it would change seats at the
+  mirror line — the driver had to go on the centre line, with one centre
+  seat), and my own first figure's chest patches, one white and one dark.
+  I saw that only in a large beauty render after a full re-render, so it
+  cost a second full render (~2 min Blender plus the pixel stages). A
+  mesh-level mirror check in `render_car.py --fit` (every vertex has a
+  mirror vertex of the same material) would catch both before rendering.
+- **easy / LOW — the car palette has no free entry, and three of the
+  sixteen are animated.** Spoke A/B (10/11) swap every few ticks and the
+  tail-lamp red (13) brightens under braking (`fgt_cars.asm`), so a figure
+  painted in them would flicker or flash. The driver uses lamp white,
+  glass, body / bodydk and tyre black. This is now written in the art
+  bible's cars section, but it was found by reading the NMI hook.
+- **clunky / LOW — `cars_convert.py --check` always fails on the real
+  build directory.** `stage_assets.py` runs `ui_convert.py` after it, and
+  that converter writes its own `fgt_fx.bin` over the cars converter's. So
+  `--check` against `build/assets/fgt` reports `fgt_fx.bin` as stale on a
+  clean tree. The check is useful only with `--out <scratch>` after a
+  convert into that scratch directory. Either the two `fgt_fx.bin` should
+  get different names, or `--check` should skip the file it does not own.
+- **surprise / LOW — the worktree guard reads `git` inside other words.**
+  A command with Python's `isdigit` in it was refused as "names git in a
+  form too complex to verify". So were heredocs that wrote a JSON file. It
+  is the same recurring cost as int16 audit-1 to int17 audit-2: write
+  scripts with the editor tool and run them as plain one-liners.
+- **easy / LOW — a car whose race strips change has a cheap ROM-level
+  proof of scope.** This branch's base adds only docs to int17b, so the
+  int17b deliverable ROM is the "before". A byte diff against it, grouped by
+  32 KB window, showed only windows 55..60 (model 1's race frames in the fgt_cars claim),
+  96..97 (its showroom frames) and the header checksum. That is a stronger
+  "nothing else moved" check than the strip hashes alone.
+- **easy / LOW — `pytest -c /dev/null --rootdir .`** keeps the main
+  checkout's `pytest.ini` (another branch's) out of a worktree run. Every
+  run in this sprint used it.
