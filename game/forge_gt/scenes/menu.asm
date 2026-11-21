@@ -3914,10 +3914,11 @@ options_bit:
 lv_s_level: .asciiz "LEVEL"
 lv_s_n0:    .asciiz "THE GAME AS IT WAS MADE"
 lv_s_n1:    .asciiz "A PODIUM OPENS THE NEXT"
-lv_s_h0:    .asciiz "HARD: QUICKER RIVALS,"
-lv_s_h1:    .asciiz "NO EASING, DEAR RESCUES"
+lv_s_h0:    .asciiz "QUICKER RIVALS, NO EASING,"
+lv_s_h1:    .asciiz "DEAR RESCUES, SLOWER RUN-OFF"   ; (int17, audit A1-3: the run-off caps)
 lv_s_h2:    .asciiz "TOP TWO OPEN THE NEXT"
 lv_s_m0:    .asciiz "HARD, AND RIVALS +"
+lv_s_m0u:   .asciiz "HARD, AND RIVALS UP TO +"
 lv_s_m1:    .asciiz "PRIZES -"
 lv_s_m2:    .asciiz "%  PRICES +"
 lv_s_pc:    .asciiz "%"
@@ -3942,6 +3943,15 @@ mn_lvline_far:
     lda #MT_WHITE
     sta z:FGTT_ATTR
     rtl
+
+; LV_HELD_N: the first MAX nX on which a rival is held at an engine limit
+; (top speed 2,047, a corner pace 255: fgt_maxlv.asm; design.md §1.2
+; "Difficulty" — 2 of HARD's 60 rivals on MAX 5X, none below). From it the
+; detail says RIVALS UP TO +N0%, since a held rival gains less (int17, audit
+; A1-3: "+50%" overstated). tests/test_forge_gt_max_modes.py works the first
+; held level out from every HARD field and holds this to it.
+LV_HELD_N = 5
+.assert LV_HELD_N >= 1 && LV_HELD_N <= FGT_LV_N - 2, error, "menu: LV_HELD_N is not a MAX nX"
 
 ; opt_lv_detail_far: OPTIONS' detail for LEVEL: what the career's level is,
 ; on the strip's first three rows. In/out A16 I16 (jsl). Clobbers A, X, Y.
@@ -3978,6 +3988,12 @@ opt_lv_detail_far:
     .a16
     .i16
     dec a                               ; n: MAX nX
+    ldx #(lv_s_m0 - rb_strs)            ; every rival x (1 + p) ...
+    cmp #LV_HELD_N
+    bcc :+
+    ldx #(lv_s_m0u - rb_strs)           ; ... or, from MAX 5X, some held at the
+:   .a16                                ; engine's limits: UP TO (int17, A1-3)
+    .i16
     asl
     pha
     asl
@@ -3985,7 +4001,6 @@ opt_lv_detail_far:
     clc
     adc 1, s
     sta 1, s                            ; [1,s] n * FGT_LV_STEP, the per cent
-    ldx #(lv_s_m0 - rb_strs)
     ldy #(MD_ROW * 32 + MD_COL)
     jsr rb_puts
     jsr @pc

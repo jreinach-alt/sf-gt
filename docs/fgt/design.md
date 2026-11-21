@@ -936,6 +936,15 @@ The engine's limits, held, not exceeded (the clamps):
   (Counted with the arithmetic of `tests/test_forge_gt_max_modes.py`
   `rival_on` over every HARD field.)
 
+So OPTIONS' LEVEL text (int17, audit A1-3) says "HARD, AND RIVALS +N0%"
+up to MAX 4X, where it is every rival's figure, and "RIVALS UP TO +N0%"
+from MAX 5X, the first level with a rival held (`menu.asm` LV_HELD_N;
+`test_options_describes_each_level_without_overstating` works that level
+out from the fields and holds the text to it). HARD's text names its
+run-off: "QUICKER RIVALS, NO EASING, / DEAR RESCUES, SLOWER RUN-OFF / TOP
+TWO OPEN THE NEXT" (the caps in figures, unit by unit, do not fit the
+strip's three rows of 28).
+
 The player's own car is never scaled, and the map streamer follows the
 player's car only, so its per-frame limit is not reached by a rival's
 speed. Rivals that fast can run wide or touch walls; they recover through
