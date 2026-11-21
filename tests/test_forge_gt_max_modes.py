@@ -482,6 +482,7 @@ def test_options_describes_each_level_without_overstating():
                 assert text == ["THE GAME AS IT WAS MADE", "A PODIUM OPENS THE NEXT", ""], text
             elif level == HARD:
                 assert "QUICKER RIVALS" in text[0] and "RUN-OFF" in " ".join(text), text
+                assert "SLOWER RESCUES" in " ".join(text), text      # (int17b: the rescue hold)
                 assert text[2] == "TOP TWO OPEN THE NEXT", text
             else:
                 pc = CAT.level_n(level) * 10
