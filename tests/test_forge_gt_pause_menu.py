@@ -41,6 +41,7 @@ on the lockstep Machine, read from the output regions:
 """
 import ctypes
 import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -71,9 +72,15 @@ SV_PB = 54                                           # forge_gt.inc: the best la
 EV_FINISH = 16
 # the audio driver's effect channels in its RAM (tests/fgt_engine_probe.py)
 DRV_SFX_IDS = 0x0014
-ENGINE_IDS = range(14, 34)                           # engine_four .. engine_proto_tx
-RIVAL_IDS = range(37, 43)                            # rival_four .. rival_pack
-MENU_MOVE, MENU_SELECT = 12, 9
+# the effect ids, read from the export (the ending's `firework` moved the
+# rivals' block up one; a hard-coded range went stale silently)
+_SFX = {m.group(1): int(m.group(2)) for m in re.finditer(
+    r"^\s*(\w+) = (\d+)$", re.search(r"\.enum SFX(.*?)\.endenum", (
+        SUPERFORGE / "assets/fgt_audio/export/tad_audio_enums.inc").read_text(), re.S).group(1), re.M)}
+ENGINE_IDS = range(_SFX["engine_four"], _SFX["engine_proto_tx"] + 1)
+RIVAL_IDS = range(_SFX["rival_four"], _SFX["rival_pack"] + 1)
+MENU_MOVE, MENU_SELECT = _SFX["menu_move"], _SFX["menu_select"]
+assert (ENGINE_IDS, MENU_MOVE, MENU_SELECT) == (range(14, 34), 12, 9)
 
 
 @pytest.fixture(scope="module", autouse=True)
