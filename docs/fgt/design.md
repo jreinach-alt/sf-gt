@@ -907,7 +907,35 @@ and on top of it:
   that opens a level says so on the ending's title card ("MAX UNLOCKED!",
   "MAX 4X UNLOCKED!").
 
-- **Only a win opens the next event** (`fgt_level.asm` fgt_unlock_far).
+- **Only a win opens the next event** (`fgt_level.asm` fgt_unlock_far),
+  and **(int17) each MAX level is a fresh climb from ROOKIE CUP 1** — the
+  owner's choice on int16 audit-1 A1-1 (option B: shared progress made the
+  rule unreachable, since a career reaches MAX only with all twelve events
+  open). NORMAL and HARD keep the career's shared progress (`SV_PROG`),
+  unchanged. On a MAX level the events open are (`fgt_prog_far`, read by
+  EVENTS' list, its LOCKED line and its A, and by RESULTS):
+  - **every event on a level already won** (`SV_CHAMP` above it: its GRAND
+    FINAL won, which is what opened the level above);
+  - **on the top open level, its run's**: `SV_MRUN`, the save block's byte
+    67 (spare until then, inside the checksum), the newest event open in
+    the low nibble and the level the run belongs to in the high one. A run
+    that is not the top open level's reads as 0 — ROOKIE CUP 1 alone — so a
+    zeroed byte, every career saved before int17, is right: no format bump.
+  A win in the run's newest event opens the next one there
+  (`fgt_prog_set_far`: level << 4 | event); HARD's progress is not touched.
+  The top level's GRAND FINAL won opens the next level (the mark, "MAX nX
+  UNLOCKED!") and RESULTS then makes the run that level's at ROOKIE CUP 1
+  (`fgt_run_norm_far`, after `fgen_win_far`, before the save); HARD's final
+  won opens MAX the same way. MAX 9X opens nothing, and its run stays where
+  it is (the level, won, has every event anyway). The load clamp
+  (`fgt_level_clamp_far`) makes the byte the top open level's in work RAM
+  (saved with the next change). A DEBUG session has every event open at
+  every level, in work RAM only. OPTIONS' third line for a MAX level reads
+  NEW CLIMB: A WIN OPENS NEXT. Tests: `test_forge_gt_max_modes.py`
+  (the rule on the run, the climb across a power cycle with HARD left
+  alone, an int16 career loading its run at ROOKIE CUP 1 with no battery
+  write, DEBUG) and `test_forge_gt_ending.py` (HARD's win starts MAX's
+  climb; MAX's win opens MAX 2X at ROOKIE CUP 1 and leaves MAX open).
 - **Prizes × (1 − p), prices × (1 + p)**, each rounded UP to the next
   100 CR: every paid place, every car and every part (nothing else in the
   game charges credits). Worked on the console in BCD (`fgt_money_far`:
@@ -1571,8 +1599,8 @@ next grid's slot) and (format 4) the career's best lap on each circuit
 car's final drive (`SV_FINAL`, byte 66) and (max modes) the difficulty
 level (`SV_LEVEL`, byte 52: §1.2 "Difficulty"; each garage record's byte 5,
 `SVC_LEVEL`, the level the car was bought at) and (the ending) the
-CHAMPION mark (`SV_CHAMP`, byte 71: §3 "The ending"); bytes 67..70 are
-spare. Every byte from `SV_CREDITS` (4) to the block's end (71) is in the
+CHAMPION mark (`SV_CHAMP`, byte 71: §3 "The ending") and (int17) the MAX
+run (`SV_MRUN`, byte 67: §1.2 "Difficulty"); bytes 68..70 are spare. Every byte from `SV_CREDITS` (4) to the block's end (71) is in the
 checksum (`fgsv_sum`). The battery holds **three** of them (216 bytes; slot *s*
 at *s* × 72), each with its own magic word and checksum, and the
 block is written to its slot on every purchase, sale, change of car, change

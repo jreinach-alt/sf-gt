@@ -797,7 +797,8 @@ the rollout's.)
   4); byte 53 is the last race's place (`SV_LAST`, round 4: the next grid's
   slot), 54..65 the best lap on each circuit (`SV_PB`); (int16) 52 the
   difficulty level (`SV_LEVEL`), 66 the final drives (`SV_FINAL`), 71 the
-  CHAMPION mark (`SV_CHAMP`); bytes 67..70 are still spare, and each garage
+  CHAMPION mark (`SV_CHAMP`); (int17) 67 the MAX run (`SV_MRUN`); bytes
+  68..70 are still spare, and each garage
   record's byte 5 is the level the car was bought at (`SVC_LEVEL`). The
   checksum covers bytes 4..71. The course records are
   `CR_*`, a block of their own. The battery's claims are held to 256 bytes

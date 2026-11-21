@@ -24,6 +24,7 @@
 .assert US_MONEY_SIZE = 12 && US_MONEY + 12 <= (1 << 13) && US_LEVEL < (1 << 13), error, "fgt_level: the level and the money left the low-RAM mirror (absolute addressing, DB 0)"
 .assert FGT_CAR_REC = 16 && FGT_N_CAR_MODELS = 8, error, "fgt_level: fgt_sale_far reads a car's price at +12 of a 16-byte record, model & 7"
 .assert FGT_SELL_PERCENT = 60, error, "fgt_level: the resale is six tenths of the price paid"
+.assert FGT_N_EVENTS <= 16 && FGT_LV_N <= 16, error, "fgt_level: the MAX run (SV_MRUN) keeps an event and a level a nibble each"
 FGT_LV_DEN = 100 / FGT_LV_STEP          ; (1 +- p) = (FGT_LV_DEN +- n) / FGT_LV_DEN
 LV_BCD_LOW3 = (1 << 12) - 1             ; a BCD word's three low places
 LV_BCD_HIGH2 = ((1 << 8) - 1) << 8      ; ...and its two high places
@@ -79,7 +80,9 @@ fgt_level_top_far:
 ;   in:       US_SAV (SV_LEVEL, SV_CHAMP), US_CODE
 ;   out:      SV_LEVEL in the block held to the top open level (a career
 ;             saved at a level it never opened, by a ROM before the unlock
-;             rule): written to work RAM only, saved with the next change
+;             rule), and (int17) the MAX run made the top open level's
+;             (fgt_run_norm_far): written to work RAM only, saved with the
+;             next change
 ;   clobbers: A, N, Z, C
 ;   assumes:  fgsv_read, a career just read
 ;   tail:     rtl
@@ -102,6 +105,7 @@ fgt_level_clamp_far:
 @lvok:
     .a16
     .i16
+    jsl fgt_run_norm_far                ; (int17) the run, the top level's
     rtl
 
 ; --- fgt_level_far: the career's level ----------------------------------------
@@ -220,6 +224,196 @@ fgt_unlock_far:
     rtl
 lv_open:    .byte 3, 2, 1               ; NORMAL, HARD, MAX: the last place that opens it
             .byte 0                     ; (the A16 read of the last entry)
+
+; --- (int17) the MAX run: each MAX level a fresh climb ------------------------
+; The owner (int16 audit-1 A1-1, option B): each MAX level is climbed afresh
+; from ROOKIE CUP 1, a win opening the next event. NORMAL and HARD share the
+; career's progress (SV_PROG), as always. On a MAX level:
+;   * won there already (SV_CHAMP above it: its GRAND FINAL won, which is
+;     what opened the level above) — every event;
+;   * the top open level, not yet won — the run's progress (SV_MRUN: the low
+;     nibble the newest event open, the high nibble the level it belongs to;
+;     a run of another level, or none, is 0: ROOKIE CUP 1 alone).
+; Winning the top level's GRAND FINAL opens the next level (the mark) and
+; its run starts at ROOKIE CUP 1 (fgt_run_norm_far, from RESULTS); at
+; MAX 9X nothing opens and its run stays where it is. A DEBUG session has
+; every event open at every level (work RAM only, as before).
+
+; WIDTH-RISK: every pha / pla here is A16 (two bytes); each path pops the one
+; push it made.
+; CONTRACT fgt_prog_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SAV (SV_PROG, SV_MRUN, SV_CHAMP, the level), US_CODE
+;   out:      A = the newest event open at the career's level,
+;             0..FGT_N_EVENTS-1. US_LEVEL set (fgt_level_far) unless DEBUG
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsl
+;   tail:     rtl
+fgt_prog_far:
+    .a16
+    .i16
+    lda f:US_CODE_LONG
+    and #255
+    bne @all                            ; DEBUG: every event
+    jsl fgt_level_far
+    cmp #FGT_LV_MAX
+    bcs @max
+    lda f:US_SAV_LONG + SV_PROG         ; NORMAL, HARD: the career's own
+    and #255
+    rtl
+@max:
+    .a16
+    .i16
+    pha                                 ; [1,s] the level, L
+    lda f:US_SAV_LONG + SV_CHAMP
+    and #255
+    cmp 1, s
+    beq @run                            ; the mark is L: not won here yet
+    bcs @won                            ; above L: L's GRAND FINAL won
+@run:
+    .a16
+    .i16
+    lda f:US_SAV_LONG + SV_MRUN
+    and #255
+    lsr
+    lsr
+    lsr
+    lsr
+    cmp 1, s
+    bne @zero                           ; another level's run: not begun
+    lda f:US_SAV_LONG + SV_MRUN
+    and #15
+    cmp #FGT_N_EVENTS
+    bcc @got
+@won:
+    .a16
+    .i16
+    lda #(FGT_N_EVENTS - 1)
+    bra @got
+@zero:
+    .a16
+    .i16
+    lda #0
+@got:
+    .a16
+    .i16
+    sta 1, s
+    pla
+    rtl
+@all:
+    .a16
+    .i16
+    lda #(FGT_N_EVENTS - 1)
+    rtl
+
+; WIDTH-RISK: A16 pha / pla (two bytes each, balanced on both paths); one
+; A8 store a path, a balanced sep/rep.
+; CONTRACT fgt_prog_set_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = the newest event now open at the career's level (one more
+;             than fgt_prog_far said: RESULTS, a race that opened the next)
+;   out:      on NORMAL and HARD SV_PROG = it; on a MAX level the run, SV_MRUN =
+;             the level << 4 | it. Work RAM (the block); RESULTS saves it
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsl; never on a MAX level already won (all open)
+;   tail:     rtl
+fgt_prog_set_far:
+    .a16
+    .i16
+    pha                                 ; [1,s] the progress
+    jsl fgt_level_far
+    cmp #FGT_LV_MAX
+    bcs @mx
+    pla
+    sep #$20
+    .a8
+    sta f:US_SAV_LONG + SV_PROG
+    rep #$20
+    .a16
+    rtl
+@mx:
+    .a16
+    .i16
+    asl
+    asl
+    asl
+    asl                                 ; the level, in the high nibble
+    ora 1, s
+    sta 1, s
+    pla
+    sep #$20
+    .a8
+    sta f:US_SAV_LONG + SV_MRUN
+    rep #$20
+    .a16
+    rtl
+
+; WIDTH-RISK: A16 pha / pla (two pushes, two pops on the MAX path); one A8
+; store, a balanced sep/rep.
+; CONTRACT fgt_run_norm_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SAV (SV_MRUN, SV_CHAMP), US_CODE
+;   out:      SV_MRUN in work RAM made the top open MAX level's run: kept
+;             when it is that level's (its progress held to the events),
+;             else that level at ROOKIE CUP 1; 0 while no MAX level is open
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsl: the load (fgt_level_clamp_far) and RESULTS
+;             after fgen_win_far (a GRAND FINAL won opens the next level)
+;   tail:     rtl
+fgt_run_norm_far:
+    .a16
+    .i16
+    jsl fgt_level_top_far
+    cmp #FGT_LV_MAX
+    bcs :+
+    lda #0                              ; no MAX level open: no run
+    bra @st
+:   .a16
+    .i16
+    pha                                 ; [1,s] the top open level
+    lda f:US_SAV_LONG + SV_MRUN
+    and #255
+    lsr
+    lsr
+    lsr
+    lsr
+    cmp 1, s
+    beq @mine
+    lda #0                              ; another level's run: from ROOKIE CUP 1
+    bra @n
+@mine:
+    .a16
+    .i16
+    lda f:US_SAV_LONG + SV_MRUN
+    and #15
+    cmp #FGT_N_EVENTS
+    bcc @n
+    lda #(FGT_N_EVENTS - 1)
+@n:
+    .a16
+    .i16
+    pha                                 ; [1,s] the progress, [3,s] the level
+    lda 3, s
+    asl
+    asl
+    asl
+    asl
+    ora 1, s
+    sta 3, s
+    pla
+    pla                                 ; the level << 4 | the progress
+@st:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    sta f:US_SAV_LONG + SV_MRUN
+    rep #$20
+    .a16
+    rtl
 
 ; --- fgt_money_far: an amount at the career's level --------------------------
 ; CONTRACT fgt_money_far

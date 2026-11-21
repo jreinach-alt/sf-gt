@@ -2316,8 +2316,7 @@ events_count:
 events_item:
     .a16
     .i16
-    lda a:US_SAV + SV_PROG
-    and #255
+    jsl ::fgt_prog_far                  ; (int17: on a MAX level, its own climb)
     cmp z:US_MI
     bcs :+
     lda #MT_DIM                         ; not yet unlocked
@@ -2418,8 +2417,7 @@ events_detail:
     lda z:US_MI
     cmp #3
     bcc @prize
-    lda a:US_SAV + SV_PROG
-    and #255
+    jsl ::fgt_prog_far
     cmp z:US_MCUR
     bcs :+
     lda #MT_DIM
@@ -2436,8 +2434,7 @@ events_detail:
 events_ok:
     .a16
     .i16
-    lda a:US_SAV + SV_PROG
-    and #255
+    jsl ::fgt_prog_far
     cmp z:US_MCUR
     bcs :+
     lda #SFX::menu_deny
@@ -3329,22 +3326,18 @@ res_apply:
     .a16
     .i16
     ; ---- a podium in the newest event opens the next (max modes: on HARD
-    ; the top two, on every MAX a win: fgt_level.asm fgt_unlock_far) ---------
+    ; the top two, on every MAX a win: fgt_level.asm fgt_unlock_far; int17:
+    ; on a MAX level the newest event of its own climb, fgt_prog_far) -------
     lda z:US_MPLACE
     jsl ::fgt_unlock_far
     bcs @save
-    lda a:US_SAV + SV_PROG
-    and #255
+    jsl ::fgt_prog_far
     cmp z:US_MCUR
     bne @save
     cmp #(FGT_N_EVENTS - 1)
     bcs @save
-    sep #$20
-    .a8
     inc a
-    sta a:US_SAV + SV_PROG
-    rep #$20
-    .a16
+    jsl ::fgt_prog_set_far
     inc z:US_MUNLOCK
 @save:
     .a16
@@ -3353,7 +3346,9 @@ res_apply:
     stz z:US_MCUR
     jsl ::fgsv_laps_far                 ; the best lap: a personal best, a record?
     jsl fgen_win_far                    ; the GRAND FINAL won: the CHAMPION mark,
-    jmp ::fgsv_save                     ; and an ending owed
+                                        ; and an ending owed
+    jsl ::fgt_run_norm_far              ; (int17) a level it opened: its climb
+    jmp ::fgsv_save                     ; starts at ROOKIE CUP 1
 
 ; =============================================================================
 ; DRIVERS (the battery's three careers)
@@ -3922,7 +3917,7 @@ lv_s_m0u:   .asciiz "HARD, AND RIVALS UP TO +"
 lv_s_m1:    .asciiz "PRIZES -"
 lv_s_m2:    .asciiz "%  PRICES +"
 lv_s_pc:    .asciiz "%"
-lv_s_m3:    .asciiz "ONLY A WIN OPENS THE NEXT"
+lv_s_m3:    .asciiz "NEW CLIMB: A WIN OPENS NEXT"   ; (int17: from ROOKIE CUP 1)
 
 ; mn_lvline_far: HOME's and EVENTS' line: LEVEL (dim) and the career's level
 ; (gold) on the detail strip's fourth row. In/out A16 I16 (jsl). Clobbers A,

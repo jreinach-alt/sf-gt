@@ -106,6 +106,25 @@ class Session:
         of the value already there."""
         return tuple(self.m.writes(SR, a) for a in range(self.m.get_memory_size(SR)))
 
+    def events_open(self) -> list:
+        """(int17) From HOME: EVENTS, the cursor walked down every event; each
+        event's detail strip in VRAM says A: RACE (open) or LOCKED — what
+        EVENTS' A obeys (both read fgt_prog_far). Back to HOME. One bool an
+        event, ROOKIE CUP 1 first."""
+        import gen_game_data as cat
+        g = self.g
+        g.home_pick(0)
+        assert self.u8("US_PAGE") == 4, "not on EVENTS"         # menu.asm MP_EVENTS
+        out = []
+        for _ in range(len(cat.EVENTS)):
+            row = self.text_rows()[26]
+            assert ("LOCKED" in row) != ("A: RACE" in row), row
+            out.append("A: RACE" in row)
+            g.tap("down")
+        g.tap("b", settle=70)
+        assert self.u8("US_PAGE") == play.MP_HOME
+        return out
+
     def assert_no_battery_writes(self, since: tuple, what: str):
         """No byte of cartridge RAM written since `since` (battery_writes)."""
         now = self.battery_writes()

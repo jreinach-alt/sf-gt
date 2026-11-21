@@ -304,7 +304,16 @@ SV_CHAMP   = 71                 ; the CHAMPION mark (the ending): the highest
                                 ; (fgt_end.asm fgen_win_far), never lowered. A
                                 ; zeroed byte is "never", so a career saved
                                 ; before it reads as it was: no format bump
-                                ; bytes 67..70: spare (summed)
+SV_MRUN    = 67                 ; (int17) the MAX run: each MAX level is a
+                                ; fresh climb from ROOKIE CUP 1 (the owner).
+                                ; Low nibble: the newest event open on the
+                                ; top open MAX level (0..11); high nibble: the
+                                ; level the run belongs to (FGT_LV_MAX..). A
+                                ; run that is not the top open level's reads
+                                ; as 0 (only ROOKIE CUP 1), so a zeroed byte —
+                                ; every career saved before it — is right: no
+                                ; format bump (fgt_level.asm fgt_prog_far)
+                                ; bytes 68..70: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds

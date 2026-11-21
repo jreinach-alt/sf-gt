@@ -54,6 +54,7 @@ import gen_game_data as CAT  # noqa: E402
 
 INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 SV_CHAMP, SV_SIZE, SV_OPT = INC["SV_CHAMP"], INC["SV_SIZE"], INC["SV_OPT"]
+SV_PROG, SV_MRUN = INC["SV_PROG"], INC["SV_MRUN"]
 SAVE_VERSION = INC["FGT_SAVE_VERSION"]
 MAGIC_WORD = ord("F") | SAVE_VERSION << 8
 GF = len(CAT.EVENTS) - 1            # the GRAND FINAL: the last event
@@ -514,9 +515,13 @@ def open_to(s: Session, level: int):
     """(int16) The levels up to `level` open, as a career that has won the
     GRAND FINAL on the level below it has them: the CHAMPION mark (SV_CHAMP,
     what opens a MAX level) poked to `level` in work RAM — the menu showing.
-    A test aid of poke_career's kind; the unlock itself is driven below."""
+    (int17) On a MAX level its climb has reached the GRAND FINAL (SV_MRUN,
+    the level's run at the last event). A test aid of poke_career's kind;
+    the unlock and the climb themselves are driven below."""
     b = bytearray(s.g.sav())
     b[SV_CHAMP] = level
+    if level >= 2:
+        b[SV_MRUN] = level << 4 | GF
     s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
 
 
@@ -726,14 +731,19 @@ def test_a_new_career_offers_normal_and_hard_and_a_normal_win_opens_nothing():
 def test_a_hard_win_opens_max_says_so_on_the_card_and_keeps_it_after_a_power_cycle():
     """(int16) The GRAND FINAL won on HARD: the card says MAX UNLOCKED! (the
     BG3 map in VRAM, centred on row 20, in the card's gold), the battery's
-    SV_CHAMP is 2, and OPTIONS now offers MAX — and no further. After a power
-    cycle (the battery kept) MAX is still offered and SV_CHAMP still 2. The
-    final won on HARD again: no second unlock line."""
+    SV_CHAMP is 2, and OPTIONS now offers MAX — and no further. (int17) MAX's
+    climb starts at ROOKIE CUP 1: the battery's run is MAX's at 0 ($20) and
+    HARD's shared progress is still the whole calendar. After a power cycle
+    (the battery kept) MAX is still offered and SV_CHAMP still 2; on MAX,
+    EVENTS offers ROOKIE CUP 1 alone (each event's detail line in VRAM),
+    back on HARD every event. The final won on HARD again: no second unlock
+    line."""
     with Session() as s:
         a_career(s)
         ladder_to(s, "r", 1)
         race_to_results(s)
         assert slot(s)[SV_CHAMP] == 2
+        assert (slot(s)[SV_MRUN], slot(s)[SV_PROG]) == (2 << 4, GF), (slot(s)[SV_MRUN], slot(s)[SV_PROG])
         continue_(s)
         wait_section(s, SEC["SEC_CARD"])
         assert card_values(s.text_rows())["LEVEL"] == "HARD"
@@ -753,12 +763,49 @@ def test_a_hard_win_opens_max_says_so_on_the_card_and_keeps_it_after_a_power_cyc
         assert slot(s)[SV_CHAMP] == 2 and g.sav()[SV_CHAMP] == 2
         assert options_levels(s) == ["NORMAL", "HARD", "MAX"]
         assert g.sav()[INC["SV_LEVEL"]] == 1, "the level moved off HARD"
+        ladder_to(s, "r", 2)
+        assert s.events_open() == [True] + [False] * GF, "MAX's climb does not start at ROOKIE CUP 1"
+        ladder_to(s, "l", 1)
+        assert s.events_open() == [True] * (GF + 1), "HARD lost its events"
         race_to_results(s)
         continue_(s)
         wait_section(s, SEC["SEC_CARD"])
         assert card_values(s.text_rows())["LEVEL"] == "HARD"
         assert unlock_line(s) == "", f"a second unlock line: {unlock_line(s)!r}"
         assert slot(s)[SV_CHAMP] == 2
+
+
+def test_winning_maxs_final_opens_max_2x_at_rookie_cup_1_and_max_keeps_every_event():
+    """(int17) MAX's climb at the GRAND FINAL (the run $2B; the mark 2, HARD
+    won), HARD's shared progress the whole calendar. The final won on MAX:
+    the card says MAX 2X UNLOCKED!, the battery's mark is 3 and its run MAX
+    2X's at ROOKIE CUP 1 ($30), the shared progress untouched. Then, after a
+    power cycle, on OPTIONS: MAX 2X offers ROOKIE CUP 1 alone (EVENTS'
+    detail lines in VRAM), MAX — won — every event, HARD every event."""
+    with Session() as s:
+        a_career(s)
+        open_to(s, 2)
+        ladder_to(s, "rr", 2)
+        assert s.events_open() == [True] * (GF + 1)
+        race_to_results(s)
+        blk = slot(s)
+        assert believed(blk) and blk[SV_CHAMP] == 3, blk[SV_CHAMP]
+        assert (blk[SV_MRUN], blk[SV_PROG]) == (3 << 4, GF), (blk[SV_MRUN], blk[SV_PROG])
+        continue_(s)
+        wait_section(s, SEC["SEC_CARD"])
+        assert unlock_line(s) == "MAX 2X UNLOCKED!", unlock_line(s)
+        leave_ending(s)
+        assert slot(s) == blk
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home()
+        assert g.sav()[SV_MRUN] == 3 << 4 and g.sav()[INC["SV_LEVEL"]] == 2
+        assert s.events_open() == [True] * (GF + 1), "MAX, won, lost events"
+        ladder_to(s, "r", 3)
+        assert s.events_open() == [True] + [False] * GF, "MAX 2X's climb does not start at ROOKIE CUP 1"
+        ladder_to(s, "ll", 1)
+        assert s.events_open() == [True] * (GF + 1), "HARD lost its events"
+        assert g.sav()[SV_PROG] == GF and g.sav()[SV_MRUN] == 3 << 4
 
 
 def test_a_career_saved_above_its_open_levels_is_held_down_on_load():
@@ -812,6 +859,9 @@ def test_a_debug_session_offers_every_level_and_writes_nothing():
         assert s.u8("US_PAGE") == play.MP_HOME
         assert g.sav()[SV_CHAMP] == 0
         assert options_levels(s) == LEVEL_NAMES
+        ladder_to(s, "r" * 10, 10)
+        g.buy_car(0)                                    # (RACE needs a car)
+        assert s.events_open() == [True] * (GF + 1), "(int17) DEBUG: not every event open on MAX 9X"
         assert s.battery_bytes() == before, "a DEBUG session's levels wrote the battery"
         s.assert_no_battery_writes(w0, "a DEBUG session's levels")
 

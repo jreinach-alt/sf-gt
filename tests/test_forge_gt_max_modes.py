@@ -53,11 +53,12 @@ import gen_game_data as CAT  # noqa: E402  (the catalogue's own source)
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 SV_OPT, SV_LEVEL = 51, 52
 SV_CHAMP = 71                            # the ending's CHAMPION mark (int16: the levels open)
+SV_MRUN = 67                             # (int17) the MAX run: level << 4 | newest event open
 SVC_REC, SVC_LEVEL = 6, 5
 MP_EVENTS, MP_RESULTS = 4, 5
 INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
-assert (INC["SV_LEVEL"], INC["SVC_LEVEL"], INC["FGT_LV_N"], INC["SV_CHAMP"]) == \
-    (SV_LEVEL, SVC_LEVEL, len(CAT.LEVEL_NAMES), SV_CHAMP)
+assert (INC["SV_LEVEL"], INC["SVC_LEVEL"], INC["FGT_LV_N"], INC["SV_CHAMP"], INC["SV_MRUN"]) == \
+    (SV_LEVEL, SVC_LEVEL, len(CAT.LEVEL_NAMES), SV_CHAMP, SV_MRUN)
 NORMAL, HARD, MAX = 0, 1, 2
 MAX3X, MAX5X, MAX9X = 4, 6, 10
 SPD_MAX = 32 * 64 - 1                    # fgt_maxlv.asm FGT_LV_SPD_MAX
@@ -76,9 +77,13 @@ def set_level(g, level: int):
     and HARD's bit from HARD up), and (int16) the level OPEN: a career that
     has won the GRAND FINAL on the level below it (the CHAMPION mark, which
     is what opens a MAX level, raised to `level` if under it). The menu must
-    be showing."""
+    be showing. (int17) On a MAX level its climb has reached the GRAND FINAL
+    (SV_MRUN: the level's run, every event open), so any event can be raced
+    there; the climb itself is tested below with the run set by hand."""
     b = bytearray(g.sav())
     b[SV_CHAMP] = max(b[SV_CHAMP], level)
+    if level >= MAX:
+        b[SV_MRUN] = level << 4 | (len(CAT.EVENTS) - 1)
     b[SV_LEVEL] = level
     b[SV_OPT] = (b[SV_OPT] & ~play.OPT_HARD) | (play.OPT_HARD if level else 0)
     g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
@@ -167,19 +172,32 @@ def onto_grid(s: Session, event: int, level: int, model=2, parts=0):
 def test_the_next_event_opens_by_the_levels_rule(level, place, opens):
     """NORMAL: a podium place opens the next event (as before); HARD: the top
     two; every MAX level: a win. ROOKIE CUP 1, the newest event open, raced
-    to RESULTS in `place`. Read: SV_PROG and SV_BEST in the block and in the
-    battery slot, the RESULTS page's NEXT EVENT UNLOCKED, US_LEVEL there."""
+    to RESULTS in `place`. (int17) On a MAX level — the top open one, its
+    GRAND FINAL not yet won — the newest event is its own climb's (SV_MRUN,
+    the level's run at ROOKIE CUP 1) and the win opens the next event THERE:
+    the run becomes level << 4 | 1 while the career's shared progress
+    (SV_PROG, NORMAL's and HARD's) stays 0. Read: SV_PROG, SV_MRUN and
+    SV_BEST in the block and in the battery slot, the RESULTS page's NEXT
+    EVENT UNLOCKED, US_LEVEL there."""
     with Session() as s:
         g = s.g
         g.boot_to_home()
         g.poke_career(credits=500000, model=2, prog=0)
         set_level(g, level)
+        if level >= MAX:
+            b = bytearray(g.sav())
+            b[SV_MRUN] = level << 4                     # the climb at ROOKIE CUP 1
+            g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
         g.enter_event(0)
         finish_as(s, place)
         sav = g.sav()
         assert sav[SV_BEST] == place
-        assert sav[SV_PROG] == (1 if opens else 0), \
-            f"level {CAT.LEVEL_NAMES[level]}, place {place}: progress {sav[SV_PROG]}"
+        prog = sav[SV_PROG] if level < MAX else sav[SV_MRUN] & 15
+        assert prog == (1 if opens else 0), \
+            f"level {CAT.LEVEL_NAMES[level]}, place {place}: progress {prog}"
+        if level >= MAX:
+            assert sav[SV_PROG] == 0, "a MAX race moved the shared progress"
+            assert sav[SV_MRUN] >> 4 == level, f"the run is not the level's: {sav[SV_MRUN]:#x}"
         assert slot_block(s, 0) == sav, "the result was not saved"
         assert ("NEXT EVENT UNLOCKED" in s.text()) == opens
         assert s.u8("US_LEVEL") == level, "US_LEVEL at RESULTS is not the race's level"
@@ -437,8 +455,9 @@ def test_options_describes_each_level_without_overstating():
     field is held at an engine limit on it, and RIVALS UP TO +N0% from the
     first level on which one is (worked out here from every HARD field, not
     read from the ROM) -- never a flat figure some rival does not reach;
-    PRIZES -N0%  PRICES +N0% on every MAX level; every line inside the
-    strip's 28 columns."""
+    PRIZES -N0%  PRICES +N0% on every MAX level, and (int17) that it is a
+    new climb where a win opens the next; every line inside the strip's 28
+    columns."""
     fields = [(m, tu) for f in CAT.HARD_FIELDS for m, tu, _p, _d in f]
     held = [lv for lv in range(MAX, MAX9X + 1) if any(rival_held(m, tu, lv) for m, tu in fields)]
     assert held and held == list(range(held[0], MAX9X + 1)), held
@@ -469,6 +488,7 @@ def test_options_describes_each_level_without_overstating():
                 rivals = f"HARD, AND RIVALS {'UP TO ' if level in held else ''}+{pc}%"
                 assert text[0] == rivals, (name, text[0], rivals)
                 assert text[1] == f"PRIZES -{pc}%  PRICES +{pc}%", text
+                assert text[2] == "NEW CLIMB: A WIN OPENS NEXT", text      # (int17: each MAX a climb)
             g.tap("right")
     print(f"first level with a rival held: {CAT.LEVEL_NAMES[held[0]]}")
 
@@ -505,6 +525,89 @@ def test_an_old_hard_career_loads_as_hard():
         assert s.u16("US_LNDEC", "race") == DECEL and s.u16("US_NOCATCH", "race")
         finish_as(s, 3)
         assert g.sav()[SV_PROG] == 0, "HARD: a 3rd place opened the next event"
+
+
+# --- 8. (int17) each MAX level a fresh climb ---------------------------------------
+def test_a_max_climb_opens_on_wins_survives_a_power_cycle_and_leaves_hard_alone():
+    """(int17, the owner's decision on int16 audit-1 A1-1) A career that has
+    won HARD's GRAND FINAL (the mark 2: MAX its top open level) with HARD's
+    whole calendar open (SV_PROG 11), its MAX run at ROOKIE CUP 1 (SV_MRUN
+    $20). On MAX, EVENTS offers ROOKIE CUP 1 alone (each event's detail line
+    in VRAM: A: RACE or LOCKED). 2nd there opens nothing (run and shared
+    progress unchanged, block = battery); 1st opens the next event on MAX
+    only (run $21). After a power cycle MAX still offers ROOKIE CUP 1 and
+    ROOKIE CUP 2, the run $21 in the battery and in work RAM; HARD (left on
+    OPTIONS) still offers every event — its shared progress untouched."""
+    every = [True] * len(CAT.EVENTS)
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=2, prog=len(CAT.EVENTS) - 1)
+        b = bytearray(g.sav())
+        b[SV_CHAMP], b[SV_MRUN], b[SV_LEVEL] = HARD + 1, MAX << 4, MAX
+        b[SV_OPT] |= play.OPT_HARD
+        g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
+        assert s.events_open() == [True] + [False] * (len(CAT.EVENTS) - 1)
+        g.enter_event(0)
+        finish_as(s, 2)
+        sav = g.sav()
+        assert (sav[SV_MRUN], sav[SV_PROG]) == (MAX << 4, len(CAT.EVENTS) - 1), (sav[SV_MRUN], sav[SV_PROG])
+        assert "NEXT EVENT UNLOCKED" not in s.text() and slot_block(s, 0) == sav
+        g.tap("a", settle=80)                           # CONTINUE -> EVENTS
+        g.tap("b", settle=70)                           # -> HOME
+        g.enter_event(0)
+        finish_as(s, 1)
+        sav = g.sav()
+        assert (sav[SV_MRUN], sav[SV_PROG]) == (MAX << 4 | 1, len(CAT.EVENTS) - 1), (sav[SV_MRUN], sav[SV_PROG])
+        assert "NEXT EVENT UNLOCKED" in s.text() and slot_block(s, 0) == sav
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home()
+        assert g.sav()[SV_MRUN] == slot_block(s, 0)[SV_MRUN] == MAX << 4 | 1
+        assert s.u8("US_LEVEL") == MAX
+        assert s.events_open() == [True, True] + [False] * (len(CAT.EVENTS) - 2)
+        g.home_pick(play.HOME_OPTIONS)
+        g.tap("down")
+        g.tap("down")
+        g.tap("left")
+        assert s.text_rows()[10].strip() == ">LEVEL   HARD"
+        g.tap("b", settle=30)
+        assert s.events_open() == every, "HARD's shared progress was touched"
+        assert g.sav()[SV_PROG] == len(CAT.EVENTS) - 1 and g.sav()[SV_MRUN] == MAX << 4 | 1
+
+
+def test_a_career_saved_before_the_climb_loads_its_max_run_at_rookie_cup_1():
+    """(int17) A career as int16 saved it: HARD's GRAND FINAL won (the mark
+    2), level MAX, every event open on the shared progress (SV_PROG 11),
+    byte 67 zero (spare then) — checksummed and saved by the game. After a
+    power cycle: the run reads ROOKIE CUP 1 alone on MAX (EVENTS, VRAM),
+    the load makes the byte MAX's run ($20) in work RAM only — not one
+    cartridge-RAM byte written from power-on to HOME (the write counters) and
+    the battery's byte still 0 — and HARD still offers every event."""
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=500000, model=2, prog=len(CAT.EVENTS) - 1)
+        b = bytearray(g.sav())
+        b[SV_CHAMP], b[SV_MRUN], b[SV_LEVEL] = HARD + 1, 0, MAX
+        b[SV_OPT] |= play.OPT_HARD
+        g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
+        g.home_pick(play.HOME_SAVE)
+        blk = slot_block(s, 0)
+        assert blk[SV_MRUN] == 0 and blk[SV_CHAMP] == HARD + 1 and blk[SV_LEVEL] == MAX
+    with Session(battery="keep") as s:
+        g = s.g
+        w0 = s.battery_writes()
+        before = s.battery_bytes()
+        g.boot_to_home()
+        s.assert_no_battery_writes(w0, "loading an int16 career")
+        assert s.battery_bytes() == before
+        assert slot_block(s, 0)[SV_MRUN] == 0 and g.sav()[SV_MRUN] == MAX << 4
+        assert s.events_open() == [True] + [False] * (len(CAT.EVENTS) - 1)
+        b = bytearray(g.sav())
+        b[SV_LEVEL] = HARD
+        g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
+        assert s.events_open() == [True] * len(CAT.EVENTS)
 
 
 # --- 7. DEBUG -------------------------------------------------------------------------------
@@ -545,6 +648,8 @@ def test_a_debug_session_at_max_writes_nothing():
         assert cash - credits(g.sav()) == CAT.level_cost(CAT.CARS[2][5], MAX)
         assert s.battery_bytes() == before, "a purchase at MAX wrote the battery"
         s.assert_no_battery_writes(w0, "a DEBUG session's purchase at MAX")
+        assert s.events_open() == [True] * len(CAT.EVENTS), "(int17) DEBUG: not every event open on MAX"
+        s.assert_no_battery_writes(w0, "a DEBUG session's EVENTS on MAX")
         cash = credits(g.sav())
         g.enter_event(0)
         finish_as(s, 1)
