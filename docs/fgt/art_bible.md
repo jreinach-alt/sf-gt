@@ -76,7 +76,7 @@ is judged in the frame, not on a contact sheet.
 | 128..143 | OBJ palette 0: the player's car |
 | 144..223 | OBJ palettes 1..5: the five opponents |
 | 224..239 | OBJ palette 6: HUD sprites and effects |
-| 240..255 | OBJ palette 7: trackside objects (unused in the shipped game) |
+| 240..255 | OBJ palette 7: the pause menu's glass panel — the front end's panel colours, from the HOME palette at the race's enter (what was there is written back at its exit) |
 
 ### OBJ budget in the race
 
@@ -86,12 +86,13 @@ sprite, so every HUD piece sits in a 16 × 16 cell. The 512 OBJ tiles are:
 | tiles | owner |
 |---|---|
 | first table, rows 0..11 | car slots 0..3 (8 × 6 tiles each) |
-| first table, rows 12..15 | the HUD's **dynamic strip**, patched in VBlank: two start-light cells (4 × 4), the banner (12 × 2, sharing the second light cell), a corner arrow (2 × 2), the position badge (4 × 2) |
+| first table, rows 12..15 | the HUD's **dynamic strip**, patched in VBlank: two start-light cells (4 × 4), the banner (12 × 2, sharing the second light cell), a corner arrow (2 × 2), the position badge (4 × 2). While the race is paused the first light cell holds the pause panel's glass block (fgt_pause.asm), restored as the menu closes |
 | second table, rows 0..5 | car slots 4..5 |
 | second table, rows 6..15 | fixed tiles, uploaded at scene enter: digits 0..9, the two minimap dots, the 64-tile effects sheet, the HUD sheet's last two rows (rev bar) |
 
 `tools/fgt/pack.py` (`pack_race_obj`) lays the non-car tiles out and emits
-their positions (`FGT_ROBJ_*`). OAM: 0..23 HUD, 24..27 effects, 28..63 cars
+their positions (`FGT_ROBJ_*`). OAM: 0..23 HUD, 24..27 effects, 28..63 cars,
+64..87 the pause panel's glass (paused only; it ends above every car's line)
 (effects in front: past 34 slivers a line the PPU drops the lowest-numbered
 sprites, and that should be a puff of smoke, never a piece of a car).
 

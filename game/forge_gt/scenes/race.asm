@@ -159,6 +159,7 @@ exit:
     .i16
     jsr ::oam_park_all                  ; no sprite of the race outlives it
     jsr fgsn_exit                       ; ...nor its engine voice
+    jsl fgpm_exit_far                   ; ...nor the pause panel's colours
     sep #$20                            ; the flag shrank the loader's slice
     .a8                                 ; for the sting (fgt_snd.asm): the
     ldx #FGT_SONG_SLICE                 ; menu's songs load in fade frames,

@@ -2,14 +2,24 @@
 ; fgt_pause.asm — SUPERFORGE GT: the pause menu
 ; =============================================================================
 ; Scene-scoped (included inside the race scope, after fgt_hud.asm). START
-; pauses the race — on the grid or racing, never after the flag — and a small
-; panel opens under the PAUSE banner, in the front end's colours (the list in
-; white, the item under the cursor in gold behind a '>'):
+; pauses the race — on the grid or racing, never after the flag — and the
+; menu opens in a GLASS PANEL, the front end's own (the owner: "place that
+; inside a blue/black panel that is identical to the main race/garage/dealer
+; menu"), under the PAUSE banner, the list in white and the item under the
+; cursor in gold behind a '>':
 ;
-;   row  8   (the panel's top: the banner's tab sits on it)
-;   row  9    >RESUME
-;   row 10     RESTART RACE
-;   row 11     EXIT TO MENU      (the last text row of the sky band)
+;   lines 24..39  the PAUSE banner (fgt_hud.asm HD_PAUSE_Y: it sits on the
+;                 panel's top edge, where the start lights hang; its art is
+;                 lines 25..38)
+;   row  5        the panel's top edge
+;   row  6         >RESUME
+;   row  7          RESTART RACE
+;   row  8          EXIT TO MENU
+;   row  9        (the panel's interior, as the front end's list leaves room
+;                 under its last item)
+;   row 10        the panel's bottom edge — clear of the floor: no car can
+;                 be drawn in front of it (the far cars' tops are below
+;                 line 93)
 ;
 ; Up / down move the cursor (round, as every list in the front end does) with
 ; the menu's move sound; A chooses, with its select sound; START resumes.
@@ -27,34 +37,65 @@
 ; (the prize, progress, best lap and battery write are all RESULTS', which
 ; only a finished race asks for), and its lap splits are dropped here.
 ;
-; The panel's glyphs are the font's capitals on a solid dark ground (the
-; text palettes' colour 2, the same dark in all four): fgpm_arm_far makes them
-; from the font into the slots of the lower-case letters, which nothing in the
-; race draws, so a cell of the panel is one tile and the floor of the sky
-; band does not show through a letter. Capital L's backed glyph is tile L
-; (the ASCII code of 'l' minus 32), the backed space is '{', the backed
-; cursor '|'.
+; THE PANEL. In the front end a panel is BG2 (4bpp, fgt_screen fgsc_box) with
+; the text on BG3 in front of it. The race's sky band has no BG layer to
+; spare (BG2 is the scrolling panorama, BG1 the Mode 7 floor's), and the glass
+; tiles' top edge holds seven colours, more than a 2bpp text tile can. So the
+; panel is SPRITES — 16x16 OBJ in OBJ palette 7, drawn from the front end's
+; own glass tiles (fgt_ui_panels.bin, FGT_PANEL_GLASS_*) in the front end's
+; own colours (the HOME screen palette's panel slot) — and the menu's text
+; is the ordinary font on the BG3 surface, in front of every sprite, exactly
+; as the front end lays text over its panels.
+;
+;   tiles    the nine glass tiles as one 4x4 block (fgpm_glass: TL T T TR /
+;            L C C R / L C C R / BL B B BR), whose 16x16 windows are the nine
+;            pieces a panel is cut from. While the race is paused the start
+;            lights' cell A of the HUD's dynamic strip is out of sight (the
+;            PAUSE banner holds OAM 0..5), so the block borrows it: staged
+;            through fgt_cars' one-upload-a-VBlank stage as the panel opens,
+;            and the cell restored the same way as it closes (fgpm_restore).
+;   colours  OBJ palette 7 (CGRAM 240..255, claimed here and used by nothing
+;            else in the race), loaded at the scene's enter from the HOME
+;            palette; what CGRAM held there is kept and written back at the
+;            scene's exit
+;   sprites  OAM 64..87 (claimed here): three rows of eight 16x16 — the top
+;            edge and RESUME, RESTART and EXIT, the spare row and the bottom
+;            edge — 15 cells across, the last sprite overlapping its
+;            neighbour by a cell of interior. Sixteen slivers a line; the
+;            panel shares no line with the banner (see fgt_hud.asm)
 ;
 ; The sounds: the pause keys the whole driver off (fgt_snd.asm), which also
 ; stops it playing effects; the menu's first sound asks it to stop the race's
 ; effects and play effects again with the music still held (fgsn_menu).
-FGPM_ROW   = 8                          ; the panel's first text row
-FGPM_COL   = 8                          ; ...and column
+FGPM_ROW   = 5                          ; the panel's top edge, a text row
+FGPM_COL   = 8                          ; ...and its left edge, a column
 FGPM_W     = 15                         ; cells across
+FGPM_H     = 6                          ; cells down: three 16-line sprite rows
 FGPM_ITEMS = 3
 FGPM_LEN   = 12                         ; an item's label, padded
-FGPM_SOLID = '{' - 32                   ; the backed space's tile
-FGPM_CUR   = '|' - 32                   ; the backed '>'
-FGPM_LOWER = 'a' - 32                   ; the first backed letter's tile
+FGPM_CUR   = '>' - 32                   ; the cursor's glyph
 FGPM_GOLD  = (FGT_TEXT_GOLD << 10) | ::FGTT_PRIO
 FGPM_WHITE = (FGT_TEXT_WHITE << 10) | ::FGTT_PRIO
 FGPM_RESTART = 1                        ; US_PMACT
 FGPM_EXIT    = 2
-.assert (FGPM_ROW + 1 + FGPM_ITEMS) * 8 <= FGT_SEAM, error, "fgt_pause: the panel runs into the Mode 7 floor (BG3 is not drawn there)"
-.assert FGPM_COL + FGPM_W <= HD_MAP_COL && FGPM_ROW > (HD_BANNER_Y + 8) / 8, error, "fgt_pause: the panel is under the minimap or over the banner's text"
-.assert FGPM_LEN + 3 = FGPM_W, error, "fgt_pause: a row is a margin, the cursor, the label and a margin"
-.assert FGPM_SOLID = 91 && FGPM_CUR = 92 && FGPM_LOWER = 65, error, "fgt_pause: the backed glyphs are not the slots fgpm_arm_far fills"
-.assert ES_V_FGT_TXT_CHR_WORDS >= (FGPM_CUR + 1) * 8, error, "fgt_pause: the backed glyphs are outside the text CHR"
+FGPM_TILE  = FGT_ROBJ_LIGHTS_A          ; the block's first tile: the lights' cell A
+FGPM_PAL   = (ES_C_FGT_PM_PAL - 128) / 16   ; its OBJ palette
+FGPM_OAM   = HD_OAM + ES_O_FGT_PM_OAM * 4
+FGPM_OAMHI = HD_OAM_HI + ES_O_FGT_PM_OAM / 4
+FGPM_SPR   = 3 * 8                      ; three rows of eight
+FGPM_GRID_CELLS = 12                    ; the strip's cells a grid pause restores
+.assert ES_O_FGT_PM_OAM_SPRITES = FGPM_SPR && ES_O_FGT_PM_OAM .mod 4 = 0, error, "fgt_pause: the panel's OAM claim is not 24 sprites on a hi-table byte"
+.assert ES_O_FGT_PM_OAM >= ES_O_FGT_CAR_OAM + ES_O_FGT_CAR_OAM_SPRITES, error, "fgt_pause: the panel's sprites are not behind the cars' in OAM"
+.assert ES_C_FGT_PM_PAL = 128 + 7 * 16 && ES_C_FGT_PM_PAL_WORDS = 16, error, "fgt_pause: the panel palette is not OBJ palette 7"
+.assert FGPM_H * 8 = 3 * 16 && FGPM_W > 2 * 7 && FGPM_W <= 2 * 8, error, "fgt_pause: the panel is not three rows of eight 16x16 sprites"
+.assert (FGPM_ROW + FGPM_H) * 8 <= FGT_SEAM - 8, error, "fgt_pause: the panel reaches the lines a far car is drawn on"
+.assert FGPM_COL + FGPM_W <= HD_MAP_COL, error, "fgt_pause: the panel is under the minimap"
+.assert HD_PAUSE_Y + 16 = FGPM_ROW * 8, error, "fgt_pause: the PAUSE banner does not sit on the panel's top edge"
+.assert FGPM_LEN + 3 = FGPM_W, error, "fgt_pause: a row is the edge, the cursor, the label and the edge"
+.assert FGPM_TILE < 256 && (FGPM_TILE .mod 16) <= 12, error, "fgt_pause: the block does not fit the first name table's row"
+.assert FGPM_TILE = FGT_ROBJ_DYN_TILE, error, "fgt_pause: the grid's restore copies the strip from its first cell"
+.assert FGT_ROBJ_BANNER + 8 <= FGT_ROBJ_DYN_TILE + FGPM_GRID_CELLS, error, "fgt_pause: the grid's restore misses the PAUSE banner's tiles"
+.assert (FGT_ROBJ_BADGE - FGT_ROBJ_DYN_TILE) .mod 16 >= FGPM_GRID_CELLS, error, "fgt_pause: the grid's restore reaches the badge's cell"
 
 .pushseg
 .segment "FARCODE"
@@ -64,19 +105,46 @@ fgpm_s_items:
     .byte "EXIT TO MENU"
 .assert * - fgpm_s_items = FGPM_ITEMS * FGPM_LEN, error, "fgt_pause: the labels are not padded to FGPM_LEN"
 
-; --- fgpm_arm_far: the backed glyphs, and a closed menu (scene enter) --------
-; Tiles 'a'..'z' get the capitals A..Z, '{' the space and '|' the '>', each
-; with every clear pixel made colour 2: in a 2bpp row word (plane 0 low,
-; plane 1 high) the clear pixels are NOT(p0 OR p1), and colour 2 is plane 1
-; alone, so the row becomes w OR (NOT(p0 OR p1) << 8).
+; the glass block: the front end's own panel tiles, one row of the block
+; (four tiles, 128 B) after another
+.macro FGPM_GLASS t0, t1, t2, t3
+    .incbin "fgt/fgt_ui_panels.bin", (t0) * 32, 32
+    .incbin "fgt/fgt_ui_panels.bin", (t1) * 32, 32
+    .incbin "fgt/fgt_ui_panels.bin", (t2) * 32, 32
+    .incbin "fgt/fgt_ui_panels.bin", (t3) * 32, 32
+.endmacro
+fgpm_glass:
+    FGPM_GLASS ::FGT_PANEL_GLASS_TL, ::FGT_PANEL_GLASS_T, ::FGT_PANEL_GLASS_T, ::FGT_PANEL_GLASS_TR
+    FGPM_GLASS ::FGT_PANEL_GLASS_L, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_R
+    FGPM_GLASS ::FGT_PANEL_GLASS_L, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_R
+    FGPM_GLASS ::FGT_PANEL_GLASS_BL, ::FGT_PANEL_GLASS_B, ::FGT_PANEL_GLASS_B, ::FGT_PANEL_GLASS_BR
+.assert * - fgpm_glass = 16 * 32, error, "fgt_pause: the glass block is not 4 x 4 tiles"
+
+; the panel's sprites: row R of the panel is the block's window row R (the
+; top edge, the interior, the bottom edge); across, the left edge, six of
+; interior, and the right edge one cell back so the panel is FGPM_W wide.
+; (A sprite's first line is its OAM Y on the picture, as a BG3 text row r's
+; is 8 r: BG3VOFS is -1 — fgt_text_bg.)
+fgpm_oam:
+.repeat 3, R
+    .repeat 8, K
+        .byte (K < 7) * (FGPM_COL * 8 + K * 16) + (K = 7) * (FGPM_COL + FGPM_W - 2) * 8
+        .byte (FGPM_ROW + R * 2) * 8
+        .byte FGPM_TILE + R * 16 + (K > 0) + (K = 7)
+        .byte (FGPM_PAL << 1) | (3 << 4)          ; palette 7, priority 3
+    .endrepeat
+.endrepeat
+
+; --- fgpm_arm_far: a closed menu, and the panel's colours (scene enter) -----
+; WIDTH-RISK: A8 windows for the CGRAM ports, each a balanced sep/rep.
 ; CONTRACT fgpm_arm_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      28 backed glyphs in the race's text CHR; US_PMCUR, US_PMACT,
-;             US_PMSND, US_PMSFX nought
-;   clobbers: A, X, Y, N, Z, C, HD_T
-;   assumes:  forced blank and the NMI masked (VMAIN +1 word after the high
-;             byte, as fgth_arm_far left it); fgtb_arm has uploaded the font
+;   out:      US_PMCUR, US_PMACT, US_PMSND, US_PMSFX, US_PMTIL, US_PMCLS
+;             nought; CGRAM 240..255 saved in US_PMCG, then the front end's
+;             panel colours in them; the panel's sprites parked
+;   clobbers: A, X, N, Z, C
+;   assumes:  forced blank and the NMI masked (CGRAM is read and written)
 ;   tail:     rtl (fgth_arm_far's tail, a jsl away from the scene's enter)
 fgpm_arm_far:
     .a16
@@ -86,38 +154,58 @@ fgpm_arm_far:
     stz a:US_PMACT
     stz a:US_PMSND
     stz a:US_PMSFX
-    lda #(ES_V_FGT_TXT_CHR + FGPM_LOWER * 8)
-    sta a:$2116                         ; VMADD: tile 'a'
-    ldx #(('A' - 32) * 16)              ; the capitals, one run
-    ldy #(26 * 8)
-    jsr fgpm_back
-    ldx #0                              ; the space
-    ldy #8
-    jsr fgpm_back
-    ldx #(('>' - 32) * 16)
-    ldy #8
-    jsr fgpm_back
+    stz a:US_PMTIL
+    stz a:US_PMCLS
+    sep #$20
+    .a8
+    lda #ES_C_FGT_PM_PAL
+    sta a:$2121                         ; CGADD (resets the read latch too)
+    ldx #0
+:   lda a:$213B                         ; RDCGRAM: low byte, then high
+    sta a:US_PMCG, x
+    inx
+    cpx #(ES_C_FGT_PM_PAL_WORDS * 2)
+    bcc :-
+    lda #ES_C_FGT_PM_PAL
+    sta a:$2121
+    ldx #0
+:   lda f:fgt_ui_home_pal_bin + FGT_UI_PAL_PANEL * 2, x   ; the HOME screen's
+    sta a:$2122                         ; panel slot: BG palette 1 there
+    inx
+    cpx #(ES_C_FGT_PM_PAL_WORDS * 2)
+    bcc :-
+    rep #$20
+    .a16
+    jsr fgpm_hide
     rtl
 
-; fgpm_back: Y row words of the font from byte X, backed, to VMDATA. In/out
-; A16 I16. Clobbers A, X, Y, HD_T.
-fgpm_back:
+; --- fgpm_exit_far: CGRAM 240..255 as the scene found them (scene exit) -----
+; WIDTH-RISK: one A8 window for the CGRAM port, a balanced sep/rep.
+; CONTRACT fgpm_exit_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_PMCG (fgpm_arm_far)
+;   out:      CGRAM 240..255 written back
+;   clobbers: A, X, N, Z, C
+;   assumes:  forced blank and the NMI masked (the scene manager's switch)
+;   tail:     rtl
+fgpm_exit_far:
     .a16
     .i16
-    lda f:fgt_font_bin, x
-    sta z:HD_T
-    xba
-    ora z:HD_T                          ; low byte: p0 OR p1
-    eor #$FFFF
-    and #$00FF                          ; the clear pixels
-    xba                                 ; ...into plane 1
-    ora z:HD_T
-    sta a:$2118                         ; VMDATAL / VMDATAH
+    SF_ASSERT_WIDTH 16, 16, "fgpm_exit_far"
+    sep #$20
+    .a8
+    lda #ES_C_FGT_PM_PAL
+    sta a:$2121
+    ldx #0
+:   lda a:US_PMCG, x
+    sta a:$2122
     inx
-    inx
-    dey
-    bne fgpm_back
-    rts
+    cpx #(ES_C_FGT_PM_PAL_WORDS * 2)
+    bcc :-
+    rep #$20
+    .a16
+    rtl
 
 ; --- fgpm_tick_far: the pad, while the race may be paused -------------------
 ; WIDTH-RISK: A16 I16 throughout; `bit #` tests the pad word in A16.
@@ -125,15 +213,20 @@ fgpm_back:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       US_PHASE 0 or 1 (fgtr_tick asks only then), US_SUB, the pad's
-;             presses, US_PAUSE, US_PMCUR
-;   out:      START opens the menu (US_PAUSE 1, EV_PAUSE, the panel drawn)
-;             or leaves it (US_PAUSE 0, EV_PAUSE, the panel cleared); up /
+;             presses, US_PAUSE, US_PMCUR, US_PMTIL, US_PMCLS, UP_ROWS
+;   out:      START opens the menu (US_PAUSE 1, EV_PAUSE, the text drawn,
+;             the glass block staged and the panel's sprites shown — a frame
+;             late if the upload stage was taken) or leaves it (the lights'
+;             cell restored, then US_PAUSE 0, EV_PAUSE, the text and sprites
+;             cleared — a frame late if the stage was taken: US_PMCLS); up /
 ;             down move the cursor; A chooses: RESUME leaves it, RESTART /
 ;             EXIT set US_PMACT (scenes/race.asm acts on it this frame) and
 ;             the hand-off (fgpm_leave); US_PMSFX the sound to play
 ;   clobbers: A, X, Y, N, Z, C, HD_T, HD_T1, HD_T2, HD_T3 (the HUD's scratch)
-;   assumes:  called with jsl from fgtr_tick, once a race tick; a catch-up
-;             tick (FGT_SUB_CATCH) takes no press — the frame's first did
+;   assumes:  called with jsl from fgtr_tick, once a race tick, BEFORE
+;             fgth_stage and fgtc_tick: the upload stage is the menu's first;
+;             a catch-up tick (FGT_SUB_CATCH) takes no press — the frame's
+;             first did
 ;   tail:     rtl
 fgpm_tick_far:
     .a16
@@ -156,7 +249,16 @@ fgpm_tick_far:
     tsb z:US_EV
     stz a:US_PMCUR
     stz a:US_PMSND                      ; (the pause holds the driver: fgt_snd)
+    stz a:US_PMTIL
+    stz a:US_PMCLS
+    lda #HD_NONE                        ; the lights' cell A is the panel's
+    sta z:HD_WANT + HD_C_LIGHTS         ; while paused: the HUD fetches nothing
+                                        ; into it (fgth_stage)
+    lda #HD_PARK                        ; the corner arrow down now, under the
+    sta a:HD_OAM + 17 * 4               ; banner's place (fgth_arrow keeps it
+                                        ; down; a dear frame does not call it)
     jsr fgpm_draw
+    jsr fgpm_tiles
 @out:
     .a16
     .i16
@@ -164,6 +266,9 @@ fgpm_tick_far:
 @menu:
     .a16
     .i16
+    lda a:US_PMCLS
+    bne @resume                         ; a resume that waited for the stage
+    jsr fgpm_tiles                      ; (the block, if it waited for it)
     lda z:ES_INP_PRESS
     bit #JOY_START
     bne @resume
@@ -214,12 +319,128 @@ fgpm_tick_far:
 @resume:
     .a16
     .i16
+    jsr fgpm_restore
+    bcs :+
+    lda #1                              ; the stage is taken: next frame
+    sta a:US_PMCLS
+    rtl
+:   .a16
+    .i16
+    stz a:US_PMCLS
     stz z:US_PAUSE                      ; (this tick runs: fgtr_tick goes on)
     lda #EV_PAUSE
     tsb z:US_EV
     stz a:US_PMSND                      ; (the unpause takes the driver back)
     jsr fgpm_clear
     rtl
+
+; --- fgpm_tiles: the glass block into the lights' cell A, and the panel up --
+; Once a pause: when the upload stage is free (it is, at the top of a tick,
+; but on a frame that ran late), the block is staged and the sprites drawn,
+; so both land in the same VBlank. In/out A16 I16. Clobbers A, X.
+fgpm_tiles:
+    .a16
+    .i16
+    lda a:US_PMTIL
+    bne @out
+    lda z:UP_ROWS
+    bne @out
+    ; FAR-LINT: ok — a DMA source address, read by the stage with the bank
+    ; byte beside it (UP_BANK = ^fgpm_glass), never through DB
+    lda #.loword(fgpm_glass)
+    sta z:UP_SRC
+    lda #(^fgpm_glass)
+    sta z:UP_BANK
+    lda #(ES_V_FGT_OBJ_CHR + FGPM_TILE * 16)
+    sta z:UP_VADDR
+    lda #(4 * 32)
+    sta z:UP_ROWB
+    sta z:UP_STEP                       ; (the block's rows are contiguous)
+    lda #4
+    sta z:UP_ROWS
+    lda #1
+    sta a:US_PMTIL
+    ldx #(FGPM_SPR * 4 - 2)
+:   lda f:fgpm_oam, x
+    sta a:FGPM_OAM, x
+    dex
+    dex
+    bpl :-
+    stz a:FGPM_OAMHI + 0                ; small, x bit 8 clear: six bytes of
+    stz a:FGPM_OAMHI + 2                ; the hi table, four sprites a byte
+    stz a:FGPM_OAMHI + 4
+@out:
+    .a16
+    .i16
+    rts
+
+; --- fgpm_restore: the lights' cell as it was, on the way out ---------------
+; On the GRID the strip's first twelve cells go back to the image fgth_arm
+; uploaded (fgt_race_obj_bin: cell A's lights off, cell B's reds, the
+; banner's tiles blank) and the HUD is told its lights and banner cells hold
+; nothing and that no banner is wanted: the PAUSE banner, which shares cell
+; B's top rows, no longer leaves its letters on the red lights (it did: the
+; HUD's want stayed PAUSE on the grid), and a green fetched in the countdown's
+; last second (out of sight there: every gantry is red) is fetched again. RACING,
+; cell A goes back to the green it held since the grid. One upload, through
+; the stage, in the VBlank that takes the panel's sprites away.
+; Out: C set = staged; C clear = the stage was taken (nothing changed).
+; In/out A16 I16. Clobbers A.
+fgpm_restore:
+    .a16
+    .i16
+    lda z:UP_ROWS
+    beq :+
+    clc
+    rts
+:   .a16
+    .i16
+    lda z:US_PHASE
+    bne @race
+    lda #.loword(fgt_race_obj_bin)
+    sta z:UP_SRC
+    lda #(^fgt_race_obj_bin)
+    sta z:UP_BANK
+    lda #(ES_V_FGT_OBJ_CHR + FGT_ROBJ_DYN_TILE * 16)
+    sta z:UP_VADDR
+    lda #(FGPM_GRID_CELLS * 32)
+    sta z:UP_ROWB
+    lda #(16 * 32)                      ; the strip image is 16 tiles wide
+    sta z:UP_STEP
+    lda #4
+    sta z:UP_ROWS
+    lda #HD_NONE
+    sta z:HD_HAVE + HD_C_LIGHTS
+    sta z:HD_HAVE + HD_C_BANNER
+    sta z:HD_WANT + HD_C_BANNER         ; (the grid asks for no banner: the
+    sec                                 ; PAUSE one must not be fetched again)
+    rts
+@race:
+    .a16
+    .i16
+    lda #HD_P_GREEN                     ; what the cell held: the lights'
+    sta z:HD_WANT + HD_C_LIGHTS         ; first second was green
+    lda a:US_PMTIL
+    beq @done                           ; (the block never went in)
+    lda #HD_P_GREEN
+    sta z:HD_HAVE + HD_C_LIGHTS
+    lda #(.loword(fgt_hud_obj_bin) + FGT_HUD_LIGHTS_GREEN * 32)
+    sta z:UP_SRC
+    lda #(^fgt_hud_obj_bin)
+    sta z:UP_BANK
+    lda #(ES_V_FGT_OBJ_CHR + FGPM_TILE * 16)
+    sta z:UP_VADDR
+    lda #(4 * 32)
+    sta z:UP_ROWB
+    lda #(16 * 32)                      ; the HUD sheet is 16 tiles wide
+    sta z:UP_STEP
+    lda #4
+    sta z:UP_ROWS
+@done:
+    .a16
+    .i16
+    sec
+    rts
 
 ; --- fgpm_leave: RESTART RACE / EXIT TO MENU chosen --------------------------
 ; What the scene's act needs, and nothing of the attempt kept: no engine or
@@ -229,6 +450,8 @@ fgpm_tick_far:
 ; not "loaded if changed"), or the menu's (an exit, to EVENTS). The music
 ; fades out as the screen does and the waiting song loads in the fade's
 ; frames (main.asm fgt_music_tick), as on the way from the menu to a race.
+; The panel stays up through the fade; the scene's exit parks every sprite
+; and its enter uploads the lights' cell afresh (fgth_arm_far).
 ; In/out A16 I16. Clobbers A, X.
 fgpm_leave:
     .a16
@@ -266,27 +489,19 @@ fgpm_leave:
     .a16
     rts
 
-; --- fgpm_draw: the panel, the cursor's item in gold -------------------------
+; --- fgpm_draw: the list, the cursor's item in gold --------------------------
+; The text rows only: the panel's edges and its spare row are the sprites'.
 ; In/out A16 I16. Clobbers A, X, Y, HD_T, HD_T1, HD_T2, HD_T3.
 fgpm_draw:
     .a16
     .i16
-    ldx #((FGPM_ROW * 32 + FGPM_COL) * 2)
-    lda #(FGPM_SOLID | FGPM_WHITE)      ; the top row: the panel's ground
-    ldy #FGPM_W
-:   sta f:ES_FGT_TXT_BUF_LONG, x
-    inx
-    inx
-    dey
-    bne :-
     stz z:HD_T1                         ; the item
     ldy #0                              ; its label's first byte
 @item:
     .a16
     .i16
-    lda #(FGPM_SOLID | FGPM_WHITE)
-    sta z:HD_T2                         ; the cursor's cell
     lda #FGPM_WHITE
+    sta z:HD_T2                         ; the cursor's cell: a space
     ldx z:HD_T1
     cpx a:US_PMCUR
     bne :+
@@ -307,15 +522,10 @@ fgpm_draw:
     lsr
     lsr                                 ; row * 64: its first cell's byte
     clc
-    adc #(FGPM_COL * 2)
+    adc #((FGPM_COL + 1) * 2)
     tax
-    lda #FGPM_SOLID
-    ora z:HD_T
-    sta f:ES_FGT_TXT_BUF_LONG, x        ; the margin
     lda z:HD_T2
-    sta f:ES_FGT_TXT_BUF_LONG + 2, x    ; the cursor, or the ground
-    inx
-    inx
+    sta f:ES_FGT_TXT_BUF_LONG, x        ; the cursor, or a space
     inx
     inx
 @ch:
@@ -326,37 +536,32 @@ fgpm_draw:
     lda f:fgpm_s_items, x
     plx
     and #255
-    cmp #' '
-    bne :+
-    lda #FGPM_SOLID
-:   .a16                                ; (a capital's backed tile is its own
-    .i16                                ; ASCII code: 'l' - 32)
-    ora z:HD_T
+    sec
+    sbc #' '                            ; the glyph: its ASCII code - 32 (a
+    ora z:HD_T                          ; space is tile 0, clear)
     sta f:ES_FGT_TXT_BUF_LONG, x
     inx
     inx
     iny
     cpy z:HD_T3
     bcc @ch
-    lda #FGPM_SOLID
-    ora z:HD_T
-    sta f:ES_FGT_TXT_BUF_LONG, x        ; the right margin
     inc z:HD_T1
     lda z:HD_T1
     cmp #FGPM_ITEMS
     bcc @item
     bra fgpm_touch
 
-; --- fgpm_clear: the panel's cells blank again (the HUD draws nothing there) -
-; In/out A16 I16. Clobbers A, X, Y.
+; --- fgpm_clear: the list's cells blank again, the panel's sprites parked ----
+; (the HUD draws nothing in these cells). In/out A16 I16. Clobbers A, X, Y.
 fgpm_clear:
     .a16
     .i16
-    ldx #((FGPM_ROW * 32 + FGPM_COL) * 2)
+    jsr fgpm_hide
+    ldx #(((FGPM_ROW + 1) * 32 + FGPM_COL + 1) * 2)
 @row:
     .a16
     .i16
-    ldy #FGPM_W
+    ldy #(FGPM_LEN + 1)
     lda #::FGTT_PRIO                    ; a space, as fgtt_clear left it
 :   sta f:ES_FGT_TXT_BUF_LONG, x
     inx
@@ -365,19 +570,19 @@ fgpm_clear:
     bne :-
     txa
     clc
-    adc #((32 - FGPM_W) * 2)
+    adc #((32 - FGPM_LEN - 1) * 2)
     tax
-    cpx #(((FGPM_ROW + 1 + FGPM_ITEMS) * 32 + FGPM_COL) * 2)
+    cpx #(((FGPM_ROW + 1 + FGPM_ITEMS) * 32 + FGPM_COL + 1) * 2)
     bcc @row
     ; fall through
-; --- fgpm_touch: the panel's rows marked for the VBlank upload ---------------
+; --- fgpm_touch: the list's rows marked for the VBlank upload ----------------
 ; fgt_text's own protocol (fgtt_touch_row): a row's flag set once, and the
 ; count of rows pending raised with it. In/out A16 I16. Clobbers A, X.
 ; WIDTH-RISK: the flags are bytes — one A8 window, a balanced sep/rep.
 fgpm_touch:
     .a16
     .i16
-    ldx #FGPM_ROW
+    ldx #(FGPM_ROW + 1)
     sep #$20
     .a8
 @flag:
@@ -399,5 +604,19 @@ fgpm_touch:
     bcc @flag
     rep #$20
     .a16
+    rts
+
+; --- fgpm_hide: the panel's sprites parked. In/out A16 I16. Clobbers A, X. --
+fgpm_hide:
+    .a16
+    .i16
+    ldx #((FGPM_SPR - 1) * 4)
+:   lda #HD_PARK
+    sta a:FGPM_OAM, x
+    dex
+    dex
+    dex
+    dex
+    bpl :-
     rts
 .popseg
