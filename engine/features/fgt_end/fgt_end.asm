@@ -54,11 +54,11 @@
 ; it seldom has to.
 ;
 ; THE LEVEL. fgen_level is the ONE place the difficulty level is read: 0
-; NORMAL, 1 HARD, 2..10 MAX, MAX 2X .. MAX 9X. Until the difficulty ladder
-; lands it is OPT_HARD of the career's options (0 or 1); the ladder's merge
-; replaces its body with the ladder's level. US_ENDLV is a test hook: non-
-; zero, the accessor returns US_ENDLV - 1 instead (zeroed at power-on, never
-; written by the game).
+; NORMAL, 1 HARD, 2..10 MAX, MAX 2X .. MAX 9X — the difficulty ladder's
+; US_LEVEL (fgt_level.asm fgt_level_far: set at the race's arm and again by
+; RESULTS' res_apply before fgen_win_far, so it is the level the race was
+; run at). US_ENDLV is a test hook: non-zero, the accessor returns
+; US_ENDLV - 1 instead (zeroed at power-on, never written by the game).
 .pushseg
 .segment "FARCODE"
 
@@ -197,27 +197,24 @@ fgen_sl_ob:
 ; =============================================================================
 ; the level, and the CHAMPION mark
 ; =============================================================================
-; fgen_level: THE difficulty level — 0 NORMAL, 1 HARD, 2..10 MAX .. MAX 9X.
-; Today OPT_HARD of the career in the block (0 or 1). The difficulty ladder's
-; merge swaps the @opt half for its own level byte; the test hook stays.
-; Out: A16 = the level. In/out A16 I16.
+; fgen_level: THE difficulty level — 0 NORMAL, 1 HARD, 2..10 MAX .. MAX 9X:
+; the ladder's US_LEVEL (fgt_level_far's, already held to 0..FGT_LV_N-1),
+; or the test hook's. Out: A16 = the level. In/out A16 I16.
 ; WIDTH-RISK: one A8 window; every path out of it reaches the rep #$20.
+.assert FGEN_LEVELS = FGT_LV_N, error, "fgt_end: the ending's level names are not the ladder's"
 fgen_level:
     .a16
     .i16
     sep #$20
     .a8
     lda f:US_ENDLV_LONG                 ; the test hook (0: none)
-    beq @lv_opt
+    beq @lv_lad
     dec a
     bra @lv_out
-@lv_opt:
+@lv_lad:
     .a8
     .i16
-    lda a:US_SAV + SV_OPT
-    and #OPT_HARD
-    beq @lv_out                            ; (A = 0: NORMAL)
-    lda #1                              ; HARD
+    lda f:US_LEVEL_LONG                 ; the ladder's level (fgt_level_far)
 @lv_out:
     .a8
     .i16

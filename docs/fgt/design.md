@@ -1981,13 +1981,18 @@ menu is on HOME and racing goes on (free play).
   CHAMPION in gold and the level's name below it. A DEBUG session plays the
   ending; its career in work RAM carries the mark, and nothing reaches the
   battery (`fgsv_save` writes nothing in one).
-- *For the difficulty ladder* (`claude/fgt-max-modes`): today the level is
-  0 or 1, from `OPT_HARD`. The merge swaps `fgen_level`'s `@opt` half
-  (`lda a:US_SAV + SV_OPT / and #OPT_HARD ...`) for the ladder's own level
-  byte (`US_LEVEL`, 0..10); nothing else reads the difficulty. The test hook
+- *With the difficulty ladder* (merged in int16): `fgen_level` reads the
+  ladder's `US_LEVEL` (0..10) — set at the race's arm and again by RESULTS'
+  `res_apply` (its prize and unlock reads) just before `fgen_win_far`, so the
+  mark and the card are the level the GRAND FINAL was raced at; nothing else
+  in the ending reads the difficulty. On a MAX level a GRAND FINAL win pays
+  the level's prize (x (1 - p), RESULTS) and plays the ending. The test hook
   `US_ENDLV` (non-zero: the accessor returns it less one; zeroed at
   power-on, never written by the game) stays, and the tests set levels 2 and
-  10 through it.
+  10 through it; `test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_ending`
+  takes the ladder's own path (OPTIONS, the hook off): MAX 3X's card, mark
+  5 and prize, then MAX 2X's (the mark kept), MAX 3X's fireworks at least
+  MAX 2X's (measured 36.5 / 46 against 30.7 / 37, mean / most).
 - *Cost.* ROM0: 113 B (the page machine's seven hooks, three thunks, the
   roll's VBlank write; 1,404 B free on the shipping build, 1,014 B on the
   profiling one). FARCODE: 3.3 KB (code, the credits, the tiles and

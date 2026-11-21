@@ -1,6 +1,6 @@
 """forge_gt (SUPERFORGE GT) — the ending: a GRAND FINAL won in first place.
 
-runtime: ~12 min (seven powered-on sessions, eleven forced finishes; the
+runtime: ~15 min (eight powered-on sessions, thirteen forced finishes; the
 ending's sections run frame by frame where they are measured).
 
 The owner: "I think winning the race should be the requirement" (the GRAND
@@ -31,7 +31,8 @@ them, set the place, stop the clock and leave for RESULTS) — the ending
 starts at RESULTS, and RESULTS is what a race hands over either way.
 State cycles driven: card -> podium -> roll -> HOME by START, and by waiting;
 a win, a power cycle, a lower win; a DEBUG session's win; 2nd place in the
-GRAND FINAL and a win elsewhere.
+GRAND FINAL and a win elsewhere; (int16) the level chosen on OPTIONS — the
+difficulty ladder itself, the hook off — MAX 3X then MAX 2X, each won.
 """
 import re
 import struct
@@ -117,7 +118,7 @@ def car_field(s: Session, field: str, car: int) -> int:
 
 def set_level(s: Session, level):
     """The ending's level through its accessor's test hook (US_ENDLV: level
-    + 1; 0 = the career's own, OPT_HARD)."""
+    + 1; 0 = the career's own: the difficulty ladder's US_LEVEL)."""
     s.m.write_bytes(W, s.at("US_ENDLV"), bytes([0 if level is None else level + 1]))
 
 
@@ -453,6 +454,80 @@ def test_the_champion_mark_is_saved_once_survives_a_power_cycle_and_never_drops(
         continue_(s)
         wait_section(s, SEC["SEC_CARD"])
         assert card_values(s.text_rows())["LEVEL"] == "HARD"
+
+
+def credits(sav) -> int:
+    return int("".join(f"{x:02x}" for x in reversed(sav[4:8])))     # SV_CREDITS, BCD
+
+
+def ladder_to(s: Session, steps: str, level: int, shot=None):
+    """From HOME: OPTIONS' LEVEL row, `steps` taps ("r"/"l"), the row in the
+    BG3 map in VRAM and the career's level byte read back, then B to HOME."""
+    g = s.g
+    g.home_pick(play.HOME_OPTIONS)
+    g.tap("down")
+    g.tap("down")
+    for k in steps:
+        g.tap({"r": "right", "l": "left"}[k])
+    row = s.text_rows()[10].strip()
+    assert row == f">LEVEL   {LEVEL_NAMES[level]}", row
+    assert g.sav()[INC["SV_LEVEL"]] == level
+    if shot:
+        s.screenshot(shot)
+    g.tap("b", settle=30)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    assert f"LEVEL {LEVEL_NAMES[level]}" in s.text_rows()[25]
+
+
+def ladder_win(s: Session, level: int) -> tuple:
+    """The GRAND FINAL won on the career's own level (the hook off): the
+    prize banked (credits in the block, RESULTS' PRIZE line in VRAM) against
+    the ladder's formula; CONTINUE plays the ending, its card naming the
+    level; the podium's firework counts. Returns (mean, most, slot block)."""
+    assert s.u8("US_ENDLV") == 0, "the test hook is on"
+    g = s.g
+    before = credits(g.sav())
+    race_to_results(s)
+    assert s.u8("US_LEVEL") == level, "the race was not run at the career's level"
+    want = CAT.level_prize(CAT.EVENTS[GF][4][0], level)
+    m = re.search(r"PRIZE\s+(\d+)", s.text_rows()[23])
+    assert m and int(m.group(1)) == want, (s.text_rows()[23], want)
+    assert credits(g.sav()) - before == want, f"paid {credits(g.sav()) - before}, the formula {want}"
+    blk = slot(s)
+    continue_(s)
+    wait_section(s, SEC["SEC_CARD"])
+    assert card_values(s.text_rows())["LEVEL"] == LEVEL_NAMES[level]
+    s.screenshot(SHOTS / f"ladder_card_level{level}.png")
+    s.g.tap("start", settle=1)
+    wait_section(s, SEC["SEC_POD"])
+    s.m.advance(100)                                # (the first shells' climb)
+    c = podium_counts(s, 380)
+    leave_ending(s)
+    return sum(c) / len(c), max(c), blk
+
+
+def test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_ending():
+    """(int16) The level chosen on OPTIONS — the ladder's own path, US_ENDLV
+    never written: MAX 3X (level 4). The GRAND FINAL won there pays MAX 3X's
+    prize (credits in the block and RESULTS' PRIZE line, against
+    gen_game_data.level_prize) AND plays the ending: the card's LEVEL in the
+    BG3 map is MAX 3X, the battery's CHAMPION byte is level + 1 = 5, HOME's
+    mark (tilemap) reads MAX 3X. Then MAX 2X (one step left), won again: its
+    card says MAX 2X, the mark stays 5, and MAX 3X's fireworks (OAM, every
+    podium frame) are at least MAX 2X's, mean and most."""
+    with Session() as s:
+        a_career(s)
+        ladder_to(s, "rrrr", 4, shot=SHOTS / "options_max3x.png")
+        mean3, most3, blk = ladder_win(s, 4)
+        assert believed(blk) and blk[SV_CHAMP] == 4 + 1, blk[SV_CHAMP]
+        rows = s.text_rows()
+        assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "MAX 3X", rows[16:20]
+        s.screenshot(SHOTS / "home_mark_max3x.png")
+        ladder_to(s, "l", 3)
+        mean2, most2, blk = ladder_win(s, 3)
+        assert believed(blk) and blk[SV_CHAMP] == 4 + 1, "a lower win lowered the mark"
+    print(f"fireworks (mean, most): MAX 2X {mean2:.2f} / {most2}, MAX 3X {mean3:.2f} / {most3}")
+    assert mean3 >= mean2 and most3 >= most2, ((mean2, most2), (mean3, most3))
 
 
 def test_a_debug_session_plays_the_ending_and_writes_nothing():
