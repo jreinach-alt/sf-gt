@@ -344,6 +344,7 @@ fgtr_stats:
     tax
     lda f:fgt_stats_bin + FGT_GC_VMAX, x
     plx
+    jsr fgtr_lv_spd                     ; (max modes: a rival's x (1 + p))
     sta a:CAR_VMAX, x                   ; the top speed: the record's (a
                                         ; close box runs out of revs first)
     FGTR_LEVEL 0                        ; acc
@@ -352,6 +353,8 @@ fgtr_stats:
     tax
     lda f:fgt_stats_bin + FGT_OFF_A0, x
     plx
+    jsr fgtr_lv_car                     ; (max modes: a rival's pull
+    jsr fgtr_lv_car                     ;  x (1 + p)^2, fgt_maxlv.asm)
     sta z:RC_D1                         ; accel0 (1/65536 texel a tick²)
     ; ---- the acceleration row: accel0 * G >> 7, band by band, into the
     ; car's 64 bytes of US_ACCROW (CAR_ACCROW: their offset) -----------------
@@ -426,6 +429,7 @@ fgtr_stats:
     cpy z:RC_D2
     bcc @band
     plx
+    jsr fgtr_lv_row                     ; (max modes: a rival's row stretched)
     cpx #0
     bne @rows
     ; ---- the player's gearbox: the gear in each band and each gear's
@@ -493,6 +497,7 @@ fgtr_stats:
     lda f:fgt_stats_bin + FGT_OFF_AISPD, x
     plx
     lsr                                 ; 8.8 -> x/128, capped to a byte
+    jsr fgtr_lv_car                     ; (max modes: a rival's x (1 + p))
     cmp #255
     bcc :+
     lda #255
@@ -506,6 +511,7 @@ fgtr_stats:
     lda f:fgt_stats_bin + FGT_OFF_AISPDD, x
     plx
     lsr
+    jsr fgtr_lv_car                     ; (max modes: a rival's x (1 + p))
     cmp #255
     bcc :+
     lda #255
@@ -618,6 +624,8 @@ fgtr_arm_far:
     dex
     dex
     bpl :-
+    jsr fgtr_lv_arm                     ; (max modes: the race's level, the
+                                        ;  rivals' braking; fgt_maxlv.asm)
     ; ---- this track's slices of the path and surface blobs -----------------
     lda z:FGT_TRACK
     xba

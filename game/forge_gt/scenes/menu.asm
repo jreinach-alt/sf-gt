@@ -1219,6 +1219,24 @@ mn_earn:
     .i16
     rts
 
+; mn_cost / mn_prize: Y = the address of a catalogue price / prize -> Y = the
+; address of it at the career's level (the same Y on NORMAL and HARD; on MAX
+; a sum in US_MONEY: fgt_level.asm fgt_money_far). In/out A16 I16. Clobbers
+; A; X kept.
+mn_cost:
+    .a16
+    .i16
+    lda #FGT_MONEY_COST
+    bra :+
+mn_prize:
+    .a16
+    .i16
+    lda #FGT_MONEY_PRIZE
+:   .a16
+    .i16
+    jsl ::fgt_money_far
+    rts
+
 ; =============================================================================
 ; HOME
 ; =============================================================================
@@ -1256,6 +1274,7 @@ home_item:
 home_page:
     .a16
     .i16
+    jsl mn_lvline_far                   ; (max modes) LEVEL and its name
     sep #$20
     .a8
     lda f:US_CODE_LONG
@@ -1422,13 +1441,7 @@ garage_detail:
     .i16
     lda z:US_MCUR
     jsr mn_slot_x
-    lda a:US_SAV + SVC_MODEL, x
-    and #255
-    asl
-    asl
-    clc
-    adc #.loword(::fgt_sell_tab)
-    tay
+    jsl ::fgt_sale_far                  ; (60 % of what was paid: fgt_level.asm)
     ldx #((MD_ROW + 4) * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
 @sold:
@@ -1527,16 +1540,8 @@ garage_sell:
     stz z:US_MARM
     lda z:US_MCUR
     jsr mn_slot_x
-    lda a:US_SAV + SVC_MODEL, x
-    and #255
-    phx
-    asl
-    asl                                 ; four BCD bytes a model
-    clc
-    adc #.loword(::fgt_sell_tab)
-    tay
+    jsl ::fgt_sale_far                  ; 60 % of what was paid (X kept)
     jsr mn_earn
-    plx
     sep #$20
     .a8
     lda #255
@@ -1621,6 +1626,7 @@ dealer_detail:
     clc
     adc #(.loword(::fgt_car_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     ldx #(MD_ROW * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
     jsr md_same
@@ -1654,6 +1660,7 @@ dealer_detail:
     clc
     adc #(.loword(::fgt_car_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     jsr mn_afford
     bcs :+
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_short
@@ -1705,6 +1712,7 @@ dealer_ok:
     clc
     adc #(.loword(::fgt_car_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     jsr mn_afford
     bcc @deny
     jsr mn_pay
@@ -1715,6 +1723,8 @@ dealer_ok:
     sta a:US_SAV + SVC_MODEL, x
     lda #FGT_PAINT_OWN
     sta a:US_SAV + SVC_PAINT, x
+    lda a:US_LEVEL                      ; (max modes: the level it was bought
+    sta a:US_SAV + SVC_LEVEL, x         ;  at, for its resale; mn_cost set it)
     stz a:US_SAV + SVC_PARTS + 0, x
     stz a:US_SAV + SVC_PARTS + 1, x
     stz a:US_SAV + SVC_PARTS + 2, x
@@ -2039,6 +2049,7 @@ shop_detail:
     clc
     adc #(.loword(::fgt_part_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     ldx #(MD_ROW * 32 + MD_COL + 13)
     jsr mn_put_rom_bcd
     ; does it fit this car's class? (the badges say which classes it does)
@@ -2074,6 +2085,7 @@ shop_detail:
     clc
     adc #(.loword(::fgt_part_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     jsr mn_afford
     bcs :+
     lda #MT_DIM
@@ -2206,6 +2218,7 @@ shop_ok:
     clc
     adc #(.loword(::fgt_part_tab) + 12)
     tay
+    jsr mn_cost                         ; (max modes: the level's price)
     jsr mn_afford
     bcc @deny
     jsr mn_pay
@@ -2294,6 +2307,7 @@ events_detail:
     .a16
     .i16
     jsr fgsc_bars_hide
+    jsl mn_lvline_far                   ; (max modes) LEVEL and its name
     lda #FGSH_NONE
     jsr mn_show
     jsr ev_rec_y
@@ -2352,6 +2366,7 @@ events_detail:
     clc
     adc #(.loword(::fgt_event_tab) + 4)
     tay
+    jsr mn_prize                        ; (max modes: the level's prize)
     lda z:US_MCELL
     clc
     adc #11
@@ -3239,8 +3254,10 @@ res_apply:
     adc z:US_MT1
     clc
     adc #.loword(::fgt_event_tab)
-    sta z:US_MPRIZE
     tay
+    lda #FGT_MONEY_RES                  ; (max modes: the level's prize, kept
+    jsl ::fgt_money_far                 ;  for RESULTS in US_MONEY + 8)
+    sty z:US_MPRIZE
     jsr mn_earn
     ; ---- the last place: where the next race's grid puts the player
     ; (fgt_race.asm fgtr_slot) ----------------------------------------------
@@ -3269,9 +3286,10 @@ res_apply:
 @prog:
     .a16
     .i16
-    ; ---- a podium in the newest event opens the next ------------------------
+    ; ---- a podium in the newest event opens the next (max modes: on HARD
+    ; the top two, on every MAX a win: fgt_level.asm fgt_unlock_far) ---------
     lda z:US_MPLACE
-    cmp #4
+    jsl ::fgt_unlock_far
     bcs @save
     lda a:US_SAV + SV_PROG
     and #255
@@ -3718,14 +3736,9 @@ options_item:
     .i16
     cmp #2
     bne @auto
-    ldy #.loword(::str_o_normal)        ; the difficulty
-    lda a:US_SAV + SV_OPT
-    and #OPT_HARD
-    beq :+
-    ldy #.loword(::str_o_hard)
-:   .a16
-    .i16
-    jmp ::fgtt_puts
+    jsl ::fgt_level_far                 ; the difficulty: its level's name
+    jsl ::fgt_lvname_far                ; (max modes; X is the cell)
+    rts
 @auto:
     .a16
     .i16
@@ -3753,8 +3766,7 @@ options_detail:
     .i16
     cmp #2
     bne @gbox
-    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_d1
-    MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_d2
+    jsl opt_lv_detail_far               ; what the level is (max modes)
     bra @help
 @gbox:
     .a16
@@ -3773,8 +3785,11 @@ options_detail:
 options_ok:
     .a16
     .i16
+    lda z:US_MCUR
+    cmp #2
+    beq options_lv                      ; LEVEL: one up, and round
     jsr options_bit
-    eor a:US_SAV + SV_OPT               ; (a word: the byte above is its own again)
+    eor a:US_SAV + SV_OPT               ; (a word: the byte above, SV_LEVEL, is its own again)
 options_set:
     .a16
     .i16
@@ -3789,6 +3804,9 @@ options_set:
 options_lr:
     .a16
     .i16
+    lda z:US_MCUR
+    cmp #2
+    beq options_lv
     jsr options_bit
     sta z:US_MT0
     lda z:ES_INP_PRESS
@@ -3815,24 +3833,188 @@ options_lr:
     lda #SFX::menu_deny
     jmp menu_sfx
 
-; options_bit: A = the OPT_* bit of the option under the cursor. In/out A16 I16.
+; options_lv: LEVEL (max modes): right one level up, left one down (refused
+; past MAX 9X and NORMAL), A one up and round to NORMAL after MAX 9X — the
+; level byte and HARD's bit stored as the options word and saved
+; (opt_lv_step_far). In/out A16 I16.
+options_lv:
+    .a16
+    .i16
+    jsl opt_lv_step_far
+    bcc options_set
+    lda #SFX::menu_deny
+    jmp menu_sfx
+
+; options_bit: A = the OPT_* bit of SPEED or GEARS under the cursor (LEVEL is
+; options_lv's). In/out A16 I16.
 options_bit:
     .a16
     .i16
     lda z:US_MCUR
     beq :+
-    cmp #2
     lda #OPT_MANUAL
-    bcc @bit
-    lda #OPT_HARD
-@bit:
-    .a16
-    .i16
     rts
 :   .a16
     .i16
     lda #OPT_MPH
     rts
+
+; =============================================================================
+; the difficulty's text (max modes: docs/fgt/design.md §1.2 "Difficulty")
+; =============================================================================
+; Drawn once a page draw, so in the far code bank: jsl in, rtl out, DB 0, the
+; strings written a character at a time through rb_puts (read long from
+; rb_strs + X: these are in the same bank).
+.pushseg
+.segment "FARCODE"
+lv_s_level: .asciiz "LEVEL"
+lv_s_n0:    .asciiz "THE GAME AS IT WAS MADE"
+lv_s_n1:    .asciiz "A PODIUM OPENS THE NEXT"
+lv_s_h0:    .asciiz "HARD: QUICKER RIVALS,"
+lv_s_h1:    .asciiz "NO EASING, DEAR RESCUES"
+lv_s_h2:    .asciiz "TOP TWO OPEN THE NEXT"
+lv_s_m0:    .asciiz "HARD, AND RIVALS +"
+lv_s_m1:    .asciiz "PRIZES -"
+lv_s_m2:    .asciiz "%  PRICES +"
+lv_s_pc:    .asciiz "%"
+lv_s_m3:    .asciiz "ONLY A WIN OPENS THE NEXT"
+
+; mn_lvline_far: HOME's and EVENTS' line: LEVEL (dim) and the career's level
+; (gold) on the detail strip's fourth row. In/out A16 I16 (jsl). Clobbers A,
+; X, Y; FGTT_ATTR left white.
+mn_lvline_far:
+    .a16
+    .i16
+    lda #MT_DIM
+    sta z:FGTT_ATTR
+    ldx #(lv_s_level - rb_strs)
+    ldy #((MD_ROW + 3) * 32 + MD_COL)
+    jsr rb_puts
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    jsl ::fgt_level_far
+    ldx #((MD_ROW + 3) * 32 + MD_COL + 6)
+    jsl ::fgt_lvname_far
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    rtl
+
+; opt_lv_detail_far: OPTIONS' detail for LEVEL: what the career's level is,
+; on the strip's first three rows. In/out A16 I16 (jsl). Clobbers A, X, Y.
+; WIDTH-RISK: the pha / pla around MAX's lines are A16 (two bytes each).
+opt_lv_detail_far:
+    .a16
+    .i16
+    jsl ::fgt_level_far
+    cmp #FGT_LV_MAX
+    bcs @max
+    cmp #FGT_LV_HARD
+    beq @hard
+    ldx #(lv_s_n0 - rb_strs)
+    ldy #(MD_ROW * 32 + MD_COL)
+    jsr rb_puts
+    ldx #(lv_s_n1 - rb_strs)
+    ldy #((MD_ROW + 1) * 32 + MD_COL)
+    jsr rb_puts
+    rtl
+@hard:
+    .a16
+    .i16
+    ldx #(lv_s_h0 - rb_strs)
+    ldy #(MD_ROW * 32 + MD_COL)
+    jsr rb_puts
+    ldx #(lv_s_h1 - rb_strs)
+    ldy #((MD_ROW + 1) * 32 + MD_COL)
+    jsr rb_puts
+    ldx #(lv_s_h2 - rb_strs)
+    ldy #((MD_ROW + 2) * 32 + MD_COL)
+    jsr rb_puts
+    rtl
+@max:
+    .a16
+    .i16
+    dec a                               ; n: MAX nX
+    asl
+    pha
+    asl
+    asl
+    clc
+    adc 1, s
+    sta 1, s                            ; [1,s] n * FGT_LV_STEP, the per cent
+    ldx #(lv_s_m0 - rb_strs)
+    ldy #(MD_ROW * 32 + MD_COL)
+    jsr rb_puts
+    jsr @pc
+    ldx #(lv_s_pc - rb_strs)
+    jsr rb_puts
+    ldx #(lv_s_m1 - rb_strs)
+    ldy #((MD_ROW + 1) * 32 + MD_COL)
+    jsr rb_puts
+    jsr @pc
+    ldx #(lv_s_m2 - rb_strs)
+    jsr rb_puts
+    jsr @pc
+    ldx #(lv_s_pc - rb_strs)
+    jsr rb_puts
+    ldx #(lv_s_m3 - rb_strs)
+    ldy #((MD_ROW + 2) * 32 + MD_COL)
+    jsr rb_puts
+    pla
+    rtl
+@pc:                                    ; the per cent at cell Y; Y = the cell after
+    .a16
+    .i16
+    lda 3, s                            ; (under this jsr's return address)
+    tyx
+    jsr rb_two
+    txy
+    rts
+
+; opt_lv_step_far: LEVEL's press — right one up, left one down, A one up
+; and round (MAX 9X -> NORMAL). Carry SET: nothing changes (past an end);
+; CLEAR: A = the options word to store (fgt_level_set_far: OPT_HARD from
+; HARD up, the level in the high byte). In/out A16 I16 (jsl). Clobbers A, X.
+opt_lv_step_far:
+    .a16
+    .i16
+    jsl ::fgt_level_far
+    tax
+    lda z:ES_INP_PRESS
+    bit #JOY_RIGHT
+    bne @lvup
+    bit #JOY_LEFT
+    bne @lvdown
+    inx                                 ; A: one up, and round
+    cpx #FGT_LV_N
+    bcc @lvset
+    ldx #FGT_LV_NORMAL
+    bra @lvset
+@lvup:
+    .a16
+    .i16
+    inx
+    cpx #FGT_LV_N
+    bcs @lvno
+    bra @lvset
+@lvdown:
+    .a16
+    .i16
+    dex
+    bmi @lvno
+@lvset:
+    .a16
+    .i16
+    txa
+    jsl ::fgt_level_set_far
+    clc
+    rtl
+@lvno:
+    .a16
+    .i16
+    sec
+    rtl
+.assert FGT_LV_STEP = 10, error, "menu: opt_lv_detail_far writes the per cent as n * 10"
+.popseg
 
 ; mn_part_tab: Y = the parts' name table in the career's spelling. A, X kept.
 ; In/out A16 I16.

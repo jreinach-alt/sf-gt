@@ -273,7 +273,17 @@ SV_NAME    = 48                 ; the driver's three initials (ASCII)
 SV_OPT     = 51                 ; the options (OPT_* bits)
 OPT_MPH    = 1 << 0             ; speeds in mph (and the parts in that spelling)
 OPT_MANUAL = 1 << 1             ; the player changes gear: L down, R up
-OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty")
+OPT_HARD   = 1 << 2             ; difficulty HARD (design §1.2 "Difficulty"):
+                                ; (max modes) set whenever the level is HARD
+                                ; or above, so a reader of the bit sees "not
+                                ; NORMAL" — the level itself is SV_LEVEL
+SV_LEVEL   = 52                 ; (max modes) the difficulty level, 0..10
+                                ; (FGT_LV_*): 0 NORMAL, 1 HARD, 2..10 MAX,
+                                ; MAX 2X .. MAX 9X. Was a spare byte (summed,
+                                ; zero in every career saved before it), so a
+                                ; career with 0 here reads its level from
+                                ; OPT_HARD: an old HARD career is HARD. No
+                                ; format bump (fgt_level.asm fgt_level_far)
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
@@ -287,7 +297,7 @@ SV_FINAL   = 66                 ; each garage car's final drive (int9 M2): two
                                 ; zeroed byte is every car STANDARD, so a
                                 ; career saved before it reads as it was: no
                                 ; format bump
-                                ; bytes 52 and 67..71: spare (summed)
+                                ; bytes 67..71: spare (summed)
 FGT_OPEN_CREDITS = $05000000    ; a DEBUG session's purse, at least (BCD: 5,000,000
                                 ; CR: the eight cars' prices ten times over)
 FGT_SLOTS  = 3                  ; careers the battery holds
@@ -303,7 +313,20 @@ SV_SIZE    = 72                 ; (64 until format 4). The battery's claims
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
 SVC_PAINT  = 1
 SVC_PARTS  = 2                  ; 24-bit mask of fitted parts
+SVC_LEVEL  = 5                  ; (max modes) the level the car was bought at:
+                                ; its resale is 60 % of what was paid then
+                                ; (a spare byte until then: 0, NORMAL's price)
 SVC_REC    = 6
+
+; --- the difficulty ladder (max modes; design.md §1.2 "Difficulty") ----------
+FGT_LV_NORMAL = 0
+FGT_LV_HARD   = 1
+FGT_LV_MAX    = 2               ; MAX; MAX nX is level n + 1 (n = 2..9)
+FGT_LV_N      = 11              ; levels, NORMAL .. MAX 9X
+FGT_LV_STEP   = 10              ; per cent a MAX step adds (MAX nX: n * 10 %)
+FGT_MONEY_COST  = 0             ; fgt_money_far's kinds: a price, the result in
+FGT_MONEY_PRIZE = 1             ; US_MONEY; a prize, the same; the race's
+FGT_MONEY_RES   = 2             ; prize, in US_MONEY + 8 (RESULTS keeps it)
 FGT_GARAGE = 4
 FGT_N_PAINTS = 8                ; alternative body ramps; a paint value at or
 FGT_PAINT_OWN = 255             ; above that keeps the model's own colours

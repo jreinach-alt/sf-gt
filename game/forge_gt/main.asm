@@ -74,6 +74,7 @@ fgt_nmi:
 .include "oam_sprites.asm"
 .include "fgt_text.asm"
 .include "fgt_save.asm"
+.include "fgt_level.asm"                ; (max modes) the difficulty ladder
 .include "region.asm"
 
 ; the sky band over the floor: Mode 1 above the seam, Mode 7 below it
@@ -346,10 +347,6 @@ fgt_opt_names:
 str_o_speed:   .asciiz "SPEED"
 str_o_gears:   .asciiz "GEARS"
 str_o_level:   .asciiz "LEVEL"
-str_o_normal:  .asciiz "NORMAL"
-str_o_hard:    .asciiz "HARD"
-str_o_d1:      .asciiz "HARD: QUICKER RIVALS,"
-str_o_d2:      .asciiz "NO EASING, DEAR RESCUES"
 str_o_kmh:     .asciiz "KM/H"
 str_o_mph:     .asciiz "MPH"
 str_o_auto:    .asciiz "AUTO"

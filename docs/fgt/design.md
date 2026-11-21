@@ -21,9 +21,10 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 |---|---|
 | Cars | eight, from a 78 hp city car to a 560 hp prototype; each modelled and rendered in Blender — once for the race (33 angles × 7 sizes, from above) and once for the showroom (33 angles from the backdrop's own low camera) |
 | Circuits | six, each a 4096 × 4096-texel world with its own tile set, palette, sky and racing line |
-| Events | twelve — three cups of three, a two-race grand prix and a final; a podium opens the next |
+| Events | twelve — three cups of three, a two-race grand prix and a final; a podium opens the next (HARD: the top two; MAX: a win) |
+| Difficulty | eleven levels per career: NORMAL, HARD, MAX, MAX 2X .. MAX 9X (§1.2 "Difficulty") |
 | Parts | twenty-three, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order from the car's class's list (eleven, nine, five or three) |
-| Money | prize money by finishing place; a car sells back for 60 % of its price; three careers on battery RAM, each under its driver's initials |
+| Money | prize money by finishing place; a car sells back for 60 % of what was paid for it; three careers on battery RAM, each under its driver's initials |
 | Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
 | Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-three sound effects, twenty of them the engine voices and six the rivals' (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
@@ -829,8 +830,9 @@ field is fixed, so money spent on the car is always felt.
 
 **Difficulty: NORMAL / HARD** (round 4; the owner: "a hard mode that will
 definitely try your patience"). An option kept with the career (OPTIONS,
-LEVEL: NORMAL / HARD; `OPT_HARD` in the options byte). NORMAL is the game
-as it was. HARD is four things, none of them a run-time cost beyond a test:
+LEVEL; `OPT_HARD` in the options byte — and since the max modes the level
+byte `SV_LEVEL`, below). NORMAL is the game as it was. HARD is five things,
+none of them a run-time cost beyond a test:
 
 - **A faster field.** Each event has a HARD field of its own
   (`gen_game_data.py HARD_FIELDS`, the same five slots and paints, designed
@@ -861,6 +863,97 @@ as it was. HARD is four things, none of them a run-time cost beyond a test:
 - **A rescue that costs.** After a rescue (SELECT or the automatic one) the
   car is held at rest for a second (`FGT_HARD_HOLD`) before the throttle
   works.
+- **(max modes) Top two.** On HARD a top-2 place opens the next event (a
+  podium on NORMAL).
+
+**Difficulty: MAX, MAX 2X .. MAX 9X** (the max modes; the owner: "put in a
+Max mode. You must finish 1st to unlock the next race. Reduce winning
+payouts by 10%, rounding up to the nearest 100, and increase costs of
+everything by 10%. Increase all rival speeds by 10%. Don't do a balance
+pass on this ... add Max 2X through 9X. At each interval, that 10% becomes
+10% more. At a certain point it should become impossible to progress
+further, and that's by design"). Eleven levels in all, kept with the
+career and changed between races on OPTIONS (left / right one level, A
+one up and round; HOME and EVENTS show LEVEL and its name): NORMAL, HARD,
+MAX, MAX 2X .. MAX 9X. MAX nX is level n + 1 and p = n × 10 % (MAX:
+10 %, MAX 9X: 90 %; linear, not compounding — `forge_gt.inc` FGT_LV_*).
+Every MAX level is HARD — its fields, no catch-up, its run-off caps, its
+rescue hold (all read through `OPT_HARD`, which stays set from HARD up) —
+and on top of it:
+
+- **Only a win opens the next event** (`fgt_level.asm` fgt_unlock_far).
+- **Prizes × (1 − p), prices × (1 + p)**, each rounded UP to the next
+  100 CR: every paid place, every car and every part (nothing else in the
+  game charges credits). Worked on the console in BCD (`fgt_money_far`:
+  the amount added 10 ± n times, then ceil(÷ 1,000) × 100), so the menus
+  show the level's own amounts and pay them; NORMAL and HARD read the
+  catalogue's. Resale stays 60 % of what was PAID: each garage car keeps
+  the level it was bought at (`SVC_LEVEL`, the record's spare byte 5), so
+  switching level does not change a car's resale (`fgt_sale_far`). The
+  formulas, for tests and tools: `gen_game_data.py` level_cost,
+  level_prize, sale_price.
+- **Rivals × (1 + p)**: each rival is the same car and driver at (1 + p)
+  times the speed everywhere on its line (`engine/features/fgt_race/
+  fgt_maxlv.asm`, at the arm only): its corner paces (CF_AISPD, CF_AISPDD)
+  and top speed (CF_VMAX, so its driver's share of it, CF_AITOP) × (1 + p);
+  its pull × (1 + p)² with its acceleration row stretched (band b takes
+  the stock row's pull at its speed ÷ (1 + p): `US_LVSRC`), so it reaches
+  that top speed; and the followers' braking to their line's pace
+  (`US_LNDEC`, FGT_LN_DECEL × (1 + p)²) — what the same line at (1 + p)
+  times the speed needs. The baked lines, the pace codes and the rival
+  kernel's rules are untouched: these are the numbers they read. Each
+  × (1 + p) is x + ⌊x·n / 10⌋.
+
+The engine's limits, held, not exceeded (the clamps):
+
+- a rival's top speed (CF_VMAX, and so CF_AITOP) is held at 2,047 (8.8),
+  just under 8 texels a tick: a follower runs under a station a tick and
+  its speed band under FGT_BANDS ("a tick is under 2048", `fgtl_tick`).
+  Of the 60 rivals of the twelve HARD fields it holds 2 on MAX 5X (an
+  AEGIR LM at its ceiling, 1,373 × 1.5), 20 on MAX 6X, 31, 37 and 40 on
+  MAX 7X, 8X and 9X (every rival of PRO TROPHY 3 there), none below;
+- the corner paces are bytes (the 8 × 8 multiplier's operand), held at
+  255 as they always were: 4 of the 60 reach it, all on MAX 9X.
+  (Counted with the arithmetic of `tests/test_forge_gt_max_modes.py`
+  `rival_on` over every HARD field.)
+
+The player's own car is never scaled, and the map streamer follows the
+player's car only, so its per-frame limit is not reached by a rival's
+speed. Rivals that fast can run wide or touch walls; they recover through
+the existing rescue logic, and the race finishes (`tests/
+test_forge_gt_max_modes.py`, a whole race at MAX 9X: PRO TROPHY 1, four
+laps, every rival home, two of them held at the limit; §5).
+
+From MAX 9X's numbers: the cheapest car (PICO 13) costs 12,400 CR, more
+than a new career's 12,000 — a career that wants a first car there must
+buy it on a lower level first. By design: past some level progress is
+impossible (the owner), and nobody looked for where.
+
+The level is `SV_LEVEL` (byte 52 of the save block, spare until then and
+zero in every career saved before it): a career with 0 there reads its
+level from `OPT_HARD` — an old HARD career is HARD — so the format was not
+bumped. **`US_LEVEL`** (a global byte: 0 NORMAL, 1 HARD, 2..10 MAX ..
+MAX 9X) holds it decoded: set at the race's arm (so from the grid to
+RESULTS it is the race's level — the ending reads it there to scale its
+fireworks) and wherever the menu reads the level. `OPT_HARD` still means
+"HARD or above" for any reader of the bit. A DEBUG session plays every
+level and writes nothing to the battery, as before.
+
+One event and one car, per level (GRAND FINAL's prizes 1st..6th; the
+AEGIR LM's price and resale; the SPORT ECU's price):
+
+| level | GRAND FINAL 1st..6th | AEGIR LM | its resale | SPORT ECU |
+|---|---|---|---|---|
+| NORMAL, HARD | 60,000 34,000 20,000 11,000 6,000 2,500 | 250,000 | 150,000 | 900 |
+| MAX | 54,000 30,600 18,000 9,900 5,400 2,300 | 275,000 | 165,000 | 1,000 |
+| MAX 2X | 48,000 27,200 16,000 8,800 4,800 2,000 | 300,000 | 180,000 | 1,100 |
+| MAX 3X | 42,000 23,800 14,000 7,700 4,200 1,800 | 325,000 | 195,000 | 1,200 |
+| MAX 4X | 36,000 20,400 12,000 6,600 3,600 1,500 | 350,000 | 210,000 | 1,300 |
+| MAX 5X | 30,000 17,000 10,000 5,500 3,000 1,300 | 375,000 | 225,000 | 1,400 |
+| MAX 6X | 24,000 13,600 8,000 4,400 2,400 1,000 | 400,000 | 240,000 | 1,500 |
+| MAX 7X | 18,000 10,200 6,000 3,300 1,800 800 | 425,000 | 255,000 | 1,600 |
+| MAX 8X | 12,000 6,800 4,000 2,200 1,200 500 | 450,000 | 270,000 | 1,700 |
+| MAX 9X | 6,000 3,400 2,000 1,100 600 300 | 475,000 | 285,000 | 1,800 |
 
 **The all-out circuit** (round 4; the owner on NEON HARBOR, the fourth
 circuit a career meets: "those cars should go ALL out there, full speed,
@@ -1439,8 +1532,10 @@ garage slots each with a model, a paint and a 24-bit mask of fitted parts,
 event progress and best places, the driver's three initials, the options
 byte, (round 4) the place of the last race run (`SV_LAST`, byte 53: the
 next grid's slot) and (format 4) the career's best lap on each circuit
-(`SV_PB`, bytes 54..65: "Lap times and records" below); bytes 52 and
-66..71 are spare. The battery holds **three** of them (216 bytes; slot *s*
+(`SV_PB`, bytes 54..65: "Lap times and records" below), (int9) each
+car's final drive (`SV_FINAL`, byte 66) and (max modes) the difficulty
+level (`SV_LEVEL`, byte 52: §1.2 "Difficulty"; each garage record's byte 5,
+`SVC_LEVEL`, the level the car was bought at); bytes 67..71 are spare. The battery holds **three** of them (216 bytes; slot *s*
 at *s* × 72), each with its own magic word and checksum, and the
 block is written to its slot on every purchase, sale, change of car, change
 of option and result — except in a DEBUG session ("The code"), when nothing
@@ -1800,7 +1895,8 @@ lines): pressed at any of ten points from the song's load to the dissolve,
 no frame runs over, NTSC or PAL. `tests/test_forge_gt_intro.py`.
 
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
-and Y in the garage sells the car shown for 60 % of its price. The parts on
+and Y in the garage sells the car shown for 60 % of its price (max modes:
+of the price paid — on MAX, the level's price then). The parts on
 it go with it, so a sale asks twice: the first Y arms it and the detail row
 asks (SURE? Y:), a second Y sells, any other press takes it back. The ONLY
 car is never for sale (YOUR ONLY CAR): 60 % of a cheap car, after a part or
@@ -1886,6 +1982,7 @@ profiling build is named. The tests cited re-measure them.
 | **After the flag** (audit-7 A7-1: every scan stopped at the flag; twelve frames after it the music tick loaded the podium sting — 276 bytes through the audio CPU's handshake in ONE frame, ~85 lines on top of the run home — and on a PAL two-tick frame that overran: one repeated picture) | the flag now shrinks the loader's slice to 64 bytes a frame (`FGT_STING_SLICE`; race exit restores the menu's 512): the sting loads over five frames at ~20 lines each. Whole races scanned on through the run home until the scene begins to leave (`frame_scan.py`), worst frame after the flag NTSC / PAL: ROOKIE CUP 1 171 / 227, STREET CUP 1 172 / 230, STREET CUP 2 166 / 227, STREET CUP 3 156 / 214, PRO TROPHY 3 174 / 234, WORLD GP 1 163 / 231, WORLD GP 2 174 / 235, GRAND FINAL 162 / 222; with EVERY frame after the flag made a PAL two-tick frame (`--two-ticks-home`, the worst whatever the phase the player crosses on): ROOKIE CUP 1 233, STREET CUP 2 227, WORLD GP 1 235, ROOKIE CUP 3 (cut to one lap) 240; none dropped. Before (the one-frame load): NTSC 226 (ROOKIE CUP 1) and 239 (STREET CUP 1) on the load frame; every frame after the flag a PAL two-tick one, seven races cut to one lap: 294–307 of 312 (five over 95 %), and PRO TROPHY 2 overran (one dropped frame) | `tools/fgt/frame_scan.py`; ROOKIE CUP 3 cut to one lap, through the run home, asserted on each console (PAL: every frame two ticks) by `test_the_run_home_after_the_flag_fits_too` |
 | **Round 4's race remediation** (the rocket start's bigger boost, pole and mid-grid starts, HARD, NEON HARBOR's new fields, the rival kernel's hold-follow, give-way and let-by rules) | 27 whole races through the run home on fin0 (`frame_scan.py` with `--last` and `--rocket`, NTSC and PAL): NEON HARBOR, SAKURA RING and RED MESA, the sweep's and the pack driver, NORMAL and HARD, from the back with a rocket start and from pole: worst NTSC **227 of 262** (86.6 %), PAL **290 of 312** (92.9 %) — both ROOKIE CUP 3 with the pack driver from the back, the race the rival remediation found binding (289); after the flag 217; none dropped | the remediation record §6 |
 | **Round 4's race remediation-3** (the player's car tracked on the lap and passed by the let-by's rule; a follower within six texels of its line on the tarmac without reading the floor) | 40 whole races through the run home on k9 (`0b7db690`; `frame_scan.py`, NTSC and PAL each): NEON HARBOR, SAKURA RING, PINE RIDGE and GRAND CIRCUIT, the sweep's and the pack driver, NORMAL and HARD, rocket and pole starts: worst PAL **282 of 312** (90.4 %; was 295 — ROOKIE CUP 3, pack, the start's two-tick frame), NTSC **226 of 262** (86.3 %); after the flag 220; none dropped. PINE RIDGE's merge stress (B + LEFT, frame phase 0–4, B + RIGHT, NTSC, rocket from mid-grid and pole): worst 271 of 312 (was 283) | the remediation-3 record §3 |
+| **Max modes** (the rivals at MAX 9X: corner pace and top speed × 1.9, pull and braking × 3.61, top speed held at 2,047) | whole races, NTSC, a maxed AEGIR LM with the pure-pursuit driver: PRO TROPHY 1 (SUNSET BAY, 4 laps) 9,531 frames, worst **229 of 262**, none dropped, every rival home, rival speeds to 2,039; PRO TROPHY 3 (NEON HARBOR, 4 laps, every rival held at the limit) 20,822 frames, worst **226 of 262**, none dropped, every rival home. The race tick's own change is one absolute load for an immediate (the braking constant, +1 cycle a braking follower tick); the rest is at the arm | `tests/test_forge_gt_max_modes.py` |
 | **Lap times** (the split stored on the player's line tick by a far call, `fgtr_lap_far`; ROM `bf3b1aa2`) | STREET CUP 2 (RED MESA, three laps) through the run home, frame by frame: worst NTSC **225 of 262**, PAL **266 of 312**, none dropped; the four line-crossing frames (the start's and three laps') NTSC 193 / 147 / 120 / 128 against at most 212 / 162 / 152 / 163 in the 30 frames either side, PAL 239 / 195 / 126 / 115 against 247 / 203 / 195 / 214 — the call is lost in the frame's own variation. `frame_scan.py`: WORLD GP 1 PAL **280 of 312**, GRAND FINAL with the pack driver NTSC **228 of 262** — the int3 integration's worsts exactly; after the flag 219 / 168; none dropped. ROM0 2,509 → 2,467 B free (the wide RESULTS list box in `menu_load`, the far calls); FARCODE 5,480 → 6,512 B | `test_the_lap_hook_costs_no_frame_on_either_console` (`tests/fgt_laps_probe.py`); `tools/fgt/frame_scan.py 9` (PAL), `11 --noline` (NTSC) |
 | PAL: frames that overran, 7 s from the start, full grid | 0 | same |
 | PAL ÷ NTSC distance covered in 5 real seconds of throttle | within 1.5 % of 1.0 (asserted); the tick counts and the distance are identical | same |
@@ -1964,6 +2061,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
 | `test_forge_gt_lines.py` (25) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no contact — read from the kernel's own contact hold, CF_HIT; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); a rival put as far off its line as a push can leave it (up to 40 texels, four circuits, both sides) rejoins with no jump; passes on another line with no contact (the kernel's hold) and no wheel off the road, `US_PASSN` equal to the passes that got by (the slowed pole car of the GRAND FINAL); a rival held up never crawls and never gives way for more than 3 s; a race tick-for-tick the same on either console (two circuits); the baked-lines audit-2's constructions (`tests/fgt_lines_cases.py`): two rivals released level on meeting lines never grind (GRAND CIRCUIT, PINE RIDGE), a rival in a contact hold still follows the car ahead (its CF_FOL and speed through the hold), a reversed-pace grid sorts itself into its pace order in three laps (the quickest car by every car it started behind, lapping as it does alone; no contact, no wheel off the road, no long give-way or crawl), and a reversed grid with the sweep's driver in it has no contact, give-way or crawl; and (round 4's race remediation-2) the reversed-pace passing constructions — on RED MESA and GRAND CIRCUIT every rival 1.5 % quicker alone than a car it is stuck behind is by within two of that car's laps — and the let-by ones — on the GRAND FINAL and ROOKIE CUP 2 with the sweep's driver racing, only a quicker car asks, none gives up on one car twice, none lifts with the player's car just behind it |
 | `test_forge_gt_round4.py` (31) | round 4: every car on the grid on the converter's slot for the last place (six SV_LAST values) and the badge's tiles saying it; the place a race ends in kept in the career and the battery and the next grid starting there; pole and mid-grid starts on six circuits, some with a rocket start (no two cars on one slot; no rival-rival contact from the kernel's hold; every rival onto its line, on the tarmac by CF_SURF and the floor, never put back, not stuck, round its lap); the rocket start's speed every tick against the driving model, inside / on the beep / on the green / before / after / twice / let go, NTSC and PAL tick for tick, and its squeal on an effect voice of the S-DSP from the cue's frame; a nailed start past the car beside within a second and two grid rows up on a plain one at two seconds (two circuits); NEON HARBOR's two events not won by the quickest car a new career brings (whole races); HARD's first event not won by the starting purse's quickest buy (its own test since tuning phase 1's remediation, A1-4) but won by an upgraded car (`xfail(strict=True)` until phase 2); each setting's field as the race resolved it against the catalogue, the catch-up switch, the easing; HARD's rescue hold and grass cap; the Dog-Leg flat out against braked; the start test also PRO TROPHY 2 on HARD from mid-grid, and the rivals' contact with the player's car asserted (10 ticks in 30 s at most) |
+| `test_forge_gt_max_modes.py` (20) | (max modes) the next event opened by the level's rule — NORMAL a podium, HARD the top two, MAX and MAX 9X a win — read from SV_PROG / SV_BEST in work RAM and the battery after RESULTS, the race putting the player over the line in the place; prizes on MAX and MAX 9X (rounding up included) from the credits before and after, the EVENTS purse and the RESULTS line in VRAM; MAX 3X's car and part prices on screen and taken from the credits, the car's resale 60 % of what was paid, still so back on NORMAL, a car bought before the levels at the catalogue's 60 %; every rival's top speed, corner paces, AITOP and acceleration row and the followers' braking on MAX 5X and MAX 9X (the engine's limit holding every rival of PRO TROPHY 3) and on HARD against the arithmetic worked in Python; a whole race at MAX 9X: rival speeds under the limit, none stuck, every floor check against the world map, no frame dropped; OPTIONS' left / right / A over all eleven levels and the battery across a power cycle; an old HARD career (the bit, the byte 0) read as HARD with HARD's field and NORMAL's braking; a DEBUG session at MAX writing nothing |
 | `test_fgt_tools.py` (19) | (tuning phase 1 and its remediation: the class lists; every part on a list raising a level from every subset of the rest; the lap table — `tuning_laps.json` — measured at the catalogue's levels and every maxed car inside the next class's stock band on four circuits; only the S car near 15) every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; every field what `field_design.py --design --keep-leaders` gives (no hand edits, no correction tables), and every HARD one what `--hard` gives; NEON HARBOR's leaders a lap quicker than every car a new career brings there with two parts, and HARD's first three pole cars than everything the starting purse buys (the laps file); the packs |
 | `test_fgt_{cars,sky,ui,show}_convert.py`, `test_fgt_tracks.py` (170) | the art converters, from the artists |
 
