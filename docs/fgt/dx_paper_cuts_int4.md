@@ -1074,3 +1074,29 @@ Audit: `docs/audit/forge_gt-int16-audit-1.md`.
   and the list panel is the list's. The mark went to row 4, over the
   backdrop under the title tab; `test_menu_text_stays_inside_its_panels`
   names it as a stated exception.
+
+## int17 audit-2 (2026-11-20)
+
+Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
+`docs/audit/forge_gt-int16-audit-1.md`.
+
+- **clunky / LOW — the worktree guard refused heredocs and compound
+  commands again.** A `cat >> file <<EOF`, a Python `-` heredoc, and
+  `git status` chained after `make` with `;` were all refused as "too
+  complex to verify", even though none left the tree. The workaround is to
+  write and edit scripts with the editor tools and run `git -C <tree>` as a
+  command of its own. ~5 min. This is the same entry as int16 audit-1,
+  max modes and int17: the cost recurs every session.
+- **easy / LOW — a real older-format save is cheap to make.** `git archive`
+  of the previous integration's commit into the scratchpad, `make forge_gt`
+  there (md5 equal to the deliverable), and that tree's own `fgt_drive` /
+  `play` drove the older ROM to save a career. Its battery bytes then went
+  to the new ROM as `Session(battery=bytes)`. This is ~3 min, and a stronger
+  backwards-compatibility check than poking byte 67 to 0 in the new ROM.
+  Worth reusing whenever the save map changes.
+- **surprise / LOW — the CHAMPION mark's byte is level + 1.** `SV_CHAMP` 2
+  draws "CHAMP HARD", not "CHAMP MAX": it is the level the final was won
+  at, plus one, and it names the level opened only by implication. My
+  first screenshot names were off by one level. Readers of `SV_CHAMP`
+  should take the name from `forge_gt.inc`'s comment, not from "the mark
+  opens MAX".
