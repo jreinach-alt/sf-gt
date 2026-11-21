@@ -50,6 +50,7 @@ OLD_MAGIC_WORD = ord("F") | OLD_VERSION << 8
 # the block's size (64 until format 4 added each circuit's best lap) and a
 # byte past the bests that no field uses (summed, as every byte of the block)
 SV_SIZE = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["SV_SIZE"]
+SHOTS_DIR = D.SUPERFORGE / "build" / "fgt" / "frontend_shots"     # (int17b) the mark's screenshots
 SV_SPARE = SV_SIZE - 2
 
 
@@ -497,6 +498,76 @@ def test_save_reports_on_its_own_line():
         assert "SAVED" in rows[26] and "SAVED" not in rows[22]
 
 
+def test_the_champion_mark_sits_on_clear_backdrop_on_home_and_drivers():
+    """(int17b) The CHAMPION mark's cells, every pixel row of them, hold no
+    panel, tab or backdrop-ring art: the mark is not drawn over anything.
+    Read from screenshots of the same page with and without a mark (SV_CHAMP
+    11: the longest, "CHAMP MAX 9X", fills every cell the mark can take):
+      * without it, no pixel of the 12 x 8 cell block (row FGEN_MARK_ROW,
+        columns FGEN_MARK_END_COL - 11 .. FGEN_MARK_END_COL) is brighter
+        than BRIGHT — and the instrument is shown to see art: the credits
+        box's bottom edge on the line above the block and the list panel's
+        top border on the line below are, in those same columns;
+      * with it, every pixel of the block is the page's own pixel there or
+        one of the green text set's colours (CGRAM), and the green fill is
+        drawn (no sprite or layer over the text).
+    On HOME, and on DRIVERS after a power cycle (the slot's career)."""
+    SHOTS_DIR.mkdir(parents=True, exist_ok=True)
+    end = D.SUPERFORGE / "engine" / "features" / "fgt_end" / "fgt_end.asm"
+    mk = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(FGEN_MARK_\w+)\s*=\s*(\d+)", end.read_text(), re.M)}
+    row, last, wide = mk["FGEN_MARK_ROW"], mk["FGEN_MARK_END_COL"], mk["FGEN_MARK_WIDE"]
+    x0, x1, y0 = (last + 1 - wide) * 8, (last + 1) * 8, row * 8
+    inc = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
+    green = D.equates(D.ASSETS / "fgt_ui_pal.inc")["FGT_TEXT_GREEN"]
+    BRIGHT = 200                                   # R + G + B, 8-bit each
+
+    def block(img):
+        return {(x, y): img.getpixel((x, y)) for x in range(x0, x1) for y in range(y0, y0 + 8)}
+
+    def clear_then_marked(s, page, bare, marked):
+        dark = [p for p, c in bare.items() if sum(c) > BRIGHT]
+        assert not dark, f"{page}: art inside the mark's cells: {dark[:6]}"
+        edge = max(sum(bare_full.getpixel((x, y0 - 1))) for x in range(x0, x1))
+        border = max(sum(bare_full.getpixel((x, y0 + 8))) for x in range(x0, x1))
+        assert edge > BRIGHT and border > BRIGHT, f"{page}: the instrument does not see the box / panel edges ({edge}, {border})"
+        pal = {D.rgb555(w) for w in s.cgram(4 * green + 1, 3)}
+        odd = [p for p, c in marked.items() if c != bare[p] and c not in pal]
+        assert not odd, f"{page}: pixels in the mark's cells that are neither the page nor its green: {odd[:6]}"
+        fill = D.rgb555(s.cgram(4 * green + 1, 1)[0])
+        assert sum(1 for c in marked.values() if c == fill) >= 40, f"{page}: the mark's green fill is not drawn"
+
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.poke_career(credits=40000, model=4, prog=11)
+        g.home_pick(play.HOME_OPTIONS)
+        g.tap("b", settle=40)
+        bare_full = s.screenshot(SHOTS_DIR / "home_nomark.png")
+        bare = block(bare_full)
+        b = bytearray(g.sav())
+        b[inc["SV_CHAMP"]] = 11
+        s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
+        g.home_pick(play.HOME_OPTIONS)
+        g.tap("b", settle=40)
+        assert "CHAMP MAX 9X" in s.text_rows()[row]
+        clear_then_marked(s, "HOME", bare, block(s.screenshot(SHOTS_DIR / "home_mark.png")))
+        g.home_pick(play.HOME_SAVE)
+    with Session(battery="keep") as s:
+        g = s.g
+        g.pass_intro(at=60)
+        s.m.advance(28)
+        g.tap("start")
+        g.wait_scene(1)
+        s.m.advance(20)
+        g.tap("down", settle=20)                       # slot 2: a new game, no mark
+        assert "CHAMP" not in s.text_rows()[row]
+        bare_full = s.screenshot(SHOTS_DIR / "drivers_nomark.png")
+        bare = block(bare_full)
+        g.tap("up", settle=20)                         # slot 1: the career, its mark
+        assert "CHAMP MAX 9X" in s.text_rows()[row]
+        clear_then_marked(s, "DRIVERS", bare, block(s.screenshot(SHOTS_DIR / "drivers_mark.png")))
+
+
 def test_menu_text_stays_inside_its_panels():
     """Audit-1 finding 18. Every page, every item scrolled into view: no
     glyph outside the four panels' insides, and none run on into the next
@@ -508,14 +579,15 @@ def test_menu_text_stays_inside_its_panels():
     every page, so a stray glyph there on HOME, the DEALER or the GARAGE
     would have passed). And (int10) the tune shop's FINAL row, the final
     drive the gearing added under the car (row 20, cols 2..14). And (int17,
-    audit A1-2) the CHAMPION mark, one line under the title tab (row 4,
-    cols 3..17: fgt_end.asm FGEN_MARK_ROW / _COL, its longest form
-    "CHAMPION MAX 9X"), on HOME and DRIVERS only — the career is given the
+    audit A1-2) the CHAMPION mark, one line under the credits box (row 4,
+    cols 18..29: fgt_end.asm FGEN_MARK_ROW / _END_COL / _WIDE, its longest
+    form "CHAMP MAX 9X"), on HOME and DRIVERS only — the career is given the
     highest mark (SV_CHAMP 11) so it is drawn wherever it would be."""
     panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
     end = D.SUPERFORGE / "engine" / "features" / "fgt_end" / "fgt_end.asm"
     mk = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(FGEN_MARK_\w+)\s*=\s*(\d+)", end.read_text(), re.M)}
-    mark = (mk["FGEN_MARK_COL"], mk["FGEN_MARK_COL"] + len("CHAMPION MAX 9X") - 1, mk["FGEN_MARK_ROW"], mk["FGEN_MARK_ROW"])
+    mark = (mk["FGEN_MARK_END_COL"] + 1 - mk["FGEN_MARK_WIDE"], mk["FGEN_MARK_END_COL"],
+            mk["FGEN_MARK_ROW"], mk["FGEN_MARK_ROW"])
     sv_champ = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["SV_CHAMP"]
     fits = (1, 4, 9, 9)                          # the tune shop's FITS caption
     # (int10) ...and its FINAL row (int9 gearing: the final drive, a setting
@@ -539,7 +611,7 @@ def test_menu_text_stays_inside_its_panels():
         b[sv_champ] = 11                         # (int17) the mark, MAX 9X
         s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
         g.poke_career(credits=40000, model=4, prog=11)
-        assert "CHAMPION MAX 9X" in s.text_rows()[mark[2]]
+        assert "CHAMP MAX 9X" in s.text_rows()[mark[2]]
         check(s, "HOME", home=True)
         for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.shop_rows(CAT.CARS[4][1])))):
             g.home_pick(page)

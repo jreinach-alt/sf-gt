@@ -325,22 +325,30 @@ fgen_pick_far:
     lda #MP_END
     rtl
 
-FGEN_MARK_ROW = 4                       ; under the page's title tab (rows 1..3)
-FGEN_MARK_COL = 3                       ; (clear of the backdrop ring's left arc)
-FGEN_MARK = FGEN_MARK_ROW * 32 + FGEN_MARK_COL
+; (int17b) The mark sits on row 4 at the screen's right, under the credits
+; box and above the list panel, right-aligned to the box's last digit: the
+; backdrop there is clear between the box's bottom edge (picture line 31)
+; and the panel's top border (line 40), and clear of the backdrop ring's
+; arc (x 119..135) and of the title tab and the class badge on the left.
+; "CHAMP MAX 9X", the longest, is 12 cells: columns 18..29.
+FGEN_MARK_ROW = 4
+FGEN_MARK_END_COL = 29                  ; the last cell (the credits' last digit)
+FGEN_MARK_WIDE = 12                     ; "CHAMP " + the longest name, "MAX 9X"
+FGEN_MARK_TAIL = FGEN_MARK_ROW * 32 + FGEN_MARK_END_COL + 1 - 6   ; the cell after it, less "CHAMP "
 .assert FGEN_MARK_ROW < ML_ROW0 - 1, error, "fgt_end: the CHAMPION mark is not above the list panel (its top border is row ML_ROW0 - 1)"
+.assert FGEN_MARK_END_COL + 1 - FGEN_MARK_WIDE >= 17, error, "fgt_end: the CHAMPION mark reaches the backdrop ring's arc (x < 136)"
 ; CONTRACT fgen_mark_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       the career in US_SAV
-;   out:      row 4, under the title tab: "CHAMPION <level>" in green, if SV_CHAMP; FGTT_ATTR left white
+;   out:      row 4, right-aligned to column 29: "CHAMP <level>" in green, if SV_CHAMP; FGTT_ATTR left white
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  home_detail (HOME, DRIVERS), after menu_draw cleared the surface
 ;   tail:     rtl
 ; fgen_mark_far: the CHAMPION mark of the career in the block, on HOME and on
 ; DRIVERS (both draw their detail through home_detail). A status, not a menu
-; row (int17, audit A1-2): one line, "CHAMPION MAX 3X", under the page's
-; title tab and clear of the list panel's column, in the text set's green —
+; row (int17, audit A1-2): one line, "CHAMP MAX 3X", on clear backdrop under
+; the credits box, out of the list's column, in the text set's green —
 ; neither the cursor's gold nor the items' white. The level is the highest
 ; the GRAND FINAL has been won at. Nothing when the career has none.
 ; In/out A16 I16 (jsl, rtl). Clobbers A, X, Y.
@@ -353,10 +361,14 @@ fgen_mark_far:
     beq @none
     dec a
     pha                                 ; the level
+    jsr fgen_level_len                  ; A = its name's length
+    eor #$FFFF
+    sec
+    adc #FGEN_MARK_TAIL                 ; the first cell: right-aligned
+    tay
     lda #MT_GREEN
     sta z:FGTT_ATTR
-    ldx #FGEN_S_CHAMP
-    ldy #FGEN_MARK
+    ldx #FGEN_S_CHAMP5
     jsr fgen_puts                       ; Y = the cell after
     iny                                 ; (a space)
     tyx
@@ -372,6 +384,7 @@ fgen_mark_far:
 ; --- strings (this bank; written a character at a time) ----------------------
 fgen_strs:
 fgen_s_champ:  .asciiz "CHAMPION"
+fgen_s_champ5: .asciiz "CHAMP"
 fgen_s_champw: .asciiz "C H A M P I O N"
 fgen_s_final:  .asciiz "GRAND FINAL"
 fgen_s_driver: .asciiz "DRIVER"
@@ -399,6 +412,7 @@ fgen_c_12: .asciiz "ALL OF THEM MADE UP"
 fgen_c_13: .asciiz "TEST DRIVER"
 fgen_c_14: .asciiz "THANKS FOR PLAYING"
 FGEN_S_CHAMP  = fgen_s_champ - fgen_strs
+FGEN_S_CHAMP5 = fgen_s_champ5 - fgen_strs
 FGEN_S_CHAMPW = fgen_s_champw - fgen_strs
 FGEN_S_FINAL  = fgen_s_final - fgen_strs
 FGEN_S_DRIVER = fgen_s_driver - fgen_strs

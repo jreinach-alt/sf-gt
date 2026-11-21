@@ -2050,11 +2050,16 @@ menu is on HOME and racing goes on (free play).
   nor a power cut in it can leave the career half-written. Shown on HOME and
   on DRIVERS (the cursor's career) as a status, not a menu row (int17,
   audit A1-2: under the list in the cursor's gold it read as a seventh
-  item): one line, "CHAMPION MAX 3X", on row 4 under the page's title tab,
-  above the list panel and out of its column, in the text set's green.
-  The backdrop shows there; the line is the one stated exception to "text
-  inside the panels" besides the tune shop's FITS and FINAL rows
-  (`test_menu_text_stays_inside_its_panels`). A DEBUG session plays the
+  item): one line, "CHAMP MAX 3X", on row 4 at the right, under the
+  credits box and right-aligned to its last digit (columns 18..29 at the
+  longest), above the list panel and out of its column, in the text set's
+  green. The backdrop there is clear art between the box's bottom edge and
+  the panel's top border (int17b: under the title tab, where int17 first
+  put it, the tab's edge, the backdrop ring and the class badge crowded
+  it); `test_the_champion_mark_sits_on_clear_backdrop_on_home_and_drivers`
+  checks every pixel of its cells in screenshots. The line is the one
+  stated exception to "text inside the panels" besides the tune shop's
+  FITS and FINAL rows (`test_menu_text_stays_inside_its_panels`). A DEBUG session plays the
   ending; its career in work RAM carries the mark, and nothing reaches the
   battery (`fgsv_save` writes nothing in one).
 - *With the difficulty ladder* (merged in int16): `fgen_level` reads the

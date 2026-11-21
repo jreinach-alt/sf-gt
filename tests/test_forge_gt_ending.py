@@ -322,28 +322,30 @@ def to_podium(s: Session, level: int):
 
 
 TEXT = D.equates(D.ASSETS / "fgt_ui_pal.inc")
-MARK_ROW, MARK_COL = CONST["FGEN_MARK_ROW"], CONST["FGEN_MARK_COL"]
+MARK_ROW, MARK_END = CONST["FGEN_MARK_ROW"], CONST["FGEN_MARK_END_COL"]
 LIST_ROW0, LIST_COL = (_asm_equates(SUPERFORGE / "game" / "forge_gt" / "scenes" / "menu.asm",
                                     r"^(ML_\w+)\s*=\s*(\d+)")[k] for k in ("ML_ROW0", "ML_COL"))
 
 
 def champion_mark(s: Session, level: int):
     """(int17, audit A1-2) The CHAMPION mark as the BG3 map in VRAM holds it
-    on HOME or DRIVERS: ONE line, "CHAMPION <level>", above the list panel
-    (row FGEN_MARK_ROW, under the page's title tab) — never in the list's
+    on HOME or DRIVERS: ONE line, "CHAMP <level>", above the list panel
+    (row FGEN_MARK_ROW, under the credits box, right-aligned to column
+    FGEN_MARK_END_COL; nothing else on the row) — never in the list's
     column below its items — every glyph in the text set's GREEN, neither
     the cursor's gold nor the items' white. The list panel's rows under the
-    items (where int16 drew it) hold no mark."""
+    items (where int16 drew it) hold no mark. (That its cells are clear of
+    the panel and tab art is test_forge_gt_frontend.py's screenshot test.)"""
     rows = s.text_rows()
-    want = f"CHAMPION {LEVEL_NAMES[level]}"
-    line = rows[MARK_ROW][MARK_COL:MARK_COL + len(want)]
-    assert line == want, (line, want, rows[MARK_ROW])
+    want = f"CHAMP {LEVEL_NAMES[level]}"
+    col = MARK_END + 1 - len(want)
+    assert rows[MARK_ROW].strip() == want and rows[MARK_ROW][col:MARK_END + 1] == want, (want, rows[MARK_ROW])
     assert MARK_ROW < LIST_ROW0 - 1, "the mark is not above the list panel"
-    attrs = {s.text_attr(MARK_ROW, MARK_COL + k) for k, ch in enumerate(want) if ch != " "}
+    attrs = {s.text_attr(MARK_ROW, col + k) for k, ch in enumerate(want) if ch != " "}
     assert attrs == {TEXT["FGT_TEXT_GREEN"]}, f"the mark's colour sets {attrs}, not green alone"
     assert TEXT["FGT_TEXT_GREEN"] != TEXT["FGT_TEXT_GOLD"]
     for r in range(LIST_ROW0 + 2 * 3, 21):
-        assert "CHAMPION" not in rows[r] and LEVEL_NAMES[level] not in rows[r][LIST_COL:], (r, rows[r])
+        assert "CHAMP" not in rows[r] and LEVEL_NAMES[level] not in rows[r][LIST_COL:], (r, rows[r])
 
 
 def leave_ending(s: Session):
