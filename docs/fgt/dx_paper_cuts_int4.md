@@ -957,3 +957,63 @@ A1-9, A1-10).
   span test — is not done). It cost a base-build check to be sure the
   ending's 44th sound effect (which moved the rivals' ids up one) had
   nothing to do with it; a known red with no xfail costs every branch that.
+
+## int16 — int14, the difficulty ladder and the ending merged (2026-11-20)
+
+- **surprise / MEDIUM — killing `test_forge_gt_rom0.py` mid-run leaves its
+  plant in the SOURCE tree.** The audit plants (P1..) edit
+  `game/forge_gt/scenes/title.asm` and the rest in place and restore them in
+  a `finally`, which a SIGTERM does not reach. A run stopped to restart the
+  suite left a DB-relative `cmp` of a far label in title.asm; the next run in
+  that tree was 3 red ("the plant's anchor moved", the build breaking a far
+  rule) and the engine-audio module that followed was building from it. A
+  `diff -r` against the worktree found it (~10 min). The module could check
+  that its plant files are clean at start (`git diff --quiet` or a hash),
+  or plant into a copy.
+- **clunky / MEDIUM — the per-process Mesen home is in HANDOFF §1's table
+  only.** Three suite groups started without `SF_MESEN_HOME` share
+  `/tmp/mesen_home` (its `Saves/*.srm` is the "battery" of every
+  `battery="keep"` session); found from the code, the groups were stopped
+  and restarted with a home each — which is how the plant above was left.
+  The runner scripts the integrations write should set it; a line in the
+  suite's own conftest (a per-process default) would remove the trap.
+- **surprise / LOW — a hard-coded effect-id range went stale silently.**
+  `test_forge_gt_pause_menu.py` had `RIVAL_IDS = range(37, 43)`; the
+  ending's `firework` (37) moved the rivals to 38..43, so the test would
+  have counted the firework as a rival and missed `rival_pack` — still
+  green, just weaker. It now reads the ids from `tad_audio_enums.inc`.
+- **surprise / LOW — a torn read of the driver's 16-bit song tick.**
+  `test_every_music_channel_plays_the_same_notes[pal-street]`: one frame of
+  14,267 read the control build's tick as $2300 between $23FF and $2401 —
+  the snapshot between the S-SMP's two byte writes of the increment. int4
+  met the same class for the bytecode pointer and mended it there only.
+  Any test that reads a multi-byte S-SMP value at a frame boundary should
+  expect a torn read; the tick is mended now (`song_tick`).
+- **clunky / MEDIUM — `test_each_stock_car_laps_as_it_did_before_int9` has
+  been red since int12**: its GRAND CIRCUIT "before" laps were measured on
+  int10's floor (a pre-int9 gearing ROM), and int12's and int14's floor
+  changes moved the "after" laps by 2-5 %. Targeted gates since int12 never
+  ran the gearing module, so the red surfaced only at this full pass. A
+  test whose baseline is tied to a floor wants that floor's md5 next to the
+  baseline, and a skip (or a red with a named reason) when they differ.
+- **clunky / LOW — the runtime lines in the modules' docstrings are the
+  one-process figures.** Under four processes: round4 ("about fifteen
+  minutes") over an hour — int14's walled-corner tests alone were 48 min in
+  int14's own record; lines ("about twenty") 52 min. Plan a full pass from
+  the last record's measured lines, not the docstrings.
+- **easy / LOW — int15's shortcut-hunt processes (four `p14.py`) were still
+  running when this integration started**, though that work was cancelled;
+  they count against the machine's emulator budget. They finished on their
+  own; nothing here stopped them.
+- **clunky / MEDIUM — the owner's unlock change arrived while the one full
+  pass was running** (three hours in, round4 still going). The pass was not
+  restarted: the change was built and tested in the copy of the tree (the
+  main tree's ROM could not be rebuilt while round4's sessions were still
+  loading it), and every module that touches OPTIONS, the save read or the
+  ending — and every quick ROM-driven one — was run again on the final ROM.
+  A long pass wants its scope frozen before it starts, or a second tree
+  ready for the change that will come anyway.
+- **easy / LOW — the CHAMPION mark already was the unlock rule.** The
+  ending's byte (highest level won + 1, never lowered) is exactly "the top
+  open level": max(1, mark). No save byte, no format bump; the ending's own
+  power-cycle tests cover its persistence.

@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int14: the corner sweep, GRAND CIRCUIT walled, NORMAL GRAND FINAL)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int16: int14, the difficulty ladder and the ending merged)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -92,8 +92,15 @@ the rivals' designed laps by `tools/fgt/rec_seeds.py` at build time. A DEBUG
 session shows and compares but saves nothing. design.md §3 "Lap times and
 records"; the tests `tests/test_forge_gt_laptimes.py`.
 
+The difficulty ladder (branch `claude/fgt-max-modes`, merged in int16):
+NORMAL, HARD, then MAX, MAX 2X .. MAX 9X — eleven levels kept with the
+career (`SV_LEVEL`, chosen on OPTIONS). Every MAX level is HARD plus: only a
+win opens the next event; prizes x (1 - p) and prices x (1 + p), rounded up
+to the next 100 CR (p = n x 10 % on MAX nX); the rivals x (1 + p). design.md
+§1.2 "Difficulty"; `tests/test_forge_gt_max_modes.py`.
+
 The ending (branch `claude/fgt-ending`, from `claude/fgt-int13-audit2` at
-`578075d3`; not merged): the owner's "winning the race should be the
+`578075d3`; merged in int16): the owner's "winning the race should be the
 requirement" and "fireworks, that increase in quantity at each Max level".
 A GRAND FINAL won in first place: RESULTS saves the win with the career's
 CHAMPION mark (`SV_CHAMP`, byte 71: the highest level won at + 1), and its
@@ -101,13 +108,130 @@ CONTINUE plays the ending once — a title card, the car on a podium under
 sprite fireworks (F(L) = 2 + L at once, 12 at MAX 9X, a per-band cap that
 keeps every line inside 32 sprites / 34 slivers), a short credits roll, then
 HOME. The mark shows on HOME and DRIVERS. `engine/features/fgt_end`, all far
-code; design.md §3 "The ending"; `tests/test_forge_gt_ending.py`. For the
-difficulty ladder's merge: `fgen_level` is the one read of the level.
+code; design.md §3 "The ending"; `tests/test_forge_gt_ending.py`.
+`fgen_level`, the one read of the level, reads the ladder's `US_LEVEL`
+(int16): a GRAND FINAL won on MAX nX pays that level's prize and plays the
+ending with MAX nX's card, mark and fireworks.
 
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int16: int14, the difficulty ladder and the ending, merged and connected**
+(`claude/fgt-int16`: `claude/fgt-int14` (`dc1179f9`), then
+`claude/fgt-max-modes` (`24b3c3db`), then `claude/fgt-ending` (`521eec48`),
+all three from `578075d3`; final ROM `cf521a19…`, silent ROM `889cca40…`). The
+merges: two conflicts, both "keep both" — the paper cuts (sections in
+order: int14, max modes, ending) and `forge_gt.inc`'s save block
+(`SV_CHAMP` 71 beside `SV_LEVEL` 52; spare 67..70). menu.asm, state.toml,
+design.md, HANDOFF, the feature register and the generated data merged
+clean. The save bytes: 52 `SV_LEVEL`, 66 `SV_FINAL`, 71 `SV_CHAMP`, each
+garage record's byte 5 `SVC_LEVEL` — no two alike, every one inside
+`fgsv_sum` (SV_CREDITS 4 to SV_SIZE 72). The ending's `firework` (effect 37)
+moved the rivals' effects to 38..43: the race code names them (`SFX::`,
+`FGT_RIV_PACK = N_SOUND_EFFECTS - 1` asserted), max modes uses none, and
+the one hard-coded user, `test_forge_gt_pause_menu.py`'s `range(37, 43)`,
+now reads the ids from the export. Connected: `fgen_level` reads the
+ladder's `US_LEVEL` (set at the race's arm and again by `res_apply` before
+`fgen_win_far`), so the card, the mark (level + 1) and the fireworks are
+the level the GRAND FINAL was raced at; the `US_ENDLV` hook stays.
+`test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_ending`
+(OPTIONS, hook off): MAX 3X's prize paid (500,000 → 542,000 CR), card MAX
+3X, SV_CHAMP 5, HOME's mark; then MAX 2X won, the mark kept, MAX 3X's
+fireworks 36.5 / 46 against MAX 2X's 30.7 / 37 (mean / most in OAM).
+**The unlock** (the owner's change, added in int16): NORMAL and HARD always
+open; MAX nX opens with the GRAND FINAL won on the level below — per
+career, read from the CHAMPION mark (top open level = max(1, SV_CHAMP),
+held at MAX 9X; `fgt_level_top_far`), so no new save byte. OPTIONS steps
+through open levels only; the level read is held to the top; a career
+loaded above it is held down in work RAM (`fgt_level_clamp_far`, from
+`fgsv_read`); a DEBUG session has all eleven open. The ending's card says
+"MAX UNLOCKED!" .. "MAX 9X UNLOCKED!" (gold, row 20) when the win opened a
+level (`EN_UNL`). Tests in `tests/test_forge_gt_ending.py` (four new, the
+ladder test updated); max modes' `set_level` opens the level it sets.
+Screenshot `<resume>/int16_shots/ending_card_max_unlocked.png`.
+Gates on the final tree: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+(ROM0 1,458 B free, 1,068 on the profiling build; FARCODE 20,270 B free;
+43,744 B of code identical), `cleanroom`, `width-check` (0 findings), `tick-check`,
+`time-check`, `map-check` (0 NEW). Screenshots `<resume>/int16_shots/`:
+OPTIONS at MAX 3X, the card at MAX 3X through the ladder, HOME with the
+CHAMPION mark.
+
+The one full suite pass (every `tests/test_forge_gt_*.py` and
+`tests/test_fgt_*.py`; at most four processes of mine, race_rules with one
+other, rom0 / capture-silent / engine-audio in a copy of the tree, a Mesen
+home each). It ran on the merged and connected ROM; the owner's unlock
+change arrived during it, so the modules it touches (and every quick
+ROM-driven one) were run again on the final ROM — below. The first rom0
+run (3 red) is not counted: a plant left in the copy's title.asm by a run
+stopped at the restart (paper cuts). Summary lines, verbatim:
+
+```
+(on the merged ROM ee19ac92…, before the unlock)
+test_forge_gt_split: 12 passed in 1050.64s (0:17:30)
+test_forge_gt_lines: 1 failed, 24 passed in 3154.03s (0:52:34)
+test_forge_gt_ending: 8 passed in 326.22s (0:05:26)
+test_forge_gt_pause_menu: 8 passed in 699.28s (0:11:39)
+test_forge_gt_max_modes: 20 passed in 363.98s (0:06:03)
+test_forge_gt_dirt: 5 passed in 44.06s
+test_forge_gt_gearing: 1 failed, 11 passed in 147.93s (0:02:27)
+test_forge_gt_intro: 19 passed in 144.93s (0:02:24)
+test_forge_gt_rom0: 21 passed in 45.95s
+test_fgt_capture_silent: 4 passed in 8.43s
+test_forge_gt_engine_audio: 1 failed, 48 passed in 1821.38s (0:30:21)
+test_forge_gt_frontend: 41 passed in 409.05s (0:06:49)
+test_forge_gt_race_view: 26 passed in 503.88s (0:08:23)
+test_forge_gt_region: 11 passed in 600.58s (0:10:00)
+test_forge_gt_tuning: 22 passed in 506.50s (0:08:26)
+test_forge_gt_tuning_shop: 14 passed in 166.45s (0:02:46)
+test_forge_gt_audio: 7 passed in 187.11s (0:03:07)
+test_fgt_tools: 1 failed, 20 passed in 357.43s (0:05:57)
+test_fgt_cars_convert: 16 passed in 4.52s
+test_fgt_show_convert: 60 passed in 9.73s
+test_fgt_sky_convert: 30 passed in 4.45s
+test_fgt_tracks: 44 passed in 24.02s
+test_fgt_ui_convert: 20 passed in 2.83s
+test_forge_gt_race_rules: 22 passed in 1306.84s (0:21:46)
+test_forge_gt_laptimes: 12 passed in 956.95s (0:15:56)
+test_forge_gt_round4: 3 failed, 45 passed in 12229.20s (3:23:49)
+```
+
+Fixed and re-run (only the failures):
+
+```
+engine_audio::test_every_music_channel_plays_the_same_notes (torn tick mended):
+                                         4 passed in 1451.60s (0:24:11)
+(after the unlock, on the final ROM cf521a19…)
+test_forge_gt_ending:                    12 passed in 341.65s (0:05:41)
+test_forge_gt_max_modes:                 20 passed in 333.64s (0:05:33)
+test_forge_gt_frontend:                  41 passed in 377.78s (0:06:17)
+test_forge_gt_rom0:                      21 passed in 31.80s
+test_fgt_capture_silent:                 4 passed in 7.09s
+test_forge_gt_laptimes:                  12 passed in 902.85s (0:15:02)
+test_forge_gt_intro:                     19 passed in 137.72s (0:02:17)
+test_forge_gt_tuning_shop:               14 passed in 149.15s (0:02:29)
+test_forge_gt_dirt:                      5 passed in 41.15s
+test_forge_gt_pause_menu:                8 passed in 607.90s (0:10:07)
+test_forge_gt_race_view:                 26 passed in 479.45s (0:07:59)
+test_forge_gt_tuning:                    22 passed in 482.42s (0:08:02)
+test_forge_gt_audio:                     7 passed in 180.85s (0:03:00)
+```
+
+Left red, accepted (not fixed, the brief's list): `let_by[11-4]` (int14's
+NORMAL GRAND FINAL field), the PINE RIDGE class overlap (1.8 %),
+and round 4's three cut-margin reds — `lantern_step[sparra+2]`
+(493 / 496, int10's numbers, accepted since int10),
+`sunset_bays_wide_straights[harbour-gate]` (257 / 253) and
+`int14_walled[gc-flat-right]` (294 / 286): int6's 15-tick CUT_MARGIN, no
+off-tarmac line beats the clean one. Left red, not accepted and not fixed:
+`test_each_stock_car_laps_as_it_did_before_int9` — red since int12 (the
+same six GRAND CIRCUIT cells on int12's and int13's laps file): its
+"before" laps are a pre-int9-gearing ROM's on int10's floor, and int12's
+and int14's GRAND CIRCUIT floors moved the stock laps 2-5 %. The remedy is
+int10's: re-measure the before-laps on a build of the current floor without
+the gearing — a build that no longer exists (the gearing is under every
+change since int9).
 
 **int14: the corner sweep; GRAND CIRCUIT walled; NORMAL GRAND FINAL's field**
 (`claude/fgt-int14`, from the int13 audit-2's branch `578075d3`; ROM and
@@ -487,6 +611,18 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+**int16's open items**:
+0. `test_each_stock_car_laps_as_it_did_before_int9` red since int12 (above):
+   re-base its GRAND CIRCUIT "before" laps on a build of the current floor
+   without the gearing, or tie the baseline to its floor's md5 and skip a
+   cell whose floor moved.
+1. The unlock rule reads the CHAMPION mark, so a career that won the final
+   at MAX 9X has every level; a career whose mark was raised by the US_ENDLV
+   test hook (tests only) opens levels it never raced. Nothing in the game
+   writes the hook.
+2. int14's items below stand (the cuts, `let_by[11-4]`, the NORMAL GRAND
+   FINAL reach car, the PINE RIDGE overlap) — accepted, not hunted.
+
 **int14's open items** (`docs/audit/forge_gt-phase2-balance.md` §7 "int14"):
 0. **SUNSET BAY's beach esses (control points 5-6) are cut**: converged,
    flat out over v6's inside grass 294 (40 off ticks) against the best
@@ -659,8 +795,11 @@ the rollout's.)
   reader only reads a ROM built with the same list.
 - The save block's layout is `forge_gt.inc` `SV_*` (72 bytes since format
   4); byte 53 is the last race's place (`SV_LAST`, round 4: the next grid's
-  slot), 54..65 the best lap on each circuit (`SV_PB`); bytes 52 and 66..71
-  are still spare. The checksum covers them all. The course records are
+  slot), 54..65 the best lap on each circuit (`SV_PB`); (int16) 52 the
+  difficulty level (`SV_LEVEL`), 66 the final drives (`SV_FINAL`), 71 the
+  CHAMPION mark (`SV_CHAMP`); bytes 67..70 are still spare, and each garage
+  record's byte 5 is the level the car was bought at (`SVC_LEVEL`). The
+  checksum covers bytes 4..71. The course records are
   `CR_*`, a block of their own. The battery's claims are held to 256 bytes
   (asserted in `fgt_save.asm`): past `$FF` the no-literals gate reads every
   `#256` in the tree as a battery address (`docs/fgt/dx_paper_cuts_laptimes.md`).
