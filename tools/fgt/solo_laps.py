@@ -5,6 +5,8 @@
     python3 tools/fgt/solo_laps.py measure --frozen DIR [--slots 2] [--only CIRCUIT]
     python3 tools/fgt/solo_laps.py add RESULTS.jsonl... # merge results measured elsewhere
     python3 tools/fgt/solo_laps.py tuning               # write tools/fgt/tuning_laps.json
+    python3 tools/fgt/solo_laps.py floor --frozen DIR --only CIRCUIT [--before]
+                                                        # stamp keys measured on DIR's floor
 
 A lap is a function of the car's five stat levels and, since int9, its
 engine and gearbox (its model and gearbox slot: tools/fgt/gearing.py — the
@@ -20,8 +22,13 @@ bracket (field_sweep.DRIVERS: sweep, late, late3, brake — the owner's
 riders, measured and reported apart).
 
 tools/fgt/solo_laps.json: {"how", "roms": {circuit: md5}, "laps": {circuit:
-{"A/T/G/B/H@MODEL.SLOT": {driver: flying lap, s}}}} (builds.key; a key of
-levels alone is a lap measured before int9's gearing). The levels a designer needs come
+{"A/T/G/B/H@MODEL.SLOT": {driver: flying lap, s}}}, "floors": {circuit:
+{key: floor hash}}} (builds.key; a key of levels alone is a lap measured
+before int9's gearing). (int17) A key's floor hash (floor_hash: the
+circuit's map, flags and path blobs, what a lap is driven on) says which
+floor it was measured on, so laps are compared only on the same floor
+(tests/test_forge_gt_gearing.py); `measure` stamps it, `floor` stamps keys
+measured before it was kept. The levels a designer needs come
 from the catalogue (tools/fgt/builds.py): every car stock and at its
 ceiling on the four tuning circuits, and on each event's circuit its class
 car stock / PLUS2 / ceiling, the REACH cars, the purse's and HARD's
@@ -74,6 +81,18 @@ def load() -> dict:
 
 def save(db: dict) -> None:
     DB.write_text(json.dumps(db, indent=1, sort_keys=True) + "\n")
+
+
+def floor_hash(assets: Path, circuit: str) -> str:
+    """The floor a lap is driven on, as a short hash: the circuit's map,
+    flags (each tile's surface) and path (the waypoints the drivers follow)
+    blobs, from a build's assets directory (build/assets/fgt, or a frozen
+    copy's `assets`). Not the ROM md5, which moves with any change."""
+    t = C.TRACK_NAMES.index(circuit)
+    h = hashlib.sha1()
+    for part in ("map", "flags", "path"):
+        h.update((Path(assets) / f"fgt_track{t}_{part}.bin").read_bytes())
+    return h.hexdigest()[:12]
 
 
 def lap(db: dict, circuit: str, levels, driver: str):
@@ -145,13 +164,15 @@ def run_one(frozen: Path, circ: str, lv: str, driver: str, env: dict):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=("need", "measure", "add", "tuning"))
+    ap.add_argument("what", choices=("need", "measure", "add", "tuning", "floor"))
     ap.add_argument("files", nargs="*")
     ap.add_argument("--frozen", type=Path)
     ap.add_argument("--slot", type=int, default=0)
     ap.add_argument("--slots", type=int, default=1)
     ap.add_argument("--only", default="", help="circuits, comma-separated")
     ap.add_argument("--skip", default="", help="circuits not to measure, comma-separated")
+    ap.add_argument("--before", action="store_true",
+                    help="floor: the keys of levels alone (before the gearing), not the @ keys")
     a = ap.parse_args()
     db = load()
     if a.what == "need":
@@ -173,10 +194,28 @@ def main() -> int:
                 db["laps"].setdefault(circ, {}).setdefault(r["levels"], {})[r["driver"]] = laps[1]
                 if r.get("rom"):
                     db["roms"][circ] = r["rom"]
+                if r.get("floor"):
+                    db.setdefault("floors", {}).setdefault(circ, {})[r["levels"]] = r["floor"]
+        save(db)
+        return 0
+    if a.what == "floor":
+        # (int17) stamp the floor hash of DIR's floor on the circuits' keys
+        # already measured — the @ keys, or with --before the keys of levels
+        # alone — for keys measured before the hash was kept (the record says
+        # which floor each set was measured on: "roms", "roms_before_gearing")
+        for circ in a.only.split(","):
+            fl = floor_hash(a.frozen / "assets", circ)
+            n = 0
+            for k in db["laps"][circ]:
+                if ("@" in k) != a.before:
+                    db.setdefault("floors", {}).setdefault(circ, {})[k] = fl
+                    n += 1
+            print(f"{circ}: {n} keys on floor {fl}")
         save(db)
         return 0
     if a.what == "measure":
         md5 = hashlib.md5((a.frozen / "forge_gt.sfc").read_bytes()).hexdigest()
+        floors = {}
         env = dict(os.environ)
         env["SF_MESEN_HOME"] = str(a.frozen / f"mesen_home_{a.slot}")
         Path(env["SF_MESEN_HOME"]).mkdir(exist_ok=True)
@@ -199,6 +238,9 @@ def main() -> int:
                 db = load()
                 db["laps"].setdefault(circ, {}).setdefault(lv, {})[d] = t
                 db["roms"][circ] = md5
+                if circ not in floors:
+                    floors[circ] = floor_hash(a.frozen / "assets", circ)
+                db.setdefault("floors", {}).setdefault(circ, {})[lv] = floors[circ]
                 save(db)
             print(f"{circ} {lv} {d}: {t:.2f}", flush=True)
         return 0

@@ -263,8 +263,14 @@ def test_each_stock_car_laps_as_it_did_before_int9():
     """tools/fgt/solo_laps.json holds, for each stock car on each circuit, the
     solo flying laps measured before int9 (keys of levels alone, pre-int9
     ROM) and after (levels@model.slot), by the bracket drivers. A car's lap
-    there is the best of the drivers measured both times. Every stock car is
-    measured on all six circuits; its laps' mean change over the six is
+    there is the best of the drivers measured both times. (int17, the int16
+    audit-1 A1-5) Each key carries the floor it was measured on ("floors":
+    solo_laps.floor_hash, the circuit's map, flags and path blobs); a circuit
+    is compared only where the two keys' floors are the same — a floor moved
+    since the before-gearing baseline (int11's NEON HARBOR and SUNSET BAY,
+    int12/int14's GRAND CIRCUIT) moves the laps with it, which is not the
+    gearing — and is skipped with the reason printed. Every stock car is
+    compared on at least three circuits; its laps' mean change over those is
     within FIT_MEAN (what the fitted thrust scale sets: gearing.py fit), and
     each circuit's within FIT_CELL. (FIT_CELL is the bracket drivers' own
     noise, not the fit's: one driver's lap moves up to ~0.7 % between two
@@ -274,8 +280,9 @@ def test_each_stock_car_laps_as_it_did_before_int9():
     0.3 %.)"""
     import json
     import builds as B
-    db = json.loads((SUPERFORGE / "tools" / "fgt" / "solo_laps.json").read_text())["laps"]
-    bad, means = [], {}
+    rec = json.loads((SUPERFORGE / "tools" / "fgt" / "solo_laps.json").read_text())
+    db, floors = rec["laps"], rec["floors"]
+    bad, means, skipped = [], {}, set()
     for m, car in enumerate(CAT.CARS):
         lv = B.levels(m)
         old, new = "/".join(str(v) for v in lv), B.key(lv)
@@ -284,13 +291,22 @@ def test_each_stock_car_laps_as_it_did_before_int9():
             ds = [d for d in laps.get(new, {}) if d in laps.get(old, {})]
             if not ds:
                 continue
+            was_on, now_on = floors.get(circ, {}).get(old), floors.get(circ, {}).get(new)
+            if was_on is None or now_on is None or was_on != now_on:
+                why = ("no floor recorded for a key" if was_on is None or now_on is None else
+                       f"floor moved since the before-gearing baseline ({was_on} -> {now_on}): "
+                       f"re-measure `levels` on the current floor")
+                skipped.add((circ, why))
+                continue
             was = min(laps[old][d] for d in ds)
             now = min(laps[new][d] for d in ds)
             cells.append(now / was - 1.0)
             if abs(now / was - 1.0) > FIT_CELL:
                 bad.append(f"{car[0]} {circ}: {was:.2f} -> {now:.2f} ({100 * (now / was - 1):+.2f} %)")
-        assert len(cells) == 6, f"{car[0]}: measured before and after on {len(cells)} circuits"
+        assert len(cells) >= 3, f"{car[0]}: compared on {len(cells)} circuits on the same floor"
         means[car[0]] = sum(cells) / len(cells)
+    for circ, why in sorted(skipped):
+        print(f"skipped {circ}: {why}")
     assert not bad, "stock laps moved:\n" + "\n".join(bad)
     off = {n: f"{100 * v:+.2f} %" for n, v in means.items() if abs(v) > FIT_MEAN}
     assert not off, f"a stock car's mean lap moved: {off}"

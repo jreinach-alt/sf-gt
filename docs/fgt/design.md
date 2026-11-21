@@ -415,7 +415,14 @@ HUD and the note: the research record, `gt_track_ideas.md` §4).
   MERIDIAN GT on SUNSET BAY is −0.66 % by late3 and +0.46 % by late on the
   same two ROMs, the NOVALUX S on RED MESA −0.45 % by late (late3: 0.00).
   `test_each_stock_car_laps_as_it_did_before_int9` holds the mean to
-  ±0.15 % and a cell to ±0.7 %.
+  ±0.15 % and a cell to ±0.7 % — (int17, int16 audit-1 A1-5) on the
+  circuits whose floor is the same under both keys: each key carries the
+  floor hash it was measured on (`solo_laps.json` "floors",
+  `solo_laps.floor_hash`: the map, flags and path blobs), and a circuit
+  whose floor has moved since this table (NEON HARBOR and SUNSET BAY in
+  int11, GRAND CIRCUIT in int12 / int14) is skipped with the reason
+  printed; at least three circuits a car (today PINE RIDGE, RED MESA and
+  SAKURA RING).
 - **What it costs** (the profiling build's stamps, 2,400 frames each of
   vblank_probe's three events and its scripted driver, before → after): the
   race tick with sound, mean 67.5 / 65.9 / 68.0 → 66.9 / 65.9 / 68.6 lines;
