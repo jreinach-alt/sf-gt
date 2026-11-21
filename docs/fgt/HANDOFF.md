@@ -92,6 +92,18 @@ the rivals' designed laps by `tools/fgt/rec_seeds.py` at build time. A DEBUG
 session shows and compares but saves nothing. design.md §3 "Lap times and
 records"; the tests `tests/test_forge_gt_laptimes.py`.
 
+The ending (branch `claude/fgt-ending`, from `claude/fgt-int13-audit2` at
+`578075d3`; not merged): the owner's "winning the race should be the
+requirement" and "fireworks, that increase in quantity at each Max level".
+A GRAND FINAL won in first place: RESULTS saves the win with the career's
+CHAMPION mark (`SV_CHAMP`, byte 71: the highest level won at + 1), and its
+CONTINUE plays the ending once — a title card, the car on a podium under
+sprite fireworks (F(L) = 2 + L at once, 12 at MAX 9X, a per-band cap that
+keeps every line inside 32 sprites / 34 slivers), a short credits roll, then
+HOME. The mark shows on HOME and DRIVERS. `engine/features/fgt_end`, all far
+code; design.md §3 "The ending"; `tests/test_forge_gt_ending.py`. For the
+difficulty ladder's merge: `fgen_level` is the one read of the level.
+
 Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 

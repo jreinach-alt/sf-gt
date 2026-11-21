@@ -17,6 +17,7 @@
 .scope menu
     .include "engine_state_menu.inc"
     .include "fgt_screen.asm"
+FGTB_ROLL = 1                           ; (fgt_text_bg: the ending's roll in VBlank)
     .include "fgt_text_bg.asm"
     .include "fgt_show.asm"
 
@@ -29,7 +30,11 @@ MP_RESULTS = 5
 MP_FILE    = 6
 MP_NAME    = 7
 MP_OPTIONS = 8
-MP_COUNT   = 9
+MP_COUNT   = 9                          ; the pages of the lists (the tables below)
+MP_END     = 9                          ; the ending (engine/features/fgt_end):
+                                        ; a page of its own, past the tables but
+                                        ; mp_bg's — every other hook hands it to
+                                        ; the far code (fgen_*_far)
 .assert MP_RESULTS = ::FGT_PAGE_RESULTS && MP_FILE = ::FGT_PAGE_FILE && MP_EVENTS = ::FGT_PAGE_EVENTS, error, "menu: forge_gt.inc's page ids are stale"
 
 ; --- the list's geometry, in text cells --------------------------------------
@@ -131,6 +136,16 @@ menu_load:
     and #255
     sta z:US_MBG
     jsr fgsc_load
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_END
+    rep #$20
+    .a16
+    bcc :+
+    jmp @arm                                        ; (the ending: its own panels)
+:   .a16
+    .i16
     MENU_BOX 1, 1, 13, 3, FGT_PANEL_HEAD_TL         ; the page title
     MENU_BOX 18, 1, 13, 3, FGT_PANEL_GLASS_TL       ; credits
     MENU_BOX 1, 21, 30, 7, FGT_PANEL_GLASS_TL       ; the detail strip
@@ -148,8 +163,12 @@ menu_load:
     MENU_BOX 1, 5, 30, 16, FGT_PANEL_GLASS_TL       ; RESULTS: the list across
 :   .a16                                            ; the screen, with the laps
     .i16                                            ; (res_board_far; no car)
+@arm:
+    .a16
+    .i16
     jsr fgtb_arm
     jsr fgsh_arm
+    jsl fgen_arm_far                    ; the ending's panels and art, or its disarm
     stz z:US_MRELOAD
     rts
 
@@ -186,7 +205,18 @@ menu_page_enter:
     jsr res_apply                       ; the race just run: prize, progress
 :   .a16
     .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_END
+    rep #$20
+    .a16
+    bcs :+
     jmp menu_draw
+:   .a16
+    .i16
+    jsl fgen_enter_far                  ; the ending draws its own
+    rts
 
 ; mn_debug_enter: the menu is entered from the title in a DEBUG session (the
 ; title's code, scenes/title.asm, entered this power-on), which asks for HOME,
@@ -323,6 +353,17 @@ tick:
     rts
 @input:
     .a16
+    .i16
+    sep #$20
+    .a8
+    lda f:US_PAGE_LONG
+    cmp #MP_END
+    rep #$20
+    .a16
+    bcc :+
+    jsl fgen_tick_far                   ; the ending has its own keys
+    rts
+:   .a16
     .i16
     ; a sale waits for a SECOND press of Y: any other press takes it back
     lda z:ES_INP_PRESS
@@ -1290,6 +1331,7 @@ home_page:
 home_detail:
     .a16
     .i16
+    jsl fgen_mark_far                   ; the career's CHAMPION mark, if any
     jsr mn_cur_model
     bcc :+
     jsr fgsc_bars_hide
@@ -2665,8 +2707,8 @@ results_ok:
     .a16
     lda #$FF                            ; RESULTS' wide list is not EVENTS':
     sta z:US_MBG                        ; a blanked reload, though the backdrop
-    lda #MP_EVENTS                      ; is the same
-    jmp menu_goto
+    jsl fgen_pick_far                   ; is the same. EVENTS — or, once after a
+    jmp menu_goto                       ; GRAND FINAL won, the ending
 
 ; =============================================================================
 ; RESULTS' lap board (docs/fgt/design.md §3 "Lap times and records")
@@ -3310,7 +3352,8 @@ res_apply:
     inc a:US_SAV + SV_DAY
     stz z:US_MCUR
     jsl ::fgsv_laps_far                 ; the best lap: a personal best, a record?
-    jmp ::fgsv_save
+    jsl fgen_win_far                    ; the GRAND FINAL won: the CHAMPION mark,
+    jmp ::fgsv_save                     ; and an ending owed
 
 ; =============================================================================
 ; DRIVERS (the battery's three careers)
@@ -4037,6 +4080,8 @@ mn_part_tab:
 ; =============================================================================
 mp_bg:    .byte FGSC_HOME, FGSC_HOME, FGSC_HOME, FGSC_SHOP, FGSC_EVENT, FGSC_EVENT
           .byte FGSC_HOME, FGSC_HOME, FGSC_HOME
+          .byte FGSC_EVENT                      ; MP_END: the ending
+.assert * - mp_bg = MP_END + 1, error, "menu: mp_bg does not reach the ending's page"
 mp_back:  .byte MP_FILE, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
           .byte 255, MP_FILE, MP_HOME
 mp_alt:
@@ -4068,4 +4113,6 @@ mp_ok:
     .word .loword(shop_ok), .loword(events_ok), .loword(results_ok)
     .word .loword(file_ok), .loword(name_ok), .loword(options_ok)
 .assert * - mp_ok = MP_COUNT * 2, error, "menu: a page table is short"
+
+    .include "fgt_end.asm"              ; the ending (MP_END): far code, its thunks
 .endscope

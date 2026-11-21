@@ -170,6 +170,36 @@
 ; or loses its channel.
 ;
 ; The block between the markers is written by tools/fgt/engine_voices.py.
+; ------------------------------------------------------------- the ending
+; A firework's burst over the podium (engine/features/fgt_end): a low thump,
+; then a crackle that dies away. Panned to the burst's column. LOW priority,
+; and before the rivals in the class (tools/fgt/engine_voices.py keeps the
+; rivals last): the menu plays no rival, and a burst never displaces a
+; menu's own sound.
+
+=== firework === one interruptible
+    set_instrument tom
+    set_volume 170
+    play_note 0, 5
+    set_instrument snare
+    set_volume 110
+    play_note 1, 3
+    set_instrument rim
+    set_volume 96
+    play_note 1, 3
+    set_instrument snare
+    set_volume 78
+    play_note 0, 3
+    set_instrument rim
+    set_volume 62
+    play_note 0, 3
+    set_instrument snare
+    set_volume 46
+    play_note 1, 3
+    set_instrument rim
+    set_volume 32
+    play_note 1, 6
+
 ; >>> engine voices
 
 === engine_four === one interruptible

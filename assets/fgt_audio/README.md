@@ -2,7 +2,9 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 43 sound effects, and the checked-in
+rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+`firework` the 44th: a low-priority burst, before the rivals in their
+class), and the checked-in
 `ca65-export` the ROM embeds. Built and checked with `tad-compiler` at the
 vendored pin (`822164b`) **with SuperForge's three driver patches applied** —
 GT's driver is a marked fork of TAD, see `vendor/tad/README.md`.
@@ -127,10 +129,10 @@ in the menu (the blips sound).
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,138 B** (the forked driver 3,366 B of it) |
+| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
-| … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects) |
+| … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
 | pitch table | 123 of 256 entries |
 
 **The export needs two ROM banks.** The generated `.asm` puts the

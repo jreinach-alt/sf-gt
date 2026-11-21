@@ -26,7 +26,7 @@ design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 | Parts | twenty-three, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order from the car's class's list (eleven, nine, five or three) |
 | Money | prize money by finishing place; a car sells back for 60 % of what was paid for it; three careers on battery RAM, each under its driver's initials |
 | Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
-| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-three sound effects, twenty of them the engine voices and six the rivals' (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
+| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-four sound effects, twenty of them the engine voices, six the rivals' and one the ending's fireworks (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
 **Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
 pauses (on the grid too: a small menu — RESUME, RESTART RACE, EXIT TO MENU —
@@ -1894,6 +1894,115 @@ new level costs ~100 lines); the settled title 13–28, as before. A skip
 lines): pressed at any of ten points from the song's load to the dissolve,
 no frame runs over, NTSC or PAL. `tests/test_forge_gt_intro.py`.
 
+**The ending** (`engine/features/fgt_end`, data `tools/fgt/end_fx.py`; the
+owner: *"Do we have an ending for this game? ... I think winning the race
+should be the requirement."* and *"The ending should have something, like
+fireworks, that increase in quantity at each Max level. Not that anyone will
+ever see the 9x ending."*). Winning the GRAND FINAL — first place, not a
+podium — owes one ending: RESULTS banks the race as always (prize, best
+place, laps, the save) and, for that win, raises the career's CHAMPION mark
+and notes the ending (`fgen_win_far`, from `res_apply`); its CONTINUE then
+goes to the ending's page (`MP_END`, `fgen_pick_far`) instead of EVENTS,
+once. 2nd place in the final, or a win anywhere else, goes to EVENTS as
+before; the earlier events keep their unlock rules. After the ending the
+menu is on HOME and racing goes on (free play).
+
+- *The page.* One more menu page, on the event backdrop (the pit lane at
+  dusk) darkened to night by the colour-math unit (the fixed colour 9 / 9 / 4
+  subtracted from BG1 and the backdrop: the panels, text and sprites keep
+  their colours). Four sections; START or A skips to the next, the roll and
+  the hold straight to HOME:
+  1. *The title card* (6 s): GRAND FINAL in a heading panel; on the glass
+     card C H A M P I O N in gold, then DRIVER (the initials), CAR (the car
+     in use), TIME (the final race time RESULTS was handed, `m'ss"cc`) and
+     LEVEL (the difficulty level's name).
+  2. *The podium* (8 s, a blanked reload): the player's car on the
+     turntable's spot (`fgt_show`, turning, no class badge), standing on a
+     blue panel with a gold "1" (two 8x8 sprites); CHAMPION, the initials,
+     the car, the time and the level up the right; fireworks over it.
+  3. *The credits roll*: those lines roll up and the credits come up behind
+     them — SUPERFORGE GT, AN ORIGINAL GAME; DESIGN AND CODE, THE FORGE
+     CREW; CARS AND CIRCUITS, MODELLED IN 3D AND RENDERED FLAT; MUSIC AND
+     SOUND, ELEVEN SONGS WRITTEN FOR THIS; RIVALS, NINE DRIVERS, ALL OF THEM
+     MADE UP; TEST DRIVER and the player's initials — a pixel a frame (BG3
+     scrolled in VBlank, `fgt_text_bg.asm fgtb_vofs_nmi`; a row is drawn into
+     the map row that has just left the top, 28 pixels before it comes up
+     at the foot), until THANKS FOR PLAYING is on the middle row.
+  4. *The hold* (3 s), then HOME through a blanked reload, which disarms the
+     page (its sprites parked, colour math off, 16x16 sprites back).
+  The music: the title's theme from the card (the results tune faded out
+  first), the menu's song again on HOME.
+- *The fireworks* are 8x8 sprites (the page selects 8x8 / 32x32: the car is
+  two 32x32 either way): a shell rises from below the picture, slowing, and
+  bursts at one of six heights (taken in turn, spread: 0 3 1 4 2 5) into
+  nine particles — an outer ring of five and an inner of four, at one of
+  three sizes and two rotations — that spread, slow (a quarter of their speed
+  off every fourth frame), fall and fade through five tiles (star, plus,
+  spark, dot, ember) in 56 frames, in one of three palettes: GOLD, ICE and
+  ROSE, the front end's own gold, blue and red text hues as ramps from
+  white-hot to ember (OBJ palettes 5..7). Each burst plays a firework sound
+  (a low thump and a dying crackle; a low-priority effect, `firework`)
+  panned to its column, at most one every ten frames. Eight tiles in all
+  (the "1" is two of them), uploaded into the spare columns of the
+  showroom slot's first tile row (`fgsh_fx_far`); the code and the data are
+  in FARCODE.
+- *How many: the level.* `fgen_level` is the one place the level is read:
+  0 NORMAL, 1 HARD, 2..10 MAX, MAX 2X .. MAX 9X. Fireworks in the air at once
+  **F(L) = 2 + L** (NORMAL 2, HARD 3, MAX 4 .. MAX 9X 12), each launched
+  about a firework's life (~120 frames) / F(L) after the last (gaps 63, 42,
+  32, 25, 21, 18, 16, 14, 13, 11, 10 frames): a straight line, so every
+  level of the ladder adds one more firework in the sky than the one below.
+  MAX 9X uses every slot (12 x 9 = 108 particles); a level past 10 is capped
+  there. A launch never shares a frame with another, and one that finds its
+  slots busy waits a frame. A shell climbs 29–39 frames (slowing 3/16 px a
+  frame, bursting at 1.5 px a frame); a burst lasts 72. Measured (firework
+  sprites in OAM, every frame of the podium's frames 100..480,
+  `test_the_fireworks_grow_with_the_level_capped_inside_their_oam_claim`):
+
+  | level | F(L) | mean sprites | most at once |
+  |---|---|---|---|
+  | NORMAL (0) | 2 | 12.5 | 18 |
+  | HARD (1) | 3 | 18.8 | 27 |
+  | MAX (2) | 4 | 24.8 | 36 |
+  | MAX 9X (10) | 12 | 72.3 | 84 (of 108) |
+- *The scanline limits.* Every firework sprite drawn is counted in the two
+  8-line bands its lines can touch, and one that would put either band past
+  22 is not drawn that frame. With the car (2 sprites, 8 slivers on its
+  lines) and the "1" (1 a line), no line holds more than 25 sprites or 31
+  slivers, inside the PPU's 32 / 34. The test reads OAM every frame of the
+  podium at every level and works the lines out from it.
+- *The CHAMPION mark* (`SV_CHAMP`, the career's spare byte 71, inside the
+  checksum): the highest level the final has been won at, + 1 (0 never) —
+  raised by a win, never lowered by a later one at a lower level; a zeroed
+  byte is "never", so no format bump. It is saved with the win by RESULTS,
+  before the ending is shown: the ending writes nothing, so neither a skip
+  nor a power cut in it can leave the career half-written. Shown on HOME and
+  on DRIVERS (the cursor's career) under the list, in the list panel:
+  CHAMPION in gold and the level's name below it. A DEBUG session plays the
+  ending; its career in work RAM carries the mark, and nothing reaches the
+  battery (`fgsv_save` writes nothing in one).
+- *For the difficulty ladder* (`claude/fgt-max-modes`): today the level is
+  0 or 1, from `OPT_HARD`. The merge swaps `fgen_level`'s `@opt` half
+  (`lda a:US_SAV + SV_OPT / and #OPT_HARD ...`) for the ladder's own level
+  byte (`US_LEVEL`, 0..10); nothing else reads the difficulty. The test hook
+  `US_ENDLV` (non-zero: the accessor returns it less one; zeroed at
+  power-on, never written by the game) stays, and the tests set levels 2 and
+  10 through it.
+- *Cost.* ROM0: 113 B (the page machine's seven hooks, three thunks, the
+  roll's VBlank write; 1,404 B free on the shipping build, 1,014 B on the
+  profiling one). FARCODE: 3.3 KB (code, the credits, the tiles and
+  palettes). No ROM blob, no allocator window. Work RAM: 1,136 B of the
+  menu's scene RAM (shared with the race's); 4 B global. OAM 8..119, OBJ
+  palettes 5..7 (the menu's only other OBJ user is `fgt_show`, 0..7 and
+  palettes 0..4). The audio data: +47 B (the `firework` effect).
+  The frame cost at MAX 9X, NTSC (US_LOAD_V, lines of work after VBlank
+  began, of 262): the card 13; the podium and the roll with up to 84
+  firework sprites 120–174 (a roll frame that also clears a row and draws
+  the next is the dearest); the blanked reload that draws the podium 230,
+  under forced blank; no frame dropped from the card to HOME (the ending's
+  tick counter steps once a frame: `test_unskipped_the_ending_runs_to_home_and_no_frame_overruns_at_max_9x`).
+  PAL's frame is 312 lines and runs the same work.
+
 **The garage.** Four slots, eight cars: a full garage says so (GARAGE FULL),
 and Y in the garage sells the car shown for 60 % of its price (max modes:
 of the price paid — on MAX, the level's price then). The parts on
@@ -2057,6 +2166,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |
 | `test_forge_gt_pause_menu.py` (8) | (int8) the pause menu through the pad: its three labels, cursor and colour sets read from the BG3 map in VRAM, the backed glyphs in the text CHR against the font file, screenshot pixels of the panel's ground and the gold cursor against CGRAM, one screenshot per highlighted option; a pause on the grid holds the countdown under the PAUSE banner; RESTART RACE from the final lap: the grid again (countdown, clock nought, LAP 1/n, the lights), cartridge RAM byte-identical with no write counted, the career unchanged, then the restarted race's finish paid once and the slot written once; a restarted race (HARD) identical frame for frame to a fresh one under the same pad; EXIT TO MENU to EVENTS with the career and battery untouched, the menu's song, then a race run normally; a DEBUG session's exit and restart touching nothing; ten restarts on the grid with the same stack pointer, race state and audio globals each time; the menu's move sound on an effect channel, no engine under the menu, nothing of the race left playing after a restart or an exit; paused on the very tick that would cross the line: no flag while paused, one after, paid and saved once |
 | `test_forge_gt_audio.py` (7) | music sounding in every scene; **which song is in the audio CPU's memory** on the title, in the menu and on each of the six circuits, against the export's own song data; the engine voice's pitch rising a semitone a rev step; pause silences the driver; the music fading with the screen on title → menu and menu → race, and holding through a menu page that reloads its backdrop; every circuit's song fading to under a tenth before another loads; the race hands the menu its song slice back — TAD's own transfer size 512 before the green, 64 after the flag, 512 on the menu's first frame (audit-8 A8-3 a) |
+| `test_forge_gt_ending.py` (7) | the ending (§3 "The ending"): a GRAND FINAL won (forced home from the green: the race's own rules rank the cars) plays it — US_PAGE and the card's words in the BG3 tilemap in VRAM (initials, car, the time RESULTS was handed, the level), the CHAMPION mark on the battery with the win and the career believed, START card → podium → roll → HOME with the ending's OAM parked and the career byte for byte as RESULTS saved it, then a later race's CONTINUE to EVENTS (once per win), and no read of its own work RAM uninitialised; 2nd in the final and a win elsewhere go to EVENTS (the ending's page on no frame); the fireworks in OAM every frame of the podium at NORMAL, HARD, MAX and MAX 9X (the level's accessor's hook) — mean and peak rising, inside the claim, no stray sprite, every picture line ≤ 32 sprites / 34 slivers worked out from OAM — and the firework palettes in CGRAM against the generator; podium pixels against CGRAM (the "1"'s fill, firework stars' white-hot centres where nothing covers them, the backdrop darker than by day); the mark across a power cycle on DRIVERS and HOME (tilemap) and not lowered by a later HARD win; a DEBUG session's ending leaving all of cartridge RAM as it was; MAX 9X unskipped to HOME, every section run, the ending's tick counter stepping once a frame (no frame dropped) |
 | `test_forge_gt_engine_audio.py` (49) | (the int3 integration: the engine-send state written before it is read, from power-on — the detector asked at HOME with those bytes zeroed at power-on; and the parts cases no career can buy since tuning phase 1 — BISON V8 / GLACIER X4 with an exhaust, AEGIR LM with a turbo and an exhaust — kept as constructed cases, the bits poked) the engine voice, read from the S-DSP: its VxPITCH every frame a point of the car's own curve (from `engine_voices.py`, not the ROM's table) and exactly it once the revs hold, three cars; the sample each car and parts combination plays (eight cases: the part KINDS, a factory turbo); a lift-off bending the same voice through the pattern of the variant it plays (a factory turbo flutters stock), and a stock car not at all; the restart's GAIN rise; the countdown and the rocket squeal over the engine, and the engine back after the squeal; with two events holding both channels the engine waits for one to END (the driver's own channel state); the rivals — one near in its own family at its own curve's pitch for its speed (five families), fading with distance and dropping as it passes, two near as the pack, and an event (five kinds) taking the RIVALS' channel, playing out, the rivals fading back in; the rivals' voice at its curve's pitch from the first frame it is heard, at a start and at a fade back in; an event taking the rival's channel when the rival is on channel 9 and the engine on 8; and, over whole races (two races, a pause, the flag, the sting, the results) on both consoles against a control build that never sends the pitch nor plays the rivals: every music command sent in its frame and the sequence identical, nothing waiting behind ours, every music channel's NOTES the same (the driver's own note count and each note's position, instrument and pitch, each within a frame; every song load asked for on the same frame, only the loader's ready a frame apart), no event ever ended early by the engine or the rivals, the song tick rate the same on NTSC and PAL |
 | `test_forge_gt_region.py` (11) | NTSC and PAL probes compared in real seconds, full grid; the forty frames after a SELECT rescue in the pack, at eight moments, on each console; one press of the shifter at each of ten frame phases is one gear on both; a manual career's race tick for tick the same on both (every car's state and the gearbox, three 15 s races, one shifting through the gears) and the gear changing on the same ticks; WORLD GP 1's first 20 s scanned frame by frame on each console, none dropped and none over 95 %; a race's run home after the flag (ROOKIE CUP 3, one lap) to the scene's end on each console — on PAL every frame made a two-tick one — none dropped and none over 95 % |
 | `test_forge_gt_lines.py` (25) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no contact — read from the kernel's own contact hold, CF_HIT; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); a rival put as far off its line as a push can leave it (up to 40 texels, four circuits, both sides) rejoins with no jump; passes on another line with no contact (the kernel's hold) and no wheel off the road, `US_PASSN` equal to the passes that got by (the slowed pole car of the GRAND FINAL); a rival held up never crawls and never gives way for more than 3 s; a race tick-for-tick the same on either console (two circuits); the baked-lines audit-2's constructions (`tests/fgt_lines_cases.py`): two rivals released level on meeting lines never grind (GRAND CIRCUIT, PINE RIDGE), a rival in a contact hold still follows the car ahead (its CF_FOL and speed through the hold), a reversed-pace grid sorts itself into its pace order in three laps (the quickest car by every car it started behind, lapping as it does alone; no contact, no wheel off the road, no long give-way or crawl), and a reversed grid with the sweep's driver in it has no contact, give-way or crawl; and (round 4's race remediation-2) the reversed-pace passing constructions — on RED MESA and GRAND CIRCUIT every rival 1.5 % quicker alone than a car it is stuck behind is by within two of that car's laps — and the let-by ones — on the GRAND FINAL and ROOKIE CUP 2 with the sweep's driver racing, only a quicker car asks, none gives up on one car twice, none lifts with the player's car just behind it |
@@ -2239,7 +2349,8 @@ melody is taken from an existing game.
 - **Balance** is by the scripted driver, not by play-testing with people.
 - **Content the game does not have**: time trial, two players, replays, an
   options screen, a paint shop for
-  the player's car, an ending after the final, lap records, named rivals.
+  the player's car, lap records, named rivals. (The ending after the final
+  is §3 "The ending".)
   RESULTS is a few lines of text. "Animated" models means rendered turns,
   palette-cycled wheels and brake lamps — not steering lock, roll or
   suspension travel.

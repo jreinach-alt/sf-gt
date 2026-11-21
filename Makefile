@@ -2033,7 +2033,7 @@ FGT_A      := $(BUILD)/assets/fgt
 FGT_KIT    := scene_mgr input fade oam_sprites split_band region
 FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
               fgt_text_bg fgt_text_pal fgt_cars fgt_hud fgt_fx fgt_screen \
-              fgt_save fgt_show fgt_title
+              fgt_save fgt_show fgt_title fgt_end
 FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
               $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
 FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
@@ -2086,6 +2086,13 @@ $(FGT_LINES) &: tools/fgt/lines_bake.py tools/fgt/trackgeom.py \
 	mkdir -p $(FGT_A) $(FGT_MAP)
 	$(PY) tools/fgt/lines_bake.py $(FGT_A) $(FGT_MAP)
 
+# the ending's fireworks: tiles, palettes, shell speeds, burst velocities
+# (assembled into its far code; engine/features/fgt_end)
+FGT_ENDFX  := $(FGT_MAP)/fgt_end_fx.inc
+$(FGT_ENDFX): tools/fgt/end_fx.py | $(BUILD)
+	mkdir -p $(FGT_MAP)
+	$(PY) tools/fgt/end_fx.py $@
+
 $(FGT_RECS): tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_model.py \
 		tools/fgt/gen_game_data.py $(FGT_LINES) $(FGT_GAME) | $(BUILD)
 	$(PY) tools/fgt/rec_seeds.py $(FGT_A) $(FGT_MAP)
@@ -2125,7 +2132,7 @@ $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \
-		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) $(FGT_RECS) \
+		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) $(FGT_RECS) $(FGT_ENDFX) \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
