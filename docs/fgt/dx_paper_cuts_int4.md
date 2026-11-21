@@ -857,3 +857,9 @@ int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
   `REAL_Y_BIAS`): a sprite at OAM y is drawn from scanline y + 1, which is
   PNG row 7 + y, i.e. picture row y. A pixel check that added the "+1" read
   the tile's next row.
+- **clunky / LOW — `test_forge_gt_audio.py`'s engine-note red is still
+  there** (`rev steps heard: [15..22]`, 538 frames on the tarmac), exactly
+  as int11..13 left it (int10 audit-1's recommendation — a ≥ 3-frame bin, a
+  span test — is not done). It cost a base-build check to be sure the
+  ending's 44th sound effect (which moved the rivals' ids up one) had
+  nothing to do with it; a known red with no xfail costs every branch that.
