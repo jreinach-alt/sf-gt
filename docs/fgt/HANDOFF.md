@@ -118,6 +118,63 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int18: the three nits in one build** (`claude/fgt-int18`, from
+`claude/fgt-int17-audit2` `19b726c9`: `claude/fgt-nit-arrow` `c301b23a`
+(fast-forward), then merges of `claude/fgt-nit-pause` `7e5ff0a9` and
+`claude/fgt-nit-driver` `f74515db`; ROM `9c5942d6…`, silent `f965841c…`,
+`<resume>/builds/superforge_gt_int18_9c5942d6.sfc` /
+`..._silent_f965841c.sfc`). No code conflicts: the only conflict was the
+paper-cut file's end (each branch added a "nits" section). Both sides are kept:
+one `## nits` heading holds the arrow, pause-panel and driver entries.
+design.md, art_bible.md and this file merged cleanly.
+Interactions checked:
+- **Glyph 126 in the race.** The race's BG3 text CHR is the whole font
+  (`fgt_text` uploads ASCII 32..127, and the pause test reads it as
+  byte-identical to `ES_R_FGT_FONT`). So the race holds the arrow too, but
+  nothing prints it. The pause labels are `RESUME` / `RESTART RACE` /
+  `EXIT TO MENU` and the cursor is `>`. No string, character immediate or
+  tile number 126 / 94 occurs in `game/forge_gt/`, `engine/features/fgt_*/`
+  or the generated `fgt_game_strings.inc` / `fgt_records.inc`; every '~' left is in
+  a comment or is the ca65 `~` operator. `MT_ARROW` is the only user.
+- **The pause panel's OAM 64..87 and OBJ palette 7 (CGRAM 240..255).** In
+  the race the other claims are HUD 0..23 / palette 6 (224..239), effects
+  24..27 and cars 28..63 / palettes 0..5 (128..223). The overlapping claims
+  are in other scenes only: the ending's 8..119 and 208..255, the title's
+  and the showroom's. The driver adds no sprite and no colour. It is drawn
+  in the car's own roles (lamp white 12, glass, body / bodydk, tyre) in
+  fixed-size frames, so the car's OAM, tiles and palette slots are as before.
+  The panel ends at line 87, above every car line. The pause screenshot
+  with a SPARRA RS shows the panel, the gold cursor on RESTART RACE and the
+  driver's helmet in the player's car.
+Gates: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (ROM0 1,450 B
+free, 1,060 on the profiling build; FARCODE 19,209 B free; 44,813 B of code
+identical in the silent ROM; the one unreachable site noted, which was there
+before), `cleanroom`, `width-check` (0 findings), `tick-check`,
+`time-check`, `map-check` (0 NEW). Summary lines, verbatim:
+
+```
+tests/test_forge_gt_tuning_shop.py: 16 passed in 189.44s (0:03:09)
+tests/test_forge_gt_frontend.py:    42 passed in 398.70s (0:06:38)
+tests/test_forge_gt_gearing.py:     12 passed in 151.83s (0:02:31)
+tests/test_forge_gt_pause_menu.py:  10 passed in 628.99s (0:10:28)
+tests/test_forge_gt_race_view.py:   27 passed in 499.51s (0:08:19)
+tests/test_forge_gt_laptimes.py:    12 passed in 919.23s (0:15:19)
+tests/test_fgt_cars_convert.py:     19 passed in 5.14s
+tests/test_fgt_show_convert.py:     60 passed in 10.12s
+tests/test_fgt_ui_convert.py:       20 passed in 2.96s
+tests/test_forge_gt_ending.py:      14 passed in 445.29s (0:07:25)
+tests/test_forge_gt_max_modes.py:   23 passed in 383.28s (0:06:23)
+```
+
+Screenshots in `<resume>/int18_shots/`:
+- `shop_0_160_*`: the SPARRA RS, CLOSE RATIOS, `0-160 3.03→2.73`, with
+  cell 17 blank before BRK.
+- `pause_restart_race_*`: in a race with the SPARRA RS.
+- `driver_race_{astern,right,left}*`: tier 0 at angle 0 and at angle 1,
+  plain and mirrored.
+- `driver_dealer_{behind,quarter,side}*`: the DEALER turntable at angles
+  0, 8 and 16.
+
 **nit: a driver in the SPARRA RS** (`claude/fgt-nit-driver`, from
 `claude/fgt-int17-audit2` `19b726c9`; ROM `d26c9f19…`, silent `9344ec63…`).
 The roadster's cockpit is the only open one, so the owner's driver is seen

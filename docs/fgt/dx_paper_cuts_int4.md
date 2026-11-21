@@ -1210,3 +1210,24 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
 - **easy / LOW — `pytest -c /dev/null --rootdir .`** keeps the main
   checkout's `pytest.ini` (another branch's) out of a worktree run. Every
   run in this sprint used it.
+
+## int18 — the three nits merged (2026-11-21)
+
+- **clunky / LOW — the three nit branches each opened their own "nits"
+  section at the end of this file.** Each merge then conflicted on the
+  file's last lines, although no code conflicted. Resolved by hand to one
+  `## nits` heading with a `###` per nit. When several branches fork from
+  one commit, they should append under a heading named for the branch, so
+  that git can stack the sections, or leave this file to the merge. ~5 min.
+- **clunky / LOW — design.md's test table counts had drifted.**
+  `test_forge_gt_frontend.py` (41, collects 42), `test_forge_gt_race_view.py`
+  (26, 27 with the driver test) and `test_forge_gt_tuning_shop.py` (10, 16
+  with the arrow test's two cases) were wrong. Neither nit branch updated its
+  row. Fixed in int18 to the collected counts, with one clause each for the
+  new tests. Nothing checks those numbers. ~5 min.
+- **clunky / LOW — a blocking wait on a long pytest run is moved to the
+  background after about three minutes, whatever its timeout says.** I
+  re-ran the wait twice before I noticed and ended up with duplicate
+  waiter tasks (no extra emulators, only shell loops) to stop. For a run
+  longer than three minutes, start it in the background and arm one
+  Monitor on its summary line. ~5 min.
