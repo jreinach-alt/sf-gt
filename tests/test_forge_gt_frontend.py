@@ -694,8 +694,9 @@ def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
         hp0 = CAT.CARS[0][2] + CAT.PARTS[0][4]
         kg0 = CAT.CARS[0][3] + CAT.PARTS[0][5]
         flat = s.text().replace(" ", "")
-        assert f"WT{kg0}KG>{kg0 + CAT.PARTS[5][5]}" in flat
-        assert f"PWR{hp0}HP>{hp0 + CAT.PARTS[5][4]}" in flat
+        # ("~": the font's glyph 126, drawn as the "becomes" arrow — menu.asm MT_ARROW)
+        assert f"WT{kg0}KG~{kg0 + CAT.PARTS[5][5]}" in flat
+        assert f"PWR{hp0}HP~{hp0 + CAT.PARTS[5][4]}" in flat
 
 
 def test_parts_are_bought_in_any_order():
@@ -1144,10 +1145,11 @@ def lb(kg: int) -> int:
 
 def weight_line(s: Session):
     """(total, unit, preview total or None) off the detail strip's weight row
-    as the PPU will draw it (BG3 in VRAM): `WT 1560KG >1578`."""
+    as the PPU will draw it (BG3 in VRAM): `WT 1560KG ~1578` ("~" is the
+    font's glyph 126, drawn as an arrow: menu.asm MT_ARROW)."""
     import re
     row = s.text_rows()[24][:18]
-    m = re.fullmatch(r"\s*WT\s*(\d+)(KG|LB)\s*(?:>\s*(\d+))?\s*", row)
+    m = re.fullmatch(r"\s*WT\s*(\d+)(KG|LB)\s*(?:~\s*(\d+))?\s*", row)
     assert m, f"no weight on the detail strip: {row!r}"
     return int(m.group(1)), m.group(2), (int(m.group(3)) if m.group(3) else None)
 

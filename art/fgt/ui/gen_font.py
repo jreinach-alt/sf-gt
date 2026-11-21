@@ -10,7 +10,9 @@ the drop shadow.
   (the top three rows of the body — a two-tone sheen along a line of text).
 
 Writes art/fgt/ui/src/font.png: 128x48 indexed, 16 glyphs per row, ASCII
-32..127 in order (glyph 127 is the credits sign).
+32..127 in order (glyph 127 is the credits sign; glyph 126, '~', is a
+right arrow — no text uses a tilde, and the tune shop's detail strip writes
+its "becomes" figures after the arrow: PWR / WT / 0-160, menu.asm MT_ARROW).
 """
 from __future__ import annotations
 
@@ -119,7 +121,9 @@ G['z'] = "//XXXXXXX/....XX./..XXX../.XX..../XXXXXXX"
 G['{'] = "...XXX./..XX.../..XX.../.XX..../..XX.../..XX.../...XXX."
 G['|'] = "..XX.../..XX.../..XX.../..XX.../..XX.../..XX.../..XX..."
 G['}'] = ".XXX.../...XX../...XX../....XX./...XX../...XX../.XXX..."
-G['~'] = "//.XX...X/XXXXXXX/X...XX."
+G['~'] = "...X.../...XX../...XXX./.XXXXXX/...XXX./...XX../...X..."   # right arrow (not a tilde):
+                     # one cell where " >" took two; the shaft starts in column 1 so the
+                     # figure before it keeps a gap
 G[chr(127)] = "..X.X../.XXXXX./XX.X.XX/XX...../XX.X.XX/.XXXXX./..X.X.."   # credits sign
 
 HILITE_ROWS = 3      # rows 0..2 of every cell take the highlight colour

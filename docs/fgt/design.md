@@ -346,10 +346,13 @@ HUD and the note: the research record, `gt_track_ideas.md` §4).
     `US_MGB` against `US_LVGB`). A car's ceilings lose the gearbox part's
     ACC level (C: PICO 13 9/4/5/7/9, SPARRA RS 10/4/5/8/11; B and A one ACC
     less each); the ceiling builds' laps are in the table below.
-- **The tune shop** shows it on the detail strip's free row: `0-160 3.91
-  >3.36` — the seconds from rest to 160 km/h (100 mph with the mph option) on
-  the throttle alone, the car as it is and, green after a `>`, as the part
-  on offer would make it when that differs (`md_accel_far`; the times are
+- **The tune shop** shows it on the detail strip's free row: `0-160 3.91→3.36`
+  — the seconds from rest to 160 km/h (100 mph with the mph option) on
+  the throttle alone, the car as it is and, green after an arrow, as the part
+  on offer would make it when that differs. The arrow is one font cell (glyph
+  126, drawn as an arrow: `MT_ARROW`), so the new time ends one blank column
+  short of the BRK label; PWR and WT mark their after-figures with the same
+  arrow in the same column (`md_accel_far`; the times are
   the generator's, per record and ACC level, `sprint_ticks`, the kernel's
   own arithmetic). Every part that touches the engine or the gearing moves
   it — the gearbox parts, which move no ACC bar, included.

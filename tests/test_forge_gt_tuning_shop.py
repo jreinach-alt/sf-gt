@@ -474,7 +474,8 @@ def test_a_part_that_would_add_nothing_is_flagged_and_refused():
         cursor_to(s, part_row(model, exhaust))
         assert s.text_rows()[MD_ROW + 4][2:17].strip() == "NO GAIN", s.text_rows()[MD_ROW + 4]
         assert all(gn == 0 for *_r, gn in stat_bars(s))
-        assert ">" not in "".join(s.text_rows()[MD_ROW:MD_ROW + 3]), \
+        strip = "".join(s.text_rows()[MD_ROW:MD_ROW + 3])      # ('~': the "becomes" arrow, MT_ARROW)
+        assert ">" not in strip and "~" not in strip, \
             f"a power or weight gain shown for a part that adds nothing: {s.text_rows()[MD_ROW:MD_ROW + 3]}"
         before_sav, before_bat = g.sav(), s.battery_bytes()
         g.tap("a", settle=20)
@@ -527,3 +528,134 @@ def test_the_garage_shows_the_class_of_the_car_shown(tmp_path):
         assert s.oam()[2]["y"] >= 224 and not s.shown(2, 8), "an empty slot shows a badge"
         g.tap("b", settle=70)
         assert s.u8("US_PAGE") == play.MP_HOME
+
+
+# =============================================================================
+# the detail strip's "becomes" arrow (nit: the 0-160 line's new time ran into
+# the BRK label)
+# =============================================================================
+# The owner: "the 0-160 new value bumps up against the BRK label. Can we
+# replace the ' >' in between the two specs with a single arrow icon, that way
+# we have one space in between the new stat and the BRK line?"
+ARROW = ord("~") - 32       # the font's glyph 126, drawn as a right arrow
+                            # (art/fgt/ui/gen_font.py; menu.asm MT_ARROW)
+ACC_ROW = MD_ROW + 3        # the acceleration line (menu.asm MDA_CELL)
+ARROW_COL = 12              # MD_COL + 10: the arrow on PWR, WT and 0-160
+MD_BARS = 18                # menu.asm MD_BARS: the stat labels' column
+
+
+def glyph_tile(ch: str) -> int:
+    return ord(ch) - 32
+
+
+def row_words(s: Session, row: int) -> list:
+    """One row of the BG3 text map as it sits in VRAM: 32 tile words."""
+    return list(s.vram_words(s.at("ES_V_FGT_TXT_MAP", "menu") + row * 32, 32))
+
+
+def time_tiles(words: list, col: int) -> bool:
+    """Cells col..col+3 hold an S.HH time (digit, '.', digit, digit)."""
+    t = [w & 0x3FF for w in words[col:col + 4]]
+    digits = range(glyph_tile("0"), glyph_tile("9") + 1)
+    return t[0] in digits and t[1] == glyph_tile(".") and t[2] in digits and t[3] in digits
+
+
+def check_detail_arrows(s: Session, what: str, green: int) -> bool:
+    """The three "becomes" lines of the detail strip, read as tile words from
+    VRAM: no '>' on any of them; an arrow, where there is one, in ARROW_COL
+    in the green set; on the acceleration line the new time right after it
+    (cells 13..16), then exactly one blank cell, then the BRK label. True
+    when the acceleration line shows a new time."""
+    rows = {r: row_words(s, r) for r in (MD_ROW + 1, MD_ROW + 2, ACC_ROW)}
+    for r, w in rows.items():
+        tiles = [x & 0x3FF for x in w]
+        assert glyph_tile(">") not in tiles[2:MD_BARS], f"{what}: a '>' on row {r}: {tiles}"
+        assert ARROW not in tiles[:ARROW_COL] + tiles[ARROW_COL + 1:], f"{what}: an arrow off its column on row {r}"
+        if tiles[ARROW_COL] == ARROW:
+            assert (w[ARROW_COL] >> 10) & 7 == green, f"{what}: row {r}'s arrow is not in the green set"
+        else:
+            assert tiles[ARROW_COL] == 0, f"{what}: row {r} col {ARROW_COL} is tile {tiles[ARROW_COL]}"
+    w = rows[ACC_ROW]
+    tiles = [x & 0x3FF for x in w]
+    assert tiles[MD_BARS:MD_BARS + 3] == [glyph_tile(c) for c in "BRK"], f"{what}: the BRK label moved: {tiles}"
+    assert time_tiles(w, 8), f"{what}: the car's own time is not at cells 8..11: {tiles}"
+    if tiles[ARROW_COL] != ARROW:
+        assert tiles[ARROW_COL:MD_BARS] == [0] * (MD_BARS - ARROW_COL), \
+            f"{what}: no new time, but cells {ARROW_COL}..{MD_BARS - 1} are {tiles[ARROW_COL:MD_BARS]}"
+        return False
+    assert time_tiles(w, ARROW_COL + 1), f"{what}: no new time after the arrow: {tiles}"
+    assert all((x >> 10) & 7 == green for x in w[ARROW_COL:ARROW_COL + 5]), f"{what}: the new time is not green"
+    assert tiles[MD_BARS - 1] == 0, f"{what}: the cell before BRK is tile {tiles[MD_BARS - 1]}, not blank"
+    return True
+
+
+@pytest.mark.parametrize("mph", [False, True], ids=["kmh", "mph"])
+def test_the_new_time_ends_one_blank_cell_short_of_brk(mph, tmp_path):
+    """Every row of the tune shop, one car of each class (PICO 13, HALCYON C,
+    MERIDIAN GT, AEGIR LM), in km/h and in mph: the 0-160 (0-100) line's
+    new time sits after ONE arrow cell, ends at cell 16 and leaves cell 17
+    blank before the BRK label at 18 — read as tile words from the BG3 map in
+    VRAM. A time is always S.HH (a record byte of tick pairs: at most 8.50 s),
+    so every row is the line at its longest. A part the car cannot take (the
+    next class's rows) or one it already has shows no arrow and no new time;
+    PWR and WT mark their after-figures with the same arrow in the same
+    column. Then the arrow's colour: its tile in BG3 CHR (VRAM) is the
+    authored glyph (font.png), and on the screenshot every pixel of it is
+    the green text set's colour from CGRAM, the green fill drawn, as the new
+    time's digits are; and the cell before BRK shows none of the set."""
+    green = text_set("GREEN")
+    arrows = 0
+    with Session() as s:
+        g = s.g
+        g.boot_to_home()
+        g.set_options(mph=mph)
+        for model in ONE_OF_EACH.values():
+            cls = CAT.CARS[model][1]
+            # (an engine part already on the car: its row shows FITTED, no arrow)
+            fitted = next((p for p in CAT.shop_rows(cls) if cls in CAT.fits(p) and CAT.PARTS[p][1] == "ENGINE"), None)
+            g.poke_career(credits=900000, model=model, parts=mask([fitted] if fitted is not None else []), prog=11)
+            g.home_pick(HOME_SHOP)
+            s.m.advance(4)
+            for i, p in enumerate(CAT.shop_rows(cls)):
+                cursor_to(s, i)
+                what = f"{'mph' if mph else 'km/h'} {CAT.CARS[model][0]} {part_name(p)}"
+                shown = check_detail_arrows(s, what, green)
+                if cls not in CAT.fits(p) or p == fitted:
+                    assert not shown, f"{what}: a new time for a part not on offer"
+                arrows += shown
+            g.tap("b", settle=70)
+        assert arrows >= 2 * len(ONE_OF_EACH), f"only {arrows} rows showed a new time: the instrument did not see the case"
+        # ---- the arrow's look: PICO 13, CLOSE RATIOS -----------------------
+        g.poke_career(credits=900000, model=0, parts=0, prog=11)
+        g.home_pick(HOME_SHOP)
+        cursor_to(s, part_row(0, next(k for k, q in enumerate(CAT.PARTS) if q[0] == "CLOSE RATIOS")))
+        assert check_detail_arrows(s, "PICO 13 CLOSE RATIOS", green)
+        chr_base = s.at("ES_V_FGT_TXT_CHR", "menu")
+        raw = s.vram(chr_base + ARROW * 8, 16)
+        vram_px = [[((raw[2 * y] >> (7 - x)) & 1) | (((raw[2 * y + 1] >> (7 - x)) & 1) << 1)
+                    for x in range(8)] for y in range(8)]
+        from PIL import Image
+        src = Image.open(D.SUPERFORGE / "art" / "fgt" / "ui" / "src" / "font.png")
+        cx, cy = (ARROW % 16) * 8, (ARROW // 16) * 8
+        src_px = [[src.getpixel((cx + x, cy + y)) for x in range(8)] for y in range(8)]
+        assert vram_px == src_px, f"the arrow's tile in VRAM is not font.png's glyph 126:\n{vram_px}"
+        assert sum(1 for v in vram_px[3] if v) == 6, f"glyph 126 is not the arrow (a six-pixel shaft row): {vram_px}"
+        img = s.screenshot(tmp_path / "arrow.png")
+        pal = s.cgram(4 * green, 4)
+        set_rgb = {D.rgb555(pal[v]) for v in (1, 3)}
+        x0, y0 = ARROW_COL * 8, ACC_ROW * 8
+        wrong, lit = [], 0
+        for y in range(8):
+            for x in range(8):
+                v = vram_px[y][x]
+                if v:
+                    got = img.getpixel((x0 + x, y0 + y))
+                    if got != D.rgb555(pal[v]):
+                        wrong.append((x0 + x, y0 + y, got, D.rgb555(pal[v])))
+                    lit += got in set_rgb
+        assert not wrong, f"the arrow's pixels are not the green set's colours: {wrong[:4]}"
+        assert lit >= 12, f"the arrow's green fill / highlight is not drawn ({lit} px)"
+        digit = {img.getpixel((x0 + 8 + x, y0 + y)) for x in range(8) for y in range(8)}
+        assert set_rgb <= digit, "the new time's first digit is not in the same green as the arrow"
+        gap = {img.getpixel(((MD_BARS - 1) * 8 + x, y0 + y)) for x in range(8) for y in range(8)}
+        assert not gap & set_rgb, "the cell before BRK shows green text pixels"

@@ -1100,3 +1100,27 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   first screenshot names were off by one level. Readers of `SV_CHAMP`
   should take the name from `forge_gt.inc`'s comment, not from "the mark
   opens MAX".
+
+## nits
+
+### the tune shop's "becomes" arrow (2026-11-20)
+
+- **surprise / LOW — the menu font has no unused slot.** `fgt_text` is
+  ASCII 32..127 and all 96 glyphs are drawn, so "an unused slot" means
+  retiring a glyph that no text prints. I scanned every string and
+  character immediate in `game/forge_gt/` and `engine/features/fgt_*/`,
+  plus the generated `fgt_game_strings.inc` and `fgt_records.inc`:
+  `~ { } | \ @` and the backtick are never printed. Glyph 126 (`~`) is now
+  the arrow (`menu.asm` `MT_ARROW`). `tests/fgt_drive.text_rows` still
+  shows it as `~`. The next glyph needs the same scan, because nothing
+  lists which glyphs are free. ~10 min.
+- **clunky / LOW — pytest in a worktree reads the parent checkout's
+  `pytest.ini`.** The worktree has no ini of its own and is nested inside
+  the main checkout. So pytest takes the main checkout as its rootdir and
+  uses that ini's `pythonpath = .`, which puts the parent's tree on
+  `sys.path`. I ran the suites with `-c /dev/null --rootdir=.` to keep them
+  in the worktree. ~3 min.
+- **clunky / LOW — the worktree guard refused compound commands
+  again.** It refused a heredoc preview script and a heredoc append to this
+  file. The workaround was the Write and Edit tools. This is the same as
+  int17 audit-2's entry.

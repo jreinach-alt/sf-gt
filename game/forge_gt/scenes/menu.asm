@@ -58,6 +58,10 @@ MT_WHITE = (FGT_TEXT_WHITE << 10) | (1 << 13)
 MT_GOLD  = (FGT_TEXT_GOLD << 10) | (1 << 13)
 MT_DIM   = (FGT_TEXT_DIM << 10) | (1 << 13)
 MT_GREEN = (FGT_TEXT_GREEN << 10) | (1 << 13)
+; the font's right arrow (art/fgt/ui/gen_font.py: glyph 126 is drawn as an
+; arrow, not a tilde): the detail strip's "becomes" mark, one cell in front of
+; the green figure a purchase would make (PWR / WT / 0-160)
+MT_ARROW = '~'
 
 ; MENU_BOX x, y, w, h, style-tile: one panel. In/out A16 I16.
 .macro MENU_BOX bx, by, bw, bh, btile
@@ -1145,7 +1149,7 @@ md_stats:
     beq :+
     lda #MT_GREEN
     sta z:FGTT_ATTR
-    lda #'>'
+    lda #MT_ARROW
     ldx #((MD_ROW + 1) * 32 + MD_COL + 10)
     jsr ::fgtt_putc
     lda a:US_MHP
@@ -1159,7 +1163,7 @@ md_stats:
     beq :+
     lda #MT_GREEN
     sta z:FGTT_ATTR
-    lda #'>'
+    lda #MT_ARROW
     ldx #((MD_ROW + 2) * 32 + MD_COL + 10)
     jsr ::fgtt_putc
     lda a:US_MKG
@@ -3038,14 +3042,16 @@ res_board_far:
 ; =============================================================================
 ; the tune shop's acceleration line (row MD_ROW + 3; tools/fgt/gearing.py)
 ; =============================================================================
-; "0-160  3.90 >3.35": the race ticks from rest to 160 km/h (100 mph with
-; OPT_MPH), on the throttle alone, as seconds — the car as it is (white),
-; and, green after a '>', as the part on offer would make it when that
-; differs. Every part that changes the engine or the gearing shows here:
+; "0-160 3.90~3.35" ('~' is the font's arrow, MT_ARROW): the race ticks from
+; rest to 160 km/h (100 mph with OPT_MPH), on the throttle alone, as seconds
+; — the car as it is (white), and, green after the arrow, as the part on
+; offer would make it when that differs. Every part that changes the engine
+; or the gearing shows here:
 ; the gearbox parts' reshape (which moves no stat bar), and an engine part's
 ; ACC or TOP. The times are the generator's (gen_game_data.sprint_ticks,
 ; per combo record and ACC level), the kernel's own arithmetic.
 MDA_CELL = (MD_ROW + 3) * 32 + MD_COL
+.assert MD_COL + 15 < MD_BARS, error, "menu: the 0-160 line's new time (+11..+14) runs into the BRK label"
 MDA_FIN_ROW = 20                        ; the final drive's row (int9 M2): over the
                                         ; backdrop, under the turntable
 ; CONTRACT md_accel_far
@@ -3096,10 +3102,10 @@ md_accel_far:
     pha
     lda #MT_GREEN
     sta z:FGTT_ATTR
-    lda #'>'
-    ldx #(MDA_CELL + 11)
-    jsl ::fgtt_putc_l
-    pla
+    lda #MT_ARROW                       ; hard against the time before it: the
+    ldx #(MDA_CELL + 10)                ; arrow is one cell, so the new time
+    jsl ::fgtt_putc_l                   ; (+11..+14) leaves +15 blank before
+    pla                                 ; the BRK label (MD_BARS)
     asl                                 ; (pairs of ticks)
     jsr mda_time
     lda #MT_WHITE
