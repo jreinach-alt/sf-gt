@@ -42,6 +42,14 @@ import rig_const as RC  # noqa: E402
 import carlib as CL  # noqa: E402
 import car_models  # noqa: E402
 
+sys.path.insert(0, str(HERE / "showroom"))
+import det_mesh  # noqa: E402
+
+# carlib.ellipsoid's faces come out in a different order in each Blender
+# process; rebuild them canonically so a re-render is reproducible (see
+# showroom/det_mesh.py — the showroom set has always done this).
+det_mesh.install()
+
 G = RC.G
 
 
