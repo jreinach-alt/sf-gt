@@ -1141,6 +1141,21 @@ def note_events(t: dict, c: int) -> list:
     return out
 
 
+def song_tick(rows: list, i: int) -> tuple:
+    """(the driver's 16-bit song tick at frame i, 1 if the read was torn else 0).
+    The frame's snapshot can land between the S-SMP's two byte writes of the
+    counter's increment — the low byte wrapped to $00, the carry not yet in the
+    high byte (int16: pal street, frame 5071, $23FF then $2300 then $2401). A
+    read is torn when its low byte is $00 and the frame before has the SAME
+    high byte with a low byte near the wrap; its value is then + 256."""
+    t = rows[i]["tick"]
+    if i and t & 0xFF == 0:
+        p = rows[i - 1]["tick"]
+        if p >> 8 == t >> 8 and p & 0xFF >= 0xF0:
+            return (t + 256) & 0xFFFF, 1
+    return t, 0
+
+
 @pytest.mark.parametrize("region,race", CASES)
 def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     """The same race with and without the engine's and the rivals' commands
@@ -1224,16 +1239,21 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
             f"{region} {race}: a song's start moved by more than its loader's ready: starts {sa} / {sb}, " \
             f"loads (request, ready) {la} / {lb}"
     bounds = list(zip([0] + sa, sa + [n])), list(zip([0] + sb, sb + [n]))
+    torn = []
     for (a0, a1), (b0, b1) in zip(*bounds):
         for k in range(1, min(a1 - a0, b1 - b0) - 1):
-            a, b = on["rows"][a0 + k], off["rows"][b0 + k]
-            d = (a["tick"] - b["tick"] + 0x8000) % 0x10000 - 0x8000
+            ta, ca = song_tick(on["rows"], a0 + k)
+            tb, cb = song_tick(off["rows"], b0 + k)
+            torn += [("on", a0 + k)] * ca + [("off", b0 + k)] * cb
+            d = (ta - tb + 0x8000) % 0x10000 - 0x8000
             ticks[d] = ticks.get(d, 0) + 1
+    assert len(torn) <= 4, f"{region} {race}: too many torn tick reads to be a frame boundary's chance: {torn}"
     for a, b in zip(on["rows"], off["rows"]):
         lag += bool(a["lag"] & 3) + bool(b["lag"] & 3)
     total = sum(on["rows"][-1]["notes"][c] - on["rows"][0]["notes"][c] for c in range(8))
     print(f"\n{region} {race}: {n} frames; {total} notes on eight channels, {checked} labels compared; "
-          f"tick deltas {ticks}; song starts {sa} / {sb}; loads (request, ready) {la} / {lb}")
+          f"tick deltas {ticks} (torn reads mended: {torn}); song starts {sa} / {sb}; "
+          f"loads (request, ready) {la} / {lb}")
     assert total > 2000, f"{region} {race}: only {total} notes counted"
     assert not problems, f"{region} {race}: the music differs: {problems[:8]}"
     assert set(ticks) <= {-1, 0, 1}, f"{region} {race}: the song drifted: tick deltas {ticks}"

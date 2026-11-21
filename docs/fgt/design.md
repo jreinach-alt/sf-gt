@@ -1535,7 +1535,10 @@ next grid's slot) and (format 4) the career's best lap on each circuit
 (`SV_PB`, bytes 54..65: "Lap times and records" below), (int9) each
 car's final drive (`SV_FINAL`, byte 66) and (max modes) the difficulty
 level (`SV_LEVEL`, byte 52: §1.2 "Difficulty"; each garage record's byte 5,
-`SVC_LEVEL`, the level the car was bought at); bytes 67..71 are spare. The battery holds **three** of them (216 bytes; slot *s*
+`SVC_LEVEL`, the level the car was bought at) and (the ending) the
+CHAMPION mark (`SV_CHAMP`, byte 71: §3 "The ending"); bytes 67..70 are
+spare. Every byte from `SV_CREDITS` (4) to the block's end (71) is in the
+checksum (`fgsv_sum`). The battery holds **three** of them (216 bytes; slot *s*
 at *s* × 72), each with its own magic word and checksum, and the
 block is written to its slot on every purchase, sale, change of car, change
 of option and result — except in a DEBUG session ("The code"), when nothing
