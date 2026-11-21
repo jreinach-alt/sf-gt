@@ -1017,3 +1017,30 @@ A1-9, A1-10).
   ending's byte (highest level won + 1, never lowered) is exactly "the top
   open level": max(1, mark). No save byte, no format bump; the ending's own
   power-cycle tests cover its persistence.
+
+## int16 audit-1 (2026-11-20)
+
+Audit: `docs/audit/forge_gt-int16-audit-1.md`.
+
+- **clunky / LOW — the worktree guard refuses multi-line commands that
+  mention `git`.** A heredoc writing a probe file, and a gate loop that ended
+  in `git status`, were refused ("names git in a form too complex to
+  verify"). Probe files went through the editor, and gates through a script.
+  It cost ~5 min. int16 max modes recorded the same guard on a heredoc.
+- **surprise / LOW — no `.sfc` is tracked on this lineage**, so the
+  protocol's "re-render from the tracked binary" means the deliverable in the
+  resume folder's `builds/`. Comparing its md5 with the rebuild is the whole
+  check. The brief or the protocol could say so for GT.
+- **easy / LOW — Mesen's write counters (`Machine.writes`) make "writes
+  nothing" a direct read.** Summed over all 2,048 bytes of cartridge RAM
+  before and after a DEBUG session, or across an ending, they also catch a
+  write of an unchanged value, which a before/after byte compare misses. An
+  ordinary session's level change showed 472, which validates the
+  instrument. The DEBUG tests could use it.
+- **surprise / LOW — a per-frame tick watch that starts on the frame the
+  page flips reads one "drop"** (the ending's EN_FR is 0 on the page's first
+  frame, before its first tick). Start the watch one tick in.
+- **easy / LOW — `test_each_stock_car_laps_as_it_did_before_int9` is
+  data-only** (it reads `solo_laps.json`, no emulator, 0.27 s). Its red is
+  about which floors the two sides of the JSON were measured on, not about
+  the ROM. Store a floor hash with each measured key (audit §6).
