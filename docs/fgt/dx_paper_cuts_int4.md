@@ -848,7 +848,7 @@ int12 and int13 against `docs/audit/forge_gt-int10-audit-1.md`).
   routines' jsl / rtl goes in the `tail:` line only.
 - **easy / LOW — `tad-compiler check` catches a sound effect's note out of a
   sample's range at once** (the clap sample has one note); the patched
-  compiler in `~/toolchains/tad-sf/` reproduces the committed export byte
+  compiler (the forked TAD pin with the three patches) reproduces the committed export byte
   for byte (only the .incbin file name differs when exported elsewhere), so
   adding an effect is a two-file edit and one export.
 - **clunky / LOW — the worktree still has no pytest.ini** (int4's entry):
