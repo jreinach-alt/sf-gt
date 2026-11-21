@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int17: int16 audit-1's findings, each MAX level a fresh climb)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int17b: int16 audit-1's findings, each MAX level a fresh climb)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -123,18 +123,25 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 an item; final ROM `fee3d4ed…`, silent ROM `5aa5caa2…`; audit
 `docs/audit/forge_gt-int16-audit-1.md`).
 - **A1-2, the CHAMPION mark** (`fgt_end.asm` fgen_mark_far): one line,
-  "CHAMPION MAX 3X", on row 4 under the page's title tab — above the list
-  panel and out of its column — in the text set's green, on HOME and
-  DRIVERS (it was two rows under the list, in the cursor's gold: a seventh
-  item). The row is the one stated exception to "text inside the panels"
+  "CHAMP MAX 3X", on row 4 at the right, under the credits box and
+  right-aligned to its last digit (columns 18..29 at the longest), above
+  the list panel and out of its column, in the text set's green, on HOME
+  and DRIVERS (it was two rows under the list, in the cursor's gold: a
+  seventh item). (int17b: int17 first put it under the title tab, where
+  the tab's edge, the backdrop ring and the class badge crowded it;
+  `test_the_champion_mark_sits_on_clear_backdrop_on_home_and_drivers`
+  checks every pixel of its cells in screenshots, and a plant at the old
+  place fails it.) The row is the one stated exception to "text inside the panels"
   besides the tune shop's two (`test_menu_text_stays_inside_its_panels`,
   with the career given the longest mark). Screenshots before / after:
-  `<resume>/int17_shots/home_mark_*.png`, `drivers_mark_*.png`.
+  `<resume>/int17_shots/home_mark_*.png`, `drivers_mark_*.png` (`_before`
+  int16, `_int17` under the tab, `_int17b` the final).
 - **A1-3, OPTIONS' level text** (`menu.asm` opt_lv_detail_far): MAX nX
   says "HARD, AND RIVALS UP TO +N0%" from MAX 5X (`LV_HELD_N`, the first
   level with a rival held at an engine limit) and "+N0%" below, where it is
-  every rival's figure; HARD's reads "QUICKER RIVALS, NO EASING, / DEAR
-  RESCUES, SLOWER RUN-OFF / TOP TWO OPEN THE NEXT" (the caps as figures in
+  every rival's figure; HARD's reads "QUICKER RIVALS, NO EASING, / SLOWER
+  RESCUES AND RUN-OFF / TOP TWO OPEN THE NEXT" (int17b: "DEAR RESCUES" read
+  unclear; HARD holds a rescued car a second) (the caps as figures in
   the career's unit do not fit three rows of 28).
   `test_options_describes_each_level_without_overstating` reads all eleven
   from VRAM and works the first held level out from every HARD field.
@@ -171,7 +178,20 @@ an item; final ROM `fee3d4ed…`, silent ROM `5aa5caa2…`; audit
   at ROOKIE CUP 1 with 0 battery writes; DEBUG) and the ending (HARD's win
   starts MAX's climb; MAX's win opens MAX 2X at ROOKIE CUP 1, MAX keeping
   every event).
-Gates on the final tree: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+**int17b** (the coordinator's two fixes, one commit each: the mark under
+the credits box, HARD's SLOWER RESCUES): final ROM `5c70c125…`, silent
+`b7216826…` (`<resume>/builds/superforge_gt_int17b_5c70c125.sfc` /
+`..._silent_b7216826.sfc`); the six gates exit 0 (ROM0 1,465 B free, 1,075
+on the profiling build; FARCODE 20,017 B free; width 0 findings; tick, time,
+map 0 NEW); verbatim:
+
+```
+tests/test_forge_gt_max_modes.py: 23 passed in 391.37s (0:06:31)
+tests/test_forge_gt_ending.py:    14 passed in 452.51s (0:07:32)
+tests/test_forge_gt_frontend.py:  42 passed in 399.04s (0:06:39)
+```
+
+int17 itself — gates on its tree: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
 (ROM0 1,465 B free, 1,075 on the profiling build; FARCODE 20,029 B free; 1
 unreachable site noted, pre-existing), `cleanroom`, `width-check` (0
 findings), `tick-check`, `time-check`, `map-check` (0 NEW). Builds
