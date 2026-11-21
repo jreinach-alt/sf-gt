@@ -52,10 +52,12 @@ import gen_game_data as CAT  # noqa: E402  (the catalogue's own source)
 
 SV_CREDITS, SV_CAR, SV_PROG, SV_CARS, SV_BEST = 4, 8, 9, 12, 36
 SV_OPT, SV_LEVEL = 51, 52
+SV_CHAMP = 71                            # the ending's CHAMPION mark (int16: the levels open)
 SVC_REC, SVC_LEVEL = 6, 5
 MP_EVENTS, MP_RESULTS = 4, 5
 INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
-assert (INC["SV_LEVEL"], INC["SVC_LEVEL"], INC["FGT_LV_N"]) == (SV_LEVEL, SVC_LEVEL, len(CAT.LEVEL_NAMES))
+assert (INC["SV_LEVEL"], INC["SVC_LEVEL"], INC["FGT_LV_N"], INC["SV_CHAMP"]) == \
+    (SV_LEVEL, SVC_LEVEL, len(CAT.LEVEL_NAMES), SV_CHAMP)
 NORMAL, HARD, MAX = 0, 1, 2
 MAX3X, MAX5X, MAX9X = 4, 6, 10
 SPD_MAX = 32 * 64 - 1                    # fgt_maxlv.asm FGT_LV_SPD_MAX
@@ -71,8 +73,12 @@ def built():
 # --- aids ---------------------------------------------------------------------
 def set_level(g, level: int):
     """The career's level in work RAM, as OPTIONS stores it (the level byte,
-    and HARD's bit from HARD up). The menu must be showing."""
+    and HARD's bit from HARD up), and (int16) the level OPEN: a career that
+    has won the GRAND FINAL on the level below it (the CHAMPION mark, which
+    is what opens a MAX level, raised to `level` if under it). The menu must
+    be showing."""
     b = bytearray(g.sav())
+    b[SV_CHAMP] = max(b[SV_CHAMP], level)
     b[SV_LEVEL] = level
     b[SV_OPT] = (b[SV_OPT] & ~play.OPT_HARD) | (play.OPT_HARD if level else 0)
     g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
@@ -356,11 +362,16 @@ def test_the_level_is_chosen_on_options_and_survives_a_power_cycle():
     the level byte and HARD's bit in the block and the battery; HOME and
     EVENTS show it. Then a power cycle: the career is still MAX 9X. Read:
     the LEVEL row in VRAM, SV_LEVEL / SV_OPT in work RAM and the battery
-    slot, US_LEVEL."""
+    slot, US_LEVEL. (int16: a career with every level open — the GRAND
+    FINAL won at MAX 9X, the CHAMPION mark 11; the unlock rule itself is
+    tests/test_forge_gt_ending.py's.)"""
     with Session() as s:
         g = s.g
         g.boot_to_home()
         g.poke_career(credits=90000, model=0)
+        b = bytearray(g.sav())
+        b[SV_CHAMP] = len(CAT.LEVEL_NAMES)                      # every level open
+        g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
         g.home_pick(play.HOME_OPTIONS)
         g.tap("down")
         g.tap("down")

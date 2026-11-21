@@ -32,14 +32,87 @@ LV_BCD_100 = 1 << 8                     ; 100, in BCD
 .pushseg
 .segment "FARCODE"
 
+; --- fgt_level_top_far: the highest level the career has open ----------------
+; (int16; the owner: "Max and the next difficulties after that need to be
+; unlocked by winning the last race on the previous difficulty".) NORMAL and
+; HARD are always open; MAX nX opens with a GRAND FINAL won on the level
+; below it. The ending's CHAMPION mark says it already (SV_CHAMP: the highest
+; level the final was won at, + 1; 0 never; never lowered), so the top open
+; level is max(1, SV_CHAMP), held at MAX 9X — no byte of its own. A DEBUG
+; session (US_CODE) has every level open, in work RAM only as before.
+; CONTRACT fgt_level_top_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SAV (SV_CHAMP), US_CODE
+;   out:      A = the highest open level, FGT_LV_HARD..FGT_LV_N-1
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsl
+;   tail:     rtl
+fgt_level_top_far:
+    .a16
+    .i16
+    lda f:US_CODE_LONG
+    and #255
+    bne @lvall                          ; DEBUG: every level
+    lda f:US_SAV_LONG + SV_CHAMP
+    and #255
+    cmp #FGT_LV_HARD
+    bcs :+
+    lda #FGT_LV_HARD                    ; (never won, or won on NORMAL)
+:   .a16
+    .i16
+    cmp #FGT_LV_N
+    bcc @lvtop
+@lvall:
+    .a16
+    .i16
+    lda #(FGT_LV_N - 1)
+@lvtop:
+    .a16
+    .i16
+    rtl
+
+; --- fgt_level_clamp_far: a career read from the battery ----------------------
+; CONTRACT fgt_level_clamp_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SAV (SV_LEVEL, SV_CHAMP), US_CODE
+;   out:      SV_LEVEL in the block held to the top open level (a career
+;             saved at a level it never opened, by a ROM before the unlock
+;             rule): written to work RAM only, saved with the next change
+;   clobbers: A, N, Z, C
+;   assumes:  fgsv_read, a career just read
+;   tail:     rtl
+fgt_level_clamp_far:
+    .a16
+    .i16
+    jsl fgt_level_top_far
+    pha                                 ; the top open level
+    lda f:US_SAV_LONG + SV_LEVEL
+    and #255
+    cmp 1, s
+    pla                                 ; (A = the top; pla keeps C)
+    bcc @lvok                           ; (under it: kept)
+    ; WIDTH-RISK: one A8 store (SV_LEVEL is a byte), a balanced sep/rep
+    sep #$20
+    .a8
+    sta f:US_SAV_LONG + SV_LEVEL        ; (OPT_HARD stays: the top is HARD up)
+    rep #$20
+    .a16
+@lvok:
+    .a16
+    .i16
+    rtl
+
 ; --- fgt_level_far: the career's level ----------------------------------------
 ; CONTRACT fgt_level_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_SAV (SV_LEVEL, SV_OPT)
+;   in:       US_SAV (SV_LEVEL, SV_OPT, SV_CHAMP), US_CODE
 ;   out:      A = the level, 0..FGT_LV_N-1, and US_LEVEL = it. SV_LEVEL when
 ;             it is not 0 (held at MAX 9X); else HARD if OPT_HARD is set
-;             (a career saved before the levels), else NORMAL
+;             (a career saved before the levels), else NORMAL — and never
+;             above the top open level (fgt_level_top_far)
 ;   clobbers: A, N, Z, C
 ;   assumes:  called with jsl
 ;   tail:     rtl
@@ -57,9 +130,15 @@ fgt_level_far:
 @lv:
     .a16
     .i16
-    cmp #FGT_LV_N
-    bcc @put
-    lda #(FGT_LV_N - 1)
+    pha                                 ; the level byte
+    jsl fgt_level_top_far
+    cmp 1, s
+    bcc :+                              ; the top open level is under it
+    lda 1, s
+:   .a16
+    .i16
+    sta 1, s
+    pla                                 ; min(the byte, the top open level)
 @put:
     .a16
     .i16

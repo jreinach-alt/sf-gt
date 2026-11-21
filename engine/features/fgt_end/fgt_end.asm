@@ -131,7 +131,8 @@ EN_T0   = ES_FGT_END_ST + 40            ; scratch
 EN_T1   = ES_FGT_END_ST + 42
 EN_T2   = ES_FGT_END_ST + 44
 EN_T3   = ES_FGT_END_ST + 46
-.assert EN_T3 + 2 - ES_FGT_END_ST <= ES_FGT_END_ST_SIZE, error, "fgt_end: the state outgrew its claim"
+EN_UNL  = ES_FGT_END_ST + 48            ; (int16) the level the win opened (0: none)
+.assert EN_UNL + 2 - ES_FGT_END_ST <= ES_FGT_END_ST_SIZE, error, "fgt_end: the state outgrew its claim"
 
 ; --- the fireworks (fgt_end_sl: seven arrays of FGEN_SLOTS words) -----------
 SL_ST   = ES_FGT_END_SL + 0 * FGEN_SLOTS * 2  ; 0 free, 1 rising, 2 burst
@@ -227,7 +228,7 @@ fgen_level:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       US_MPLACE (the place), US_EVENT, the career in US_SAV
-;   out:      EN_PEND; US_SAV's SV_CHAMP raised on a GRAND FINAL win
+;   out:      EN_PEND, EN_UNL; US_SAV's SV_CHAMP raised on a GRAND FINAL win
 ;   clobbers: A, N, Z, C
 ;   assumes:  res_apply, before its fgsv_save
 ;   tail:     rtl
@@ -236,13 +237,19 @@ fgen_level:
 ; CONTINUE) and raises the career's CHAMPION mark (SV_CHAMP: the highest
 ; level + 1 the final has been won at; 0 never) to this level — never lowers
 ; it. The block is saved by res_apply right after (fgsv_save: nothing reaches
-; the battery in a DEBUG session). Any other race clears EN_PEND.
+; the battery in a DEBUG session). Any other race clears EN_PEND. (int16) A
+; win that opens a level (fgt_level_top_far: the mark is what opens them)
+; leaves it in EN_UNL for the card's "... UNLOCKED!" line: the level above
+; the one won, when it was not open before — never on NORMAL (HARD is always
+; open), at MAX 9X (nothing is above it), on a level already won, or in a
+; DEBUG session (every level open).
 ; In: US_MPLACE, US_EVENT. In/out A16 I16 (jsl, rtl). Clobbers A.
 fgen_win_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgen_win_far"
     stz a:EN_PEND
+    stz a:EN_UNL
     lda z:US_MPLACE
     cmp #1
     bne @out
@@ -254,8 +261,19 @@ fgen_win_far:
     .a16
     bne @out
     inc a:EN_PEND
+    jsl ::fgt_level_top_far             ; what was open before this win
+    sta a:EN_T0
     jsr fgen_level
-    inc a                               ; the mark: level + 1
+    inc a                               ; the mark: level + 1 (and the level
+    cmp #FGT_LV_N                       ; above the one won): past MAX 9X
+    bcs @mark                           ; opens nothing
+    cmp a:EN_T0
+    beq @mark                           ; (open already)
+    bcc @mark
+    sta a:EN_UNL                        ; a new level open
+@mark:
+    .a16
+    .i16
     sep #$20
     .a8
     cmp a:US_SAV + SV_CHAMP
@@ -358,6 +376,7 @@ fgen_s_level:  .asciiz "LEVEL"
 fgen_s_normal: .asciiz "NORMAL"
 fgen_s_hard:   .asciiz "HARD"
 fgen_s_max:    .asciiz "MAX"
+fgen_s_unl:    .asciiz " UNLOCKED!"
 ; the credits (in the game's own voice)
 fgen_c_0:  .asciiz "SUPERFORGE GT"
 fgen_c_1:  .asciiz "AN ORIGINAL GAME"
@@ -384,6 +403,9 @@ FGEN_S_LEVEL  = fgen_s_level - fgen_strs
 FGEN_S_NORMAL = fgen_s_normal - fgen_strs
 FGEN_S_HARD   = fgen_s_hard - fgen_strs
 FGEN_S_MAX    = fgen_s_max - fgen_strs
+FGEN_S_UNL    = fgen_s_unl - fgen_strs
+FGEN_UNL_LEN  = 10                      ; " UNLOCKED!"
+FGEN_UNL_ROW  = 20                      ; the card's row for it
 .repeat 15, I                           ; the credits' strings, as offsets
     .ident(.sprintf("FGEN_C%d", I)) = .ident(.sprintf("fgen_c_%d", I)) - fgen_strs
 .endrepeat
@@ -779,6 +801,8 @@ fgen_sound:
 ;   row 14      CAR       AEGIR LM
 ;   row 16      TIME      5'23"45
 ;   row 18      LEVEL     NORMAL
+;   row 20        MAX 4X UNLOCKED!       (gold; int16: only when the win
+;                                         opened a level, EN_UNL)
 FGEN_CARD_L = 6                         ; the labels' column
 FGEN_CARD_V = 15                        ; the values'
 fgen_card:
@@ -815,6 +839,32 @@ fgen_card:
     lda a:EN_LV
     ldx #(18 * 32 + FGEN_CARD_V)
     jsr fgen_put_level
+    lda a:EN_UNL
+    beq @card_out
+    ; ---- "MAX nX UNLOCKED!", centred on row 20 (int16) ---------------------
+    jsr fgen_level_len
+    clc
+    adc #FGEN_UNL_LEN
+    eor #$FFFF
+    sec
+    adc #32                             ; 32 - the line's length
+    lsr a
+    clc
+    adc #(FGEN_UNL_ROW * 32)
+    sta a:EN_T0                         ; the line's first cell
+    lda a:EN_UNL
+    ldx a:EN_T0
+    jsr fgen_put_level
+    lda a:EN_UNL
+    jsr fgen_level_len
+    clc
+    adc a:EN_T0
+    tay
+    ldx #FGEN_S_UNL
+    jsr fgen_puts
+@card_out:
+    .a16
+    .i16
     lda #MT_WHITE
     sta z:FGTT_ATTR
     rts

@@ -881,6 +881,25 @@ Every MAX level is HARD — its fields, no catch-up, its run-off caps, its
 rescue hold (all read through `OPT_HARD`, which stays set from HARD up) —
 and on top of it:
 
+- **(int16) Opened by the GRAND FINAL.** The owner: "Max and the next
+  difficulties after that need to be unlocked by winning the last race on
+  the previous difficulty. Otherwise they do not appear in the options
+  menu." NORMAL and HARD are always open; MAX opens with the GRAND FINAL
+  won on HARD, MAX 2X with it won on MAX, … MAX 9X with it won on MAX 8X.
+  Per career, and no byte of its own: the ending's CHAMPION mark
+  (`SV_CHAMP`, byte 71: the highest level the final was won at + 1, never
+  lowered — §3 "The ending") is exactly it, the top open level being
+  max(1, `SV_CHAMP`) held at MAX 9X (`fgt_level.asm` fgt_level_top_far).
+  OPTIONS' LEVEL steps through the open levels only (right refused past the
+  top, A round from the top to NORMAL); a locked level is never shown, and
+  HOME and EVENTS show the current level, which is always open: the level
+  read (`fgt_level_far`) is held to the top, and a career read from the
+  battery with `SV_LEVEL` above it (a preview ROM's) has the byte held down
+  in work RAM (`fgt_level_clamp_far`, from `fgsv_read`; saved with the next
+  change). A DEBUG session has every level open, in work RAM only. A win
+  that opens a level says so on the ending's title card ("MAX UNLOCKED!",
+  "MAX 4X UNLOCKED!").
+
 - **Only a win opens the next event** (`fgt_level.asm` fgt_unlock_far).
 - **Prizes × (1 − p), prices × (1 + p)**, each rounded UP to the next
   100 CR: every paid place, every car and every part (nothing else in the
@@ -1918,7 +1937,11 @@ menu is on HOME and racing goes on (free play).
   1. *The title card* (6 s): GRAND FINAL in a heading panel; on the glass
      card C H A M P I O N in gold, then DRIVER (the initials), CAR (the car
      in use), TIME (the final race time RESULTS was handed, `m'ss"cc`) and
-     LEVEL (the difficulty level's name).
+     LEVEL (the difficulty level's name); (int16) when the win opened a
+     level, a gold line centred on row 20, "MAX UNLOCKED!" .. "MAX 9X
+     UNLOCKED!" (`EN_UNL`, set by `fgen_win_far`: the level above the one
+     won, if it was not open before — never on NORMAL, where HARD is open
+     already, at MAX 9X, on a level already won, or in a DEBUG session).
   2. *The podium* (8 s, a blanked reload): the player's car on the
      turntable's spot (`fgt_show`, turning, no class badge), standing on a
      blue panel with a gold "1" (two 8x8 sprites); CHAMPION, the initials,
@@ -1995,7 +2018,13 @@ menu is on HOME and racing goes on (free play).
   10 through it; `test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_ending`
   takes the ladder's own path (OPTIONS, the hook off): MAX 3X's card, mark
   5 and prize, then MAX 2X's (the mark kept), MAX 3X's fireworks at least
-  MAX 2X's (measured 36.5 / 46 against 30.7 / 37, mean / most).
+  MAX 2X's (measured 36.5 / 46 against 30.7 / 37, mean / most). Since the
+  unlock rule (§1.2) the mark is also what opens the MAX levels, so the
+  same byte both records the win and opens the next level; the unlock tests
+  (`test_a_new_career_offers_normal_and_hard_…`, `test_a_hard_win_opens_max_…`,
+  `test_a_career_saved_above_its_open_levels_…`,
+  `test_a_debug_session_offers_every_level_…`) read the OPTIONS row and
+  the card's row 20 in VRAM and SV_CHAMP on the battery.
 - *Cost.* ROM0: 113 B (the page machine's seven hooks, three thunks, the
   roll's VBlank write; 1,404 B free on the shipping build, 1,014 B on the
   profiling one). FARCODE: 3.3 KB (code, the credits, the tiles and

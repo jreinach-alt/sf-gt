@@ -120,8 +120,10 @@ fgsv_save:
 ;   exit:     A16 I16
 ;   in:       US_SLOT = the slot
 ;   out:      US_SAV holds the slot's bytes. Carry CLEAR if its magic and
-;             checksum both hold (a career); carry SET if not (an empty slot:
-;             the block is then noise, and fgsv_new is the way to make it one)
+;             checksum both hold (a career: its SV_LEVEL then held to its top
+;             open level, fgt_level_clamp_far, in work RAM only); carry SET
+;             if not (an empty slot: the block is then noise, and fgsv_new
+;             is the way to make it one)
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  nothing
 ;   tail:     rts
@@ -145,6 +147,7 @@ fgsv_read:
     jsr fgsv_sum
     cmp f:US_SAV_LONG + SV_SUM
     bne @empty
+    jsl ::fgt_level_clamp_far           ; (int16: a level it has not opened)
     clc
     rts
 @empty:

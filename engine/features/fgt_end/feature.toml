@@ -31,10 +31,10 @@ at = 208                 # OBJ palettes 5..7: GOLD, ICE, ROSE (tools/fgt/end_fx.
 
 [[claims.wram]]
 name = "fgt_end_st"
-bytes = 48               # the page: section, its frame count, the level, the
+bytes = 50               # the page: section, its frame count, the level, the
                          # launch schedule, the random state, the roll, the
-                         # credits cursor, the ending owed, scratch
-                         # (fgt_end.asm EN_*)
+                         # credits cursor, the ending owed, scratch, (int16)
+                         # the level the win opened (fgt_end.asm EN_*)
 
 [[claims.wram]]
 name = "fgt_end_sl"

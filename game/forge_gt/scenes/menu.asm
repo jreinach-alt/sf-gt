@@ -3877,7 +3877,8 @@ options_lr:
     jmp menu_sfx
 
 ; options_lv: LEVEL (max modes): right one level up, left one down (refused
-; past MAX 9X and NORMAL), A one up and round to NORMAL after MAX 9X — the
+; past the top OPEN level and NORMAL), A one up and round to NORMAL after the
+; top open level (int16: fgt_level_top_far) — the
 ; level byte and HARD's bit stored as the options word and saved
 ; (opt_lv_step_far). In/out A16 I16.
 options_lv:
@@ -4014,12 +4015,18 @@ opt_lv_detail_far:
     rts
 
 ; opt_lv_step_far: LEVEL's press — right one up, left one down, A one up
-; and round (MAX 9X -> NORMAL). Carry SET: nothing changes (past an end);
-; CLEAR: A = the options word to store (fgt_level_set_far: OPT_HARD from
-; HARD up, the level in the high byte). In/out A16 I16 (jsl). Clobbers A, X.
+; and round, through the OPEN levels only (int16: NORMAL and HARD always,
+; each MAX level once the GRAND FINAL is won on the one below it —
+; fgt_level_top_far; a locked level is never offered). Carry SET: nothing
+; changes (past an end); CLEAR: A = the options word to store
+; (fgt_level_set_far: OPT_HARD from HARD up, the level in the high byte).
+; In/out A16 I16 (jsl). Clobbers A, X.
 opt_lv_step_far:
     .a16
     .i16
+    jsl ::fgt_level_top_far
+    inc a
+    pha                                 ; the first level not open
     jsl ::fgt_level_far
     tax
     lda z:ES_INP_PRESS
@@ -4028,7 +4035,8 @@ opt_lv_step_far:
     bit #JOY_LEFT
     bne @lvdown
     inx                                 ; A: one up, and round
-    cpx #FGT_LV_N
+    txa
+    cmp 1, s
     bcc @lvset
     ldx #FGT_LV_NORMAL
     bra @lvset
@@ -4036,7 +4044,8 @@ opt_lv_step_far:
     .a16
     .i16
     inx
-    cpx #FGT_LV_N
+    txa
+    cmp 1, s
     bcs @lvno
     bra @lvset
 @lvdown:
@@ -4047,6 +4056,7 @@ opt_lv_step_far:
 @lvset:
     .a16
     .i16
+    pla
     txa
     jsl ::fgt_level_set_far
     clc
@@ -4054,6 +4064,7 @@ opt_lv_step_far:
 @lvno:
     .a16
     .i16
+    pla
     sec
     rtl
 .assert FGT_LV_STEP = 10, error, "menu: opt_lv_detail_far writes the per cent as n * 10"

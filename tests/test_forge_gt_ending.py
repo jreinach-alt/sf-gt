@@ -166,6 +166,14 @@ def wait_section(s: Session, sec: int, max_frames=2000):
     raise AssertionError(f"section {sec} never came (page {s.u8('US_PAGE')}, section {en(s, 'EN_SEC')})")
 
 
+UNLOCK_ROW = 20                     # fgt_end.asm FGEN_UNL_ROW: the card's "... UNLOCKED!"
+
+
+def unlock_line(s: Session) -> str:
+    """The card's unlock row, as the BG3 map in VRAM holds it."""
+    return s.text_rows()[UNLOCK_ROW].strip()
+
+
 def card_values(rows: list) -> dict:
     return {lab: rows[r][15:].rstrip() for lab, r in (("DRIVER", 12), ("CAR", 14), ("TIME", 16), ("LEVEL", 18))}
 
@@ -479,7 +487,17 @@ def ladder_to(s: Session, steps: str, level: int, shot=None):
     assert f"LEVEL {LEVEL_NAMES[level]}" in s.text_rows()[25]
 
 
-def ladder_win(s: Session, level: int) -> tuple:
+def open_to(s: Session, level: int):
+    """(int16) The levels up to `level` open, as a career that has won the
+    GRAND FINAL on the level below it has them: the CHAMPION mark (SV_CHAMP,
+    what opens a MAX level) poked to `level` in work RAM — the menu showing.
+    A test aid of poke_career's kind; the unlock itself is driven below."""
+    b = bytearray(s.g.sav())
+    b[SV_CHAMP] = level
+    s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
+
+
+def ladder_win(s: Session, level: int, unlocked: str = "") -> tuple:
     """The GRAND FINAL won on the career's own level (the hook off): the
     prize banked (credits in the block, RESULTS' PRIZE line in VRAM) against
     the ladder's formula; CONTINUE plays the ending, its card naming the
@@ -497,6 +515,7 @@ def ladder_win(s: Session, level: int) -> tuple:
     continue_(s)
     wait_section(s, SEC["SEC_CARD"])
     assert card_values(s.text_rows())["LEVEL"] == LEVEL_NAMES[level]
+    assert unlock_line(s) == unlocked, (unlock_line(s), unlocked)
     s.screenshot(SHOTS / f"ladder_card_level{level}.png")
     s.g.tap("start", settle=1)
     wait_section(s, SEC["SEC_POD"])
@@ -508,17 +527,19 @@ def ladder_win(s: Session, level: int) -> tuple:
 
 def test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_ending():
     """(int16) The level chosen on OPTIONS — the ladder's own path, US_ENDLV
-    never written: MAX 3X (level 4). The GRAND FINAL won there pays MAX 3X's
-    prize (credits in the block and RESULTS' PRIZE line, against
-    gen_game_data.level_prize) AND plays the ending: the card's LEVEL in the
-    BG3 map is MAX 3X, the battery's CHAMPION byte is level + 1 = 5, HOME's
-    mark (tilemap) reads MAX 3X. Then MAX 2X (one step left), won again: its
-    card says MAX 2X, the mark stays 5, and MAX 3X's fireworks (OAM, every
-    podium frame) are at least MAX 2X's, mean and most."""
+    never written: MAX 3X (level 4; open — the career has won at MAX 2X).
+    The GRAND FINAL won there pays MAX 3X's prize (credits in the block and
+    RESULTS' PRIZE line, against gen_game_data.level_prize) AND plays the
+    ending: the card's LEVEL in the BG3 map is MAX 3X and it says MAX 4X
+    UNLOCKED!, the battery's CHAMPION byte is level + 1 = 5, HOME's mark
+    (tilemap) reads MAX 3X. Then MAX 2X (one step left), won again: its card
+    says MAX 2X with no unlock line, the mark stays 5, and MAX 3X's fireworks
+    (OAM, every podium frame) are at least MAX 2X's, mean and most."""
     with Session() as s:
         a_career(s)
+        open_to(s, 4)
         ladder_to(s, "rrrr", 4, shot=SHOTS / "options_max3x.png")
-        mean3, most3, blk = ladder_win(s, 4)
+        mean3, most3, blk = ladder_win(s, 4, "MAX 4X UNLOCKED!")
         assert believed(blk) and blk[SV_CHAMP] == 4 + 1, blk[SV_CHAMP]
         rows = s.text_rows()
         assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "MAX 3X", rows[16:20]
@@ -528,6 +549,145 @@ def test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_endin
         assert believed(blk) and blk[SV_CHAMP] == 4 + 1, "a lower win lowered the mark"
     print(f"fireworks (mean, most): MAX 2X {mean2:.2f} / {most2}, MAX 3X {mean3:.2f} / {most3}")
     assert mean3 >= mean2 and most3 >= most2, ((mean2, most2), (mean3, most3))
+
+
+# ---- (int16) the unlock: a MAX level opens with the GRAND FINAL won below it --
+def options_levels(s: Session) -> list:
+    """OPTIONS from HOME: the LEVEL row's name (in VRAM) stepped left until a
+    press changes nothing, then right until one changes nothing — every
+    level the selector offers — then back to the level it started on and
+    B to HOME. Returns the names offered, in order."""
+    g = s.g
+    g.home_pick(play.HOME_OPTIONS)
+    g.tap("down")
+    g.tap("down")
+
+    def name():
+        row = s.text_rows()[10].strip()
+        assert row.startswith(">LEVEL"), row
+        return row[len(">LEVEL"):].strip()
+
+    start = name()
+    for _ in range(len(LEVEL_NAMES) + 1):
+        was = name()
+        g.tap("left")
+        if name() == was:
+            break
+    seen = [name()]
+    for _ in range(len(LEVEL_NAMES) + 1):
+        g.tap("right")
+        if name() == seen[-1]:
+            break
+        seen.append(name())
+    while name() != start:
+        g.tap("left")
+    g.tap("b", settle=30)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    return seen
+
+
+def test_a_new_career_offers_normal_and_hard_and_a_normal_win_opens_nothing():
+    """(int16) A new career: OPTIONS' LEVEL offers NORMAL and HARD only
+    (right from HARD changes nothing; the row in VRAM). The GRAND FINAL won
+    on NORMAL plays the ending with NO unlock line on the card (HARD is
+    always open), SV_CHAMP 1 on the battery, and still NORMAL / HARD only."""
+    with Session() as s:
+        a_career(s)
+        assert options_levels(s) == ["NORMAL", "HARD"]
+        race_to_results(s)
+        assert slot(s)[SV_CHAMP] == 1
+        continue_(s)
+        wait_section(s, SEC["SEC_CARD"])
+        assert card_values(s.text_rows())["LEVEL"] == "NORMAL"
+        assert unlock_line(s) == "", unlock_line(s)
+        leave_ending(s)
+        assert options_levels(s) == ["NORMAL", "HARD"]
+
+
+def test_a_hard_win_opens_max_says_so_on_the_card_and_keeps_it_after_a_power_cycle():
+    """(int16) The GRAND FINAL won on HARD: the card says MAX UNLOCKED! (the
+    BG3 map in VRAM, centred on row 20, in the card's gold), the battery's
+    SV_CHAMP is 2, and OPTIONS now offers MAX — and no further. After a power
+    cycle (the battery kept) MAX is still offered and SV_CHAMP still 2. The
+    final won on HARD again: no second unlock line."""
+    with Session() as s:
+        a_career(s)
+        ladder_to(s, "r", 1)
+        race_to_results(s)
+        assert slot(s)[SV_CHAMP] == 2
+        continue_(s)
+        wait_section(s, SEC["SEC_CARD"])
+        assert card_values(s.text_rows())["LEVEL"] == "HARD"
+        row = s.text_rows()[UNLOCK_ROW]
+        assert row.strip() == "MAX UNLOCKED!", row
+        assert row.index("M") == (32 - len("MAX UNLOCKED!")) // 2, row
+        shot = s.screenshot(SHOTS / "card_max_unlocked.png")
+        gold = rgb(s.cgram(0, 16)[5])
+        x0 = row.index("M") * 8
+        assert gold in {shot.getpixel((x, UNLOCK_ROW * 8 + y)) for x in range(x0, x0 + 8) for y in range(8)}, \
+            "the unlock line is not in the card's gold"
+        leave_ending(s)
+        assert options_levels(s) == ["NORMAL", "HARD", "MAX"]
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home()
+        assert slot(s)[SV_CHAMP] == 2 and g.sav()[SV_CHAMP] == 2
+        assert options_levels(s) == ["NORMAL", "HARD", "MAX"]
+        assert g.sav()[INC["SV_LEVEL"]] == 1, "the level moved off HARD"
+        race_to_results(s)
+        continue_(s)
+        wait_section(s, SEC["SEC_CARD"])
+        assert card_values(s.text_rows())["LEVEL"] == "HARD"
+        assert unlock_line(s) == "", f"a second unlock line: {unlock_line(s)!r}"
+        assert slot(s)[SV_CHAMP] == 2
+
+
+def test_a_career_saved_above_its_open_levels_is_held_down_on_load():
+    """(int16) A career on the battery at MAX 9X that never won the final
+    (as a preview ROM before the unlock rule could save it: SV_LEVEL 10,
+    HARD's bit, SV_CHAMP 0, checksummed and saved by the game): after a power
+    cycle it loads at HARD, its top open level — SV_LEVEL 1 in work RAM,
+    US_LEVEL 1, HOME's LEVEL line and OPTIONS (VRAM) say HARD, and OPTIONS
+    offers NORMAL and HARD only."""
+    with Session() as s:
+        g = s.g
+        a_career(s)
+        b = bytearray(g.sav())
+        b[INC["SV_LEVEL"]] = 10
+        b[SV_OPT] |= play.OPT_HARD
+        s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
+        g.home_pick(play.HOME_SAVE)
+        blk = slot(s)
+        assert believed(blk) and blk[INC["SV_LEVEL"]] == 10 and blk[SV_CHAMP] == 0
+    with Session(battery="keep") as s:
+        g = s.g
+        g.boot_to_home()
+        assert g.sav()[INC["SV_LEVEL"]] == 1 and s.u8("US_LEVEL") == 1
+        assert "LEVEL HARD" in s.text_rows()[25], s.text_rows()[25]
+        assert options_levels(s) == ["NORMAL", "HARD"]
+
+
+def test_a_debug_session_offers_every_level_and_writes_nothing():
+    """(int16) The title's code: OPTIONS offers all eleven levels, NORMAL to
+    MAX 9X (the row in VRAM), with no GRAND FINAL won — in work RAM only:
+    all of cartridge RAM is byte for byte as before the code."""
+    with Session() as s:
+        s.g.boot_to_home(name="OWN")
+    with Session(battery="keep") as s:
+        g = s.g
+        before = s.battery_bytes()
+        g.pass_intro()
+        s.m.advance(90)
+        for b in CODE:
+            g.tap(b, settle=3)
+        s.m.advance(20)
+        assert s.u8("US_CODE") != 0
+        g.tap("start")
+        g.wait_scene(D.SCENE_MENU)
+        assert s.u8("US_PAGE") == play.MP_HOME
+        assert g.sav()[SV_CHAMP] == 0
+        assert options_levels(s) == LEVEL_NAMES
+        assert s.battery_bytes() == before, "a DEBUG session's levels wrote the battery"
 
 
 def test_a_debug_session_plays_the_ending_and_writes_nothing():
