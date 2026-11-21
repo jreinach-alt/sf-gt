@@ -2003,8 +2003,13 @@ menu is on HOME and racing goes on (free play).
   byte is "never", so no format bump. It is saved with the win by RESULTS,
   before the ending is shown: the ending writes nothing, so neither a skip
   nor a power cut in it can leave the career half-written. Shown on HOME and
-  on DRIVERS (the cursor's career) under the list, in the list panel:
-  CHAMPION in gold and the level's name below it. A DEBUG session plays the
+  on DRIVERS (the cursor's career) as a status, not a menu row (int17,
+  audit A1-2: under the list in the cursor's gold it read as a seventh
+  item): one line, "CHAMPION MAX 3X", on row 4 under the page's title tab,
+  above the list panel and out of its column, in the text set's green.
+  The backdrop shows there; the line is the one stated exception to "text
+  inside the panels" besides the tune shop's FITS and FINAL rows
+  (`test_menu_text_stays_inside_its_panels`). A DEBUG session plays the
   ending; its career in work RAM carries the mark, and nothing reaches the
   battery (`fgsv_save` writes nothing in one).
 - *With the difficulty ladder* (merged in int16): `fgen_level` reads the

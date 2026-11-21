@@ -257,7 +257,7 @@ def test_winning_the_grand_final_plays_the_ending_once_and_start_skips_to_home()
         assert slot(s) == saved, "the ending changed the career on the battery"
         assert bytes(g.sav()) == saved, "the ending changed the career in work RAM"
         rows = s.text_rows()
-        assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "NORMAL", rows[16:20]
+        champion_mark(s, 0)
         mine = [s.sym(n, "menu") for n in ("ES_FGT_END_ST", "ES_FGT_END_SL", "ES_FGT_END_PT", "ES_FGT_END_BAND")]
         mine += [s.sym(n) for n in ("US_ENDARM", "US_ENDVOFS", "US_ENDLV")]
         bad = sorted(a for a in s.m.get_uninitialized_reads().get(W, ())
@@ -318,6 +318,31 @@ def to_podium(s: Session, level: int):
     wait_section(s, SEC["SEC_CARD"])
     s.g.tap("start", settle=1)
     wait_section(s, SEC["SEC_POD"])
+
+
+TEXT = D.equates(D.ASSETS / "fgt_ui_pal.inc")
+MARK_ROW, MARK_COL = CONST["FGEN_MARK_ROW"], CONST["FGEN_MARK_COL"]
+LIST_ROW0, LIST_COL = (_asm_equates(SUPERFORGE / "game" / "forge_gt" / "scenes" / "menu.asm",
+                                    r"^(ML_\w+)\s*=\s*(\d+)")[k] for k in ("ML_ROW0", "ML_COL"))
+
+
+def champion_mark(s: Session, level: int):
+    """(int17, audit A1-2) The CHAMPION mark as the BG3 map in VRAM holds it
+    on HOME or DRIVERS: ONE line, "CHAMPION <level>", above the list panel
+    (row FGEN_MARK_ROW, under the page's title tab) — never in the list's
+    column below its items — every glyph in the text set's GREEN, neither
+    the cursor's gold nor the items' white. The list panel's rows under the
+    items (where int16 drew it) hold no mark."""
+    rows = s.text_rows()
+    want = f"CHAMPION {LEVEL_NAMES[level]}"
+    line = rows[MARK_ROW][MARK_COL:MARK_COL + len(want)]
+    assert line == want, (line, want, rows[MARK_ROW])
+    assert MARK_ROW < LIST_ROW0 - 1, "the mark is not above the list panel"
+    attrs = {s.text_attr(MARK_ROW, MARK_COL + k) for k, ch in enumerate(want) if ch != " "}
+    assert attrs == {TEXT["FGT_TEXT_GREEN"]}, f"the mark's colour sets {attrs}, not green alone"
+    assert TEXT["FGT_TEXT_GREEN"] != TEXT["FGT_TEXT_GOLD"]
+    for r in range(LIST_ROW0 + 2 * 3, 21):
+        assert "CHAMPION" not in rows[r] and LEVEL_NAMES[level] not in rows[r][LIST_COL:], (r, rows[r])
 
 
 def leave_ending(s: Session):
@@ -428,7 +453,7 @@ def test_the_podium_picture_shows_the_one_the_car_and_lit_firework_stars():
 # ---- the CHAMPION mark -----------------------------------------------------------
 def test_the_champion_mark_is_saved_once_survives_a_power_cycle_and_never_drops():
     """A win at MAX 3X (level 4) writes SV_CHAMP = 5 to the battery with the
-    win (believed); after a power cycle DRIVERS shows CHAMPION / MAX 3X under
+    win (believed); after a power cycle DRIVERS shows CHAMPION MAX 3X above
     the slot list (tilemap) and HOME too; a later win at HARD leaves it at 5
     (and still plays the ending)."""
     with Session() as s:
@@ -448,12 +473,10 @@ def test_the_champion_mark_is_saved_once_survives_a_power_cycle_and_never_drops(
         g.tap("start")
         g.wait_scene(1)
         s.m.advance(20)
-        rows = s.text_rows()
-        assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "MAX 3X", rows[16:20]
+        champion_mark(s, 4)
         s.screenshot(SHOTS / "drivers_mark.png")
         g.pick_driver(0)
-        rows = s.text_rows()
-        assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "MAX 3X", rows[16:20]
+        champion_mark(s, 4)
         s.screenshot(SHOTS / "home_mark.png")
         set_level(s, 1)
         race_to_results(s)
@@ -541,8 +564,7 @@ def test_a_grand_final_won_at_max_3x_through_the_ladder_pays_and_plays_the_endin
         ladder_to(s, "rrrr", 4, shot=SHOTS / "options_max3x.png")
         mean3, most3, blk = ladder_win(s, 4, "MAX 4X UNLOCKED!")
         assert believed(blk) and blk[SV_CHAMP] == 4 + 1, blk[SV_CHAMP]
-        rows = s.text_rows()
-        assert rows[18][16:24] == "CHAMPION" and rows[19][16:22] == "MAX 3X", rows[16:20]
+        champion_mark(s, 4)
         s.screenshot(SHOTS / "home_mark_max3x.png")
         ladder_to(s, "l", 3)
         mean2, most2, blk = ladder_win(s, 3)

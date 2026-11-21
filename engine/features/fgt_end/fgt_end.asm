@@ -325,20 +325,24 @@ fgen_pick_far:
     lda #MP_END
     rtl
 
-FGEN_MARK = 18 * 32 + ML_COL            ; (HOME's list ends at row 16)
-.assert ML_ROW0 + 2 * 5 < 18, error, "fgt_end: the CHAMPION mark is under HOME's list"
+FGEN_MARK_ROW = 4                       ; under the page's title tab (rows 1..3)
+FGEN_MARK_COL = 3                       ; (clear of the backdrop ring's left arc)
+FGEN_MARK = FGEN_MARK_ROW * 32 + FGEN_MARK_COL
+.assert FGEN_MARK_ROW < ML_ROW0 - 1, error, "fgt_end: the CHAMPION mark is not above the list panel (its top border is row ML_ROW0 - 1)"
 ; CONTRACT fgen_mark_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       the career in US_SAV
-;   out:      rows 18..19 of the list panel: CHAMPION and the level's name, if SV_CHAMP; FGTT_ATTR left white
+;   out:      row 4, under the title tab: "CHAMPION <level>" in green, if SV_CHAMP; FGTT_ATTR left white
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  home_detail (HOME, DRIVERS), after menu_draw cleared the surface
 ;   tail:     rtl
 ; fgen_mark_far: the CHAMPION mark of the career in the block, on HOME and on
-; DRIVERS (both draw their detail through home_detail): under the list, in the
-; list panel — CHAMPION in gold and, a row down, the highest level the GRAND
-; FINAL has been won at. Nothing when the career has none.
+; DRIVERS (both draw their detail through home_detail). A status, not a menu
+; row (int17, audit A1-2): one line, "CHAMPION MAX 3X", under the page's
+; title tab and clear of the list panel's column, in the text set's green —
+; neither the cursor's gold nor the items' white. The level is the highest
+; the GRAND FINAL has been won at. Nothing when the career has none.
 ; In/out A16 I16 (jsl, rtl). Clobbers A, X, Y.
 fgen_mark_far:
     .a16
@@ -349,16 +353,17 @@ fgen_mark_far:
     beq @none
     dec a
     pha                                 ; the level
-    lda #MT_GOLD
+    lda #MT_GREEN
     sta z:FGTT_ATTR
     ldx #FGEN_S_CHAMP
     ldy #FGEN_MARK
-    jsr fgen_puts
+    jsr fgen_puts                       ; Y = the cell after
+    iny                                 ; (a space)
+    tyx
+    pla
+    jsr fgen_put_level
     lda #MT_WHITE
     sta z:FGTT_ATTR
-    pla
-    ldx #(FGEN_MARK + 32)
-    jsr fgen_put_level
 @none:
     .a16
     .i16

@@ -19,6 +19,7 @@ State cycles driven: the title's prompt through two whole blinks; a purchase
 refused, made, and refused again (already fitted); a battery kept across a
 power cycle and a battery corrupted before one.
 """
+import re
 import struct
 import sys
 from pathlib import Path
@@ -506,16 +507,25 @@ def test_menu_text_stays_inside_its_panels():
     tune shop's page only (tuning audit-2 A2-5: the exemption applied on
     every page, so a stray glyph there on HOME, the DEALER or the GARAGE
     would have passed). And (int10) the tune shop's FINAL row, the final
-    drive the gearing added under the car (row 20, cols 2..14)."""
+    drive the gearing added under the car (row 20, cols 2..14). And (int17,
+    audit A1-2) the CHAMPION mark, one line under the title tab (row 4,
+    cols 3..17: fgt_end.asm FGEN_MARK_ROW / _COL, its longest form
+    "CHAMPION MAX 9X"), on HOME and DRIVERS only — the career is given the
+    highest mark (SV_CHAMP 11) so it is drawn wherever it would be."""
     panels = [(2, 12, 2, 2), (19, 29, 2, 2), (15, 29, 6, 19), (2, 29, 22, 26)]
+    end = D.SUPERFORGE / "engine" / "features" / "fgt_end" / "fgt_end.asm"
+    mk = {m.group(1): int(m.group(2)) for m in re.finditer(r"^(FGEN_MARK_\w+)\s*=\s*(\d+)", end.read_text(), re.M)}
+    mark = (mk["FGEN_MARK_COL"], mk["FGEN_MARK_COL"] + len("CHAMPION MAX 9X") - 1, mk["FGEN_MARK_ROW"], mk["FGEN_MARK_ROW"])
+    sv_champ = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["SV_CHAMP"]
     fits = (1, 4, 9, 9)                          # the tune shop's FITS caption
     # (int10) ...and its FINAL row (int9 gearing: the final drive, a setting
     # shown on the showroom floor under the car, row 20 — menu.asm
     # MDA_FIN_ROW — "FINAL < STD >", cols 2..14), on the tune shop's page only
     final = (2, 14, 20, 20)
 
-    def check(s, what, shop=False):
+    def check(s, what, shop=False, home=False):
         allowed = panels + [fits, final] if shop else panels
+        allowed = allowed + [mark] if home else allowed
         for r, row in enumerate(s.text_rows()):
             for c, ch in enumerate(row):
                 if ch != " ":
@@ -525,8 +535,12 @@ def test_menu_text_stays_inside_its_panels():
         g = s.g
         g.boot_to_home()
         check(s, "HOME, no car")
+        b = bytearray(g.sav())
+        b[sv_champ] = 11                         # (int17) the mark, MAX 9X
+        s.m.write_bytes(W, s.at("US_SAV"), bytes(b))
         g.poke_career(credits=40000, model=4, prog=11)
-        check(s, "HOME")
+        assert "CHAMPION MAX 9X" in s.text_rows()[mark[2]]
+        check(s, "HOME", home=True)
         for page, items in ((1, 4), (2, len(CAT.CARS)), (3, len(CAT.shop_rows(CAT.CARS[4][1])))):
             g.home_pick(page)
             for i in range(items):
