@@ -1044,3 +1044,33 @@ Audit: `docs/audit/forge_gt-int16-audit-1.md`.
   data-only** (it reads `solo_laps.json`, no emulator, 0.27 s). Its red is
   about which floors the two sides of the JSON were measured on, not about
   the ROM. Store a floor hash with each measured key (audit §6).
+
+## int17 — int16 audit-1's findings, each MAX level a fresh climb (2026-11-20)
+
+- **clunky / LOW — the worktree guard refused heredocs again**, this time
+  ones that wrote edit scripts outside the tree or ran Python with no `git`
+  in them at all (a `setsid … &` after a heredoc, a heredoc with
+  `.hexdigest()`). Every edit script went through the editor into the
+  tools folder and was run with a one-line command. ~10 min over the
+  session; the same entry as int16's audit-1 and max modes.
+- **surprise / MEDIUM — a test aid that pokes the career can quietly
+  outlive a rule change.** The MAX climb made every MAX-level race outside
+  ROOKIE CUP 1 locked unless the run is set, and `set_level` / `open_to`
+  (tests) had to give the level's run the GRAND FINAL to keep the pace,
+  prize and ladder tests racing the events they race. Whoever changes an
+  unlock rule: grep the test aids that write `SV_PROG`, `SV_CHAMP` or
+  `SV_MRUN`, not only the tests of the rule.
+- **surprise / LOW — RACE is refused without a car**, so a DEBUG session
+  (DBG, no car) cannot open EVENTS: the first `events_open` in a DEBUG test
+  read "not on EVENTS". Buy a car first.
+- **easy / LOW — the frozen trees in the resume folder made the floor hash
+  a ten-minute job.** int10's, int11's and int14's frozen builds kept their
+  assets, and the one in the old scratchpad kept 2b3f08fe's; the hashes
+  reproduce the audit's git-log reasoning exactly (three circuits moved,
+  three not). The 2b3f08fe track blobs are copied to
+  `<resume>/int17_tools/floors/` since the scratchpad may not survive.
+- **easy / LOW — the HOME screen has no free row for a status line.** Rows
+  22..26 of the strip are taken (SAVED and DRIVERS' key hint share row 26),
+  and the list panel is the list's. The mark went to row 4, over the
+  backdrop under the title tab; `test_menu_text_stays_inside_its_panels`
+  names it as a stated exception.

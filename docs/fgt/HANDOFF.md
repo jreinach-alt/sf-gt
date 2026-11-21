@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int16: int14, the difficulty ladder and the ending merged)
+# SUPERFORGE GT — handoff (updated 2026-11-20, int17: int16 audit-1's findings, each MAX level a fresh climb)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -118,6 +118,73 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int17: int16 audit-1's findings, and each MAX level a fresh climb**
+(`claude/fgt-int17`, from `claude/fgt-int16-audit1` `c604f633`; one commit
+an item; final ROM `fee3d4ed…`, silent ROM `5aa5caa2…`; audit
+`docs/audit/forge_gt-int16-audit-1.md`).
+- **A1-2, the CHAMPION mark** (`fgt_end.asm` fgen_mark_far): one line,
+  "CHAMPION MAX 3X", on row 4 under the page's title tab — above the list
+  panel and out of its column — in the text set's green, on HOME and
+  DRIVERS (it was two rows under the list, in the cursor's gold: a seventh
+  item). The row is the one stated exception to "text inside the panels"
+  besides the tune shop's two (`test_menu_text_stays_inside_its_panels`,
+  with the career given the longest mark). Screenshots before / after:
+  `<resume>/int17_shots/home_mark_*.png`, `drivers_mark_*.png`.
+- **A1-3, OPTIONS' level text** (`menu.asm` opt_lv_detail_far): MAX nX
+  says "HARD, AND RIVALS UP TO +N0%" from MAX 5X (`LV_HELD_N`, the first
+  level with a rival held at an engine limit) and "+N0%" below, where it is
+  every rival's figure; HARD's reads "QUICKER RIVALS, NO EASING, / DEAR
+  RESCUES, SLOWER RUN-OFF / TOP TWO OPEN THE NEXT" (the caps as figures in
+  the career's unit do not fit three rows of 28).
+  `test_options_describes_each_level_without_overstating` reads all eleven
+  from VRAM and works the first held level out from every HARD field.
+- **A1-4, the tests' read surface**: the DEBUG "writes nothing" tests also
+  read every cartridge-RAM byte's write counter (`fgt_drive`
+  `battery_writes` / `assert_no_battery_writes`; the instrument checked by a
+  new career's save); `test_a_grand_final_won_at_max_9x_through_options_
+  plays_the_whole_ending` (MAX 9X on OPTIONS, the hook never written: its
+  prize, the mark 11, no unlock line, unskipped with tick / budget /
+  fireworks every frame — 1,380 frames, the dearest 230 of 262 lines,
+  fireworks mean 72.3 / most 84 against NORMAL's 12.5 / 18); the MAX 9X
+  whole race needs all five rivals home under their own power (CF_PLACE
+  read every frame: home on frames 5,642..6,108, the player 6th on 9,186).
+- **A1-5, the stock-lap check** re-scoped: `solo_laps.json` keeps each
+  key's floor hash ("floors": `solo_laps.floor_hash`, the map, flags and
+  path blobs), stamped from the frozen builds the record names
+  (`solo_laps.py floor`; `measure` stamps new keys); the test compares a
+  circuit only on the same floor and prints why it skips the rest: PINE
+  RIDGE, RED MESA, SAKURA RING compared (green); GRAND CIRCUIT, NEON
+  HARBOR, SUNSET BAY skipped as moved.
+- **A1-1, each MAX level a fresh climb** (the owner's decision, option B,
+  built the simpler way): NORMAL and HARD keep the shared `SV_PROG`; a MAX
+  level already won has every event; the top open MAX level has its own
+  run, `SV_MRUN` (byte 67, spare until then, summed: the newest event in
+  the low nibble, the run's level in the high one; another level's run, or
+  an older career's 0, reads as ROOKIE CUP 1). A win in the run's newest
+  event opens the next there; the top level's GRAND FINAL won opens the
+  next level and RESULTS starts its run at ROOKIE CUP 1 (HARD's win starts
+  MAX's); MAX 9X's run stays. EVENTS and RESULTS read `fgt_prog_far`; the
+  load clamp normalises the byte in work RAM; DEBUG opens every event at
+  every level, writing nothing. OPTIONS: NEW CLIMB: A WIN OPENS NEXT.
+  design.md §1.2 "Difficulty". Tests in max modes (the rule on the run;
+  the climb across a power cycle, HARD untouched; an int16 career loading
+  at ROOKIE CUP 1 with 0 battery writes; DEBUG) and the ending (HARD's win
+  starts MAX's climb; MAX's win opens MAX 2X at ROOKIE CUP 1, MAX keeping
+  every event).
+Gates on the final tree: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+(ROM0 1,465 B free, 1,075 on the profiling build; FARCODE 20,029 B free; 1
+unreachable site noted, pre-existing), `cleanroom`, `width-check` (0
+findings), `tick-check`, `time-check`, `map-check` (0 NEW). Builds
+`<resume>/builds/superforge_gt_int17_fee3d4ed.sfc` / `..._silent_5aa5caa2.sfc`.
+Summary lines, verbatim:
+
+```
+tests/test_forge_gt_max_modes.py: 23 passed in 395.68s (0:06:35)
+tests/test_forge_gt_ending.py:    14 passed in 456.22s (0:07:36)
+tests/test_forge_gt_frontend.py:  41 passed in 399.17s (0:06:39)
+tests/test_forge_gt_gearing.py:   12 passed in 153.29s (0:02:33)
+```
+
 **int16: int14, the difficulty ladder and the ending, merged and connected**
 (`claude/fgt-int16`: `claude/fgt-int14` (`dc1179f9`), then
 `claude/fgt-max-modes` (`24b3c3db`), then `claude/fgt-ending` (`521eec48`),
@@ -231,7 +298,8 @@ same six GRAND CIRCUIT cells on int12's and int13's laps file): its
 and int14's GRAND CIRCUIT floors moved the stock laps 2-5 %. The remedy is
 int10's: re-measure the before-laps on a build of the current floor without
 the gearing — a build that no longer exists (the gearing is under every
-change since int9).
+change since int9). (int17: re-scoped instead — compared on the same floor
+only, by each key's floor hash; green on the three unmoved circuits.)
 
 **int14: the corner sweep; GRAND CIRCUIT walled; NORMAL GRAND FINAL's field**
 (`claude/fgt-int14`, from the int13 audit-2's branch `578075d3`; ROM and
@@ -611,11 +679,16 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+**int17's open items**:
+0. The stock-lap check compares three circuits of six; re-measuring the
+   "before" laps on the current floors needs a build without the gearing
+   (none exists), so GRAND CIRCUIT, NEON HARBOR and SUNSET BAY stay skipped
+   unless the owner wants all six.
+1. The MAX climb is new play: nobody has judged by hand how a fresh climb
+   per level feels on the money (prizes x (1 - p) from ROOKIE CUP 1 again).
+
 **int16's open items**:
-0. `test_each_stock_car_laps_as_it_did_before_int9` red since int12 (above):
-   re-base its GRAND CIRCUIT "before" laps on a build of the current floor
-   without the gearing, or tie the baseline to its floor's md5 and skip a
-   cell whose floor moved.
+0. (int17: done — re-scoped on the floor hash.) `test_each_stock_car_laps_as_it_did_before_int9`.
 1. The unlock rule reads the CHAMPION mark, so a career that won the final
    at MAX 9X has every level; a career whose mark was raised by the US_ENDLV
    test hook (tests only) opens levels it never raced. Nothing in the game
