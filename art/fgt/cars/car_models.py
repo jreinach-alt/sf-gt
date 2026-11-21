@@ -39,9 +39,114 @@ def pico_13(kit):
     box(kit, "intake", (0, HL - 0.02, 0.41), (0.90, 0.06, 0.08), "tyre")
 
 
+def _ovoid(kit, name, c, r, role, rot=(0.0, 0.0, 0.0), seg=12, rings=8):
+    """An ellipsoid built from explicit rings (a lathe about Z), so its faces
+    come out in the same order in every Blender process — unlike
+    bmesh.ops.create_uvsphere (see showroom/det_mesh.py)."""
+    pts = []
+    for i in range(1, rings):
+        th = math.pi * i / rings                    # from the top down
+        z, rr = math.cos(th), math.sin(th)
+        pts.append([(r[0] * rr * math.cos(2 * math.pi * k / seg),
+                     r[1] * rr * math.sin(2 * math.pi * k / seg), r[2] * z)
+                    for k in range(seg)])
+    pts.reverse()                                   # bottom ring first
+    verts, faces, roles = CL.loft(pts, lambda i, j: role, cap0=role, cap1=role)
+    ob = CL.make_obj(kit, name, verts, faces, roles, smooth=60.0)
+    ob.location = c
+    ob.rotation_euler = rot
+    return ob
+
+
+def _limb(kit, name, p0, p1, radius, role, sym=False, seg=8):
+    """A round-ended rod from p0 to p1 (an arm). sym: also its mirror in X."""
+    from mathutils import Vector
+    out = []
+    for sx in ((1, -1) if sym else (1,)):
+        a = Vector((p0[0] * sx, p0[1], p0[2]))
+        b = Vector((p1[0] * sx, p1[1], p1[2]))
+        d = b - a
+        q = d.to_track_quat("Z", "Y")
+        L = d.length
+        rings = []
+        for zz, rr in ((-radius * 0.7, radius * 0.6), (0.0, radius), (L, radius),
+                       (L + radius * 0.7, radius * 0.6)):
+            rings.append([(rr * math.cos(2 * math.pi * k / seg),
+                           rr * math.sin(2 * math.pi * k / seg), zz) for k in range(seg)])
+        verts, faces, roles = CL.loft(rings, lambda i, j: role, cap0=role, cap1=role)
+        ob = CL.make_obj(kit, name, verts, faces, roles, smooth=60.0)
+        ob.location = a
+        ob.rotation_euler = q.to_euler()
+        out.append(ob)
+    return out
+
+
+def driver(kit, hip=(0.0, -0.56, 0.66)):
+    """An original racing driver for an open car, seated on the centre line
+    (an off-centre figure would jump seats where the engine mirrors a frame).
+
+    The look is a stock-car racing firesuit: a one-piece suit in the car's own
+    paint (palette ramp 1..5, so a paint swap dresses the driver too) with
+    blocky panels — darker side panels and a dark band across the back, two
+    plain white chest patches (no lettering) — a white full-face helmet with a
+    dark visor and a paint-coloured crest stripe, a black collar and black
+    gloves on a black wheel. Only the car's existing palette roles are used:
+    body / bodydk (suit), lamp (white: helmet, patches), glass (visor),
+    tyre (black: collar, gloves, wheel). Proportions are a little heroic
+    (big helmet, broad shoulders) so the figure reads at 15 px a unit."""
+    hx, hy, hz = hip
+    sh_y, sh_z = hy - 0.10, hz + 0.50               # shoulder line, leaning back a touch
+    # legs, under the scuttle: mostly hidden, but the cockpit is open above them
+    box(kit, "drv_thigh", (0.0, hy + 0.32, hz + 0.04), (0.44, 0.62, 0.17), "body", bevel=0.05)
+    # torso: wider at the shoulders, leaning back with the seat
+    box(kit, "drv_torso", (0.0, hy - 0.05, hz + 0.27), (0.50, 0.30, 0.50), "body",
+        rot=(0.16, 0, 0), taper=(1.22, 0.95), bevel=0.07)
+    # the dark band across the back, just under the shoulder blades, and the
+    # dark side panels (white here merged with the helmet at sprite scale)
+    box(kit, "drv_backband", (0.0, hy - 0.205, hz + 0.29), (0.54, 0.04, 0.10), "bodydk",
+        rot=(0.16, 0, 0), taper=(1.10, 1.0))
+    box(kit, "drv_flank", (0.272, hy - 0.05, hz + 0.25), (0.03, 0.24, 0.40), "bodydk",
+        rot=(0.16, 0, 0), sym=True)
+    # two plain white chest patches (blocks, no lettering), one each side: the
+    # figure stays left-right symmetric, as every model must
+    box(kit, "drv_patch", (0.12, hy + 0.112, hz + 0.36), (0.13, 0.03, 0.09), "lamp",
+        rot=(0.16, 0, 0), sym=True)
+    # shoulders: round caps in the suit colour
+    _ovoid(kit, "drv_shoulder", (0.25, sh_y, sh_z - 0.03), (0.11, 0.13, 0.09), "body")
+    _ovoid(kit, "drv_shoulder", (-0.25, sh_y, sh_z - 0.03), (0.11, 0.13, 0.09), "body")
+    # the collar
+    box(kit, "drv_collar", (0.0, sh_y, sh_z + 0.03), (0.22, 0.20, 0.07), "tyre", bevel=0.03)
+    # the helmet: white, a dark visor across its face, a paint-colour crest stripe
+    head = (0.0, sh_y + 0.01, sh_z + 0.20)
+    _ovoid(kit, "drv_helmet", head, (0.165, 0.185, 0.165), "lamp", seg=16, rings=10)
+    # the visor and the crest are narrow ellipsoids just proud of the shell, so
+    # they follow its curve: a band round the front, a stripe over the top
+    _ovoid(kit, "drv_visor", (0.0, head[1] + 0.03, head[2] + 0.02), (0.150, 0.180, 0.10),
+           "glass", seg=16, rings=10)
+    _ovoid(kit, "drv_crest", (0.0, head[1], head[2] + 0.006), (0.048, 0.196, 0.176),
+           "body", seg=16, rings=10)
+    # the wheel: a black ring standing in front of the chest, on its column
+    wc = (0.0, hy + 0.40, hz + 0.33)
+    ring = hoop(kit, "drv_wheel", (0.0, 0.0, 0.0), 0.17, 0.028, "tyre", sweep=2 * math.pi,
+                seg=16)[0]
+    ring.location = (wc[0], wc[1], wc[2] - 0.17)
+    ring.rotation_euler = (-0.40, 0, 0)
+    _limb(kit, "drv_column", (0.0, wc[1] + 0.02, wc[2] - 0.17), (0.0, wc[1] + 0.40, wc[2] - 0.12),
+          0.03, "tyre")
+    # arms: shoulder -> elbow -> a black glove at ten-to-two on the rim
+    elbow = (0.30, hy + 0.12, hz + 0.24)
+    glove = (0.15, wc[1] - 0.02, wc[2] + 0.02)
+    _limb(kit, "drv_upper", (0.27, sh_y + 0.02, sh_z - 0.05), elbow, 0.065, "body", sym=True)
+    _limb(kit, "drv_fore", elbow, (glove[0] + 0.02, glove[1] - 0.06, glove[2] - 0.02), 0.055,
+          "body", sym=True)
+    _ovoid(kit, "drv_glove", glove, (0.055, 0.06, 0.06), "tyre")
+    _ovoid(kit, "drv_glove", (-glove[0], glove[1], glove[2]), (0.055, 0.06, 0.06), "tyre")
+
+
 def sparra_rs(kit):
     """1 — SPARRA RS: small light open roadster. Long bonnet, an open tub set
-    well back, a framed windscreen, two seats and two chrome roll hoops."""
+    well back, a framed windscreen, a single centre seat with its driver (see
+    `driver`), and two chrome roll hoops either side of the driver's head."""
     CL.build_body(kit, dict(
         plan=[(-HL, 0.93), (-1.0, 1.0), (0.3, 0.98), (HL, 0.90)],
         rc_r=0.30, cl_r=0.40, rc_f=0.42, cl_f=0.60,
@@ -52,12 +157,13 @@ def sparra_rs(kit):
     tub = box(kit, "tub", (0, -0.42, 1.00), (1.42, 1.02, 0.66), "tyre", bevel=0.06)[0]
     CL.cut(kit, kit.body, tub)
     CL.add_wheels(kit, [-1.18, 1.22], radius=0.33, width=0.28, outer=0.985, wedges=4)
-    # seats and their headrests, showing above the rear deck
-    box(kit, "seat", (0.36, -0.74, 0.86), (0.46, 0.18, 0.52), "trim", sym=True, bevel=0.05,
-        rot=(0.12, 0, 0))
-    box(kit, "squab", (0.36, -0.46, 0.72), (0.46, 0.44, 0.10), "trim", sym=True, bevel=0.03)
+    # one centre seat (the driver sits on the centre line) and its driver
+    box(kit, "seat", (0, -0.84, 0.88), (0.60, 0.16, 0.56), "trim", bevel=0.05,
+        rot=(0.16, 0, 0))
+    box(kit, "squab", (0, -0.50, 0.62), (0.60, 0.46, 0.10), "trim", bevel=0.03)
+    driver(kit)
     box(kit, "dash", (0, 0.04, 0.86), (1.30, 0.14, 0.12), "trim", bevel=0.03)
-    hoop(kit, "hoop", (0.36, -0.90, 0.90), 0.19, 0.04, "lamp", sym=True, squash=1.15)
+    hoop(kit, "hoop", (0.47, -0.90, 0.90), 0.15, 0.04, "trim", sym=True, squash=1.15)
     # the windscreen: a body-colour frame with the glass standing just proud of it
     box(kit, "wsframe", (0, 0.16, 1.05), (1.58, 0.05, 0.41), "body", rot=(0.62, 0, 0),
         taper=(0.90, 1.0), bevel=0.01)

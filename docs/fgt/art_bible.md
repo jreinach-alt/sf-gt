@@ -116,7 +116,7 @@ frames have to hold up there first.
 | id | name | archetype |
 |---|---|---|
 | 0 | PICO 13 | compact front-drive hatchback — the starter |
-| 1 | SPARRA RS | small light open roadster |
+| 1 | SPARRA RS | small light open roadster — one centre seat, its driver in view |
 | 2 | HALCYON C | 2+2 sport coupe |
 | 3 | BISON V8 | heavy muscle coupe |
 | 4 | GLACIER X4 | all-wheel-drive rally saloon |
@@ -125,6 +125,21 @@ frames have to hold up there first.
 | 7 | AEGIR LM | closed-cockpit endurance prototype |
 
 Each must read as its archetype from its silhouette alone at 30 px wide.
+
+**The driver (open cars).** The SPARRA RS is the one car whose cockpit is
+open, so its driver is modelled (`car_models.driver`): an original figure in a
+stock-car racing firesuit look — a white full-face helmet with a dark visor
+and a paint-coloured crest stripe, a one-piece suit in the car's own paint
+(ramp 1..5, so a paint swap dresses the driver too) with darker side panels,
+a dark band across the back and two plain chest patches (blocks, no
+lettering), a black collar and black gloves on a black wheel. It uses only the
+car's existing palette roles (lamp white, glass, body, bodydk, tyre) — never
+the spoke pair (10/11, swapped to turn the wheels) or the tail-lamp red (13,
+brightened under braking), which would make the driver flicker or flash. It
+sits on the CENTRE LINE: an off-centre driver would change seats wherever the
+engine mirrors a frame (and the end-on views must be symmetric). The helmet is
+the read at sprite scale — the largest lamp-white patch in every view, about
+5 px across at tier 0; by tier 5 it is a pixel or two.
 
 **View angles.** `a = 0..32`, yaw = `a * 5.625` degrees. `a = 0` is the car
 seen from directly behind; increasing `a` turns the car's nose to the viewer's

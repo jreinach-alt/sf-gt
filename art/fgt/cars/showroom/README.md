@@ -225,6 +225,13 @@ nothing is wrong in the ROM; but a re-render there is not reproducible until
 on each object at the end of `ellipsoid`). I did not touch it — it is outside
 this task and could change race frames by a pixel.
 
+(Later: the race pipeline's `render_car.py` now calls `det_mesh.install()`
+too, so its re-renders are reproducible. It went in with the SPARRA RS's
+driver, when only model 1 was re-rendered; the other seven models' race
+strips were not re-rendered and still carry whatever diagonal their own run
+picked. The driver's own round parts are built from explicit rings
+(`car_models._ovoid`), never `create_uvsphere`.)
+
 ## What is not right, or is the lead's call
 
 1. **The car is small for the room.** The backdrop is drawn at 26.4 px per
