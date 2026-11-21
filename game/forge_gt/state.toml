@@ -237,6 +237,14 @@ pmsnd   = "u16"          # ...the audio driver's state for its sounds: 0 held
                          # 2 PAUSE_MUSIC_PLAY_SFX to send, 3 effects play
                          # (the music still held) — fgt_snd.asm fgsn_menu
 pmsfx   = "u16"          # ...a menu sound it wants played: SFX id + 1 (0: none)
+pmtil   = "u16"          # ...non-zero: its glass block is staged into the
+                         # start lights' cell A and its panel sprites are up
+pmcls   = "u16"          # ...non-zero: a resume waits for the upload stage
+                         # to be free (the lights' cell is restored before the
+                         # race goes on)
+pmcg    = "u16[16]"      # ...CGRAM 240..255 as the scene's enter found them
+                         # (the panel's colours go there; the exit writes
+                         # these back)
 accrow  = "u16[192]"      # the six cars' acceleration rows: 32 speed bands
                          # each, built at the arm from the car's engine and
                          # gearbox (fgt_race.asm fgtr_stats; CF_ACCROW is a

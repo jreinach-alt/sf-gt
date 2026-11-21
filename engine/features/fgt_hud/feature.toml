@@ -37,6 +37,21 @@ name = "fgt_hud_oam"
 sprites = 24
 at = 0
 
+# THE PAUSE MENU's glass panel (fgt_pause.asm): the front end's panel tiles as
+# 16x16 sprites behind the menu's BG3 text. Its colours, loaded at the scene's
+# enter from the HOME screen palette's panel slot (what CGRAM held here is
+# written back at the exit), and its sprites, behind the cars' in OAM: the
+# panel ends above every line a car is drawn on.
+[[claims.cgram]]
+name = "fgt_pm_pal"
+words = 16
+at = 240                 # OBJ palette 7
+
+[[claims.oam]]
+name = "fgt_pm_oam"
+sprites = 24             # three rows of eight 16x16
+at = 64
+
 # the enter-time uploads (forced blank), on a declared channel
 [[claims.dma_init]]
 name = "fgt_hud_up"

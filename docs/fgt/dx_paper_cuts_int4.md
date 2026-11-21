@@ -1124,3 +1124,47 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   again.** It refused a heredoc preview script and a heredoc append to this
   file. The workaround was the Write and Edit tools. This is the same as
   int17 audit-2's entry.
+
+### the pause menu in the front end's glass panel (2026-11-20)
+
+- **surprise / MEDIUM — int8's PAUSE banner left "PAU" on the red start
+  lights.** The banner patch is uploaded at FGT_ROBJ_BANNER, which shares
+  the top rows of the red lights' cell B. After a pause on the grid the reds
+  came back with the banner's letters on them. int8's grid test checked only
+  that the lights were large sprites in OAM, not which tiles they showed (an
+  indirect-evidence test). Restoring the cell was not enough on the first
+  try: the HUD's WANT for the banner stayed PAUSE on the grid, so the next
+  `fgth_stage` fetched the banner again over the restored reds. The grid
+  restore now clears the banner's HAVE and WANT. The test reads the reds'
+  OBJ tiles in VRAM against the ROM image. ~20 min.
+- **surprise / LOW — the race has no 8x8 sprite.** OBSEL is size pair 3
+  (16x16 / 32x32), and a 5-row panel is 40 lines tall, so 16x16 sprites need
+  either a doubled row (32 slivers on those lines, more with the minimap's
+  dots) or a 6-row panel. I took 6 rows, ending at line 87, above every
+  line a car is drawn on. The OBJ budget table in art_bible.md already says
+  "no 8x8 sprite", but it is easy to miss when the plan starts from the
+  front end's 8x8 BG cells.
+- **surprise / LOW — a sprite's OAM Y is its first picture line here.** BG3
+  text row r starts at line 8r because BG3VOFS is -1 (fgt_text_bg). My
+  first OAM table used Y = line - 1 out of SNES habit, and the panel sat one
+  line above its text. The screenshot showed it at once. One sentence in the
+  art bible's OBJ section would save the next sprite-on-text layout.
+- **clunky / LOW — a global equate used as an `.incbin` offset inside
+  `.scope race` must be written `::NAME`.** Unqualified, ca65 says "Constant
+  expression expected" (it opens a scope-local forward symbol). This is the
+  same scope trap as int8's `SM_SWITCH` entry, in a new place.
+- **easy / LOW — the front end's panel colours are in every screen palette's
+  slot 1.** `fgt_ui_home_pal.bin` + 32 B is the panel palette for colours
+  1..15. Colour 0 differs from `fgt_ui_panels_pal.bin`, because a screen's
+  colour 0 is its backdrop, so a "same colours" check compares 1..15. No new
+  ROM claim was needed for the panel's colours.
+- **easy / LOW — `dropped_sprite_pixels` (tests/fgt_drive.py) is the right
+  guard for any new sprite layer.** It models the 34-sliver limit and the
+  drop order and counts only opaque pixels lost. The panel tests call it on
+  the grid and while racing.
+- **clunky / LOW — tick-check flagged the word "frame" in a `state.toml`
+  comment** (`pmcls`: "waits a frame for the upload stage"). Rewording it
+  cleared the finding. It is cheap, but the gate reads prose in comments.
+- **clunky / LOW — the worktree guard refused heredocs and compound commands
+  again** (the same entry as int16 audit-1 to int17 audit-2). Scripts went
+  through the editor tools. ~5 min.

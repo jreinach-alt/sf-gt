@@ -8,11 +8,13 @@
 ;   text row 2:                       g (the gear)  KM/H (or MPH)
 ;   text rows 4..11, cols 23..30: the minimap (64 tiles of the text CHR)
 ;
-;   OAM  0..5   the start lights (three 32x32) OR a banner (up to six 16x16)
+;   OAM  0..5   the start lights (three 32x32) OR a banner (up to six 16x16;
+;               PAUSE's higher up, on the pause menu's panel: fgt_pause.asm)
 ;        6..7   the position badge
 ;        8..10  the speed, three digits
 ;       11..16  the rev bar, two segments a sprite
-;       17      the corner arrow
+;       17      the corner arrow (hidden while paused: the PAUSE banner
+;               hangs where it does)
 ;       18..23  the minimap dots: the player, then the rivals
 ;
 ; The including ROM supplies at global scope: fgt_race_obj_bin, fgt_hud_obj_bin,
@@ -77,6 +79,9 @@ HD_LIGHT_X  = 24                        ; the three gantries, clear of the
 HD_LIGHT_DX = 56                        ; minimap on the right
 HD_LIGHT_Y  = 30
 HD_BANNER_Y = 50
+HD_PAUSE_Y  = 24                        ; ...the PAUSE banner's: lines 24..39,
+                                        ; on the pause panel's top edge (line
+                                        ; 40), under the rev bar's art (to 23)
 HD_MAP_COL  = 23                        ; the minimap's top-left text cell
 HD_MAP_ROW  = 4
 HD_MAP_X    = HD_MAP_COL * 8
@@ -301,7 +306,7 @@ fgth_arm_far:
     stz a:HD_OAM_HI + 0
     stz a:HD_OAM_HI + 2
     stz a:HD_OAM_HI + 4
-    jmp fgpm_arm_far                    ; the pause menu's glyphs and state
+    jmp fgpm_arm_far                    ; the pause menu's state and colours
                                         ; (fgt_pause.asm; it rtl's for us)
 .popseg
 
@@ -797,6 +802,11 @@ fgth_call:
     sec
     adc #128                            ; x of the first: 128 - n * 8
     ora #(HD_BANNER_Y << 8)
+    ldy z:US_PAUSE                      ; (Y is free: the record is read)
+    beq :+
+    eor #((HD_BANNER_Y ^ HD_PAUSE_Y) << 8)   ; PAUSE: on the menu's panel
+:   .a16
+    .i16
     sta z:HD_T1
     lda #(FGT_ROBJ_BANNER | HD_ATTR)
     sta z:HD_T2
@@ -849,10 +859,12 @@ fgth_call:
 ; The line's own heading HD_ARROW_NEAR waypoints on, against its heading
 ; HD_ARROW_SPAN further: which way the road turns there and how hard. One
 ; 16x16 sprite, three strengths a side; nothing on a straight, on the grid,
-; under the start lights or after the flag. In/out A16 I16.
+; under the start lights, while paused or after the flag. In/out A16 I16.
 fgth_arrow:
     .a16
     .i16
+    lda z:US_PAUSE
+    bne @hide                           ; (the PAUSE banner hangs there)
     lda z:US_PHASE
     cmp #1
     bne @hide
