@@ -627,8 +627,8 @@ ALL_OUT_DRIVERS = ("FLATOUT", "FULL", "RUSH", "PUSH",
 # "rubber-band"); none on a MAX level (pure challenge) or on an ALL-OUT circuit.
 RB_SHIFT = 1                       # a band is two waypoints (about 96 texels)
 RUBBER_BAND = {
-    "NORMAL": (0, 8, 16, 24, 32, 40, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48),
-    "HARD":   (0, 2, 4, 6, 9, 12, 15, 18, 21, 24, 24, 24, 24, 24, 24, 24),
+    "NORMAL": (0, 4, 12, 20, 28, 36, 44, 48, 48, 48, 48, 48, 48, 48, 48, 48),
+    "HARD":   (0, 2, 5, 10, 14, 18, 21, 24, 24, 24, 24, 24, 24, 24, 24, 24),
 }
 RB_N = len(RUBBER_BAND["NORMAL"])
 assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted(r)
