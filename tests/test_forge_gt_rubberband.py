@@ -131,15 +131,16 @@ def sat_on_grid(event: int, level: int, seconds: int, each):
 # --- 1. the table ------------------------------------------------------------------
 def test_the_rom_holds_each_difficultys_table():
     """The ROM's rows are the catalogue's (gen_game_data RUBBER_BAND), and
-    the rules the record states hold for them: none in the first bands (close
-    racing is the cars' own pace), never less easing further ahead, HARD
+    the rules the record states hold for them: none in the first band (a
+    rival level with the player or a waypoint ahead: close racing is the
+    cars' own pace), never less easing further ahead, HARD
     milder than NORMAL in every band and at the cap, the cap under a quarter
     of the pace."""
     normal, hard, shift = rb_rows()
     assert normal == CAT.RUBBER_BAND["NORMAL"] and hard == CAT.RUBBER_BAND["HARD"], (normal, hard)
     assert shift == CAT.RB_SHIFT
     for row in (normal, hard):
-        assert row[0] == row[1] == 0, row
+        assert row[0] == 0, row
         assert list(row) == sorted(row) and row[-1] < 64, row
     assert all(h <= nm for h, nm in zip(hard, normal)) and hard[-1] < normal[-1]
 
@@ -188,7 +189,7 @@ def test_max_has_no_rubber_band():
                 eased.append((i, c["ST"], c["TGT"], c["TGTE"]))
 
     sat_on_grid(0, MAX, 30, each)
-    assert far[0] >= 4 << CAT.RB_SHIFT << 2, f"the field never got away ({far[0]} waypoints)"
+    assert far[0] >= (CAT.RB_N - 1) << CAT.RB_SHIFT, f"the field never got away ({far[0]} waypoints)"
     assert not eased, f"a rival eased on MAX: {eased[:5]}"
 
 

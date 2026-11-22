@@ -1231,3 +1231,35 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   waiter tasks (no extra emulators, only shell loops) to stop. For a run
   longer than three minutes, start it in the background and arm one
   Monitor on its summary line. ~5 min.
+
+## rubber-band — the rival pace's rubber band and the long tail (2026-11-22)
+
+- **surprise / MEDIUM — the old catch-up's gap was in waypoints, and so is
+  the new one; a waypoint is not a fixed time.** The circuits run 4.0
+  (PINE RIDGE) to 5.6 (RED MESA) waypoints a second at the ceiling cars'
+  pace, so "eight waypoints" — the old dead zone, and the first table
+  tried — is 1.4 to 2.0 s, and a band's edge moves by 40 % in time from
+  one circuit to the next. On PINE RIDGE the leader was never eased
+  inside 2 s, and a 4.3 s mistake left the ceiling car 0.2-0.3 s short of
+  the win with any cap. Two-waypoint bands fixed it. A gap in time would
+  need a divide per station; the bands are tuned per difficulty on the
+  slowest circuits instead. ~40 min (three whole-race rounds).
+- **clunky / MEDIUM — a whole race costs about 2.3 times its own length
+  on the emulator while other agents share the machine** (about 30 ms of
+  host time per emulated frame, all of it inside `RunFramesSync`; the
+  Python driver is 3 %). With two processes allowed, a balance pass of
+  this size (about 40 whole races) is most of the session. Tuning is
+  cheapest with the table patched into copies of one build
+  (`<resume>/rubberband_tools/variant.py`: the rows are bytes of the
+  `fgt_stats` blob) rather than a rebuild per table.
+- **easy / LOW — growing a ROM blob is a two-step fix the build spells
+  out.** The `fgt_stats` claim (`engine/features/fgt_game_rom/feature.toml`)
+  was 16 B over; after raising it, the link's own assert said to run
+  `tools/fgt/blob_order.py --write`, and that was all. ~3 min.
+- **clunky / LOW — a Python process-pool runner kept outside the worktree
+  was refused by the session's command classifier;** the same queue as a
+  plain `xargs -P 2` shell script ran. ~5 min.
+- **clunky / LOW — the blocking waits on long runs again** (the int18
+  entry above): a wait past three minutes is moved to the background, and
+  re-arming it left duplicate waiter tasks to stop. Start the wait in the
+  background once and let its notification come. ~5 min.

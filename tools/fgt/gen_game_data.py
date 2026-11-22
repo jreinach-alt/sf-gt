@@ -633,9 +633,12 @@ RUBBER_BAND = {
 RB_N = len(RUBBER_BAND["NORMAL"])
 assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted(r)
            for r in RUBBER_BAND.values())
-# ...except on an ALL-OUT circuit: there the rivals go flat out whatever the
-# player does — the owner's round 4: "those cars should go ALL out there, full
-# speed, like I do" (NEON HARBOR: docs/audit/forge_gt-round4-race-impl.md).
+# On an ALL-OUT circuit the rivals go flat out — the owner's round 4: "those
+# cars should go ALL out there, full speed, like I do" (NEON HARBOR:
+# docs/audit/forge_gt-round4-race-impl.md) — and the rubber band is one level
+# milder there (fgtr_arm): HARD's row on NORMAL, none on HARD. (Exempt, a
+# 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
+# it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
 ALL_OUT_TRACKS = (2,)
 
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
