@@ -2273,10 +2273,12 @@ byte from either. CPU reads of data are 2 clocks a byte cheaper, so frames
 cost slightly less. Nothing in the game's state depends on that; the
 lockstep comparison below shows it.
 
-**Room.** Every int18 claim fits in the first 4 MB (U0 and L0, less the
-three linker windows). Windows 128..191 hold no claim: **63 windows,
-2,064,384 B, free for the variants**. A bank-tiled variant world (8
-windows) fits in either U1 (31 windows) or L1 (32).
+**Room.** Every int18 claim (166 of them, 4,087,356 B) still fits in the
+first 4 MB's 126 data windows (U0 and L0 less ROM0 and FARCODE), with
+41,412 B to spare there; int18's 125 LoROM windows had 8,644 B. Windows
+128..191 hold no claim: **63 windows, 2,064,384 B**, so 2,105,796 B in all
+are free for the variants. A bank-tiled variant world (8 windows) fits in
+U1 (31 windows) or L1 (32).
 
 **Proven.**
 
