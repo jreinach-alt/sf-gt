@@ -628,7 +628,7 @@ ALL_OUT_DRIVERS = ("FLATOUT", "FULL", "RUSH", "PUSH",
 RB_SHIFT = 1                       # a band is two waypoints (about 96 texels)
 RUBBER_BAND = {
     "NORMAL": (0, 4, 12, 20, 28, 36, 44, 48, 48, 48, 48, 48, 48, 48, 48, 48),
-    "HARD":   (0, 2, 5, 10, 14, 18, 21, 24, 24, 24, 24, 24, 24, 24, 24, 24),
+    "HARD":   (0, 2, 5, 12, 18, 22, 26, 30, 32, 32, 32, 32, 32, 32, 32, 32),
 }
 RB_N = len(RUBBER_BAND["NORMAL"])
 assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted(r)
