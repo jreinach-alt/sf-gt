@@ -139,6 +139,13 @@ def pack_cars(src: Path) -> list[str]:
             if not m_:
                 sys.exit(f"pack: fgt_car_meta.inc lacks FGT_CAR_T{t}_{f}")
             out.append(f"FGT_CAR_T{t}_{f} = {m_.group(1)}")
+    # the palette roles the engine paints (fgt_cars / fgt_show: the wheels'
+    # neighbours, and the SPARRA RS's two seats)
+    for name in ("PAL_LAMP", "PAL_TRIM", "SEAT_MODEL", "PAL_SEAT_L", "PAL_SEAT_R"):
+        m_ = re.search(rf"^FGT_CAR_{name}\s*=\s*(\d+)", meta, re.M)
+        if not m_:
+            sys.exit(f"pack: fgt_car_meta.inc lacks FGT_CAR_{name}")
+        out.append(f"FGT_CAR_{name} = {m_.group(1)}")
     print(f"cars: models {have} present, {used} B of frames")
     return out
 

@@ -46,17 +46,20 @@ import rig_const as RC  # noqa: E402
 
 M = RC.MAT_ID
 CAR_IDS = [M["body"], M["glass"], M["tyre"], M["spokeA"], M["spokeB"],
-           M["lamp"], M["tail"], M["trim"], M["bodydk"]]
+           M["lamp"], M["tail"], M["trim"], M["bodydk"], M["seatL"], M["seatR"]]
 
 # vote weight per material, per tier group: small features must not vanish
 VOTE = {
     "near": {"body": 1.0, "bodydk": 1.0, "glass": 1.15, "tyre": 1.0, "spokeA": 1.3,
-             "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9},
+             "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9,
+        "seatL": 1.7, "seatR": 1.7},
     "far": {"body": 1.0, "bodydk": 1.0, "glass": 1.3, "tyre": 1.1, "spokeA": 1.2,
-            "spokeB": 1.2, "lamp": 1.6, "tail": 2.6, "trim": 0.7},
+            "spokeB": 1.2, "lamp": 1.6, "tail": 2.6, "trim": 0.7,
+            "seatL": 1.6, "seatR": 1.6},
     # at 5..7 px the paint has to win: black parts only where they fill the pixel
     "tiny": {"body": 1.0, "bodydk": 1.0, "glass": 1.1, "tyre": 0.55, "spokeA": 0.6,
-             "spokeB": 0.6, "lamp": 1.2, "tail": 2.6, "trim": 0.45},
+             "spokeB": 0.6, "lamp": 1.2, "tail": 2.6, "trim": 0.45,
+             "seatL": 1.2, "seatR": 1.2},
 }
 # brightness = SUN * sunlight + SKY * open-sky fraction; thresholds between
 # ramp steps. With these, a roof lands on body step 4, a face square to the
@@ -85,6 +88,8 @@ def load_palette(model):
     doc = json.loads((HERE / "paints.json").read_text())
     pal = [(255, 0, 255)] + [tuple(c) for c in doc["models"][model]["ramp"]]
     pal += [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
+    for i, c in doc["models"][model].get("own", {}).items():
+        pal[int(i)] = tuple(c)          # the SPARRA RS's two seat entries
     return pal
 
 
@@ -115,7 +120,8 @@ def quantise(raw, ss, cfg):
     body = np.minimum(np.digitize(lum, BODY_T) + 1, cfg.get("top_step", 5))
     glass = np.digitize(lum, GLASS_T) + 6
     fixed = {M["tyre"]: RC.IDX_TYRE, M["spokeA"]: RC.IDX_SPOKE_A, M["spokeB"]: RC.IDX_SPOKE_B,
-             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM}
+             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM,
+             M["seatL"]: RC.SEAT_TMP_L, M["seatR"]: RC.SEAT_TMP_R}
     out = np.where(win == M["body"], body, out)
     out = np.where(win == M["bodydk"], np.maximum(body - 1, 1), out)
     out = np.where(win == M["glass"], glass, out)
@@ -180,7 +186,8 @@ def symmetrise(img):
     """Force left-right symmetry (the a = 0 and a = 32 views)."""
     w = img.shape[1]
     out = img.copy()
-    out[:, w // 2:] = img[:, :w // 2][:, ::-1]
+    out[:, w // 2:] = RC.seat_mirror(img[:, :w // 2][:, ::-1]) if img.dtype == np.uint8 \
+        else img[:, :w // 2][:, ::-1]
     return out
 
 
@@ -235,7 +242,7 @@ def do_tier(model, t, work, strict=True, frames=None, report=None):
         img, car, shadow = quantise(raw, ss, cfg)
         if a in (0, RC.N_ANGLES - 1):
             img, car, shadow = symmetrise(img), symmetrise(car), symmetrise(shadow)
-        img = finish(img, car, shadow, cfg)
+        img = RC.seat_finish(finish(img, car, shadow, cfg), model)
         e = extent(img)
         ext = [min(ext[0], e[0]), max(ext[1], e[1]), min(ext[2], e[2]), max(ext[3], e[3])]
         strip[:, a * bw:(a + 1) * bw], lost = crop(img, car | shadow, bw, bh,
@@ -254,7 +261,7 @@ def do_show(model, work):
     raw = np.asarray(Image.open(work / f"car{model}_show.png").convert("RGB"))
     cfg = tier_cfg(-1)
     img, car, shadow = quantise(raw, RC.SHOW_SS, cfg)
-    return finish(img, car, shadow, cfg)
+    return RC.seat_finish(finish(img, car, shadow, cfg), model)
 
 
 def main():

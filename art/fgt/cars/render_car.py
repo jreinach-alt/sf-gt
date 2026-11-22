@@ -310,7 +310,7 @@ def main():
             "body": lin(ramp[3]), "bodydk": lin(ramp[2]), "glass": lin(sh["6"]),
             "tyre": lin(sh["9"]), "spokeA": lin(sh["10"]), "spokeB": lin(sh["11"]),
             "lamp": lin(sh["12"]), "tail": lin(sh["13"]), "trim": lin(sh["14"]),
-            "shadow": (0, 0, 0),
+            "seatL": lin(sh["12"]), "seatR": lin(sh["14"]), "shadow": (0, 0, 0),
         }
         inspect(scene, co, kit, m, a.out, colours)
         return
