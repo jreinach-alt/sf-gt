@@ -2065,8 +2065,8 @@ $(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
 # link. Every other rail builds the upstream API (version 20) from the same
 # files, byte for byte.
 FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK
-# ...and the ExHiROM image takes TAD's HIROM build (tad_wrapper.asm), beside
-# the --hirom export in assets/fgt_audio/export
+# (On the ExHiROM image the export keeps its LoROM form: windows 1 and 2 are
+# $01:8000 and $02:8000 there too, allocator/rom_maps.py.)
 FGT_CFG      := $(VROM)/exhirom_6m.cfg
 
 # the link config is the ROM map's, regenerated when the map changes (it is
@@ -2135,7 +2135,7 @@ $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o: CA65 += -g
 $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
-	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -D TAD_HIROM -o $@ $<
+	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -o $@ $<
 
 $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)

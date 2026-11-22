@@ -89,9 +89,10 @@ def test_the_map_is_the_exhirom_rule_and_covers_the_image_once():
         M.window(rom_maps.EXHIROM_ROM0).addr == 0x8000
     assert M.window(rom_maps.EXHIROM_FAR).file == exhirom_file(0xFE, 0x8000)
     assert M.window(rom_maps.EXHIROM_MIRROR).file == exhirom_file(0x00, 0x8000)
-    lo, hi = rom_maps.EXHIROM_AUDIO
-    assert M.window(lo).file == exhirom_file(0xC1, 0x0000)
-    assert M.window(hi).file == exhirom_file(0xC1, 0x8000)
+    # windows 1..31 are where the 4 MB LoROM image had them: bank w, $8000
+    for w in range(1, 32):
+        assert (M.window(w).bank, M.window(w).addr) == (w, 0x8000)
+    assert rom_maps.EXHIROM_AUDIO == (1, 2)
 
 
 def test_the_committed_link_config_is_the_maps_own():
@@ -99,14 +100,14 @@ def test_the_committed_link_config_is_the_maps_own():
         "vendor/rom/exhirom_6m.cfg drifted: python3 allocator/rom_maps.py cfg exhirom_6m > it"
 
 
-def test_the_game_declares_the_map_and_its_tad_pins_are_the_audio_bank():
+def test_the_game_declares_the_map_and_its_tad_pins_are_the_audio_windows():
     man = (SUPERFORGE / "game" / "forge_gt" / "game.toml").read_text()
     assert re.search(r'^rom_map = "exhirom_6m"$', man, re.M)
     pins = {}
     for f in ("tad_rom", "fgt_tad_rom"):
         t = (SUPERFORGE / "engine" / "features" / f / "feature.toml").read_text()
         pins[f] = int(re.search(r"^window = (\d+)", t, re.M).group(1))
-    assert {pins["fgt_tad_rom"], pins["tad_rom"]} == set(rom_maps.EXHIROM_AUDIO)
+    assert (pins["tad_rom"], pins["fgt_tad_rom"]) == rom_maps.EXHIROM_AUDIO
 
 
 # =============================================================================
@@ -336,7 +337,8 @@ def test_a_bank_tiled_run_stays_in_one_lane(tmp_path):
 def test_a_pin_on_a_linker_window_is_refused(tmp_path):
     from allocate import AllocationError
     with pytest.raises(AllocationError, match="gives to the linker"):
-        _alloc(tmp_path, "[[claims.rom]]\nname = \"xp\"\nbytes = 16\nwindow = 128\n")
+        _alloc(tmp_path, "[[claims.rom]]\nname = \"xp\"\nbytes = 16\nwindow = %d\n"
+               % rom_maps.EXHIROM_MIRROR)
 
 
 # =============================================================================

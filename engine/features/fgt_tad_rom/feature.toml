@@ -1,15 +1,14 @@
-# fgt_tad_rom — the other half of SUPERFORGE GT's audio bank (global blob
-# feature).
+# fgt_tad_rom — the second ROM window of SUPERFORGE GT's audio export (global
+# blob feature).
 #
 # The kit's tad_rom claims window 1 for the tad-compiler export, and for every
 # other rail the export fits it. This game's does not: eleven songs, forty
-# effects and thirty-one samples export to 50 KB. forge_gt is an ExHiROM image
-# (allocator/rom_maps.py), so the export is the HIROM one: a single segment,
-# AUDIO_DATA0, link-asserted to start a 64 KB bank at $0000, which
-# vendor/rom/exhirom_6m.cfg places at $C1:0000 — window 65 (the bank's lower
-# half, $C1:0000-$7FFF) and window 1 (its upper half, $C1:8000-$FFFF, the one
-# the kit's claim pins). This claim tells the allocator window 65 is taken,
-# pinned there, so nothing else is packed under it.
+# effects and thirty-one samples export to 41 KB, so the generated .asm
+# emits a second segment, AUDIO_DATA1, and link-asserts that it starts a bank
+# and that the bank is the one immediately after AUDIO_DATA0's (LoadAudioData
+# walks from one into the other). vendor/rom/exhirom_6m.cfg maps AUDIO_DATA1 to
+# window 2; this claim tells the allocator the window is taken, pinned there,
+# so nothing else is packed under it.
 name = "fgt_tad_rom"
 role = "blob"
 depends = ["tad_rom"]
@@ -18,12 +17,11 @@ depends = ["tad_rom"]
 name = "fgt_tad_spill"
 bytes = 32768
 dma_source = false
-window = 65              # the cfg's AUDIO area's lower half ($C1:0000), stated as a claim
+window = 2               # the cfg's AUDIO_DATA1 -> ROM2, stated as a claim
 backed_by = """\
 assets/fgt_audio/export/tad_audio_data.asm `.incbin "tad_audio_data.bin"` into \
-segment AUDIO_DATA0, mapped to the AUDIO area ($C1:0000, 64 KB: windows 65 and \
-1) by vendor/rom/exhirom_6m.cfg and linked as its own ca65 unit (Makefile: \
-$(BUILD)/fgt_tad_data.o). Generated, so it is outside the no_literals scope by \
-design. Its own lderror assert (the segment starts a HiROM bank at $0000) is \
-the placement check.\
+segment AUDIO_DATA1, mapped to ROM2 by vendor/rom/exhirom_6m.cfg and linked as \
+its own ca65 unit (Makefile: $(BUILD)/fgt_tad_data.o). Generated, so it is \
+outside the no_literals scope by design. Its own lderror asserts (the segment \
+starts at $8000, in the bank after AUDIO_DATA0) are the placement check.\
 """

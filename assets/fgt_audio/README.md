@@ -47,7 +47,7 @@ git -C /tmp/tad apply vendor/tad/patches/0003-set-sfx-volume.patch
 cargo build --release --manifest-path /tmp/tad/Cargo.toml -p tad-compiler
 
 # 4. the export, from assets/fgt_audio/
-/tmp/tad/target/release/tad-compiler ca65-export --hirom \
+/tmp/tad/target/release/tad-compiler ca65-export --lorom \
     --segment AUDIO_DATA0 \
     -a export/tad_audio_data.asm \
     -b export/tad_audio_data.bin \
@@ -135,18 +135,15 @@ in the menu (the blips sound).
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
 | pitch table | 123 of 256 entries |
 
-**The export is one HiROM bank.** forge_gt is an ExHiROM image
-(`allocator/rom_maps.py`), so the export is tad-compiler's `--hirom` one: the
-`LoadAudioData` routine (43 B) and the whole `.bin` in one segment,
-`AUDIO_DATA0`, link-asserted to start a 64 KB bank at `$0000`.
-`vendor/rom/exhirom_6m.cfg` places it at `$C1:0000`; the bank is two of the
-allocator's windows, 65 (`$C1:0000-$7FFF`, the `fgt_tad_spill` claim) and 1
-(`$C1:8000-$FFFF`, the kit's `tad_export` claim), both pinned. The bank has
-14,308 B free for growth. The SPC-side bytes (driver, common data, songs) are
-the LoROM export's byte for byte; only `Tad_DataTable`'s 24-bit ROM offsets
-are encoded for the other mapping. (Until the ExHiROM change the image was
-4 MB LoROM and the export the `--lorom` one, in two adjacent banks,
-`AUDIO_DATA0` and `AUDIO_DATA1`.)
+**The export needs two ROM banks.** The generated `.asm` puts the
+`LoadAudioData` routine (51 B) and the first `$7FCD` bytes of the `.bin` in
+segment `AUDIO_DATA0`, filling that bank exactly, and the remaining `$47F5`
+(18,421) bytes in segment **`AUDIO_DATA1`**. It link-asserts that both
+segments start at `$8000` and that `AUDIO_DATA1` is in the bank **immediately
+after** `AUDIO_DATA0` (`LoadAudioData` computes the bank by adding to
+`AUDIO_DATA_BANK`). So the linker config must map two adjacent LoROM banks,
+and the `tad_rom` claim becomes two adjacent whole windows (65,536 B). The
+second bank has 14,347 B free for growth.
 
 Audio RAM is 65,536 B; the driver and its variables end at `$10E8` (4,328).
 Per song (`tad-compiler` checks each; all fit):

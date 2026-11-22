@@ -11,32 +11,40 @@ reads it at and the file offset it occupies in the image. Two maps exist:
                before this module existed.
 
   exhirom_6m   forge_gt — a 6 MB ExHiROM image (map mode $35). 192 windows in
-               four LANES. Inside one lane, consecutive windows sit in
-               consecutive banks at the same address, which is the one promise
-               a bank-tiled blob's readers depend on (chunk i at bank T0 + i,
-               one window base for all chunks); a tiled run never crosses a lane.
+               LANES. Inside one lane, consecutive windows sit in consecutive
+               banks at the same address, which is the one promise a
+               bank-tiled blob's readers depend on (chunk i at bank T0 + i, one
+               window base for all chunks); a tiled run never crosses a lane.
 
-                 lane  windows   CPU                    file
-                 U0    0..63     $80+w:8000-$FFFF       (2w+1) * $8000
-                 L0    64..127   $C0+(w-64):0000-$7FFF  2(w-64) * $8000
-                 U1    128..159  $00+(w-128):8000-$FFFF $400000 + (w-128) * $10000 + $8000
-                 L1    160..191  $40+(w-160):0000-$7FFF $400000 + (w-160) * $10000
+                 lane  windows   CPU                     file
+                 ROM0  0         $80:8000-$FFFF          $8000
+                 U1    1..31     $w:8000-$FFFF           $400000 + w * $10000 + $8000
+                 U0    32..94    $80+(w-31):8000-$FFFF   (2(w-31)+1) * $8000
+                 L0    95..158   $C0+(w-95):0000-$7FFF   2(w-95) * $8000
+                 L1    159..190  $40+(w-159):0000-$7FFF  $400000 + (w-159) * $10000
+                 MIR   191       $00:8000-$FFFF          $408000
 
-               The upper-half lanes are addressed in the banks whose
-               $0000-$7FFF is the system area ($80-$BF, $00-$3F), so a window
-               there reads exactly like a LoROM data bank (work RAM and I/O
-               under DB, ROM at $8000+). The lower-half lanes only exist in
-               $C0-$FF / $40-$7D, banks that are ROM from $0000. U0/L0 are the
-               first 4 MB (FastROM banks), U1/L1 the extra 2 MB (slow banks).
+               Windows 1..31 are where they were on the 4 MB LoROM image:
+               bank w, $8000, slow — ExHiROM's banks $01-$1F, $8000-$FFFF,
+               are the upper halves of the extra 2 MB's banks $41-$5F. So the
+               audio export keeps its LoROM form and its two windows, 1 and 2
+               ($01:8000, $02:8000), and TAD's loader reads it at the same
+               addresses and the same speed as before. The upper-half lanes
+               are addressed in the banks whose $0000-$7FFF is the system area
+               ($00-$3F, $80-$BF), so a window there reads exactly like a
+               LoROM data bank (work RAM and I/O under DB, ROM at $8000+). The
+               lower-half lanes only exist in $C0-$FF / $40-$7D, banks that
+               are ROM from $0000. U0/L0 are the first 4 MB (FastROM banks),
+               U1/L1 the extra 2 MB (slow banks).
 
                Linker-owned windows: 0 = ROM0 ($80:8000, CODE + RODATA +
-               HEADER + VECTORS, file $8000); 62 = FARCODE ($FE:8000, file
-               $3E8000); 128 = the ROM0 MIRROR (file $408000, which the CPU
-               reads at $00:8000-$FFFF: the vectors, the header the emulator
-               and the FXPak detect at $40FFC0, and every DB = 0 read of a ROM0
-               label — tools/fgt/exhirom_post.py copies ROM0 there after the
-               link). The audio export (TAD, HIROM mapping) is one 64 KB
-               segment at $C1:0000: windows 65 (lower) and 1 (upper), which
+               HEADER + VECTORS, file $8000); 93 = FARCODE ($FE:8000, file
+               $3E8000, the $BE:8000 of lane U0); 191 = the ROM0 MIRROR (file
+               $408000, which the CPU reads at $00:8000-$FFFF: the vectors,
+               the header the emulator and the FXPak detect at $40FFC0, and
+               every DB = 0 read of a ROM0 label — tools/fgt/exhirom_post.py
+               copies ROM0 there after the link). The audio export's
+               segments AUDIO_DATA0 / AUDIO_DATA1 are windows 1 and 2, which
                the tad claims pin.
 
 `python3 allocator/rom_maps.py cfg exhirom_6m` prints the ld65 config; the
@@ -92,17 +100,21 @@ class RomMap:
 
 
 def _exhirom_window(w: int) -> RomWindow:
-    if w < 64:
-        return RomWindow(w, 0x80 + w, 0x8000, (2 * w + 1) * WINDOW, "U0")
-    if w < 128:
-        j = w - 64
+    if w == 0:
+        return RomWindow(w, 0x80, 0x8000, WINDOW, "ROM0")
+    if w < 32:
+        return RomWindow(w, w, 0x8000, 0x400000 + w * 0x10000 + WINDOW, "U1")
+    if w < 95:
+        j = w - 31
+        return RomWindow(w, 0x80 + j, 0x8000, (2 * j + 1) * WINDOW, "U0")
+    if w < 159:
+        j = w - 95
         return RomWindow(w, 0xC0 + j, 0x0000, 2 * j * WINDOW, "L0")
-    if w < 160:
-        j = w - 128
-        return RomWindow(w, 0x00 + j, 0x8000, 0x400000 + j * 0x10000 + WINDOW, "U1")
-    if w < 192:
-        j = w - 160
+    if w < 191:
+        j = w - 159
         return RomWindow(w, 0x40 + j, 0x0000, 0x400000 + j * 0x10000, "L1")
+    if w == 191:
+        return RomWindow(w, 0x00, 0x8000, 0x400000 + WINDOW, "MIR")
     raise IndexError(w)
 
 
@@ -110,9 +122,9 @@ LOROM = RomMap("lorom", None)
 
 # the ExHiROM image's fixed facts, beside the map that implies them
 EXHIROM_ROM0 = 0          # window of the code bank
-EXHIROM_FAR = 62          # window of FARCODE ($FE:8000)
-EXHIROM_MIRROR = 128      # window the ROM0 copy fills ($00:8000)
-EXHIROM_AUDIO = (65, 1)   # the TAD export's 64 KB bank $C1: lower, upper
+EXHIROM_FAR = 93          # window of FARCODE ($FE:8000 = lane U0's $BE:8000)
+EXHIROM_MIRROR = 191      # window the ROM0 copy fills ($00:8000)
+EXHIROM_AUDIO = (1, 2)    # AUDIO_DATA0, AUDIO_DATA1: $01:8000, $02:8000
 EXHIROM_6M = RomMap(
     "exhirom_6m", 192,
     reserved={EXHIROM_ROM0: "ROM0 (CODE, RODATA, HEADER, VECTORS)",
@@ -141,10 +153,9 @@ def get(name: str | None) -> RomMap:
 # the ld65 config, generated
 # ---------------------------------------------------------------------------
 def exhirom_cfg(m: RomMap = EXHIROM_6M) -> str:
-    lo_audio, hi_audio = EXHIROM_AUDIO
-    audio = m.window(lo_audio)
-    assert m.window(hi_audio).file == audio.file + WINDOW and \
-        m.window(hi_audio).bank & 0x3F == audio.bank & 0x3F, "the audio windows are not one bank"
+    a0, a1 = EXHIROM_AUDIO
+    assert (m.window(a0).bank + 1, m.window(a0).addr) == (m.window(a1).bank, m.window(a1).addr) \
+        == (m.window(a1).bank, 0x8000), "the audio windows are not adjacent LoROM banks"
     head = f"""\
 # superforge — forge_gt's 6 MB ExHiROM image (map mode $35, FastROM).
 #
@@ -153,15 +164,17 @@ def exhirom_cfg(m: RomMap = EXHIROM_6M) -> str:
 # this file equal to the generator's output). docs/fgt/design.md section 3.1
 # has the map. The MEMORY areas are listed in FILE order, which is the order
 # ld65 writes them: the first 4 MB interleave the lower and upper halves of
-# banks $C0-$FF, the last 2 MB those of banks $40-$5F.
+# banks $C0-$FF, the last 2 MB those of banks $40-$5F (whose upper halves are
+# read at $00-$1F, $8000-$FFFF: windows 1..31 sit at bank w as on LoROM).
 #
 # Window w (the allocator's index) holds segment BANK<w>. ROM0 is the code
 # bank at $80:8000 (file $8000); FARCODE the second code bank at $FE:8000
 # (file $3E8000); ROMMIRROR (file $408000, CPU $00:8000) is filled after the
 # link with a copy of ROM0's 32 KB by tools/fgt/exhirom_post.py, so the
 # vectors, the header at $40FFC0 and every DB = 0 read of a ROM0 label see
-# ROM0, as they did through LoROM's $00/$80 mirror. AUDIO is the TAD export's
-# one 64 KB HiROM bank, $C1:0000 (windows {lo_audio} and {hi_audio}).
+# ROM0, as they did through LoROM's $00/$80 mirror. AUDIO_DATA0 -> ROM{a0} and
+# AUDIO_DATA1 -> ROM{a1} ($01:8000, $02:8000: the LoROM export, as on the 4 MB
+# image), listed ahead of BANK{a0}/BANK{a1}.
 MEMORY {{
     ZP:     start = $00,      size = $0100, type = rw, define = yes;
     RAM:    start = $0100,    size = $1F00, type = rw, define = yes;
@@ -180,10 +193,6 @@ MEMORY {{
             areas.append(f"    ROMFAR:    start = $FE8000,  size = $8000, type = ro, file = %O, fill = yes, fillval = $00;")
         elif i == EXHIROM_MIRROR:
             areas.append(f"    ROMMIRROR: start = ${(0x40 << 16) | 0x8000:06X},  size = $8000, type = ro, file = %O, fill = yes, fillval = $00;")
-        elif i == hi_audio:
-            continue
-        elif i == lo_audio:
-            areas.append(f"    AUDIO:     start = ${cpu:06X},  size = $10000, type = ro, file = %O, fill = yes, fillval = $00;")
         else:
             areas.append(f"    {f'ROM{i}:':11}start = ${cpu:06X},  size = $8000, type = ro, file = %O, fill = yes, fillval = $00;")
             segs.append(f"    {f'BANK{i}:':11} load = {f'ROM{i},':7} type = ro,  optional = yes;")
@@ -200,7 +209,8 @@ SEGMENTS {
     RODATA:     load = ROM0,   type = ro;
     HEADER:     load = ROMH,   type = ro;
     VECTORS:    load = ROMV,   type = ro;
-    AUDIO_DATA0: load = AUDIO, type = ro,  optional = yes;
+    AUDIO_DATA0: load = ROM1,  type = ro,  optional = yes;
+    AUDIO_DATA1: load = ROM2,  type = ro,  optional = yes;
     FARCODE:    load = ROMFAR, type = ro,  optional = yes;
 """
     tail = f"""\

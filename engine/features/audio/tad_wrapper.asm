@@ -19,14 +19,8 @@
 
 .include "engine_state_globals.inc"     ; ES_TAD_* — the allocator's pins
 
-; TAD memory-map + segment configuration (must precede the include). LoROM
-; for every rail but forge_gt, whose ExHiROM image takes the HIROM build
-; (`-D TAD_HIROM`, Makefile) beside its HIROM export.
-.ifdef TAD_HIROM
-HIROM = 1
-.else
+; TAD memory-map + segment configuration (must precede the include).
 LOROM = 1
-.endif
 .define TAD_CODE_SEGMENT "CODE"
 .define TAD_PROCESS_SEGMENT "CODE"
 
