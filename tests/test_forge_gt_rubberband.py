@@ -24,7 +24,8 @@ What each test reads (CLAUDE.md "a test name is a contract"):
     of the build meant to win the event — the class car at its ceiling on
     NORMAL, the career model's build on HARD — once clean and once with one
     scripted mistake on lap 1 (braked to rest, 2.5 s there): the
-    mistake's cost (the quarter lap from it against the clean race's), the
+    mistake's own cost (lap 1 alone, the rivals parked, against the same lap
+    clean: 3 to 5.5 s), the
     place the race ends in (US_RES_PLACE: 1);
   * the target rows, clean: the stock class car (sweep) 2nd on NORMAL — the
     leader's flag ahead of it — and the starting purse's build not winning
@@ -58,7 +59,7 @@ import play  # noqa: E402
 from fgt_drive import Session, W  # noqa: E402
 
 MISTAKE = 150              # ticks at rest after braking to rest: a spin on lap 1
-MISTAKE_COST = (3.0, 5.5)  # what it must cost (s, the quarter lap from it, against the clean race)
+MISTAKE_COST = (3.0, 5.5)  # what it must cost (s: lap 1 on an empty road, against the same lap clean)
 TAIL_PER_LAP = 1.0         # each flag gap at least this % of the race (int8's
                            # 2 % a lap is the design's on raw pace; measured
                            # on the emulator, from a standing start)
@@ -195,26 +196,30 @@ def test_max_has_no_rubber_band():
 
 # --- 2. whole races ----------------------------------------------------------------
 @lru_cache(maxsize=None)
-def race(event: int, model: int, parts: tuple, driver: str, hard: bool, mistake: int = 0) -> dict:
+def race(event: int, model: int, parts: tuple, driver: str, hard: bool, mistake: int = 0,
+         solo: bool = False) -> dict:
     """A whole race (tools/fgt/field_sweep.py --laps, its own process): the
-    player's place, its lap times, each rival's flag against the player's."""
+    player's place, its lap times, each rival's flag against the player's.
+    `solo`: the rivals parked away at the green and only lap 1 run (an empty
+    road: the mistake's own cost)."""
     cmd = [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), str(event), "--laps",
            "--driver", driver, "--car", str(model), "--parts", ",".join(str(p) for p in parts)]
     if hard:
         cmd.append("--hard")
     if mistake:
         cmd += ["--mistake", str(mistake)]
+    if solo:
+        cmd += ["--solo", "--stop-laps", "1"]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, cwd=SUPERFORGE)
     assert r.returncode == 0, f"field_sweep failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
     out = r.stdout
     head = [ln for ln in out.splitlines() if ln.startswith("event ")][-1]
     laps0 = [ln for ln in out.splitlines() if ln.strip().startswith(f"laps {event} 0 ")][-1].split()[3:]
-    flag = [ln for ln in out.splitlines() if ln.strip().startswith("flag ")][-1].split()[2:]
+    flag = ([ln for ln in out.splitlines() if ln.strip().startswith("flag ")] or ["flag e"])[-1].split()[2:]
     spin = [ln for ln in out.splitlines() if ln.strip().startswith("mistake ")]
-    seg = [ln for ln in out.splitlines() if ln.strip().startswith("segment ")][-1].split()[2:]
     print(out)
     return {"place": int(head.split("place ")[1].split()[0]), "laps": [float(x) for x in laps0],
-            "flag": flag, "spin": spin[-1] if spin else "", "seg": (int(seg[1]) - int(seg[0])) / 60.0}
+            "flag": flag, "spin": spin[-1] if spin else ""}
 
 
 def winner_build(event: int, hard: bool) -> tuple:
@@ -226,22 +231,37 @@ def winner_build(event: int, hard: bool) -> tuple:
 
 
 @pytest.mark.parametrize("event,hard", RECOVERY, ids=[f"{'hard' if h else 'normal'}-{e}" for e, h in RECOVERY])
+def test_the_scripted_mistake_costs_three_to_five_seconds(event, hard):
+    """The mistake the recovery test makes is a realistic one: on an empty
+    road (the rivals parked away at the green), the same build and driver,
+    lap 1 with the mistake (braked to rest half-way round, MISTAKE ticks
+    there) takes 3 to 5.5 s longer than without (the race ticks of lap 1,
+    each crossing of the line). On an empty road, because in the race the
+    clean lap's own traffic moves with the rubber band."""
+    model, parts, driver = winner_build(event, hard)
+    clean = race(event, model, parts, driver, hard, solo=True)
+    spun = race(event, model, parts, driver, hard, MISTAKE, solo=True)
+    cost = spun["laps"][0] - clean["laps"][0]
+    print(f"event {event} hard {hard}: lap 1 alone {clean['laps'][0]:.2f} s, with the mistake "
+          f"{spun['laps'][0]:.2f} s: +{cost:.2f} s ({spun['spin']})")
+    assert "(done)" in spun["spin"], spun["spin"]
+    assert MISTAKE_COST[0] <= cost <= MISTAKE_COST[1], f"the mistake cost {cost:.2f} s"
+
+
+@pytest.mark.parametrize("event,hard", RECOVERY, ids=[f"{'hard' if h else 'normal'}-{e}" for e, h in RECOVERY])
 def test_one_mistake_on_lap_one_does_not_cost_the_race(event, hard):
     """The owner: "one wrong move doesn't cost the race". The build meant to
     win the event, raced whole clean and with one mistake on lap 1 (braked
-    to rest half-way round, MISTAKE ticks there): the mistake costs 3 to
-    5.5 s (the race ticks from half-way round lap 1 to three quarters of
-    the way, against the clean race's: the lap's own traffic is not the
-    mistake's), and the race is still won (US_RES_PLACE 1), clean and with
-    the mistake."""
+    to rest half-way round, MISTAKE ticks there; its cost alone the test
+    above's): the race is won (US_RES_PLACE 1), clean and with the
+    mistake."""
     model, parts, driver = winner_build(event, hard)
     clean = race(event, model, parts, driver, hard)
     spun = race(event, model, parts, driver, hard, MISTAKE)
-    cost = spun["seg"] - clean["seg"]
     print(f"event {event} hard {hard} {B.describe(model, parts)} {driver}: clean {clean['place']} "
-          f"{clean['flag']}, mistake {spun['place']} {spun['flag']} (lap 1 +{cost:.2f} s; {spun['spin']})")
+          f"{clean['flag']} laps {clean['laps']}, mistake {spun['place']} {spun['flag']} laps {spun['laps']} "
+          f"({spun['spin']})")
     assert "(done)" in spun["spin"], spun["spin"]
-    assert MISTAKE_COST[0] <= cost <= MISTAKE_COST[1], f"the mistake cost {cost:.2f} s"
     assert clean["place"] == 1, f"clean: place {clean['place']} {clean['flag']}"
     assert spun["place"] == 1, f"after the mistake: place {spun['place']} {spun['flag']}"
 
