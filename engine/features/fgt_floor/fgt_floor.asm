@@ -55,7 +55,7 @@ fgtf_select:
 
 ; --- the near entries of fgtf_upload_pal, fgtf_upload_chr, fgtf_upload_seed:
 ; run once, at the race's enter, so the bodies are in the far code bank
-; (FARCODE, vendor/rom/lorom_4m.cfg),
+; (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgtf_upload_pal

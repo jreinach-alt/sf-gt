@@ -36,7 +36,7 @@ FX_PARK   = 240 << 8
 FX_ATTR   = (6 << 9) | (2 << 12)        ; OBJ palette 6, priority 2
 
 ; --- the near entry of fgtx_arm: run once, at the race's enter, so
-; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgtx_arm

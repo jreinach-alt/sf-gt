@@ -107,6 +107,9 @@ class Substrate:
     sram_bank: int                      # canonical access bank ($70 — every LoROM
                                         # mapper variant agrees on $70:0000-$7FFF)
     rom_code_windows: int = 1           # windows reserved for linker CODE/RODATA
+    sram_addr: int = 0x0000             # CPU address of the SRAM's first byte in
+                                        # sram_bank ($0000 LoROM; a finite rom
+                                        # map overrides: ExHiROM $6000)
     vblank_arm_cost_bytes: int | None = None # None until measured (the multi-queue probe)
 
     @property
@@ -2030,6 +2033,10 @@ class GameManifest:
     # ceiling, so the claim that no longer fits is refused with the space
     # named rather than ending in ld65's "Missing memory area assignment".
     rom_windows: int | None = None
+    # the ROM map (allocator/rom_maps.py): which CPU bank, address and file
+    # offset each window index is. None = "lorom", window n at bank n,
+    # $8000. A finite map (forge_gt's "exhirom_6m") bounds the windows itself.
+    rom_map: str | None = None
 
 
 def load_manifest(path: str | Path) -> GameManifest:
@@ -2037,10 +2044,21 @@ def load_manifest(path: str | Path) -> GameManifest:
     with open(path, "rb") as f:
         d = tomllib.load(f)
     where = str(path)
-    _table(d, where, {"scene": list}, {"globals": list, "edge": list, "rom_windows": int})
+    _table(d, where, {"scene": list}, {"globals": list, "edge": list, "rom_windows": int,
+                                       "rom_map": str})
     rom_windows = d.get("rom_windows")
     if rom_windows is not None and rom_windows < 1:
         raise SchemaError(f"{where}: rom_windows must be a positive window count")
+    rom_map = d.get("rom_map")
+    if rom_map is not None:
+        import rom_maps
+        try:
+            m = rom_maps.get(rom_map)
+        except ValueError as e:
+            raise SchemaError(f"{where}: {e}") from None
+        if m.finite and rom_windows is not None:
+            raise SchemaError(f"{where}: rom_map {rom_map!r} bounds its own windows "
+                              f"({m.count}); drop rom_windows")
     globals_ = tuple(d.get("globals", []))
     if not all(isinstance(g, str) for g in globals_):
         raise SchemaError(f"{where}: globals must be a list of feature names")
@@ -2072,4 +2090,4 @@ def load_manifest(path: str | Path) -> GameManifest:
         edges.append(EdgeDecl(src=t["from"], dst=t["to"], style=t["style"],
                               budget_bytes=t.get("budget_bytes")))
     return GameManifest(globals_=globals_, scenes=tuple(scenes), edges=tuple(edges),
-                        rom_windows=rom_windows)
+                        rom_windows=rom_windows, rom_map=rom_map)

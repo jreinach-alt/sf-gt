@@ -48,7 +48,7 @@ $(BUILD):
 # ---- the allocator: emits the map or fails the build ----------------------
 alloc $(BUILD)/engine_state_toy.inc $(BUILD)/engine_state_globals.inc \
 		$(BUILD)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/toy/*/feature.toml) engine/toy/game.toml \
 		engine/toy/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game engine/toy --out $(BUILD)
@@ -77,7 +77,7 @@ MZ_ASM  := $(MZ)/main.asm $(wildcard $(MZ)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(MZ_MAP)/engine_state_globals.inc $(MZ_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(MZ)/game.toml \
 		$(MZ)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(MZ) --features-dir engine/features \
@@ -157,7 +157,7 @@ RM_ASM  := $(RM)/main.asm $(wildcard $(RM)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(RM_MAP)/engine_state_globals.inc $(RM_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(RM)/game.toml \
 		$(RM)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(RM) --features-dir engine/features \
@@ -232,7 +232,7 @@ BK_ASM  := $(BK)/main.asm $(wildcard $(BK)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(BK_MAP)/engine_state_globals.inc $(BK_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(BK)/game.toml \
 		$(BK)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(BK) --features-dir engine/features \
@@ -295,7 +295,7 @@ HD_ASM  := $(HD)/main.asm $(wildcard $(HD)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(HD_MAP)/engine_state_globals.inc $(HD_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(HD)/game.toml \
 		$(HD)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(HD) --features-dir engine/features \
@@ -336,7 +336,7 @@ SPRG_ASM  := $(SPRG)/main.asm $(wildcard $(SPRG)/scenes/*.asm) \
              $(wildcard engine/features/*/*.asm)
 
 $(SPRG_MAP)/engine_state_globals.inc $(SPRG_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SPRG)/game.toml \
 		$(SPRG)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SPRG) --features-dir engine/features \
@@ -375,7 +375,7 @@ SH_ASM  := $(SH)/main.asm $(wildcard $(SH)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(SH_MAP)/engine_state_globals.inc $(SH_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SH)/game.toml \
 		$(SH)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SH) --features-dir engine/features \
@@ -442,7 +442,7 @@ PL_ASM  := $(PL)/main.asm $(wildcard $(PL)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(PL_MAP)/engine_state_globals.inc $(PL_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(PL)/game.toml \
 		$(PL)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(PL) --features-dir engine/features \
@@ -744,7 +744,7 @@ SV_ASM  := $(SV)/main.asm $(wildcard $(SV)/scenes/*.asm) \
            $(wildcard engine/features/*/*.asm)
 
 $(SV_MAP)/engine_state_globals.inc $(SV_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SV)/game.toml \
 		$(SV)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SV) --features-dir engine/features \
@@ -842,7 +842,7 @@ M7DG_ASM  := $(M7DG)/main.asm $(wildcard $(M7DG)/scenes/*.asm) \
              $(wildcard engine/features/*/*.asm)
 
 $(M7DG_MAP)/engine_state_globals.inc $(M7DG_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(M7DG)/game.toml \
 		$(M7DG)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(M7DG) --features-dir engine/features \
@@ -942,7 +942,7 @@ M7X_ASM  := $(M7X)/main.asm $(wildcard $(M7X)/scenes/*.asm) \
             $(wildcard engine/features/*/*.asm)
 
 $(M7X_MAP)/engine_state_globals.inc $(M7X_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(M7X)/game.toml \
 		$(M7X)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(M7X) --features-dir engine/features \
@@ -1039,7 +1039,7 @@ PFS_ASM  := $(PFS)/main.asm $(wildcard $(PFS)/scenes/*.asm) \
             $(wildcard engine/features/*/*.asm)
 
 $(PFS_MAP)/engine_state_globals.inc $(PFS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(PFS)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(PFS) --features-dir engine/features \
 		--out $(PFS_MAP)
@@ -1094,7 +1094,7 @@ $(SCR_ASSETS): tools/gen_scroller_assets.py | $(BUILD)
 	$(PY) tools/gen_scroller_assets.py $(BUILD)/assets
 
 $(SCR_MAP)/engine_state_globals.inc $(SCR_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SCR)/game.toml \
 		$(SCR)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SCR) --features-dir engine/features \
@@ -1173,7 +1173,7 @@ $(CF_ASSETS): tools/gen_cf_assets.py | $(BUILD)
 	$(PY) tools/gen_cf_assets.py $(BUILD)/assets
 
 $(CF_MAP)/engine_state_globals.inc $(CF_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(CF)/game.toml \
 		$(CF)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(CF) --features-dir engine/features \
@@ -1233,7 +1233,7 @@ $(LKS_ASSETS): tools/gen_lakeside_assets.py | $(BUILD)
 	$(PY) tools/gen_lakeside_assets.py $(BUILD)/assets
 
 $(LKS_MAP)/engine_state_globals.inc $(LKS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(LKS)/game.toml \
 		$(LKS)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(LKS) --features-dir engine/features \
@@ -1289,7 +1289,7 @@ $(AUR_ASSETS): tools/gen_aurora_assets.py tools/write_on.py \
 	$(PY) tools/gen_aurora_assets.py $(BUILD)/assets
 
 $(AUR_MAP)/engine_state_globals.inc $(AUR_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(AUR)/game.toml \
 		$(AUR)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(AUR) --features-dir engine/features \
@@ -1349,7 +1349,7 @@ $(HZS_ASSETS): tools/gen_haze_assets.py | $(BUILD)
 	$(PY) tools/gen_haze_assets.py $(BUILD)/assets
 
 $(HZS_MAP)/engine_state_globals.inc $(HZS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(HZS)/game.toml \
 		$(HZS)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(HZS) --features-dir engine/features \
@@ -1408,7 +1408,7 @@ $(SMT_ASSETS): tools/gen_smelter_assets.py \
 	$(PY) tools/gen_smelter_assets.py $(BUILD)/assets
 
 $(SMT_MAP)/engine_state_globals.inc $(SMT_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SMT)/game.toml \
 		$(SMT)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SMT) --features-dir engine/features \
@@ -1463,7 +1463,7 @@ $(MIL_ASSETS): tools/gen_mill_assets.py | $(BUILD)
 	$(PY) tools/gen_mill_assets.py $(BUILD)/assets
 
 $(MIL_MAP)/engine_state_globals.inc $(MIL_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(MIL)/game.toml \
 		$(MIL)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(MIL) --features-dir engine/features \
@@ -1529,7 +1529,7 @@ $(MZE_ASSETS): tools/gen_maze_assets.py | $(BUILD)
 	$(PY) tools/gen_maze_assets.py $(BUILD)/assets
 
 $(MZE_MAP)/engine_state_globals.inc $(MZE_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(MZE)/game.toml \
 		$(MZE)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(MZE) --features-dir engine/features \
@@ -1579,7 +1579,7 @@ $(JR_ASSETS): tools/gen_jumper_assets.py | $(BUILD)
 	$(PY) tools/gen_jumper_assets.py $(BUILD)/assets
 
 $(JR_MAP)/engine_state_globals.inc $(JR_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(JR)/game.toml \
 		$(JR)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(JR) --features-dir engine/features \
@@ -1631,7 +1631,7 @@ $(PAT_ASSETS): tools/gen_patrol_assets.py | $(BUILD)
 	$(PY) tools/gen_patrol_assets.py $(BUILD)/assets
 
 $(PAT_MAP)/engine_state_globals.inc $(PAT_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(PAT)/game.toml \
 		$(PAT)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(PAT) --features-dir engine/features \
@@ -1680,7 +1680,7 @@ $(ST_ASSETS): tools/gen_stomper_assets.py | $(BUILD)
 	$(PY) tools/gen_stomper_assets.py $(BUILD)/assets
 
 $(ST_MAP)/engine_state_globals.inc $(ST_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(ST)/game.toml \
 		$(ST)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(ST) --features-dir engine/features \
@@ -1725,7 +1725,7 @@ $(SR_ASSETS): tools/gen_sr_assets.py | $(BUILD)
 	$(PY) tools/gen_sr_assets.py $(BUILD)/assets
 
 $(SR_MAP)/engine_state_globals.inc $(SR_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SR)/game.toml \
 		$(SR)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SR) --features-dir engine/features \
@@ -1787,7 +1787,7 @@ $(BR_ASSETS): tools/gen_brawler_assets.py \
 	$(PY) tools/gen_brawler_assets.py $(BUILD)/assets
 
 $(BR_MAP)/engine_state_globals.inc $(BR_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(BR)/game.toml \
 		$(BR)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(BR) --features-dir engine/features \
@@ -1847,7 +1847,7 @@ $(SVS_ASSETS): tools/gen_seamtrial_assets.py | $(BUILD)
 	$(PY) tools/gen_seamtrial_assets.py $(BUILD)/assets
 
 $(SVS_MAP)/engine_state_globals.inc $(SVS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SVS)/game.toml \
 		$(SVS)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SVS) --features-dir engine/features \
@@ -1910,7 +1910,7 @@ SHP_ASM   := $(SHP)/main.asm $(wildcard $(SHP)/scenes/*.asm) \
              $(wildcard engine/features/*/*.asm)
 
 $(SHP_MAP)/engine_state_globals.inc $(SHP_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SHP)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SHP) --features-dir engine/features \
 		--out $(SHP_MAP)
@@ -1964,7 +1964,7 @@ $(RC_ASSETS): tools/gen_racer_assets.py tools/gen_move_lut.py \
 	$(PY) tools/gen_racer_assets.py $(BUILD)/assets $(RC_MAP)
 
 $(RC_MAP)/engine_state_globals.inc $(RC_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(RC)/game.toml \
 		$(RC)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(RC) --features-dir engine/features \
@@ -2018,7 +2018,10 @@ $(BUILD)/racer.sfc: $(RC_ASM) $(RC)/world.inc \
 racer: $(BUILD)/racer.sfc
 
 # ---- forge_gt: SUPERFORGE GT — the career racing game ----------------------
-# A 4 MB LoROM image (vendor/rom/lorom_4m.cfg). Assets come from tools/fgt/:
+# A 6 MB ExHiROM image (vendor/rom/exhirom_6m.cfg, GENERATED from
+# allocator/rom_maps.py by the rule below; after the link tools/fgt/
+# exhirom_post.py copies ROM0 into bank $00 and tools/fix_checksum.py patches
+# both header copies). Assets come from tools/fgt/:
 # camera tables from the one geometry module, six tracks packed at fixed
 # strides. A track the art pipeline has not delivered is a placeholder in the
 # same format, so a missing art drop never blocks the build.
@@ -2062,6 +2065,14 @@ $(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
 # link. Every other rail builds the upstream API (version 20) from the same
 # files, byte for byte.
 FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK
+# ...and the ExHiROM image takes TAD's HIROM build (tad_wrapper.asm), beside
+# the --hirom export in assets/fgt_audio/export
+FGT_CFG      := $(VROM)/exhirom_6m.cfg
+
+# the link config is the ROM map's, regenerated when the map changes (it is
+# committed, and tests/test_fgt_exhirom.py holds the two equal)
+$(FGT_CFG): allocator/rom_maps.py
+	$(PY) allocator/rom_maps.py cfg exhirom_6m > $@.tmp && mv $@.tmp $@
 
 $(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
 		tools/fgt/placeholder_sky.py tools/fgt/placeholder_cars.py \
@@ -2098,7 +2109,7 @@ $(FGT_RECS): tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_mo
 	$(PY) tools/fgt/rec_seeds.py $(FGT_A) $(FGT_MAP)
 
 $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(FGT)/game.toml \
 		$(FGT)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(FGT) --features-dir engine/features \
@@ -2124,7 +2135,7 @@ $(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o: CA65 += -g
 $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
-	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -o $@ $<
+	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -D TAD_HIROM -o $@ $<
 
 $(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
 		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)
@@ -2136,13 +2147,14 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
-		$(VROM)/sf_asm.inc $(VROM)/lorom_4m.cfg | $(BUILD)
+		$(VROM)/sf_asm.inc $(FGT_CFG) tools/fgt/exhirom_post.py | $(BUILD)
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
 	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
 		-o $(BUILD)/forge_gt.o $(FGT)/main.asm
-	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ -m $(FGT_MAP)/forge_gt.map \
+	$(LD65) -C $(FGT_CFG) -o $@ -m $(FGT_MAP)/forge_gt.map \
 		--dbgfile $(FGT_MAP)/forge_gt.dbg $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@
 	$(PY) tools/fix_checksum.py $@
 
 forge_gt: $(BUILD)/forge_gt.sfc
@@ -2152,7 +2164,7 @@ forge_gt: $(BUILD)/forge_gt.sfc
 # menu; three branches in flight each grow it. This reads the link map ld65
 # writes beside the ROM and FAILS when fewer than FGT_ROM0_MARGIN bytes are
 # left, so the bank runs out in a gate rather than in a merge's link error.
-# It also holds FARCODE's rules (vendor/rom/lorom_4m.cfg): no jsr / jmp across
+# It also holds FARCODE's rules (vendor/rom/exhirom_6m.cfg): no jsr / jmp across
 # the bank line, no return of the wrong width, no DB-relative read of or 16-bit
 # pointer to a far label — decoded from the image's opcode bytes, with the
 # debug info ld65 writes beside the map naming the lines (docs/fgt/design.md
@@ -2169,16 +2181,17 @@ $(FGT_PROF)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
 	mkdir -p $(FGT_PROF)
 	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) -D FGT_PROFILE --bin-include-dir $(BUILD)/assets \
 		-o $(FGT_PROF)/forge_gt.o $(FGT)/main.asm
-	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ -m $(FGT_PROF)/forge_gt.map \
+	$(LD65) -C $(FGT_CFG) -o $@ -m $(FGT_PROF)/forge_gt.map \
 		--dbgfile $(FGT_PROF)/forge_gt.dbg $(FGT_PROF)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@
 
 rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
 	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
-		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(VROM)/lorom_4m.cfg \
+		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(FGT_CFG) \
 		--margin $(FGT_ROM0_MARGIN) $(foreach r,$(FGT_ROM0_ALSO),--also $(r))
 	@$(PY) tools/fgt/rom0_check.py --label FGT_PROFILE --map $(FGT_PROF)/forge_gt.map \
-		--dbg $(FGT_PROF)/forge_gt.dbg --cfg $(VROM)/lorom_4m.cfg \
+		--dbg $(FGT_PROF)/forge_gt.dbg --cfg $(FGT_CFG) \
 		--margin $(FGT_ROM0_MARGIN)
 
 # ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---
@@ -2206,8 +2219,9 @@ $(BUILD)/fgt_silent_tad_data.o: $(FGT_SIL)/export/tad_audio_data.asm \
 	$(CA65) --bin-include-dir $(FGT_SIL)/export -o $@ $<
 
 $(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data.o
-	$(LD65) -C $(VROM)/lorom_4m.cfg -o $@ $(BUILD)/forge_gt.o \
+	$(LD65) -C $(FGT_CFG) -o $@ $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_silent_tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@
 	$(PY) tools/fix_checksum.py $@
 
 .PHONY: forge_gt_silent
@@ -2263,7 +2277,7 @@ M7C_ASM   := $(M7C)/main.asm $(wildcard $(M7C)/scenes/*.asm) \
 # this one was the only wildcard.
 
 $(M7C_MAP)/engine_state_globals.inc $(M7C_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(M7C)/game.toml \
 		$(M7C)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(M7C) --features-dir engine/features \
@@ -2315,7 +2329,7 @@ $(RS_ASSETS): tools/gen_railshooter_assets.py | $(BUILD)
 	$(PY) tools/gen_railshooter_assets.py $(BUILD)/assets
 
 $(RS_MAP)/engine_state_globals.inc $(RS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(RS)/game.toml \
 		$(RS)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(RS) --features-dir engine/features \
@@ -2380,7 +2394,7 @@ $(MO_ASSETS): tools/gen_m7_oshoot_assets.py | $(BUILD)
 	$(PY) tools/gen_m7_oshoot_assets.py $(BUILD)/assets
 
 $(MO_MAP)/engine_state_globals.inc $(MO_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(MO)/game.toml \
 		$(MO)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(MO) --features-dir engine/features \
@@ -2451,7 +2465,7 @@ $(M7F_MAP)/m7f_join.inc: tools/gen_m7f_join.py | $(BUILD)
 	$(PY) tools/gen_m7f_join.py $(M7F_MAP)
 
 $(M7F_MAP)/engine_state_globals.inc $(M7F_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(M7F)/game.toml \
 		$(M7F)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(M7F) --features-dir engine/features \
@@ -2507,7 +2521,7 @@ $(BUILD)/assets/bs_death.bin: tools/gen_boss_tracks.py | $(BUILD)
 	$(PY) tools/gen_boss_tracks.py $(BUILD)/assets
 
 $(BS_MAP)/engine_state_globals.inc $(BS_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(BS)/game.toml \
 		$(BS)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(BS) --features-dir engine/features \
@@ -2565,7 +2579,7 @@ $(BUILD)/assets/sau_death.bin: tools/gen_saucer_tracks.py | $(BUILD)
 	$(PY) tools/gen_saucer_tracks.py $(BUILD)/assets
 
 $(SAU_MAP)/engine_state_globals.inc $(SAU_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SAU)/game.toml \
 		$(SAU)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SAU) --features-dir engine/features \
@@ -2635,7 +2649,7 @@ $(BUILD)/assets/met_grow.bin: tools/gen_meteor_tracks.py | $(BUILD)
 	$(PY) tools/gen_meteor_tracks.py $(BUILD)/assets
 
 $(MET_MAP)/engine_state_globals.inc $(MET_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(MET)/game.toml \
 		$(MET)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(MET) --features-dir engine/features \
@@ -2774,7 +2788,7 @@ SHD_INC := -I $(SHD_MAP) -I $(VROM) -I $(SHD) \
            -I engine/features/mode7_persp
 
 $(SHD_MAP)/engine_state_globals.inc $(SHD_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SHD)/game.toml \
 		$(SHD)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SHD) --features-dir engine/features \
@@ -2819,7 +2833,7 @@ SH2_ASM   := $(SH2)/main.asm $(wildcard $(SH2)/scenes/*.asm) \
              $(wildcard engine/features/*/*.asm)
 
 $(SH2_MAP)/engine_state_globals.inc $(SH2_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SH2)/game.toml \
 		$(SH2)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SH2) --features-dir engine/features \
@@ -2865,7 +2879,7 @@ SIT_ASSETS := $(BUILD)/assets/sh2_map.bin $(BUILD)/assets/sh2_pal.bin \
               $(BUILD)/assets/sh2_pose1_ab.bin $(BUILD)/assets/sh2_pose1_cd.bin
 
 $(SIT_MAP)/engine_state_globals.inc $(SIT_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SIT)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SIT) --features-dir engine/features \
 		--out $(SIT_MAP)
@@ -2911,7 +2925,7 @@ SHG_ASSETS := $(BUILD)/assets/sh2_map.bin \
               $(BUILD)/assets/sh2_pose1_ab.bin $(BUILD)/assets/sh2_pose1_cd.bin
 
 $(SHG_MAP)/engine_state_globals.inc $(SHG_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SHG)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SHG) --features-dir engine/features \
 		--out $(SHG_MAP)
@@ -2969,7 +2983,7 @@ $(SVD_ASSETS): tools/gen_svd_assets.py | $(BUILD)
 svd-assets: $(SVD_ASSETS)
 
 $(SVD_MAP)/engine_state_globals.inc $(SVD_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SVD)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SVD) --features-dir engine/features \
 		--out $(SVD_MAP)
@@ -3067,7 +3081,7 @@ SHM_ASM  := $(SHM)/main.asm $(wildcard $(SHM)/scenes/*.asm) \
             $(wildcard engine/features/*/*.asm)
 
 $(SHM_MAP)/engine_state_globals.inc $(SHM_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SHM)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SHM) --features-dir engine/features \
 		--out $(SHM_MAP)
@@ -3092,7 +3106,7 @@ SHP3_ASM  := $(SHP3)/main.asm $(wildcard $(SHP3)/scenes/*.asm) \
              $(wildcard engine/features/*/*.asm)
 
 $(SHP3_MAP)/engine_state_globals.inc $(SHP3_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(SHP3)/game.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(SHP3) --features-dir engine/features \
 		--out $(SHP3_MAP)
@@ -3804,7 +3818,7 @@ $(DLG_ASSETS): tools/gen_dialog_assets.py | $(BUILD)
 rpg-assets: $(RPG_ASSETS) $(DLG_ASSETS)
 
 $(RPG_MAP)/engine_state_globals.inc $(RPG_MAP)/symbol_map.json: \
-		allocator/substrate.toml allocator/allocate.py allocator/schemas.py \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
 		$(wildcard engine/features/*/feature.toml) $(RPG)/game.toml \
 		$(RPG)/state.toml | $(BUILD)
 	$(PY) allocator/allocate.py --game $(RPG) --features-dir engine/features \

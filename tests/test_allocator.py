@@ -874,8 +874,9 @@ def test_cli_collision_exits_nonzero(tmp_path):
 def test_rom_ceiling_refuses_a_claim_past_it_and_names_the_space(tmp_path):
     """game.toml `rom_windows` bounds ROM claims to windows code_windows..N-1:
     the claim that no longer fits is a budget refusal naming the space, not an
-    ld65 "Missing memory area assignment" for a BANK<N> segment (forge_gt:
-    window 126 is FARCODE)."""
+    ld65 "Missing memory area assignment" for a BANK<N> segment (forge_gt's
+    4 MB LoROM image had FARCODE in window 126; its ExHiROM map now bounds
+    its own windows, tests/test_fgt_exhirom.py)."""
     a = feature(tmp_path, "blob_a", '[[claims.rom]]\nbytes = 0x8000\n')
     b = feature(tmp_path, "blob_b", '[[claims.rom]]\nbytes = 0x8000\n')
     feats = {"blob_a": a, "blob_b": b}

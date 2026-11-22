@@ -28,7 +28,7 @@ FGT_POSE_WANT = ES_FGT_POSE + 0
 FGT_POSE_HAVE = ES_FGT_POSE + 2
 
 ; --- the near entry of fgtp_arm: run once, at the race's enter, so
-; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgtp_arm

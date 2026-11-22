@@ -3,7 +3,7 @@
 ; =============================================================================
 .scope title
     .include "engine_state_title.inc"
-; THE TITLE RUNS IN THE FAR CODE BANK (FARCODE, $FE: vendor/rom/lorom_4m.cfg),
+; THE TITLE RUNS IN THE FAR CODE BANK (FARCODE, $FE: vendor/rom/exhirom_6m.cfg),
 ; to leave bank $80 to the race and the menu. What stays in $80: the scene's
 ; three entry points (scene_mgr's tables hold 16-bit addresses, and jsr them),
 ; the VBlank routines sm_nmi_hook jsr's (each file keeps its own in CODE), the

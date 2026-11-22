@@ -312,7 +312,7 @@ fgsc_scale:
 
 ; --- fgsc_fade_nmi: the staged palette and card layers (VBlank) --------------
 ; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
-; it — the rest of the title may be in FARCODE, vendor/rom/lorom_4m.cfg)
+; it — the rest of the title may be in FARCODE, vendor/rom/exhirom_6m.cfg)
 .pushseg
 .segment "CODE"
 ; WIDTH-RISK: entered and left A8 (the NMI hook's width); one balanced A16

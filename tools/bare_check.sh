@@ -255,9 +255,11 @@ for path in sorted(build.glob("*.sfc")):
     shown = str(declared) if declared is not None else "(unreadable header)"
     rows.append("\t".join((path.stem, shown, str(actual),
                            hashlib.md5(image).hexdigest())))
-    if declared != actual:
+    # (fx.size_matches: equal, or for an ExHiROM image the power of two its
+    # odd length rounds up to — the same rule fix_checksum refuses by)
+    if declared is None or not fx.size_matches(image):
         print(f"bare-check: SIZE build/{path.name} is {actual} B but its own "
-              f"header (${fx.OFF_ROMSIZE:04X}) declares {shown}")
+              f"header (${fx.header_offsets(image)[0] + 0x17:06X}) declares {shown}")
         rc = 1
 parts.joinpath("census.tsv").write_text("".join(r + "\n" for r in rows))
 

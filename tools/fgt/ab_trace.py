@@ -7,8 +7,9 @@ way). One build is DRIVEN — the game played through `play.Career`'s helpers,
 whose choices depend on the game's state — and every frame's input and every
 memory poke is logged; the log is then REPLAYED on the other build, so both
 see exactly the same pads on exactly the same frames. After every frame each
-run stores work RAM, VRAM, CGRAM and OAM (as zlib(xor(previous, current))),
-and `compare` / `explain` read the two traces frame by frame.
+run stores work RAM, VRAM, CGRAM, OAM, the audio CPU's RAM and the DSP's
+registers (as zlib(xor(previous, current))), and `compare` / `explain` read
+the two traces frame by frame.
 
     python3 tools/fgt/ab_trace.py freeze DIR             # copy build/ outputs
     python3 tools/fgt/ab_trace.py record NEW script.json new.bin
@@ -32,6 +33,10 @@ start from the same written pattern):
   boot 2: a power-on with boot 1's battery: the whole intro, the title 150
           frames, START, DRIVERS -> the saved career -> ROOKIE CUP 1, 600
           frames.
+  boot 3: the ending: a new career "END" with every event open, the GRAND
+          FINAL forced home from the green in first place (the ending
+          tests' way: the lap counts written), RESULTS, CONTINUE, and the
+          ending played out (card, podium, roll) to HOME, then 120 frames.
 
 What to expect when only code ADDRESSES changed: CGRAM and OAM equal on every
 frame; VRAM equal but on forced-blank upload frames (an upload reached a few
@@ -63,9 +68,11 @@ import numpy as np  # noqa: E402  (after the core preload: numpy first segfaults
 
 W, V, C, O, SR = (MemoryType.SnesWorkRam, MemoryType.SnesVideoRam, MemoryType.SnesCgRam,
                   MemoryType.SnesSpriteRam, MemoryType.SnesSaveRam)
-REGIONS = (("wram", W), ("vram", V), ("cgram", C), ("oam", O))
-SIZES = (131072, 65536, 512, 544)
-NAMES = ("wram", "vram", "cgram", "oam")
+A, DSP = MemoryType.SpcRam, MemoryType.SpcDspRegisters
+REGIONS = (("wram", W), ("vram", V), ("cgram", C), ("oam", O), ("aram", A), ("dsp", DSP))
+SIZES = (131072, 65536, 512, 544, 65536, 128)
+NAMES = ("wram", "vram", "cgram", "oam", "aram", "dsp")
+HDR = "<I%dI" % len(REGIONS)
 SCENES = {0: "title", 1: "menu", 2: "race"}
 
 
@@ -87,7 +94,7 @@ class Tracer:
             cur = np.frombuffer(self.m.read_region(t), np.uint8)
             parts.append(zlib.compress((cur ^ self.prev[k]).tobytes(), 1))
             self.prev[k] = cur.copy()
-        self.out.write(struct.pack("<I4I", self.frame, *(len(p) for p in parts)) + b"".join(parts))
+        self.out.write(struct.pack(HDR, self.frame, *(len(p) for p in parts)) + b"".join(parts))
         self.frame += 1
 
     def advance(self, frames=1, pad1=None, pad2=None):
@@ -112,10 +119,10 @@ def frames(path):
     with open(path, "rb") as f:
         prev = [np.zeros(s, np.uint8) for s in SIZES]
         while True:
-            hdr = f.read(20)
+            hdr = f.read(struct.calcsize(HDR))
             if not hdr:
                 return
-            fr, *lens = struct.unpack("<I4I", hdr)
+            fr, *lens = struct.unpack(HDR, hdr)
             if fr == 0:
                 prev = [np.zeros(s, np.uint8) for s in SIZES]
             cur = [prev[i] ^ np.frombuffer(zlib.decompress(f.read(n)), np.uint8)
@@ -188,6 +195,37 @@ def one_lap_at_green(g, t):
     t.write_bytes(W, g.sym("US_LAPS")["start"], bytes((1,)))
 
 
+def the_ending(g, t):
+    """A GRAND FINAL won, as tests/test_forge_gt_ending.py forces it, and the
+    ending played out to HOME."""
+    import gen_game_data as CAT
+    gf = len(CAT.EVENTS) - 1
+    mp = dict(re.findall(r"^(MP_\w+)\s*=\s*(\d+)",
+                         (ROOT / "game/forge_gt/scenes/menu.asm").read_text(), re.M))
+    mp_end, mp_home = int(mp["MP_END"]), play.MP_HOME
+    g.boot_to_home(name="END")
+    g.poke_career(credits=500000, model=7, parts=0, prog=gf)
+    g.enter_event(gf, settle=2)
+    while g.race("US_PHASE") != 1:
+        t.advance(1)
+    t.advance(30)
+    laps = g.g8("US_LAPS")
+    lap0 = g.sym("US_CARS", "race")["start"] + play.FIELDS.index("LAP") * 12
+    t.write_bytes(W, lap0, bytes([laps + 1, 0]))            # the player, first
+    g.wait_scene(1, max_frames=3000)
+    t.advance(40)
+    g.tap("a", settle=80)                                   # RESULTS' CONTINUE
+    seen = False
+    for _ in range(9000):
+        page = g.g8("US_PAGE")
+        seen |= page == mp_end
+        if seen and page == mp_home:
+            break
+        t.advance(1)
+    assert seen and g.g8("US_PAGE") == mp_home, "the ending did not play to HOME"
+    t.advance(120)
+
+
 def use(frozen: Path):
     play.ROM = frozen / "forge_gt.sfc"
     play.ASSETS = frozen / "assets"
@@ -196,7 +234,7 @@ def use(frozen: Path):
 
 def record(frozen, script_p, trace_p):
     use(Path(frozen))
-    ops = {"boot1": [], "boot2": [], "sram1": None}
+    ops = {"boot1": [], "boot2": [], "boot3": [], "sram1": None}
     with open(trace_p, "wb") as out:
         with Machine(str(play.ROM)) as m:
             t = Tracer(m, out, ops["boot1"], True)
@@ -239,6 +277,12 @@ def record(frozen, script_p, trace_p):
             g.enter_event(0, settle=1)
             t.advance(600)
             print("boot2 frames", t.frame)
+        with Machine(str(play.ROM)) as m:
+            t = Tracer(m, out, ops["boot3"], True)
+            t.write_bytes(SR, 0, bytes((i * 89 + 7) & 255 for i in range(m.get_memory_size(SR))))
+            g = play.Career(t)
+            the_ending(g, t)
+            print("boot3 frames", t.frame)
     Path(script_p).write_text(json.dumps(ops))
 
 
@@ -248,7 +292,7 @@ def replay(frozen, script_p, trace_p, max_frames=None):
     ops = json.loads(Path(script_p).read_text())
     done = 0
     with open(trace_p, "wb") as out:
-        for boot in ("boot1", "boot2"):
+        for boot in [b for b in ("boot1", "boot2", "boot3") if b in ops]:
             with Machine(str(play.ROM)) as m:
                 t = Tracer(m, out, None, False)
                 for op in ops[boot]:
@@ -283,7 +327,7 @@ def compare(a, b):
         if fa == 0:
             boot += 1
         counts[boot] += 1
-        for i in (1, 2, 3):
+        for i in range(1, len(NAMES)):
             if not np.array_equal(sa[i], sb[i]):
                 diff_frames[(boot, NAMES[i])].append((fa, int(np.count_nonzero(sa[i] != sb[i]))))
         for ad in np.nonzero(sa[0] != sb[0])[0].tolist():
@@ -291,7 +335,7 @@ def compare(a, b):
             samples[boot].setdefault(ad, (fa, int(sa[0][ad]), int(sb[0][ad])))
     for bt in sorted(counts):
         print(f"== boot {bt + 1}: {counts[bt]} frames compared")
-        for r in ("vram", "cgram", "oam"):
+        for r in NAMES[1:]:
             d = diff_frames[(bt, r)]
             print(f"  {r}: differs on {len(d)} frames {d[:20]}")
         cells = sorted(cell_frames[bt])

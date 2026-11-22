@@ -94,7 +94,7 @@ HD_FINAL_SHOW = 150                     ; frames FINAL LAP stays up
 ; (the HUD's sprite n is at HD_OAM + n * 4)
 
 ; --- the near entry of fgth_arm: run once, at the race's enter, so
-; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgth_arm

@@ -404,7 +404,7 @@ fgin_put:
 
 ; --- fgin_nmi: the emblem's frames, streamed (VBlank) -------------------------
 ; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
-; it — the rest of the intro may be in FARCODE, vendor/rom/lorom_4m.cfg)
+; it — the rest of the intro may be in FARCODE, vendor/rom/exhirom_6m.cfg)
 .pushseg
 .segment "CODE"
 ; WIDTH-RISK: entered and left A8 (the NMI hook's width); balanced A16 windows

@@ -17,7 +17,14 @@
     .byte $20
 .endrepeat
 
-.byte $30                   ; $FFD5 map mode: LoROM + FastROM
+.ifndef SF_HDR_MAP_MODE
+SF_HDR_MAP_MODE = $30       ; default: LoROM + FastROM. A rail linked with
+                            ; another map takes the byte from its linker
+                            ; config (forge_gt: SF_LD_MAP_MODE = $35, ExHiROM,
+                            ; vendor/rom/exhirom_6m.cfg), set before this
+                            ; include.
+.endif
+.byte <SF_HDR_MAP_MODE      ; $FFD5 map mode
 .ifndef SF_HDR_CART_TYPE
 SF_HDR_CART_TYPE = $00      ; default: ROM only. The allocator emits $02
                             ; (ROM+RAM+battery) into the generated globals

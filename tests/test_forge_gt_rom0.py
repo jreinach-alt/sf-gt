@@ -40,7 +40,7 @@ import rom0_check as R  # noqa: E402
 
 GEN = SUPERFORGE / "build" / "fgt"
 ROM = SUPERFORGE / "build" / "forge_gt.sfc"
-CFG = SUPERFORGE / "vendor" / "rom" / "lorom_4m.cfg"
+CFG = SUPERFORGE / "vendor" / "rom" / "exhirom_6m.cfg"
 MARGIN = int(re.search(r"^FGT_ROM0_MARGIN \?= (\d+)", (SUPERFORGE / "Makefile").read_text(),
                        re.M).group(1))
 
@@ -116,10 +116,11 @@ def test_make_rom0_check_checks_the_profile_build_too(built):
     assert prof["CODE"] > built["CODE"]
 
 
-def test_the_asset_windows_end_below_the_far_bank(tmp_path):
-    """A1-6: game.toml's rom_windows = 126 keeps ROM claims out of window 126
-    (FARCODE). The next asset that does not fit is refused by the allocator,
-    naming the space, with the room left (window 125's tail) still usable."""
+def test_the_asset_windows_keep_out_of_the_linkers_and_end_at_the_map(tmp_path):
+    """A1-6, on the ExHiROM map (allocator/rom_maps.py): no ROM claim lands in
+    a window the link config owns (ROM0, FARCODE, the ROM0 mirror); the extra
+    2 MB is claimable — an asset that needs it is placed there; and the asset
+    that does not fit at all is refused by the allocator, naming the space."""
     sys.path.insert(0, str(SUPERFORGE / "allocator"))
     import dataclasses
     from allocate import AllocationError, allocate
@@ -127,7 +128,7 @@ def test_the_asset_windows_end_below_the_far_bank(tmp_path):
     sub = load_substrate(SUPERFORGE / "allocator" / "substrate.toml")
     game = SUPERFORGE / "game" / "forge_gt"
     man = load_manifest(game / "game.toml")
-    assert man.rom_windows == 126
+    assert man.rom_map == "exhirom_6m" and man.rom_windows is None
     st = load_state(game / "state.toml")
     feats = {}
     for fp in sorted((SUPERFORGE / "engine" / "features").glob("*/feature.toml")):
@@ -143,15 +144,25 @@ def test_the_asset_windows_end_below_the_far_bank(tmp_path):
         return allocate(sub, {**feats, extra.name: extra}, st,
                         dataclasses.replace(man, globals_=man.globals_ + (extra.name,)))
 
-    with pytest.raises(AllocationError, match=r"ROM asset space full: game.toml rom_windows = "
-                                              r"126 gives ROM claims windows 1\.\.125") as full:
-        with_extra(32 * 1024)
-    # the room left, from the refusal's own numbers (it was ~30 KB when this
-    # was written; int4's assets leave ~16 KB): half of it is still usable
-    m = re.search(r"\((\d+) B\); the claims total (\d+) B", str(full.value))
-    room = int(m.group(1)) - (int(m.group(2)) - 32 * 1024)
-    assert room >= 4096, f"only {room} B of ROM asset space left"
-    with_extra(room // 2)
+    import rom_maps
+    rmap = rom_maps.get(man.rom_map)
+    win = sub.rom_window_bytes
+
+    def windows(alloc):
+        out = set()
+        for p in alloc.globals_map + [p for sm in alloc.scenes.values() for p in sm.placements]:
+            if p.cls == "rom":
+                out |= set(range(p.start // win, (p.end - 1) // win + 1))
+        return out
+
+    used = windows(with_extra(32))
+    assert not used & set(rmap.reserved), sorted(used & set(rmap.reserved))
+    # 1.5 MB more fits, and the extra 2 MB (windows 128..191) is where it goes
+    big = windows(with_extra(1536 * 1024))
+    assert any(w >= 128 for w in big - used)
+    assert not big & set(rmap.reserved)
+    with pytest.raises(AllocationError, match=r"ROM asset space full: the exhirom_6m map's 192 windows"):
+        with_extra(3 * 1024 * 1024)
 
 
 def test_another_link_of_the_same_code_is_compared(built, tmp_path):

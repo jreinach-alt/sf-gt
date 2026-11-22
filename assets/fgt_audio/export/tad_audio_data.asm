@@ -50,9 +50,9 @@ AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
 
 
 .segment "AUDIO_DATA0"
-  .assert .loword(*) = $8000, lderror, "AUDIO_DATA0 does not start at the beginning of a LoRom bank ($8000)"
+  .assert .loword(*) = $0000, lderror, "AUDIO_DATA0 does not start at the beginning of a HiRom bank ($0000)"
 
-;; LoadAudioData callback (LOROM mapping)
+;; LoadAudioData callback (HIROM mapping)
 ;;
 ;; Called using JSL (return with RTL)
 ;;
@@ -65,7 +65,7 @@ AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
 .i16
 ;; DB unknown
 .proc LoadAudioData
-    .assert .not .defined(HIROM), error, "HIROM is defined in code designed for LOROM"
+    .assert .not .defined(LOROM), error, "LOROM is defined in code designed for HIROM"
 
     .assert N_DATA_ITEMS > 1, error, "No common audio data"
 
@@ -95,18 +95,13 @@ AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
     tay
 
     lda     f:Tad_DataTable,x
-    cmp     #$8000
-    ora     #$8000
     sta     1,s
 
-    ; carry = bit 0 of bank byte
-
-    sep     #$20
+    sep     #$21
 .a8
     lda     f:Tad_DataTable+2,x
-    rol
-    clc
-    adc     #AUDIO_DATA_BANK
+    ; carry set
+    adc     #(AUDIO_DATA_BANK - 1) & $ff
 
     plx
 
@@ -114,16 +109,10 @@ AUDIO_DATA_BANK = .bankbyte(__Tad_AudioData_0)
     rtl
 .endproc
 
-.assert .sizeof(LoadAudioData) = 51, error
+.assert .sizeof(LoadAudioData) = 43, error
 
-  __Tad_AudioData_0: .incbin "tad_audio_data.bin", $0, $7fcd
-  .assert (* & $ffff) = $0000, lderror, "Not at the end of a bank (AUDIO_DATA0)"
-
-.segment "AUDIO_DATA1"
-  .assert .loword(*) = $8000, lderror, "AUDIO_DATA1 does not start at the beginning of a LoRom bank ($8000)"
-  .assert .bankbyte(*) = .bankbyte(__Tad_AudioData_0) + 1, lderror, "AUDIO_DATA1 segment must point to the bank immediatly after AUDIO_DATA0"
-  __Tad_AudioData_1: .incbin "tad_audio_data.bin", $7fcd
-  .assert .sizeof(__Tad_AudioData_1) = $4824, error, "tad_audio_data.bin file size does not match binary size in the assembly file"
+  __Tad_AudioData_0: .incbin "tad_audio_data.bin", $0
+  .assert .sizeof(__Tad_AudioData_0) = $c7f1, error, "tad_audio_data.bin file size does not match binary size in the assembly file"
 
 .assert .bankbyte(Tad_DataTable) = .bankbyte(Tad_DataTable + Tad_DataTable_SIZE), lderror, "Tad_DataTable does not fit in a single bank"
 

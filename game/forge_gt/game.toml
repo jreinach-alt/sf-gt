@@ -1,13 +1,14 @@
 # forge_gt — SUPERFORGE GT: a career racing game. Buy a car, win prize money
 # on six Mode 7 circuits, spend it on parts that change how the car drives.
 #
-# A 4 MB LoROM image (vendor/rom/lorom_4m.cfg): six 256 KB worlds, a 256 KB
-# pose table and the pre-rendered car frames do not fit the kit's 512 KB
-# shape. ROM claims pack windows 1..125: window 126 is FARCODE, the game's
-# second code bank (docs/fgt/design.md section 3), and 127 is reached only
-# through $FF. The ceiling makes the claim that no longer fits a budget
-# refusal naming that space, not ld65's "Missing memory area assignment".
-rom_windows = 126
+# A 6 MB ExHiROM image (map mode $35; vendor/rom/exhirom_6m.cfg, generated from
+# allocator/rom_maps.py): six 256 KB worlds, a 256 KB pose table and the
+# pre-rendered car frames, with 2 MB to spare. The map gives the allocator 192
+# 32 KB windows in four lanes (docs/fgt/design.md section 3.1); it owns three
+# of them itself (ROM0, FARCODE, the ROM0 mirror in bank $00), and a claim that
+# no longer fits is refused naming that space, not ld65's "Missing memory area
+# assignment".
+rom_map = "exhirom_6m"
 globals = ["scene_mgr", "input", "fade", "oam_sprites",
            "fgt_rom", "fgt_tracks", "fgt_ui_rom", "fgt_text",
            "fgt_cars_rom", "fgt_game_rom", "audio", "fgt_tad_rom",

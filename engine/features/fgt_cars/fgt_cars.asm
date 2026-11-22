@@ -92,7 +92,7 @@ FGTC_LAMP_LIT  = 31 | (9 << 5) | (6 << 10)      ; under braking
 FGTC_SPIN_BIT  = 1 << 2                 ; the wheels step every fourth tick
 
 ; --- the near entry of fgtc_arm: run once, at the race's enter, so
-; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgtc_arm

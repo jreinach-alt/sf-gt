@@ -46,7 +46,7 @@ FGTK_HALF_WORDS = 32 * 12               ; one 32-column half of the 12 rows
 .endmacro
 
 ; --- the near entry of fgtk_arm: run once, at the race's enter, so the body
-; and its helper are in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg);
+; and its helper are in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg);
 ; the entry is the body behind a jsl, the same registers and widths in and out.
 ; CONTRACT fgtk_arm
 ;   entry:    A16 I16 DB=0

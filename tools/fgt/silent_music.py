@@ -217,7 +217,7 @@ def make_copy(proj, p, out_dir, audio_dir=AUDIO):
 def export(compiler, project_path, out_dir):
     out_dir = os.path.abspath(out_dir)
     os.makedirs(out_dir, exist_ok=True)
-    cmd = [compiler, "ca65-export", "--lorom", "--segment", "AUDIO_DATA0",
+    cmd = [compiler, "ca65-export", "--hirom", "--segment", "AUDIO_DATA0",
            "-a", os.path.join(out_dir, "tad_audio_data.asm"),
            "-b", os.path.join(out_dir, "tad_audio_data.bin"),
            "-i", os.path.join(out_dir, "tad_audio_enums.inc"),

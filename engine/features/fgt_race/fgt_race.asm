@@ -579,7 +579,7 @@ fgtr_slot:
     rts
 
 ; --- the near entry of fgtr_arm: run once, at the race's enter, so
-; the body is in the far code bank (FARCODE, vendor/rom/lorom_4m.cfg),
+; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
 ; behind a jsl: the same registers and widths in and out, and the contract
 ; the body's.
 ; CONTRACT fgtr_arm

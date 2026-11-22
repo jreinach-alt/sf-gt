@@ -268,7 +268,7 @@ fgti_disarm:
 
 ; --- fgti_nmi: the glow's palette, turned -------------------------------------
 ; (in bank $80 whatever segment the scene puts this file in: sm_nmi_hook jsr's
-; it — the title's other code may be in FARCODE, vendor/rom/lorom_4m.cfg)
+; it — the title's other code may be in FARCODE, vendor/rom/exhirom_6m.cfg)
 .pushseg
 .segment "CODE"
 ; CONTRACT fgti_nmi

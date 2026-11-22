@@ -5,12 +5,13 @@
 ROM (the link map, the debug info) and the ROM image itself, never source
 guesses:
 
-1. HEADROOM. ROM0 ($80:8000, vendor/rom/lorom_4m.cfg) holds every segment the
+1. HEADROOM. ROM0 ($80:8000, vendor/rom/exhirom_6m.cfg) holds every segment the
    config loads into it (CODE, RODATA). Fewer than --margin bytes left fails:
    the bank runs out here, in a gate, not as a link error in someone's merge.
 
-2. THE FAR BANK'S RULES. FARCODE is a second code bank at $FE:8000 (window
-   126). Code there runs with the program bank $FE and the data bank 0, and
+2. THE FAR BANK'S RULES. FARCODE is a second code bank at $FE:8000 (the
+   ExHiROM map's window 62, allocator/rom_maps.py). Code there runs with the
+   program bank $FE and the data bank 0, and
    ld65 truncates a 24-bit label to the 16 bits an instruction holds without a
    word, so these silently do the wrong thing across the line:
 
@@ -21,7 +22,8 @@ guesses:
      `rts`, or one entered by `jsr` that leaves by `rtl` (a `jsl` into $80
      goes through a `name_l: jsr name / rtl` thunk).
    * a DB-relative read or write (`lda a:x`, `lda x, y`, `cmp x`, ...) of a
-     label in FARCODE — DB is 0, so it reads window 0 at that offset. Read far
+     label in FARCODE — DB is 0, so it reads bank $00 (ROM0, through its
+     mirror) at that offset. Read far
      data with a long address (`lda f:x, x`), keep the table in CODE, or set
      DB for the loop and say so with an override.
    * a 16-bit pointer to a FARCODE label: an immediate (`lda #.loword(x)`,
@@ -74,7 +76,7 @@ so the rules proven here hold for it.
 
 Usage:
     python3 tools/fgt/rom0_check.py --map build/fgt/forge_gt.map \\
-        --dbg build/fgt/forge_gt.dbg --cfg vendor/rom/lorom_4m.cfg --margin 512
+        --dbg build/fgt/forge_gt.dbg --cfg vendor/rom/exhirom_6m.cfg --margin 512
 """
 from __future__ import annotations
 
@@ -731,7 +733,7 @@ def main(argv=None) -> int:
     ap.add_argument("--dbg", type=Path, default=ROOT / "build/fgt/forge_gt.dbg")
     ap.add_argument("--rom", type=Path, default=None,
                     help="the image (default: the output file the debug info names)")
-    ap.add_argument("--cfg", type=Path, default=ROOT / "vendor/rom/lorom_4m.cfg")
+    ap.add_argument("--cfg", type=Path, default=ROOT / "vendor/rom/exhirom_6m.cfg")
     ap.add_argument("--margin", type=int, default=512)
     ap.add_argument("--label", default="", help="a name for this build in the output")
     ap.add_argument("--also", type=Path, action="append", default=[],

@@ -108,18 +108,28 @@ def bar_cap(s: Session, bar: int) -> list:
 # =============================================================================
 # the image and the title
 # =============================================================================
-def test_the_image_is_a_4mb_fastrom_cartridge_with_battery_ram():
+def test_the_image_is_a_6mb_exhirom_fastrom_cartridge_with_battery_ram():
+    """The header where ExHiROM keeps it — $40FFC0, the upper half of the
+    first slow bank, which the CPU reads at $00:FFC0 — and its copy at $FFC0
+    (the ROM0 mirror), the same bytes; the checksum over the image as the
+    cartridge mirrors it to the 8 MB the size byte declares (fullsnes: 4 MB +
+    2 x the last 2 MB), written out here rather than taken from the tool."""
     rom = D.ROM.read_bytes()
-    assert len(rom) == 4 * 1024 * 1024
-    assert rom[0x7FC0:0x7FC0 + 13] == b"SUPERFORGE GT"
-    assert rom[0x7FD5] == 0x30, "map mode: LoROM, FastROM"
-    assert rom[0x7FD7] == 0x0C, "ROM size byte: 4 MB"
-    assert rom[0x7FD6] == 0x02 and rom[0x7FD8] >= 0x01, "cartridge type: ROM + RAM + battery"
-    csum = struct.unpack_from("<H", rom, 0x7FDE)[0]
-    comp = struct.unpack_from("<H", rom, 0x7FDC)[0]
+    assert len(rom) == 6 * 1024 * 1024
+    h = 0x40FFC0
+    assert rom[h:h + 13] == b"SUPERFORGE GT"
+    assert rom[h + 0x15] == 0x35, "map mode: ExHiROM, FastROM"
+    assert rom[h + 0x17] == 0x0D, "ROM size byte: 8 MB, the power of two 6 MB rounds up to"
+    assert rom[h + 0x16] == 0x02 and rom[h + 0x18] >= 0x01, "cartridge type: ROM + RAM + battery"
+    assert rom[0xFFC0:0x10000] == rom[h:h + 0x40], "the header's copy at $FFC0 differs"
+    assert rom[0x8000:0x10000] == rom[0x408000:0x410000], "bank $00 is not ROM0"
+    csum = struct.unpack_from("<H", rom, h + 0x1E)[0]
+    comp = struct.unpack_from("<H", rom, h + 0x1C)[0]
     assert csum ^ comp == 0xFFFF
-    assert csum == sum(rom) - sum(rom[0x7FDC:0x7FE0]) + 0xFF * 2 & 0xFFFF, \
-        "the header checksum is not the sum of the image"
+    # (a complement/checksum pair's four bytes always sum to $1FE, so the
+    # image summed as it stands is the sum with both pairs neutralised)
+    total = sum(rom[:4 << 20]) + 2 * sum(rom[4 << 20:])
+    assert csum == total & 0xFFFF, "the header checksum is not the mirrored sum of the image"
 
 
 def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):

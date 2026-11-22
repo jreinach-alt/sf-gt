@@ -409,7 +409,7 @@ fgtt_nmi:
     rts
 
 ; --- long entries, for code in the far bank (FARCODE) -------------------------
-; A jsr cannot leave its bank, so code in FARCODE ($FE, vendor/rom/lorom_4m.cfg)
+; A jsr cannot leave its bank, so code in FARCODE ($FE, vendor/rom/exhirom_6m.cfg)
 ; reaches these with jsl. Each is the routine itself behind a jsr: the same
 ; registers, widths and flags in and out (jsr / rts / rtl touch none of them),
 ; 4 bytes and 14 cycles more than the jsr.
