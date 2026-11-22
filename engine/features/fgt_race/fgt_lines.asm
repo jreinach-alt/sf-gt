@@ -1120,12 +1120,11 @@ fgtl_ddiff:
     sta a:CAR_DDD, x
     rts
 
-; --- fgtl_pace: the line's pace for this car here, and the catch-up ---------
+; --- fgtl_pace: the line's pace for this car here, and the rubber band ------
 ; CAR_TGT, when the cell or the line changed: the cell's speed code times the
 ; car's AISPD, never past its AITOP (fgtr_ai's arithmetic, on the line's own
-; code). CAR_TGTE: that, eased as fgtr_ai eases a rival well ahead of the
-; player (once a station: the waypoint gap moves no faster), and under the
-; passed car's speed while dropping back from a pass.
+; code). CAR_TGTE: that, eased by the rubber band for a rival ahead of the
+; player (once a station: the waypoint gap moves no faster).
 ; In: X = car * 2. In/out A16 I16. Clobbers A, Y, LN_T0, RC_T; X kept.
 fgtl_pace:
     .a16
@@ -1199,8 +1198,13 @@ fgtl_pace:
     .i16
     lda a:CAR_TGT, x
     sta z:RC_T
+    ; ---- the rubber band: a rival AHEAD of the player eases off by its
+    ; difficulty's table (gen_game_data.py RUBBER_BAND), by how far ahead it
+    ; is — in bands of 2^FGT_RB_SHIFT waypoints of the line, laps included,
+    ; the last band held (the cap). Nobody behind is sped up. Off on MAX and
+    ; on an all-out circuit (US_NOCATCH), and once the player is home
     lda a:US_NOCATCH
-    bne @paced                          ; HARD, or an all-out circuit: no easing
+    bne @paced                          ; MAX, or an all-out circuit: none
     lda a:CAR_PLACE
     bne @paced                          ; the player is home: race on
     lda a:CAR_LAP, x
@@ -1208,6 +1212,8 @@ fgtl_pace:
     sbc a:CAR_LAP
     beq :+
     bmi @paced                          ; a lap behind
+    cmp #2
+    bcs @capped                         ; two laps ahead or more
     lda z:RC_PATHN                      ; a lap ahead: its waypoint + the lap's
     bra :++
 :   .a16
@@ -1220,26 +1226,54 @@ fgtl_pace:
     sec
     sbc a:CAR_WP
     bmi @paced
-    cmp #FGT_CATCH_NEAR
-    bcc @paced
-    cmp #FGT_CATCH_FAR
+    .repeat ::FGT_RB_SHIFT
+        lsr
+    .endrepeat
+    cmp #FGT_RB_N
+    bcc :+
+@capped:
+    .a16
+    .i16
+    lda #(FGT_RB_N - 1)
+:   .a16
+    .i16
+    clc
+    adc a:US_RBTAB                      ; this difficulty's row
+    phx
+    tax
+    lda f:fgt_stats_bin + FGT_OFF_RB, x
+    plx
+    and #$00FF                          ; e: 256ths of the pace off
+    beq @paced
+    ; ease = pace * e / 256 = hi(pace) * e + (lo(pace) * e >> 8)
+    ; WIDTH-RISK: one A8 window for the multiplier's byte ports (a balanced
+    ; sep/rep); X is the car throughout (I16); LN_T0's high byte zeroed
+    ; before its low byte is used as a word
+    sep #$20
+    .a8
+    sta a:$4202
     lda z:RC_T
-    bcs :+
-    .repeat ::FGT_CATCH_NEAR_SHIFT
-        lsr
-    .endrepeat
-    bra :++
-:   .a16
-    .i16
-    .repeat ::FGT_CATCH_FAR_SHIFT
-        lsr
-    .endrepeat
-:   .a16
-    .i16
+    sta a:$4203
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    lda a:$4217                         ; lo(pace) * e >> 8
+    sta a:LN_T0
+    stz a:LN_T0 + 1
+    lda z:RC_T + 1
+    sta a:$4203
+    xba
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216                         ; hi(pace) * e
+    clc
+    adc a:LN_T0
     eor #$FFFF
     sec
     adc z:RC_T
-    sta z:RC_T                          ; the pace, less a sixteenth or an eighth
+    sta z:RC_T                          ; the pace, eased
 @paced:
     .a16
     .i16

@@ -624,7 +624,7 @@ def test_a_restarted_race_runs_exactly_as_a_fresh_one_on_hard():
         choose(s, 1)
         wait_grid(s)
         at_timer(s, 150)
-        assert s.g.race("US_NOCATCH") == nocatch and nocatch & play.OPT_HARD, "not HARD's rules"
+        assert s.g.race("US_NOCATCH") == nocatch and s.g.race("US_RBTAB") == CAT.RB_N, "not HARD's rules"
         again = script(s)
     first = next((i for i in range(len(fresh)) if fresh[i] != again[i]), None)
     assert first is None, f"frame {first}: fresh {fresh[first]} / restarted {again[first]}"

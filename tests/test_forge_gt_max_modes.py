@@ -308,6 +308,10 @@ def test_the_rivals_pace_is_the_levels(event, level):
         assert s.u8("US_LEVEL") == level
         dec = lv_mul(lv_mul(DECEL, level), level)
         assert (s.u16("US_LNDEC", "race"), s.u16("US_LNDEC2", "race")) == (dec, 2 * dec)
+        # the rubber band (fgtr_arm): off on every MAX level (US_NOCATCH bit
+        # 1), HARD's row on HARD; test_forge_gt_rubberband races it
+        assert bool(s.u16("US_NOCATCH", "race") & 2) == (level >= MAX), s.u16("US_NOCATCH", "race")
+        assert s.u16("US_RBTAB", "race") == CAT.RB_N
         cars = s.g.cars()
         held = 0
         for k, (m, tu, _p, d) in enumerate(field, 1):
@@ -482,6 +486,7 @@ def test_options_describes_each_level_without_overstating():
                 assert text == ["THE GAME AS IT WAS MADE", "A PODIUM OPENS THE NEXT", ""], text
             elif level == HARD:
                 assert "QUICKER RIVALS" in text[0] and "RUN-OFF" in " ".join(text), text
+                assert text[0] == "QUICKER RIVALS, LESS EASING,", text   # (rubber band: HARD's milder row)
                 assert "SLOWER RESCUES" in " ".join(text), text      # (int17b: the rescue hold)
                 assert text[2] == "TOP TWO OPEN THE NEXT", text
             else:
@@ -523,7 +528,8 @@ def test_an_old_hard_career_loads_as_hard():
             got = {f: cars[k][f] for f in want}
             got["ACCROW"] = tuple(g.accrow(cars[k]["ACCROW"]))
             assert got == want
-        assert s.u16("US_LNDEC", "race") == DECEL and s.u16("US_NOCATCH", "race")
+        assert s.u16("US_LNDEC", "race") == DECEL and s.u16("US_NOCATCH", "race") == 0 \
+            and s.u16("US_RBTAB", "race") == CAT.RB_N          # HARD's rubber band
         finish_as(s, 3)
         assert g.sav()[SV_PROG] == 0, "HARD: a 3rd place opened the next event"
 

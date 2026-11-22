@@ -3915,7 +3915,7 @@ options_bit:
 lv_s_level: .asciiz "LEVEL"
 lv_s_n0:    .asciiz "THE GAME AS IT WAS MADE"
 lv_s_n1:    .asciiz "A PODIUM OPENS THE NEXT"
-lv_s_h0:    .asciiz "QUICKER RIVALS, NO EASING,"
+lv_s_h0:    .asciiz "QUICKER RIVALS, LESS EASING,"  ; (rubber band: HARD's milder row)
 lv_s_h1:    .asciiz "SLOWER RESCUES AND RUN-OFF"     ; (int17: the rescue hold, the run-off caps)
 lv_s_h2:    .asciiz "TOP TWO OPEN THE NEXT"
 lv_s_m0:    .asciiz "HARD, AND RIVALS +"

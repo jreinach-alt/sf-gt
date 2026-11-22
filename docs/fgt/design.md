@@ -831,12 +831,25 @@ much of the car's top speed is used (AITOP).
 | KEEN | 101.6 % | 95 % |
 | SHARP | 101.6 % | 98 % |
 
-**Catch-up, one way only.** A rival eight waypoints or more ahead of the
-player (about 400 texels) has its pace eased by a sixteenth, twenty-four or
-more by an eighth — worked out once a station with the pace (`fgtl_pace`).
-Nobody behind the player is ever sped up, and a leader the player closes on
-stops easing. Rivals do not buy parts as the career goes on: an event's
-field is fixed, so money spent on the car is always felt.
+**The rubber band, one way only** (the rubber-band pass; the owner: "add
+some rubber-banding that's common for this era so that one wrong move
+doesn't cost the race to where you're driving dead for the next lap and a
+half"). A rival ahead of the player has its pace eased by how far ahead it
+is: the gap in waypoints of the racing line (about 48 texels each), laps
+included, in bands of two waypoints (`RB_SHIFT`), each band's easing a byte
+of 256ths of the pace from a small table per difficulty
+(`gen_game_data.py RUBBER_BAND`, in the `fgt_stats` blob at `FGT_OFF_RB`;
+the race's row in `US_RBTAB`), the last band held (the cap) — worked out
+once a station with the pace (`fgtl_pace`: two byte multiplies, about 100
+cycles a station a rival). The first band (a rival level with the player
+or a waypoint ahead) is never eased, so close racing is the cars' own pace
+and a slower build is not pulled past a leader: the band only holds a
+leader within reach. Nobody behind the player is ever sped up (an option
+the record weighed and left out: §7 "rubber-band"), the player's car is
+never boosted, and a leader the player closes on stops easing. Rivals do
+not buy parts as the career goes on: an event's field is fixed, so money
+spent on the car is always felt. NORMAL has the strongest row, HARD a
+milder one, MAX none.
 
 **Difficulty: NORMAL / HARD** (round 4; the owner: "a hard mode that will
 definitely try your patience"). An option kept with the career (OPTIONS,
@@ -867,7 +880,9 @@ none of them a run-time cost beyond a test:
   the podium), car 1 behind a car 2.5 % slower than itself and car 3
   likewise, so they pass. Rivals are held to their cars' ceilings (the
   tune steps 0..5 stop there).
-- **No catch-up.** Nobody is eased, however far ahead (`US_NOCATCH`).
+- **A milder rubber band.** HARD's row of the table (`RUBBER_BAND["HARD"]`):
+  less easing in every band and a lower cap than NORMAL's (until the
+  rubber-band pass nobody was eased on HARD at all).
 - **Run-off that bites.** The player's car is held to 96 km/h on grass and
   60 on sand (132 and 84 on NORMAL).
 - **A rescue that costs.** After a rescue (SELECT or the automatic one) the
@@ -887,9 +902,12 @@ career and changed between races on OPTIONS (left / right one level, A
 one up and round; HOME and EVENTS show LEVEL and its name): NORMAL, HARD,
 MAX, MAX 2X .. MAX 9X. MAX nX is level n + 1 and p = n × 10 % (MAX:
 10 %, MAX 9X: 90 %; linear, not compounding — `forge_gt.inc` FGT_LV_*).
-Every MAX level is HARD — its fields, no catch-up, its run-off caps, its
+Every MAX level is HARD — its fields, its run-off caps, its
 rescue hold (all read through `OPT_HARD`, which stays set from HARD up) —
 and on top of it:
+
+- **(rubber-band pass) No rubber band.** Pure challenge: no rival is eased
+  however far ahead (`US_NOCATCH` bit 1, set at the arm from `US_LEVEL`).
 
 - **(int16) Opened by the GRAND FINAL.** The owner: "Max and the next
   difficulties after that need to be unlocked by winning the last race on
@@ -979,7 +997,7 @@ up to MAX 4X, where it is every rival's figure, and "RIVALS UP TO +N0%"
 from MAX 5X, the first level with a rival held (`menu.asm` LV_HELD_N;
 `test_options_describes_each_level_without_overstating` works that level
 out from the fields and holds the text to it). HARD's text names its
-run-off and its rescue hold: "QUICKER RIVALS, NO EASING, / SLOWER
+run-off and its rescue hold: "QUICKER RIVALS, LESS EASING, / SLOWER
 RESCUES AND RUN-OFF / TOP TWO OPEN THE NEXT" (int17b: "DEAR RESCUES" read
 unclear) (the caps in figures, unit by unit, do not fit the
 strip's three rows of 28).
