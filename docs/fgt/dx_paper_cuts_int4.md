@@ -1263,3 +1263,19 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   entry above): a wait past three minutes is moved to the background, and
   re-arming it left duplicate waiter tasks to stop. Start the wait in the
   background once and let its notification come. ~5 min.
+- **surprise / MEDIUM — a player's car sat on the grid is a car in the
+  rivals' way.** The tail test first "parked" the player by leaving it on
+  the grid (the old catch-up test does this for 25 s); at the end of lap 1
+  three of ROOKIE CUP 2's rivals queued behind it at 0 speed and never
+  finished, and the test sat out its 900 s cap twice before a five-second
+  probe of every rival's LAP / WP / SPD showed it. Put the car at rest off
+  the circuit instead (`field_sweep._far_from`). Pre-existing AI
+  behaviour, not changed (a stopped player has stopped racing). ~35 min.
+- **surprise / LOW — the pole car can start on the line,** so its crossings
+  are one short of the others'; count laps by CF_LAP's value, not by
+  crossings. ~10 min (one wasted tail run).
+- **clunky / MEDIUM — the rubber band moves the clean race's traffic too,**
+  so a mistake's cost read as "lap 1 with it minus lap 1 without" in the
+  same field was 2.5 s for a 4.1 s spin (the clean lap sat behind eased
+  back markers). The cost is now its own test, on an empty road. Two
+  whole-race rounds lost (~40 min).
