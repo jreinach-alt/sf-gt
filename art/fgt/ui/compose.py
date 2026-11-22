@@ -12,7 +12,10 @@ before/after preview to sheets/<name>_preview.png.
 
   title   all eight palettes; palette 0's colours 1..3 are the white text set
           (PRESS START is BG3 text and shares CGRAM 1..3 with BG1 palette 0),
-          and palettes 0 and 1 carry the logo's colours exactly.
+          and palettes 0 and 1 carry the logo's colours exactly. The car's
+          nose (its matte, renders/title_render_carmask.png) is quantised
+          without dither, so it survives a composite TV; and a palette split
+          that moves the front wheel's rim (where the intro lands) is refused.
   home / shop / event
           palettes 2..7 only — 0 is the text palette and 1 the panel palette,
           and the PNG's palette rows 0 and 1 are filled in with those, so the
@@ -90,13 +93,55 @@ def side_by_side(before, after, path, k=2):
     Image.fromarray(both).resize((both.shape[1] * k, both.shape[0] * k), Image.NEAREST).save(path)
 
 
+# the car's nose on the title: the part of the car's matte left of this column
+# (the front wheel, whose rim the intro's emblem lands on, starts right of it)
+NOSE_X1 = 130
+
+
+def nose_mask():
+    """the title car's nose as a 256x224 bool mask: the car's matte (rendered
+    at 256x224 beside the picture by scene_title.py) more than half covered,
+    left of NOSE_X1. Every pixel in it is quantised without dither."""
+    path = RENDERS / "title_render_carmask.png"
+    if not path.exists():
+        raise SystemExit(f"{path.name} is missing: re-render the title (make_all.sh --render)")
+    matte = Image.open(path).convert("L")
+    if matte.size != (256, 224):
+        raise SystemExit(f"{path.name}: {matte.size}, expected the 256x224 matte")
+    m = np.asarray(matte) > 127
+    m[:, NOSE_X1:] = False
+    return m
+
+
+def wheel_kept(idx, pal):
+    """The intro lands its emblem on the front wheel's rim exactly where
+    tools/fgt/intro_fx.py puts it (WHEEL_CX / WHEEL_CY, a pixel corner, and
+    WHEEL_RX / WHEEL_RY), and tests/test_forge_gt_intro.py measures the rim from this
+    picture: the box of pixels whose 5-bit channels sum above 45 under the
+    flank. The rim's anti-aliased top and bottom pixels sit near that line,
+    so a palette split can drop one and move the measured centre half a
+    pixel off the corner the emblem's quadrants mirror about. Refuse it."""
+    sys.path.insert(0, str(HERE.parents[2] / "tools" / "fgt"))
+    import intro_fx   # noqa: E402
+    p = (quantize.preview(idx, pal).astype(int) >> 3)[100:160, 120:170].sum(axis=2)
+    ys, xs = np.nonzero(p > 45)
+    keep = (xs >= 10) & (xs <= 38)
+    ys, xs = ys[keep] + 100, xs[keep] + 120
+    cx, cy = (xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2
+    rx, ry = (xs.max() - xs.min() + 1) / 2, (ys.max() - ys.min() + 1) / 2
+    # (the tool's radii are mid-stroke; the measured box is the outer edge)
+    return (abs(cx - intro_fx.WHEEL_CX) <= 0.5 and cy == intro_fx.WHEEL_CY
+            and rx == intro_fx.WHEEL_RX + 0.5 and ry == intro_fx.WHEEL_RY + 0.5)
+
+
 def do_title():
     a = grade(load("title"), bright=1.04, contrast=1.10, sat=1.25, sharpen=70)
     touched = logo.draw(a, top=7)
     text3 = [uipal.TEXT[1], uipal.TEXT[2], uipal.TEXT[3]]
     idx, pal, _ = quantize.quantize_best(
         a, range(8), [44, 52, 60, 68], fixed={0: text3}, backdrop=BACKDROP, pin=touched,
-        pin_colours=text3 + logo.LOGO_COLOURS, dither_span=0.085, edge_limit=0.045, max_tiles=896)
+        pin_colours=text3 + logo.LOGO_COLOURS, dither_span=0.085, edge_limit=0.045, max_tiles=896,
+        flat=nose_mask(), accept=wheel_kept)
     quantize.save_screen(idx, pal, SRC / "title.png")
     return a, quantize.preview(idx, pal)
 

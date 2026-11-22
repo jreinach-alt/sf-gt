@@ -147,6 +147,58 @@ def test_title_image_tiles_map_and_palette_reach_the_ppu(tmp_path):
         assert lum[0] < 120 and lum[-1] > 600
 
 
+def flecks(rgb, mask):
+    """pixels in `mask` that are a one-pixel horizontal fleck: both horizontal
+    neighbours the same colour and this pixel different — the ordered dither's
+    signature, the detail a composite TV smears first."""
+    c = rgb[:, 1:-1]
+    left, right = rgb[:, :-2], rgb[:, 2:]
+    f = (left == right).all(2) & (c != left).any(2)
+    out = np.zeros(mask.shape, dtype=bool)
+    out[:, 1:-1] = f
+    return out & mask
+
+
+def test_title_car_nose_in_vram_is_the_composite_proof_art():
+    """Destination against the ART SOURCE (art/fgt/ui/src/title.png, the
+    checked-in quantised picture, not the build's blobs): the title car's nose
+    as the PPU will draw it — BG1 CHR and map read back from VRAM, the
+    palettes from CGRAM, decoded — is the source picture's pixels exactly.
+    And what VRAM holds there is the composite-proof art (the 2026-11 hood
+    fix): no ordered dither — almost no one-pixel flecks inside the nose's
+    matte, where the picture outside it keeps its dither."""
+    sys.path.insert(0, str(SUPERFORGE / "art" / "fgt" / "ui"))
+    import compose  # noqa: E402  (the nose's matte, as the quantiser used it)
+    import ui_convert as U  # noqa: E402
+    from PIL import Image
+    with Session() as s:
+        s.m.advance(s.g.intro_frames() + 150)
+        assert s.g.scene() == D.SCENE_TITLE
+        chr_b = s.vram(s.at("ES_V_FGT_SCR_CHR", "title"), 896 * 32)
+        map_b = s.vram(s.at("ES_V_FGT_SCR_MAP", "title"), 32 * 28 * 2)
+        pal_b = struct.pack("<128H", *s.cgram(0, 128))
+    got = U.decode_screen(chr_b, map_b, pal_b).astype(int) >> 3
+    src = Image.open(SUPERFORGE / "art" / "fgt" / "ui" / "src" / "title.png")
+    idx = np.asarray(src)
+    pal = np.array(src.getpalette()[:128 * 3], dtype=int).reshape(128, 3)
+    pal = (pal * 31 + 127) // 255                  # the converter's 8-bit -> 5-bit rule
+    want = np.where((idx % 16 == 0)[..., None], pal[0], pal[idx])
+    nose = compose.nose_mask()
+    assert nose.sum() > 2000, f"the nose's matte covers {nose.sum()} pixels — not the car"
+    ys, xs = np.nonzero(nose)
+    box = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+    bad = (got[box] != want[box]).any(2)
+    assert not bad.any(), f"{bad.sum()} pixels of the car's nose in VRAM differ from src/title.png"
+    inside = flecks(got, nose).sum() / nose.sum()
+    ring = np.zeros_like(nose)
+    ring[box] = True
+    ring &= ~nose
+    ring[:100] = False                      # the logo is drawn, not dithered
+    outside = flecks(got, ring).sum() / max(1, ring.sum())
+    assert inside < 0.03, f"{inside:.1%} of the nose is one-pixel flecks (dither)"
+    assert outside > inside, "the fleck count does not tell dither from no dither here"
+
+
 def test_press_start_blinks_in_vram_and_start_opens_the_career():
     with Session() as s:
         s.g.pass_intro()

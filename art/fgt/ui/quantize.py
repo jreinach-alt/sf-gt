@@ -209,13 +209,17 @@ def choose_subset(hist, D, start, size):
 
 def quantize(rgb, slots, fixed=None, backdrop=(8, 8, 16), pin=None, pin_colours=(), master=64,
              dither_span=0.085, dither_amount=1.0, edge_limit=0.05, max_tiles=896, rounds=40,
-             pin_weight=400.0, log=print):
+             pin_weight=400.0, flat=None, log=print):
     """rgb: (224,256,3) uint8. slots: palette numbers free to use.
     fixed: {slot: [rgb, ...]} colours that must sit at positions 1.. of a slot.
     pin: bool mask of pixels whose (555-snapped) colour must be reproduced
     exactly; pin_colours lists every colour they use (they join the master
     palette as-is, and pinned pixels weigh so much in the palette choice that
     the palettes of their tiles always carry them).
+    flat: bool mask of pixels that are never dithered (each takes its nearest
+    colour). For detail a composite TV must carry — the title car's nose: an
+    ordered dither there is a 1-px luma/hue pattern near the colour
+    subcarrier, which the set turns into crawl and smear (ntsc_preview.py).
     Returns (index image uint8 (224,256), palette (128,3) uint8, info dict)."""
     fixed = fixed or {}
     rgb = np.asarray(rgb, dtype=np.uint8)
@@ -236,7 +240,8 @@ def quantize(rgb, slots, fixed=None, backdrop=(8, 8, 16), pin=None, pin_colours=
     m_lab, m_rgb = master_palette(rgb, master, fixed_all)
     M = len(m_lab)
     key = {tuple(int(v) for v in c): i for i, c in enumerate(m_rgb)}
-    midx = dither_to(lab, m_lab, pin, dither_span, dither_amount, edge_limit)
+    flat = np.zeros((H, W), dtype=bool) if flat is None else flat
+    midx = dither_to(lab, m_lab, pin | flat, dither_span, dither_amount, edge_limit)
     if pin.any():
         want = snap555(rgb[pin])
         miss = int((m_rgb[midx[pin]] != want).any(-1).sum())
@@ -309,6 +314,7 @@ def quantize(rgb, slots, fixed=None, backdrop=(8, 8, 16), pin=None, pin_colours=
     palette[0::16] = m_rgb[bd]
     lab_t = tile_view(lab)
     thr_t = np.tile(BAYER4, (H // 4, W // 4)).reshape(H // 8, 8, W // 8, 8).swapaxes(1, 2).reshape(-1, 64)
+    flat_t = tile_view(flat[..., None])[..., 0]
     for j, s in enumerate(slots):
         S = subs[j]
         for i, m in enumerate(S):
@@ -335,7 +341,8 @@ def quantize(rgb, slots, fixed=None, backdrop=(8, 8, 16), pin=None, pin_colours=
                 ar = np.arange(len(px))
                 err[ar, c1] = d[ar, c1]
                 c2 = err.argmin(1)
-                out[lost] = np.where(thr_t[t][lost] < proj[ar, c2], c2, c1)
+                frac = np.where(flat_t[t][lost], 0.0, proj[ar, c2])
+                out[lost] = np.where(thr_t[t][lost] < frac, c2, c1)
             idx[t] = (s * 16 + out).astype(np.uint8)
     idx = idx.reshape(H // 8, W // 8, 8, 8).swapaxes(1, 2).reshape(H, W)
     if pin.any():
@@ -353,16 +360,22 @@ def quantize(rgb, slots, fixed=None, backdrop=(8, 8, 16), pin=None, pin_colours=
     return idx, palette, info
 
 
-def quantize_best(rgb, slots, masters, **kw):
-    """try several master-palette sizes and keep the most faithful result."""
+def quantize_best(rgb, slots, masters, accept=None, **kw):
+    """try several master-palette sizes and keep the most faithful result —
+    of those `accept(idx, palette)` passes, when it is given."""
     log = kw.get("log", print)
     best = None
     for m in masters:
         log(f"   master size {m}:")
         idx, pal, info = quantize(rgb, slots, master=m, **kw)
         score = info["mean_error"] + 0.25 * info["p99_error"]
+        if accept is not None and not accept(idx, pal):
+            log(f"   master size {m}: refused by the picture's own check")
+            continue
         if best is None or score < best[0]:
             best = (score, idx, pal, info)
+    if best is None:
+        raise SystemExit("no master palette size gave a picture its check accepts")
     log(f"   kept master size {best[3]['master']} (mean error {best[3]['mean_error']:.4f})")
     return best[1], best[2], best[3]
 

@@ -729,3 +729,31 @@ def test_the_race_obj_sheet_is_laid_out_where_the_engine_looks():
     # the car slots own the rest of both name tables: nothing here overlaps them
     assert d0 >= 12 * 16 and f0 >= 256 + 6 * 16
     assert d0 + len(dyn) // 32 == 256 and f0 + len(fix) // 32 == 512
+
+
+def test_the_ntsc_preview_smears_one_pixel_detail_and_keeps_large_shapes():
+    """tools/fgt/ntsc_preview.py is the view the title art is judged in
+    (the owner's console on composite). It must do what it claims: a 1-px
+    luma checker (dither) comes out as a nearly flat field with colour
+    crawl in it; a 4-px bar pattern keeps most of its contrast; a flat
+    colour comes back as itself."""
+    import numpy as np
+    import ntsc_preview as N
+    x = np.arange(256)
+    checker = np.zeros((8, 256, 3))
+    checker[:, x % 2 == 1] = 0.8
+    bars = np.zeros((8, 256, 3))
+    bars[:, (x // 4) % 2 == 1] = 0.8
+    flat = np.full((8, 256, 3), (0.6, 0.1, 0.1))
+
+    def luma_swing(img):
+        d = N.ntsc(img).reshape(8, 256, 4, 3).mean(2) @ np.array([0.299, 0.587, 0.114])
+        mid = d[:, 32:224]
+        return float(mid.max() - mid.min()), d
+
+    swing_c, _ = luma_swing(checker)
+    swing_b, _ = luma_swing(bars)
+    assert swing_c < 0.25 * 0.8, f"1-px checker kept {swing_c:.2f} of 0.8 luma swing"
+    assert swing_b > 0.5 * 0.8, f"4-px bars kept only {swing_b:.2f} of 0.8 luma swing"
+    out = N.ntsc(flat).reshape(8, 256, 4, 3).mean(2)[:, 32:224]
+    assert np.abs(out - flat[:, 32:224]).max() < 0.03, "a flat colour does not survive"

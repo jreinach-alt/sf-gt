@@ -131,6 +131,16 @@ def build(scene, paint=(0.62, 0.02, 0.03)):
               rot=(0, math.pi / 2, 0), parent=root)
     B.sharp_by_angle(body, 38)
     body.parent = root
+    # the bonnet and the tops of the front wings in a SATIN version of the
+    # paint: the full clear coat mirrored the dusk sky there, so at 256 px the
+    # nose was dark red mottled with dark purple — a hue-only difference at
+    # one luma, which a composite set smears into mush. Satin takes the key
+    # light (below) as one even mid red instead.
+    m_hood = B.mat("hoodpaint", paint, rough=0.42, metal=0.20, coat=0.25)
+    body.data.materials.append(m_hood)
+    for p in body.data.polygons:
+        if p.center.y > 0.95 and p.normal.z > 0.45:
+            p.material_index = 1
 
     # ---- cabin: glass canopy with a painted roof panel
     cab = loft("cabin", linspace(-1.60, 1.02, 22), cabin_ring, m_glass)
@@ -179,6 +189,19 @@ def build(scene, paint=(0.62, 0.02, 0.03)):
         B.box("skirt", (side * 0.94, 0.0, 0.17), (0.06, 2.1, 0.05), m_carbon, bevel=0.01, parent=root)
         B.box("wingpost", (side * 0.55, -1.98, 0.93), (0.04, 0.16, 0.20), m_carbon, parent=root)
         B.ball("tail", (side * 0.55, -2.22, 0.72), (0.26, 0.05, 0.03), m_tail, parent=root)
+    # ---- the nose as the title draws it (composite-proof): LARGE dark shapes
+    # against the satin paint, each several pixels across at 256 px — a black
+    # bezel under each headlamp (set just below the lamp, so the lamp still
+    # stands proud of it and lights the road, and the low camera sees it as a
+    # dark line along the lamp's lower edge), and a black cowl where the
+    # bonnet meets the windscreen (black glass on dark paint had no edge at
+    # all). The camera sits level
+    # with the bonnet, so its top is seen edge-on: vents or a badge there would
+    # be under a pixel tall — the nose's face is where the shapes go.
+    for side in (1, -1):
+        B.ball("lampbezel", (side * 0.60, 1.917, 0.556), (0.215, 0.118, 0.020), m_black,
+               rot=(math.radians(-13), math.radians(side * -6), math.radians(side * -24)), parent=root)
+    B.ball("cowl", (0.0, 0.99, ZC(0.99) + 0.012), (0.66, 0.075, 0.04), m_black, parent=root)
     B.ball("mouth", (0.0, 2.235, 0.285), (0.34, 0.08, 0.07), m_black, parent=root)
     B.box("splitter", (0.0, 2.08, 0.135), (1.66, 0.46, 0.03), m_carbon, bevel=0.01, parent=root)
     B.box("wing", (0.0, -2.02, 1.04), (1.74, 0.34, 0.035), m_carbon, rot=(math.radians(-7), 0, 0),

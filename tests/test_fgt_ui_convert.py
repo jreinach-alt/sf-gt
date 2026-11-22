@@ -223,6 +223,57 @@ def _edit(path, fn):
     out.save(path)
 
 
+def flecks(rgb, mask):
+    """pixels in `mask` that are one-pixel horizontal flecks (both horizontal
+    neighbours one colour, this pixel another): the ordered dither's mark."""
+    c, left, right = rgb[:, 1:-1], rgb[:, :-2], rgb[:, 2:]
+    out = np.zeros(mask.shape, dtype=bool)
+    out[:, 1:-1] = (left == right).all(2) & (c != left).any(2)
+    return out & mask
+
+
+def test_title_car_nose_is_flat_shaded_for_composite():
+    """The title car's nose (the matte compose.py used) in the checked-in
+    title picture has no ordered dither — a composite set smears 1-px dither
+    and hue-only detail into mush (tools/fgt/ntsc_preview.py) — while the
+    dithered picture around it does have flecks (so the measure can see
+    dither at all)."""
+    sys.path.insert(0, str(ROOT / "art" / "fgt" / "ui"))
+    import compose
+    nose = compose.nose_mask()
+    _, rgb = source_as_shown("title.png", screen=True)
+    assert nose.sum() > 2000
+    ys, xs = np.nonzero(nose)
+    ring = np.zeros_like(nose)
+    ring[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+    ring &= ~nose
+    ring[:100] = False                      # the logo: drawn, not dithered
+    inside = flecks(rgb, nose).sum() / nose.sum()
+    outside = flecks(rgb, ring).sum() / ring.sum()
+    assert inside < 0.03, f"{inside:.1%} of the nose is one-pixel flecks"
+    assert outside > 2 * inside, f"flecks: nose {inside:.1%}, around it {outside:.1%}"
+
+
+def test_quantiser_never_dithers_inside_the_flat_mask():
+    """quantize.quantize(flat=mask): a smooth gradient that it dithers
+    everywhere else comes out with no one-pixel flecks inside the mask."""
+    sys.path.insert(0, str(ROOT / "art" / "fgt" / "ui"))
+    import quantize
+    x = np.linspace(0.0, 1.0, 256)
+    rgb = np.zeros((224, 256, 3), dtype=np.uint8)
+    rgb[..., 0] = np.round(40 + 160 * x)[None, :]
+    rgb[..., 1] = np.round(20 + 60 * x)[None, :]
+    rgb[..., 2] = 60
+    flat = np.zeros((224, 256), dtype=bool)
+    flat[:112] = True
+    idx, pal, _ = quantize.quantize(rgb, range(8), master=12, flat=flat, log=lambda *a: None)
+    shown = pal.copy()
+    shown[0::16] = pal[0]
+    got = shown[idx]
+    assert flecks(got, flat).sum() == 0
+    assert flecks(got, ~flat).sum() > 100, "the control half was not dithered: the test cannot see dither"
+
+
 def test_refuses_two_palettes_in_one_tile(tmp_path):
     src = _broken(tmp_path)
 
