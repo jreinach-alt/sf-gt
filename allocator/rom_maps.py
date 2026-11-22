@@ -19,10 +19,21 @@ reads it at and the file offset it occupies in the image. Two maps exist:
                  lane  windows   CPU                     file
                  ROM0  0         $80:8000-$FFFF          $8000
                  U1    1..31     $w:8000-$FFFF           $400000 + w * $10000 + $8000
-                 U0    32..94    $80+(w-31):8000-$FFFF   (2(w-31)+1) * $8000
-                 L0    95..158   $C0+(w-95):0000-$7FFF   2(w-95) * $8000
-                 L1    159..190  $40+(w-159):0000-$7FFF  $400000 + (w-159) * $10000
+                 L1    32..63    $40+(w-32):0000-$7FFF   $400000 + (w-32) * $10000
+                 U0    64..126   $80+(w-63):8000-$FFFF   (2(w-63)+1) * $8000
+                 L0    127..190  $C0+(w-127):0000-$7FFF  2(w-127) * $8000
                  MIR   191       $00:8000-$FFFF          $408000
+
+               THE SLOW LANES COME FIRST, so the allocator's first fit puts
+               every claim it can in slow ROM, as every claim was on the 4 MB
+               LoROM image (banks $01-$7D, 8 clocks a byte): a CPU loop over
+               ROM data then costs what it did, so a frame's work ends where
+               it did, and the audio CPU — whose handshakes the race's start
+               waits on — sees the CPU's writes when it did. Only the claims
+               no slow lane can hold go to the fast first 4 MB: the two
+               bank-tiled blobs longer than a slow lane (the worlds, 48
+               windows; the car frames, 44 — read by GP-DMA, 8 clocks a byte
+               from any bank).
 
                Windows 1..31 are where they were on the 4 MB LoROM image:
                bank w, $8000, slow — ExHiROM's banks $01-$1F, $8000-$FFFF,
@@ -38,7 +49,7 @@ reads it at and the file offset it occupies in the image. Two maps exist:
                U1/L1 the extra 2 MB (slow banks).
 
                Linker-owned windows: 0 = ROM0 ($80:8000, CODE + RODATA +
-               HEADER + VECTORS, file $8000); 93 = FARCODE ($FE:8000, file
+               HEADER + VECTORS, file $8000); 125 = FARCODE ($FE:8000, file
                $3E8000, the $BE:8000 of lane U0); 191 = the ROM0 MIRROR (file
                $408000, which the CPU reads at $00:8000-$FFFF: the vectors,
                the header the emulator and the FXPak detect at $40FFC0, and
@@ -104,15 +115,15 @@ def _exhirom_window(w: int) -> RomWindow:
         return RomWindow(w, 0x80, 0x8000, WINDOW, "ROM0")
     if w < 32:
         return RomWindow(w, w, 0x8000, 0x400000 + w * 0x10000 + WINDOW, "U1")
-    if w < 95:
-        j = w - 31
-        return RomWindow(w, 0x80 + j, 0x8000, (2 * j + 1) * WINDOW, "U0")
-    if w < 159:
-        j = w - 95
-        return RomWindow(w, 0xC0 + j, 0x0000, 2 * j * WINDOW, "L0")
-    if w < 191:
-        j = w - 159
+    if w < 64:
+        j = w - 32
         return RomWindow(w, 0x40 + j, 0x0000, 0x400000 + j * 0x10000, "L1")
+    if w < 127:
+        j = w - 63
+        return RomWindow(w, 0x80 + j, 0x8000, (2 * j + 1) * WINDOW, "U0")
+    if w < 191:
+        j = w - 127
+        return RomWindow(w, 0xC0 + j, 0x0000, 2 * j * WINDOW, "L0")
     if w == 191:
         return RomWindow(w, 0x00, 0x8000, 0x400000 + WINDOW, "MIR")
     raise IndexError(w)
@@ -122,7 +133,7 @@ LOROM = RomMap("lorom", None)
 
 # the ExHiROM image's fixed facts, beside the map that implies them
 EXHIROM_ROM0 = 0          # window of the code bank
-EXHIROM_FAR = 93          # window of FARCODE ($FE:8000 = lane U0's $BE:8000)
+EXHIROM_FAR = 125         # window of FARCODE ($FE:8000 = lane U0's $BE:8000)
 EXHIROM_MIRROR = 191      # window the ROM0 copy fills ($00:8000)
 EXHIROM_AUDIO = (1, 2)    # AUDIO_DATA0, AUDIO_DATA1: $01:8000, $02:8000
 EXHIROM_6M = RomMap(

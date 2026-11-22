@@ -7,8 +7,8 @@
 ; is fetched from bank $00, which is the ROM0 MIRROR, and its first long jump
 ; lands in the code bank at $80.
 ;
-; Three 16-byte blobs sit in the new region at its first byte (window 159,
-; file $400000, CPU $40:0000), its middle (window 175, file $500000, CPU
+; Three 16-byte blobs sit in the new region at its first byte (window 32,
+; file $400000, CPU $40:0000), its middle (window 48, file $500000, CPU
 ; $50:0000) and its last 16 bytes (window 31, file $5FFFF0, CPU $1F:FFF0 —
 ; and $5F:FFF0, the same bytes through the 64 KB bank). The program copies
 ; each one into work RAM twice, by the CPU (long reads) and by GP-DMA (the
@@ -28,11 +28,11 @@ SF_HDR_TITLE_SET = 1
 SF_HDR_MAP_MODE = SF_LD_MAP_MODE
 .include "header.inc"
 
-LAST_HI = $5FFFF0                       ; window 159's tail, through bank $5F
+LAST_HI = $5FFFF0                       ; window 31's tail, through bank $5F
 
-.segment "BANK159"
+.segment "BANK32"
 FIRST:  .byte "XS FIRST $400000"
-.segment "BANK175"
+.segment "BANK48"
 MIDDLE: .byte "XS MIDDL $500000"
 .segment "BANK31"
         .res $8000 - 16, $EE
