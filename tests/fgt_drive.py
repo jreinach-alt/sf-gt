@@ -309,7 +309,9 @@ def car_frame_rom(s: Session, model: int, tier: int, angle: int) -> bytes:
     d = s.rom_blob("ES_R_FGT_CAR_DIR", ((model * 7 + tier) * 33 + angle) * 4, 4)
     off, chunk = struct.unpack("<HB", d[:3])
     tiles = (48, 48, 24, 16, 8, 4, 4)[tier]
-    base = s.sym("ES_R_FGT_CARS_T0")["start"] + chunk * 32768 + off
+    # the chunk's own placement: chunk i is bank T0 + i to the CPU, but on the
+    # ExHiROM map a lane's consecutive windows are not adjacent in the file
+    base = s.sym(f"ES_R_FGT_CARS_T{chunk}")["start"] + off
     return s.rom[base:base + tiles * 32]
 
 
