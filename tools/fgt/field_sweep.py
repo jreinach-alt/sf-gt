@@ -330,6 +330,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
         frames = off = rescues = 0
         spin = {"phase": "armed" if mistake else "none", "t0": None, "t1": None, "left": mistake}
+        seg = [None, None]                       # race ticks at mistake_at and a quarter lap on (lap 1)
         cars = g.cars()
         crossed = [[] for _ in cars]             # per car: the tick each lap began
         seen_lap = [c["LAP"] for c in cars]
@@ -372,6 +373,9 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             if phase == 1:
                 pad, blocked = pad_for(g, cars, path, state)
                 c = cars[0]
+                for k, at in enumerate((mistake_at, mistake_at + 0.25)):
+                    if seg[k] is None and c["LAP"] == 1 and c["WP"] >= int(at * len(path)):
+                        seg[k] = g.race("US_TICKS")
                 if spin["phase"] == "armed" and c["LAP"] == 1 and c["WP"] >= int(mistake_at * len(path)):
                     spin["phase"], spin["t0"] = "brake", g.race("US_TICKS")
                 if spin["phase"] == "brake":
@@ -396,6 +400,10 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         place = g.g8("US_RES_PLACE") if not solo else 0
         out = (f"event {event:2d} car {car} driver {driver}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
+        if not solo:
+            # lap 1 from `mistake_at` to a quarter lap on, in race ticks (with
+            # or without a mistake: the mistake's cost is the difference)
+            out += f"\n  segment {event} {seg[0]} {seg[1]}"
         if mistake:
             out += (f"\n  mistake {event} ticks {mistake} at {mistake_at:.2f} of lap 1: race ticks "
                     f"{spin['t0']} to {spin['t1']} ({spin['phase']})")

@@ -24,7 +24,7 @@ What each test reads (CLAUDE.md "a test name is a contract"):
     of the build meant to win the event — the class car at its ceiling on
     NORMAL, the career model's build on HARD — once clean and once with one
     scripted mistake on lap 1 (braked to rest, 2.5 s there): the
-    mistake's cost (the player's lap-1 time against the clean race's), the
+    mistake's cost (the quarter lap from it against the clean race's), the
     place the race ends in (US_RES_PLACE: 1);
   * the target rows, clean: the stock class car (sweep) 2nd on NORMAL — the
     leader's flag ahead of it — and the starting purse's build not winning
@@ -58,7 +58,7 @@ import play  # noqa: E402
 from fgt_drive import Session, W  # noqa: E402
 
 MISTAKE = 150              # ticks at rest after braking to rest: a spin on lap 1
-MISTAKE_COST = (3.0, 5.5)  # what it must cost (s, lap 1 against the clean race)
+MISTAKE_COST = (3.0, 5.5)  # what it must cost (s, the quarter lap from it, against the clean race)
 TAIL_PER_LAP = 1.0         # each flag gap at least this % of the race (int8's
                            # 2 % a lap is the design's on raw pace; measured
                            # on the emulator, from a standing start)
@@ -211,9 +211,10 @@ def race(event: int, model: int, parts: tuple, driver: str, hard: bool, mistake:
     laps0 = [ln for ln in out.splitlines() if ln.strip().startswith(f"laps {event} 0 ")][-1].split()[3:]
     flag = [ln for ln in out.splitlines() if ln.strip().startswith("flag ")][-1].split()[2:]
     spin = [ln for ln in out.splitlines() if ln.strip().startswith("mistake ")]
+    seg = [ln for ln in out.splitlines() if ln.strip().startswith("segment ")][-1].split()[2:]
     print(out)
     return {"place": int(head.split("place ")[1].split()[0]), "laps": [float(x) for x in laps0],
-            "flag": flag, "spin": spin[-1] if spin else ""}
+            "flag": flag, "spin": spin[-1] if spin else "", "seg": (int(seg[1]) - int(seg[0])) / 60.0}
 
 
 def winner_build(event: int, hard: bool) -> tuple:
@@ -229,12 +230,14 @@ def test_one_mistake_on_lap_one_does_not_cost_the_race(event, hard):
     """The owner: "one wrong move doesn't cost the race". The build meant to
     win the event, raced whole clean and with one mistake on lap 1 (braked
     to rest half-way round, MISTAKE ticks there): the mistake costs 3 to
-    5.5 s on lap 1 (its lap-1 time against the clean race's), and the race
-    is still won (US_RES_PLACE 1), clean and with the mistake."""
+    5.5 s (the race ticks from half-way round lap 1 to three quarters of
+    the way, against the clean race's: the lap's own traffic is not the
+    mistake's), and the race is still won (US_RES_PLACE 1), clean and with
+    the mistake."""
     model, parts, driver = winner_build(event, hard)
     clean = race(event, model, parts, driver, hard)
     spun = race(event, model, parts, driver, hard, MISTAKE)
-    cost = spun["laps"][0] - clean["laps"][0]
+    cost = spun["seg"] - clean["seg"]
     print(f"event {event} hard {hard} {B.describe(model, parts)} {driver}: clean {clean['place']} "
           f"{clean['flag']}, mistake {spun['place']} {spun['flag']} (lap 1 +{cost:.2f} s; {spun['spin']})")
     assert "(done)" in spun["spin"], spun["spin"]
