@@ -1,6 +1,6 @@
 # SUPERFORGE GT — design and engineering record
 
-`game/forge_gt` · `make forge_gt` → `build/forge_gt.sfc` (4 MB LoROM, FastROM,
+`game/forge_gt` · `make forge_gt` → `build/forge_gt.sfc` (6 MB ExHiROM, FastROM,
 battery RAM) · features `engine/features/fgt_*` · tools `tools/fgt/` · art
 `art/fgt/` · audio `assets/fgt_audio/` · tests `tests/test_forge_gt_*.py`,
 `tests/test_fgt_*.py`.
@@ -1389,12 +1389,13 @@ frame count is the same with it or without it); ROM: `fgt_badges` 4,096 B,
 `game/forge_gt/main.asm` composes kit features (scene manager, input, fade,
 OAM runtime, split band, region, audio) with this rail's own. The code bank
 is linked at `$80:8000` and runs in FastROM; ROM blobs are placed by the
-allocator across 125 32 KB windows (`vendor/rom/lorom_4m.cfg`).
+allocator across the 32 KB windows of a 6 MB ExHiROM map (section 3.1,
+`allocator/rom_maps.py`, `vendor/rom/exhirom_6m.cfg`).
 
 **Two code banks.** ROM0, the bank at `$80:8000` (32,704 B), holds the main
 loop, the NMI, the menu and the race. Code that does not have to live beside
-them is in **FARCODE**, window 126 linked at `$FE:8000` — FastROM like `$80`,
-outside the allocator's windows (they are 1..125), 32 KB: the title scene
+them is in **FARCODE**, linked at `$FE:8000` — FastROM like `$80`, a window
+the ROM map gives the linker (3.1), 32 KB: the title scene
 whole (`scenes/title.asm` and the files it includes, by their segment
 directives) and the race's one-time arm routines (`fgtk_arm`, `fgth_arm`,
 `fgtc_arm`, `fgtp_arm`, `fgtf_upload_pal` / `_chr` / `_seed`, `fgtx_arm`,
@@ -2167,6 +2168,129 @@ showroom's left side (`fgt_show` draws it, `menu.asm` says what):
   gold tick in the gap after it, and the segments past it are closed (a dark
   hatch) — so a bar visibly stops, and why. The dealer shows each car's
   ceilings too: how far that car can be taken.
+
+### 3.1 The ROM map: 6 MB ExHiROM
+
+The image is **6 MB, ExHiROM, FastROM** (map mode `$35`), so that each
+circuit can get a harder revisit variant in a later sprint. The owner plays
+on a 1992 SNES with an FXPak Pro, and chose 6 MB because that is where
+retail games stopped. Until int18 the image was 4 MB LoROM.
+
+**Why ExHiROM and not ExLoROM.** ExLoROM was the first choice, since the
+code was LoROM throughout. Two things rule it out:
+
+- **Mesen2 does not map it.** The core this project tests on, and upstream
+  Mesen2 master, set an ExLoROM flag on map mode `$22`/`$32` but map the
+  image as plain LoROM (`BaseCartridge::RegisterHandlers` has no ExLoROM
+  branch). So the extra 2 MB is reachable from no bank, and the vectors
+  are read from file `$7FFC`, not `$407FFC`.
+- **Measured, not just read.** A probe image with a marker in every 32 KB
+  reads the same file page from every bank under an ExLoROM header as under
+  a LoROM one. `tests/test_fgt_exhirom.py` keeps that as a test, so a core
+  update that starts mapping ExLoROM will show up.
+
+ExHiROM is mapped the same way by Mesen2 (`ExHiRom`: `$C0-$FF` the first
+4 MB, `$40-$7D` the rest, `$00-$3F`/`$80-$BF` their upper halves). The
+FXPak's firmware (sd2snes `address.v`, mapper 2) agrees: ROM address
+`{!A23, A21:0}`. Both detect it from the header at `$40FFC0` (Mesen2's
+`0x408000` candidate; `smc.c`'s `0x40ffb0` candidate with its bonus for
+map `$25`). The two retail ExHiROM games (Tales of Phantasia, 6 MB, and
+Dai Kaiju Monogatari 2) used the same layout; fullsnes, "ExHiROM Files".
+
+**The windows.** `allocator/rom_maps.py` is the one source. The allocator
+still packs 32 KB windows; the map says where each window index lives. The
+link config `vendor/rom/exhirom_6m.cfg` is generated from it (`python3
+allocator/rom_maps.py cfg exhirom_6m`; a test holds the two equal). There
+are 192 windows in four **lanes**:
+
+| lane | windows | CPU address | file offset | speed |
+|---|---|---|---|---|
+| U0 | 0..63 | `$80+w:8000-$FFFF` | `(2w+1) × $8000` | fast |
+| L0 | 64..127 | `$C0+(w-64):0000-$7FFF` | `2(w-64) × $8000` | fast |
+| U1 | 128..159 | `$00+(w-128):8000-$FFFF` | `$408000 + (w-128) × $10000` | slow |
+| L1 | 160..191 | `$40+(w-160):0000-$7FFF` | `$400000 + (w-160) × $10000` | slow |
+
+- **Lanes and tiled blobs.** Within a lane, consecutive windows are
+  consecutive banks at the same address. That is the promise every
+  bank-tiled blob's reader relies on: chunk `i` at bank `T0 + i`, one
+  window base for every chunk (`fgt_stream`'s MVN stubs, `fgt_floor`'s seed
+  upload, `fgt_cars`' frame DMA, the poses, tiles, sky and showroom). So the
+  allocator never lays a tiled run across a lane boundary. The claim sites'
+  existing `.assert`s ("banks are not consecutive", "not window-aligned
+  alike") would catch it if it did.
+- **Upper-half lanes** are addressed in the banks whose `$0000-$7FFF` is the
+  system area (`$80-$BF`, `$00-$1F`). A window there reads exactly as a
+  LoROM data bank did: work RAM and I/O under any DB, ROM at `$8000+`.
+- **Lower-half lanes** exist only in `$C0-$FF`/`$40-$7D`, where the whole
+  bank is ROM. No reader of a lower-half window sets DB to its bank: they use
+  long reads, DMA, or `[dp],y`. The only reader that sets DB to a data bank
+  is `fgt_stream`, and the world is in U0.
+- **Symbols.** The allocator emits `_BANK`/`_ADDR` (where the CPU reads the
+  claim), `_WIN` (the window; the claim's segment is `BANK<win>`) and
+  `_FILE` (its image offset). In `symbol_map.json` a rom claim's `start`
+  stays its image offset, with `win`, `bank` and `addr` beside it.
+
+**What the linker keeps.**
+
+- **Window 0 is ROM0**, the code bank at `$80:8000`, file `$8000`.
+  HEADER and VECTORS are at its end, as before.
+- **Window 62 is FARCODE**, still linked at `$FE:8000` (file `$3E8000`).
+  Both code banks keep their int18 addresses byte for byte, so stack
+  contents and code pointers do not change.
+- **Window 128 is the ROM0 MIRROR**, file `$408000`, which the CPU reads
+  at `$00:8000-$FFFF`. On LoROM, bank `$00` was the same 32 KB as `$80`.
+  On ExHiROM it is the upper half of the first slow bank. Three things read
+  bank `$00`: the vectors and the header; RESET and the NMI stub, which run
+  in bank `$00` before their long jump into `$80`; and every DB = 0
+  absolute read of a ROM0 label. So `tools/fgt/exhirom_post.py` copies
+  ROM0 there after the link, and bank `$00` is ROM0 again, byte for byte.
+  The header therefore sits at both `$FFC0` and `$40FFC0`. It also keeps
+  bank `$00`'s timing: it was a slow mirror before, and it is a slow bank
+  now.
+- **The audio export is one 64 KB HiROM bank, `$C1:0000`** (windows 65
+  and 1, both pinned by the tad claims). It uses tad-compiler's `--hirom`
+  export and TAD's HIROM build. The SPC-side bytes are the LoROM export's;
+  only the data table's ROM offsets are encoded differently. 14,308 B of
+  the bank are free.
+
+**The header and checksum.**
+
+- **Fields.** `$FFD5 = $35` (from the config's `SF_LD_MAP_MODE`) and
+  `$FFD7 = $0D`: 8 MB, the power of two that 6 MB rounds up to, per
+  fullsnes.
+- **Checksum.** It is the sum over the image as the cartridge mirrors it:
+  the first 4 MB once plus the last 2 MB twice. That is fullsnes' rule for
+  odd sizes, the one Star Ocean's 6 MB follows. `tools/fix_checksum.py`
+  writes it into both header copies.
+- **Battery RAM** moves from `$70:0000` to `$A0:6000`. Both the FXPak
+  (`A21 = 1, A22 = 0, $6000-$7FFF`) and Mesen2's ExHiROM (`$80-$BF`)
+  decode it there. Its contents and offsets are unchanged, so a save from
+  int18 loads.
+
+**Speed.** Data in the first 4 MB is read from fast banks now (`$80+`,
+`$C0+`); it was read from the slow `$01-$7D` before. GP-DMA costs 8 clocks a
+byte from either. CPU reads of data are 2 clocks a byte cheaper, so frames
+cost slightly less. Nothing in the game's state depends on that; the
+lockstep comparison below shows it.
+
+**Room.** Every int18 claim fits in the first 4 MB (U0 and L0, less the
+three linker windows). Windows 128..191 hold no claim: **63 windows,
+2,064,384 B, free for the variants**. A bank-tiled variant world (8
+windows) fits in either U1 (31 windows) or L1 (32).
+
+**Proven.**
+
+- **Behaviour.** `tools/fgt/ab_trace.py` drives int18's 4 MB ROM through a
+  scripted career and replays the same pads and pokes on the 6 MB one. The
+  script covers the intro, the title, a race with a pause and a rescue, the
+  race again, a power cycle, and the GRAND FINAL won and the ending played
+  to HOME. Every frame, work RAM, VRAM, CGRAM, OAM, the audio CPU's RAM and
+  the DSP registers are compared; the result is in HANDOFF §3.
+- **The map, on the emulator.** `tests/test_fgt_exhirom.py` checks the map
+  against the ExHiROM rule written out independently. On the emulator it
+  checks every bank's mapping, and every ROM claim's bytes as the bus reads
+  them at the emitted bank and address. A fixture linked with this config
+  reads the new region's first, middle and last bytes by the CPU and by DMA.
 
 ---
 
