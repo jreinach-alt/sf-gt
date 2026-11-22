@@ -45,13 +45,16 @@ from mesen_runner import MesenRunner, MemoryType  # noqa: E402
 FIX = SUPERFORGE / "tests" / "fixtures" / "exhirom"
 CFG = SUPERFORGE / "vendor" / "rom" / "exhirom_6m.cfg"
 M = rom_maps.EXHIROM_6M
+# where the fixtures leave their results: bank $7F, set by the fixture ASM
+# (tests/fixtures/exhirom/*.asm), not by the allocator — a scratch image has
+# no symbol map
+OUT = 0x10000                       # $7F:0000 in the 128 KB of work RAM
+DONE = OUT + 0x800                  # bankmap.asm's "DONE"
 MB = 1024 * 1024
-TOOLS = Path.home() / "toolchains" / "src" / "cc65" / "bin"
 
 
 def tool(name: str) -> str:
-    p = TOOLS / name
-    return str(p) if p.exists() else name
+    return name                         # ca65 / ld65 from PATH, as the Makefile takes them
 
 
 def exhirom_file(bank: int, addr: int) -> int | None:
@@ -147,9 +150,9 @@ def _probe_image(code: bytes, kind: str) -> bytes:
 def _bank_reads(path: Path) -> dict:
     r = MesenRunner()
     try:
-        r.load_rom(str(path), run_seconds=1.0)
-        assert bytes(r.read_bytes(MemoryType.SnesWorkRam, 0x10800, 4)) == b"DONE", "the probe did not finish"
-        tab = bytes(r.read_bytes(MemoryType.SnesWorkRam, 0x10000, 1024))
+        r.boot_rom(str(path), frames=30)
+        assert bytes(r.read_bytes(MemoryType.SnesWorkRam, DONE, 4)) == b"DONE", "the probe did not finish"
+        tab = bytes(r.read_bytes(MemoryType.SnesWorkRam, OUT, 1024))
     finally:
         r.stop()
     out = {}
@@ -218,8 +221,8 @@ def newspace(tmp_path_factory):
     img = rom.read_bytes()
     r = MesenRunner()
     try:
-        r.load_rom(str(rom), run_seconds=1.0)
-        wram = bytes(r.read_bytes(MemoryType.SnesWorkRam, 0x10000, 0x110))
+        r.boot_rom(str(rom), frames=30)
+        wram = bytes(r.read_bytes(MemoryType.SnesWorkRam, OUT, 0x110))
     finally:
         r.stop()
     return img, wram
@@ -256,12 +259,14 @@ def shipped():
         claims += [p for p in pool if p["class"] == "rom"]
     r = MesenRunner()
     try:
-        r.load_rom(str(D.ROM), run_seconds=0.5)
+        r.boot_rom(str(D.ROM), frames=30)
         bus = {}
         for p in claims:
             a = (p["bank"] << 16) | p["addr"]
             bus[p["sym"]] = bytes(r.read_bytes(MemoryType.SnesMemory, a, min(64, p["size"])))
-        bank00 = bytes(r.read_bytes(MemoryType.SnesMemory, 0x008000, 0x8000))
+        mirror = M.window(rom_maps.EXHIROM_MIRROR)
+        bank00 = bytes(r.read_bytes(MemoryType.SnesMemory, (mirror.bank << 16) | mirror.addr,
+                                    rom_maps.WINDOW))
         sram_bus = bytes(r.read_bytes(MemoryType.SnesMemory, (M.sram_bank << 16) | M.sram_addr, 64))
         sram = bytes(r.read_bytes(MemoryType.SnesSaveRam, 0, 64))
     finally:
