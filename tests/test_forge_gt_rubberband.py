@@ -288,9 +288,11 @@ def test_the_target_rows_hold_without_a_mistake(event, hard):
 
 # --- 3. the long tail ---------------------------------------------------------------
 def crossings(event: int, seconds_cap: int = 900) -> tuple:
-    """Every rival's line crossings (race ticks), the player sat on the grid
-    all race (never home: every rival in the band's last row), to each
-    rival's flag. Returns (laps, {car: [ticks]})."""
+    """Every rival's line crossings, the player sat on the grid all race
+    (never home: every rival in the band's last row), to each rival's flag.
+    Keyed by the lap each crossing BEGINS (CF_LAP's new value: 2 is the end
+    of lap 1, laps + 1 the flag — the pole car may start on the line, so a
+    crossing count is not a lap). Returns (laps, {car: {lap: race tick}})."""
     with Session() as s:
         s.g.boot_to_home()
         s.g.poke_career(credits=500000, model=B.CLASS_CAR[event], prog=11)
@@ -298,15 +300,15 @@ def crossings(event: int, seconds_cap: int = 900) -> tuple:
         nlaps = s.g.g8("US_LAPS")
         D.to_green(s)
         seen = [c["LAP"] for c in s.g.cars()]
-        crossed = {i: [] for i in range(1, 6)}
+        crossed = {i: {} for i in range(1, 6)}
         for _ in range(seconds_cap * 30):
             s.m.advance(2)
             now = s.g.race("US_TICKS")
             for i, c in enumerate(s.g.cars()[1:], start=1):
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
-                    crossed[i].append(now)
-            if all(len(v) > nlaps for v in crossed.values()):
+                    crossed[i][c["LAP"]] = now
+            if all(nlaps + 1 in v for v in crossed.values()):
                 break
         return nlaps, crossed
 
@@ -318,22 +320,24 @@ def test_the_field_starts_bunched_and_strings_out(event):
     band the same for every rival); each rival's crossing of the line at the
     end of lap 1 and at its flag, in race ticks: in the order they cross,
     every neighbour gap at the flag is larger than it was at the end of lap
-    1, and at least TAIL_PER_LAP % of the race of the car behind."""
+    1, and at least TAIL_PER_LAP % of the race of the car behind (from the
+    end of lap 1 to its flag, per lap)."""
     nlaps, crossed = crossings(event)
-    assert all(len(v) > nlaps for v in crossed.values()), f"not every rival home: {crossed}"
+    assert all(nlaps + 1 in v and 2 in v for v in crossed.values()), f"not every rival home: {crossed}"
 
-    def at(k):
-        t = {i: v[k] for i, v in crossed.items()}
-        order = sorted(t, key=t.get)
-        return order, t
+    def at(lap):
+        t = {i: v[lap] for i, v in crossed.items()}
+        return sorted(t, key=t.get), t
 
-    o1, t1 = at(1)
-    of, tf = at(nlaps)
+    o1, t1 = at(2)
+    of, tf = at(nlaps + 1)
     g1 = {(a, b): (t1[b] - t1[a]) / 60 for a, b in zip(o1, o1[1:])}
-    gf = [((a, b), (tf[b] - tf[a]) / 60, (tf[b] - crossed[b][0]) / 60) for a, b in zip(of, of[1:])]
+    # a lap of the car behind, from the end of lap 1 to its flag
+    gf = [((a, b), (tf[b] - tf[a]) / 60, (tf[b] - t1[b]) / 60 / (nlaps - 1)) for a, b in zip(of, of[1:])]
     print(f"event {event}: lap 1 {o1} {[round(v, 2) for v in g1.values()]}; flag {of} "
-          f"{[round(g, 2) for _p, g, _r in gf]}")
-    for pair, gap, race_s in gf:
-        assert 100 * gap / race_s >= TAIL_PER_LAP, f"{pair}: {gap:.2f} s at the flag, {race_s:.1f} s race"
+          f"{[round(g, 2) for _p, g, _r in gf]} (% of a lap a lap: "
+          f"{[round(100 * g / lap / nlaps, 2) for _p, g, lap in gf]})")
+    for pair, gap, lap in gf:
+        assert 100 * gap / (lap * nlaps) >= TAIL_PER_LAP, f"{pair}: {gap:.2f} s at the flag, laps of {lap:.1f} s"
         if pair in g1:
             assert gap > g1[pair], f"{pair}: {gap:.2f} s at the flag, {g1[pair]:.2f} s after lap 1"
