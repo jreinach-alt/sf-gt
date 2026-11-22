@@ -2281,11 +2281,21 @@ are 192 windows in **lanes**:
   decode it there. Its contents and offsets are unchanged, so a save from
   int18 loads.
 
-**Speed.** Data in the first 4 MB is read from fast banks now (`$80+`,
-`$C0+`); it was read from the slow `$01-$7D` before. GP-DMA costs 8 clocks a
-byte from either. CPU reads of data are 2 clocks a byte cheaper, so frames
-cost slightly less. Nothing in the game's state depends on that; the
-lockstep comparison below shows it.
+**Speed.** The first 4 MB of an ExHiROM cartridge exists only in banks
+`$80-$FF`, which are fast with MEMSEL set. So a claim there is read at 6
+clocks a byte where int18 read it at 8. GP-DMA costs 8 clocks a byte from
+either. Speed matters more than it looks:
+
+- **The audio CPU.** A frame whose work ends earlier writes to the audio
+  CPU earlier, and the race's first tick waits on the engine voice's
+  handshake with it.
+- **The lockstep caught it.** The first design (the HiROM audio export in a
+  fast bank, the claims in fast banks) started the race a tick early.
+- **Hence the slow lanes first.** Only the worlds (48 windows) and the car
+  frames (44, read by DMA) are in fast ROM. The worlds are too long for a
+  slow lane, so `fgt_stream`'s MVN and the surface reads in the race are
+  that much cheaper. The load meter `US_LOAD_V` reads a line earlier on
+  some race frames, and the audio CPU's sample phase drifts.
 
 **Room.** int18's 166 claims (4,087,356 B) fill U1, two windows of L1, the
 worlds' run of U0 and the car frames' run of L0. The map has 189 data
@@ -2304,8 +2314,24 @@ windows (6,193,152 B), so **2,105,796 B are free**; int18's 4 MB had
   scripted career and replays the same pads and pokes on the 6 MB one. The
   script covers the intro, the title, a race with a pause and a rescue, the
   race again, a power cycle, and the GRAND FINAL won and the ending played
-  to HOME. Every frame, work RAM, VRAM, CGRAM, OAM, the audio CPU's RAM and
-  the DSP registers are compared; the result is in HANDOFF §3.
+  to HOME (13,856 frames in three power-ons). Every frame, work RAM, VRAM,
+  CGRAM, OAM, the audio CPU's RAM and the DSP registers are compared.
+  - **Picture:** VRAM, CGRAM and OAM are equal on every frame but one: one
+    VRAM byte on one forced-blank upload frame in the ending, equal the
+    next frame.
+  - **Battery:** equal after the career.
+  - **Work RAM:** equal but in three kinds of cell. First, those that hold a
+    ROM address: the HDMA tables' banks, the car-frame and screen-fade DMA
+    sources, the world chunk bank, the title's table banks, the showroom's
+    chunk bank. Second, the load meter `US_LOAD_V`. Third, in the third
+    power-on, the audio driver's handshake state, the stack and the music
+    volume (`US_MVOL`) for the 450 frames around the forced race's end,
+    which then agree again.
+  - **Audio CPU:** its RAM and the DSP registers drift once a race is under
+    way, in the first and third power-ons, because the world's fast reads
+    move the CPU's writes in time. They do not drift in the second, whose
+    race runs only its countdown and first seconds. Full figures are in
+    HANDOFF §3.
 - **The map, on the emulator.** `tests/test_fgt_exhirom.py` checks the map
   against the ExHiROM rule written out independently. On the emulator it
   checks every bank's mapping, and every ROM claim's bytes as the bus reads

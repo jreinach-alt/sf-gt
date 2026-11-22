@@ -1276,3 +1276,25 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
 - **clunky / LOW — `ab_trace.py record` prints its frame counts only when a
   boot ends, through a buffered stdout.** Run from the background its log
   stays empty for 10 minutes. Run it with `python -u`.
+- **surprise / HIGH — moving data to fast ROM moved the race's start by a
+  tick.** The first ExHiROM layout put the claims, and the HiROM audio
+  export, in fast banks (`$80+`/`$C0+`; int18 read every claim at slow
+  speed). The lockstep against int18 then showed the race's tick counter
+  one frame ahead.
+  - **The chain:** cheaper data reads end a frame's work earlier. The CPU
+    then writes to the audio CPU earlier, and the race's first tick waits
+    on the engine voice's handshake with it. TAD's loader also moved more
+    bytes a frame.
+  - **The fix:** windows 1..31 sit at LoROM's own addresses, the audio
+    export keeps its LoROM form, and the slow lanes are packed first. Two
+    more replays (about 20 min each) to get there.
+  - **Lessons:** "no gameplay change" on a mapping change is about timing as
+    much as bytes. A ROM-speed change reaches game state through the APU
+    handshakes. The lockstep tool (`ab_trace.py`) caught it only because it
+    now compares the audio CPU's RAM too. Before, it compared work RAM and
+    the picture, and would have shown only a "race a tick early" with no
+    cause.
+- **clunky / LOW — ab_trace's numpy import order.** A script that imports
+  numpy before `ab_trace` (and so before the emulator core) segfaults. The
+  module's own comment says so, but a helper that reads its traces has to
+  import it first. ~5 min.

@@ -15,7 +15,7 @@ bests and course records (§2 "Lap times", §3, §4, §5).
 |---|---|
 | Branch with the game | `claude/fgt-baked-lines` (the baked-lines spike and its rollout, from `claude/forge-gt-next` at `75d530d9`; not merged). `claude/forge-gt` (worktree `.claude/worktrees/showcase-build`) and `claude/forge-gt-next` (worktree `.claude/worktrees/forge-gt-dev`) hold round 3 and audit-8 — develop in a worktree of your own, keep one frozen for long test runs and audits |
 | Nothing is pushed | no remote branch, no PR. Pushing was never asked for |
-| The ROM | `make forge_gt` → `build/forge_gt.sfc`, 4 MB. `build/` is git-ignored; the build is deterministic. Round 3's final game: see the last commit message for its md5 |
+| The ROM | `make forge_gt` → `build/forge_gt.sfc`, 6 MB ExHiROM since `claude/fgt-exhirom` (4 MB LoROM before; design.md §3.1). `build/` is git-ignored; the build is deterministic. Round 3's final game: see the last commit message for its md5 |
 | Toolchain for every shell | `export PATH=$HOME/toolchains/src/cc65/bin:~/SuperForge/.venv/bin:$PATH`; give each emulator process its own `SF_MESEN_HOME` |
 | The record | `docs/fgt/design.md` (what the game is and every measured number), `docs/audit/forge_gt-audit-{1..8}.md` + `-remediation-*.md`, `docs/audit/forge_gt-gameplay-impl.md` (round 2), `docs/fgt/baked_lines_spike.md` (the spike), `docs/audit/forge_gt-lines-impl.md` (the rollout: what changed, every measurement with its command, what each test reads), `docs/fgt/dx_paper_cuts_*.md` |
 | Not mine, do not commit | the main checkout (`~/SuperForge`, branch `claude/motif-library-build-eH4xg`) has two modified `reports/audio_agent/copilot/spike_multivoice/*.v2.json` files and untracked audio spike files: the owner's own work |
@@ -117,6 +117,47 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**exhirom: the 6 MB image** (`claude/fgt-exhirom`, from int18 `7317338f`;
+ROM `a6835789…`, silent `6bd8f9c8…`,
+`<resume>/builds/superforge_gt_exlorom_a6835789.sfc` /
+`..._silent_6bd8f9c8.sfc`; the brief named the copies "exlorom"). The brief
+asked for ExLoROM. Mesen2 does not map ExLoROM (it maps it as LoROM, so the
+extra 2 MB is unreachable), so the image is ExHiROM, which Mesen2 and the
+FXPak map the same way. design.md §3.1 has the map, why, and the room
+(2,105,796 B free).
+
+- **The lockstep** (`tools/fgt/ab_trace.py`, now with the audio CPU's RAM,
+  the DSP registers and a third power-on that plays the ending). int18's ROM
+  was recorded and the same pads and pokes were replayed on this one:
+  13,856 frames.
+  - **Picture:** VRAM, CGRAM and OAM are equal on every frame but one (one
+    VRAM byte, a forced-blank upload frame in the ending).
+  - **Battery:** equal after the career.
+  - **Work RAM:** equal but in the cells that hold ROM addresses, in the
+    load meter `US_LOAD_V`, and in the audio handshake state, stack and
+    `US_MVOL` for about 450 frames around the third power-on's forced race
+    end, which then agree again.
+  - **Audio CPU:** RAM and DSP drift once a race is under way, in power-ons
+    1 and 3, not in 2. The cause is that the worlds are in fast ROM: 48
+    windows, too long for a slow lane.
+- **What the lockstep caught on the way.** The first two layouts each
+  started the race a tick early.
+  - **First layout:** a HiROM audio export in a fast bank. TAD's loader
+    moved more bytes a frame.
+  - **Second layout:** claims in fast banks. The title's and menu's frames
+    ended earlier, and the race's first tick waits on the engine voice's
+    handshake with the audio CPU.
+  - **The fix:** windows 1..31 keep their LoROM addresses (`$01-$1F:8000`,
+    slow), the audio export stays LoROM in windows 1 and 2, and the slow
+    lanes are packed first.
+- **Tests and gates.** `tests/test_fgt_exhirom.py` (12): the map against the
+  ExHiROM rule, the generated config, every bank on the emulator, ExLoROM's
+  missing 2 MB, every ROM claim on the bus, bank `$00` = ROM0, the battery
+  at `$A0:6000`, the new region's first, middle and last bytes by CPU and
+  by DMA, the lane rule, and the 6 MB and 5 MB checksums. Other rails' ROMs
+  are byte-identical (toy, microzero, racer checked). The gates pass:
+  rom0-check (with the silent ROM), cleanroom, width, tick, time, map.
 
 **int18: the three nits in one build** (`claude/fgt-int18`, from
 `claude/fgt-int17-audit2` `19b726c9`: `claude/fgt-nit-arrow` `c301b23a`
@@ -779,6 +820,26 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**exhirom's open items**:
+0. **The owner should confirm the 6 MB image boots on their FXPak Pro.**
+   - **Firmware:** take the current one (1.11.x). ExHiROM (mapper 2) is in
+     every firmware the changelog covers; no release names it as new.
+   - **File:** 6,291,456 B.
+   - **Header at `$40FFC0`, with a copy at `$FFC0`:** title
+     `SUPERFORGE GT`; `$40FFD5` = `$35` (ExHiROM, FastROM); `$40FFD6` =
+     `$02` (ROM + RAM + battery); `$40FFD7` = `$0D` (8 MB, the declared
+     round-up of 6 MB); `$40FFD8` = `$01` (2 KB of battery RAM).
+   - **Battery RAM:** at `$A0:6000`. The `.srm` keeps its layout, so int18
+     saves load.
+   - **What to check:** the title and the intro appear; a race runs; a
+     career saved, the console power-cycled, the career is still there.
+   - **If it does not boot:** report what the FXPak shows. Its log names the
+     mapper it chose.
+1. **The worlds are in fast ROM** (design.md §3.1 "Speed"). If the
+   variants sprint wants exact audio-phase equality in races, the worlds
+   would have to become per-circuit claims that fit slow lanes. That
+   changes `fgt_stream`, `fgt_floor` and `fgtr_surface`.
 
 **int17's open items**:
 0. The stock-lap check compares three circuits of six; re-measuring the
