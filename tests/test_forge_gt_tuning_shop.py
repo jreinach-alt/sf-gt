@@ -463,12 +463,18 @@ def test_a_part_that_would_add_nothing_is_flagged_and_refused():
     gain_k = next(k for k, v in enumerate(CAT.PARTS[ecu][3]) if v)
     table = b"".join(bytes(CAT.ceilings(m)) + bytes(3) for m in range(len(CAT.CARS)))
     with Session() as s:
+        # once in ROM0, and once in its copy in bank $00 (the ExHiROM image's
+        # ROM0 mirror, docs/fgt/design.md 3.1): both patched, whichever the
+        # game reads through
         at = s.rom.find(table)
-        assert at > 0 and s.rom.find(table, at + 1) < 0, "fgt_car_ceil is not once in the ROM"
+        mirror = s.rom.find(table, at + 1)
+        assert at > 0 and mirror - at == 0x400000 and s.rom.find(table, mirror + 1) < 0, \
+            "fgt_car_ceil is not once in ROM0 and once in its mirror"
         stock = list(CAT.CARS[model][6])
         for k in held:                               # ACC, HND
-            s.m.write_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, bytes([stock[k]]))
-            assert s.m.read_bytes(MemoryType.SnesPrgRom, at + 8 * model + k, 1)[0] == stock[k]
+            for base in (at, mirror):
+                s.m.write_bytes(MemoryType.SnesPrgRom, base + 8 * model + k, bytes([stock[k]]))
+                assert s.m.read_bytes(MemoryType.SnesPrgRom, base + 8 * model + k, 1)[0] == stock[k]
         g = s.g
         to_shop(s, model)
         cursor_to(s, part_row(model, exhaust))
