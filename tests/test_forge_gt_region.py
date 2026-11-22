@@ -1,6 +1,7 @@
 """forge_gt (SUPERFORGE GT) — the same race on a 50 Hz console.
 
-runtime: about four minutes (two forked probes, one per region, each booting the game eleven times).
+runtime: about six minutes on an idle machine (two forked probes, one per region, each booting
+the game eleven times; then the units probe, once per region, four power-ons each).
 
 A PAL machine shows 50 frames a second. Left alone, a game that advances once
 a frame runs at five sixths speed there. This rail's race tick is 1/60 s on

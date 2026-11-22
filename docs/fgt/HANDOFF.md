@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-20, int17b: int16 audit-1's findings, each MAX level a fresh climb)
+# SUPERFORGE GT — handoff (updated 2026-11-22, units seat: the SPARRA RS's driver follows the units; a new career's unit follows the console)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -21,6 +21,11 @@ bests and course records (§2 "Lap times", §3, §4, §5).
 | Not mine, do not commit | the main checkout (`~/SuperForge`, branch `claude/motif-library-build-eH4xg`) has two modified `reports/audio_agent/copilot/spike_multivoice/*.v2.json` files and untracked audio spike files: the owner's own work |
 
 ## 2. What the game is now
+
+**Tested on real hardware** (2026-11-22). The owner has played the game on
+his own 1992 US (NTSC) Super NES and reports that it "performs great". It is
+the first report from a real console. Everything in §3 was measured on the
+emulator.
 
 The first round (through `c9785fd9`): eight Blender-modelled cars, six Mode 7
 circuits, twelve events, twenty parts, eleven original songs, a career on
@@ -117,6 +122,88 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**units seat: the SPARRA RS's driver follows the units; a new career's unit
+follows the console** (`claude/fgt-units-seat`, from `claude/fgt-int18`
+`7317338f`; ROM `c653ddf4…`, silent `c66e9799…`,
+`<resume>/builds/superforge_gt_unitsseat_c653ddf4.sfc` /
+`..._silent_c66e9799.sfc`). The owner: "move the driver in the Sparra
+convertible to the left when MPH is enabled, and to the right when KMH is
+enabled ... make MPH the default ... or, if you're able to read the region
+hardware at startup, change the default appropriately."
+
+- **The default unit.** `fgsv_new` reads `ES_RGN_PAL`, the kit's region
+  feature ($213F bit 4, read once at boot):
+  - an NTSC console starts a new career at mph. A Japanese console is NTSC
+    too and cannot be told from a US one, so it starts at mph as well;
+  - a PAL console starts it at km/h;
+  - a saved career keeps its unit, and a DEBUG session's fresh career
+    follows the same rule;
+  - the title shows no unit.
+
+  Tested on the emulator's NTSC and PAL settings (`fgt_units_probe.py`,
+  forked per region by `test_forge_gt_region.py`): the options byte in
+  work RAM and in the battery, the race HUD's label in VRAM, the DEBUG
+  career, and a career saved with the other unit across a power cycle.
+- **The seat.** The roadster's frames now hold a figure in BOTH seats.
+  Each helmet has its own palette entry: 6 for the car's left seat, 8 for
+  its right. The model's dark glass and glint gave those entries up. The
+  engine paints the driver's helmet lamp white and the other trim grey (a
+  headrest). The white entry is the left one exactly when mph XOR the frame
+  the sprites show is H-flipped.
+  - The race does this in `fgtc_nmi`'s per-car palette state (bit 3), for
+    the player and every rival SPARRA at every grade.
+  - The turntable does it in `fgsh_seat_far`, through `SH_SEAT`. That covers
+    HOME, DEALER, GARAGE, the tune shop and the ending's podium.
+  - The title's car is a closed supercar in the picture, so it is not
+    affected.
+  - It adds no OAM entry, tile, scan-line slot or byte of art ROM. Asset
+    space is unchanged at 8,644 B free.
+
+  The other routes and why they lost (a second frame set, an OAM overlay)
+  are in design.md §2.2 "The SPARRA RS's driver". The figure lost its arms,
+  gloves and wheel, which would show in the empty seat. Its suit stays in
+  the car's paint, and its visor and collar are trim grey now.
+- **Cost.**
+  - ROM0 1,422 B free (1,450 before; the profiling build 1,032).
+  - FARCODE 18,990 B free (19,209 before).
+  - Menu DP +2 B.
+  - In VBlank, against int18 on the same input (three SPARRAs on ROOKIE
+    CUP 2, mph and km/h, 2,400 frames with rescues): the hook's exit is
+    1.5 lines later on average and 3 at most. The worst exit is line 256
+    of the 225..261 VBlank, against 253 before. The main loop's worst end
+    is 241 of 262 lines, against 240.
+  - The main-thread tick is unchanged.
+- **Tests that assumed km/h** now set it first, because a new career on
+  the emulator (NTSC) starts at mph. They are in `test_forge_gt_frontend`
+  (the dealer detail, the stat-bar preview, both OPTIONS tests),
+  `test_forge_gt_race_view` (the HUD text) and `test_forge_gt_gearing` (the
+  0-160 line).
+- **Gates.** `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` passed
+  (45,060 B of code identical in the silent ROM; the one unreachable site
+  noted, as before). `cleanroom`, `width-check` (0 findings; it caught a
+  `tay` in A8 in the first turntable version), `tick-check`, `time-check`
+  and `map-check` (0 NEW) also passed.
+
+Summary lines, verbatim:
+
+```
+tests/test_forge_gt_region.py:    13 passed in 1077.98s (0:17:57)
+tests/test_forge_gt_frontend.py:  45 passed in 794.42s (0:13:14)
+tests/test_forge_gt_race_view.py: 30 passed in 1092.90s (0:18:12)
+tests/test_forge_gt_ending.py:    14 passed in 647.20s (0:10:47)
+tests/test_forge_gt_laptimes.py:  12 passed in 1336.49s (0:22:16)
+tests/test_forge_gt_gearing.py:   12 passed in 246.31s (0:04:06)
+tests/test_fgt_cars_convert.py + tests/test_fgt_show_convert.py: 80 passed in 19.54s
+```
+
+(The machine was shared with other agents' emulators, hence the times.)
+
+Screenshots in `<resume>/units_seat_shots/` (the seat tests with
+`FGT_SHOTS` set):
+- `race_{mph,kmh}_{astern,right,left}.png`: tier 0 from behind, turning
+  right, and turning left (a mirrored frame);
+- `dealer_{mph,kmh}_a0 / _a8 / _a8_flipped.png`: the DEALER turntable.
 
 **int18: the three nits in one build** (`claude/fgt-int18`, from
 `claude/fgt-int17-audit2` `19b726c9`: `claude/fgt-nit-arrow` `c301b23a`
