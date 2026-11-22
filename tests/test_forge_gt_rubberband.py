@@ -30,8 +30,9 @@ What each test reads (CLAUDE.md "a test name is a contract"):
   * the target rows, clean: the stock class car (sweep) 2nd on NORMAL — the
     leader's flag ahead of it — and the starting purse's build not winning
     on HARD (US_RES_PLACE);
-  * the tail: with the player sat on the grid (so far behind that every
-    rival is in the band's last row) each rival's line crossings in race
+  * the tail: with the player's car at rest far from the line all race (so
+    far behind that every rival is in the band's last row) each rival's
+    line crossings in race
     ticks: neighbour gaps at the end of lap 1 and at the flag, the flag's
     gaps larger, and each at least TAIL_PER_LAP of the race.
 
@@ -53,6 +54,7 @@ sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 
 import builds as B  # noqa: E402
 import fgt_drive as D  # noqa: E402
+import field_sweep as FS  # noqa: E402
 import field_design as FD  # noqa: E402
 import gen_game_data as CAT  # noqa: E402
 import play  # noqa: E402
@@ -288,8 +290,11 @@ def test_the_target_rows_hold_without_a_mistake(event, hard):
 
 # --- 3. the long tail ---------------------------------------------------------------
 def crossings(event: int, seconds_cap: int = 900) -> tuple:
-    """Every rival's line crossings, the player sat on the grid all race
-    (never home: every rival in the band's last row), to each rival's flag.
+    """Every rival's line crossings with the player far behind all race: at
+    the green its car is put at rest at the point of the world furthest from
+    the line (field_sweep._far_from; on the grid it is a car in the rivals'
+    way, and they queue behind it at the end of lap 1) and never moves —
+    never home and on lap 0, so every rival is in the band's last row.
     Keyed by the lap each crossing BEGINS (CF_LAP's new value: 2 is the end
     of lap 1, laps + 1 the flag — the pole car may start on the line, so a
     crossing count is not a lap). Returns (laps, {car: {lap: race tick}})."""
@@ -298,7 +303,12 @@ def crossings(event: int, seconds_cap: int = 900) -> tuple:
         s.g.poke_career(credits=500000, model=B.CLASS_CAR[event], prog=11)
         s.g.enter_event(event)
         nlaps = s.g.g8("US_LAPS")
+        path = s.g.load_path(s.g.g8("US_TRACK"))
         D.to_green(s)
+        _clear, px, py = FS._far_from(path)
+        base, f = s.at("US_CARS", "race"), {name: i * 12 for i, name in enumerate(play.FIELDS)}
+        for name, v in (("X", px), ("OX", px), ("Y", py), ("OY", py), ("SPD", 0), ("SPF", 0)):
+            s.m.write_bytes(W, base + f[name], struct.pack("<H", v))
         seen = [c["LAP"] for c in s.g.cars()]
         crossed = {i: {} for i in range(1, 6)}
         for _ in range(seconds_cap * 30):
@@ -310,14 +320,16 @@ def crossings(event: int, seconds_cap: int = 900) -> tuple:
                     crossed[i][c["LAP"]] = now
             if all(nlaps + 1 in v for v in crossed.values()):
                 break
+        me = s.g.cars()[0]
+        assert me["PLACE"] == 0 and me["LAP"] == 0, f"the player's car moved on: {me['PLACE']} {me['LAP']}"
         return nlaps, crossed
 
 
 @pytest.mark.parametrize("event", [1, 6])
 def test_the_field_starts_bunched_and_strings_out(event):
     """The owner: "the cars are bunched up at first but drift apart as the
-    race progresses". The player sat on the grid (far behind: the rubber
-    band the same for every rival); each rival's crossing of the line at the
+    race progresses". The player far behind (the rubber band the same for
+    every rival, so the spread is the field's own); each rival's crossing of the line at the
     end of lap 1 and at its flag, in race ticks: in the order they cross,
     every neighbour gap at the flag is larger than it was at the end of lap
     1, and at least TAIL_PER_LAP % of the race of the car behind (from the
