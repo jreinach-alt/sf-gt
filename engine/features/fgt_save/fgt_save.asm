@@ -207,11 +207,14 @@ fgsv_erase:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      the block reset: the starting credits, an empty garage, only
-;             the first event open, the initials AAA, the options as shipped,
+;             the first event open, the initials AAA, the options as shipped
+;             but for the speed's unit, which follows the console's region
+;             line: mph on an NTSC console (US, Japan: the hardware cannot
+;             tell them apart), km/h on a PAL one (docs/fgt/design.md §3),
 ;             no best lap anywhere (SV_PB all 0).
 ;             NOT saved: the caller saves once the player has put a name to it
 ;   clobbers: A, X, N, Z, C
-;   assumes:  nothing
+;   assumes:  region_init has run (MAIN's boot block)
 ;   tail:     rts
 fgsv_new:
     .a16
@@ -233,6 +236,12 @@ fgsv_new:
     sta f:US_SAV_LONG + SV_NAME + 0
     sta f:US_SAV_LONG + SV_NAME + 1
     sta f:US_SAV_LONG + SV_NAME + 2
+    lda z:ES_RGN_PAL                    ; (the region feature: 0 NTSC, 1 PAL)
+    bne :+
+    lda #OPT_MPH                        ; NTSC: mph (and lb)
+    sta f:US_SAV_LONG + SV_OPT
+:   .a8
+    .i16
     lda #255
     sta f:US_SAV_LONG + SV_CAR
     ldx #0
