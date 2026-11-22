@@ -494,6 +494,8 @@ def test_the_art_is_in_each_models_race_palette():
         raw = im.getpalette()
         got = [tuple(raw[i * 3:i * 3 + 3]) for i in range(16)]
         want = [tuple(c) for c in doc["models"][m]["ramp"]] + [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
+        for i, c in doc["models"][m].get("own", {}).items():    # the SPARRA RS's two seats
+            want[int(i) - 1] = tuple(c)
         assert got[1:] == want, f"show_car{m}"
         assert int(np.asarray(im).max()) <= 15
         race = CARS / "frames" / f"car{m}_t0.png"
@@ -518,7 +520,10 @@ def test_the_art_keeps_the_margin_and_the_anchor():
             assert xs.min() < 32 <= xs.max() and ys.min() < 40 < ys.max(), (m, a)
         for a in (0, 32):
             fr = s[:, a * BW:(a + 1) * BW]
-            assert np.array_equal(fr, fr[:, ::-1]), (m, a)
+            mir = fr[:, ::-1].copy()
+            if m == 1:                           # the SPARRA RS: the flip exchanges its seats
+                mir[fr[:, ::-1] == 6], mir[fr[:, ::-1] == 8] = 8, 6
+            assert np.array_equal(fr, mir), (m, a)
 
 
 @have_art
