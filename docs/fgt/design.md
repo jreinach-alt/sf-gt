@@ -2207,15 +2207,21 @@ are 192 windows in **lanes**:
 |---|---|---|---|---|
 | ROM0 | 0 | `$80:8000-$FFFF` | `$8000` | fast |
 | U1 | 1..31 | `$w:8000-$FFFF` | `$408000 + w × $10000` | slow |
-| U0 | 32..94 | `$80+(w-31):8000-$FFFF` | `(2(w-31)+1) × $8000` | fast |
-| L0 | 95..158 | `$C0+(w-95):0000-$7FFF` | `2(w-95) × $8000` | fast |
-| L1 | 159..190 | `$40+(w-159):0000-$7FFF` | `$400000 + (w-159) × $10000` | slow |
+| L1 | 32..63 | `$40+(w-32):0000-$7FFF` | `$400000 + (w-32) × $10000` | slow |
+| U0 | 64..126 | `$80+(w-63):8000-$FFFF` | `(2(w-63)+1) × $8000` | fast |
+| L0 | 127..190 | `$C0+(w-127):0000-$7FFF` | `2(w-127) × $8000` | fast |
 | MIR | 191 | `$00:8000-$FFFF` | `$408000` | slow |
 
 - **Windows 1..31 are where they were.** On ExHiROM, banks `$01-$1F`,
   `$8000-$FFFF`, are the upper halves of the extra 2 MB's banks
   `$41-$5F`. So window `w` in 1..31 is bank `w`, `$8000`, slow, exactly as
-  on the 4 MB LoROM image. The allocator fills them first.
+  on the 4 MB LoROM image.
+- **The slow lanes come first.** The allocator fits each claim into the
+  lowest window that takes it, so every claim that fits there stays in slow
+  ROM. On the 4 MB image every data claim was slow (banks `$01-$7D`, 8
+  clocks a byte). The two exceptions are the bank-tiled blobs longer than a
+  slow lane: the worlds (48 windows, U0) and the car frames (44, L0). The
+  car frames are read by GP-DMA, which costs 8 clocks a byte from any bank.
 - **Lanes and tiled blobs.** Within a lane, consecutive windows are
   consecutive banks at the same address. That is the promise every
   bank-tiled blob's reader relies on: chunk `i` at bank `T0 + i`, one
@@ -2240,7 +2246,7 @@ are 192 windows in **lanes**:
 
 - **Window 0 is ROM0**, the code bank at `$80:8000`, file `$8000`.
   HEADER and VECTORS are at its end, as before.
-- **Window 93 is FARCODE**, still linked at `$FE:8000` (file `$3E8000`;
+- **Window 125 is FARCODE**, still linked at `$FE:8000` (file `$3E8000`;
   lane U0's `$BE:8000`).
   Both code banks keep their int18 addresses byte for byte, so stack
   contents and code pointers do not change.
@@ -2281,12 +2287,13 @@ byte from either. CPU reads of data are 2 clocks a byte cheaper, so frames
 cost slightly less. Nothing in the game's state depends on that; the
 lockstep comparison below shows it.
 
-**Room.** int18's 166 claims (4,087,356 B) fill U1 and most of U0 and L0.
-The map has 189 data windows (6,193,152 B), so **2,105,796 B are free**;
-int18's 4 MB had 8,644 B free.
+**Room.** int18's 166 claims (4,087,356 B) fill U1, two windows of L1, the
+worlds' run of U0 and the car frames' run of L0. The map has 189 data
+windows (6,193,152 B), so **2,105,796 B are free**; int18's 4 MB had
+8,644 B free.
 
-- **Empty windows:** 64 of them. L1 (159..190) is wholly empty, 32
-  windows and 1 MB, slow. L0 has 20 (139..158) and U0 has 12 (82..92, 94).
+- **Empty windows:** 64 of them. L1 has 30 (34..63, slow), U0 has 14
+  (112..126 less FARCODE) and L0 has 20 (171..190).
 - **Partly used windows:** another 8,644 B, the same tails int18 had.
 - **Variants:** a bank-tiled variant world (8 windows) fits in L1, L0 or
   U0.
