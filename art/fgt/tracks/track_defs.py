@@ -255,6 +255,37 @@ def revisit(c: int) -> dict:
         # runs of dirt cells for the rivals (fgt_lines.asm LB_DF2/LB_DT2)
         d["dirt"] = ((4300.0, 6400.0), (600.0, 2600.0))
         d["blurb"] = "desert canyon — two dry washes: the Sun Bowl and the Narrows"
+    elif c == 2:
+        # NEON HARBOR, PRO TROPHY 3: a bus-stop chicane on the waterfront
+        # straight (Pier Head to Customs House, driven west; the harbour is to
+        # the south): a step north into the quay and back, SAKURA RING's
+        # bus-stop's depth and sides (126 texels, R 60), walled right behind
+        # its kerb from 120 texels before it to 120 after (strip "kerb": a cut
+        # is a wall slide, which the owner accepts). The Warehouse split
+        # keeps its place: its edge index moves by the four new points
+        p = d["pts"]
+        d["pts"] = [p[0], (1900, 3440, 60), (1816, 3314, 60), (1680, 3314, 60),
+                    (1596, 3440, 60)] + p[1:]
+        sp = dict(d["splits"][0])
+        sp["edge"] += 4
+        d["splits"] = (sp,)
+        d["fields"] = dict(pockets=((1, 4, "kerb", 120.0),))
+        d["blurb"] = "night city docks — and a walled bus-stop on the waterfront"
+    elif c == 4:
+        # SAKURA RING, PRO TROPHY 2: a second bus-stop, on the back straight
+        # (the first's mirror image along the straight: control points 11..14,
+        # driven east, the infield to the south), walled behind its kerb, 120
+        # texels either side. Its x is 744 texels (31 x 24) past the first
+        # stop's, so its kerb and edge cuts fall on the first's lattice phase
+        # and repeat its tiles: at the research's 740 the floor needed 259
+        # tiles; here 252. The speedway brakes three times a lap
+        p = d["pts"]
+        d["pts"] = p[:11] + [(2244, 1100, 60), (2328, 1226, 60), (2464, 1226, 60),
+                             (2548, 1100, 60)] + p[11:]
+        f = dict(d["fields"])
+        f["pockets"] = f["pockets"] + ((11, 14, "kerb", 120.0),)
+        d["fields"] = f
+        d["blurb"] = "blossom park speedway — a bus-stop on each straight and the Lantern Step"
     return d
 
 

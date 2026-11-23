@@ -11,7 +11,7 @@
     13
    ],
    "surface": "road",
-   "pixels": 392798
+   "pixels": 396750
   },
   {
    "index": 1,
@@ -22,7 +22,7 @@
     12
    ],
    "surface": "road",
-   "pixels": 26114
+   "pixels": 26379
   },
   {
    "index": 2,
@@ -33,7 +33,7 @@
     30
    ],
    "surface": "road",
-   "pixels": 34761
+   "pixels": 34941
   },
   {
    "index": 3,
@@ -44,7 +44,7 @@
     17
    ],
    "surface": "kerb",
-   "pixels": 3328
+   "pixels": 4972
   },
   {
    "index": 4,
@@ -55,7 +55,7 @@
     31
    ],
    "surface": "kerb",
-   "pixels": 3281
+   "pixels": 4900
   },
   {
    "index": 5,
@@ -88,7 +88,7 @@
     10
    ],
    "surface": "road",
-   "pixels": 2048
+   "pixels": 3072
   },
   {
    "index": 8,
@@ -99,7 +99,7 @@
     31
    ],
    "surface": "grass",
-   "pixels": 312
+   "pixels": 624
   },
   {
    "index": 9,
@@ -110,7 +110,7 @@
     17
    ],
    "surface": "grass",
-   "pixels": 72
+   "pixels": 144
   },
   {
    "index": 10,
@@ -121,7 +121,7 @@
     9
    ],
    "surface": "grass",
-   "pixels": 10552831
+   "pixels": 10578832
   },
   {
    "index": 11,
@@ -132,7 +132,7 @@
     11
    ],
    "surface": "grass",
-   "pixels": 891064
+   "pixels": 893917
   },
   {
    "index": 12,
@@ -143,7 +143,7 @@
     7
    ],
    "surface": "grass",
-   "pixels": 247262
+   "pixels": 247492
   },
   {
    "index": 13,
@@ -154,7 +154,7 @@
     26
    ],
    "surface": "grass",
-   "pixels": 339870
+   "pixels": 341964
   },
   {
    "index": 14,
@@ -187,7 +187,7 @@
     19
    ],
    "surface": "wall",
-   "pixels": 472402
+   "pixels": 476174
   },
   {
    "index": 17,
@@ -198,7 +198,7 @@
     23
    ],
    "surface": "wall",
-   "pixels": 892955
+   "pixels": 900085
   },
   {
    "index": 18,
@@ -209,7 +209,7 @@
     27
    ],
    "surface": "wall",
-   "pixels": 172830
+   "pixels": 174210
   },
   {
    "index": 19,
@@ -220,7 +220,7 @@
     7
    ],
    "surface": "grass",
-   "pixels": 295208
+   "pixels": 297478
   },
   {
    "index": 20,
@@ -231,7 +231,7 @@
     30
    ],
    "surface": "wall",
-   "pixels": 134699
+   "pixels": 137854
   },
   {
    "index": 21,
@@ -242,7 +242,7 @@
     25
    ],
    "surface": "wall",
-   "pixels": 43970
+   "pixels": 44701
   },
   {
    "index": 22,
@@ -253,7 +253,7 @@
     25
    ],
    "surface": "sand",
-   "pixels": 1566933
+   "pixels": 1511249
   },
   {
    "index": 23,
@@ -264,7 +264,7 @@
     28
    ],
    "surface": "sand",
-   "pixels": 95475
+   "pixels": 93335
   },
   {
    "index": 24,
@@ -275,7 +275,7 @@
     8
    ],
    "surface": "sand",
-   "pixels": 31448
+   "pixels": 29256
   },
   {
    "index": 25,
@@ -286,7 +286,7 @@
     10
    ],
    "surface": "sand",
-   "pixels": 31448
+   "pixels": 29256
   },
   {
    "index": 26,
@@ -297,7 +297,7 @@
     22
    ],
    "surface": "grass",
-   "pixels": 118527
+   "pixels": 121107
   },
   {
    "index": 27,
@@ -308,7 +308,7 @@
     18
    ],
    "surface": "grass",
-   "pixels": 1692
+   "pixels": 1632
   },
   {
    "index": 28,
@@ -319,7 +319,7 @@
     19
    ],
    "surface": "grass",
-   "pixels": 356333
+   "pixels": 357895
   },
   {
    "index": 29,
@@ -330,7 +330,7 @@
     15
    ],
    "surface": "grass",
-   "pixels": 23755
+   "pixels": 23857
   },
   {
    "index": 30,
@@ -341,7 +341,7 @@
     13
    ],
    "surface": "wall",
-   "pixels": 3900
+   "pixels": 3510
   },
   {
    "index": 31,
@@ -352,7 +352,7 @@
     17
    ],
    "surface": "wall",
-   "pixels": 2100
+   "pixels": 1890
   },
   {
    "index": 32,
@@ -363,7 +363,7 @@
     7
    ],
    "surface": "wall",
-   "pixels": 600
+   "pixels": 540
   },
   {
    "index": 33,

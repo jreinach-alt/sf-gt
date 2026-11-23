@@ -65,7 +65,8 @@ CIRCUIT_DRIVERS = {"SUNSET BAY": ("late3", "late"), "PINE RIDGE": ("sweep", "bra
 
 
 def drivers(circuit: str) -> tuple:
-    return CIRCUIT_DRIVERS.get(circuit)
+    # (revisits) a revisit layout ("<circuit> REVISIT") races its circuit's bracket
+    return CIRCUIT_DRIVERS.get(circuit.removesuffix(" REVISIT"))
 WALL = ("late10", "late15")
 # the circuits the class overlap is held on (tuning_laps.json), each with an
 # event that runs on it (any: the rivals are parked, the laps are the car's)

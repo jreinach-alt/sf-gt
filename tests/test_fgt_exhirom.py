@@ -317,14 +317,16 @@ def _alloc(tmp_path, extra_toml: str):
 
 
 def test_a_bank_tiled_run_stays_in_one_lane(tmp_path):
-    """A 30-window tiled blob does not fit the first 4 MB's lanes after the
-    game's own claims, so it goes to a lane of the extra 2 MB, whole: chunk i
-    at bank T0 + i, every chunk at the same address."""
+    """An 8-window tiled blob (a world's size) does not fit the first 4 MB's
+    lanes after the game's own claims (revisits: the six revisit worlds took
+    their room), so it goes to a lane of the extra 2 MB, whole: chunk i at
+    bank T0 + i, every chunk at the same address."""
     from allocate import AllocationError
-    a = _alloc(tmp_path, "[[claims.rom]]\nname = \"xl\"\nbytes = %d\nbank_tiled = true\n" % (30 * 32768))
+    a = _alloc(tmp_path, "[[claims.rom]]\nname = \"xl\"\nbytes = %d\nbank_tiled = true\n" % (8 * 32768))
     win = 32768
     ws = sorted(p.start // win for p in a.globals_map if p.cls == "rom" and p.name.startswith("xl_t"))
-    assert len(ws) == 30 and ws == list(range(ws[0], ws[0] + 30))
+    assert len(ws) == 8 and ws == list(range(ws[0], ws[0] + 8))
+    assert M.window(ws[0]).file >= 0x400000, "the run is not in the extra 2 MB"
     lanes = {M.lane(w) for w in ws}
     assert len(lanes) == 1, lanes
     banks = [M.window(w).bank for w in ws]

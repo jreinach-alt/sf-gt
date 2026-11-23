@@ -158,8 +158,9 @@ def test_the_asset_windows_keep_out_of_the_linkers_and_end_at_the_map(tmp_path):
 
     used = windows(with_extra(32))
     assert not used & set(rmap.reserved), sorted(used & set(rmap.reserved))
-    # 1.5 MB more fits, and the extra 2 MB (file $400000 up) is where it goes
-    big = windows(with_extra(1536 * 1024))
+    # (revisits: the six revisit worlds took 1.5 MB of the 2.1 MB that was
+    # free) 256 KB more fits, and the extra 2 MB (file $400000 up) is where it goes
+    big = windows(with_extra(256 * 1024))
     assert any(rmap.window(w).file >= 0x400000 for w in big - used)
     assert not big & set(rmap.reserved)
     with pytest.raises(AllocationError, match=r"ROM asset space full: the exhirom_6m map's 192 windows"):
