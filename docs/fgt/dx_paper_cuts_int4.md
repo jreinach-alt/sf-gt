@@ -1614,3 +1614,84 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   name — the hairpin tests then failed with a NameError after their braked
   runs, 40 emulator minutes in. A shared `driver_runs(r, drivers)` helper
   would make this a one-place change.
+## driver arms — the SPARRA RS in two frame sets on the 6 MB image (2026-11-23)
+
+- **clunky / MEDIUM — there is no committed way to time a main-thread
+  routine to the cycle.** `FGT_PROF` stamps lines only; `FGT_HPROF` (line
+  and dot) exists, but only under `FGT_ENGPROF`, whose eight stamps the
+  engine-sound probe already uses (0, 1, 6, 7 in `fgt_snd`, 2..5 in
+  `main.asm`), and `US_PROF` holds just eight. Measuring `fgtc_tick` and
+  `fgsh_tick` took a scratch macro, a scratch `FGT_NOSEAT` switch to build the
+  same tree without the new code, and two uncommitted builds. A stamp a
+  scene never writes also keeps a stale value from the last scene that did
+  (the race's stamps read as noise on the menu), which cost a failed run.
+  A generic `FGT_HPROF`-style macro with its own define and a wider
+  `US_PROF`, or a per-routine bracket in the profiling build, would make
+  "measure it" a one-line build. ~25 min.
+- **easy / LOW — undoing a merged feature by reverse-applying its commit
+  worked.** The palette swap's engine commit (`499b3670`) reverse-applied
+  with `git apply -R -C1` (one context line had changed in the 6 MB merge),
+  and the art commit's converters came back with `git checkout <commit>^ --`
+  because nothing else had touched them since. Checking `git log
+  <commit>^..HEAD -- <files>` first is what made both safe. ~5 min.
+- **surprise / LOW — the profiling build's ROM0 margin was one byte short**
+  (511 B free against 512) with the set choice in near code in both
+  `fgt_cars` and `fgt_show`; the shipping build had 901. The turntable's key
+  went to far code (`fgsh_key_far`). The same lesson as the stopped-player
+  entry: `make rom0-check` before the long suites. ~5 min.
+- **surprise / LOW — a per-frame "the two sets differ" rule is wrong at the
+  smallest tiers.** At tier 6 (a 5 px car) the driver's seat can round to
+  the same pixels in both sets; the converter now asks that the two strips
+  differ, not every frame. The tier-0 helmet's "solid 3 x 3" rule of the
+  palette-swap art also had to become "12 px with a solid 2 x 2": the arms
+  and gloves now share the helmet's colour and shoulder line. ~10 min.
+- **clunky / LOW — `show_convert`'s synthetic fixtures build `show_meta.json`
+  by hand,** so a new required key (set R's extents) failed 30 of its tests at
+  once until the fixture learnt it. One line in `meta_doc`. ~3 min.
+- **clunky / LOW — the worktree guard again refused commands that named git
+  beside another command** (`git show a b c d | cat` with a loop, a
+  `git diff ... | head` after a script). Split into single calls. ~3 min.
+
+## int20 — the revisits and the SPARRA RS's two frame sets on one 6 MB image (2026-11-23)
+
+- **surprise / MEDIUM — a branch's ROM cost is quoted against its base, not
+  against the branch it meets.** The arms branch's "+66,460 B" was against
+  int19's 44-window car claim; the revisits had cut that claim to 40, so the
+  merge cost 197,532 B (five car windows, a showroom window, the directory)
+  and evicted one of the four FastROM revisit worlds (FastROM then holds
+  three runs of eight). Neither branch's numbers said so; the allocator
+  placed RED MESA's world in a slow lane without a word. A per-lane summary
+  in `allocation_report.txt` (runs, empty windows, which `fast` claims fell
+  back) would have shown it at once; a 30-line scratch script over
+  `symbol_map.json` did. ~15 min.
+- **surprise / MEDIUM — full slow lanes push small claims into FastROM.**
+  With the extra 2 MB full (8 B left), `fgt_proj_k` (read per car a tick),
+  the font and nine palettes went to U0 window 120. Harmless here (faster
+  reads), but "slow lanes first" (design.md §3.1) is now a preference the
+  map can no longer keep: the next claim that grows moves more of them.
+- **surprise / MEDIUM — an A16 read of a block's last byte reads one past
+  it, and only a re-pack shows it.** `SV_CHAMP` is byte 71 of the 72-byte
+  career block; three `lda` in A16 (+ `and #255`) read `US_SAV + 72`. It was
+  masked since int17 by whatever the allocator put after `US_SAV`; the
+  revisits' allocation put `US_PROF` there (never written in a shipping
+  build) and `test_forge_gt_frontend`'s uninitialised-read walks went red —
+  but the revisits did not run that module, so it arrived in the merge as a
+  red to classify. Mesen also prints `[CPU] Uninitialized memory read:
+  $000DB6` on every boot, frame scans included: a cheap smoke signal worth
+  grepping for in any long run's log.
+- **surprise / MEDIUM — a room test that names WHERE the next claim goes
+  breaks when the map fills.** `test_the_asset_windows_keep_out_of_the_linkers_and_end_at_the_map`
+  asserted a 256 KB extra lands in the extra 2 MB; with it full it lands in
+  FastROM. Restated as "the game's claims reach the extra 2 MB, and 256 KB
+  more still fits outside the linker's windows".
+- **clunky / LOW — `nohup … &` chains in one Bash call kept only the first
+  lane.** Three test lanes launched with `nohup bash lane.sh … &` in one
+  command: the first ran, the other two vanished without a log. One
+  `run_in_background` call a lane works. ~5 min.
+- **clunky / LOW — the worktree guard refused `tar --exclude=./.git`** (it
+  names git) inside a compound command; the same line in a script file ran.
+  ~3 min.
+- **easy / LOW — `blob_order.py --write` makes the blob block a
+  non-conflict.** Take either side's block, regenerate, and the 51 claim
+  sites come out in the allocator's order; the build's own `.assert`s
+  confirm every one.

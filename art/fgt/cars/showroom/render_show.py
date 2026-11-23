@@ -53,6 +53,8 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=int, required=True)
+    ap.add_argument("--seat", default="L", choices=RC.SEATS,
+                    help="the SPARRA RS's frame set: its driver in the car's left seat or its right")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", default="")
     ap.add_argument("--fit", action="store_true")
@@ -210,7 +212,7 @@ def main():
     scene, co = setup_scene(a.samples, a.threads)
     kit = CL.Kit()
     CL.add_ground()
-    car_models.MODELS[a.model](kit)
+    car_models.build(kit, a.model, a.seat)
     CL.add_shadow(kit, grow=0.02)         # the contact shadow: the plan outline, on the deck
     CL.key_turntable(kit)
     # The race rig also keys the wheels to roll a quarter turn across the 33
@@ -228,7 +230,7 @@ def main():
     frames = [int(f) for f in a.frames.split(",")] if a.frames else list(range(SC.N_ANGLES))
     for fr in frames:
         scene.frame_set(fr)
-        scene.render.filepath = str(a.out / f"show{a.model}_a{fr:02d}.png")
+        scene.render.filepath = str(a.out / f"show{RC.tag(a.model, a.seat)}_a{fr:02d}.png")
         bpy.ops.render.render(write_still=True)
 
 

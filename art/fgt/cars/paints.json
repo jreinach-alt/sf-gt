@@ -1,5 +1,5 @@
 {
- "about": "SUPERFORGE GT car paints. Body ramps are palette indices 1..5 (darkest to lightest); 'shared' are indices 6..15, 'own' a model's own colours in place of shared ones. RGB888, already snapped to SNES 5-bit. Written by gen_paints.py.",
+ "about": "SUPERFORGE GT car paints. Body ramps are palette indices 1..5 (darkest to lightest); 'shared' are indices 6..15. RGB888, already snapped to SNES 5-bit. Written by gen_paints.py.",
  "models": [
   {
    "id": 0,
@@ -63,19 +63,7 @@
      198,
      231
     ]
-   ],
-   "own": {
-    "6": [
-     247,
-     247,
-     231
-    ],
-    "8": [
-     90,
-     90,
-     107
-    ]
-   }
+   ]
   },
   {
    "id": 2,

@@ -298,14 +298,94 @@ def rgb555(word: int) -> tuple:
     return tuple((c << 3) | (c >> 2) for c in (r, g, b))
 
 
+# --- the SPARRA RS's two frame sets, read from the ARTIST'S strips ------------
+CAR_ART = SUPERFORGE / "art" / "fgt" / "cars"
+LAMP = 12                                   # palette role: lamp white (the helmet, the gloves)
+
+
+def largest_patch(pts: set) -> set:
+    """The largest 4-connected patch of a set of (x, y) pixels."""
+    best, seen = set(), set()
+    for p in sorted(pts):
+        if p in seen:
+            continue
+        cur, stack = set(), [p]
+        seen.add(p)
+        while stack:
+            x, y = stack.pop()
+            cur.add((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in pts and q not in seen:
+                    seen.add(q)
+                    stack.append(q)
+        if len(cur) > len(best):
+            best = cur
+    return best
+
+
+def sparra_seats(strip_l: Path, strip_r: Path, bw: int, angle: int, right: bool) -> dict:
+    """What the SPARRA RS's frame `angle` of one set shows in its seats, from
+    the artist's two strips (set L: the driver in the car's left seat; set R:
+    in its right — `right` names the set drawn). The seats are where the two
+    sets differ; there, in the set drawn:
+
+      helmet  the driver's helmet: the largest lamp-white patch;
+      gloves  the other lamp-white pixels (his gloves on the wheel);
+      empty   where the OTHER set has its helmet: the empty seat here, which
+              must show no figure (no lamp white at all).
+
+    Pixels are (column, row) of the frame box, unflipped."""
+    from PIL import Image
+    shown, other = (strip_r, strip_l) if right else (strip_l, strip_r)
+    a, b = Image.open(shown).load(), Image.open(other).load()
+    h = Image.open(shown).size[1]
+    diff = {(x, y) for y in range(h) for x in range(bw)
+            if a[angle * bw + x, y] != b[angle * bw + x, y]}
+    white = {p for p in diff if a[angle * bw + p[0], p[1]] == LAMP}
+    helmet = largest_patch(white)
+    other_helmet = largest_patch({p for p in diff if b[angle * bw + p[0], p[1]] == LAMP})
+    return {"helmet": helmet, "gloves": white - helmet, "empty": other_helmet,
+            "index": {p: a[angle * bw + p[0], p[1]] for p in diff}}
+
+
+def check_sparra_seats(img, seats: dict, x0: int, y0: int, bw: int, flip: bool,
+                       white: tuple, what: str) -> list:
+    """The SCREENSHOT where the art puts the SPARRA RS's seats (a frame box at
+    picture (x0, y0), mirrored when `flip`): every helmet and glove pixel is
+    lamp white; no pixel of the empty seat (where the other set's helmet is)
+    is. Returns the helmet's picture columns."""
+    def at(p):
+        x, y = p
+        return img.getpixel((x0 + (bw - 1 - x if flip else x), y0 + y))
+    xs, wrong = [], []
+    for part in ("helmet", "gloves"):
+        for p in seats[part]:
+            if at(p) != white:
+                wrong.append((part, p, at(p)))
+            if part == "helmet":
+                xs.append(x0 + (bw - 1 - p[0] if flip else p[0]))
+    hit = [p for p in seats["empty"] if at(p) == white]
+    assert not wrong, f"{what}: {len(wrong)} helmet / glove pixels are not lamp white {white}: {wrong[:4]}"
+    assert not hit, f"{what}: the empty seat shows lamp white (a figure) at {hit[:4]}"
+    return xs
+
+
 def bcd4(n: int) -> bytes:
     d = f"{n:08d}"
     return bytes(int(d[i:i + 2], 16) for i in (6, 4, 2, 0))
 
 
+SEAT_MODEL, SEAT_ROW, SETR = 1, 8, 0x40   # the SPARRA RS; its set R's row; that bit of a frame id
+
+
 def car_frame_rom(s: Session, model: int, tier: int, angle: int) -> bytes:
     """One car frame's tile bytes, straight from the ROM image through the
-    directory blob — the source side of every car-upload comparison."""
+    directory blob — the source side of every car-upload comparison. `angle`
+    may carry the frame id's set bit (SETR, the SPARRA RS's set R: its driver
+    in the car's right seat), which reads the directory's row 8."""
+    if angle & SETR:
+        assert model == SEAT_MODEL, f"model {model} has no set R"
+        model, angle = SEAT_ROW, angle & (SETR - 1)
     d = s.rom_blob("ES_R_FGT_CAR_DIR", ((model * 7 + tier) * 33 + angle) * 4, 4)
     off, chunk = struct.unpack("<HB", d[:3])
     tiles = (48, 48, 24, 16, 8, 4, 4)[tier]
@@ -322,9 +402,15 @@ SHOW_TOP = 16            # the art box's empty top rows, not stored (tools/fgt/p
 def show_frame_art(model: int, angle: int) -> bytes:
     """The showroom frame for (model, angle) as the OBJ slot must hold it: 8 x 4
     4bpp tiles, row-major — encoded HERE from the artist's indexed strip
-    (art/fgt/cars/showroom/frames), not read back from any converter output."""
+    (art/fgt/cars/showroom/frames), not read back from any converter output.
+    `angle` may carry SH_HAVE's set bit (SETR: the SPARRA RS's set R,
+    show_car1r.png)."""
     from PIL import Image
-    im = Image.open(SHOW_ART / "frames" / f"show_car{model}.png")
+    stem = f"{model}"
+    if angle & SETR:
+        assert model == SEAT_MODEL, f"model {model} has no set R"
+        stem, angle = f"{model}r", angle & (SETR - 1)
+    im = Image.open(SHOW_ART / "frames" / f"show_car{stem}.png")
     assert im.mode == "P" and im.size == (33 * 64, 48), (im.mode, im.size)
     px = im.load()
     out = bytearray()

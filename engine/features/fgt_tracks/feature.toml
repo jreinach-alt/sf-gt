@@ -19,14 +19,16 @@
 #
 # The world and tile blobs are DMA sources (seed upload, CHR upload) and
 # bank-tiled; the includer asserts their chunk banks are consecutive and
-# window-aligned alike, which bank_tiled alone does not promise. Four revisit
+# window-aligned alike, which bank_tiled alone does not promise. Three revisit
 # worlds are `fast` (fgt_stream reads two rows and two columns of one a
-# frame): FastROM has room for four runs of eight (allocator/rom_maps.py
-# FAST_LANES), and they go to the layouts with the dearest PAL frames — PINE
-# RIDGE's (WORLD GP 2, the pack driver: 296 of 312 lines), RED MESA's,
-# SAKURA RING's and GRAND CIRCUIT's. SUNSET BAY's and NEON HARBOR's are in
-# the extra 2 MB's slow lanes (NEON's worst frame, 293, is the same in
-# either: the pack's work, not the stream's reads).
+# frame): with the car frames at 45 windows (the SPARRA RS's second frame
+# set, int20) FastROM has room for three runs of eight beside the first
+# visits' 48 (allocator/rom_maps.py FAST_LANES), and they go to PINE RIDGE's
+# (WORLD GP 2, the pack driver: the dearest PAL frame), SAKURA RING's and
+# GRAND CIRCUIT's. SUNSET BAY's, NEON HARBOR's and RED MESA's are in the
+# extra 2 MB's slow lanes (NEON's worst frame, 293, is the same in either
+# lane; RED MESA's WORLD GP 1 measured 289 slow against 290 fast: the pack's
+# work, not the stream's reads).
 name = "fgt_tracks"
 role = "blob"
 
@@ -37,7 +39,7 @@ bank_tiled = true
 
 [[claims.rom]]
 name = "fgt_world6"
-bytes = 0x40000          # layout 6's world: 8 windows (a slow lane: the four
+bytes = 0x40000          # layout 6's world: 8 windows (a slow lane: the three
 bank_tiled = true        # fast runs go to the dearest frames' layouts)
 
 [[claims.rom]]
@@ -48,14 +50,13 @@ fast = true
 
 [[claims.rom]]
 name = "fgt_world8"
-bytes = 0x40000          # layout 8's world: 8 windows (a slow lane: the four
+bytes = 0x40000          # layout 8's world: 8 windows (a slow lane: the three
 bank_tiled = true        # fast runs go to the dearest frames' layouts)
 
 [[claims.rom]]
 name = "fgt_world9"
-bytes = 0x40000          # layout 9's world: 8 windows
-bank_tiled = true
-fast = true
+bytes = 0x40000          # layout 9's world: 8 windows (a slow lane since int20:
+bank_tiled = true        # FastROM holds three revisit runs beside 45 car windows)
 
 [[claims.rom]]
 name = "fgt_world10"

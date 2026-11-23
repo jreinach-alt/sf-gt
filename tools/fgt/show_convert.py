@@ -31,6 +31,10 @@ OUTPUT (under --out)
                          frame in cars_convert.py. A tile is 8 rows of (plane0,
                          plane1), then 8 rows of (plane2, plane3); bit 7 is the
                          left pixel.
+    fgt_show1r.bin       the SPARRA RS's second set (frames/show_car1r.png: its
+                         driver in the car's right seat; show_car1.png: its
+                         left). Its end-on views are set L's mirrored, not
+                         each mirror-symmetric (the driver sits in one seat)
     fgt_show_meta.inc    ca65 equates: box, anchor, counts, screen positions
 
 REFUSALS — each prints one line naming the strip, the frame and the pixel, and
@@ -65,10 +69,11 @@ import numpy as np
 from PIL import Image
 
 N_MODELS = 8
+# the SPARRA RS: two frame sets, its driver in the car's left seat (set L,
+# show_car1.png) and in its right (set R, show_car1r.png); the engine picks
+# one per draw (docs/fgt/design.md §2.2, "The SPARRA RS's driver")
+SEAT_MODEL = 1
 N_ANGLES = 33
-# the SPARRA RS (model 1): a figure in each seat, its helmets in entries 6
-# (the left seat) and 8 (the right), painted per draw (tools/fgt/cars_convert.py)
-SEAT_L, SEAT_R = 6, 8
 ANGLE_STEP_DEG = 360.0 / 64
 BOX_W, BOX_H = 64, 48
 MARGIN = 2
@@ -149,10 +154,7 @@ def read_palettes(path: Path):
             ramp = [tuple(int(v) for v in c) for c in e["ramp"]]
             if len(ramp) != 5 or any(len(c) != 3 for c in ramp):
                 raise KeyError
-            pal = [None] + ramp + [tuple(int(v) for v in shared[str(i)]) for i in range(6, 16)]
-            for i, c in e.get("own", {}).items():    # the SPARRA RS's two seats
-                pal[int(i)] = tuple(int(v) for v in c)
-            pals.append(pal)
+            pals.append([None] + ramp + [tuple(int(v) for v in shared[str(i)]) for i in range(6, 16)])
     except (KeyError, TypeError, ValueError):
         raise Bad(f"{path}: needs 'models' (each with a 5-colour 'ramp') and 'shared' 6..15") from None
     if len(pals) != N_MODELS:
@@ -199,6 +201,12 @@ def read_meta(src: Path) -> dict:
                   for m in ext))
     if not ok:
         raise Bad(f"{path}: 'extents' must be {N_MODELS} models x {N_ANGLES} frames x [x0, x1, y0, y1]")
+    er = doc.get("extents_seat_r")
+    if doc.get("seat_model") != SEAT_MODEL or not (
+            isinstance(er, list) and len(er) == N_ANGLES
+            and all(isinstance(e, list) and len(e) == 4 and all(_int(v) for v in e) for e in er)):
+        raise Bad(f"{path}: needs 'seat_model' {SEAT_MODEL} and 'extents_seat_r', {N_ANGLES} "
+                  f"frames x [x0, x1, y0, y1] of the SPARRA RS's second set (show_car1r.png)")
     return doc
 
 
@@ -244,8 +252,17 @@ def load_strip(path: Path, model: int, pal) -> np.ndarray:
     return px
 
 
-def check_strip(path: Path, px: np.ndarray, model: int, meta: dict, seated: bool = False):
-    """Margin, anchor and extent rules, frame by frame."""
+def sets_of(m: int) -> list:
+    """(seat, file stem) of model m's frame sets: ("L", "1"), and ("R", "1r")
+    for the SPARRA RS."""
+    return [("L", f"{m}")] + ([("R", f"{m}r")] if m == SEAT_MODEL else [])
+
+
+def check_strip(path: Path, px: np.ndarray, model: int, meta: dict, seat: str = "L"):
+    """Margin, anchor and extent rules, frame by frame. The seat model's
+    end-on views are not each symmetric (its driver sits in one seat):
+    convert() holds its set R's to set L's mirrored instead."""
+    extents = meta["extents_seat_r"] if seat == "R" else meta["extents"][model]
     ax, ay = meta["anchor_x"], meta["anchor_y"]
     k = meta["px_per_unit"] * math.sin(math.radians(meta["depression_deg"]))
     for a in range(N_ANGLES):
@@ -259,15 +276,9 @@ def check_strip(path: Path, px: np.ndarray, model: int, meta: dict, seated: bool
             ys, xs = np.nonzero(edge)
             raise Bad(f"{where(path, a, xs[0], ys[0])} is opaque inside the {MARGIN} px margin "
                       f"of the {BOX_W}x{BOX_H} box ({len(ys)} such pixels in this frame)")
-        if a in (0, N_ANGLES - 1):
+        if a in (0, N_ANGLES - 1) and model != SEAT_MODEL:
             # the anchor seam is the box centre, so mirroring the box mirrors about it
-            # (on the SPARRA RS with its two seat entries exchanged: the engine
-            # exchanges their colours with the flip — fgt_show.asm fgsh_seat)
-            mir = fr[:, ::-1].copy()
-            if seated:
-                mir[fr[:, ::-1] == SEAT_L] = SEAT_R
-                mir[fr[:, ::-1] == SEAT_R] = SEAT_L
-            diff = fr != mir
+            diff = fr != fr[:, ::-1]
             if diff.any():
                 ys, xs = np.nonzero(diff)
                 raise Bad(f"{where(path, a, xs[0], ys[0])}: the end-on view is not mirror-symmetric "
@@ -275,7 +286,7 @@ def check_strip(path: Path, px: np.ndarray, model: int, meta: dict, seated: bool
                           f"meets this frame flipped and unflipped")
         ys, xs = np.nonzero(solid)
         got = [int(xs.min()), int(xs.max()), int(ys.min()), int(ys.max())]
-        want = meta["extents"][model][a]
+        want = extents[a]
         if got != want:
             out = (xs < want[0]) | (xs > want[1]) | (ys < want[2]) | (ys > want[3])
             if out.any():
@@ -348,20 +359,29 @@ def meta_inc(meta: dict) -> str:
 
 def convert(src: Path, models, paints: Path | None) -> dict[str, bytes]:
     """Everything the converter writes, as {file name: bytes}."""
-    ppath = find_paints(src, paints)
-    pals = read_palettes(ppath)
-    # a model with colours of its own (paints.json "own": the SPARRA RS) has
-    # a figure in each seat, painted per draw: its end-on views are symmetric
-    # with the two seat entries exchanged
-    seated = {m for m, e in enumerate(load_json(ppath)["models"]) if e.get("own")}
+    pals = read_palettes(find_paints(src, paints))
     meta = read_meta(src)
     out: dict[str, bytes] = {}
     for m in models:
-        path = src / "frames" / f"show_car{m}.png"
-        px = load_strip(path, m, pals[m])
-        check_strip(path, px, m, meta, seated=m in seated)
-        out[f"fgt_show{m}.bin"] = b"".join(
-            tiles_4bpp(px[:, a * BOX_W:(a + 1) * BOX_W]) for a in range(N_ANGLES))
+        strips = {}
+        for seat, name in sets_of(m):
+            path = src / "frames" / f"show_car{name}.png"
+            px = load_strip(path, m, pals[m])
+            check_strip(path, px, m, meta, seat)
+            out[f"fgt_show{name}.bin"] = b"".join(
+                tiles_4bpp(px[:, a * BOX_W:(a + 1) * BOX_W]) for a in range(N_ANGLES))
+            strips[seat] = (path, px)
+        if m == SEAT_MODEL:
+            (lpath, lpx), (rpath, rpx) = strips["L"], strips["R"]
+            for a in range(N_ANGLES):
+                lf, rf = lpx[:, a * BOX_W:(a + 1) * BOX_W], rpx[:, a * BOX_W:(a + 1) * BOX_W]
+                if a in (0, N_ANGLES - 1) and not np.array_equal(rf, lf[:, ::-1]):
+                    ys, xs = np.nonzero(rf != lf[:, ::-1])
+                    raise Bad(f"{where(rpath, a, xs[0], ys[0])}: the end-on view is not "
+                              f"{lpath.name}'s mirrored about the anchor seam ({len(ys)} pixels "
+                              f"differ) — the same car end-on with its driver in the other seat")
+                if np.array_equal(lf, rf):
+                    raise Bad(f"{where(rpath, a)} is the same as {lpath.name}'s — the driver did not move")
     out["fgt_show_meta.inc"] = meta_inc(meta).encode("ascii")
     return out
 
@@ -369,15 +389,15 @@ def convert(src: Path, models, paints: Path | None) -> dict[str, bytes]:
 def self_check(src: Path, models, out: dict[str, bytes]):
     """Decode every blob with the second decoder and compare it, pixel for
     pixel, with the PNG it came from."""
-    for m in models:
-        px = np.asarray(Image.open(src / "frames" / f"show_car{m}.png"))
-        blob = out[f"fgt_show{m}.bin"]
+    for name in [n for m in models for _seat, n in sets_of(m)]:
+        px = np.asarray(Image.open(src / "frames" / f"show_car{name}.png"))
+        blob = out[f"fgt_show{name}.bin"]
         if len(blob) != FRAME_BYTES * N_ANGLES:
-            raise Bad(f"fgt_show{m}.bin: {len(blob)} B, expected {FRAME_BYTES * N_ANGLES}")
+            raise Bad(f"fgt_show{name}.bin: {len(blob)} B, expected {FRAME_BYTES * N_ANGLES}")
         for a in range(N_ANGLES):
             got = untile_4bpp(blob[a * FRAME_BYTES:(a + 1) * FRAME_BYTES], BOX_W, BOX_H)
             if not np.array_equal(got, px[:, a * BOX_W:(a + 1) * BOX_W]):
-                raise Bad(f"fgt_show{m}.bin: frame {a} does not decode back to the PNG")
+                raise Bad(f"fgt_show{name}.bin: frame {a} does not decode back to the PNG")
 
 
 def main() -> int:

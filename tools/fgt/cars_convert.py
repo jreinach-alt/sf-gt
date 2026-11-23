@@ -13,6 +13,9 @@ INPUT (under --src, default art/fgt/cars)
     frames/car<m>_t<t>.png   33 frames side by side, each box_w x box_h, indexed,
                              palette = the 16-entry role layout (index 0 clear)
     show/car<m>_show.png     128 x 80 indexed, same roles
+    frames/car1r_t<t>.png,   the SPARRA RS's (SEAT_MODEL's) second frame set:
+    show/car1r_show.png      its driver in the car's right seat (car1_...: in
+                             its left). Its end-on views are set L's mirrored
     frames/fx_<name>.png     4 frames of 16 x 16 side by side, indexed, in the
                              effects palette          (flame, smoke, dust, sparks)
     paints.json              default body ramp per model, 8 alternative ramps,
@@ -26,6 +29,8 @@ OUTPUT (under --out, default build/assets/fgt)
                           row 1, ...). 32 B a tile: 8 rows of (plane0, plane1),
                           then 8 rows of (plane2, plane3). Bit 7 is the left pixel.
     fgt_car<m>_show.bin   160 tiles (16 x 10), row-major
+    fgt_car1r_t<t>.bin,   the same for the SPARRA RS's set R
+    fgt_car1r_show.bin
     fgt_car_paints.bin    BGR555 little-endian words: for each of the 8 models
                           a 16-word palette (word 0 = 0, words 1..5 the model's
                           default ramp, words 6..15 the shared colours), then
@@ -37,7 +42,8 @@ OUTPUT (under --out, default build/assets/fgt)
 Deterministic: the output is a pure function of the input bytes. Every input
 is validated — size, indexed mode, every pixel inside the 16-colour palette,
 the palette itself against paints.json, no empty frame, the two end-on views
-(a = 0, a = 32) mirror-symmetric, every colour a real SNES colour — and any
+(a = 0, a = 32) mirror-symmetric (the SPARRA RS's: set R's the mirror of set
+L's, its driver being in one seat), every colour a real SNES colour — and any
 violation prints one clear line and exits non-zero.
 """
 from __future__ import annotations
@@ -60,12 +66,17 @@ N_ALT = 8
 SHOW_W, SHOW_H = 128, 80
 FX_NAMES = ["flame", "smoke", "dust", "sparks"]
 FX_FRAMES, FX_SIZE = 4, 16
-# The SPARRA RS (model 1) has a figure in each seat; their helmets take
-# palette entries 6 (the car's left seat) and 8 (its right) in place of the
-# shared glass colours, and the engine paints them per draw (lamp white in the
-# driver's seat, trim grey in the other). Its end-on views are symmetric with
-# the two entries exchanged.
-SEAT_MODEL, SEAT_L, SEAT_R = 1, 6, 8
+# The SPARRA RS (model 1) has two frame sets: its driver in the car's LEFT seat
+# (car1_..., set L) and in its RIGHT (car1r_..., set R). The engine draws
+# half the angles H-flipped, which carries the driver into the other seat, so
+# it picks the set per draw: set L exactly when mph XOR flipped
+# (docs/fgt/design.md §2.2, "The SPARRA RS's driver").
+SEAT_MODEL = 1
+
+
+def sets_of(m: int) -> list[str]:
+    """The file stems of model m's frame sets: car<m>, and car1r for the SPARRA RS."""
+    return [f"car{m}"] + ([f"car{m}r"] if m == SEAT_MODEL else [])
 
 
 class Bad(Exception):
@@ -152,29 +163,34 @@ def load_indexed(path: Path, w: int, h: int, pal) -> np.ndarray:
     return px
 
 
-def seat_swap(fr: np.ndarray) -> np.ndarray:
-    """The SPARRA RS's two seat entries exchanged (what an H-flip does to them)."""
-    out = fr.copy()
-    out[fr == SEAT_L] = SEAT_R
-    out[fr == SEAT_R] = SEAT_L
-    return out
-
-
-def check_frames(path: Path, px: np.ndarray, fw: int, n: int, mirror=(), seats=False):
+def check_frames(path: Path, px: np.ndarray, fw: int, n: int, mirror=()):
     """Every frame must touch a pixel; the frames listed in `mirror` must be
     left-right symmetric (a = 0 and a = 32: the engine meets them from both
-    sides, flipped and unflipped, so an asymmetric one would visibly pop) —
-    with `seats`, symmetric once the two seat entries are exchanged (the
-    engine exchanges their colours with the flip)."""
+    sides, flipped and unflipped, so an asymmetric one would visibly pop)."""
     for f in range(n):
         fr = px[:, f * fw:(f + 1) * fw]
         if not fr.any():
             raise Bad(f"{path}: frame {f} touches no pixel (it is entirely transparent)")
-        mir = seat_swap(fr[:, ::-1]) if seats else fr[:, ::-1]
-        if f in mirror and not np.array_equal(fr, mir):
-            ys, xs = np.nonzero(fr != mir)
+        if f in mirror and not np.array_equal(fr, fr[:, ::-1]):
+            ys, xs = np.nonzero(fr != fr[:, ::-1])
             raise Bad(f"{path}: frame {f} is not left-right symmetric "
                       f"({len(ys)} pixels differ, first at ({xs[0]}, {ys[0]}))")
+
+
+def check_seat_sets(strips, fw: int):
+    """The SPARRA RS's two sets: each end-on view (a = 0, a = 32) of set R is
+    set L's mirrored (the same car seen end-on with its driver in the other
+    seat), and the two strips differ (the driver moved; at the smallest
+    tiers single frames may round to the same pixels)."""
+    (lpath, lpx), (rpath, rpx) = strips
+    for f in range(N_ANGLES):
+        lf, rf = lpx[:, f * fw:(f + 1) * fw], rpx[:, f * fw:(f + 1) * fw]
+        if f in (0, N_ANGLES - 1) and not np.array_equal(rf, lf[:, ::-1]):
+            ys, xs = np.nonzero(rf != lf[:, ::-1])
+            raise Bad(f"{rpath}: end-on frame {f} is not {lpath.name}'s mirrored "
+                      f"({len(ys)} pixels differ, first at ({xs[0]}, {ys[0]}))")
+    if np.array_equal(lpx, rpx):
+        raise Bad(f"{rpath}: the same strip as {lpath.name} — the driver did not move")
 
 
 def read_paints(src: Path):
@@ -195,18 +211,10 @@ def read_paints(src: Path):
         if str(i) not in shared or len(shared[str(i)]) != 3:
             raise Bad(f"paints.json: shared colour {i} is missing")
     pals = []
-    for m, e in enumerate(models):
-        pal = ([(0, 0, 0)] + [tuple(c) for c in e["ramp"]]
-               + [tuple(shared[str(i)]) for i in range(6, 16)])
-        own = e.get("own", {})
-        if own and (m != SEAT_MODEL or sorted(own) != sorted([str(SEAT_L), str(SEAT_R)])):
-            raise Bad(f"paints.json: model {m}'s own colours are {sorted(own)} — only the "
-                      f"SPARRA RS has its own, entries {SEAT_L} and {SEAT_R} (its seats)")
-        for i, c in own.items():
-            pal[int(i)] = tuple(c)
-        pals.append(pal)
-    seated = {m for m, e in enumerate(models) if e.get("own")}
-    return pals, [[tuple(c) for c in e["ramp"]] for e in alts], seated
+    for e in models:
+        pals.append([(0, 0, 0)] + [tuple(c) for c in e["ramp"]]
+                    + [tuple(shared[str(i)]) for i in range(6, 16)])
+    return pals, [[tuple(c) for c in e["ramp"]] for e in alts]
 
 
 def read_fx_palette(src: Path):
@@ -241,20 +249,26 @@ def read_anchors(src: Path):
 def convert(src: Path, models) -> dict[str, bytes]:
     """Everything the converter writes, as {file name: bytes}."""
     out: dict[str, bytes] = {}
-    pals, alts, seated = read_paints(src)
+    pals, alts = read_paints(src)
     anchors = read_anchors(src)
     for m in models:
+        seated = m == SEAT_MODEL
         for t, (bw, bh, _) in enumerate(G.TIERS):
-            path = src / "frames" / f"car{m}_t{t}.png"
-            px = load_indexed(path, bw * N_ANGLES, bh, pals[m])
-            check_frames(path, px, bw, N_ANGLES, mirror=(0, N_ANGLES - 1),
-                         seats=(m in seated))
-            blob = b"".join(tiles_4bpp(px[:, a * bw:(a + 1) * bw]) for a in range(N_ANGLES))
-            out[f"fgt_car{m}_t{t}.bin"] = blob
-        path = src / "show" / f"car{m}_show.png"
-        px = load_indexed(path, SHOW_W, SHOW_H, pals[m])
-        check_frames(path, px, SHOW_W, 1)
-        out[f"fgt_car{m}_show.bin"] = tiles_4bpp(px)
+            strips = []
+            for name in sets_of(m):
+                path = src / "frames" / f"{name}_t{t}.png"
+                px = load_indexed(path, bw * N_ANGLES, bh, pals[m])
+                check_frames(path, px, bw, N_ANGLES, mirror=() if seated else (0, N_ANGLES - 1))
+                blob = b"".join(tiles_4bpp(px[:, a * bw:(a + 1) * bw]) for a in range(N_ANGLES))
+                out[f"fgt_{name}_t{t}.bin"] = blob
+                strips.append((path, px))
+            if seated:
+                check_seat_sets(strips, bw)
+        for name in sets_of(m):
+            path = src / "show" / f"{name}_show.png"
+            px = load_indexed(path, SHOW_W, SHOW_H, pals[m])
+            check_frames(path, px, SHOW_W, 1)
+            out[f"fgt_{name}_show.bin"] = tiles_4bpp(px)
 
     paint_words = []
     for m in range(N_MODELS):
@@ -313,11 +327,8 @@ def meta_inc(anchors) -> str:
           "FGT_CAR_PAL_SPOKE_A     = 10     ; swap with SPOKE_B to spin the wheels",
           "FGT_CAR_PAL_SPOKE_B     = 11",
           "FGT_CAR_PAL_TAIL        = 13     ; tail lamps: brighten under braking",
-          "FGT_CAR_PAL_LAMP        = 12     ; lamp white",
-          "FGT_CAR_PAL_TRIM        = 14     ; trim grey",
-          f"FGT_CAR_SEAT_MODEL      = {SEAT_MODEL}      ; the SPARRA RS: a figure in each seat,",
-          f"FGT_CAR_PAL_SEAT_L      = {SEAT_L}      ; its left seat's helmet (LAMP or TRIM per draw)",
-          f"FGT_CAR_PAL_SEAT_R      = {SEAT_R}      ; its right seat's", "",
+          f"FGT_CAR_SEAT_MODEL      = {SEAT_MODEL}      ; the SPARRA RS: two frame sets, its driver",
+          "                                 ; in the car's left seat (car1) or right (car1r)", "",
           "; fgt_fx.bin: 4 effects x 4 frames x 4 tiles (16x16, row-major), OBJ palette 6.",
           f"FGT_FX_FRAMES           = {FX_FRAMES}",
           "FGT_FX_FRAME_BYTES      = 128",
@@ -329,20 +340,20 @@ def meta_inc(anchors) -> str:
 def self_check(src: Path, models, out: dict[str, bytes]):
     """Decode every tile blob with the independent decoder and compare it,
     pixel for pixel, with the PNG it came from."""
-    for m in models:
+    for name in [n for m in models for n in sets_of(m)]:
         for t, (bw, bh, _) in enumerate(G.TIERS):
-            px = np.asarray(Image.open(src / "frames" / f"car{m}_t{t}.png"))
-            blob = out[f"fgt_car{m}_t{t}.bin"]
+            px = np.asarray(Image.open(src / "frames" / f"{name}_t{t}.png"))
+            blob = out[f"fgt_{name}_t{t}.bin"]
             per = (bw // 8) * (bh // 8) * 32
             if len(blob) != per * N_ANGLES:
-                raise Bad(f"fgt_car{m}_t{t}.bin: {len(blob)} B, expected {per * N_ANGLES}")
+                raise Bad(f"fgt_{name}_t{t}.bin: {len(blob)} B, expected {per * N_ANGLES}")
             for a in range(N_ANGLES):
                 got = untile_4bpp(blob[a * per:(a + 1) * per], bw, bh)
                 if not np.array_equal(got, px[:, a * bw:(a + 1) * bw]):
-                    raise Bad(f"fgt_car{m}_t{t}.bin: frame {a} does not decode back to the PNG")
-        px = np.asarray(Image.open(src / "show" / f"car{m}_show.png"))
-        if not np.array_equal(untile_4bpp(out[f"fgt_car{m}_show.bin"], SHOW_W, SHOW_H), px):
-            raise Bad(f"fgt_car{m}_show.bin: does not decode back to the PNG")
+                    raise Bad(f"fgt_{name}_t{t}.bin: frame {a} does not decode back to the PNG")
+        px = np.asarray(Image.open(src / "show" / f"{name}_show.png"))
+        if not np.array_equal(untile_4bpp(out[f"fgt_{name}_show.bin"], SHOW_W, SHOW_H), px):
+            raise Bad(f"fgt_{name}_show.bin: does not decode back to the PNG")
     for i, name in enumerate(FX_NAMES):
         px = np.asarray(Image.open(src / "frames" / f"fx_{name}.png"))
         for f in range(FX_FRAMES):

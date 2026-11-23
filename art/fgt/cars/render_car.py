@@ -57,6 +57,8 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=int, required=True)
+    ap.add_argument("--seat", default="L", choices=RC.SEATS,
+                    help="the SPARRA RS's frame set: its driver in the car's left seat or its right")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--tiers", default="")
     ap.add_argument("--frames", default="")
@@ -290,10 +292,10 @@ def main():
     scene, co, so = setup_scene(a.samples, a.threads)
     kit = CL.Kit()
     CL.add_ground()
-    car_models.MODELS[a.model](kit)
+    car_models.build(kit, a.model, a.seat)
     CL.add_shadow(kit, grow=0.02)
     CL.key_turntable(kit)
-    m = a.model
+    m = RC.tag(a.model, a.seat)     # file names: car1 (set L), car1r (set R)
 
     if a.fit:
         fit_report(scene, m)
@@ -301,7 +303,7 @@ def main():
 
     if a.inspect:
         paints = json.loads((HERE / "paints.json").read_text())
-        ramp = paints["models"][m]["ramp"]
+        ramp = paints["models"][a.model]["ramp"]
         sh = paints["shared"]
 
         def lin(c):
@@ -310,7 +312,7 @@ def main():
             "body": lin(ramp[3]), "bodydk": lin(ramp[2]), "glass": lin(sh["6"]),
             "tyre": lin(sh["9"]), "spokeA": lin(sh["10"]), "spokeB": lin(sh["11"]),
             "lamp": lin(sh["12"]), "tail": lin(sh["13"]), "trim": lin(sh["14"]),
-            "seatL": lin(sh["12"]), "seatR": lin(sh["14"]), "shadow": (0, 0, 0),
+            "shadow": (0, 0, 0),
         }
         inspect(scene, co, kit, m, a.out, colours)
         return

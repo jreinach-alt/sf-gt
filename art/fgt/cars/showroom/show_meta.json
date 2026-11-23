@@ -1,5 +1,5 @@
 {
- "about": "SUPERFORGE GT showroom turntable set. 33 frames per model, a = 0..32, the race frames' angle convention. anchor_x is a pixel SEAM (the ground point lies between columns anchor_x - 1 and anchor_x); anchor_y is the pixel ROW holding the ground point. 'screen' is where that ground point belongs in the 256x224 picture for the car to stand on the turntable centre (home) / the lift bay centre (shop). 'extents' is [x0, x1, y0, y1] of the opaque pixels of each frame, per model. car_half_w / car_half_l are every car's footprint in model units; px_per_unit is the one scale. Written by pixelate_show.py.",
+ "about": "SUPERFORGE GT showroom turntable set. 33 frames per model, a = 0..32, the race frames' angle convention. anchor_x is a pixel SEAM (the ground point lies between columns anchor_x - 1 and anchor_x); anchor_y is the pixel ROW holding the ground point. 'screen' is where that ground point belongs in the 256x224 picture for the car to stand on the turntable centre (home) / the lift bay centre (shop). 'extents' is [x0, x1, y0, y1] of the opaque pixels of each frame, per model; 'extents_seat_r' the same for the seat model's (the SPARRA RS's) second set, show_car1r.png, its driver in the car's right seat. car_half_w / car_half_l are every car's footprint in model units; px_per_unit is the one scale. Written by pixelate_show.py.",
  "models": 8,
  "angles": 33,
  "box_w": 64,
@@ -309,5 +309,41 @@
    [15, 48, 20, 44],
    [17, 46, 20, 44]
   ]
+ ],
+ "seat_model": 1,
+ "extents_seat_r": [
+  [17, 46, 20, 44],
+  [15, 48, 20, 44],
+  [13, 50, 20, 44],
+  [12, 52, 20, 44],
+  [10, 53, 20, 44],
+  [8, 54, 20, 44],
+  [7, 56, 20, 44],
+  [6, 56, 20, 44],
+  [5, 57, 20, 44],
+  [4, 58, 20, 44],
+  [3, 59, 20, 44],
+  [3, 60, 20, 44],
+  [2, 60, 20, 43],
+  [3, 60, 19, 43],
+  [3, 60, 19, 43],
+  [3, 59, 19, 43],
+  [3, 59, 19, 43],
+  [3, 59, 19, 43],
+  [3, 60, 19, 43],
+  [3, 60, 19, 43],
+  [2, 60, 18, 43],
+  [3, 60, 18, 44],
+  [3, 59, 18, 44],
+  [4, 58, 18, 44],
+  [5, 57, 18, 44],
+  [6, 56, 18, 44],
+  [7, 56, 18, 44],
+  [8, 54, 17, 44],
+  [10, 53, 17, 44],
+  [12, 52, 17, 44],
+  [13, 50, 17, 44],
+  [15, 48, 17, 44],
+  [17, 46, 17, 44]
  ]
 }

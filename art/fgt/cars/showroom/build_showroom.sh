@@ -53,15 +53,20 @@ if [ "$RENDER" = 1 ]; then
   echo "== 1 render (Blender, $JOBS at a time): models $MODELS"
   n=0
   rm -f "$WORK"/FAILED_*
-  for m in $MODELS; do
+  # the SPARRA RS (model 1) twice: its driver in the car's left seat and in
+  # its right (show1_..., show1r_...); pixelate_show.py makes both strips
+  for ms in $MODELS; do
+    for seat in L $( [ "$ms" = 1 ] && echo R ); do
+    m="$ms$( [ "$seat" = R ] && echo r )"
     (
-      "$BLENDER" -b --factory-startup -P "$HERE/render_show.py" -- --model "$m" \
+      "$BLENDER" -b --factory-startup -P "$HERE/render_show.py" -- --model "$ms" --seat "$seat" \
         --out "$WORK" > "$WORK/render_$m.log" 2>&1 || touch "$WORK/FAILED_$m"
       if grep -q -E "Traceback|Error:" "$WORK/render_$m.log"; then touch "$WORK/FAILED_$m"; fi
       echo "   model $m rendered"
     ) &
     n=$((n + 1))
     if [ $((n % JOBS)) -eq 0 ]; then wait; fi
+    done
   done
   wait
   if ls "$WORK"/FAILED_* > /dev/null 2>&1; then

@@ -83,7 +83,20 @@ def pack_skies(src: Path) -> list[str]:
 N_MODELS = 8
 N_TIERS = 7
 N_ANGLES = 33
-CAR_CHUNKS = 40            # the fgt_cars claim: 40 windows (1.31 MB)
+CAR_CHUNKS = 45            # the fgt_cars claim: 45 windows (1.47 MB)
+# The SPARRA RS's second frame set (its driver in the car's right seat; the
+# model's own rows hold him in its left) is ROW 8 of the frame directory and
+# of the showroom blob: one row past the eight models (docs/fgt/design.md
+# §2.2, "The SPARRA RS's driver"). The engine reads that row instead of
+# model 1's when the frame it draws needs the driver in the right seat.
+SEAT_MODEL = 1
+SEAT_ROW = N_MODELS
+N_ROWS = N_MODELS + 1
+
+
+def row_stem(r: int) -> str:
+    """The converter's file stem of frame row r: model r, or the SPARRA RS's set R."""
+    return f"{SEAT_MODEL}r" if r == SEAT_ROW else f"{r}"
 TIER_TILES = [48, 48, 24, 16, 8, 4, 4]      # (box_w / 8) * (box_h / 8)
 
 
@@ -94,15 +107,19 @@ def pack_cars(src: Path) -> list[str]:
                        32 KB window (the VBlank DMA's source cannot cross a
                        bank), so a window is closed early when the next frame
                        would not fit. Zero padded to the whole claim.
-      fgt_car_dir.bin  for model m, tier t, angle a (0..32), 4 B at
+      fgt_car_dir.bin  for row m (a model, or SEAT_ROW: the SPARRA RS's set
+                       R), tier t, angle a (0..32), 4 B at
                        ((m * 7 + t) * 33 + a) * 4: the frame's offset inside
                        its window (u16), the window index (u8), 0.
 
     A model the art pipeline has not delivered ALIASES the first model that
     exists: its directory rows point at that model's frames, so every car
-    draws and the blob only grows when real art lands.
+    draws and the blob only grows when real art lands. A missing set R
+    aliases the SPARRA RS's own row.
     """
-    have = [m for m in range(N_MODELS) if (src / f"fgt_car{m}_t0.bin").exists()]
+    have = [m for m in range(N_ROWS) if (src / f"fgt_car{row_stem(m)}_t0.bin").exists()]
+    if have and have[0] == SEAT_ROW:
+        have = []
     if not have:
         sys.exit("pack: no car model present (run placeholder_cars.py 0)")
     blob = bytearray()
@@ -110,9 +127,9 @@ def pack_cars(src: Path) -> list[str]:
     for m in have:
         for t in range(N_TIERS):
             size = TIER_TILES[t] * 32
-            data = (src / f"fgt_car{m}_t{t}.bin").read_bytes()
+            data = (src / f"fgt_car{row_stem(m)}_t{t}.bin").read_bytes()
             if len(data) != size * N_ANGLES:
-                sys.exit(f"pack: fgt_car{m}_t{t}.bin is {len(data)} B, "
+                sys.exit(f"pack: fgt_car{row_stem(m)}_t{t}.bin is {len(data)} B, "
                          f"expected {size * N_ANGLES}")
             for a in range(N_ANGLES):
                 if (len(blob) % 32768) + size > 32768:
@@ -126,8 +143,13 @@ def pack_cars(src: Path) -> list[str]:
     blob += bytes(CAR_CHUNKS * 32768 - len(blob))
     (src / "fgt_cars.bin").write_bytes(blob)
     d = bytearray()
-    for m in range(N_MODELS):
-        mm = m if m in have else have[0]
+    for m in range(N_ROWS):
+        if m in have:
+            mm = m
+        elif m == SEAT_ROW and SEAT_MODEL in have:
+            mm = SEAT_MODEL
+        else:
+            mm = have[0]
         for t in range(N_TIERS):
             for a in range(N_ANGLES):
                 off = where[(mm, t, a)]
@@ -135,20 +157,17 @@ def pack_cars(src: Path) -> list[str]:
     (src / "fgt_car_dir.bin").write_bytes(d)
     meta = (src / "fgt_car_meta.inc").read_text()
     out = [f"FGT_N_MODELS = {N_MODELS}", f"FGT_CAR_ANGLES = {N_ANGLES}",
-           f"FGT_CAR_CHUNKS = {CAR_CHUNKS}"]
+           f"FGT_CAR_CHUNKS = {CAR_CHUNKS}", f"FGT_CAR_SEAT_MODEL = {SEAT_MODEL}",
+           f"FGT_CAR_SEAT_ROW = {SEAT_ROW}", f"FGT_CAR_ROWS = {N_ROWS}"]
+    m_ = re.search(r"^FGT_CAR_SEAT_MODEL\s*=\s*(\d+)", meta, re.M)
+    if not m_ or int(m_.group(1)) != SEAT_MODEL:
+        sys.exit(f"pack: fgt_car_meta.inc's FGT_CAR_SEAT_MODEL is not {SEAT_MODEL}")
     for t in range(N_TIERS):
         for f in ("ANCHOR_X", "ANCHOR_Y"):
             m_ = re.search(rf"^FGT_CAR_T{t}_{f}\s*=\s*(\d+)", meta, re.M)
             if not m_:
                 sys.exit(f"pack: fgt_car_meta.inc lacks FGT_CAR_T{t}_{f}")
             out.append(f"FGT_CAR_T{t}_{f} = {m_.group(1)}")
-    # the palette roles the engine paints (fgt_cars / fgt_show: the wheels'
-    # neighbours, and the SPARRA RS's two seats)
-    for name in ("PAL_LAMP", "PAL_TRIM", "SEAT_MODEL", "PAL_SEAT_L", "PAL_SEAT_R"):
-        m_ = re.search(rf"^FGT_CAR_{name}\s*=\s*(\d+)", meta, re.M)
-        if not m_:
-            sys.exit(f"pack: fgt_car_meta.inc lacks FGT_CAR_{name}")
-        out.append(f"FGT_CAR_{name} = {m_.group(1)}")
     print(f"cars: models {have} present, {used} B of frames")
     return out
 
@@ -183,7 +202,7 @@ def sheet_tiles(data: bytes, first: int, w: int, h: int) -> list[bytes]:
     return [data[(first + r * 16) * 32:(first + r * 16 + w) * 32] for r in range(h)]
 
 
-SHOW_CHUNKS = 9            # the fgt_show claim: 264 frames, 32 a window
+SHOW_CHUNKS = 10           # the fgt_show claim: 297 frames (9 rows), 32 a window
 SHOW_TOP = 16              # picture rows of the 64 x 48 art box that are empty
 SHOW_ROWS = 4              # tile rows kept: a 64 x 32 frame, two 32 x 32 sprites
 
@@ -196,7 +215,8 @@ def pack_show(src: Path) -> list[str]:
     two empty tile rows on top are dropped here — and it is CHECKED that they
     are empty, frame by frame: nothing is cut off a car to make it fit.
 
-      fgt_show.bin   frame (model * 33 + angle) at byte (frame * 1024): 8 x 4
+      fgt_show.bin   frame (row * 33 + angle) at byte (frame * 1024), row a
+                     model or SEAT_ROW (the SPARRA RS's set R): 8 x 4
                      tiles, row-major. 32 frames fill a 32 KB window exactly,
                      so no frame straddles one and no directory is needed:
                      window = frame >> 5, offset = (frame & 31) << 10.
@@ -213,10 +233,10 @@ def pack_show(src: Path) -> list[str]:
         sys.exit("pack: the showroom set is not 8 models x 33 angles of 64 x 48")
     full, cut, keep = 48 * 32, (SHOW_TOP // 8) * 8 * 32, SHOW_ROWS * 8 * 32
     blob = bytearray()
-    for m in range(N_MODELS):
-        data = (src / f"fgt_show{m}.bin").read_bytes()
+    for m in range(N_ROWS):
+        data = (src / f"fgt_show{row_stem(m)}.bin").read_bytes()
         if len(data) != full * N_ANGLES:
-            sys.exit(f"pack: fgt_show{m}.bin is {len(data)} B, expected {full * N_ANGLES}")
+            sys.exit(f"pack: fgt_show{row_stem(m)}.bin is {len(data)} B, expected {full * N_ANGLES}")
         for a in range(N_ANGLES):
             fr = data[a * full:(a + 1) * full]
             if any(fr[:cut]):

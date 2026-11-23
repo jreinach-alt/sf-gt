@@ -142,7 +142,8 @@ def meta_doc(strip):
             "anchor_x": 32, "anchor_y": S_AY, "depression_deg": S_DEG, "px_per_unit": S_PX,
             "car_half_w": HALF_W, "car_half_l": HALF_L,
             "screen": {"home": [70, 143], "shop": [71, 147]},
-            "extents": [extents(strip) for _ in range(8)]}
+            "extents": [extents(strip) for _ in range(8)],
+            "seat_model": 1, "extents_seat_r": extents(strip)}
 
 
 def make_src(root: Path, models=(0,)):
@@ -443,8 +444,21 @@ def art_meta():
     return json.loads((ART / "show_meta.json").read_text())
 
 
+# every strip: the eight models, and the SPARRA RS's set R (its driver in the
+# car's right seat; show_car1.png has him in its left)
+STEMS = [str(m) for m in range(8)] + ["1r"]
+
+
+def model_of(stem) -> int:
+    return int(str(stem)[0])
+
+
 def art_strip(m):
     return np.asarray(Image.open(ART / "frames" / f"show_car{m}.png"))
+
+
+def art_extents(mt, stem):
+    return mt["extents_seat_r"] if stem == "1r" else mt["extents"][int(stem)]
 
 
 def convert_art(out):
@@ -458,7 +472,7 @@ def test_the_art_converts_and_decodes_back(tmp_path):
     here (not the tool's) and compare with the PNG pixels."""
     r = convert_art(tmp_path)
     assert r.returncode == 0, r.stderr
-    for m in range(8):
+    for m in STEMS:
         blob = np.frombuffer((tmp_path / f"fgt_show{m}.bin").read_bytes(), np.uint8)
         assert blob.size == 50688
         tiles = blob.reshape(33, 6, 8, 32)
@@ -477,7 +491,7 @@ def test_the_art_converts_the_same_twice(tmp_path):
     assert convert_art(tmp_path / "a").returncode == 0
     assert convert_art(tmp_path / "b").returncode == 0
     names = sorted(p.name for p in (tmp_path / "a").iterdir())
-    assert names == [f"fgt_show{m}.bin" for m in range(8)] + ["fgt_show_meta.inc"]
+    assert names == sorted([f"fgt_show{m}.bin" for m in STEMS] + ["fgt_show_meta.inc"])
     for n in names:
         assert (tmp_path / "a" / n).read_bytes() == (tmp_path / "b" / n).read_bytes(), n
 
@@ -488,14 +502,14 @@ def test_the_art_is_in_each_models_race_palette():
     and, read straight off the race tier-0 strip, the colours the race set is
     drawn in. No index outside 0..15 anywhere."""
     doc = json.loads((CARS / "paints.json").read_text())
-    for m in range(8):
+    for m in STEMS:
         im = Image.open(ART / "frames" / f"show_car{m}.png")
         assert im.mode == "P" and im.size == (2112, 48)
         raw = im.getpalette()
         got = [tuple(raw[i * 3:i * 3 + 3]) for i in range(16)]
-        want = [tuple(c) for c in doc["models"][m]["ramp"]] + [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
-        for i, c in doc["models"][m].get("own", {}).items():    # the SPARRA RS's two seats
-            want[int(i) - 1] = tuple(c)
+        e = doc["models"][model_of(m)]
+        assert "own" not in e, f"model {m}: colours of its own (the seat swap is gone)"
+        want = [tuple(c) for c in e["ramp"]] + [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
         assert got[1:] == want, f"show_car{m}"
         assert int(np.asarray(im).max()) <= 15
         race = CARS / "frames" / f"car{m}_t0.png"
@@ -509,20 +523,20 @@ def test_the_art_keeps_the_margin_and_the_anchor():
     mt = art_meta()
     assert (mt["anchor_x"], mt["anchor_y"]) == (32, 40)
     assert (mt["box_w"], mt["box_h"], mt["margin"], mt["angles"]) == (64, 48, 2, 33)
-    for m in range(8):
+    for m in STEMS:
         s = art_strip(m)
         for a in range(33):
             fr = s[:, a * BW:(a + 1) * BW]
             ys, xs = np.nonzero(fr)
             assert xs.min() >= 2 and xs.max() <= 61 and ys.min() >= 2 and ys.max() <= 45, (m, a)
-            assert [xs.min(), xs.max(), ys.min(), ys.max()] == mt["extents"][m][a], (m, a)
+            assert [xs.min(), xs.max(), ys.min(), ys.max()] == art_extents(mt, m)[a], (m, a)
             # the ground point is under the car, not beside or below it
             assert xs.min() < 32 <= xs.max() and ys.min() < 40 < ys.max(), (m, a)
         for a in (0, 32):
             fr = s[:, a * BW:(a + 1) * BW]
-            mir = fr[:, ::-1].copy()
-            if m == 1:                           # the SPARRA RS: the flip exchanges its seats
-                mir[fr[:, ::-1] == 6], mir[fr[:, ::-1] == 8] = 8, 6
+            if m == "1":                         # the SPARRA RS: its driver sits in one seat,
+                continue                         # set R's end-on view is set L's mirrored
+            mir = art_strip("1")[:, a * BW:(a + 1) * BW][:, ::-1] if m == "1r" else fr[:, ::-1]
             assert np.array_equal(fr, mir), (m, a)
 
 
@@ -725,7 +739,7 @@ def test_no_turntable_position_enters_a_panel(room):
     mt = art_meta()
     gx, gy = mt["screen"][room]
     ax, ay = mt["anchor_x"], mt["anchor_y"]
-    for m in range(8):
+    for m in STEMS:
         s = art_strip(m)
         for k in range(64):
             fr = s[:, k * BW:(k + 1) * BW] if k < 33 else s[:, (64 - k) * BW:(65 - k) * BW][:, ::-1]

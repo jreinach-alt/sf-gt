@@ -116,7 +116,7 @@ frames have to hold up there first.
 | id | name | archetype |
 |---|---|---|
 | 0 | PICO 13 | compact front-drive hatchback — the starter |
-| 1 | SPARRA RS | small light open roadster — two seats, its driver in view on the units' side |
+| 1 | SPARRA RS | small light open roadster — two seats, its driver in view on the units' side (two frame sets) |
 | 2 | HALCYON C | 2+2 sport coupe |
 | 3 | BISON V8 | heavy muscle coupe |
 | 4 | GLACIER X4 | all-wheel-drive rally saloon |
@@ -129,33 +129,35 @@ Each must read as its archetype from its silhouette alone at 30 px wide.
 **The driver (open cars).** The SPARRA RS is the one car whose cockpit is
 open, so its driver is modelled (`car_models.driver`). He is an original figure
 in a stock-car racing firesuit look:
-- a white full-face helmet with a smoked (trim grey) visor and a
+- a white full-face helmet (lamp white) with a smoked visor (glass) and a
   paint-coloured crest stripe;
 - a one-piece suit in the car's own paint (ramp 1..5, so a paint swap dresses
   the driver too), with darker side panels and a dark band across the back;
-- a grey collar.
+- a black collar;
+- arms in the suit, white gloves at ten-to-two on a black wheel.
 
 He sits on the car's LEFT with mph and on its RIGHT with km/h (the owner's
 call; design.md §2.2 "The SPARRA RS's driver"). The engine mirrors half the
-angles, so the frames hold a figure in BOTH seats and the engine shows one of
-them by palette:
-- Each helmet has a role of its own, `seatL` (entry 6) and `seatR` (entry 8).
-  On this model those two entries are not glass: its dark glass is drawn in
-  tyre black (9), its glint in lamp white (12), and only the mid glass step
-  (7) is left.
-- The engine paints the driver's helmet lamp white and the other trim grey,
-  where it reads as the empty seat's headrest. `paints.json` stores the
-  mph-unflipped state under the model's `"own"` colours.
-- Everything else on a figure must read as an empty seat too, so it uses only
-  roles an empty seat can wear: the suit (body / bodydk) is the seat back's
-  cushion, and the collar and visor are trim, like the headrest. No arms,
-  gloves or steering wheel are drawn.
-- The two figures are mirror images, so the model stays left-right symmetric.
-  The end-on views (a = 0, 32) are symmetric with entries 6 and 8 exchanged.
-- Never use the spoke pair (10/11, swapped to turn the wheels) or the
-  tail-lamp red (13, brightened under braking) on a figure.
-- The helmet is the read at sprite scale: a 3 x 3 shell or more in tier 0
-  from astern to the flank, and a pixel or two by tier 5.
+angles, which carries him into the other seat, so the model has **two frame
+sets** and the engine draws the one that puts him on the units' side:
+- **set L** (`car1_t<t>.png`, `show/car1_show.png`,
+  `showroom/frames/show_car1.png`): the driver in the car's left seat (x < 0);
+- **set R** (`car1r_...`, `show_car1r.png`): the driver in its right seat
+  (`render_car.py` / `render_show.py --seat R`).
+- The other seat is empty: its back, cushion and headrest (trim) show; the
+  roll hoops stand behind both.
+- Every part of the figure is symmetric about the figure's own centre line,
+  so the two renders are mirror images of each other. Set R's end-on views
+  (a = 0, 32) are not rendered: they are set L's mirrored (`pixelate.py`
+  pixelates set L first), and the converters check it. The SPARRA's own end-on
+  views are not forced symmetric (its driver is in one seat).
+- Only the roles every car has are used; the windscreen has its full glass
+  ramp (6..8). Never use the spoke pair (10/11, swapped to turn the wheels) or
+  the tail-lamp red (13, brightened under braking) on a figure.
+- The helmet is the read at sprite scale: 12 px or more in tier 0 from astern
+  to the flank (a solid 2 x 2 at least), and a pixel or two by tier 5. The
+  gloves show from a three-quarter view round to the flank; from dead astern
+  the shoulders hide them, as they would.
 
 **View angles.** `a = 0..32`, yaw = `a * 5.625` degrees. `a = 0` is the car
 seen from directly behind; increasing `a` turns the car's nose to the viewer's
@@ -204,8 +206,7 @@ so one palette swap repaints a car:
 | 14 | trim / grille / underbody grey |
 | 15 | outline and the drop shadow |
 
-(The SPARRA RS alone has colours of its own in 6 and 8: its two seats'
-helmets, painted by the engine per draw. See "The driver" above.)
+(The SPARRA RS's two frame sets share this palette; see "The driver" above.)
 
 A flat dark drop shadow (index 15) sits under the car, part of the frame.
 

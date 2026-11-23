@@ -7,6 +7,9 @@ PNGs whose channels are R = sunlight, G = material id, B = ambient occlusion.
 Output (beside this script):
 
     frames/show_car<m>.png   2112 x 48 indexed: 33 frames of 64 x 48
+    frames/show_car1r.png    the SPARRA RS's second set: its driver in the
+                             car's right seat (show_car1.png: its left); its
+                             two end-on views are set L's mirrored
     show_meta.json           box, margin, anchor, view, screen positions and
                              each frame's measured extent (the converter
                              checks the strips against it)
@@ -47,11 +50,10 @@ import rig_const as RC  # noqa: E402
 
 M = RC.MAT_ID
 CAR_IDS = [M["body"], M["glass"], M["tyre"], M["spokeA"], M["spokeB"],
-           M["lamp"], M["tail"], M["trim"], M["bodydk"], M["seatL"], M["seatR"]]
+           M["lamp"], M["tail"], M["trim"], M["bodydk"]]
 # vote weight per material: small important parts must not vanish
 VOTE = {"body": 1.0, "bodydk": 1.0, "glass": 1.15, "tyre": 1.0, "spokeA": 1.3,
-        "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9,
-        "seatL": 1.7, "seatR": 1.7}
+        "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9}
 # brightness = (SUN * sunlight + SKY * open-sky fraction) * GAIN; thresholds
 # between ramp steps. Tuned for the showroom light (show_const.SUN_ELEV_DEG):
 # the flank facing the viewer carries the paint's main colour (step 3), the
@@ -67,8 +69,6 @@ def load_palette(model):
     doc = json.loads((SC.CARS / "paints.json").read_text())
     pal = [(255, 0, 255)] + [tuple(c) for c in doc["models"][model]["ramp"]]
     pal += [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
-    for i, c in doc["models"][model].get("own", {}).items():
-        pal[int(i)] = tuple(c)          # the SPARRA RS's two seat entries
     return pal
 
 
@@ -95,8 +95,7 @@ def quantise(raw, ss):
     body = np.minimum(np.digitize(lum, BODY_T) + 1, 5)
     glass = np.digitize(lum, GLASS_T) + 6
     fixed = {M["tyre"]: RC.IDX_TYRE, M["spokeA"]: RC.IDX_SPOKE_A, M["spokeB"]: RC.IDX_SPOKE_B,
-             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM,
-             M["seatL"]: RC.SEAT_TMP_L, M["seatR"]: RC.SEAT_TMP_R}
+             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM}
     out = np.zeros(win.shape, np.uint8)
     out = np.where(win == M["body"], body, out)
     out = np.where(win == M["bodydk"], np.maximum(body - 1, 1), out)
@@ -154,8 +153,7 @@ def finish(img, car, shadow):
 def symmetrise(img):
     w = img.shape[1]
     out = img.copy()
-    out[:, w // 2:] = RC.seat_mirror(img[:, :w // 2][:, ::-1]) if img.dtype == np.uint8 \
-        else img[:, :w // 2][:, ::-1]
+    out[:, w // 2:] = img[:, :w // 2][:, ::-1]
     return out
 
 
@@ -181,20 +179,27 @@ def save_indexed(arr, pal, path):
     im.save(path, transparency=0, optimize=False)
 
 
-def do_model(model, work, frames=None):
+def do_model(model, work, frames=None, seat="L", lset=None):
+    """One model's strip. The SPARRA RS's (RC.SEAT_MODEL) driver sits in one
+    seat, so its end-on views are not forced symmetric; its set R's end-on
+    views are set L's (`lset`) mirrored."""
     bw, bh = SC.BOX_W, SC.BOX_H
     strip = np.zeros((bh, bw * SC.N_ANGLES), np.uint8)
+    name = RC.tag(model, seat)
+    seated = model == RC.SEAT_MODEL
     for a in (frames or range(SC.N_ANGLES)):
-        raw = np.asarray(Image.open(work / f"show{model}_a{a:02d}.png").convert("RGB"))
+        if seated and seat == "R" and a in (0, SC.N_ANGLES - 1):
+            strip[:, a * bw:(a + 1) * bw] = RC.seat_mirror_of(lset[:, a * bw:(a + 1) * bw])
+            continue
+        raw = np.asarray(Image.open(work / f"show{name}_a{a:02d}.png").convert("RGB"))
         want = ((bh + 2 * SC.RENDER_MARGIN) * SC.SUPERSAMPLE, (bw + 2 * SC.RENDER_MARGIN) * SC.SUPERSAMPLE)
         if raw.shape[:2] != want:
-            raise SystemExit(f"pixelate_show: show{model}_a{a:02d}.png is {raw.shape[1]}x{raw.shape[0]}, "
+            raise SystemExit(f"pixelate_show: show{name}_a{a:02d}.png is {raw.shape[1]}x{raw.shape[0]}, "
                              f"expected {want[1]}x{want[0]} — re-render (the rig constants changed)")
         img, car, shadow = quantise(raw, SC.SUPERSAMPLE)
-        if a in (0, SC.N_ANGLES - 1):
+        if a in (0, SC.N_ANGLES - 1) and not seated:
             img, car, shadow = symmetrise(img), symmetrise(car), symmetrise(shadow)
-        strip[:, a * bw:(a + 1) * bw] = crop(RC.seat_finish(finish(img, car, shadow), model),
-                                                  f"car{model} a{a}")
+        strip[:, a * bw:(a + 1) * bw] = crop(finish(img, car, shadow), f"car{name} a{a}")
     return strip
 
 
@@ -213,6 +218,9 @@ def write_meta(out_dir):
     for m in range(SC.N_MODELS):
         strip = np.asarray(Image.open(out_dir / "frames" / f"show_car{m}.png"))
         ext.append(frame_extents(strip))
+    # the SPARRA RS's set R (its driver in the car's right seat)
+    ext_r = frame_extents(np.asarray(Image.open(
+        out_dir / "frames" / f"show_car{RC.tag(RC.SEAT_MODEL, 'R')}.png")))
     home, shop = SC.screen_point(SC.HOME_TABLE), SC.screen_point(SC.SHOP_BAY)
     vh, vs = SC.view_at(SC.HOME_TABLE), SC.view_at(SC.SHOP_BAY)
     doc = {
@@ -221,7 +229,9 @@ def write_meta(out_dir):
                  "columns anchor_x - 1 and anchor_x); anchor_y is the pixel ROW holding the ground "
                  "point. 'screen' is where that ground point belongs in the 256x224 picture for the "
                  "car to stand on the turntable centre (home) / the lift bay centre (shop). 'extents' "
-                 "is [x0, x1, y0, y1] of the opaque pixels of each frame, per model. car_half_w / "
+                 "is [x0, x1, y0, y1] of the opaque pixels of each frame, per model; 'extents_seat_r' the "
+                 "same for the seat model's (the SPARRA RS's) second set, show_car1r.png, its "
+                 "driver in the car's right seat. car_half_w / "
                  "car_half_l are every car's footprint in model units; px_per_unit is the one scale. "
                  "Written by pixelate_show.py.",
         "models": SC.N_MODELS, "angles": SC.N_ANGLES,
@@ -239,6 +249,8 @@ def write_meta(out_dir):
         },
         "screen": {"home": list(home), "shop": list(shop)},
         "extents": ext,
+        "seat_model": RC.SEAT_MODEL,
+        "extents_seat_r": ext_r,
     }
     text = json.dumps(doc, indent=1)
     # one frame's four numbers per line
@@ -260,6 +272,9 @@ def main():
     for m in models:
         strip = do_model(m, a.work, frames)
         save_indexed(strip, load_palette(m), a.out / "frames" / f"show_car{m}.png")
+        if m == RC.SEAT_MODEL:          # the SPARRA RS's set R, from set L's end-on views
+            rset = do_model(m, a.work, frames, seat="R", lset=strip)
+            save_indexed(rset, load_palette(m), a.out / "frames" / f"show_car{RC.tag(m, 'R')}.png")
         if frames is None:
             e = np.array(frame_extents(strip))
             print(f"  show_car{m}: x {e[:, 0].min()}..{e[:, 1].max()} of 0..{SC.BOX_W - 1},  "

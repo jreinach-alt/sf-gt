@@ -20,7 +20,7 @@ FGSH_TURN  = 4                          ; frames per angle step (a power of two)
 SH_MODEL = ES_FGT_SH + 0                ; the car shown (FGSH_NONE: nothing)
 SH_PAINT = ES_FGT_SH + 2
 SH_ANGLE = ES_FGT_SH + 4                ; 0..63
-SH_HAVE  = ES_FGT_SH + 6                ; the frame in the slot (angle | flip)
+SH_HAVE  = ES_FGT_SH + 6                ; the frame in the slot: angle | FGSH_SETR | FGSH_FLIP
 SH_ROWS  = ES_FGT_SH + 8                ; tile rows staged for VBlank
 SH_SRC   = ES_FGT_SH + 10
 SH_BANK  = ES_FGT_SH + 12
@@ -32,11 +32,7 @@ SH_FLIP  = ES_FGT_SH + 22
 SH_BADGE = ES_FGT_SH + 24               ; the class badge shown: 0 C .. 3 S (FGSH_NONE: none)
 SH_PART  = ES_FGT_SH + 26               ; the part whose picture is shown (FGSH_NONE: none)
 SH_PFIT  = ES_FGT_SH + 28               ; the classes it fits (bits 0..3), | FGSH_DIM
-SH_SEAT  = ES_FGT_SH + 30               ; the SPARRA RS's seats as CGRAM shows them:
-                                        ; 1 the left helmet white, 0 the right,
-                                        ; FGSH_NOFRAME not written since the palette
-.assert SH_SEAT + 2 - ES_FGT_SH = ES_FGT_SH_SIZE, error, "fgt_show: the state layout does not fill its DP claim"
-.assert OPT_MPH = 1, error, "fgt_show: the seat state reads OPT_MPH as bit 0"
+.assert SH_PFIT + 2 - ES_FGT_SH = ES_FGT_SH_SIZE, error, "fgt_show: the state layout does not fill its DP claim"
 
 ; --- the tags (tuning phase 1): where their art sits and where they are drawn
 FGSH_DIM     = $100                     ; SH_PFIT: the car shown cannot take it
@@ -77,6 +73,18 @@ FGSH_OAM    = ES_OAM_SHADOW
 FGSH_OAM_HI = ES_OAM_SHADOW + 128 * 4
 FGSH_ROWB   = 8 * 32                    ; bytes per tile row of a 64-px frame
 FGSH_NOFRAME = (1 << 16) - 1
+; The SPARRA RS's driver (docs/fgt/design.md §2.2 "The SPARRA RS's driver")
+; sits on the car's LEFT with mph and on its right with km/h. Its showroom
+; frames come in two sets, the model's own row (the driver in the car's left
+; seat) and row FGT_CAR_SEAT_ROW (in its right); an H-flipped frame carries
+; him into the other seat, so the frame drawn is from the model's own row
+; exactly when mph XOR flipped. SH_HAVE holds the flip and the set with the
+; angle, so the sprites' flip always matches the tiles in the slot, and a
+; change of units on OPTIONS is a new frame at the next draw.
+FGSH_FLIP    = 1 << 7
+FGSH_SETR    = 1 << 6
+.assert FGT_CAR_ANGLES <= FGSH_SETR, error, "fgt_show: the angle overlaps SH_HAVE's set bit"
+.assert OPT_MPH = 1, error, "fgt_show: the seat rule reads OPT_MPH as bit 0"
 
 ; --- fgsh_arm: an empty turntable (scene enter / reload) ---------------------
 ; CONTRACT fgsh_arm
@@ -102,7 +110,6 @@ fgsh_arm:
     stz z:SH_ANGLE
     lda #FGSH_NOFRAME
     sta z:SH_HAVE
-    sta z:SH_SEAT
     stz z:SH_ROWS
     stz z:SH_PALP
     sep #$20
@@ -505,7 +512,9 @@ fgsh_tick:
 :   .a16
     .i16
     sta z:SH_T                          ; the frame
+    jsl fgsh_key_far                    ; | its flip | the SPARRA RS's set
     ; ---- stage it if the slot holds another (and nothing is in flight) -----
+    lda z:SH_T
     cmp z:SH_HAVE
     beq @draw
     lda z:SH_ROWS
@@ -513,16 +522,24 @@ fgsh_tick:
     bne @draw
     lda z:SH_T
     sta z:SH_HAVE
-    lda z:SH_MODEL
+    and #FGSH_SETR
+    beq :+
+    lda #FGT_CAR_SEAT_ROW               ; the SPARRA RS's set R: its own row
+    bra :++
+:   lda z:SH_MODEL                      ; (a model's row is its number)
+:   sta z:SH_SRC                        ; (scratch: written for real below)
     asl
     asl
     asl
     asl
     asl
     clc
-    adc z:SH_MODEL                      ; model * 33 angles
+    adc z:SH_SRC                        ; row * 33 angles
+    sta z:SH_SRC
+    lda z:SH_HAVE
+    and #(FGSH_SETR - 1)                ; the angle
     clc
-    adc z:SH_T                          ; the frame's number in the blob
+    adc z:SH_SRC                        ; the frame's number in the blob
     pha
     and #31                             ; 32 frames of 1024 B fill a window
     xba
@@ -559,7 +576,8 @@ fgsh_tick:
 @spr:
     .a16
     .i16
-    lda z:SH_FLIP
+    lda z:SH_HAVE                       ; (the flip of the frame the slot holds)
+    and #FGSH_FLIP
     beq :+
     lda a:fgsh_spr + 1, x
     bra :++
@@ -581,7 +599,8 @@ fgsh_tick:
     sta a:FGSH_OAM + 0, y
     lda a:fgsh_spr + 3, x
     sta a:FGSH_OAM + 2, y
-    lda z:SH_FLIP
+    lda z:SH_HAVE
+    and #FGSH_FLIP
     beq :+
     lda #(1 << 6)                       ; H flip
 :   .a8
@@ -604,6 +623,44 @@ fgsh_tick:
     ora #((1 << 1) | (1 << 3))          ; (fgsh_tags wrote the rest of the
     sta a:FGSH_OAM_HI + 0               ; byte, small for these two)
     rts
+
+; fgsh_key_far: the slot's key for the frame SH_T (0..32) this tick: | FGSH_FLIP
+; when SH_FLIP, | FGSH_SETR when the car is the SPARRA RS and the frame drawn
+; must come from its set R — set L (its own row) exactly when mph XOR flipped
+; (docs/fgt/design.md §2.2 "The SPARRA RS's driver"). Far code (jsl, rtl), DB
+; 0: to spare ROM0. In/out A16 I16. Clobbers A; SH_T rewritten.
+.pushseg
+.segment "FARCODE"
+fgsh_key_far:
+    .a16
+    .i16
+    lda z:SH_FLIP
+    beq :+
+    lda #FGSH_FLIP
+:   .a16
+    .i16
+    ora z:SH_T
+    sta z:SH_T
+    lda z:SH_MODEL
+    cmp #FGT_CAR_SEAT_MODEL
+    bne @out
+    lda a:US_SAV + SV_OPT
+    and #OPT_MPH
+    beq :+
+    lda #FGSH_FLIP                      ; mph: compared with the flip
+:   .a16
+    .i16
+    eor z:SH_T
+    and #FGSH_FLIP                      ; mph XOR flipped: the model's own row
+    bne @out
+    lda z:SH_T
+    ora #FGSH_SETR                      ; else set R
+    sta z:SH_T
+@out:
+    .a16
+    .i16
+    rtl
+.popseg
 
 ; fgsh_park_car: OAM 0 and 1 off the picture (no car, or its frame not in yet),
 ; small (fgsh_tags left their size bits clear). In/out A16 I16.
@@ -639,8 +696,6 @@ fgsh_nmi:
     lda z:SH_PALP
     beq @frame
     stz z:SH_PALP
-    lda #<FGSH_NOFRAME                  ; the blob's colours overwrite the two
-    sta z:SH_SEAT                       ; seats: the next VBlank paints them
     lda #ES_C_FGT_SH_PAL
     sta a:$2121
     rep #$20
@@ -692,7 +747,6 @@ fgsh_nmi:
 @frame:
     .a8
     .i16
-    jsl fgsh_seat_far
     lda z:SH_ROWS
     beq @none
     sta z:SH_NCNT
@@ -733,73 +787,3 @@ fgsh_nmi:
     .a8
     .i16
     rts
-
-.pushseg
-.segment "FARCODE"
-; fgsh_seat: the SPARRA RS's driver (docs/fgt/design.md §2.2 "The SPARRA RS's
-; driver"). Its frames hold a figure in each seat, the car's left seat's helmet
-; in entry FGT_CAR_PAL_SEAT_L, its right's in FGT_CAR_PAL_SEAT_R: the driver's
-; is painted lamp white, the other trim grey (a headrest). With mph the driver
-; sits on the car's left (US left-hand drive), with km/h on its right; an
-; H-flipped frame carries each figure into the other seat, so the left entry
-; is the white one exactly when mph XOR SH_FLIP — the flip the sprites drawn
-; this frame carry (fgsh_tick). Written only when that changes (or after the
-; palette was rewritten), so a change of units on OPTIONS shows at the next
-; VBlank. Far code (jsl, rtl), DB 0: to spare ROM0. A8 I16 in and
-; out. Clobbers A, X, Y.
-; A8 I16 throughout (the blob offset is an I16 immediate).
-fgsh_seat_far:
-    .a8
-    .i16
-    lda z:SH_MODEL
-    cmp #FGT_CAR_SEAT_MODEL
-    bne @out                            ; (FGSH_NONE: nothing shown, too)
-    lda z:SH_FLIP
-    eor a:US_SAV + SV_OPT               ; flip XOR mph, bit 0
-    and #OPT_MPH
-    cmp z:SH_SEAT
-    beq @out
-    sta z:SH_SEAT                       ; 1: the left helmet white
-    stz z:SH_SEAT + 1
-    lda #(ES_C_FGT_SH_PAL + FGT_CAR_PAL_SEAT_L)
-    sta a:$2121
-    ldx #(FGT_CAR_SEAT_MODEL * 32)      ; the model's colours in the blob
-    lda z:SH_SEAT
-    beq @right
-    jsr fgsh_seat_white
-    lda #(ES_C_FGT_SH_PAL + FGT_CAR_PAL_SEAT_R)
-    sta a:$2121
-    jsr fgsh_seat_grey
-    rtl
-@right:
-    .a8
-    .i16
-    jsr fgsh_seat_grey
-    lda #(ES_C_FGT_SH_PAL + FGT_CAR_PAL_SEAT_R)
-    sta a:$2121
-    jsr fgsh_seat_white
-    rtl
-@out:
-    .a8
-    .i16
-    rtl
-
-; one colour word to CGRAM from the model's palette in the blob at X: lamp
-; white, or trim grey. A8 I16. Clobbers A.
-fgsh_seat_white:
-    .a8
-    .i16
-    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 0, x
-    sta a:$2122
-    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 1, x
-    sta a:$2122
-    rts
-fgsh_seat_grey:
-    .a8
-    .i16
-    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 0, x
-    sta a:$2122
-    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 1, x
-    sta a:$2122
-    rts
-.popseg

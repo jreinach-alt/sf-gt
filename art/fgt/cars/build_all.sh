@@ -48,9 +48,13 @@ if [ "$RENDER" = 1 ]; then
   echo "== 2 render (Blender, $JOBS at a time): models $MODELS"
   n=0
   rm -f "$WORK"/FAILED_*
-  for m in $MODELS; do
+  # the SPARRA RS (model 1) is rendered twice: its driver in the car's left
+  # seat (set L, car1_...) and in its right (set R, car1r_...; rig_const.SEAT_MODEL)
+  for ms in $MODELS; do
+    for seat in L $( [ "$ms" = 1 ] && echo R ); do
+    m="$ms$( [ "$seat" = R ] && echo r )"
     (
-      "$BLENDER" -b --factory-startup -P "$HERE/render_car.py" -- --model "$m" \
+      "$BLENDER" -b --factory-startup -P "$HERE/render_car.py" -- --model "$ms" --seat "$seat" \
         --out "$WORK" --tiers 0,1,2,3,4,5,6 --show > "$WORK/render_$m.log" 2>&1 \
         || touch "$WORK/FAILED_$m"
       if grep -q -E "Traceback|Error:" "$WORK/render_$m.log"; then touch "$WORK/FAILED_$m"; fi
@@ -58,6 +62,7 @@ if [ "$RENDER" = 1 ]; then
     ) &
     n=$((n + 1))
     if [ $((n % JOBS)) -eq 0 ]; then wait; fi
+    done
   done
   wait
   if ls "$WORK"/FAILED_* > /dev/null 2>&1; then
@@ -71,6 +76,9 @@ fi
 echo "== 3 pixelate"
 for m in $MODELS; do
   "$PY" "$HERE/pixelate.py" --model "$m" --show --work "$WORK"
+  if [ "$m" = 1 ]; then    # set R after set L: its end-on views are set L's mirrored
+    "$PY" "$HERE/pixelate.py" --model 1 --seat R --show --work "$WORK"
+  fi
 done
 echo "== 4b pixelate effects"
 "$PY" "$HERE/fx_pixelate.py" "$WORK"
