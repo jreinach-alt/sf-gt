@@ -237,6 +237,24 @@ def revisit(c: int) -> dict:
         # Shell Corner and Harbour Gate stay
         d.pop("widths")
         d["blurb"] = "coast road, palms, evening sea — the straights narrowed to 48"
+    elif c == 1:
+        # PINE RIDGE, WORLD GP 2: a logging road (the alpine theme's own dirt
+        # paint, scene_themes.theme_alpine: drawn only on a layout with dirt)
+        # — the straight from the return loop down to Timber Drop, braked on
+        # dirt into the corner, and the straight out of it down the valley,
+        # driven out on dirt: two runs. The research's whole stretch, the
+        # return loop's and Timber Drop's arcs on dirt too (8300..10400),
+        # needs 316 floor tiles of the 256 (every kerbed arc's edge on dirt is
+        # some thirty new tiles); the two straights take 246
+        d["dirt"] = ((8769.0, 9217.0), (9654.0, 10287.0))
+        d["blurb"] = "alpine forest — the return loop a dirt logging road"
+    elif c == 3:
+        # RED MESA, WORLD GP 1: the owner's "add more dirt to the Mesa track" —
+        # a second dry wash, through the Sun Bowl sweeper (R 600) and the
+        # climb to the Rim, besides the first visit's into the Narrows. Two
+        # runs of dirt cells for the rivals (fgt_lines.asm LB_DF2/LB_DT2)
+        d["dirt"] = ((4300.0, 6400.0), (600.0, 2600.0))
+        d["blurb"] = "desert canyon — two dry washes: the Sun Bowl and the Narrows"
     return d
 
 

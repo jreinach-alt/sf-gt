@@ -342,6 +342,19 @@ def theme_alpine(sc, cl, F, rng):
         ("snow", "#e8f0f8", GRASS), ("snow_d", "#c4d4e8", GRASS),
         ("roof", "#a04838", WALL), ("roof_d", "#803828", WALL), ("log", "#c89858", WALL),
     ])
+    if cl.dirt_ranges:
+        # (revisits) PINE RIDGE's logging road: packed forest earth, part of
+        # the circuit (surface DIRT) — a warm mid brown, darker than the
+        # gravel run-off and lighter than the tarmac, rutted lighter and
+        # darker; its edge a dark berm where the tarmac has a line; the
+        # corner chevrons on it the tarmac's paint, a step off in blue so the
+        # render keeps them apart. Only on a layout with dirt: the first
+        # visit's materials, and so its render, are untouched
+        mats(sc, [
+            ("dirt", "#76583c", DIRT), ("dirt_d", "#5a4230", DIRT), ("dirt_l", "#947456", DIRT),
+            ("dirt_e", "#3a2a1e", DIRT),
+            ("chevron_d", "#f0c038", DIRT),
+        ])
     L = {"g": "grass", "l": "grass_l", "d": "grass_d", "y": "bloom_y", "p": "bloom_p",
          "v": "gravel", "w": "gravel_d", "u": "gravel_l", "D": "pine_d", "M": "pine_m",
          "L": "pine_l", "K": "pine_k", "f": "fence", "F": "fence_l", "a": "lake",
@@ -468,6 +481,18 @@ def theme_alpine(sc, cl, F, rng):
     blocks(sc, forest2, erode(woods, 2) & (noise(rng, period=20, octaves=2) > 0.55))
     sc.z = 5
     st.update(kerb_rmax=460.0, chevron_rmax=200.0)
+    if cl.dirt_ranges:
+        dirt = sc.art("dirt", {"D": "dirt", "k": "dirt_d", "L": "dirt_l"}, """
+            DDDDkDDD
+            DLDDDDDk
+            DDDkDDDD
+            DDDDDDLD
+            kDDDDDDD
+            DDDLDkDD
+            DDDDDDDD
+            DkDDDLDD""")
+        st["dirt"] = (dirt, sc.m("dirt_e"))
+        st["chevron_dirt"] = sc.m("chevron_d")
     draw_road(sc, cl, F, st)
 
 

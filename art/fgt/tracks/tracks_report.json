@@ -345,23 +345,26 @@
  },
  "7": {
   "clockwise": false,
-  "colours": 30,
-  "colours_out": 30,
-  "dirt_painted": [],
+  "colours": 34,
+  "colours_out": 34,
+  "dirt_painted": [
+   1.0,
+   1.0
+  ],
   "err_max": 0.0,
   "err_max_track": 0.0,
   "err_mean": 0.0,
   "err_mean_changed": 0.0,
   "err_mean_track": 0.0,
   "lap_seconds_at_4_5": 45.757931030535396,
-  "lap_seconds_fast": 43.946911748149674,
+  "lap_seconds_fast": 43.97103003563287,
   "laps": 4,
   "length": 12354.641378244558,
   "map_tiles_changed": 0,
   "map_tiles_changed_pct": 0.0,
   "min_gap": 198.9629326718925,
   "name": "PINE RIDGE",
-  "patch_first": 233,
+  "patch_first": 246,
   "path_n": 257,
   "speed_min": 2.32379000772445,
   "surface_patch_cells": 0,
@@ -370,16 +373,16 @@
   "surface_px_changed_max": 0,
   "surface_tiles": [
    94,
-   23,
-   84,
+   25,
+   88,
    15,
    16,
    1,
    0,
-   0
+   7
   ],
-  "tiles_after": 233,
-  "tiles_before": 233
+  "tiles_after": 246,
+  "tiles_before": 246
  },
  "8": {
   "clockwise": true,
@@ -424,6 +427,7 @@
   "colours": 32,
   "colours_out": 32,
   "dirt_painted": [
+   1.0,
    1.0
   ],
   "err_max": 0.0,
@@ -432,14 +436,14 @@
   "err_mean_changed": 0.0,
   "err_mean_track": 0.0,
   "lap_seconds_at_4_5": 36.80341312099632,
-  "lap_seconds_fast": 30.110941732292556,
+  "lap_seconds_fast": 30.242304756438113,
   "laps": 5,
   "length": 9936.921542669006,
   "map_tiles_changed": 0,
   "map_tiles_changed_pct": 0.0,
   "min_gap": 241.45799561770545,
   "name": "RED MESA",
-  "patch_first": 241,
+  "patch_first": 244,
   "path_n": 207,
   "speed_min": 1.9294370351807992,
   "surface_patch_cells": 0,
@@ -447,16 +451,16 @@
   "surface_px_changed": 0,
   "surface_px_changed_max": 0,
   "surface_tiles": [
-   58,
+   48,
    13,
-   85,
+   86,
    7,
    32,
    2,
    0,
-   44
+   56
   ],
-  "tiles_after": 241,
-  "tiles_before": 241
+  "tiles_after": 244,
+  "tiles_before": 244
  }
 }

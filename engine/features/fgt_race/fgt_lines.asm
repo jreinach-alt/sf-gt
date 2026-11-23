@@ -19,7 +19,7 @@
 ; §5 and docs/audit/forge_gt-lines-impl.md.
 ;
 ; THE DATA (fgt_lines.inc says where each circuit's section is):
-;   fgt_lines_st_bin   per station: H, a chord's heading (256ths of a turn);
+;   fgt_lines_st_lo_bin per station (a 64 KB bank, two claims): H, a chord's heading (256ths of a turn);
 ;                      the three lines' offsets D (quarter texels); per
 ;                      waypoint the station it is reached at (WS); a
 ;                      checkpoint every FGT_LN_BLOCK stations (the centre's
@@ -56,7 +56,7 @@ LN_D1  = US_LS + 30
 .assert US_LNB + US_LNB_SIZE <= (1 << 13), error, "fgt_lines: US_LNB left the low-RAM mirror"
 .assert US_PASSN < (1 << 13), error, "fgt_lines: US_PASSN left the low-RAM mirror"
 ; US_LNB: this circuit's sections, copied from fgtl_trk at race setup
-LB_H   = US_LNB + 0                     ; H (fgt_lines_st_bin)
+LB_H   = US_LNB + 0                     ; H (fgt_lines_st_lo_bin)
 LB_D   = US_LNB + 2                     ; D, five words: the lines, then the lanes
 LB_V   = US_LNB + 12                    ; V, five words (fgt_lines_cell_bin)
 LB_P   = US_LNB + 22                    ; P, three words: pairs 0/1, 0/2, 1/2
@@ -114,15 +114,18 @@ CAR_PACC  = US_CARS + CF_PACC * FGT_CAR_STRIDE
 CAR_ABRT  = US_CARS + CF_ABRT * FGT_CAR_STRIDE
 CAR_PGAP  = US_CARS + CF_PGAP * FGT_CAR_STRIDE
 .assert LB_WORDS * 2 = 50, error, "fgt_lines: fgtl_arm indexes fgtl_trk at track * 50"
-FGTL_ST   = fgt_lines_st_bin
+FGTL_ST   = fgt_lines_st_lo_bin          ; (revisits) a whole 64 KB bank: the
+                                        ; long index runs on into its upper
+                                        ; half, fgt_lines_st_hi (main.asm)
 FGTL_CELL = fgt_lines_cell_bin
-FGTL_CURVE = fgt_lines_st_bin + FGT_LN_CURVE
-FGTL_SLOPE = fgt_lines_st_bin + FGT_LN_SLOPE
+FGTL_CURVE = FGTL_ST + FGT_LN_CURVE
+FGTL_SLOPE = FGTL_ST + FGT_LN_SLOPE
 .assert FGT_LN_FORMAT = 2, error, "fgt_lines: fgt_lines.inc format changed"
 .assert FGT_LN_NL = 3 && FGT_LN_NLL = 5, error, "fgt_lines: the tables list three lines and two lanes"
 .assert FGT_LN_SF_ONE = 4096, error, "fgt_lines: a station is not 16 texels of 1/256"
 .assert FGT_LN_BLOCK = 16, error, "fgt_lines: fgtl_next / fgtl_cwalk take a block as 16 stations"
-.assert FGT_LN_ST_SIZE <= ES_R_FGT_LINES_ST_SIZE, error, "fgt_lines: the station blob outgrew its rom claim"
+.assert FGT_LN_ST_SIZE <= ES_R_FGT_LINES_ST_LO_SIZE + ES_R_FGT_LINES_ST_HI_SIZE, error, "fgt_lines: the station blob outgrew its rom claims"
+.assert ES_R_FGT_LINES_ST_LO_ADDR = 0 && ES_R_FGT_LINES_ST_HI_ADDR = $8000 && ES_R_FGT_LINES_ST_LO_BANK >= $40 && ES_R_FGT_LINES_ST_LO_BANK < $7E && (ES_R_FGT_LINES_ST_LO_BANK & $3F) = (ES_R_FGT_LINES_ST_HI_BANK & $3F) && ES_R_FGT_LINES_ST_LO_SIZE = $8000, error, "fgt_lines: the station blob's two halves are not one 64 KB bank (long-indexed reads run from one into the other)"
 .assert FGT_LN_CELL_SIZE <= ES_R_FGT_LINES_CELL_SIZE, error, "fgt_lines: the cell blob outgrew its rom claim"
 .repeat ::FGT_N_TRACKS, TI
     .assert .ident(.sprintf("FGT_LN_T%d_NWP", TI)) = .ident(.sprintf("FGT_TRACK%d_PATH_N", TI)), error, "fgt_lines: a circuit's waypoints are not its path's"

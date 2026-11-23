@@ -125,7 +125,7 @@ LEAD_MIN = 0.008         # the pole car this much quicker a lap than the stock c
 TARGETS = (0.040, 0.065, 0.010, 0.035)
 SPACE = 0.012            # cars on the grid next to each other at least this far apart a lap
 PASSABLE = 0.97          # of the stock car's top speed, at most (int8: cars 3 and 4 on FLAT_TRACKS)
-FLAT_TRACKS = (3, 4)     # RED MESA, SAKURA RING: the pair rule's flat-out circuits (int6's measure)
+FLAT_TRACKS = (3, 4, 9, 10)   # RED MESA, SAKURA RING (both visits): the pair rule's flat-out circuits (int6's measure)
 PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it (int8: everywhere)
 ALLOUT_WIN = 0.5        # NEON HARBOR: every reach car behind the pole car at the flag by this
 
@@ -218,7 +218,7 @@ PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace or
 # GP 1 (RED MESA, the dry wash on dirt: parked, car 1 — designed 40.85 a lap,
 # 4.3 % the quicker — sat behind car 2 all five laps and finished 0.3 s behind
 # it, its laps 42.80 against car 2's 42.53)
-NO_PASS = (4,)
+NO_PASS = (4, 10)        # (revisits) SAKURA RING, both visits
 NO_PASS_EVENTS = ((1, False), (3, False), (9, False))
 
 

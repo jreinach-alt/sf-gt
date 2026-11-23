@@ -225,7 +225,7 @@ def test_the_catalogue_is_playable():
     prices = [c[5] for c in CAT.CARS]
     assert prices == sorted(prices) and prices[0] <= CAT.START_CREDITS
     for name, track, laps, _cls, prizes, rivals in CAT.EVENTS:
-        assert 0 <= track < 6 and 1 <= laps <= 9 and len(rivals) == 5
+        assert 0 <= track < 12 and 1 <= laps <= 9 and len(rivals) == 5
         assert list(prizes) == sorted(prizes, reverse=True) and len(prizes) == 6
         for model, tune, paint, driver in rivals:
             assert 0 <= model < len(CAT.CARS) and 0 <= tune <= 3 and 0 <= paint < 8

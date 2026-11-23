@@ -86,14 +86,28 @@ name = "fgt_paths"
 bytes = 30720            # 12 x 320 x 8 B
 dma_source = false
 
+#
+# (revisits) Twelve layouts' station tables outgrow one 32 KB window, so the
+# station blob is ONE 64 KB bank of the extra 2 MB: its lower half (lane L1,
+# window 63, $5F:0000) and its upper half (lane U1, window 31, $1F:8000 =
+# $5F:8000) — pinned, so the two are the same bank. Every read is
+# `lda f:fgt_lines_st_lo_bin, x`, long indexed: the index carries past
+# $5F:7FFF into $5F:8000, the upper half (main.asm asserts the pair).
 [[claims.rom]]
-name = "fgt_lines_st"
-bytes = 24576
+name = "fgt_lines_st_lo"
+bytes = 32768
 dma_source = false
+window = 63
+
+[[claims.rom]]
+name = "fgt_lines_st_hi"
+bytes = 32768
+dma_source = false
+window = 31
 
 [[claims.rom]]
 name = "fgt_lines_cell"
-bytes = 17408
+bytes = 32768
 dma_source = false
 
 # --- the six horizons (docs/fgt/art_bible.md section 4), one per track -------

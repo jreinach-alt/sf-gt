@@ -727,7 +727,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_text_bg` | **companion** | unused | `vram`&times;2, `reg` | `fgt_text` |
 | `fgt_text_pal` | **companion** | unused | `cgram` | `fgt_ui_rom` |
 | `fgt_title` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `oam`&times;2, `dp`&times;2, `wram`, `hdma`&times;2, `dma_init`, `reg`, `dma` | `oam_sprites`, `fgt_ui_rom` |
-| `fgt_tracks` | **blob** | unused | `rom`&times;19 | &mdash; |
+| `fgt_tracks` | **blob** | unused | `rom`&times;20 | &mdash; |
 | `fgt_ui_rom` | **blob** | unused | `rom`&times;32 | &mdash; |
 | `font_rom` | **blob** | global | `rom` | &mdash; |
 | `haze` | **feature** | unused | `dp`&times;2, `hdma`&times;2, `reg` | `hz_rom` |

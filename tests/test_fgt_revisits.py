@@ -276,3 +276,151 @@ def test_the_surface_under_a_car_is_the_revisits():
                 c = s.g.cars()[0]
                 assert (c["X"] >> 3, c["Y"] >> 3) == (tx, ty), "the car moved off the cell"
                 assert c["SURF"] == want, (event, (tx, ty), c["SURF"])
+
+
+# ---- RED MESA's and PINE RIDGE's revisits: more dirt ----------------------------
+MESA, MESA_REV, PINE, PINE_REV = 3, 9, 1, 7
+SURF_DIRT = 7
+
+
+def floor_surface_at(sm: np.ndarray, x, y):
+    return sm[(np.floor(y).astype(int) % WORLD) >> 3, (np.floor(x).astype(int) % WORLD) >> 3]
+
+
+@pytest.mark.parametrize("t", [MESA_REV, PINE_REV])
+def test_the_revisits_dirt_is_on_their_floor(t):
+    """The built floor (map + surface table the ROM includes): across the road
+    (the centre and up to 12 texels inside each edge) every texel of each
+    declared dirt stretch, 16 texels in from its ends, is dirt; 16 texels
+    clear of every stretch none is. RED MESA's revisit has two stretches (the
+    first visit's wash, and the Sun Bowl's), PINE RIDGE's two (the logging
+    road's straights); the first visits are as they were."""
+    cl = TG.from_def(track_defs.TRACKS[t])
+    assert len(cl.dirt_ranges) == 2
+    sm = surf_map(t)
+    inside = np.zeros(cl.n, bool)
+    outside = np.ones(cl.n, bool)
+    for a, b in cl.dirt_ranges:
+        inside |= (cl.s >= a + 16) & (cl.s < b - 16)
+        outside &= (cl.s < a - 16) | (cl.s >= b + 16)
+    for lat_k in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        lat = lat_k * (cl.hw - 12.0)
+        sv = floor_surface_at(sm, cl.x + np.cos(cl.h) * lat, cl.y + np.sin(cl.h) * lat)
+        bad = np.nonzero(inside & (sv != SURF_DIRT))[0]
+        assert len(bad) == 0, f"lat {lat_k}: not dirt at s {cl.s[bad[:5]]}"
+        bad = np.nonzero(outside & (sv == SURF_DIRT))[0]
+        assert len(bad) == 0, f"lat {lat_k}: dirt outside the stretches at s {cl.s[bad[:5]]}"
+    used = D.equates(D.ASSETS / f"fgt_track{t}_meta.inc")[f"FGT_TRACK{t}_TILES_USED"]
+    assert used <= 256
+    # the first visits: PINE RIDGE has no dirt, RED MESA its one wash
+    assert SURF_DIRT not in set(surf_map(PINE).ravel().tolist())
+    assert len(TG.from_def(track_defs.TRACKS[MESA]).dirt_ranges) == 1
+
+
+@pytest.mark.parametrize("t", [MESA_REV, PINE_REV])
+def test_the_kernels_two_dirt_runs_are_the_two_stretches(t):
+    """The two runs of dirt cells the kernel reads (fgt_lines.inc DF..DT and
+    DF2..DT2, copied into the race's lnb) each cover one stretch, no more than
+    two cells either side; every layout with one stretch has no second run."""
+    eq = D.equates(D.GEN / "fgt_lines.inc")
+    cl = TG.from_def(track_defs.TRACKS[t])
+    st = cl.length / eq[f"FGT_LN_T{t}_S"]
+    runs = sorted([(eq[f"FGT_LN_T{t}_DF"], eq[f"FGT_LN_T{t}_DT"]),
+                   (eq[f"FGT_LN_T{t}_DF2"], eq[f"FGT_LN_T{t}_DT2"])])
+    for (df, dt), (a, b) in zip(runs, sorted(cl.dirt_ranges)):
+        c_a, c_b = a / st / 2, b / st / 2
+        assert c_a - 2 <= df <= c_a and c_b <= dt <= c_b + 2, (t, df, dt, c_a, c_b)
+    for u in range(12):
+        if len(TG.from_def(track_defs.TRACKS[u]).dirt_ranges) < 2:
+            assert eq[f"FGT_LN_T{u}_DF2"] == eq[f"FGT_LN_T{u}_DT2"] == 0, u
+
+
+def test_the_converter_refuses_a_dirt_stretch_the_floor_does_not_paint():
+    """The research's trap: `dirt` on a circuit whose render paints none drove
+    as tarmac while the path and the rivals were baked for dirt. The
+    converter now refuses it: PINE RIDGE's first-visit render with a dirt
+    stretch declared (no dirt paint in it) is not converted."""
+    import copy
+    import tracks_convert as TC
+    d = copy.deepcopy(track_defs.TRACKS[PINE])
+    d["dirt"] = ((8769.0, 9217.0),)
+    with pytest.raises(TC.ConvertError, match="dirt on the floor under only 0%"):
+        TC.convert_track(d, log=lambda *a: None)
+    # ...and the shipping layouts all pass it, their stretches painted
+    for t in (MESA, MESA_REV, PINE_REV):
+        rep = __import__("json").loads((HERE.parent / "art/fgt/tracks/tracks_report.json").read_text())
+        assert all(f >= TC.DIRT_PAINTED for f in rep[str(t)]["dirt_painted"]), (t, rep[str(t)])
+
+
+def test_world_gp_1s_rivals_pace_both_washes_as_dirt():
+    """WORLD GP 1 (RED MESA's revisit), NORMAL, the player parked on the
+    grid: for 50 s every rival's line surface (CF_LSURF, set by fgtl_pace from
+    the two runs) is dirt exactly on the cells lines_model says are dirt, its
+    pace there the line's code times its DIRT scale (CF_TGT); rivals are seen
+    on dirt cells of BOTH runs; none is ever on grass, sand or a wall."""
+    import lines_model as LM
+    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(MESA_REV)
+    sm = surf_map(MESA_REV)
+    runs = sorted([(tr.df, tr.dt), (tr.df2, tr.dt2)])
+    assert all(a < b for a, b in runs)
+    with Session() as s:
+        race(s, event_index("WORLD GP 1"), model=3)
+        assert s.u8("US_TRACK") == MESA_REV
+        D.to_green(s)
+        seen, off = [0, 0], 0
+        for _ in range(50 * 60 // 4):
+            s.m.advance(4, pad1={})
+            for c in s.g.cars()[1:]:
+                cell, line = c["CELL"] & 511, c["CELL"] >> 9
+                if c["CELL"] == 0xFFFF or line >= 5:
+                    continue
+                off += GRASS <= floor_surface_at(sm, np.array([c["X"]]), np.array([c["Y"]]))[0] <= WALL
+                if not tr.dirt(cell):
+                    assert c["LSURF"] == ROAD, (cell, c["LSURF"])
+                    continue
+                seen[0 if runs[0][0] <= cell < runs[0][1] else 1] += 1
+                assert c["LSURF"] == SURF_DIRT
+                want = min((tr.code(line, cell) * c["AISPDD"]) >> 4, c["AITOP"])
+                assert c["TGT"] == want, (c["TGT"], want, cell, line)
+    print(f"rival samples on the two washes: {seen}; off the road {off}")
+    assert min(seen) > 60 and off == 0
+
+
+@pytest.mark.parametrize("event,t,shot", [("WORLD GP 2", PINE_REV, "pine_revisit_logging_road"),
+                                          ("WORLD GP 1", MESA_REV, "mesa_revisit_sun_bowl_wash")])
+def test_the_players_car_drives_the_revisits_dirt(event, t, shot):
+    """Driven (the scripted driver): the player's car reads dirt (CF_SURF)
+    under it on both of the layout's stretches and tarmac between them; the
+    Mode 7 map is the layout's world throughout; a driven screenshot on each
+    stretch is kept."""
+    cl = TG.from_def(track_defs.TRACKS[t])
+    out = Path.home() / "gt_resume" / "revisits_shots"
+    out.mkdir(parents=True, exist_ok=True)
+    seen = {}
+    with Session() as s:
+        race(s, event_index(event), model=4)
+
+        def on_frame(f, g):
+            if g.race("US_PHASE") != 1 or f % 15:
+                return
+            c = g.cars()[0]
+            if c["LAP"] >= 2:
+                raise Stop
+            j = int(np.argmin(np.hypot(((cl.x - c["X"] + 2048) % WORLD) - 2048,
+                                       ((cl.y - c["Y"] + 2048) % WORLD) - 2048)))
+            sv = cl.s[j]
+            for k, (a, b) in enumerate(cl.dirt_ranges):
+                if a + 40 <= sv < b - 40:
+                    seen.setdefault(k, []).append(c["SURF"])
+                    if len(seen[k]) == 6:
+                        D.assert_floor_matches_world(s, t, f"stretch {k}")
+                        s.screenshot(out / f"{shot}_{k}.png")
+                    return
+            if all(not (a - 40 <= sv < b + 40) for a, b in cl.dirt_ranges) and c["SURF"] == SURF_DIRT:
+                raise AssertionError(f"dirt under the car at s {sv:.0f}, off every stretch")
+
+        with pytest.raises(Stop):
+            s.g.drive(on_frame=on_frame)
+    assert sorted(seen) == [0, 1], seen
+    for k, v in seen.items():
+        assert v.count(SURF_DIRT) >= 0.9 * len(v), (k, v)
