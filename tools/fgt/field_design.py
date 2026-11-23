@@ -184,7 +184,7 @@ HARD_TUNES = 6           # a HARD rival's tune step 0..5 (held at the car's ceil
 LEADERS = {
     (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
     (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
-    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 30),
+    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 29),
     (0, True): (2, 0, 10), (1, True): (1, 2, 10), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
     (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
     (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 28),
@@ -204,7 +204,16 @@ LEADERS = {
 # (int13) ...and slower again, STORM (60.80, over the window: the test's
 # RULE_EXCEPTIONS): with DEMON the ceiling car's late3 sat behind the pole car
 # from lap 3 and finished 2nd (KEPT's (11, True) entry has the races).
-LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30)}
+# (revisits) And the GRAND FINAL's NORMAL leader on GRAND CIRCUIT reversed:
+# the window's pole car (NOVALUX S t3 MANIAC, 58.83 in 58.73..58.91) held the
+# ceiling car (late, 57.72 alone) off from the back and it was 2nd by 0.28 s
+# — int14's finding on the first visit's floor again (rule 1 first). The
+# owner's car and tune with DEMON (60.13 a lap): the reach car's narrow-win
+# rule gives way to the ceiling car's win (LEADER_BY_RACE: the race decides,
+# not the window). The record §7 "revisits" has the races.
+LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30),
+                  (11, False): (6, 2, 30)}
+LEADER_BY_RACE = {(11, False)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
@@ -295,28 +304,10 @@ KEPT = {
         "2, 12), (2, 3, 7, 28)]) left HARD's plausible build (the BISON V8 with nine parts, late3) 2nd, "
         "1.00 s behind the pole car; int7's field (five different cars and tunes, four models; cars 1..4 "
         "0.03-0.58 s a lap apart) won by 2.5 s in phase 2: HARD's career rule first."),
-    (11, True): (
-        [(5, 2, 2, 30), (7, 4, 7, 23), (5, 3, 4, 29), (7, 0, 1, 26), (6, 2, 6, 28)],
-        "GRAND FINAL HARD (int13): the best car at its ceiling laps 58.88 / 59.45 / 59.88 alone "
-        "(late / late3 / sweep) and the stock car's sweep lap is 61.58, 2.8 % slower; the tail "
-        "rules want 1.2 % + 2.0 % between the pole car and car 4, and the stock car off the podium "
-        "wants car 4 ahead of it. Raced, the varied tail field ([(5, 2, 2, 30), (7, 4, 7, 23), "
-        "(7, 1, 4, 25), (6, 3, 1, 26), (6, 2, 6, 29)], the pole car DEMON 60.00, car 4 61.97) left "
-        "the stock car 4th by 0.83 s and the ceiling car 2nd with late3 (held behind the pole car "
-        "from lap 3, +0.15 s), 1st by 1.22 s with sweep: a slower pole car puts car 4 behind the "
-        "stock car. Kept by hand, the owner's targets first: the int7 leader's car and tune with "
-        "STORM (60.80, LEADER_CHANGES), cars 3 and 4 0.2-0.7 % behind it (the record, §7 \"int13\")."),
-    (11, False): (
-        [(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)],
-        "GRAND FINAL NORMAL (int14): rule 1 first. On the floor int14 walled, the ceiling car "
-        "(late) sat behind the window's pole car (NOVALUX S t2 DEMON, 60.00 — the window "
-        "59.94..60.11 with START_COST / REACH_COST measured) from lap 3 and was 2nd by 0.60 s; "
-        "with int7's car and tune and STORM (60.80, as HARD's) it wins with the field not home. "
-        "The reach car (the AEGIR LM with two parts, 58.97 a lap against the ceiling's 58.93) "
-        "wins by as much: no pole car separates two cars that close (the test's "
-        "RULE_EXCEPTIONS). Cars 1..4 the designer's own on the laps before int14's walls, the "
-        "only field of six the lines suite's let-by test passed with the window's pole car "
-        "(the int14 note below); the tail rules kept (cars 3 > 4 > 1 > 2, 2.2 / 2.9 / 2.9 % a lap)."),
+    # (revisits) the GRAND FINAL's two int7/int14 fields were kept here for
+    # GRAND CIRCUIT driven the first visit's way; the GRAND FINAL now races
+    # it reversed (a different floor, ~1.1 s a lap quicker for the player),
+    # so both are the designer's again (balance record §7 "revisits")
     (5, True): (
         [(3, 5, 0, 14), (2, 1, 5, 28), (6, 0, 2, 19), (4, 4, 7, 13), (5, 2, 4, 10)],
         "STREET CUP 3 HARD (int13): int11's field, which keeps the tail rules; the designer's on "
@@ -328,7 +319,7 @@ KEPT = {
 # Of those, the fields kept because the designer's own lost a target when it
 # was raced, not because the int8 rules cannot hold: they keep the tail rules
 # (test_every_field_strings_out_behind_its_leader holds them to it).
-KEPT_BY_RACE = {(5, True), (11, False)}
+KEPT_BY_RACE = {(5, True)}
 
 # (int14, the int13 audit-2 A2-2) The lines suite races each event's field
 # REVERSED (tests/fgt_lines_cases.py swap: the five paces ranked by a lap
@@ -595,7 +586,8 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True, vet
         # preferring the leader's own car and tune (the owner's targets first)
         own = LEADERS[(e, hard)]
         lead = own
-        if inside and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005:
+        if inside and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005 \
+                and (e, hard) not in LEADER_BY_RACE:
             lead = min(inside, key=lambda c: ((c[0], c[1]) != (own[0], own[1]), c[0] != own[0],
                                               abs(flying(tr, *c, 0) - r["aim"]), c))
     t5 = flying(tr, *lead, 0)
