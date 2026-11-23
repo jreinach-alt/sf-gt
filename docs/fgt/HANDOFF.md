@@ -123,6 +123,108 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int19: the title hood, the units seat and the stopped player on the 6 MB
+image** (`claude/fgt-int19`, from `claude/fgt-exhirom` `7edb4da8`: merges
+of `claude/fgt-title-hood` `46fb1561`, `claude/fgt-units-seat` `b91a66ef`
+and `claude/fgt-stopped-player` `5025be2b`, which holds
+`claude/fgt-rubberband` `0e1f21b5`; ROM `c311c244…`, silent `9e3ca461…`,
+`<resume>/builds/superforge_gt_int19_c311c244.sfc` /
+`..._silent_9e3ca461.sfc`). The three branches were built on int18's 4 MB
+LoROM; nothing generated was taken from either side of a merge.
+- **Conflicts and their resolutions.**
+  - `game/forge_gt/main.asm`, the claim sites between BLOBS-BEGIN and
+    BLOBS-END: the rubber band's two rows grow `fgt_stats` from 16,640 to
+    16,672 B, so the slow lanes re-pack. The block was regenerated on the
+    ExHiROM map (`make build/fgt/engine_state_globals.inc`, then
+    `blob_order.py --write`). It is the stopped-player branch's order
+    (`intro_pal`, `intro_card_pal`, `sky_bd` after `sky_pal`; `bear` after
+    `car_paints`) with the ExHiROM window argument.
+  - `docs/fgt/design.md`'s test table: the frontend row carries the title
+    hood's clause and the units seat's (46 tests). Race view is the units
+    seat's row (30).
+  - This file's §3 and the paper cuts' end: both sides kept, in merge order.
+  - Everything else merged cleanly: `fgt_cars.asm` (the seat hooks beside
+    exhirom's FARCODE comment), `fgt_show` (its DP claim 30 → 32 B,
+    re-placed by the allocator), `fgt_save.asm`, `fgt_lines.asm`,
+    `fgt_race.asm`, `menu.asm`, `state.toml` and `gen_game_data.py`. The
+    game data, lines, records and allocator outputs are rebuilt by
+    `make forge_gt` (`build/` is not committed).
+  - `make register-write` (in its own commit): `fgt_hud`'s census row was
+    stale since int18's pause panel (cgram ×2, oam ×2).
+- **Interactions checked.**
+  - The rubber band reads `fgt_stats` with `lda f:fgt_stats_bin + …, x`.
+    It is at `$40:0000` (window 32, a slow lane), and its 16,672 B stay
+    inside one bank.
+  - `test_forge_gt_rubberband` reads the blob at the claim's own file
+    offset (`symbol_map.json` `start`), not by LoROM arithmetic.
+  - The seat code (`fgtc_seat_*_far`, `fgsh_seat_far`) is FARCODE, so ROM0
+    is the stopped-player branch's.
+  - A new NTSC career now starts at mph. Every module of the three
+    branches passes with that default, including the rubber band's and
+    the stopped player's whole races.
+- **Room.**
+  - ROM0: 31,705 of 32,704 B used, 999 B free (FGT_PROFILE 609 B free;
+    margin 512). Nothing had to move to FARCODE.
+  - FARCODE: 14,023 of 32,768 B used, 18,745 B free.
+  - Assets: 166 claims, 4,087,388 B, so 2,105,764 B of the 6,193,152 B of
+    data windows are free (32 B fewer than exhirom: the rubber band's
+    rows).
+- **Gates:**
+  - `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` (45,728 B of code
+    identical; the one unreachable site noted, as before);
+  - `cleanroom`;
+  - `width-check` (0 findings);
+  - `tick-check` (0 NEW);
+  - `time-check` (0 NEW);
+  - `map-check` (0 NEW);
+  - `register` (OK after the regeneration).
+- **Tests.** Every new or changed module of the merged branches, on ROM
+  `c311c244…`. They ran in three lanes, one in this tree and two in tree
+  copies (rom0's plants rebuild the game). race_rules ran alone afterwards.
+  Every module passed, so none of the accepted reds came back. The
+  accepted reds are `let_by[11-4]`, PINE RIDGE's lap table, round4's
+  `lantern_step[sparra+2]`, Harbour Gate and gc-flat-right; `let_by` is
+  in `test_forge_gt_lines` and passed, and the rest are in modules not in
+  this pass. Verbatim:
+
+```
+tests/test_fgt_exhirom.py:           12 passed in 4.22s
+tests/test_forge_gt_rubberband.py:   15 passed in 3392.49s (0:56:32)
+tests/test_forge_gt_stopped.py:      8 passed in 2496.72s (0:41:36)
+tests/test_forge_gt_region.py:       13 passed in 1017.42s (0:16:57)
+tests/test_forge_gt_frontend.py:     46 passed in 811.31s (0:13:31)
+tests/test_forge_gt_race_view.py:    30 passed in 1129.33s (0:18:49)
+tests/test_forge_gt_max_modes.py:    23 passed in 455.01s (0:07:35)
+tests/test_forge_gt_intro.py:        19 passed in 214.80s (0:03:34)
+tests/test_fgt_ui_convert.py:        22 passed in 9.32s
+tests/test_fgt_cars_convert.py:      20 passed in 12.17s
+tests/test_fgt_show_convert.py:      60 passed in 20.00s
+tests/test_forge_gt_lines.py:        25 passed in 4066.13s (1:07:46)
+tests/test_forge_gt_split.py:        12 passed in 1172.58s (0:19:32)
+tests/test_forge_gt_race_rules.py:   22 passed in 1782.42s (0:29:42)
+tests/test_forge_gt_laptimes.py:     12 passed in 1401.09s (0:23:21)
+tests/test_forge_gt_ending.py:       14 passed in 635.89s (0:10:35)
+tests/test_forge_gt_rom0.py:         21 passed in 67.66s (0:01:07)
+```
+
+  design.md's test table counts for ending (13), max_modes (21) and
+  rubberband (12) were already stale on the branches. They are now the
+  collected counts (14, 23 and 15).
+- **Screenshots** in `<resume>/int19_shots/`:
+  - `title.png`: the settled title, with the reworked hood;
+  - `options_HARD.png`: a new career's OPTIONS at HARD. SPEED reads MPH
+    (an NTSC console), and there is no level text under the rows (the trim);
+  - `race_{mph,kmh}_{astern,right,left}.png`: a SPARRA RS race in each
+    unit, from the race-view seat test run with `FGT_SHOTS`;
+  - `pstop_1_across_*.png`: rivals going round the player's car parked
+    across the road (`fgt_lines_cases.py pstop 1 across`; `_1`, `_2`, `_3`
+    and `_7` show a rival beside it). `pstop_1_apex_across_sheet.png` is a
+    contact sheet of these and the `apex` shots. The run had no contact
+    and no wheel off the road.
+  - `pstop_1_straight_*.png`: the straight case. Its shots fire while a
+    rival is alongside, which on a straight is outside the chase camera's
+    view, so they show the parked car alone.
+
 **exhirom: the 6 MB image** (`claude/fgt-exhirom`, from int18 `7317338f`;
 ROM `a6835789…`, silent `6bd8f9c8…`,
 `<resume>/builds/superforge_gt_exlorom_a6835789.sfc` /
