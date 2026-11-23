@@ -712,7 +712,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_floor` | **feature** | unused | `vram`, `cgram`, `dp`&times;2, `dma_init`&times;2, `reg` | `fgt_tracks` |
 | `fgt_fx` | **consumer** | unused | `oam`, `wram`&times;2 | `fgt_race`, `fgt_snd`, `fgt_cars`, `fgt_hud`, `oam_sprites` |
 | `fgt_game_rom` | **blob** | unused | `rom` | &mdash; |
-| `fgt_hud` | **consumer** | unused | `cgram`, `oam`, `dp`, `dma_init` | `fgt_text`, `fgt_text_bg`, `fgt_race`, `fgt_cars`, `oam_sprites`, `fgt_ui_rom`, `fgt_tracks` |
+| `fgt_hud` | **consumer** | unused | `cgram`&times;2, `oam`&times;2, `dp`, `dma_init` | `fgt_text`, `fgt_text_bg`, `fgt_race`, `fgt_cars`, `oam_sprites`, `fgt_ui_rom`, `fgt_tracks` |
 | `fgt_persp` | **feature** | unused | `dp`&times;2, `wram`, `hdma`&times;2, `reg` | `fgt_rom` |
 | `fgt_race` | **game_logic** | unused | `dp`, `reg` | `fgt_persp`, `fgt_stream`, `fgt_floor`, `fgt_rom`, `fgt_game_rom` |
 | `fgt_rom` | **blob** | unused | `rom`&times;6 | &mdash; |
