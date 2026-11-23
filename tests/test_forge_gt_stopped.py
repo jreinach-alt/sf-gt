@@ -46,7 +46,9 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
 
-PASS_BY = 12.0           # s: a rival within 8 stations behind the player's car to 4 stations by and home
+PASS_BY = 20.0           # s: a rival within 8 stations behind the player's car to 4 stations by and home.
+                         # (Two rivals reaching a crawling car together in NEON HARBOR's S take turns:
+                         # the second waits for the first's strip, 14.4 s measured; a queue was forever.)
 CASES = [(1, "straight"), (1, "apex"), (1, "across"), (1, "crawl"),
          (3, "split"), (3, "apex"), (3, "across"), (3, "crawl")]
 

@@ -1322,3 +1322,12 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   stopped tests had started on that ROM. Moved the cold path to FARCODE
   with thunks (net 443 B in ROM0) and restarted the tests. Run
   `make rom0-check` before the long suites, not after. ~20 min.
+- **surprise / MEDIUM — a way round chosen exactly `FGT_LN_SEP` from a
+  crawling car had no margin for the car's own drift.** NEON HARBOR's
+  INSIDE line crosses the road through the S before the split (stations
+  248..276, -9 to +11 texels); a car crawling along it drifted 2 texels
+  into the way round within 30 ticks, the rival followed it, gave up, and
+  trailed it 23 s on a lane (its home strip held the player). Only the
+  whole-race crawl case on NEON caught it (rival 3's second lap); the
+  probes' first lap passed. Now 4 texels more when the player's car is
+  rolling. ~30 min.

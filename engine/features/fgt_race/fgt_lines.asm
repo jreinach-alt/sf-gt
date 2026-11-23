@@ -250,6 +250,8 @@ FGT_LN_RMAX = 6 * 16                    ; 1/16 texel: the most a car going round
 FGT_LN_RFAR = 24 * 16                   ; ...or this much where the floor is road there
                                         ; (fgtl_froad: through NEON HARBOR's split a
                                         ; branch is one line and a lane at its edge)
+FGT_LN_RMARG = 4 * 16                   ; 1/16 texel: ...and this much further from it
+FGT_LN_RROLL = 32                       ; ...when it is rolling, this fast or over (8.8)
 FGT_LN_RSIDE = 2 * 16                   ; 1/16 texel: a car this nearly straight behind it
                                         ; may go round either side; else on its own side
 
@@ -3754,7 +3756,8 @@ fgtl_fsurf:
 ; diagonal road); nearer, none (it waits: a car already that near is
 ; followed). Of the three lines and two lanes, not its own and not across a
 ; split's island (fgtl_xok): where the player's car is (fgtl_dpl, fgtl_pacr
-; p), the offset q on the line's side of p that is FGT_LN_SEP from p —
+; p), the offset q on the line's side of p that is FGT_LN_SEP from p (and
+; FGT_LN_RMARG more if the player's car is rolling: FGT_LN_RROLL) —
 ; the line itself, or up to FGT_LN_RMAX off it toward that side — on this
 ; car's side of p (or either, straight behind it: FGT_LN_RSIDE), its strip
 ; clear beside this car (fgtl_clear); of those, the one nearest its line or
@@ -3797,6 +3800,14 @@ fgtl_round_far:
     sta a:LN_H1                         ; this car less p
     lda #$7FFF
     sta a:LN_CY0                        ; the least offset so far
+    lda #FGT_LN_SEP                     ; how far from p: FGT_LN_SEP, and
+    ldy a:CAR_SPD                       ;  FGT_LN_RMARG more with it rolling
+    cpy #FGT_LN_RROLL                   ;  (a crawling car drifts across while
+    bcc :+                              ;  it is passed: on NEON HARBOR's S
+    adc #(FGT_LN_RMARG - 1)             ;  from INSIDE a rival followed it 23 s)
+:   .a16
+    .i16
+    sta a:LN_U0Y                        ; (C set: the - 1)
     ldy #0
 @k:
     .a16
@@ -3822,7 +3833,7 @@ fgtl_round_far:
     lda a:LN_H1
     cmp #.loword(-FGT_LN_RSIDE)
     bmi @kl
-    lda #FGT_LN_SEP
+    lda a:LN_U0Y
     sec
     sbc a:LN_T0
     bpl :+
@@ -3840,7 +3851,9 @@ fgtl_round_far:
     lda a:LN_H1
     cmp #FGT_LN_RSIDE
     bpl @kx
-    lda #.loword(-FGT_LN_SEP)
+    lda #0
+    sec
+    sbc a:LN_U0Y
     sec
     sbc a:LN_T0
     bmi :+
