@@ -1310,3 +1310,44 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   `printf '\nrc=%s\n'`, wait on PIDs (`while kill -0`), and split long
   modules into chunks of node ids, each its own process
   (round4 needed about five hours under the shared load).
+
+## title hood (2026-11-22)
+
+- **surprise / MEDIUM — the title camera sees the bonnet edge-on.** The
+  owner's "around the hood" is the nose's face. The camera sits at bonnet
+  height (z = 0.60 m), so the bonnet's top is under a pixel tall at 256 px.
+  The first pass added bonnet vents in Blender, and they did not show in the
+  picture. The first test render would have shown this: check what the
+  camera can see before adding detail to a surface. ~10 min.
+- **clunky / LOW — `pgrep -f <pattern>` in a wait loop matches the loop's
+  own shell.** A Monitor that waited on `pgrep -f "scratchpad/r/base_render"`
+  never ended, because the waiting bash command line contained the same
+  string. Anchor the pattern on the program path (`^/path/to/blender -b`).
+  ~5 min.
+- **easy / LOW — the title render is deterministic.** Re-rendering the
+  unchanged scene at 1024x896 / 128 samples reproduced the checked-in
+  `renders/title_render.png` to within 1 level on any channel (about 4.5 min
+  of CPU). A render diff is therefore a usable "what moved" check for key-art
+  changes.
+- **easy / LOW — no NTSC view existed for judging art.** Emulator
+  screenshots are pixel-sharp, but the owner plays through a composite
+  signal. `tools/fgt/ntsc_preview.py` now gives that view; use it for any
+  fine-detail art on the title or in the menus.
+- **surprise / MEDIUM — re-quantising the title can move the intro's wheel
+  by half a pixel.** The intro's emblem lands on the rim at
+  `intro_fx.WHEEL_CX/CY`. The intro test measures that rim from the picture
+  as the pixels whose 5-bit channels sum above 45. The rim's top
+  anti-aliased pixels sit near that line. The first re-quantise (master
+  palette 52) turned one of them from tan to red, so the measured centre
+  moved to y = 132.5, and two intro tests failed. The rim's render pixels had
+  not changed (the new light is linked to the body only). `compose.py` now
+  refuses a palette split that moves the measured rim (`wheel_kept`,
+  through a new `accept=` on `quantize_best`), so this is caught at
+  authoring time instead of after a 15-minute emulator run. ~25 min.
+- **clunky / LOW — running the art pipeline's sheet steps rewrites
+  unrelated checked-in images.** `ui_convert.py --roundtrip` rewrote
+  `ui_panels_roundtrip.png`, a different size from the checked-in file.
+  `contact.py` rewrote `panels_sheet.png`, and `mockups.py` rewrote all the
+  race mock-ups. The checked-in copies are stale relative to the current
+  panels and HUD. I reverted every file this sprint does not own. A sprint
+  that regenerates them all would clear the drift. ~5 min.

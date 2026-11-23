@@ -3,6 +3,8 @@ at dusk.
 
     blender -b --factory-startup -P scene_title.py -- out.png [w h samples]
 
+writes out.png and, beside it, out_carmask.png (the car's matte; compose.py).
+
 The car stands on the start straight, lamps on, seen low from its front-left;
 across the track are the kerb, the barrier and a low grandstand, and beyond
 the grandstand's end the sun is going down behind the hills. The top third is
@@ -15,6 +17,8 @@ import math
 import os
 import random
 import sys
+
+import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bl_common as B   # noqa: E402
@@ -120,7 +124,39 @@ for side in (1, -1):
            1500.0, cone_deg=62.0, blend=0.6)
 B.area(scene, "fill", (-7.0, 7.5, 4.5), (0.0, 0.8, 0.5), (0.42, 0.50, 1.0), 900.0, size=7.0)
 B.area(scene, "kick", (-5.5, -3.5, 1.6), (0.0, -0.4, 0.6), (0.9, 0.35, 0.55), 260.0, size=3.0)
+# a warm key on the bonnet ALONE (Cycles light linking: it reaches the body
+# shell and nothing else, so the wheels — the rim the intro's emblem lands on —
+# and the rest of the picture are lit exactly as before). Without it the nose
+# faced away from the sun and read as near-black red with no value structure.
+nosekey = B.area(scene, "nosekey", (-2.6, 6.4, 3.4), (0.0, 1.55, 0.55), (1.0, 0.80, 0.66), 380.0, size=2.4)
+lit = bpy.data.collections.new("nosekey_lit")
+lit.objects.link(bpy.data.objects["body"])
+nosekey.light_linking.receiver_collection = lit
 
 # ---- camera: low, off the front-left corner
 B.camera(scene, (-3.55, 5.35, 0.60), (0.35, 0.05, 0.50), lens=41.0, shift_y=0.035)
 B.render(scene, out)
+
+# ---- the car's matte, beside the render (<out>_carmask.png): 256x224, grey,
+# white where the car covers the pixel — the car alone, every surface a plain
+# white emitter, on black. compose.py thresholds it to keep the ordered dither
+# off the car's nose, and only there (a composite set smears 1-px dither).
+car_parts = {car} | set(car.children_recursive)
+m_matte = B.emission("matte", (1.0, 1.0, 1.0), 1.0)
+for o in scene.objects:
+    if o.type != "MESH":
+        continue
+    if o in car_parts:
+        for slot in o.material_slots:
+            slot.material = m_matte
+    else:
+        o.hide_render = True
+scene.world = None
+scene.view_settings.view_transform = "Standard"
+scene.view_settings.look = "None"
+scene.view_settings.exposure = 0.0
+scene.render.resolution_percentage = 25
+scene.render.image_settings.color_mode = "BW"
+scene.cycles.samples = 16
+scene.cycles.use_denoising = False
+B.render(scene, out[:-4] + "_carmask.png")
