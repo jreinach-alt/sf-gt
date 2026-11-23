@@ -158,6 +158,39 @@ FXPak map the same way. design.md §3.1 has the map, why, and the room
   by DMA, the lane rule, and the 6 MB and 5 MB checksums. Other rails' ROMs
   are byte-identical (toy, microzero, racer checked). The gates pass:
   rom0-check (with the silent ROM), cleanroom, width, tick, time, map.
+- **The GT suite** (`tests/test_forge_gt_*.py`, `tests/test_fgt_*.py`, ROM
+  `a6835789…`). It ran in two tree copies, at most two processes, with
+  race_rules alone. The machine was shared and heavily loaded, so round4
+  took about five hours.
+  - **Every test passes but six, and all six fail the same way on int18's
+    tree:**
+    - `test_forge_gt_lines` `let_by[11-4]` (int14's accepted item);
+    - `test_fgt_tools` `the_lap_table…` (PINE RIDGE, HALCYON C maxed
+      56.22 against the A band's 55.22);
+    - `test_forge_gt_round4` `lantern_step[sparra+2]`,
+      `sunset_bays…[harbour-gate]` (257 vs 253 + 15) and
+      `int14_walled…[gc-flat-right]` (294 vs 286 + 15, identical numbers on
+      int18).
+  - **Three failures were caused by the move, all in test code, and are
+    fixed:**
+    - `fgt_drive.car_frame_rom` took a car chunk at `T0 + i × 32 KB` in the
+      file. That is wrong for an ExHiROM lane, whose windows are 64 KB apart
+      in the image; it now reads chunk `i`'s own offset. Three race_view
+      tests: re-run, 27 passed.
+    - The tuning-shop test looked for a ROM0 table "once in the ROM"; ROM0
+      is now in the file twice.
+    - The rom0 test's new 1.5 MB claim was a DMA source.
+  - **Verbatim summary lines:**
+    - lanes 1 and 2: `5 failed, 436 passed in 10831.46s (3:00:31)`;
+      race_view re-run `27 passed in 556.24s (0:09:16)`; rom0 `1 failed, 20
+      passed in 48.92s`, then the fixed test `1 passed, 20 deselected in
+      1.54s`.
+    - engine_audio, ending and laptimes: all passed in the timed-out first
+      lane (131 of its 144 tests reported).
+    - round4's rest in chunks: `2 passed`, `2 passed`, `1 failed, 1 passed`
+      (gc-flat-right), `2 passed`, `2 passed`, `2 passed`, `2 passed`,
+      `2 passed`.
+    - race_rules: `22 passed in 1977.29s (0:32:57)`.
 
 **int18: the three nits in one build** (`claude/fgt-int18`, from
 `claude/fgt-int17-audit2` `19b726c9`: `claude/fgt-nit-arrow` `c301b23a`

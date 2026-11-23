@@ -1298,3 +1298,15 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   numpy before `ab_trace` (and so before the emulator core) segfaults. The
   module's own comment says so, but a helper that reads its traces has to
   import it first. ~5 min.
+- **clunky / MEDIUM — test helpers that turn a chunk index into a file
+  offset assume LoROM.** `fgt_drive.car_frame_rom` computed `T0 + i × 32 KB`.
+  Three race_view tests failed on the ExHiROM image while the game itself
+  was right. A helper should read each chunk's own emitted offset (the
+  allocator emits one per chunk) and never do arithmetic on the first.
+- **clunky / MEDIUM — the waiter missed the end of a timed-out lane.** A
+  lane that hit `timeout` never printed pytest's summary, and its `rc=`
+  marker was appended to the dots line, so a `grep ^rc=` waiter spun for
+  six hours until the orchestrator stopped it. The fix: print markers with
+  `printf '\nrc=%s\n'`, wait on PIDs (`while kill -0`), and split long
+  modules into chunks of node ids, each its own process
+  (round4 needed about five hours under the shared load).
