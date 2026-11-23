@@ -22,10 +22,11 @@
 # window-aligned alike, which bank_tiled alone does not promise. Four revisit
 # worlds are `fast` (fgt_stream reads two rows and two columns of one a
 # frame): FastROM has room for four runs of eight (allocator/rom_maps.py
-# FAST_LANES), and they go to the layouts with the dearest PAL frames — NEON
-# HARBOR's, RED MESA's, SAKURA RING's and GRAND CIRCUIT's (NEON's revisit
-# scanned 293 of 312 lines in a slow lane). SUNSET BAY's and PINE RIDGE's are
-# in the extra 2 MB's slow lanes.
+# FAST_LANES), and they go to the layouts with the dearest PAL frames — PINE
+# RIDGE's (WORLD GP 2, the pack driver: 296 of 312 lines), RED MESA's,
+# SAKURA RING's and GRAND CIRCUIT's. SUNSET BAY's and NEON HARBOR's are in
+# the extra 2 MB's slow lanes (NEON's worst frame, 293, is the same in
+# either: the pack's work, not the stream's reads).
 name = "fgt_tracks"
 role = "blob"
 
@@ -37,18 +38,18 @@ bank_tiled = true
 [[claims.rom]]
 name = "fgt_world6"
 bytes = 0x40000          # layout 6's world: 8 windows (a slow lane: the four
-bank_tiled = true        # fast runs go to the dearest frames' layouts, 8..11)
+bank_tiled = true        # fast runs go to the dearest frames' layouts)
 
 [[claims.rom]]
 name = "fgt_world7"
-bytes = 0x40000          # layout 7's world: 8 windows (a slow lane: the four
-bank_tiled = true        # fast runs go to the dearest frames' layouts, 8..11)
+bytes = 0x40000          # layout 7's world: 8 windows
+bank_tiled = true
+fast = true
 
 [[claims.rom]]
 name = "fgt_world8"
-bytes = 0x40000          # layout 8's world: 8 windows
-bank_tiled = true
-fast = true
+bytes = 0x40000          # layout 8's world: 8 windows (a slow lane: the four
+bank_tiled = true        # fast runs go to the dearest frames' layouts)
 
 [[claims.rom]]
 name = "fgt_world9"
