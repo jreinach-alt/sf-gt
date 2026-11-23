@@ -139,7 +139,8 @@ def test_the_asset_windows_keep_out_of_the_linkers_and_end_at_the_map(tmp_path):
         d = tmp_path / f"extra_{nbytes}"
         d.mkdir()
         (d / "feature.toml").write_text(
-            f'name = "extra_{nbytes}"\nrole = "feature"\n[[claims.rom]]\nbytes = {nbytes}\n')
+            f'name = "extra_{nbytes}"\nrole = "feature"\n[[claims.rom]]\nbytes = {nbytes}\n'
+            'dma_source = false\n')
         extra = load_feature(d / "feature.toml", sub)
         return allocate(sub, {**feats, extra.name: extra}, st,
                         dataclasses.replace(man, globals_=man.globals_ + (extra.name,)))
