@@ -8,17 +8,20 @@
 .assert US_SAV_SIZE = SV_SIZE && ES_S_FGT_SAVE_RAM_SIZE = SV_SIZE * FGT_SLOTS, error, "fgt_save: the block, its RAM and its battery claim are not one size"
 .assert US_SAV + SV_SIZE <= (1 << 13), error, "fgt_save: the block left the low-RAM mirror (it is read with absolute addressing)"
 .assert SV_SIZE = 72, error, "fgt_save: fgsv_base multiplies the slot by 72"
-.assert ES_S_FGT_SAVE_RAM_SIZE + ES_S_FGT_REC_RAM_SIZE <= 256, error, "fgt_save: the battery claims past $FF (allocator/no_literals.py then reads #256 as an address)"
+.assert ES_S_FGT_SAVE_RAM < ES_S_FGT_REC_RAM && ES_S_FGT_REC_RAM = ES_S_FGT_SAVE_RAM + ES_S_FGT_SAVE_RAM_SIZE && ES_S_FGT_RVPB_RAM >= ES_S_FGT_REC_RAM + ES_S_FGT_REC_RAM_SIZE, error, "fgt_save: the careers' block is not first, the records after it, the revisit bests last: an int19 battery's careers would not load"
+.assert US_RVPB_SIZE = RV_SIZE && ES_S_FGT_RVPB_RAM_SIZE = RV_SIZE * FGT_SLOTS, error, "fgt_save: the revisit bests, their RAM and their battery claim are not one size"
 .assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_CIRCUITS * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
 .assert US_REC_SIZE = CR_SIZE && ES_S_FGT_REC_RAM_SIZE = CR_SIZE, error, "fgt_save: the course records, their RAM and their battery claim are not one size"
 .assert US_LAPT_SIZE = FGT_MAX_LAPS * 2 && FGT_REC_MAX_LAPS <= FGT_MAX_LAPS, error, "fgt_save: an event has more laps than US_LAPT holds"
-.assert FGT_REC_SEEDS = FGT_N_CIRCUITS, error, "fgt_save: the seeds are not one a circuit"
+.assert FGT_REC_SEEDS = FGT_N_TRACKS, error, "fgt_save: the seeds are not one a track layout"
 ; The magic word is 'F' and the format's version (SV_VER): a slot written by
 ; any other format fails it and reads as empty — no migration, no partial
 ; read. FGT_SAVE_VERSION is bumped whenever the layout or meaning changes.
 .assert SV_VER = SV_MAGIC + 1 && FGT_SAVE_VERSION <> 'G' && FGT_SAVE_VERSION < 256, error, "fgt_save: the version is the magic word's high byte, and not the first format's 'G'"
 FGSV_MAGIC = 'F' | (FGT_SAVE_VERSION << 8)
 FGSV_RMAGIC = 'R' | (FGT_SAVE_VERSION << 8)   ; the course records' (same version)
+FGSV_PMAGIC = 'P' | (FGT_SAVE_VERSION << 8)   ; (revisits) a career's revisit bests'
+FGSV_WRAM   = US_SAV_LONG - US_SAV            ; the work-RAM bank's first byte, long
 
 ; fgsv_sum: A = the checksum of the block at US_SAV. In/out A16 I16.
 fgsv_sum:
@@ -102,6 +105,7 @@ fgsv_save:
     iny
     cpy #SV_SIZE
     bcc :-
+    jsl fgsv_rv_save_far                ; ...its revisit bests (their block)
     jsl fgsv_rec_save_far               ; ...and the course records, if changed
 @out:
     .a16
@@ -148,6 +152,7 @@ fgsv_read:
     cmp f:US_SAV_LONG + SV_SUM
     bne @empty
     jsl ::fgt_level_clamp_far           ; (int16: a level it has not opened)
+    jsl fgsv_rv_read_far                ; (revisits) its revisit bests
     clc
     rts
 @empty:
@@ -191,6 +196,7 @@ fgsv_erase:
     inx
     dey
     bne :-
+    jsl fgsv_rv_erase_far               ; (revisits) and its revisit bests
 @out:
     .a16
     .i16
@@ -211,7 +217,7 @@ fgsv_erase:
 ;             but for the speed's unit, which follows the console's region
 ;             line: mph on an NTSC console (US, Japan: the hardware cannot
 ;             tell them apart), km/h on a PAL one (docs/fgt/design.md §3),
-;             no best lap anywhere (SV_PB all 0).
+;             no best lap anywhere (SV_PB all 0, US_RVPB all 0).
 ;             NOT saved: the caller saves once the player has put a name to it
 ;   clobbers: A, X, N, Z, C
 ;   assumes:  region_init has run (MAIN's boot block)
@@ -223,6 +229,11 @@ fgsv_new:
     lda #0
     ldx #(SV_SIZE - 2)
 :   sta f:US_SAV_LONG, x
+    dex
+    dex
+    bpl :-
+    ldx #(RV_SIZE - 2)                  ; (revisits) no revisit best lap either
+:   sta f:US_RVPB_LONG, x
     dex
     dex
     bpl :-
@@ -325,7 +336,7 @@ fgsv_rec_boot_far:
     sta f:US_REC_LONG + CR_TAB, x
     inx
     inx
-    cpx #(FGT_N_CIRCUITS * CR_REC)
+    cpx #(FGT_N_TRACKS * CR_REC)
     bcc :-
     lda #FGSV_RMAGIC
     sta f:US_REC_LONG + CR_MAGIC
@@ -384,6 +395,178 @@ fgsv_rec_save_far:
     .i16
     rtl
 
+; =============================================================================
+; (revisits) a career's revisit best laps: their own battery block
+; =============================================================================
+; fgsv_rv_base: X = the current slot's offset in fgt_rvpb_ram (slot *
+; RV_SIZE; a slot out of range reads as 0, as fgsv_base). In/out A16 I16.
+.assert RV_SIZE = 16, error, "fgt_save: fgsv_rv_base multiplies the slot by 16"
+fgsv_rv_base:
+    .a16
+    .i16
+    lda f:US_SLOT_LONG
+    and #255
+    cmp #FGT_SLOTS
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    .repeat 4
+        asl
+    .endrepeat
+    tax
+    rts
+
+; fgsv_rv_sum: A = the checksum of US_RVPB: its magic word plus every word
+; from RV_PB on. In/out A16 I16. Clobbers X.
+fgsv_rv_sum:
+    .a16
+    .i16
+    lda #FGSV_PMAGIC
+    ldx #RV_PB
+:   clc
+    adc f:US_RVPB_LONG, x
+    inx
+    inx
+    cpx #RV_SIZE
+    bcc :-
+    rts
+
+; --- fgsv_rv_read_far: the slot's revisit bests -> US_RVPB -------------------
+; CONTRACT fgsv_rv_read_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SLOT; the battery's fgt_rvpb_ram
+;   out:      US_RVPB holds the slot's block if its magic and checksum hold;
+;             otherwise (a career saved before the revisits, or an erased
+;             slot) every revisit best is 0, "no lap yet". Nothing written to
+;             the battery
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsl from fgsv_read, once the career itself held
+;   tail:     rtl
+fgsv_rv_read_far:
+    .a16
+    .i16
+    jsr fgsv_rv_base
+    ldy #0
+:   lda f:ES_S_FGT_RVPB_RAM_LONG, x
+    phx
+    tyx
+    sta f:US_RVPB_LONG, x
+    plx
+    inx
+    inx
+    iny
+    iny
+    cpy #RV_SIZE
+    bcc :-
+    lda f:US_RVPB_LONG + RV_MAGIC
+    cmp #FGSV_PMAGIC
+    bne @none
+    jsr fgsv_rv_sum
+    cmp f:US_RVPB_LONG + RV_SUM
+    beq @out
+@none:
+    .a16
+    .i16
+    lda #0
+    ldx #(RV_SIZE - 2)
+:   sta f:US_RVPB_LONG, x
+    dex
+    dex
+    bpl :-
+@out:
+    .a16
+    .i16
+    rtl
+
+; --- fgsv_rv_save_far: US_RVPB -> the slot's block ---------------------------
+; CONTRACT fgsv_rv_save_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SLOT (one of the battery's), US_RVPB
+;   out:      the block stamped (magic, checksum) and copied to the slot's
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsl from fgsv_save, past its DEBUG and slot gates
+;   tail:     rtl
+fgsv_rv_save_far:
+    .a16
+    .i16
+    lda #FGSV_PMAGIC
+    sta f:US_RVPB_LONG + RV_MAGIC
+    jsr fgsv_rv_sum
+    sta f:US_RVPB_LONG + RV_SUM
+    jsr fgsv_rv_base
+    ldy #0
+:   phx
+    tyx
+    lda f:US_RVPB_LONG, x
+    plx
+    sta f:ES_S_FGT_RVPB_RAM_LONG, x
+    inx
+    inx
+    iny
+    iny
+    cpy #RV_SIZE
+    bcc :-
+    rtl
+
+; --- fgsv_rv_erase_far: the slot's block cleared -------------------------------
+; CONTRACT fgsv_rv_erase_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SLOT (one of the battery's)
+;   out:      the slot's block all zero in the battery (it fails its magic)
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsl from fgsv_erase, past its DEBUG and slot gates
+;   tail:     rtl
+fgsv_rv_erase_far:
+    .a16
+    .i16
+    jsr fgsv_rv_base
+    ldy #(RV_SIZE / 2)
+    lda #0
+:   sta f:ES_S_FGT_RVPB_RAM_LONG, x
+    inx
+    inx
+    dey
+    bne :-
+    rtl
+
+; --- fgsv_pb_x: X = the work-RAM address of the race layout's best-lap word --
+; A first visit's (US_TRACK 0..5) is the career block's SV_PB word; a
+; revisit's (6..11) the RV block's. Read and written as `f:FGSV_WRAM, x`.
+; CONTRACT fgsv_pb_x
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_TRACK (the layout raced, 0..FGT_N_TRACKS-1)
+;   out:      X = the work-RAM address of its best-lap word
+;   clobbers: A, X, N, Z, C
+;   assumes:  called with jsr from FARCODE (fgsv_laps_far, menu.asm
+;             res_board_far): it is a far routine
+;   tail:     rts
+fgsv_pb_x:
+    .a16
+    .i16
+    lda f:US_TRACK_LONG
+    and #255
+    cmp #FGT_N_CIRCUITS
+    bcs @rv
+    asl
+    clc
+    adc #(US_SAV + SV_PB)
+    tax
+    rts
+@rv:
+    .a16
+    .i16
+    sbc #FGT_N_CIRCUITS                 ; (carry set: the compare)
+    asl
+    clc
+    adc #(US_RVPB + RV_PB)
+    tax
+    rts
+
 ; --- fgsv_best: the race's quickest lap -----------------------------------------
 ; CONTRACT fgsv_best
 ;   entry:    A16 I16 DB=0
@@ -433,7 +616,7 @@ fgsv_best:
 ;   out:      US_RES_REC = RES_NEW_PB if the race's best lap beats the career's
 ;             best on this circuit (or it had none), + RES_NEW_CR if it beats
 ;             the course record. A new best lap is written to the career's
-;             block (SV_PB: saved with it — so in a DEBUG session it lives only
+;             block (SV_PB, or a revisit's in US_RVPB: saved with it — so in a DEBUG session it lives only
 ;             in that session's career, as everything else does). A new course
 ;             record is written to US_REC with the career's initials and
 ;             marked dirty — except in a DEBUG session, when the records are
@@ -459,23 +642,18 @@ fgsv_laps_far:
     .i16
     jsr fgsv_best
     pha                                 ; the best lap (a word on the stack)
-    lda f:US_TRACK_LONG
-    and #255
-    cmp #FGT_N_CIRCUITS                 ; (revisits, interim: a revisit layout
-    bcc :+                              ;  shares its circuit's best lap and
-    sbc #FGT_N_CIRCUITS                 ;  record)
-:   asl
-    tax                                 ; the circuit * 2: its best-lap word
-    ; ---- the career's best lap here -----------------------------------------
-    lda f:US_SAV_LONG + SV_PB, x
+    ; ---- the career's best lap on this layout (fgsv_pb_x: the career
+    ; block's for a first visit, the RV block's for a revisit) --------------
+    jsr fgsv_pb_x
+    lda f:FGSV_WRAM, x
     beq :+                              ; none yet: this one is
     lda 1, s
-    cmp f:US_SAV_LONG + SV_PB, x
+    cmp f:FGSV_WRAM, x
     bcs @course                         ; not quicker
 :   .a16
     .i16
     lda 1, s
-    sta f:US_SAV_LONG + SV_PB, x
+    sta f:FGSV_WRAM, x
     sep #$20
     .a8
     lda #RES_NEW_PB
@@ -485,13 +663,15 @@ fgsv_laps_far:
 @course:
     .a16
     .i16
-    ; ---- the course record: circuit * 6 = (circuit * 2) * 3 --------------------
-    txa
-    pha                                 ; circuit * 2 (the best lap at 3, s)
+    ; ---- the course record: layout * 6 = (layout * 2) * 3 ---------------------
+    lda f:US_TRACK_LONG
+    and #255
+    asl
+    pha                                 ; layout * 2 (the best lap at 3, s)
     asl
     clc
     adc 1, s
-    tax                                 ; this circuit's record, from CR_TAB
+    tax                                 ; this layout's record, from CR_TAB
     pla                                 ; (the best lap back at 1, s)
     lda 1, s
     cmp f:US_REC_LONG + CR_TAB + CRR_TIME, x

@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE.parent / "tools" / "fgt"))
 sys.path.insert(0, str(HERE.parent / "art" / "fgt" / "tracks"))
 import fgt_drive as D  # noqa: E402  (first: MesenCore before numpy)
 import numpy as np  # noqa: E402
-from fgt_drive import G, Session, camera, ground, world_map  # noqa: E402
+from fgt_drive import G, Session, W, camera, ground, world_map  # noqa: E402
 import gen_game_data as C  # noqa: E402
 import track_defs  # noqa: E402
 import trackgeom as TG  # noqa: E402
@@ -427,6 +427,157 @@ def test_the_players_car_drives_the_revisits_dirt(event, t, shot):
         assert v.count(SURF_DIRT) >= 0.9 * len(v), (k, v)
 
 
+# ---- records: each revisit its own course record and personal best ---------------
+SAVE_VERSION = INC["FGT_SAVE_VERSION"]
+SV_SIZE, SV_PB, SV_NAME = INC["SV_SIZE"], INC["SV_PB"], INC["SV_NAME"]
+CR_SUM, CR_TAB, CR_REC = INC["CR_SUM"], INC["CR_TAB"], INC["CR_REC"]
+RV_SUM, RV_PB = INC["RV_SUM"], INC["RV_PB"]
+RV_SIZE = RV_PB + 6 * 2                               # forge_gt.inc RV_SIZE (an expression)
+CR_SIZE = CR_TAB + 12 * CR_REC
+OLD_CR_SIZE = CR_TAB + 6 * CR_REC                    # int19's: a record a circuit
+
+
+def words(b: bytes) -> tuple:
+    return struct.unpack(f"<{len(b) // 2}H", b)
+
+
+def stamped(block: bytearray, magic: str, sum_at: int, first: int) -> bytes:
+    """a block stamped by the game's rule: magic letter + version, a sum = the
+    magic word plus every word from `first` on"""
+    block[0:2] = bytes([ord(magic), SAVE_VERSION])
+    mw = ord(magic) | SAVE_VERSION << 8
+    struct.pack_into("<H", block, sum_at, (mw + sum(words(bytes(block))[first // 2:])) & 0xFFFF)
+    return bytes(block)
+
+
+def believed(block: bytes, magic: str, sum_at: int, first: int) -> bool:
+    mw = ord(magic) | SAVE_VERSION << 8
+    return block[:2] == bytes([ord(magic), SAVE_VERSION]) and \
+        (mw + sum(words(block)[first // 2:])) & 0xFFFF == words(block)[sum_at // 2]
+
+
+def test_twelve_course_record_seeds_one_a_layout():
+    """rec_seeds.py seeds a record for every layout, each from the rivals
+    designed for ITS events — a revisit's from its own event's fields on its
+    own lines — and the ROM includes exactly the tool's output."""
+    import rec_seeds
+    seeds = rec_seeds.seeds()
+    assert len(seeds) == 12
+    assert (D.GEN / "fgt_records.inc").read_text() == rec_seeds.inc_text()
+    for t, (_ticks, _who, how) in enumerate(seeds):
+        ev = how.split(": ")[1].split(" NORMAL")[0].split(" HARD")[0]
+        assert [e[1] for e in C.EVENTS if e[0] == ev] == [t], (t, how)
+
+
+def test_an_int19_career_loads_unchanged_and_a_revisit_keeps_its_own_best():
+    """The battery as int19 left it: three careers (format 4) at the start,
+    the 40-byte course-record block (six records) after them, and nothing
+    past it. Powered on, the career loads byte for byte (its battery copy
+    unchanged, its first-visit bests kept) with no revisit best; the course
+    records are re-seeded, twelve (the old block fails the new size's sum).
+    A race on a revisit (PRO TROPHY 1, cut to one lap) sets THAT layout's best
+    in the career's revisit block (US_RVPB, then the battery's fgt_rvpb_ram,
+    stamped), leaves the career's first-visit bests as they were, and the
+    record compared is layout 6's; it survives a power cycle."""
+    import rec_seeds
+    ev = event_index("PRO TROPHY 1")
+    with Session() as s:
+        s.g.boot_to_home(name="OLD")
+        s.g.poke_career(credits=900000, model=4, prog=11)
+        base = s.at("ES_S_FGT_SAVE_RAM")
+        size = s.m.get_memory_size(D.SR)
+        career = bytearray(s.g.sav())
+    struct.pack_into("<6H", career, SV_PB, 3003, 0, 2500, 0, 0, 4100)
+    career = bytearray(stamped(career, "F", 2, 4))
+    noise = bytearray((i * 167 + 13) & 255 for i in range(size))
+    bat = bytearray(noise)
+    bat[base:base + SV_SIZE] = career                              # slot 0
+    old = bytearray(OLD_CR_SIZE)
+    for t in range(6):
+        struct.pack_into("<H", old, CR_TAB + t * CR_REC, 9000 + t)
+        old[CR_TAB + t * CR_REC + 2:CR_TAB + t * CR_REC + 5] = b"INT"
+    rec_at = base + 3 * SV_SIZE
+    bat[rec_at:rec_at + OLD_CR_SIZE] = stamped(old, "R", CR_SUM, CR_TAB)
+    with Session(battery=bytes(bat)) as s:
+        assert s.at("ES_S_FGT_REC_RAM") == rec_at, "the records' block moved"
+        rv_at = s.at("ES_S_FGT_RVPB_RAM")
+        assert rv_at >= rec_at + CR_SIZE
+        s.g.boot_to_home()                                         # slot 0: OLD
+        assert bytes(s.g.sav()[SV_NAME:SV_NAME + 3]) == b"OLD"
+        raw = s.battery_bytes()
+        assert raw[base:base + SV_SIZE] == bytes(career), "the career's battery copy changed"
+        assert bytes(s.g.sav()) == bytes(career), "the career did not load as it was"
+        rv = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
+        assert words(rv)[RV_PB // 2:] == (0,) * 6, f"an int19 career has revisit bests: {rv.hex()}"
+        rec = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
+        got = [(struct.unpack_from("<H", rec, CR_TAB + t * CR_REC)[0],
+                rec[CR_TAB + t * CR_REC + 2:CR_TAB + t * CR_REC + 5].decode()) for t in range(12)]
+        assert got == [(t, w) for t, w, _h in rec_seeds.seeds()], "the records were not re-seeded"
+        # ---- a revisit race, one lap -----------------------------------------
+        s.g.enter_event(ev, settle=2)
+        s.m.write_bytes(W, s.at("US_LAPS"), bytes([1]))
+        s.g.drive()
+        s.g.wait_scene(D.SCENE_MENU)
+        s.m.advance(40)
+        assert s.u8("US_PAGE") == 5 and "RESULTS" in s.text_rows()[2]
+        lap = struct.unpack("<H", s.m.read_bytes(W, s.at("US_LAPT"), 2))[0]
+        assert s.u8("US_RES_REC") & INC["RES_NEW_PB"]
+        rv = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
+        assert words(rv)[RV_PB // 2:] == (lap, 0, 0, 0, 0, 0), (lap, rv.hex())
+        assert struct.unpack_from("<6H", bytes(s.g.sav()), SV_PB) == (3003, 0, 2500, 0, 0, 4100)
+        raw = s.battery_bytes()
+        blk = raw[rv_at:rv_at + RV_SIZE]
+        assert believed(blk, "P", RV_SUM, RV_PB) and words(blk)[RV_PB // 2] == lap, blk.hex()
+        assert struct.unpack_from("<6H", raw, base + SV_PB) == (3003, 0, 2500, 0, 0, 4100)
+        assert raw[base + SV_SIZE:rec_at] == bytes(noise[base + SV_SIZE:rec_at]), \
+            "the other two slots were written"
+        rec = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
+        seed6 = rec_seeds.seeds()[6][0]
+        want6 = min(seed6, lap)
+        assert struct.unpack_from("<H", rec, CR_TAB + 6 * CR_REC)[0] == want6
+        assert struct.unpack_from("<H", rec, CR_TAB + 0 * CR_REC)[0] == rec_seeds.seeds()[0][0], \
+            "the first visit's record moved"
+        shot = Path.home() / "gt_resume" / "revisits_shots"
+        s.screenshot(shot / "pro_trophy_1_results_revisit_best.png")
+    with Session(battery="keep") as s:
+        s.g.boot_to_home()
+        rv = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
+        assert words(rv)[RV_PB // 2] == lap, "the revisit best did not survive a power cycle"
+
+
+def test_erasing_a_career_clears_its_revisit_bests():
+    """A career with revisit bests on the battery (its RV block stamped by
+    its own rule): erased on DRIVERS (Y, Y), the slot's RV block is cleared
+    with the career; a new career there has no revisit best."""
+    with Session() as s:
+        s.g.boot_to_home(name="ERA")
+        raw = bytearray(s.battery_bytes())
+        rv_at = s.at("ES_S_FGT_RVPB_RAM")
+    rv = bytearray(RV_SIZE)
+    struct.pack_into("<6H", rv, RV_PB, 1111, 2222, 0, 0, 0, 6666)
+    raw[rv_at:rv_at + RV_SIZE] = stamped(rv, "P", RV_SUM, RV_PB)
+    with Session(battery=bytes(raw)) as s:
+        s.g.pass_intro()
+        s.m.advance(90)
+        s.g.tap("start")
+        s.g.wait_scene(D.SCENE_MENU)
+        s.g.pick_driver(0)
+        rv_ram = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
+        assert words(rv_ram)[RV_PB // 2:] == (1111, 2222, 0, 0, 0, 6666), rv_ram.hex()
+    with Session(battery=bytes(raw)) as s:
+        s.g.pass_intro()
+        s.m.advance(90)
+        s.g.tap("start")
+        s.g.wait_scene(D.SCENE_MENU)
+        s.g.tap("y", settle=20)
+        s.g.tap("y", settle=20)
+        blk = s.battery_bytes()[rv_at:rv_at + RV_SIZE]
+        assert blk == bytes(RV_SIZE), f"the erased career's revisit bests remain: {blk.hex()}"
+        s.g.pick_driver(0, name="NEW")
+        rv_ram = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
+        assert words(rv_ram)[RV_PB // 2:] == (0,) * 6, rv_ram.hex()
+
+
 # ---- GRAND CIRCUIT reversed: the GRAND FINAL ----------------------------------------
 GC, GC_REV = 5, 11
 
@@ -589,3 +740,62 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
     layout, event, model, v0, v1, before, after, lines = REVISIT_WALLED[which]
     runs = R4.sweep_runs(layout, event, model, v0, v1, before, after, lines)
     R4.no_shortcut(f"{which}, {BB.describe(model, BB.ceiling(model))}", runs)
+
+
+# ---- balance: the six revisit events' target rows, raced whole ---------------------
+# (revisits, milestone 6; docs/audit/forge_gt-phase2-balance.md §7 "revisits")
+# The owner's rows, on each revisit event's re-designed fields:
+#   nceil  NORMAL: the class car at its ceiling (its quickest bracket driver) wins
+#   nstock NORMAL: the stock class car (sweep) is 2nd, the leader's flag ahead
+#   reach  NORMAL, NEON HARBOR: the quickest one- or two-part car does not win
+#   hplaus HARD: the career's plausible build (builds.plausible) wins — on the
+#          GRAND FINAL that is the best car at its ceiling
+#   hstock HARD: the stock class car (sweep) is off the podium
+# One whole race each (tools/fgt/field_sweep.py --laps, its own process).
+REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")] \
+    + [(8, "reach")]
+# Rows the fields cannot all hold, decided from the races (the record says why)
+REVISIT_ROW_EXCEPTIONS: dict = {}
+
+
+def row_build(ev: int, kind: str) -> tuple:
+    """(model, parts, driver, hard) for a target row (the round-4 and
+    rubber-band tests' builds)."""
+    import builds as BB
+    import field_design as FD
+    laps = FD.load_laps()
+    cls = BB.CLASS_CAR[ev]
+    if kind in ("nstock", "hstock"):
+        return cls, (), "sweep", kind == "hstock"
+    if kind == "reach":
+        (_t, driver), m, parts = FD.rules(ev, laps)["reach"]
+        return m, tuple(parts), driver, False
+    if kind == "nceil":
+        m, parts = cls, tuple(BB.ceiling(cls))
+    else:
+        m, parts = BB.plausible(ev)
+        parts = tuple(parts)
+    return m, parts, FD.player(laps, C.EVENTS[ev][1], m, parts)[1], kind.startswith("h")
+
+
+@pytest.mark.parametrize("ev,row", REVISIT_ROWS)
+def test_the_revisit_events_target_rows(ev, row):
+    import builds as BB
+    import subprocess
+    import sys as _sys
+    m, parts, driver, hard = row_build(ev, row)
+    cmd = [_sys.executable, str(HERE.parent / "tools" / "fgt" / "field_sweep.py"), str(ev), "--laps",
+           "--driver", driver, "--car", str(m), "--parts", ",".join(str(p) for p in parts)]
+    if hard:
+        cmd.append("--hard")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=7200, cwd=HERE.parent)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    head = [ln for ln in r.stdout.splitlines() if ln.startswith("event ")][-1]
+    flag = [ln for ln in r.stdout.splitlines() if ln.strip().startswith("flag ")][-1].split()[2:]
+    place = int(head.split("place ")[1].split()[0])
+    print(f"{C.EVENTS[ev][0]} {row}: {BB.describe(m, parts)}, {driver}: place {place}, flags {flag}")
+    if (ev, row) in REVISIT_ROW_EXCEPTIONS:
+        pytest.xfail(REVISIT_ROW_EXCEPTIONS[(ev, row)])
+    want = {"nceil": lambda p: p == 1, "nstock": lambda p: p == 2, "reach": lambda p: p >= 2,
+            "hplaus": lambda p: p == 1, "hstock": lambda p: p >= 4}[row]
+    assert want(place), f"{C.EVENTS[ev][0]} {row}: place {place} ({flag})"

@@ -17,4 +17,9 @@ bytes = 216
 
 [[claims.sram]]
 name = "fgt_rec_ram"
-bytes = 40
+bytes = 76               # (revisits) twelve records, a track layout each
+
+[[claims.sram]]
+name = "fgt_rvpb_ram"
+bytes = 48               # (revisits) a career's revisit best laps: three
+                         # careers x RV_SIZE (forge_gt.inc RV_*)

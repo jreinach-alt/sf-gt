@@ -2968,26 +2968,21 @@ res_board_far:
     ldx #(RB_TOTAL + RB_TIME)
     jsr rb_time
     ; ---- the career's best lap here, and the course record -------------------
-    lda f:US_TRACK_LONG
-    and #255
-    cmp #FGT_N_CIRCUITS                 ; (revisits, interim: a revisit layout
-    bcc :+                              ;  shares its circuit's best lap and
-    sbc #FGT_N_CIRCUITS                 ;  record)
-:   asl
-    pha                                 ; circuit * 2
-    tax
-    lda f:US_SAV_LONG + SV_PB, x
+    jsr ::fgsv_pb_x                     ; (revisits: the layout's best-lap word)
+    lda f:::FGSV_WRAM, x
     beq :+                              ; (none: nothing to show)
     ldx #(RB_PB + 32 + RB_RTIME)
     jsr rb_time
 :   .a16
     .i16
-    pla
+    lda f:US_TRACK_LONG
+    and #255
+    asl
     sta z:US_MT2
     asl
     clc
     adc z:US_MT2
-    sta z:US_MT2                        ; circuit * 6: its record
+    sta z:US_MT2                        ; layout * 6: its record
     tax
     lda f:US_REC_LONG + CR_TAB + CRR_TIME, x
     ldx #(RB_CR + 32 + RB_RTIME)

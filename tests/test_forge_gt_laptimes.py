@@ -116,6 +116,9 @@ def record(block: bytes, track: int) -> tuple:
 
 
 def pb(block: bytes, track: int) -> int:
+    """a FIRST visit's best lap (layouts 0..5: SV_PB); a revisit's is in the
+    RV block (tests/test_fgt_revisits.py)"""
+    assert track < CAT.N_CIRCUITS, track
     return struct.unpack_from("<H", block, SV_PB + track * 2)[0]
 
 
@@ -410,7 +413,7 @@ def test_a_debug_session_shows_the_banners_and_writes_nothing():
         g.wait_scene(D.SCENE_MENU)
         assert s.u8("US_PAGE") == play.MP_HOME, "START in a DEBUG session did not open on HOME"
         assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"DBG" and s.u8("US_SLOT") >= 3
-        assert all(pb(g.sav(), t) == 0 for t in range(len(CAT.TRACK_NAMES))), "not a fresh career"
+        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_CIRCUITS)), "not a fresh career"
         assert s.battery_bytes() == before, "opening the DEBUG career wrote to the battery"
         g.buy_car(2)                              # (a DEBUG career buys its car each time)
         assert s.battery_bytes() == before, "a DEBUG purchase wrote to the battery"
@@ -449,7 +452,7 @@ def test_erasing_a_career_clears_its_best_laps_but_not_the_course_records():
         raw = bytearray(s.battery_bytes())
         at = s.at("ES_S_FGT_SAVE_RAM")
         block = bytearray(raw[at:at + SV_SIZE])
-        for t in range(len(CAT.TRACK_NAMES)):
+        for t in range(CAT.N_CIRCUITS):            # (the first visits': SV_PB)
             struct.pack_into("<H", block, SV_PB + t * 2, 3000 + t)
         raw[at:at + SV_SIZE] = stamp_career(block)
         ra = s.at("ES_S_FGT_REC_RAM")
@@ -473,7 +476,7 @@ def test_erasing_a_career_clears_its_best_laps_but_not_the_course_records():
         rows = [r[15:30].strip() for r in s.text_rows()[5:21] if r.strip()]
         assert rows[0].endswith("NEW GAME"), rows
         g.pick_driver(0, name="NEW")              # a new career there has no bests
-        assert all(pb(g.sav(), t) == 0 for t in range(len(CAT.TRACK_NAMES)))
+        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_CIRCUITS))
         assert recs(s) == kept
 
 

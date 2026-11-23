@@ -1841,7 +1841,11 @@ record' it should display that."*).
   race's quickest lap is a new one when the career has none there or it is
   quicker (an equal lap is not); it is written to the block, which the
   RESULTS page saves with the prize.
-- *The course records* (`CR_*`, a 40-byte block of its own, claim
+  (revisits) A revisit layout's best is its own, in the career's revisit
+  block (`US_RVPB`, battery `fgt_rvpb_ram`: §3.2), so a revisit lap is
+  never compared with the first visit's.
+- *The course records* (`CR_*`, a 76-byte block since the revisits — a
+  record a track layout, twelve; 40 bytes and six before —, claim
   `fgt_rec_ram` beside the careers): for each circuit the record lap in ticks
   and the three initials of the career that set it — the cartridge's, shared
   by every career, like an arcade's high-score table. Its own magic word ('R'
@@ -2455,8 +2459,8 @@ either. Speed matters more than it looks:
 
 **Room.** int18's 166 claims (4,087,356 B) fill U1, two windows of L1, the
 worlds' run of U0 and the car frames' run of L0. The map has 189 data
-windows (6,193,152 B), so **2,105,796 B are free**; int18's 4 MB had
-8,644 B free.
+windows (6,193,152 B), so **2,105,796 B were free**; int18's 4 MB had
+8,644 B free. (revisits) The six revisit layouts took most of it: §3.2.
 
 - **Empty windows:** 64 of them. L1 has 30 (34..63, slow), U0 has 14
   (112..126 less FARCODE) and L0 has 20 (171..190).
@@ -2493,6 +2497,93 @@ windows (6,193,152 B), so **2,105,796 B are free**; int18's 4 MB had
   checks every bank's mapping, and every ROM claim's bytes as the bus reads
   them at the emitted bank and address. A fixture linked with this config
   reads the new region's first, middle and last bytes by the CPU and by DMA.
+
+### 3.2 Layouts: each revisit its own world
+
+Every circuit is held twice in the career, and its second event races a
+harder **layout** of it (the owner: *"When we revisit that track later,
+let's narrow the lanes. I also want you to make some changes to the track
+layout when we revisit these to add variety and make driving them more
+challenging."*). A layout is a track in every sense the race reads; the
+circuit is only its name, its sky and its song.
+
+- **The ids.** `art/fgt/tracks/track_defs.py` `TRACKS` holds twelve
+  layouts: 0..5 the six circuits' first visits, 6..11 their revisits
+  (`revisit(c)`: the first visit's definition with the changes below). The
+  event table's track byte (`fgt_event_tab` +0, `gen_game_data.py EVENTS`) is
+  the layout; the menu copies it to `US_TRACK`, and the race's `FGT_TRACK` is
+  it. The circuit is `layout mod 6`: the sky (`fgtk_arm_far` reads the theme
+  as the circuit), the song (`fgt_track_song`, twelve entries, the circuit's
+  twice) and the name shown (`fgt_track_names`, the circuit's). The tools
+  key a revisit by `<circuit> REVISIT` (`gen_game_data.TRACK_NAMES`).
+- **Per layout:** the world, the 256-tile tileset, the 80 floor colours, the
+  surface table, the path, the rivals' lines, the grid, the minimap, the
+  course record and the personal best.
+- **Each revisit is its own full world, not an overlay** (the owner's
+  choice of 6 MB): so the race costs no more CPU on a revisit than on a first
+  visit — no override blocks are looked up while streaming — except for
+  where its world lies (below).
+
+| circuit | revisit event | the layout | floor tiles | lines |
+|---|---|---|---|---|
+| SUNSET BAY | PRO TROPHY 1 | every straight back to the normal 48 texels (the first visit keeps 68) | 253 | the first visit's, byte for byte |
+| PINE RIDGE | WORLD GP 2 | a dirt logging road: the straight from the return loop down to Timber Drop and the straight out of it, in the alpine theme's own dirt paint | 246 | its own (two dirt runs) |
+| NEON HARBOR | PRO TROPHY 3 | a walled bus-stop chicane on the waterfront straight; rivals all-out as on the first visit | 204 | its own |
+| RED MESA | WORLD GP 1 | a second dry wash through the Sun Bowl and the climb to the Rim | 244 | its own (two dirt runs) |
+| SAKURA RING | PRO TROPHY 2 | a second walled bus-stop, on the back straight: three braking chicanes a lap | 252 | its own |
+| GRAND CIRCUIT | GRAND FINAL | driven the other way round; every corner complex walled behind its kerb | 219 | its own |
+
+**Where the worlds are.** The first visits' six worlds are the one
+`fgt_world` claim (48 windows, lane U0), eight chunks a layout; each
+revisit's is a claim of its own (`fgt_world6` .. `fgt_world11`, eight
+windows each), wherever the allocator put it. A revisit world is `fast =
+true`: the allocator packs it into a FastROM lane (`rom_maps.FAST_LANES`, U0
+and L0) when a run is free there. Four are (layouts 6, 7, 10, 11: SUNSET BAY,
+PINE RIDGE, SAKURA RING, GRAND CIRCUIT); NEON HARBOR's (8) and RED MESA's (9)
+are in the extra 2 MB's slow lanes, which costs `fgt_stream` two clocks a
+byte more on its four slices a frame (§5 has the frame scans). The car
+frames' claim shrank from 44 windows to the 40 its 1,298,432 bytes of
+frames fill, to give the fast lanes the room.
+
+**How the race selects one.** `fgtf_select` (fgt_floor) reads the layout's
+first world bank and window address from two far tables (`fgt_world_bank`,
+`fgt_world_addr`, main.asm) into `FGT_WBANK` and `FGT_WBASE`: a chunk's bank
+is `FGT_WBANK + (row >> 6)`, its row at `FGT_WBASE + (row & 63) * 512` —
+`$8000` in an upper-half lane, `$0000` in a lower one, so every reader adds
+the base rather than assuming `$8000`: the seed upload, the column kernel
+(its Y cursor carries the base), the surface read under each car
+(`fgtr_surface`, `fgtl_fsurf`). The row kernel's MVN names its source bank in
+its operand: with twelve layouts in banks the allocator chose a stub per
+chunk would be 96 of ROM0, so the one stub is in work RAM (`US_MVN`,
+`MVN $7E,src; RTS`, written at `fgts_arm`, its bank byte patched per span),
+reached by the same `jmp (ST_K0)` — low work RAM is mirrored in the code
+bank `$80`. ROM0 came out 910 B lighter (the stub table, and the grid,
+path-count and line tables moved to far data).
+
+**The rivals' tables.** The station blob outgrew a window: it is one 64 KB
+bank of the extra 2 MB (`fgt_lines_st_lo`, window 63, `$5F:0000`, and
+`fgt_lines_st_hi`, window 31, `$1F:8000` = `$5F:8000`, both pinned), every
+read `lda f:FGTL_ST, x` long-indexed across the halves (fgt_lines asserts
+the pair). Sections byte-identical to one already baked are not stored twice
+(SUNSET BAY's revisit points at its first visit's). Up to two runs of dirt
+cells a layout (`LB_DF/LB_DT`, `LB_DF2/LB_DT2`; fgtl_pace compares both).
+
+**Dirt that is not painted is refused.** Only the desert theme painted dirt
+until now; a `dirt` stretch declared elsewhere changed the path's speeds
+and the rivals' pacing but not the floor. `tracks_convert` now refuses a
+layout whose dirt stretch's centre line is dirt on the floor under less than
+95 % of it (`check_dirt_painted`). PINE RIDGE's alpine theme has its own
+dirt paint, drawn only on a layout with dirt.
+
+**Records.** Each layout has its own course record (`CR_*`: twelve, 76
+bytes) and personal best. A first visit's best is the career block's
+`SV_PB` as before; a revisit's is in a battery block of its own,
+`fgt_rvpb_ram` (`RV_*`, 16 bytes a career, its own magic 'P' and checksum),
+read with the career (`fgsv_rv_read_far`), written with it, erased with it —
+so the career block keeps its layout and format, and an int19 career loads
+byte for byte (no revisit best yet). The course-record block grew, so an
+int19 battery's fails its check and is re-seeded (`rec_seeds.py`: a seed a
+layout, from the rivals designed for that layout's events).
 
 ---
 

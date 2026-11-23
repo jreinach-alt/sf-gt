@@ -287,9 +287,11 @@ SV_LEVEL   = 52                 ; (max modes) the difficulty level, 0..10
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
-SV_PB      = 54                 ; u16 x FGT_N_TRACKS (54..65): the career's
-                                ; best lap on each circuit, in race ticks (1/60
-                                ; s; 0 = no lap there yet). Lap times and
+SV_PB      = 54                 ; u16 x FGT_N_CIRCUITS (54..65): the career's
+                                ; best lap on each circuit's FIRST visit (track
+                                ; layouts 0..5), in race ticks (1/60 s; 0 = no
+                                ; lap there yet); (revisits) a revisit's is in
+                                ; the career's RV block (RV_*). Lap times and
                                 ; records: design.md §3
 SV_FINAL   = 66                 ; each garage car's final drive (int9 M2): two
                                 ; bits a slot, slot k at bits 2k..2k+1 — 0
@@ -321,11 +323,17 @@ FGT_SLOT_DEBUG = $FF            ; US_SLOT in a DEBUG session: no slot of the
                                 ; battery's (fgt_save writes nothing to a slot
                                 ; past FGT_SLOTS, so it cannot alias one)
 .assert FGT_SLOT_DEBUG >= FGT_SLOTS && FGT_SLOT_DEBUG < 256, error, "forge_gt: the DEBUG session's slot is a real slot"
-SV_SIZE    = 72                 ; (64 until format 4). The battery's claims
-                                ; (three of these and the course records) are
-                                ; held to 256 bytes: an SRAM claim past $FF
-                                ; makes allocator/no_literals.py read every
-                                ; "#256" in the tree as that claim's address
+SV_SIZE    = 72                 ; (64 until format 4)
+; --- (revisits) a career's revisit best laps (state.toml `rvpb`; battery
+; claim fgt_rvpb_ram, RV_SIZE a slot, beside the careers' fgt_save_ram) ------
+; A block of its own, so the career block keeps its layout and format: a
+; career saved before the revisits has no valid RV block (its magic or sum
+; fails) and reads as no revisit best lap anywhere. Erased with the career.
+RV_MAGIC   = 0                  ; 'P', then the save format's version
+RV_SUM     = 2                  ; u16: the magic plus every word from RV_PB on
+RV_PB      = 4                  ; u16 x FGT_N_CIRCUITS: the best lap on each
+                                ; revisit layout (6 + circuit), race ticks
+RV_SIZE    = RV_PB + FGT_N_CIRCUITS * 2
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
 SVC_PAINT  = 1
 SVC_PARTS  = 2                  ; 24-bit mask of fitted parts
@@ -349,18 +357,19 @@ FGT_PAINT_OWN = 255             ; above that keeps the model's own colours
 .assert SV_CARS + FGT_GARAGE * SVC_REC = SV_BEST, error, "forge_gt.inc: the garage does not end where the best-place table starts"
 
 ; --- the course records (state.toml `rec`; battery claim fgt_rec_ram) -------
-; One block for the whole cartridge, shared by every career: each circuit's
-; quickest lap and the three initials of the career that set it. Its own
+; One block for the whole cartridge, shared by every career: each track
+; layout's quickest lap (revisits: twelve, a circuit's revisit its own) and
+; the three initials of the career that set it. Its own
 ; magic word ('R', then FGT_SAVE_VERSION) and checksum, like a career's; a
 ; block that fails either is seeded again from fgt_rec_seed (GENERATED,
 ; tools/fgt/rec_seeds.py). Erasing a career does not touch it.
 CR_MAGIC   = 0                  ; 'R', then the save format's version
 CR_SUM     = 2                  ; u16: the magic plus every word from CR_TAB on
-CR_TAB     = 4                  ; FGT_N_TRACKS records of CR_REC bytes:
+CR_TAB     = 4                  ; FGT_N_TRACKS records (a layout each) of CR_REC bytes:
 CRR_TIME   = 0                  ;   u16: the record, race ticks
 CRR_NAME   = 2                  ;   the holder's three initials (ASCII)
 CR_REC     = 6                  ;   (and a zero byte)
-CR_SIZE    = CR_TAB + FGT_N_CIRCUITS * CR_REC   ; (revisits, interim: a record a circuit)
+CR_SIZE    = CR_TAB + FGT_N_TRACKS * CR_REC
 FGT_MAX_LAPS = 6                ; the most laps an event has (US_LAPT's size)
 RES_NEW_PB = 1                  ; (bit 0) US_RES_REC: the race's best lap was a new personal best...
 RES_NEW_CR = 2                  ; (bit 1) ...and a new course record

@@ -716,7 +716,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_persp` | **feature** | unused | `dp`&times;2, `wram`, `hdma`&times;2, `reg` | `fgt_rom` |
 | `fgt_race` | **game_logic** | unused | `dp`, `reg` | `fgt_persp`, `fgt_stream`, `fgt_floor`, `fgt_rom`, `fgt_game_rom` |
 | `fgt_rom` | **blob** | unused | `rom`&times;6 | &mdash; |
-| `fgt_save` | **feature** | unused | `sram`&times;2 | &mdash; |
+| `fgt_save` | **feature** | unused | `sram`&times;3 | &mdash; |
 | `fgt_screen` | **feature** | unused | `vram`&times;5, `cgram`, `dp`&times;2, `wram`&times;2, `hdma`, `dma_init`, `reg`, `dma` | `fgt_ui_rom` |
 | `fgt_show` | **feature** | unused | `vram`, `cgram`&times;2, `oam`, `dp`, `hdma`, `dma_init`, `reg`, `dma` | `oam_sprites`, `fgt_cars_rom`, `fgt_ui_rom` |
 | `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;2 | `fgt_tracks`, `fgt_floor` |

@@ -256,8 +256,14 @@ def load_map(path: Path) -> tuple[list[tuple[int, int]], list[dict], dict]:
     d = json.loads(path.read_text())
     io = [(a, b) for a, b in d["spaces"]["io_allowed"]]
     placements = list(d.get("globals", []))
+    # (forge_gt revisits) where the battery window is on THIS cartridge's map
+    # (spaces.sram_base_addr: $70:0000 on LoROM, $A0:6000 on forge_gt's
+    # ExHiROM): an SRAM claim's literal is its CPU address, not its offset
+    sram_base = d["spaces"].get("sram_base_addr", 0x700000)
     for sc in d.get("scenes", {}).values():
         placements += sc.get("placements", [])
+    placements = [dict(p, sram_base=sram_base) if p.get("class") == "sram" else p
+                  for p in placements]
     return io, placements, d
 
 
@@ -297,9 +303,13 @@ def _allocated_hit(value: int, placements: list[dict]) -> str | None:
             # $70-long form is ALWAYS a finding — nothing but the battery
             # window lives at $70xxxx, so the literal can only be a
             # hand-narrated save address.
-            if start <= value < end and value >= 0x100:
-                return f"SRAM claim {p['sym']} [${start:04X}..${end:04X})"
-            long_start, long_end = 0x700000 + start, 0x700000 + end
+            # (the window's CPU address: spaces.sram_base_addr, load_map —
+            # $70:0000 on LoROM, where the offset IS the 16-bit address)
+            base = p.get("sram_base", 0x700000)
+            b16 = base & 0xFFFF
+            if b16 + start <= value < b16 + end and value >= 0x100:
+                return f"SRAM claim {p['sym']} [${b16 + start:04X}..${b16 + end:04X})"
+            long_start, long_end = base + start, base + end
             if long_start <= value < long_end:
                 return (f"SRAM claim {p['sym']} "
                         f"[${long_start:06X}..${long_end:06X})")
