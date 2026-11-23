@@ -30,6 +30,7 @@ import trackgeom as TG  # noqa: E402
 WORLD = 4096
 ROAD, KERB, GRASS, SAND, WALL = 0, 1, 2, 3, 4
 SUNSET, SUNSET_REV = 0, 6
+INC = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 REVISIT_EVENT = {"PRO TROPHY 1": 0, "WORLD GP 2": 1, "PRO TROPHY 3": 2,
                  "WORLD GP 1": 3, "PRO TROPHY 2": 4, "GRAND FINAL": 5}
 
@@ -424,3 +425,167 @@ def test_the_players_car_drives_the_revisits_dirt(event, t, shot):
     assert sorted(seen) == [0, 1], seen
     for k, v in seen.items():
         assert v.count(SURF_DIRT) >= 0.9 * len(v), (k, v)
+
+
+# ---- GRAND CIRCUIT reversed: the GRAND FINAL ----------------------------------------
+GC, GC_REV = 5, 11
+
+
+def test_the_grand_finals_layout_is_grand_circuit_driven_the_other_way():
+    """The reversed layout's centre line is the first visit's control points
+    in reverse driving order (so it runs the other way round), the main
+    straight driven south from Turn One, the grid behind the start line in
+    the new direction; every corner complex is walled behind its kerb on both
+    sides (`pockets`), and every arc of the layout is in one."""
+    base, rev = track_defs.TRACKS[GC], track_defs.TRACKS[GC_REV]
+    assert rev.get("reversed") and sorted(rev["pts"]) == sorted(base["pts"])
+    cl0, cl1 = TG.from_def(base), TG.from_def(rev)
+    assert cl0.clockwise != cl1.clockwise
+    assert abs(cl0.length - cl1.length) < 1.0
+    meta = D.equates(D.ASSETS / f"fgt_track{GC_REV}_meta.inc")
+    P = f"FGT_TRACK{GC_REV}_"
+    h = meta[P + "START_HEADING"] * 2 * np.pi / 256
+    fwd = (np.sin(h), -np.cos(h))
+    assert fwd[1] > 0.99, f"the reversed grid does not face south: {fwd}"
+    assert abs(meta[P + "START_X"] - 560) < 16
+    for g in range(6):
+        gx, gy = meta[P + f"GRID{g}_X"], meta[P + f"GRID{g}_Y"]
+        behind = (gx - meta[P + "START_X"]) * fwd[0] + (gy - meta[P + "START_Y"]) * fwd[1]
+        assert behind < -8, (g, behind)
+    pockets = {(a, b) for a, b, *_ in rev["fields"]["pockets"]}
+    assert pockets == set(track_defs.REVERSED_GC_COMPLEXES)
+    assert all(len(p) == 4 and p[2] == "kerb" for p in rev["fields"]["pockets"]), \
+        "a complex walled on one side only"
+    arcs = {p.vertex for p in cl1.pieces if p.kind == "A"}
+    walled = {v for a, b in pockets for v in range(a, b + 1)}
+    assert arcs <= walled, sorted(arcs - walled)
+
+
+def chevron_mask(t: int):
+    import json
+    from PIL import Image
+    img = np.asarray(Image.open(HERE.parent / f"art/fgt/tracks/track{t}_top.png"))
+    mats = json.loads((HERE.parent / f"art/fgt/tracks/track{t}_materials.json").read_text())["materials"]
+    return np.isin(img, [m["index"] for m in mats if m["name"] == "chevron"])
+
+
+def test_the_reversed_floor_has_its_chevrons_before_each_corner_in_the_new_direction():
+    """The render the floor is converted from (palette index = material):
+    before every tight corner (R <= the theme's chevron_rmax 120) reached from
+    a straight long enough IN THE NEW DIRECTION, the 72..216 texels before it
+    hold the corner-chevron paint; and the first visit's chevrons are not the
+    reversed layout's (they sit before the other end of each corner)."""
+    m1 = chevron_mask(GC_REV)
+    cl = TG.from_def(track_defs.TRACKS[GC_REV])
+    checked = 0
+    for i, p in enumerate(cl.pieces):
+        prev = cl.pieces[i - 1]
+        if p.kind != "A" or p.radius > 120 or prev.kind != "S" or prev.length < 150 + 60:
+            continue
+        a, _ = cl.piece_range(i)
+        hits = 0
+        for back in range(72, 216, 8):
+            j = cl.at_s((a - back) % cl.length)
+            x, y = int(cl.x[j]) % WORLD, int(cl.y[j]) % WORLD
+            hits += int(m1[max(0, y - 12):y + 12, max(0, x - 12):x + 12].any())
+        assert hits >= 4, f"no chevrons before the corner at control point {p.vertex}"
+        checked += 1
+    assert checked >= 4
+    m0 = chevron_mask(GC)
+    assert (m0 & m1).sum() < 0.2 * m1.sum(), "the reversed layout's chevrons are the first visit's"
+
+
+def test_the_grand_final_is_raced_the_other_way_round():
+    """Driven (the scripted driver, no teleport) on the GRAND FINAL: the Mode 7
+    map is layout 11's world; the car counts a lap the new way round (LAP 1 ->
+    2) with WRONG WAY never raised; the start and a walled complex are
+    screenshotted. Then turned round and driven the first visit's way, the
+    race raises WRONG WAY (US_WRONG past FGT_WRONG_HOLD); and SELECT puts the
+    car back on the line facing the reversed path's heading."""
+    out = Path.home() / "gt_resume" / "revisits_shots"
+    out.mkdir(parents=True, exist_ok=True)
+    hold = INC["FGT_WRONG_HOLD"]
+    cl = TG.from_def(track_defs.TRACKS[GC_REV])
+    arcs = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
+    shots = {}
+    with Session() as s:
+        race(s, event_index("GRAND FINAL"), model=7)
+        assert s.u8("US_TRACK") == GC_REV
+        s.screenshot(out / "grand_final_reversed_start_grid.png")
+        path = s.g.load_path(GC_REV)
+        worst = [0]
+
+        def on_frame(f, g):
+            if g.race("US_PHASE") != 1:
+                return
+            worst[0] = max(worst[0], g.race("US_WRONG"))
+            c = g.cars()[0]
+            if f % 90 == 0:
+                D.assert_floor_matches_world(s, GC_REV, f"frame {f}")
+            if f == 200:
+                s.screenshot(out / "grand_final_reversed_start_away.png")
+            if c["LAP"] >= 2:
+                raise Stop
+            j = int(np.argmin(np.hypot(((cl.x - c["X"] + 2048) % WORLD) - 2048,
+                                       ((cl.y - c["Y"] + 2048) % WORLD) - 2048)))
+            for name, v in (("east_hairpin", 11), ("esses", 14), ("chicane", 5)):
+                a, _b = arcs[v]
+                if a - 150 <= cl.s[j] <= a and name not in shots:
+                    shots[name] = f
+                    s.screenshot(out / f"grand_final_reversed_{name}_walled.png")
+
+        with pytest.raises(Stop):
+            s.g.drive(on_frame=on_frame)
+        assert worst[0] == 0, f"WRONG WAY counted {worst[0]} ticks on a lap the right way round"
+        assert len(shots) == 3, shots
+        # ---- turned round: the first visit's way is the wrong way now --------
+        h0 = s.g.cars()[0]["H"]
+        for _ in range(500):
+            c = s.g.cars()[0]
+            if ((c["H"] - h0) & 0xFFFF) in range(0x7E00, 0x8200):
+                break
+            s.m.advance(1, pad1={"left": True, "b": c["SPD"] < 180})
+        got = 0
+        for _ in range(200):
+            s.m.advance(1, pad1={"b": True})
+            got = max(got, s.g.race("US_WRONG"))
+        assert got >= hold, f"driving the old way round counted {got} ticks (WRONG WAY at {hold})"
+        # ---- the rescue faces the reversed line -----------------------------------
+        s.m.advance(1, pad1={"select": True})
+        s.m.advance(2)
+        c = s.g.cars()[0]
+        want = path[c["WP"] % len(path)][2] << 8
+        err = ((c["H"] - want + 32768) & 0xFFFF) - 32768
+        assert abs(err) < 0x1800, f"rescued facing {c['H']:#x}, the reversed line {want:#x}"
+
+
+# ---- the new walled corners cannot be cut (converged probes) -------------------------
+# (revisits) every corner a revisit BUILT — NEON HARBOR's and SAKURA RING's
+# bus-stops, every complex of the reversed GRAND CIRCUIT — walled right
+# behind its kerb when it was built, so no grass or run-off line may beat the
+# clean one; a wall slide is accepted (the owner). Each complex's lines are
+# its converged probe's (<resume>/revisits_tools/probe_rv.py, int14's p14.py:
+# a seed grid, then a coordinate descent of the clean and the off-road
+# classes until a whole pass improves neither, every run from one restored
+# state): its best clean, best wall-only and quickest off-tarmac lines, and
+# the coarse flat grid (pick_lines_rv.py). (layout, event, model at its
+# ceiling, v0, v1, before, after, lines) — round 4's sweep_runs.
+REVISIT_WALLED = {}
+try:
+    from fgt_revisits_lines import REVISIT_WALLED  # noqa: F401,E402  (generated: the probes' lines)
+except ImportError:
+    pass
+
+
+@pytest.mark.parametrize("which", sorted(REVISIT_WALLED))
+def test_the_revisits_new_corners_cannot_be_cut(which):
+    """The owner's binding rule, whole (round 4's no_shortcut), through each
+    corner complex a revisit built: no line with a tick on grass, sand or
+    run-off is quicker than the best clean line, and one off the road 15
+    ticks or more is a quarter of a second slower; wall slides are accepted
+    (their gain printed); the drivers as they drive get through."""
+    import builds as BB
+    import test_forge_gt_round4 as R4
+    layout, event, model, v0, v1, before, after, lines = REVISIT_WALLED[which]
+    runs = R4.sweep_runs(layout, event, model, v0, v1, before, after, lines)
+    R4.no_shortcut(f"{which}, {BB.describe(model, BB.ceiling(model))}", runs)

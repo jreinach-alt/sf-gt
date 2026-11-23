@@ -286,7 +286,36 @@ def revisit(c: int) -> dict:
         f["pockets"] = f["pockets"] + ((11, 14, "kerb", 120.0),)
         d["fields"] = f
         d["blurb"] = "blossom park speedway — a bus-stop on each straight and the Lantern Step"
+    elif c == 5:
+        # GRAND CIRCUIT, the GRAND FINAL: driven the other way round (the
+        # owner liked "the reversed track idea, that's a good compact
+        # solution"). The same control points in reverse driving order; the
+        # main straight is driven south, the start line and the grid 900
+        # texels down it; the chevrons, kerbs and start chequer are drawn for
+        # the new direction (scene_core draws them from the centre line); the
+        # path, the lines, the waypoints' headings (laps, rescue, WRONG WAY)
+        # are the reversed centre line's. In this direction every corner is
+        # new, so EVERY complex is walled right behind its kerb on both sides,
+        # 180 texels either side (no grass or run-off line may beat the clean
+        # one; a wall slide is accepted): 219 floor tiles (the walls replace
+        # the sand run-off's edges)
+        p = d["pts"]
+        order = [1, 0] + list(range(16, 1, -1))
+        d["pts"] = [p[i] for i in order]
+        d["start"] = (0, 900)
+        d["fields"] = dict(pockets=tuple(
+            (a, b, "kerb", 180.0) for a, b in REVERSED_GC_COMPLEXES))
+        d["reversed"] = True
+        d["blurb"] = "purpose-built grand prix track — the final, driven the other way round"
     return d
+
+
+# (revisits) the reversed GRAND CIRCUIT's corner complexes, by its own control
+# points: Turn One, Paddock Bend, the Back Stretch and the Lake, the Clubhouse /
+# chicane / Infield right, the West Hairpin, the Stadium, the East Hairpin,
+# the Flat Right, the Esses
+REVERSED_GC_COMPLEXES = ((0, 0), (1, 1), (2, 3), (4, 7), (8, 9), (10, 10), (11, 12),
+                         (13, 13), (14, 16))
 
 
 for _t in TRACKS:
