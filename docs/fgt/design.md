@@ -833,6 +833,13 @@ of that rival's pace (`fgtl_pslow`: stopped, spun, crawling) — is:
   the strip it goes to, not the one it left (`fgtl_rway`), until four
   stations by; then home as any pass goes home (counted in `US_PASSN`).
 
+The way round is cold (a rival meets a stopped player's car seldom), so its
+body — `fgtl_round_far`, `fgtl_froad`, `fgtl_fsurf` — is far code, entered
+by `jsl` and back into `$80` through ten thunks (`fgtl_*_l`): in `$80` it
+first cost 927 B and left the FGT_PROFILE build 147 B free, under
+rom0-check's margin. ROM0 now 443 B dearer (1,027 B free; FGT_PROFILE 637),
+FARCODE 547 B (18,985 B free).
+
 A player's car at a quarter of a rival's pace or more is passed by the
 let-by's rule as before (0.6: above). Measured (`tests/fgt_lines_cases.py
 pstop`, `tests/test_forge_gt_stopped.py`): ROOKIE CUP 2 and STREET CUP 1,

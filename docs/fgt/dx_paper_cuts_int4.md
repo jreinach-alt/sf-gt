@@ -1315,3 +1315,10 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   `git add -p`:** kept the full file in the scratchpad, wrote the first
   commit's version (the second item's paragraphs taken out by a script),
   committed, restored. ~5 min.
+- **surprise / MEDIUM — the shipping build's rom0-check passed and the
+  FGT_PROFILE one failed** (537 B free against 147: the profile build is
+  ~390 B dearer in ROM0). The new rival code first went into `$80` whole
+  (927 B); only the profile link said ROM0 was out of margin, after the
+  stopped tests had started on that ROM. Moved the cold path to FARCODE
+  with thunks (net 443 B in ROM0) and restarted the tests. Run
+  `make rom0-check` before the long suites, not after. ~20 min.

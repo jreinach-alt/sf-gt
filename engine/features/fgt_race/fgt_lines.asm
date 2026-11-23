@@ -3598,6 +3598,11 @@ fgtl_dpl:
     asl
     rts
 
+; (stopped player) the way round is cold — a car meets a stopped player's
+; car seldom — so it is far code (ROM0 has no room for it: design.md
+; section 3), entered by jsl, back into $80 through the thunks below.
+.pushseg
+.segment "FARCODE"
 ; --- fgtl_froad: is the road there, across from car Y? ----------------------
 ; The floor (the world in ROM, through the circuit's surface table, as
 ; fgtr_surface reads it) at A and A -+ 5 texels across from car Y's point
@@ -3647,7 +3652,7 @@ fgtl_froad:
     .endrepeat
     pha                                 ; [d]
     ldy a:CAR_NX, x
-    jsr fgtl_dn                         ; across, on x (1/16 texel)
+    jsl fgtl_dn_l                         ; across, on x (1/16 texel)
     .repeat 4
         cmp #$8000
         ror
@@ -3657,7 +3662,7 @@ fgtl_froad:
     pha                                 ; [x]
     lda 3, s
     ldy a:CAR_NY, x
-    jsr fgtl_dn
+    jsl fgtl_dn_l
     .repeat 4
         cmp #$8000
         ror
@@ -3761,12 +3766,12 @@ fgtl_fsurf:
 ; LN_CY0, LN_CY1, LN_CAR, LN_U1X, LN_U1Y, LN_D0, LN_D1, RC_MAG, RC_SGN; X kept.
 ; WIDTH-RISK: the line being looked at is pushed and pulled once a candidate
 ; (A16 throughout, I16: phy / ply, two bytes each).
-fgtl_round:
+fgtl_round_far:
     .a16
     .i16
-    jsr fgtl_prel
+    jsl fgtl_prel_l
     bcs :+
-    rts
+    rtl
 :   .a16
     .i16
     stz a:LN_CY1                        ; the swerve: 64 texels (0) or 32
@@ -3775,7 +3780,7 @@ fgtl_round:
     bcs :+
     cmp #FGT_LN_RNEAR
     bcs @short
-    rts                                 ; (too near: it waits)
+    rtl                                 ; (too near: it waits)
 @short:
     .a16
     .i16
@@ -3783,10 +3788,10 @@ fgtl_round:
     sta a:LN_CY1
 :   .a16
     .i16
-    jsr fgtl_pacr
+    lda a:CAR_D16    
     sta a:LN_H0                         ; p: the player's car across
     txy
-    jsr fgtl_across
+    jsl fgtl_across_l
     sec
     sbc a:LN_H0
     sta a:LN_H1                         ; this car less p
@@ -3798,7 +3803,7 @@ fgtl_round:
     .i16
     phy
     tya
-    jsr fgtl_xok                        ; (not across a split's island)
+    jsl fgtl_xok_l                        ; (not across a split's island)
     ply
     bcs :+
     jmp @nk
@@ -3806,7 +3811,7 @@ fgtl_round:
     .i16
     phy
     tya
-    jsr fgtl_dpl                        ; q0: the line at the player's car
+    jsl fgtl_dpl_l                        ; q0: the line at the player's car
     ply
     sec
     sbc a:LN_H0
@@ -3879,7 +3884,7 @@ fgtl_round:
     pha                                 ; [E]
     phy                                 ; [the line]
     tya
-    jsr fgtl_dat                        ; the line where this car is, and E
+    jsl fgtl_dat_l                        ; the line where this car is, and E
     clc
     adc 3, s
     pha                                 ; [q here]
@@ -3903,7 +3908,7 @@ fgtl_round:
     .a16
     .i16
     pla                                 ; q here: its strip clear beside
-    jsr fgtl_clear                      ;  this car?
+    jsl fgtl_clear_l                      ;  this car?
     ply
     pla
     sta a:LN_T1                         ; (E; C kept)
@@ -3937,11 +3942,11 @@ fgtl_round:
     lda a:LN_CY0
     cmp #$7FFF
     bne :+
-    rts                                 ; (nowhere to go round: it follows)
+    rtl                                 ; (nowhere to go round: it follows)
 :   .a16
     .i16
     ldy #0
-    jsr fgtl_gap                        ; (the gap, for the pass's gain check)
+    jsl fgtl_gap_l                        ; (the gap, for the pass's gain check)
     and #255
     sta a:LN_T0
     lda a:LN_D0                         ; E in quarter texels, CF_PGAP's high
@@ -3959,9 +3964,75 @@ fgtl_round:
     ora #(PS_ON | PS_ROUND)             ; (car 0: no PS_CAR bits)
     sta a:CAR_PASS, x
     lda a:LN_CX1
-    jsr fgtl_switch
-    jmp fgtl_rejoin                     ; (the swerve, though the line be its
+    jsl fgtl_switch_l
+    jsl fgtl_rejoin_l                   ; (the swerve, though the line be its
+    rtl
                                         ;  own: no offset to rejoin from yet)
+
+.popseg
+
+; --- the far code's thunks into $80 (fgtl_round_far and its own) -----------
+; name_l: jsr name / rtl, the same registers and widths in and out.
+; In/out A16 I16.
+fgtl_prel_l:
+    .a16
+    .i16
+    jsr fgtl_prel
+    rtl
+fgtl_across_l:
+    .a16
+    .i16
+    jsr fgtl_across
+    rtl
+fgtl_xok_l:
+    .a16
+    .i16
+    jsr fgtl_xok
+    rtl
+fgtl_dpl_l:
+    .a16
+    .i16
+    jsr fgtl_dpl
+    rtl
+fgtl_dat_l:
+    .a16
+    .i16
+    jsr fgtl_dat
+    rtl
+fgtl_clear_l:
+    .a16
+    .i16
+    jsr fgtl_clear
+    rtl
+fgtl_gap_l:
+    .a16
+    .i16
+    jsr fgtl_gap
+    rtl
+fgtl_switch_l:
+    .a16
+    .i16
+    jsr fgtl_switch
+    rtl
+fgtl_rejoin_l:
+    .a16
+    .i16
+    jsr fgtl_rejoin
+    rtl
+fgtl_dn_l:
+    .a16
+    .i16
+    jsr fgtl_dn
+    rtl
+
+
+; --- fgtl_round: its entry in $80 (the body is far: fgtl_round_far) --------
+; In/out as fgtl_round_far. A16 I16.
+fgtl_round:
+    .a16
+    .i16
+    jsl fgtl_round_far
+    rts
 
 ; --- fgtl_meas: the car directly ahead, and this car's pace over it ---------
 ; The owner: rivals "pass each other when needed" — a car GENUINELY quicker
