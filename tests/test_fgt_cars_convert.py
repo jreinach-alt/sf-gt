@@ -258,7 +258,7 @@ def test_the_checked_in_art_converts_and_decodes_back(tmp_path):
     r = subprocess.run([sys.executable, str(TOOL), "--src", str(ART), "--out", str(tmp_path)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    for m in range(8):
+    for m in [str(m) for m in range(8)] + ["1r"]:            # (1r: the SPARRA RS's set R)
         for t, (bw, bh, _) in enumerate(G.TIERS):
             px = np.asarray(Image.open(ART / "frames" / f"car{m}_t{t}.png"))
             blob = np.frombuffer((tmp_path / f"fgt_car{m}_t{t}.bin").read_bytes(), np.uint8)
@@ -332,54 +332,114 @@ def solid_square(mask: np.ndarray, k: int) -> bool:
     return any(mask[y:y + k, x:x + k].all() for y in range(h - k + 1) for x in range(w - k + 1))
 
 
-SEAT_L, SEAT_R = 6, 8                        # the SPARRA RS's left / right seat's helmet
+def seat_parts(lf: np.ndarray, rf: np.ndarray):
+    """The seats of one SPARRA RS frame in its two sets (set L: the driver in
+    the car's left seat; set R: in its right): where the two differ, each
+    set's helmet (its largest lamp-white patch there) and its other
+    lamp-white pixels there (his gloves)."""
+    d = lf != rf
+    out = []
+    for fr in (lf, rf):
+        white = (fr == LAMP) & d
+        helmet = largest_blob(white)
+        out.append((helmet, white & ~helmet))
+    return out
 
 
-@pytest.mark.parametrize("rel,solid_to", [("frames/car1_t0.png", 21), ("showroom/frames/show_car1.png", 12)])
-def test_the_sparra_rs_has_a_figure_in_each_seat(rel, solid_to):
+@pytest.mark.parametrize("stem,solid_to,min_px", [("frames/car1{}_t0.png", 21, 12),
+                                                  ("showroom/frames/show_car1{}.png", 12, 7)])
+def test_the_sparra_rs_has_two_frame_sets_its_driver_in_one_seat(stem, solid_to, min_px):
     """The SPARRA RS's driver changes seats with the units (mph: the car's
     left, km/h: its right), and the engine mirrors half the angles, so the
-    frames hold a figure in EACH seat, each helmet in an entry of its own —
-    6 the car's left seat's, 8 its right's — which the engine paints lamp
-    white (the driver) or trim grey (a headrest). From the art alone:
+    model is rendered twice: set L (car1_...) with him in its left seat and
+    set R (car1r_...) in its right, each with arms, white gloves and a wheel,
+    the other seat empty. From the art alone (the race's tier 0 and the
+    turntable):
 
-    - in every view from dead astern to the flank (race a = 0..21, the
-      turntable's 0..12, where the low camera starts to hide the far seat
-      behind the near one) each entry's largest patch holds a solid 3 x 3
-      helmet shell, and in every view each entry has a patch of 4 px or more;
-    - from behind (a = 0) the car's left seat is the picture's left: entry
-      6's patch lies wholly left of the centre seam, entry 8's wholly right,
-      and the two are mirror images; head-on (a = 32) the other way about;
-    - no other entry-6 / 8 pixel is left in the frame but those two figures'
-      helmets (the model's glass gave the two entries up)."""
-    px = np.asarray(Image.open(ART / rel))
+    - the two sets differ at every angle (the seats), and there each set's
+      largest lamp-white patch is the helmet: from dead astern to the flank
+      (race a = 0..21, the turntable's 0..12) a shell of 12 px or more (7 on
+      the turntable's smaller car) holding a solid 2 x 2 block;
+    - from behind (a = 0) set L's helmet lies wholly left of the centre
+      seam and set R's wholly right; head-on (a = 32) the other way about;
+      and set R's two end-on views are set L's mirrored, pixel for pixel;
+    - the empty seat shows no figure: where the other set has its helmet,
+      this set has no lamp white at all;
+    - his gloves are drawn: lamp-white pixels of the seats besides the
+      helmet, near it, in at least eight views of each set."""
+    lpx = np.asarray(Image.open(ART / stem.format("")))
+    rpx = np.asarray(Image.open(ART / stem.format("r")))
+    assert lpx.shape == rpx.shape == (lpx.shape[0], 33 * 64)
+    gloved = [0, 0]
     for a in range(33):
-        fr = px[:, a * 64:(a + 1) * 64]
-        for seat in (SEAT_L, SEAT_R):
-            blob = largest_blob(fr == seat)
-            assert blob.sum() >= 4, f"{rel} angle {a}: seat {seat}'s helmet is {blob.sum()} px"
+        lf, rf = lpx[:, a * 64:(a + 1) * 64], rpx[:, a * 64:(a + 1) * 64]
+        assert (lf != rf).any(), f"{stem} angle {a}: the two sets are the same"
+        (lh, lg), (rh, rg) = seat_parts(lf, rf)
+        for k, (fr, helmet, gloves, other) in enumerate(((lf, lh, lg, rh), (rf, rh, rg, lh))):
+            what = f"{stem.format('r' if k else '')} angle {a}"
+            assert helmet.sum() >= 4, f"{what}: the helmet is {helmet.sum()} px"
             if a <= solid_to:
-                assert solid_square(blob, 3), f"{rel} angle {a}: no solid helmet in entry {seat}"
-            rest = (fr == seat) & ~blob
-            assert rest.sum() <= 5, f"{rel} angle {a}: {rest.sum()} stray entry-{seat} pixels"
+                assert helmet.sum() >= min_px and solid_square(helmet, 2), \
+                    f"{what}: the helmet is {helmet.sum()} px, not a solid shell"
+            assert not ((fr == LAMP) & other).any(), f"{what}: lamp white in the empty seat"
+            if gloves.any():
+                ys, xs = np.nonzero(helmet)
+                gy, gx = np.nonzero(gloves)
+                assert gx.min() >= xs.min() - 8 and gx.max() <= xs.max() + 8 \
+                    and gy.min() >= ys.min() - 4 and gy.max() <= ys.max() + 10, \
+                    f"{what}: a glove pixel far from the driver"
+                gloved[k] += 1
         if a in (0, 32):
-            xl = np.nonzero(largest_blob(fr == SEAT_L))[1]
-            xr = np.nonzero(largest_blob(fr == SEAT_R))[1]
+            xl, xr = np.nonzero(lh)[1], np.nonzero(rh)[1]
             if a == 0:
-                assert xl.max() < 32 <= xr.min(), f"{rel} from behind: left x {xl}, right x {xr}"
+                assert xl.max() < 32 <= xr.min(), f"{stem} from behind: left x {xl}, right x {xr}"
             else:
-                assert xr.max() < 32 <= xl.min(), f"{rel} head-on: left x {xl}, right x {xr}"
-            assert np.array_equal(fr == SEAT_L, (fr == SEAT_R)[:, ::-1]), f"{rel} angle {a}: not mirrors"
+                assert xr.max() < 32 <= xl.min(), f"{stem} head-on: left x {xl}, right x {xr}"
+            assert np.array_equal(rf, lf[:, ::-1]), f"{stem} angle {a}: set R is not set L mirrored"
+    assert min(gloved) >= 8, f"{stem}: gloves seen in {gloved} views (set L, set R)"
 
 
-def test_no_other_model_draws_a_seat_entry_of_its_own():
-    """Only the SPARRA RS has colours of its own (paints.json "own": entries 6
-    and 8); every other model keeps the shared glass colours there, so its
-    glass still reads as glass."""
+def test_only_the_sparra_rs_has_a_second_set_and_no_model_has_colours_of_its_own():
+    """Set R exists for the SPARRA RS's every race tier, its still and its
+    turntable, and for no other model; and no model carries colours of its
+    own any more (the palette swap is gone: the SPARRA RS's glass is glass
+    again, entries 6..8 the shared ramp)."""
+    for t in range(7):
+        assert (ART / "frames" / f"car1r_t{t}.png").is_file()
+    assert (ART / "show" / "car1r_show.png").is_file()
+    assert (ART / "showroom" / "frames" / "show_car1r.png").is_file()
+    extra = {p.name for p in ART.rglob("*r_t*.png")} | {p.name for p in ART.rglob("*r_show.png")} \
+        | {p.name for p in ART.rglob("show_car*r.png")}
+    assert all(n.startswith(("car1r", "show_car1r")) for n in extra), sorted(extra)
     doc = json.loads((ART / "paints.json").read_text())
     for m, e in enumerate(doc["models"]):
-        if m == 1:
-            assert sorted(e["own"]) == ["6", "8"]
-            assert e["own"]["6"] == doc["shared"]["12"] and e["own"]["8"] == doc["shared"]["14"]
-        else:
-            assert "own" not in e, f"model {m} has colours of its own"
+        assert "own" not in e, f"model {m} has colours of its own"
+
+
+def test_the_seat_models_end_on_views_are_held_to_each_others_mirror(tmp_path):
+    """The converter on a synthetic SPARRA RS: its end-on views are each
+    lopsided (the driver sits in one seat), which it accepts; set R's are set
+    L's mirrored, which it requires — one pixel off is refused, named."""
+    pal = make_src(tmp_path / "src", models=(1,))
+    src = tmp_path / "src"
+    for t, (bw, bh, _) in enumerate(G.TIERS):
+        a = np.asarray(Image.open(src / "frames" / f"car1_t{t}.png")).copy()
+        for f in range(33):
+            a[bh // 2, f * bw + 1] = 12               # a lopsided "driver"
+        save_p(src / "frames" / f"car1_t{t}.png", a, pal)
+        r = a.copy()
+        for f in range(33):
+            r[:, f * bw:(f + 1) * bw] = a[:, f * bw:(f + 1) * bw][:, ::-1]
+        save_p(src / "frames" / f"car1r_t{t}.png", r, pal)
+    save_p(src / "show" / "car1r_show.png", np.asarray(Image.open(src / "show" / "car1_show.png")), pal)
+    one = lambda *x: subprocess.run([sys.executable, str(TOOL), "--src", str(src), "--out",  # noqa: E731
+                                     str(tmp_path / "out"), "--models", "1", *x],
+                                    capture_output=True, text=True)
+    r = one()
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "out" / "fgt_car1r_t0.bin").is_file()
+    b = np.asarray(Image.open(src / "frames" / "car1r_t3.png")).copy()
+    b[20, 32 * 32 + 5] = 7                            # set R's head-on view, off by a pixel
+    save_p(src / "frames" / "car1r_t3.png", b, pal)
+    r = one()
+    assert r.returncode == 1 and "car1r_t3.png: end-on frame 32 is not car1_t3.png's mirrored" in r.stderr
