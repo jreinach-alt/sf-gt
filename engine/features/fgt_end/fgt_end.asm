@@ -356,7 +356,10 @@ fgen_mark_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgen_mark_far"
-    lda a:US_SAV + SV_CHAMP
+    ; (int20) SV_CHAMP is the block's last byte: an A16 read AT it reads one
+    ; byte past US_SAV (work RAM nothing wrote), so read the word ENDING at it
+    lda a:US_SAV + SV_CHAMP - 1
+    xba
     and #255
     beq @none
     dec a

@@ -55,7 +55,10 @@ fgt_level_top_far:
     lda f:US_CODE_LONG
     and #255
     bne @lvall                          ; DEBUG: every level
-    lda f:US_SAV_LONG + SV_CHAMP
+    ; (int20) SV_CHAMP is the block's last byte: an A16 read AT it reads one
+    ; byte past US_SAV (work RAM nothing wrote), so read the word ENDING at it
+    lda f:US_SAV_LONG + SV_CHAMP - 1
+    xba
     and #255
     cmp #FGT_LV_HARD
     bcs :+
@@ -266,7 +269,10 @@ fgt_prog_far:
     .a16
     .i16
     pha                                 ; [1,s] the level, L
-    lda f:US_SAV_LONG + SV_CHAMP
+    ; (int20) SV_CHAMP is the block's last byte: an A16 read AT it reads one
+    ; byte past US_SAV (work RAM nothing wrote), so read the word ENDING at it
+    lda f:US_SAV_LONG + SV_CHAMP - 1
+    xba
     and #255
     cmp 1, s
     beq @run                            ; the mark is L: not won here yet
