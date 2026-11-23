@@ -4,23 +4,26 @@
 # (docs/fgt/art_bible.md section 2), packed by tools/fgt/pack.py into one
 # bank-tiled blob in which no frame straddles a window — a frame is streamed
 # into its car's VRAM slot by VBlank GP-DMA, and a DMA source cannot cross a
-# bank. The directory maps (model, tier, angle) to (window, offset).
+# bank. The directory maps (row, tier, angle) to (window, offset). Row 8 is
+# the SPARRA RS's second frame set, its driver in the car's right seat (model
+# 1's own row holds him in its left): the engine draws the set that puts him
+# on the units' side (docs/fgt/design.md §2.2, "The SPARRA RS's driver").
 name = "fgt_cars_rom"
 role = "blob"
 
 [[claims.rom]]
 name = "fgt_cars"
-bytes = 0x160000         # 44 windows
+bytes = 0x168000         # 45 windows: 9 frame rows (8 models + the SPARRA RS's set R)
 bank_tiled = true
 
 [[claims.rom]]
-name = "fgt_show"        # the showroom turntable set: 8 models x 33 angles of
-bytes = 0x48000          # 64 x 32, 32 frames a window (tools/fgt/pack.py)
-bank_tiled = true
+name = "fgt_show"        # the showroom turntable set: 9 rows (8 models + the
+bytes = 0x50000          # SPARRA RS's set R) x 33 angles of 64 x 32, 32
+bank_tiled = true        # frames a window (tools/fgt/pack.py)
 
 [[claims.rom]]
 name = "fgt_car_dir"
-bytes = 7392             # 8 x 7 x 33 x 4 B
+bytes = 8316             # 9 rows x 7 x 33 x 4 B
 dma_source = false
 
 [[claims.rom]]
