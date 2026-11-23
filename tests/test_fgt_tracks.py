@@ -45,9 +45,10 @@ TRACK_IDS = [t["id"] for t in track_defs.TRACKS]
 
 
 def test_six_tracks_with_the_bible_names():
-    assert [t["name"] for t in track_defs.TRACKS] == [
-        "SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA", "SAKURA RING",
-        "GRAND CIRCUIT"]
+    # (revisits) twelve layouts: the six circuits, then each one's revisit
+    names = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA", "SAKURA RING",
+             "GRAND CIRCUIT"]
+    assert [t["name"] for t in track_defs.TRACKS] == names + names
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)

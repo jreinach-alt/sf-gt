@@ -69,8 +69,10 @@ LB_BT  = US_LNB + 38                    ; ...its B table (a word a station),
 LB_BSIDE = US_LNB + 40                  ; ...each line's branch (bit k: line k right)
 LB_DF  = US_LNB + 42                    ; (int9) the dirt cells: from ...
 LB_DT  = US_LNB + 44                    ; ...to (exclusive; DF = DT: none)
-LB_WORDS = 23
-.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not twenty-three words"
+LB_DF2 = US_LNB + 46                    ; (revisits) a second run of dirt cells:
+LB_DT2 = US_LNB + 48                    ; ...from, to (exclusive; equal: none)
+LB_WORDS = 25
+.assert US_LNB_SIZE = LB_WORDS * 2, error, "fgt_lines: state.toml's lnb is not twenty-five words"
 CAR_ST    = US_CARS + CF_ST * FGT_CAR_STRIDE
 CAR_SF    = US_CARS + CF_SF * FGT_CAR_STRIDE
 CAR_LN    = US_CARS + CF_LN * FGT_CAR_STRIDE
@@ -111,7 +113,7 @@ CAR_PCAR  = US_CARS + CF_PCAR * FGT_CAR_STRIDE
 CAR_PACC  = US_CARS + CF_PACC * FGT_CAR_STRIDE
 CAR_ABRT  = US_CARS + CF_ABRT * FGT_CAR_STRIDE
 CAR_PGAP  = US_CARS + CF_PGAP * FGT_CAR_STRIDE
-.assert LB_WORDS * 2 = 46, error, "fgt_lines: fgtl_arm indexes fgtl_trk at track * 46"
+.assert LB_WORDS * 2 = 50, error, "fgt_lines: fgtl_arm indexes fgtl_trk at track * 50"
 FGTL_ST   = fgt_lines_st_bin
 FGTL_CELL = fgt_lines_cell_bin
 FGTL_CURVE = fgt_lines_st_bin + FGT_LN_CURVE
@@ -255,7 +257,10 @@ FGT_LN_RROLL = 32                       ; ...when it is rolling, this fast or ov
 FGT_LN_RSIDE = 2 * 16                   ; 1/16 texel: a car this nearly straight behind it
                                         ; may go round either side; else on its own side
 
-; per circuit: its sections (LB_*), copied to US_LNB at race setup
+; per layout: its sections (LB_*), copied to US_LNB at race setup. (revisits)
+; Far data: twelve layouts' tables would not fit ROM0 — read with `f:`.
+.pushseg
+.segment "FARCODE"
 fgtl_trk:
 .repeat ::FGT_N_TRACKS, TI
     .word .ident(.sprintf("FGT_LN_T%d_H", TI))
@@ -271,6 +276,7 @@ fgtl_trk:
     .word .ident(.sprintf("FGT_LN_T%d_BS", TI)), .ident(.sprintf("FGT_LN_T%d_BN", TI))
     .word .ident(.sprintf("FGT_LN_T%d_B", TI)), .ident(.sprintf("FGT_LN_T%d_BSIDE", TI))
     .word .ident(.sprintf("FGT_LN_T%d_DF", TI)), .ident(.sprintf("FGT_LN_T%d_DT", TI))
+    .word .ident(.sprintf("FGT_LN_T%d_DF2", TI)), .ident(.sprintf("FGT_LN_T%d_DT2", TI))
 .endrepeat
 ; per circuit and grid slot (0 = pole; fgtr_slot says which car takes which):
 ; the slot's station, fraction, lane and offset from the lane (8.8)
@@ -283,6 +289,7 @@ fgtl_grid:
     .word .loword(.ident(.sprintf("FGT_LN_T%d_GRID%d_LAT", TI, GI)))
   .endrepeat
 .endrepeat
+.popseg
 ; per car: the line it races on (its home)
 fgtl_car_line:
     .word 0
@@ -456,7 +463,7 @@ fgtl_arm:
     .a16
     .i16
     stz a:US_PASSN
-    .assert LB_WORDS * 2 = 46, error, "fgt_lines: fgtl_arm takes a circuit's sections as 46 bytes"
+    .assert LB_WORDS * 2 = 50, error, "fgt_lines: fgtl_arm takes a layout's sections as 50 bytes"
     lda z:FGT_TRACK
     .repeat 4
         asl
@@ -465,16 +472,16 @@ fgtl_arm:
     asl                                 ; * 32
     clc
     adc z:RC_T                          ; * 48
-    sec
-    sbc z:FGT_TRACK
-    sec
-    sbc z:FGT_TRACK                     ; track * 46 (LB_WORDS * 2; FGT_TRACK < 6)
+    clc
+    adc z:FGT_TRACK
+    clc
+    adc z:FGT_TRACK                     ; track * 50 (LB_WORDS * 2; FGT_TRACK < 12)
     tax
     ldy #0
 @lnb:
     .a16
     .i16
-    lda a:fgtl_trk, x
+    lda f:fgtl_trk, x
     sta a:US_LNB, y
     inx
     inx
@@ -506,9 +513,11 @@ fgtl_arm:
     tay
     cpx #0
     bne @rival
-    lda a:fgtl_grid + 2, y              ; the player's car on its slot's
+    tyx                                 ; (revisits: fgtl_grid is far data)
+    lda f:fgtl_grid + 2, x              ; the player's car on its slot's
     pha                                 ;  station (fgtl_ptrack tracks it)
-    lda a:fgtl_grid + 0, y
+    lda f:fgtl_grid + 0, x
+    ldx #0
     jsr fgtl_pseat
     pla
     sta a:CAR_SF
@@ -517,14 +526,27 @@ fgtl_arm:
 @rival:
     .a16
     .i16
-    lda a:fgtl_grid + 0, y
+    phx                                 ; [the car]
+    tyx                                 ; the grid record (far data)
+    lda f:fgtl_grid + 6, x
+    pha                                 ; [.., LAT]
+    lda f:fgtl_grid + 4, x
+    pha                                 ; [.., LAT, LANE]
+    lda f:fgtl_grid + 2, x
+    pha                                 ; [.., LAT, LANE, SF]
+    lda f:fgtl_grid + 0, x
+    tay                                 ; ST
+    lda 7, s
+    tax                                 ; the car again
+    tya
     sta a:CAR_ST, x
-    lda a:fgtl_grid + 2, y
+    pla
     sta a:CAR_SF, x
-    lda a:fgtl_grid + 4, y
+    pla
     sta a:CAR_LN, x                     ; its column's lane
-    lda a:fgtl_grid + 6, y
+    pla
     sta a:CAR_LAT, x                    ; ...and the slot's offset from it
+    pla                                 ; [] (X is the car)
     lda a:fgtl_car_line, x
     sta a:CAR_HOME, x
     stz a:CAR_MK, x                     ; (fgtr_arm clears the steering
@@ -1166,15 +1188,25 @@ fgtl_pace:
     beq @eased
     sta a:CAR_CELL, x
     ; (int9) the cell's surface: dirt from LB_DF to LB_DT (the bake's dirt
-    ; cells: lines_bake.py), else the road
-    ldy #SURF_ROAD
+    ; cells: lines_bake.py), (revisits) or from LB_DF2 to LB_DT2, else the
+    ; road. Once a cell or a line changes, not every tick
+    ldy #SURF_DIRT
     lda a:LN_T0
     cmp a:LB_DF
     bcc :+
     cmp a:LB_DT
-    bcs :+
-    ldy #SURF_DIRT
+    bcc @dirt
 :   .a16
+    .i16
+    cmp a:LB_DF2
+    bcc :+
+    cmp a:LB_DT2
+    bcc @dirt
+:   .a16
+    .i16
+    ldy #SURF_ROAD
+@dirt:
+    .a16
     .i16
     tya
     sta a:CAR_LSURF, x
@@ -3720,16 +3752,14 @@ fgtl_fsurf:
     clc
     adc 3, s
     clc
-    adc #ES_R_FGT_WORLD_T0_ADDR
+    adc z:FGT_WBASE                     ; (revisits) the layout's window address
     sta z:RC_PTR
     pla
     .repeat 6
         lsr
     .endrepeat
     clc
-    adc z:FGT_WCHUNK
-    clc
-    adc #ES_R_FGT_WORLD_T0_BANK
+    adc z:FGT_WBANK                     ; ...and its first chunk bank
     sep #$20
     .a8
     sta z:RC_PTR + 2

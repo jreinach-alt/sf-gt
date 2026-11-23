@@ -17,7 +17,7 @@ FGTK_HALF_WORDS = 32 * 12               ; one 32-column half of the 12 rows
 .assert FGTK_HALF_WORDS * 4 = FGT_SKY_MAP_SLOT, error, "fgt_sky: a theme's map is not two 32x12 halves"
 .assert FGT_SKY_GRAD_SLOT = FGT_SKY_GRAD_PLANE * 3, error, "fgt_sky: a theme's gradient is not three planes"
 .assert FGT_SKY_GRAD_PLANE = 224, error, "fgt_sky: the gradient is not one byte per scanline"
-.assert ES_R_FGT_SKY_CHR_CHUNKS * 4 >= FGT_N_TRACKS, error, "fgt_sky: the sky CHR blob does not hold every theme"
+.assert ES_R_FGT_SKY_CHR_CHUNKS * 4 >= FGT_N_CIRCUITS, error, "fgt_sky: the sky CHR blob does not hold every theme"
 
 ; FGTK_CHAN: stage one HDMA channel in the scene_mgr shadow.
 ; WIDTH-RISK: entry and exit A16/I16; the one A8 window is a balanced sep/rep.
@@ -92,7 +92,7 @@ fgtk_grad_off:
 ; CONTRACT fgtk_arm_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       FGT_TRACK (the theme)
+;   in:       FGT_TRACK (the layout; its circuit is the theme)
 ;   out:      BG2 CHR / map / palette and the backdrop uploaded; BG2 and the
 ;             colour-math registers written; the three gradient channels and
 ;             the BG2HOFS channel staged in the scene_mgr shadow
@@ -104,6 +104,25 @@ fgtk_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtk_arm"
+    ; (revisits) the sky is the CIRCUIT's: a revisit layout (6..11) shows its
+    ; circuit's theme. FGT_TRACK holds the theme for the body's reads, then
+    ; the layout again
+    lda z:FGT_TRACK
+    pha
+    cmp #FGT_N_CIRCUITS
+    bcc :+
+    sbc #FGT_N_CIRCUITS                 ; (carry set: the compare)
+:   .a16
+    .i16
+    sta z:FGT_TRACK
+    jsr fgtk_arm_body
+    pla
+    sta z:FGT_TRACK
+    rtl
+
+fgtk_arm_body:
+    .a16
+    .i16
     ; ---- CHR: 8 KB from chunk (theme >> 2), offset (theme & 3) * 8192 -----
     lda #ES_V_FGT_SKY_CHR
     sta a:$2116
@@ -277,7 +296,7 @@ fgtk_arm_far:
     FGTK_CHAN ES_H_FGT_GG_CH, ES_H_FGT_GG_DMAP, ES_H_FGT_GG_BBAD, ES_FGT_SKY_TABS + 8
     FGTK_CHAN ES_H_FGT_GB_CH, ES_H_FGT_GB_DMAP, ES_H_FGT_GB_BBAD, ES_FGT_SKY_TABS + 16
     FGTK_CHAN ES_H_FGT_SKY_HOFS_CH, ES_H_FGT_SKY_HOFS_DMAP, ES_H_FGT_SKY_HOFS_BBAD, FGTK_HOFS_TAB
-    rtl
+    rts
 .popseg
 
 ; --- fgtk_scroll: the two parallax scrolls from the camera heading ----------

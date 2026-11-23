@@ -237,7 +237,7 @@ def test_the_catalogue_is_playable():
         assert len({p for _m, _t, p, _d in rivals}) == 5, f"{name}: two rivals wear the same paint"
     firsts = [e[4][0] for e in CAT.EVENTS]
     assert firsts == sorted(firsts), "a later event pays its winner less than an earlier one"
-    assert {e[1] for e in CAT.EVENTS} == set(range(6)), "a circuit is never raced"
+    assert {e[1] for e in CAT.EVENTS} == set(range(12)), "a layout is never raced"
 
 
 def test_every_field_is_the_designers_own():
@@ -680,8 +680,8 @@ def test_the_minimap_survives_packing_into_the_text_layers_spare_tiles():
     eq = D.equates(D.GEN / "fgt_tracks.inc")
     slot, ntiles = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"]
     packed = (D.ASSETS / "fgt_minis.bin").read_bytes()
-    assert len(packed) == 6 * slot and ntiles == 32
-    for track in range(6):
+    assert len(packed) == 12 * slot and ntiles == 32
+    for track in range(12):
         art = (D.ASSETS / f"fgt_track{track}_mini.bin").read_bytes()
         blob = packed[track * slot:(track + 1) * slot]
         tiles, cells = blob[:ntiles * 16], blob[ntiles * 16:]

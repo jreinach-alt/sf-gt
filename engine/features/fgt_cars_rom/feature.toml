@@ -10,7 +10,8 @@ role = "blob"
 
 [[claims.rom]]
 name = "fgt_cars"
-bytes = 0x160000         # 44 windows
+bytes = 0x140000         # 40 windows (1,298,432 B of frames; (revisits) was 44:
+                         # the four spare windows hold a revisit world in fast ROM)
 bank_tiled = true
 
 [[claims.rom]]

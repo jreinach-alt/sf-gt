@@ -18,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools" / "fgt"
-N = 6
+N = 6                     # circuits: one sky each
+N_LAYOUTS = 12            # (revisits) track layouts: art/fgt/tracks/track_defs.py
 
 
 def run(*args) -> None:
@@ -34,8 +35,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     report = []
 
-    # ---- tracks --------------------------------------------------------------
-    for t in range(N):
+    # ---- tracks (every layout) ------------------------------------------------
+    for t in range(N_LAYOUTS):
         if have_art("tracks_convert.py", ROOT / "art/fgt/tracks" / f"track{t}_top.png"):
             run(TOOLS / "tracks_convert.py", "--tracks", t, "--out", out)
             report.append(f"track {t}: art")

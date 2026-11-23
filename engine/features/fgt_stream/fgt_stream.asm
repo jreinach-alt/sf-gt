@@ -3,10 +3,18 @@
 ; fgt_stream.asm — SUPERFORGE GT: leading-edge tilemap streaming, any track
 ; =============================================================================
 ; mode7_stream's structure and kernels; see that file for the long-form
-; argument. What differs is the blob: the world is one fgt_world claim holding
-; FGT_N_TRACKS worlds of eight 32 KB chunks each, and the chunk a row lives in
-; is  FGT_WCHUNK + (row >> 6)  — FGT_WCHUNK being fgt_floor's runtime "first
-; chunk of the selected track".
+; argument. What differs is the blob: a layout's world is eight 32 KB chunks
+; in consecutive banks, and the bank a row lives in is  FGT_WBANK + (row >> 6)
+; — FGT_WBANK being fgt_floor's runtime "first chunk bank of the selected
+; layout", FGT_WBASE the window address every chunk of it fills ($8000 in an
+; upper-half lane, $0000 in a lower one: allocator/rom_maps.py).
+;
+; (revisits) The row kernel's MVN names its source bank in its operand. With
+; twelve layouts in banks the allocator chose, a stub per chunk would be 96
+; stubs of ROM0; instead the ONE stub lives in work RAM (US_MVN: MVN $7E,src;
+; RTS — written at fgts_arm), its source bank byte patched per span. Low work
+; RAM is mirrored at $80:0000-$1FFF, the code bank's own bank, so the stub is
+; reached by the same `jmp (ST_K0)` a ROM stub was.
 ;
 ; The main-thread tick walks the camera's tile delta (wrap-aware, clamped to
 ; FGTS_SLOTS per axis per frame, NEVER snapping — a snap would leave VRAM
@@ -14,7 +22,14 @@
 ; slices; the NMI hook drains them (VMAIN $00 rows / $02 cols, DAS re-armed per
 ; slot because it is single-shot).
 FGTS_SLOTS  = 2                         ; staged slices per axis per frame
-FGTS_WIN    = ES_R_FGT_WORLD_T0_ADDR    ; the $8000 window every chunk fills
+FGTS_MVN    = US_MVN                    ; the work-RAM MVN stub (4 bytes)
+.assert US_MVN + 4 <= $2000, error, "fgt_stream: the MVN stub is not in low work RAM (mirrored in bank $80)"
+.assert US_MVN_SIZE = 4, error, "fgt_stream: state.toml's mvn is not four bytes"
+FGTS_OP_MVN = $54                       ; the stub's two opcodes
+FGTS_OP_RTS = $60
+FGTS_RD     = 0                         ; the column kernel's read base: its Y
+                                        ; source cursor carries the window
+                                        ; address (FGT_WBASE) itself
 FGTS_WRAM   = ES_FGT_ST_COLS_LONG - ES_FGT_ST_COLS  ; $7E0000, symbol-derived
 FGTS_REGS   = $4300 + ES_H_FGT_MZS_CH * 16
 
@@ -62,6 +77,11 @@ fgts_arm:
     dex
     bpl :-
     stz z:ES_FGT_ST_NMI
+    lda #(FGTS_OP_MVN | (^FGTS_WRAM << 8))  ; MVN, dst $7E (operands dst first)
+    sta a:FGTS_MVN + 0
+    lda #(FGTS_OP_RTS << 8)             ; src bank (patched per span), RTS
+    ora z:FGT_WBANK
+    sta a:FGTS_MVN + 2
     lda z:ES_FGT_M7ORG + 0
     lsr
     lsr
@@ -218,18 +238,20 @@ fgts_stage_row:
     xba
     asl
     clc
-    adc #FGTS_WIN
+    adc z:FGT_WBASE
     sta z:ST_K4                         ; source row base in its window
     lda z:ST_K0
     .repeat 6
-        lsr                             ; r >> 6: the chunk within the track
+        lsr                             ; r >> 6: the chunk within the layout
     .endrepeat
     clc
-    adc z:FGT_WCHUNK                    ; + the track's first chunk
-    asl
-    asl                                 ; * 4 = stub offset
-    clc
-    adc #.loword(fgts_mvn_stubs)
+    adc z:FGT_WBANK                     ; + the layout's first chunk bank
+    sep #$20
+    .a8
+    sta a:FGTS_MVN + 2                  ; the stub's source bank
+    rep #$20
+    .a16
+    lda #.loword(FGTS_MVN)
     sta z:ST_K0
     lda z:ST_CAM_TX
     sec
@@ -281,22 +303,13 @@ fgts_stage_row:
     rts
 
 ; WIDTH-RISK: MVN uses the full 16-bit C register regardless of M width plus
-; the I16 index registers; every stub is entered A16/I16 from the stage
-; routine and leaves DB = $7E (the caller wraps the jsr in phb/plb).
+; the I16 index registers; the stub (US_MVN, work RAM) is entered A16/I16
+; from the stage routine and leaves DB = $7E (the caller wraps the jsr in
+; phb/plb).
 fgts_do_mvn:
     .a16
     .i16
     jmp (ST_K0)
-
-; one 4-byte stub per world chunk: MVN dst=$7E, src=chunk bank, rts (ca65
-; encodes MVN operands destination-bank-first). The count is the blob's
-; DERIVED chunk symbol; the bank is chunk 0's + the index, which the includer
-; asserts against the blob's own per-chunk symbols.
-fgts_mvn_stubs:
-.repeat ::ES_R_FGT_WORLD_CHUNKS, CI
-    .byte $54, $7E, ::ES_R_FGT_WORLD_T0_BANK + CI
-    rts
-.endrepeat
 
 ; --- fgts_stage_col: K0 = world col c -> col slot [ST_COL_CNT] --------------
 ; world[cam_ty-64 .. cam_ty+64)[c] at dest indices (wr & 127); spans cut at
@@ -344,7 +357,9 @@ fgts_stage_col:
     asl
     clc
     adc z:ST_K0
-    tay                                 ; in-window source cursor
+    clc
+    adc z:FGT_WBASE
+    tay                                 ; source cursor: window base included
     lda z:ST_K1
     and #127
     clc
@@ -355,11 +370,9 @@ fgts_stage_col:
         lsr
     .endrepeat
     clc
-    adc z:FGT_WCHUNK
+    adc z:FGT_WBANK
     sep #$20
     .a8
-    clc
-    adc #ES_R_FGT_WORLD_T0_BANK
     pha
     plb                                 ; DB = the span's chunk bank
     rep #$20
@@ -375,7 +388,7 @@ fgts_stage_col:
     beq @groups
     sep #$20
     .a8
-    lda a:FGTS_WIN, y
+    lda a:FGTS_RD, y
     sta f:FGTS_WRAM + 0, x
     rep #$20
     .a16
@@ -397,7 +410,7 @@ fgts_stage_col:
     sep #$20
     .a8
     .repeat 8, GI
-        lda a:FGTS_WIN + GI * FGT_WORLD_ROWB, y
+        lda a:FGTS_RD + GI * FGT_WORLD_ROWB, y
         sta f:FGTS_WRAM + GI, x
     .endrepeat
     rep #$20
@@ -430,7 +443,7 @@ fgts_stage_col:
     beq @span_end
     sep #$20
     .a8
-    lda a:FGTS_WIN, y
+    lda a:FGTS_RD, y
     sta f:FGTS_WRAM + 0, x
     rep #$20
     .a16

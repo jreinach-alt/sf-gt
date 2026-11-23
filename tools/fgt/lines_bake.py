@@ -44,7 +44,8 @@ cell and the next, in 32nds of a texel a tick. On the circuit's DIRT (int9:
 track_defs `dirt`, centre-line distances) the reference car's grip is its
 dirt grip (gen_game_data.REF_A_LAT_DIRT) and its brakes DIRT_BRAKE of
 tarmac's; the dirt CELLS — every cell whose code's span (it and the next)
-touches dirt — are one run per circuit, FGT_LN_T<t>_DF .. _DT (exclusive):
+touches dirt — are one or (revisits) two runs per layout, FGT_LN_T<t>_DF ..
+_DT and _DF2 .. _DT2 (exclusive; an empty run is 0, 0):
 there the kernel scales the code by the car's dirt pace (CF_AISPDD) and the
 car pulls DIRT_PULL of its tarmac pull (fgt_lines.asm fgtl_pace, fgtl_tick).
 
@@ -81,7 +82,8 @@ import track_defs           # noqa: E402
 import gen_game_data as GD  # noqa: E402
 from gen_tables import sin_table   # noqa: E402
 
-BAKED = (0, 1, 2, 3, 4, 5)   # every circuit
+BAKED = tuple(range(len(track_defs.TRACKS)))   # every layout: (revisits) the six
+                             # circuits' first visits, then their revisits
 STATION = 16                 # texels of centre line a station (nominal)
 SF_ONE = STATION * 256       # progress units a station (1/256 texel)
 CELL = 2                     # stations a speed / passing cell
@@ -124,6 +126,7 @@ NLL = NL + len(LANES)
 # cars hold the inside": the two quickest on INSIDE, the middle car on
 # MIDDLE, the two slowest on WIDE
 LINE_BY_CAR = [0, 2, 2, 1, 0, 0]
+MAX_DIRT_RUNS = 2            # (revisits) runs of dirt cells a layout may have
 MERGE = 4                    # stations past the start line before a car leaves
                              # its lane for its line (fgt_lines.asm FGT_LN_MERGE)
 
@@ -557,13 +560,20 @@ def bake(t: int) -> Baked:
         e = a + 2 * CELL * (L / S)
         ii = (np.arange(int(a), int(e) + 1)) % cl.n
         dc[c] = bool(cl.dirt[ii].any())
+    # (revisits) up to TWO runs (RED MESA's revisit: a second dry wash); the
+    # kernel compares the cell against both (fgtl_pace LB_DF..DT, LB_DF2..DT2)
     on = np.nonzero(dc)[0]
-    if len(on) == 0:
-        b.dirt = (0, 0)
-    else:
-        if on[-1] - on[0] + 1 != len(on) or on[0] == 0 or on[-1] == S // CELL - 1:
-            raise BakeError(f"track {t}: the dirt cells are not one run inside the lap")
-        b.dirt = (int(on[0]), int(on[-1]) + 1)
+    runs = []
+    for c in on:
+        if runs and c == runs[-1][1]:
+            runs[-1][1] = int(c) + 1
+        else:
+            runs.append([int(c), int(c) + 1])
+    if len(runs) > MAX_DIRT_RUNS or any(a == 0 or e == S // CELL for a, e in runs):
+        raise BakeError(f"track {t}: the dirt cells are not one or two runs inside the lap: {runs}")
+    runs += [[0, 0]] * (MAX_DIRT_RUNS - len(runs))
+    b.dirt = tuple(runs[0])
+    b.dirt2 = tuple(runs[1])
     # ---- passing: per pair of real lines, per cell, the window ---------------
     nc = S // CELL
     apart = np.zeros((len(PAIRS), nc), dtype=bool)
@@ -626,8 +636,20 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
     A, B = bytearray(), bytearray()
     eq = {}
 
+    seen = ({}, {})
+
     def put(blob, key, data):
+        # (revisits) a layout whose section is byte-identical to one already
+        # emitted (SUNSET BAY's revisit: its lines do not widen with the road)
+        # points at that one: the kernel reads only inside a section
+        known = seen[0 if blob is A else 1]
+        data = bytes(data)
+        if data and data in known:
+            eq[key] = known[data]
+            return
         eq[key] = len(blob)
+        if data:
+            known[data] = len(blob)
         blob.extend(data)
     for b in bs:
         t, S = b.t, b.S
@@ -682,6 +704,8 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
         L.append(f"FGT_LN_T{t}_S = {b.S}")
         L.append(f"FGT_LN_T{t}_DF = {b.dirt[0]}           ; the dirt cells, from")
         L.append(f"FGT_LN_T{t}_DT = {b.dirt[1]}           ; ...to (exclusive)")
+        L.append(f"FGT_LN_T{t}_DF2 = {b.dirt2[0]}          ; (revisits) a second run: from")
+        L.append(f"FGT_LN_T{t}_DT2 = {b.dirt2[1]}          ; ...to (exclusive)")
         L.append(f"FGT_LN_T{t}_NWP = {b.N_WP}")
         # (int9) the split: its first station, how many, each line's branch
         # (bit k set: line k takes the right-hand one)
@@ -704,8 +728,9 @@ def emit(bs: list, outdir: Path, incdir: Path) -> tuple:
 
 def report(b: Baked, png: Path | None = None):
     cl = b.cl
-    if b.dirt[1]:
-        print(f"track {b.t}: dirt cells {b.dirt[0]}..{b.dirt[1] - 1} (stations {2 * b.dirt[0]}..{2 * b.dirt[1] - 1})")
+    for run in (b.dirt, b.dirt2):
+        if run[1]:
+            print(f"track {b.t}: dirt cells {run[0]}..{run[1] - 1} (stations {2 * run[0]}..{2 * run[1] - 1})")
     print(f"track {b.t} {cl.name}: {b.L:.0f} texels, {b.S} stations of {b.L / b.S:.3f}; "
           f"the kernel's centre within {b.cerr:.2f} texels of the true one, chords "
           f"{b.chord_range[0]:.2f}..{b.chord_range[1]:.2f} texels")
@@ -755,7 +780,7 @@ def main() -> int:
             report(b, a.png)
     if a.outdir:
         na, nb = emit(bs, a.outdir, a.incdir)
-        print(f"lines: {len(bs)} circuits, {sum(b.S for b in bs)} stations, "
+        print(f"lines: {len(bs)} layouts, {sum(b.S for b in bs)} stations, "
               f"{na} + {nb} = {na + nb} B")
     return 0
 

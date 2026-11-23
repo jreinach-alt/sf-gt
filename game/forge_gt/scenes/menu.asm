@@ -2970,7 +2970,10 @@ res_board_far:
     ; ---- the career's best lap here, and the course record -------------------
     lda f:US_TRACK_LONG
     and #255
-    asl
+    cmp #FGT_N_CIRCUITS                 ; (revisits, interim: a revisit layout
+    bcc :+                              ;  shares its circuit's best lap and
+    sbc #FGT_N_CIRCUITS                 ;  record)
+:   asl
     pha                                 ; circuit * 2
     tax
     lda f:US_SAV_LONG + SV_PB, x

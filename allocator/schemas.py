@@ -1198,6 +1198,14 @@ class RomClaim:
     # Deferred with that ceiling.
     window: int | None = None
 
+    # `fast` — (forge_gt revisits) a bank-tiled run that a per-frame CPU loop
+    # reads (a streamed world): placed in a FAST lane of the rom map when one
+    # has room (rom_maps.FAST_LANES; ExHiROM's first 4 MB), else wherever the
+    # usual first fit puts it. A preference, not a pin: the packer still
+    # refuses only when no lane has room at all. On the LoROM map (no lanes)
+    # it changes nothing.
+    fast: bool = False
+
 
 # --------------------------------------------------------------------------
 # feature roles — the census taxonomy, declared rather than inferred
@@ -1796,7 +1804,7 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
         w = f"{where} [[claims.rom]] #{i}"
         _table(t, w, {"bytes": int}, {"name": str, "dma_source": bool,
                                       "bank_tiled": bool, "backed_by": str,
-                                      "window": int})
+                                      "window": int, "fast": bool})
         backed_by = t.get("backed_by", "")
         if "backed_by" in t and not backed_by.strip():
             raise SchemaError(
@@ -1830,7 +1838,7 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
                             bytes=t["bytes"], dma_source=t.get("dma_source", True),
                             bank_tiled=t.get("bank_tiled", False),
                             backed_by=backed_by.strip(),
-                            window=t.get("window")))
+                            window=t.get("window"), fast=t.get("fast", False)))
 
     dma_t = claims.get("dma", {})
     _table(dma_t, f"{where} [claims.dma]", {},

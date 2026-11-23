@@ -71,7 +71,7 @@ class Floor:
     art/fgt/tracks/surface_patches.py) counted as the grass they were drawn as."""
 
     def __init__(self, track):
-        self.world = (D.ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        self.world = (D.ASSETS / f"fgt_track{track}_map.bin").read_bytes()
         self.surf = (D.ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
         # the converter's own tile count for THIS build (fgt_trackN_meta.inc,
         # written beside the map by tracks_convert.py), not the committed

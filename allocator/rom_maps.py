@@ -68,6 +68,9 @@ import sys
 from dataclasses import dataclass, field
 
 WINDOW = 0x8000
+# the lanes in FastROM banks ($80-$FF): a `fast = true` rom claim is packed
+# into one of these when a run is free there (allocate.place_rom)
+FAST_LANES = ("U0", "L0")
 
 
 @dataclass(frozen=True)

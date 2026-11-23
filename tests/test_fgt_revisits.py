@@ -1,0 +1,278 @@
+"""test_fgt_revisits.py — SUPERFORGE GT: the revisit layouts (each circuit's
+second event races a harder layout of it, its own full world).
+
+docs/fgt/design.md §3.1 "Layouts". Every assertion reads the state the
+feature produces: the event table the menu reads, the floor files the ROM
+includes, the Mode 7 map and CHR in VRAM, CGRAM, the surface the race reads
+under a car, the rendered picture.
+
+    python -m pytest -c /dev/null --rootdir . tests/test_fgt_revisits.py -q
+"""
+from __future__ import annotations
+
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "tools" / "fgt"))
+sys.path.insert(0, str(HERE.parent / "art" / "fgt" / "tracks"))
+import fgt_drive as D  # noqa: E402  (first: MesenCore before numpy)
+import numpy as np  # noqa: E402
+from fgt_drive import G, Session, camera, ground, world_map  # noqa: E402
+import gen_game_data as C  # noqa: E402
+import track_defs  # noqa: E402
+import trackgeom as TG  # noqa: E402
+
+WORLD = 4096
+ROAD, KERB, GRASS, SAND, WALL = 0, 1, 2, 3, 4
+SUNSET, SUNSET_REV = 0, 6
+REVISIT_EVENT = {"PRO TROPHY 1": 0, "WORLD GP 2": 1, "PRO TROPHY 3": 2,
+                 "WORLD GP 1": 3, "PRO TROPHY 2": 4, "GRAND FINAL": 5}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+
+
+def surf_map(t: int) -> np.ndarray:
+    """the surface of every 8-texel cell of layout t, from the files the ROM
+    includes (the map and the surface table)"""
+    m = np.frombuffer(world_map(t), dtype=np.uint8).reshape(512, 512)
+    f = np.frombuffer((D.ASSETS / "fgt_surfaces.bin").read_bytes()[t * 256:(t + 1) * 256],
+                      dtype=np.uint8)
+    return f[m]
+
+
+def event_index(name: str) -> int:
+    return [e[0] for e in C.EVENTS].index(name)
+
+
+# ---- the data: which event races which layout ---------------------------------
+def test_every_circuit_is_raced_once_on_each_of_its_two_layouts():
+    """The owner's revisit request: the second event on each circuit races
+    that circuit's revisit layout (6 + circuit), the first its first visit."""
+    assert len(track_defs.TRACKS) == 12 and track_defs.N_CIRCUITS == 6
+    for t, d in enumerate(track_defs.TRACKS):
+        assert d["id"] == t and d["circuit"] == t % 6 and d["revisit"] == (t >= 6)
+        assert d["name"] == track_defs.TRACKS[t % 6]["name"]
+    seen = {}
+    for name, layout, *_ in C.EVENTS:
+        seen.setdefault(layout % 6, []).append((name, layout))
+    for c in range(6):
+        (first, l0), (second, l1) = seen[c]
+        assert (l0, l1) == (c, 6 + c), f"circuit {c}: {seen[c]}"
+        assert REVISIT_EVENT[second] == c, second
+    # the in-game name is the circuit's on both
+    assert [C.CIRCUIT_NAMES[C.circuit(t)] for t in range(12)] == C.CIRCUIT_NAMES * 2
+
+
+def test_the_event_table_the_menu_reads_names_the_revisit_layout():
+    """The generated table's track byte (fgt_event_tab +0, the byte the menu
+    copies to US_TRACK) is the layout."""
+    text = (D.GEN / "fgt_game.inc").read_text()
+    rows = [l for l in text.splitlines() if l.strip().startswith(".byte") and "; " in l
+            and l.split(";")[1].strip() in [e[0] for e in C.EVENTS]]
+    got = {l.split(";")[1].strip(): int(l.split(".byte")[1].split(",")[0]) for l in rows}
+    for name, layout, *_ in C.EVENTS:
+        assert got[name] == layout, (name, got.get(name))
+
+
+# ---- SUNSET BAY's revisit: the straights back to 48 texels ---------------------
+def road_width(sm: np.ndarray, cl, s: float) -> float:
+    """the road's width (texels) across the centre line at distance s: road,
+    kerb or start cells along the normal, both ways, at 1-texel steps"""
+    i = cl.at_s(s)
+    x, y, h = cl.x[i], cl.y[i], cl.h[i]
+    nx, ny = np.cos(h), np.sin(h)          # the right of travel (lines_bake floor_room)
+    w = 0
+    for sgn in (1, -1):
+        for d in range(0, 60):
+            px, py = x + nx * d * sgn, y + ny * d * sgn
+            if sm[(int(py) % WORLD) >> 3, (int(px) % WORLD) >> 3] not in (ROAD, KERB, 5):
+                break
+            w += 1
+    return float(w)
+
+
+def test_sunset_bays_revisit_floor_has_the_straights_at_48_texels():
+    """The floor itself (the map + surface files the ROM includes), measured
+    across the centre line in the middle of every long straight: the first
+    visit is wider than 60 texels there, the revisit within a tile of 48 —
+    and the road differs only at its edge."""
+    cl0 = TG.from_def(track_defs.TRACKS[SUNSET])
+    cl6 = TG.from_def(track_defs.TRACKS[SUNSET_REV])
+    s0, s6 = surf_map(SUNSET), surf_map(SUNSET_REV)
+    hw0 = cl0.hw
+    # the middles of the widened straights (half width 34 there on the first visit)
+    mids = [cl0.s[i] for i in range(cl0.n) if hw0[i] >= 33.9]
+    assert len(mids) > 100
+    picks = mids[::max(1, len(mids) // 12)]
+    wide = [road_width(s0, cl0, s) for s in picks]
+    narrow = [road_width(s6, cl6, s) for s in picks]
+    assert 60 <= min(wide) and max(wide) <= 80, f"first visit: {wide}"
+    assert all(40 <= w <= 56 for w in narrow), f"revisit: {narrow}"
+    assert cl6.hw.max() <= 32.01, "the revisit's centre line has a widened straight (the start straight is 64)"
+    # the road changed only at its edge: every cell that is road on one floor
+    # and not on the other is within 40 texels of the centre line (the
+    # run-off and its barrier follow the road's edge in, so they move too)
+    paved0, paved6 = np.isin(s0, (ROAD, KERB)), np.isin(s6, (ROAD, KERB))
+    diff = np.argwhere(paved0 != paved6)
+    assert len(diff) > 300
+    assert not (paved6 & ~paved0).any() or (paved6 & ~paved0).sum() < 40, "the revisit gained road"
+    cx, cy = cl6.x[::4], cl6.y[::4]
+    far = 0
+    for ty, tx in diff[::3]:
+        d = np.hypot(((cx - (tx * 8 + 4) + 2048) % WORLD) - 2048,
+                     ((cy - (ty * 8 + 4) + 2048) % WORLD) - 2048).min()
+        far += d > 40
+    assert far == 0, f"{far} cells sampled lost or gained road far from the centre line"
+
+
+def test_sunset_bays_two_layouts_share_their_lines():
+    """The rivals' lines do not widen with the road (int9): the revisit's
+    baked lines are the first visit's, byte for byte — the bake points the
+    revisit's sections at the first visit's."""
+    eq = D.equates(D.GEN / "fgt_lines.inc")
+    for sec in ["H", "D0", "D1", "D2", "WS", "C"] + [f"V{k}" for k in range(5)] + \
+            [f"P{k}" for k in range(3)]:
+        assert eq[f"FGT_LN_T6_{sec}"] == eq[f"FGT_LN_T0_{sec}"], sec
+    for k in ("S", "DF", "DT", "NWP"):
+        assert eq[f"FGT_LN_T6_{k}"] == eq[f"FGT_LN_T0_{k}"], k
+
+
+# ---- on the console ---------------------------------------------------------------
+def race(s: Session, event: int, model=4, credits=900000):
+    D.on_grid(s, event=event, model=model, credits=credits)
+
+
+@pytest.mark.parametrize("event", [event_index("PRO TROPHY 1"), event_index("ROOKIE CUP 1")])
+def test_each_sunset_bay_event_uploads_its_own_layout(event):
+    """Destination bytes: the menu puts the event's layout in US_TRACK, and
+    the race uploads THAT layout's 80 colours to CGRAM, its 256 tiles to the
+    Mode 7 CHR and its world around the grid to the Mode 7 map."""
+    want = C.EVENTS[event][1]
+    with Session() as s:
+        race(s, event)
+        assert s.u8("US_TRACK") == want
+        pals = (D.ASSETS / "fgt_floor_pals.bin").read_bytes()[want * 160:(want + 1) * 160]
+        assert s.cgram(48, 80) == struct.unpack("<80H", pals)
+        tiles = (D.ASSETS / "fgt_tiles.bin").read_bytes()[want * 16384:(want + 1) * 16384]
+        m7 = s.vram(s.at("ES_V_FGT_M7", "race"), 128 * 128 * 2)
+        assert m7[1::2] == tiles
+        D.assert_floor_matches_world(s, want, "on the grid")
+
+
+class Stop(Exception):
+    pass
+
+
+def test_pro_trophy_1_streams_the_narrow_floor_and_shows_it():
+    """Driven (the scripted driver, no teleport): every two seconds of a lap
+    the Mode 7 map's visible tiles are layout 6's world — and at a moment
+    when the first visit's wide road and the revisit's narrow one differ in
+    view, the rendered picture is the revisit's (world tile -> tile pixel ->
+    CGRAM -> the sky's haze), not the first visit's."""
+    ev = event_index("PRO TROPHY 1")
+    w6, w0 = world_map(SUNSET_REV), world_map(SUNSET)
+    with Session() as s:
+        race(s, ev)
+        checks, picked = [0], [False]
+
+        def on_frame(f, g):
+            if g.race("US_PHASE") != 1 or f % 60:
+                return
+            D.assert_floor_matches_world(s, SUNSET_REV, f"frame {f}")
+            checks[0] += 1
+            if f >= 600:
+                tiles = D.visible_tiles(camera(s))
+                differ = [t for t in tiles if w6[t[1] * 512 + t[0]] != w0[t[1] * 512 + t[0]]]
+                if len(differ) >= 60:
+                    picked[0] = True
+                    raise Stop
+            if f > 60 * 60:
+                raise Stop
+
+        with pytest.raises(Stop):
+            s.g.drive(on_frame=on_frame)
+        assert checks[0] >= 8 and picked[0], (checks[0], picked[0])
+        # brake to rest so the picture is the state's (race_view's stop)
+        for _ in range(600):
+            s.m.advance(1, pad1={"y": True})
+            c = s.g.cars()[0]
+            if c["SPD"] == 0 and s.g.race("US_CAM_H") == c["H"]:
+                break
+        s.m.advance(4)
+        D.assert_floor_matches_world(s, SUNSET_REV, "at rest")
+        out = Path.home() / "gt_resume" / "revisits_shots"
+        out.mkdir(parents=True, exist_ok=True)
+        img = s.screenshot(out / "sunset_revisit_narrow_test.png")
+        cam = camera(s)
+        cg = s.cgram()
+        grad = (D.ASSETS / "fgt_sky_grad.bin").read_bytes()[0 * 672:1 * 672]   # the circuit's sky
+        boxes = [(o["x"], o["y"] + 1, 32 if o["large"] else 16) for o in s.shown()]
+
+        def colour(t, wx, wy, sy):
+            world = w6 if t == SUNSET_REV else w0
+            tiles = (D.ASSETS / "fgt_tiles.bin").read_bytes()[t * 16384:(t + 1) * 16384]
+            pal = struct.unpack("<80H", (D.ASSETS / "fgt_floor_pals.bin").read_bytes()[t * 160:(t + 1) * 160])
+            wx, wy = int(wx) % WORLD, int(wy) % WORLD
+            tile = world[(wy >> 3) * 512 + (wx >> 3)]
+            ci = tiles[tile * 64 + (wy & 7) * 8 + (wx & 7)]
+            c = pal[ci - 48]
+            ch = [(c >> k) & 31 for k in (0, 5, 10)]
+            ch = [min(31, v + (grad[p * 224 + sy] & 31)) for p, v in enumerate(ch)]
+            return tuple((v << 3) | (v >> 2) for v in ch)
+
+        assert s.cgram(48, 80) == struct.unpack(
+            "<80H", (D.ASSETS / "fgt_floor_pals.bin").read_bytes()[6 * 160:7 * 160])
+        total = hits = 0
+        tell = tell_rev = 0
+        for sy in range(G.SEAM + 6, 224, 2):
+            for sx in range(2, 256, 3):
+                if any(bx <= sx < bx + n and by <= sy < by + n for bx, by, n in boxes):
+                    continue
+                pts = [ground(cam, sx + dx, sy + dy) for dx in (-1, 0, 1) for dy in (-1, -0.5, 0, 0.5, 1)]
+                want6 = {colour(6, wx, wy, sy) for wx, wy in pts}
+                want0 = {colour(0, wx, wy, sy) for wx, wy in pts}
+                got = img.getpixel((sx, sy))
+                ok6 = any(max(abs(a - b) for a, b in zip(got, w)) <= 8 for w in want6)
+                ok0 = any(max(abs(a - b) for a, b in zip(got, w)) <= 8 for w in want0)
+                total += 1
+                hits += ok6
+                if want6.isdisjoint(want0):           # a pixel where the layouts differ
+                    tell += 1
+                    tell_rev += ok6 and not ok0
+        assert total > 1500 and hits / total > 0.97, (hits, total)
+        assert tell >= 40, f"only {tell} pixels where the two layouts differ are in view"
+        assert tell_rev / tell > 0.9, f"{tell_rev}/{tell} telling pixels are the revisit's"
+
+
+def test_the_surface_under_a_car_is_the_revisits():
+    """fgtr_surface reads the surface from the layout's world in ROM: put the
+    player's car (parked, the rivals away) on cells that are road on the first
+    visit and grass on the revisit — the race reads grass there (CF_SURF),
+    and road on the first visit's floor at the same point."""
+    s0, s6 = surf_map(SUNSET), surf_map(SUNSET_REV)
+    cells = np.argwhere((s0 == ROAD) & (s6 == GRASS))
+    assert len(cells) > 100
+    picks = cells[::len(cells) // 6][:6]
+    f = {name: i * 12 for i, name in enumerate(D.play.FIELDS)}
+    for event, want in ((event_index("PRO TROPHY 1"), GRASS), (event_index("ROOKIE CUP 1"), ROAD)):
+        with Session() as s:
+            race(s, event)
+            D.to_green(s)
+            D.rivals_away(s)
+            cars = s.at("US_CARS", "race")
+            for ty, tx in picks:
+                x, y = int(tx) * 8 + 4, int(ty) * 8 + 4
+                for name, v in (("X", x), ("Y", y), ("OX", x), ("OY", y), ("SPD", 0), ("SPF", 0)):
+                    s.m.write_bytes(D.W, cars + f[name], struct.pack("<H", v))
+                s.m.advance(2)
+                c = s.g.cars()[0]
+                assert (c["X"] >> 3, c["Y"] >> 3) == (tx, ty), "the car moved off the cell"
+                assert c["SURF"] == want, (event, (tx, ty), c["SURF"])

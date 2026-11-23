@@ -639,9 +639,11 @@ assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted
 # milder there (fgtr_arm): HARD's row on NORMAL, none on HARD. (Exempt, a
 # 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
 # it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
-ALL_OUT_TRACKS = (2,)
+ALL_OUT_TRACKS = (2, 8)           # NEON HARBOR, both visits (revisits: layout 8)
 
-# name, track, laps, class allowed ("" = any), prize for 1st..6th,
+# name, track LAYOUT (revisits: 0..5 a circuit's first visit, 6 + c circuit
+# c's revisit — art/fgt/tracks/track_defs.py; every circuit is held twice, the
+# second time on its revisit), laps, class allowed ("" = any), prize for 1st..6th,
 # rivals: (model, tune 0..3, paint, driver) x 5 — nearest the front of the grid
 # LAST (car 1 takes slot 4, the row ahead of the player; car 5 takes pole).
 # Designed with tools/fgt/field_design.py --design (phase 2): every rival
@@ -661,17 +663,17 @@ EVENTS = [
      [(2, 3, 5, 4), (1, 2, 2, 12), (4, 1, 7, 9), (3, 0, 4, 17), (6, 0, 1, 15)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
      [(0, 3, 0, 25), (4, 3, 5, 8), (2, 2, 2, 12), (3, 0, 7, 18), (5, 1, 4, 21)]),
-    ("PRO TROPHY 1",    0, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
+    ("PRO TROPHY 1",    6, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
      [(4, 2, 3, 14), (5, 1, 0, 4), (6, 0, 5, 3), (2, 3, 2, 1), (3, 2, 7, 30)]),
-    ("PRO TROPHY 2",    4, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
+    ("PRO TROPHY 2",    10, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
      [(3, 1, 6, 11), (5, 0, 3, 21), (2, 3, 0, 28), (4, 2, 5, 29), (6, 2, 2, 29)]),
-    ("PRO TROPHY 3",    2, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
+    ("PRO TROPHY 3",    8, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
      [(6, 3, 1, 25), (4, 2, 6, 30), (5, 3, 3, 27), (7, 0, 0, 21), (7, 1, 5, 29)]),
-    ("WORLD GP 1",  3, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
+    ("WORLD GP 1",  9, 5, "",  (22000, 12500, 7500, 4200, 2300, 1000),
      [(4, 3, 4, 19), (6, 0, 1, 5), (3, 2, 6, 28), (5, 1, 3, 27), (7, 1, 0, 10)]),
-    ("WORLD GP 2",  1, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
+    ("WORLD GP 2",  7, 5, "",  (26000, 15000, 9000, 5000, 2700, 1200),
      [(6, 0, 7, 29), (3, 3, 4, 30), (5, 2, 1, 27), (7, 0, 6, 14), (7, 1, 3, 11)]),
-    ("GRAND FINAL",    5, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
+    ("GRAND FINAL",    11, 6, "",  (60000, 34000, 20000, 11000, 6000, 2500),
      [(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)]),
 ]
 # HARD: each event's field on that difficulty — the same five slots, slowest
@@ -692,8 +694,19 @@ HARD_FIELDS = [
     [(6, 1, 7, 24), (5, 5, 4, 5), (6, 3, 1, 23), (5, 4, 6, 19), (7, 0, 3, 21)],       # WORLD GP 2
     [(5, 2, 2, 30), (7, 4, 7, 23), (5, 3, 4, 29), (7, 0, 1, 26), (6, 2, 6, 28)],       # GRAND FINAL
 ]
-TRACK_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
-               "SAKURA RING", "GRAND CIRCUIT"]
+CIRCUIT_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
+                 "SAKURA RING", "GRAND CIRCUIT"]
+N_CIRCUITS = len(CIRCUIT_NAMES)
+# (revisits) per track LAYOUT, the tools' key for it (solo_laps.json rows, the
+# record's prose): a revisit is its circuit's name + " REVISIT". The game shows
+# the circuit's name on either (strings_inc: fgt_track_names)
+TRACK_NAMES = CIRCUIT_NAMES + [n + " REVISIT" for n in CIRCUIT_NAMES]
+N_LAYOUTS = len(TRACK_NAMES)
+
+
+def circuit(track: int) -> int:
+    """the circuit a track layout is (its name, sky, song)"""
+    return track % N_CIRCUITS
 START_CREDITS = 12000
 SELL_PERCENT = 60
 
@@ -779,6 +792,7 @@ def game_inc(off: dict) -> str:
           f"FGT_GRASS_CAP_HARD = {int(round(GRASS_CAP_HARD * 256))}",
           f"FGT_SAND_CAP_HARD = {int(round(SAND_CAP_HARD * 256))}",
           f"FGT_ALLOUT_MASK = {sum(1 << t for t in ALL_OUT_TRACKS)}",
+          f"FGT_N_LAYOUTS = {N_LAYOUTS}",
           f"FGT_N_CAR_MODELS = {len(CARS)}", f"FGT_N_PARTS = {len(PARTS)}",
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
@@ -861,11 +875,16 @@ def strings_inc() -> str:
          ".macro FGT_GAME_STRINGS"]
 
     def table(label, names):
+        # a name already in the table is not stored twice: its pointer is the
+        # first one's (revisits: a revisit layout carries its circuit's name)
+        first = {}
         L.append(f"{label}:")
-        for i in range(len(names)):
-            L.append(f"    .word .loword({label}_{i})")
         for i, n in enumerate(names):
-            L.append(f'{label}_{i}: .asciiz "{n}"')
+            first.setdefault(n, i)
+            L.append(f"    .word .loword({label}_{first[n]})")
+        for i, n in enumerate(names):
+            if first[n] == i:
+                L.append(f'{label}_{i}: .asciiz "{n}"')
 
     table("fgt_car_names", [c[0] for c in CARS])
     table("fgt_part_names", [p[0] for p in PARTS])
@@ -874,7 +893,7 @@ def strings_inc() -> str:
     table("fgt_cat_names", CATEGORIES)
     table("fgt_event_names", [e[0] for e in EVENTS])
     table("fgt_drive_names", ["FF", "FR", "MR", "4WD"])
-    table("fgt_track_names", TRACK_NAMES)
+    table("fgt_track_names", [CIRCUIT_NAMES[circuit(t)] for t in range(N_LAYOUTS)])
     table("fgt_home_names", ["RACE", "GARAGE", "DEALER", "TUNE SHOP", "OPTIONS", "SAVE"])
     L.append(".endmacro")
     return "\n".join(L) + "\n"

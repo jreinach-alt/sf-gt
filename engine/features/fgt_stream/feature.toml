@@ -5,9 +5,11 @@
 # span-decomposed MVN, columns by an 8x-unrolled strided copy; the clamp never
 # snaps) with ONE difference that makes it a sibling: the world blob is
 # selected at RUNTIME. mode7_stream binds a blob at assembly time through
-# M7S_BLOB_BANK; this rail streams six circuits out of one 1.5 MB claim, so
-# the chunk bank is base + the track's first chunk + (row >> 6), with the
-# track's first chunk read from fgt_floor's FGT_WCHUNK.
+# M7S_BLOB_BANK; this rail streams twelve track layouts out of seven claims
+# (revisits), so the chunk bank is the layout's first chunk bank + (row >> 6),
+# read from fgt_floor's FGT_WBANK (and the window address from FGT_WBASE); the
+# row kernel's MVN stub is in work RAM (state.toml `mvn`), its source bank
+# patched per span.
 #
 # The camera here is slow by this kernel's standards: the fastest car covers
 # under one tile a frame, so the staged worst case is two rows and two columns

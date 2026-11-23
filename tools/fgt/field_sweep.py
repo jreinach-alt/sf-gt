@@ -129,7 +129,7 @@ def dirt_at(g, path) -> list:
     key = (id(path), str(play.ASSETS))
     if key not in _DIRT:
         t = g.g8("US_TRACK")
-        world = (play.ASSETS / "fgt_world.bin").read_bytes()[t * 0x40000:(t + 1) * 0x40000]
+        world = (play.ASSETS / f"fgt_track{t}_map.bin").read_bytes()
         surf = (play.ASSETS / "fgt_surfaces.bin").read_bytes()[t * 256:(t + 1) * 256]
         _DIRT[key] = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
     return _DIRT[key]

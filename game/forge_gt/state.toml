@@ -1,6 +1,11 @@
 # forge_gt user game state.
 [global]
-track = "u8"             # the circuit being raced, 0..5
+track = "u8"             # the track LAYOUT being raced, 0..11: 0..5 the six
+                         # circuits' first visits, 6..11 their revisits
+                         # (circuit = track mod 6: art/fgt/tracks/track_defs.py)
+mvn = "u8[4]"            # (revisits) fgt_stream's row-kernel stub, EXECUTED from
+                         # here: MVN $7E,src; RTS — the source bank patched per
+                         # span (low work RAM: mirrored in the code bank $80)
 prof = "u16[16]"          # profiling stamps (FGT_PROFILE builds only): the
                          # scanline at each FGT_PROF point of the race tick
                          # TICK: ok — scanline numbers, not durations
@@ -188,11 +193,12 @@ passn   = "u16"          # passes the followers have completed this race
 ls      = "u16[16]"       # a follower's working words (fgt_lines.asm: the
                          # race's direct page is full)
                          # TICK: ok — scratch, not a duration
-lnb     = "u16[23]"      # this circuit's sections of the baked lines (where
+lnb     = "u16[25]"      # this layout's sections of the baked lines (where
                          # its headings, offsets, speeds, passing windows,
                          # waypoints and checkpoints start; its stations;
                          # int9: its Y split's stations, B table and each
-                         # line's branch; its dirt cells, from and to):
+                         # line's branch; its dirt cells, from and to;
+                         # revisits: a second run of dirt cells, from and to):
                          # fgt_lines.asm fgtl_arm copies them from fgtl_trk
 rkt     = "u16"          # the rocket start (fgt_race.asm fgtr_rocket): 0 no
                          # throttle pressed since the last beep, 1 pressed

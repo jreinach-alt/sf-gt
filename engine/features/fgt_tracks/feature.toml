@@ -1,55 +1,91 @@
-# fgt_tracks — SUPERFORGE GT's six circuits (global blob feature).
+# fgt_tracks — SUPERFORGE GT's circuits and their layouts (global blob feature).
 #
-# Per track (docs/fgt/art_bible.md section 3): a 512x512 tile-id world, a
+# Per LAYOUT (docs/fgt/art_bible.md section 3; docs/fgt/design.md §3.1
+# "Layouts"): 12 of them, the six circuits' first visits (0..5) and their
+# revisits (6..11, art/fgt/tracks/track_defs.py) — a 512x512 tile-id world, a
 # 256-tile Mode 7 tileset, 80 floor colours, a 256-entry surface table and the
-# racing line. tools/fgt/pack.py concatenates the per-track files into the
-# blobs claimed here, in track order, at FIXED strides, so the engine indexes
-# a track by arithmetic on a runtime track number:
+# racing line. tools/fgt/pack.py concatenates the per-layout files into the
+# blobs claimed here, in layout order, at FIXED strides, so the engine indexes
+# a layout by arithmetic on a runtime number:
 #
-#   world   track t = chunks 8t .. 8t+7      (64 rows of 512 B per chunk)
-#   tiles   track t = chunk t >> 1, offset (t & 1) * 16384
-#   pal     track t = base + t * 160
-#   flags   track t = base + t * 256
-#   path    track t = base + t * 2560        (320 records x 8 B, zero padded)
+#   world   layout t < 6:  fgt_world chunks 8t .. 8t+7 (64 rows of 512 B a chunk)
+#           layout t >= 6: fgt_world<t>, its own eight chunks — each layout's
+#           first bank and window address from a table (fgt_floor fgtf_select),
+#           so no run of 96 windows is needed
+#   tiles   layout t = chunk t >> 1, offset (t & 1) * 16384
+#   pal     layout t = base + t * 160
+#   flags   layout t = base + t * 256
+#   path    layout t = base + t * 2560        (320 records x 8 B, zero padded)
 #
 # The world and tile blobs are DMA sources (seed upload, CHR upload) and
 # bank-tiled; the includer asserts their chunk banks are consecutive and
-# window-aligned alike, which bank_tiled alone does not promise.
+# window-aligned alike, which bank_tiled alone does not promise. A revisit
+# world is `fast`: fgt_stream reads two rows and two columns of it a frame, so
+# it goes to FastROM where a run is free (allocator/rom_maps.py FAST_LANES).
 name = "fgt_tracks"
 role = "blob"
 
 [[claims.rom]]
 name = "fgt_world"
-bytes = 0x180000         # 6 tracks x 256 KB = 48 windows
+bytes = 0x180000         # the six first visits x 256 KB = 48 windows
 bank_tiled = true
 
 [[claims.rom]]
+name = "fgt_world6"
+bytes = 0x40000          # layout 6's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
+name = "fgt_world7"
+bytes = 0x40000          # layout 7's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
+name = "fgt_world8"
+bytes = 0x40000          # layout 8's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
+name = "fgt_world9"
+bytes = 0x40000          # layout 9's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
+name = "fgt_world10"
+bytes = 0x40000          # layout 10's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
+name = "fgt_world11"
+bytes = 0x40000          # layout 11's world: 8 windows
+bank_tiled = true
+fast = true
+
+[[claims.rom]]
 name = "fgt_tiles"
-bytes = 0x18000          # 6 x 16 KB = 3 windows
+bytes = 0x30000          # 12 x 16 KB = 6 windows
 bank_tiled = true
 
 [[claims.rom]]
 name = "fgt_floor_pals"
-bytes = 960              # 6 x 80 BGR555 words
+bytes = 1920             # 12 x 80 BGR555 words
 dma_source = false
 
 [[claims.rom]]
 name = "fgt_surfaces"
-bytes = 1536             # 6 x 256 surface bytes
+bytes = 3072             # 12 x 256 surface bytes
 dma_source = false
 
 [[claims.rom]]
 name = "fgt_paths"
-bytes = 15360            # 6 x 320 x 8 B
+bytes = 30720            # 12 x 320 x 8 B
 dma_source = false
 
-# The rivals' baked lines, every circuit (tools/fgt/lines_bake.py; fgt_race's
-# fgt_lines.asm), at fixed offsets fgt_lines.inc lists per circuit:
-#   fgt_lines_st    per station: a chord heading, the three lines' offsets;
-#                   per waypoint its station; a checkpoint every 16 stations;
-#                   the two lanes; the maneuver curves
-#   fgt_lines_cell  per cell of two stations: five speed codes (three lines,
-#                   two lanes), three passing windows (a pair of lines each)
 [[claims.rom]]
 name = "fgt_lines_st"
 bytes = 24576
@@ -87,7 +123,7 @@ bytes = 4032             # HDMA indirect data: must sit in one bank
 
 [[claims.rom]]
 name = "fgt_minis"
-bytes = 3456             # six minimaps: 32 2bpp tiles + an 8x8 cell map each
+bytes = 6912             # twelve minimaps (one a layout): 32 2bpp tiles + an 8x8 cell map each
 
 [[claims.rom]]
 name = "fgt_sky_bd"

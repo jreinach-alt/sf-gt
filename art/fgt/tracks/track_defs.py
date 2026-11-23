@@ -18,7 +18,16 @@ stretches of the lap (centre-line distance from the start line, from..to)
 surfaced as dirt: part of the circuit, slower than tarmac, where the tyres
 matter more (docs/fgt/design.md; the art bible's surface code 7). All six are
 original layouts — none traces a real circuit.
+
+(revisits) Each circuit's second event races a harder LAYOUT of it, its own
+full world (docs/fgt/design.md §3.1 "Layouts"): TRACKS[6 + c] is circuit c's
+revisit, made by `revisit(c)` from the first visit's definition. A layout
+carries `circuit` (the circuit it is: its name, sky, song and scenery seed)
+and `revisit` (True on 6..11). Everything the race reads per track — the
+world, tiles, palette, surfaces, path, lines, minimap, grid, records — is
+per LAYOUT; the sky and the song are per circuit. N_CIRCUITS = 6.
 """
+import copy as _copy
 
 TRACKS = [
     dict(
@@ -209,3 +218,30 @@ TRACKS = [
                              (0, 0, "kerb", 180.0, "inside"), (5, 5, "kerb", 180.0, "inside"))),
     ),
 ]
+
+
+# --- (revisits) the second visit of each circuit: a harder layout ------------
+N_CIRCUITS = 6
+
+
+def revisit(c: int) -> dict:
+    """Circuit c's revisit layout (track id 6 + c): the first visit's
+    definition with the owner's changes for the second event on it."""
+    d = _copy.deepcopy(TRACKS[c])
+    d["id"] = N_CIRCUITS + c
+    d["revisit"] = True
+    if c == 0:
+        # SUNSET BAY, PRO TROPHY 1: the owner's "narrow the lanes" — every
+        # straight back to the normal 48 texels (the circuit as it was through
+        # int8); the first visit keeps its 68-wide straights. The walls at
+        # Shell Corner and Harbour Gate stay
+        d.pop("widths")
+        d["blurb"] = "coast road, palms, evening sea — the straights narrowed to 48"
+    return d
+
+
+for _t in TRACKS:
+    _t["circuit"] = _t["id"]
+    _t["revisit"] = False
+TRACKS += [revisit(_c) for _c in range(N_CIRCUITS)]
+

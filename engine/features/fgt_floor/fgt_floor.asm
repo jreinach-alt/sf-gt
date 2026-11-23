@@ -11,10 +11,11 @@
 ; and asserts beside the .incbins that the world and tile blobs' chunk banks
 ; are consecutive and window-aligned alike (the arithmetic below depends on
 ; both, and bank_tiled alone promises neither).
-.assert FGT_TRACKS_FORMAT = 1, error, "fgt_floor: fgt_tracks.inc format changed"
+.assert FGT_TRACKS_FORMAT = 2, error, "fgt_floor: fgt_tracks.inc format changed"
 
-FGT_TRACK    = ES_FGT_TRK + 0           ; the track number
-FGT_WCHUNK   = ES_FGT_TRK + 2           ; its first world chunk (track * 8)
+FGT_TRACK    = ES_FGT_TRK + 0           ; the track LAYOUT, 0..FGT_N_TRACKS-1
+FGT_WBANK    = ES_FGT_TRK + 2           ; its world's first chunk bank
+FGT_WBASE    = ES_FGT_TRK + 4           ; its world's window address ($8000/$0000)
 FGTF_WR      = ES_FGT_FSCR + 0          ; seed: world row
 FGTF_COL0    = ES_FGT_FSCR + 2          ; seed: first world column
 FGTF_C       = ES_FGT_FSCR + 4          ; seed: dest column of span A
@@ -29,17 +30,25 @@ FGT_SEED_ROWS    = 128
 FGT_CHR_REGS = $4300 + ES_D_FGT_CHR_UP_CH * 16
 FGT_MAP_REGS = $4300 + ES_D_FGT_MAP_UP_CH * 16
 
-.assert ES_R_FGT_WORLD_CHUNKS = FGT_N_TRACKS * 8, error, "fgt_floor: the world blob is not eight windows per track"
+.assert ES_R_FGT_WORLD_CHUNKS = FGT_N_BASE_WORLDS * 8, error, "fgt_floor: the world blob is not eight windows per first-visit layout"
+.repeat ::FGT_N_TRACKS - ::FGT_N_BASE_WORLDS, LI
+    .assert .ident(.sprintf("ES_R_FGT_WORLD%d_CHUNKS", LI + ::FGT_N_BASE_WORLDS)) = 8, error, "fgt_floor: a revisit world is not eight windows"
+.endrepeat
 .assert ES_R_FGT_TILES_CHUNKS * 2 = FGT_N_TRACKS, error, "fgt_floor: the tile blob is not two tilesets per window"
 .assert ES_C_FGT_FLOOR_PAL_WORDS * 2 = FGT_PAL_BYTES, error, "fgt_floor: the CGRAM claim is not one track palette"
 
-; --- fgtf_select: choose the track everything below reads -------------------
+; --- fgtf_select: choose the track layout everything below reads -----------
+; (revisits) A layout's world is not at a fixed stride: the first visits' six
+; are one claim (eight chunks each), every revisit's is a claim of its own,
+; wherever the allocator put it (a fast lane when one had room). So its first
+; chunk bank and window address come from fgt_world_bank / fgt_world_addr
+; (main.asm, far data), indexed by the layout.
 ; CONTRACT fgtf_select
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       A = the track number, 0..FGT_N_TRACKS-1
-;   out:      FGT_TRACK and FGT_WCHUNK set
-;   clobbers: A, N, Z, C
+;   in:       A = the track layout, 0..FGT_N_TRACKS-1
+;   out:      FGT_TRACK, FGT_WBANK and FGT_WBASE set
+;   clobbers: A, X, N, Z, C
 ;   assumes:  the caller keeps the number in range — it indexes ROM
 ;   tail:     rts
 fgtf_select:
@@ -48,9 +57,11 @@ fgtf_select:
     SF_ASSERT_WIDTH 16, 16, "fgtf_select"
     sta z:FGT_TRACK
     asl
-    asl
-    asl
-    sta z:FGT_WCHUNK
+    tax
+    lda f:fgt_world_addr, x
+    sta z:FGT_WBASE
+    lda f:fgt_world_bank, x
+    sta z:FGT_WBANK
     rts
 
 ; --- the near entries of fgtf_upload_pal, fgtf_upload_chr, fgtf_upload_seed:
@@ -89,7 +100,7 @@ fgtf_upload_chr:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = centre tile x, Y = centre tile y (world tiles, 0..511);
-;             FGT_WCHUNK
+;             FGT_WBANK, FGT_WBASE
 ;   out:      the window written at its wrapped tilemap positions
 ;   clobbers: A, X, Y, N, Z, C, V, and the fgt_fscr scratch
 ;   assumes:  forced blank: this writes the VRAM port
@@ -200,13 +211,13 @@ fgtf_upload_chr_far:
 ; a source wrap always lands on the destination wrap. VMADD is re-set per span
 ; (auto-increment would walk into the next VRAM row) and DAS re-armed per span
 ; (it is single-shot). mode7_floor's kernel, with the chunk bank taken from
-; the runtime track.
+; the runtime layout (fgtf_select).
 ;
 ; CONTRACT fgtf_upload_seed_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = centre tile x, Y = centre tile y (world tiles, 0..511);
-;             FGT_WCHUNK
+;             FGT_WBANK, FGT_WBASE
 ;   out:      the window written at its wrapped tilemap positions
 ;   clobbers: A, X, Y, N, Z, C, V, and the fgt_fscr scratch
 ;   assumes:  forced blank: this writes the VRAM port
@@ -241,15 +252,13 @@ fgtf_upload_seed_far:
 @row:
     .a16
     .i16
-    ; ---- chunk bank = world chunk 0 + track's first chunk + (wr >> 6) -----
+    ; ---- chunk bank = the layout's first chunk bank + (wr >> 6) -----------
     lda z:FGTF_WR
     .repeat 6
         lsr
     .endrepeat
     clc
-    adc z:FGT_WCHUNK
-    clc
-    adc #ES_R_FGT_WORLD_T0_BANK
+    adc z:FGT_WBANK
     sep #$20
     .a8
     sta a:FGT_MAP_REGS + 4              ; A1B (both spans of this row)
@@ -261,7 +270,7 @@ fgtf_upload_seed_far:
     xba
     asl
     clc
-    adc #ES_R_FGT_WORLD_T0_ADDR
+    adc z:FGT_WBASE
     tax
     ; ---- dest row base: (wr & 127) * 128 ----------------------------------
     lda z:FGTF_WR

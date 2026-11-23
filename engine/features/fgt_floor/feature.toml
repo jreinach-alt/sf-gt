@@ -24,8 +24,10 @@ at = 48                  # Mode 7 pixel values are absolute CGRAM indices; the
 
 [[claims.dp]]
 name = "fgt_trk"
-bytes = 4                # +0 track number (u16, 0..FGT_N_TRACKS-1)
-                         # +2 the track's first world chunk (u16 = track * 8)
+bytes = 6                # +0 the track LAYOUT (u16, 0..FGT_N_TRACKS-1; (revisits)
+                         #    6..11 are the circuits' revisits)
+                         # +2 its world's first bank (u16; fgtf_select)
+                         # +4 its world's window address (u16, $8000 or $0000)
 
 [[claims.dp]]
 name = "fgt_fscr"

@@ -1989,14 +1989,24 @@ def place_rom(claims, scope, windows: list[FreeList], sub: Substrate,
             # yet, which is free by construction — so this terminates, and it
             # materialises only the windows it actually uses rather than the
             # ones it probed.
-            base_wi = 0
-            while not (_same_lane(base_wi, len(pieces)) and all(
-                    base_wi + k >= len(windows)
-                    or _free_at_zero(windows[base_wi + k], pieces[k])
-                    for k in range(len(pieces)))):
-                base_wi += 1
-                if rmap.finite and base_wi + len(pieces) > rmap.count:
-                    _grow()                     # refuses: no lane run is free
+            def _run_free(b: int) -> bool:
+                return _same_lane(b, len(pieces)) and all(
+                    b + k >= len(windows)
+                    or _free_at_zero(windows[b + k], pieces[k])
+                    for k in range(len(pieces)))
+            base_wi = None
+            if c.fast and rmap.finite:
+                # (forge_gt revisits) a fast-lane run first, when one is free
+                for b in range(rmap.count - len(pieces) + 1):
+                    if rmap.lane(b) in rom_maps.FAST_LANES and _run_free(b):
+                        base_wi = b
+                        break
+            if base_wi is None:
+                base_wi = 0
+                while not _run_free(base_wi):
+                    base_wi += 1
+                    if rmap.finite and base_wi + len(pieces) > rmap.count:
+                        _grow()                 # refuses: no lane run is free
             while len(windows) < base_wi + len(pieces):
                 _grow()
             for chunk_i, piece in enumerate(pieces):

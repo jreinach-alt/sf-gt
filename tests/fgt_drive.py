@@ -424,7 +424,7 @@ class Track:
     """A circuit's files, as the oracle for what is under a world point."""
 
     def __init__(self, track: int):
-        self.world = (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        self.world = (ASSETS / f"fgt_track{track}_map.bin").read_bytes()
         self.surf = (ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
 
         # (int12) a surface-patch tile (art/fgt/tracks/surface_patches.py,
@@ -478,7 +478,7 @@ def ground(cam, sx, sy):
 
 
 def world_map(track: int) -> bytes:
-    return (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+    return (ASSETS / f"fgt_track{track}_map.bin").read_bytes()
 
 
 def visible_tiles(cam) -> set:

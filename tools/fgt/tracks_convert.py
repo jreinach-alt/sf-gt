@@ -492,6 +492,36 @@ def patch_surfaces(t, map_ids, tiles, flags, stats):
 
 
 # =============================================================================
+DIRT_PAINTED = 0.95            # (revisits) of a dirt stretch's centre line, on dirt
+
+
+def check_dirt_painted(t, tdef, cl, map_ids, flags, stats):
+    """(revisits) Every `dirt` stretch the definition declares must BE dirt on
+    the floor: the research for the revisits found that only the desert theme
+    painted it, so a stretch declared on another circuit drove as tarmac for
+    the player while the path's speeds and the rivals' lines were baked for
+    dirt — and nothing said so. The surface under the centre line, every 8
+    texels of each stretch (its first and last 24 left out: the edge tiles of
+    a wash are drawn half and half), must be dirt at DIRT_PAINTED or more;
+    the converter refuses the layout otherwise."""
+    dirt = SURFACES.index("dirt")
+    out = []
+    for a, b in tdef.get("dirt", ()):
+        ss = np.arange(a + 24.0, b - 24.0, 8.0)
+        idx = [cl.at_s(float(x) % cl.length) for x in ss]
+        sx = (np.round(cl.x[idx]).astype(int) % 4096) >> 3
+        sy = (np.round(cl.y[idx]).astype(int) % 4096) >> 3
+        frac = float((flags[map_ids[sy, sx]] == dirt).mean()) if len(ss) else 0.0
+        out.append(round(frac, 3))
+        if frac < DIRT_PAINTED:
+            raise ConvertError(
+                f"track {t}: the dirt stretch {a:.0f}..{b:.0f} is dirt on the floor under "
+                f"only {frac:.0%} of its centre line (at least {DIRT_PAINTED:.0%} asked) — "
+                f"the theme '{tdef['theme']}' paints no dirt there, so the player would "
+                f"drive tarmac where the path and the rivals' lines are baked for dirt")
+    stats["dirt_painted"] = out
+
+
 def convert_track(tdef, log=print):
     t = tdef["id"]
     cl = TG.from_def(tdef)
@@ -513,6 +543,7 @@ def convert_track(tdef, log=print):
         raise ConvertError(f"track {t}: the outer 200 texels are not plain repeating "
                            f"ground (tiles {odd or np.unique(ring).tolist()}) — the "
                            f"world would not wrap cleanly")
+    check_dirt_painted(t, tdef, cl, map_ids, flags, stats)
     path, v = build_path(t, cl, map_ids, flags)
     n_path = len(path) // 8
     meta, slots, laps = build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v)

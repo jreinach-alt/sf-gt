@@ -9,10 +9,10 @@
 .assert US_SAV + SV_SIZE <= (1 << 13), error, "fgt_save: the block left the low-RAM mirror (it is read with absolute addressing)"
 .assert SV_SIZE = 72, error, "fgt_save: fgsv_base multiplies the slot by 72"
 .assert ES_S_FGT_SAVE_RAM_SIZE + ES_S_FGT_REC_RAM_SIZE <= 256, error, "fgt_save: the battery claims past $FF (allocator/no_literals.py then reads #256 as an address)"
-.assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_TRACKS * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
+.assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_CIRCUITS * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
 .assert US_REC_SIZE = CR_SIZE && ES_S_FGT_REC_RAM_SIZE = CR_SIZE, error, "fgt_save: the course records, their RAM and their battery claim are not one size"
 .assert US_LAPT_SIZE = FGT_MAX_LAPS * 2 && FGT_REC_MAX_LAPS <= FGT_MAX_LAPS, error, "fgt_save: an event has more laps than US_LAPT holds"
-.assert FGT_REC_SEEDS = FGT_N_TRACKS, error, "fgt_save: the seeds are not one a circuit"
+.assert FGT_REC_SEEDS = FGT_N_CIRCUITS, error, "fgt_save: the seeds are not one a circuit"
 ; The magic word is 'F' and the format's version (SV_VER): a slot written by
 ; any other format fails it and reads as empty — no migration, no partial
 ; read. FGT_SAVE_VERSION is bumped whenever the layout or meaning changes.
@@ -325,7 +325,7 @@ fgsv_rec_boot_far:
     sta f:US_REC_LONG + CR_TAB, x
     inx
     inx
-    cpx #(FGT_N_TRACKS * CR_REC)
+    cpx #(FGT_N_CIRCUITS * CR_REC)
     bcc :-
     lda #FGSV_RMAGIC
     sta f:US_REC_LONG + CR_MAGIC
@@ -461,7 +461,10 @@ fgsv_laps_far:
     pha                                 ; the best lap (a word on the stack)
     lda f:US_TRACK_LONG
     and #255
-    asl
+    cmp #FGT_N_CIRCUITS                 ; (revisits, interim: a revisit layout
+    bcc :+                              ;  shares its circuit's best lap and
+    sbc #FGT_N_CIRCUITS                 ;  record)
+:   asl
     tax                                 ; the circuit * 2: its best-lap word
     ; ---- the career's best lap here -----------------------------------------
     lda f:US_SAV_LONG + SV_PB, x

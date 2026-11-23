@@ -80,7 +80,7 @@ class Floor:
     includes (fgt_world.bin, fgt_surfaces.bin: tests/fgt_drive.py Track)."""
 
     def __init__(self, track: int, assets: Path):
-        self.map = (assets / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        self.map = (assets / f"fgt_track{track}_map.bin").read_bytes()
         self.flags = (assets / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
 
     def surf(self, x: int, y: int) -> int:

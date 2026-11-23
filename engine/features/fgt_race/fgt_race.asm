@@ -640,7 +640,7 @@ fgtr_arm_far:
     lda z:FGT_TRACK
     asl
     tax
-    lda a:fgt_pathn_tab, x
+    lda f:fgt_pathn_tab, x
     sta z:RC_PATHN
     ldx #0
 @car:
@@ -831,7 +831,7 @@ fgtr_arm_far:
     ; Before fgtl_arm: its first pace (fgtl_station) reads US_NOCATCH and
     ; US_RBTAB ------------------------------------------------------------------
     lda z:FGT_TRACK
-    and #7
+    and #15                             ; (revisits) twelve layouts, a bit each
     tax
     lda #FGT_ALLOUT_MASK
 :   dex
@@ -2143,16 +2143,14 @@ fgtr_surface:
     clc
     adc z:RC_D1
     clc
-    adc #ES_R_FGT_WORLD_T0_ADDR
+    adc z:FGT_WBASE                     ; (revisits) the layout's window address
     sta z:RC_PTR
     lda z:RC_D0
     .repeat 6
         lsr
     .endrepeat
     clc
-    adc z:FGT_WCHUNK
-    clc
-    adc #ES_R_FGT_WORLD_T0_BANK
+    adc z:FGT_WBANK                     ; ...and its first chunk bank
     sep #$20
     .a8
     sta z:RC_PTR + 2

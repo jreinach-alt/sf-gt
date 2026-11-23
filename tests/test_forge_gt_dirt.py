@@ -61,7 +61,7 @@ def built():
 
 def floor(track: int):
     """(world tile ids 512 x 512, surface per tile id) as the ROM includes them."""
-    world = np.frombuffer((D.ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000],
+    world = np.frombuffer((D.ASSETS / f"fgt_track{track}_map.bin").read_bytes(),
                           dtype=np.uint8).reshape(512, 512)
     surf = np.frombuffer((D.ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256],
                          dtype=np.uint8)

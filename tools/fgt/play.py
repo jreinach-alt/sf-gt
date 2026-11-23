@@ -299,7 +299,7 @@ class Career:
         lines = self.lines = 312 if pal else 262
         prev_ticks = None
         # (int9) the waypoints on dirt (surface 7), from the floor the ROM includes
-        world = (ASSETS / "fgt_world.bin").read_bytes()[track * 0x40000:(track + 1) * 0x40000]
+        world = (ASSETS / f"fgt_track{track}_map.bin").read_bytes()
         surf = (ASSETS / "fgt_surfaces.bin").read_bytes()[track * 256:(track + 1) * 256]
         dirt = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
         shots = sorted(shots)

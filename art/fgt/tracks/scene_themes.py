@@ -1256,7 +1256,7 @@ THEMES = {"coast": theme_coast, "alpine": theme_alpine, "city": theme_city,
 
 def build_scene(tdef, cl):
     sc = Scene()
-    rng = np.random.default_rng(1000 + tdef["id"])
+    rng = np.random.default_rng(1000 + tdef.get("circuit", tdef["id"]))   # (revisits) a layout keeps its circuit's scenery
     F = Fields(cl, **tdef.get("fields", {}))
     THEMES.get(tdef["theme"], theme_plain)(sc, cl, F, rng)
     return sc

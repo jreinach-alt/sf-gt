@@ -122,6 +122,8 @@ class Track:
         self.boff, self.bside = e.get(f"FGT_LN_T{t}_B", 0), e.get(f"FGT_LN_T{t}_BSIDE", 0)
         # (int9) the dirt cells
         self.df, self.dt = e.get(f"FGT_LN_T{t}_DF", 0), e.get(f"FGT_LN_T{t}_DT", 0)
+        # (revisits) a second run of dirt cells
+        self.df2, self.dt2 = e.get(f"FGT_LN_T{t}_DF2", 0), e.get(f"FGT_LN_T{t}_DT2", 0)
         self._p = {}
 
     # ---- the bytes ---------------------------------------------------------
@@ -144,8 +146,9 @@ class Track:
         return s8(self.d.st[self.doff[line] + i]) + self.br(line, i)
 
     def dirt(self, cell: int) -> bool:
-        """(int9) a dirt cell: fgtl_pace's LB_DF <= cell < LB_DT."""
-        return self.df <= cell < self.dt
+        """(int9) a dirt cell: fgtl_pace's LB_DF <= cell < LB_DT, (revisits)
+        or LB_DF2 <= cell < LB_DT2."""
+        return self.df <= cell < self.dt or self.df2 <= cell < self.dt2
 
     def code(self, line: int, cell: int) -> int:
         return self.d.cell[self.voff[line] + cell]
