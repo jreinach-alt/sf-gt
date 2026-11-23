@@ -1279,3 +1279,39 @@ Audit: `docs/audit/forge_gt-int17-audit-2.md`; remediated from
   same field was 2.5 s for a 4.1 s spin (the clean lap sat behind eased
   back markers). The cost is now its own test, on an empty road. Two
   whole-race rounds lost (~40 min).
+
+## stopped player — OPTIONS' level text dropped, rivals go round a stopped player (2026-11-22)
+
+- **surprise / MEDIUM — the stopped-player queue was a maneuver that runs
+  on travel, started by a car held at 0.** The pass on the player's car
+  did begin (CF_PASS set, CF_LAT across at -16 texels) — the trace showed
+  it, the race's result did not: a change of line is an S-curve over the
+  car's own travel (256 texels for 16 across on FIRM), and the passer, two
+  stations behind a car at 0, still found it in the strip it was leaving
+  (its across had not moved) and followed it at 0, so the move never ran.
+  Reading CF_PASS / CF_LAT / CF_FOL every half second for one rival
+  (`fgt_lines_cases.py pstop` with FGT_TRACE) found it in one run; reading
+  the code alone pointed at the patience and the passing window first.
+  ~25 min.
+- **clunky / MEDIUM — the bake's road guarantee is per line, and NEON
+  HARBOR's split branch holds one line and a lane 3 texels apart at its
+  outer edge.** "Every line and lane and six texels either side is road"
+  leaves no way round a car stopped on INSIDE in the branch (the other
+  lines are on the other branch, and a change across the island is locked),
+  though the branch is 44 texels wide. The kernel has no road width; the way
+  round now reads the floor itself (`fgtl_froad`, the world in ROM as
+  `fgtr_surface` reads it) when it sits more than six texels off a line.
+  The first split run sat out its 600 s cap with two rivals stopped in the
+  branch. A per-station road half-width in the line blob would make this
+  cheaper. ~30 min.
+- **clunky / LOW — a probe left running against `build/` while the ROM is
+  rebuilt reads a moving target.** Rebuilt mid-probe once (the menu change);
+  every later probe ran on a frozen copy (`FGT_FROZEN`, a copy of the ROM,
+  assets and symbol map per code change). ~5 min.
+- **clunky / LOW — the worktree guard refuses compound commands that name
+  git** (`cd … && git …`, or git after a `cp` in one line); split into
+  plain single git commands. ~5 min.
+- **easy / LOW — splitting one file's hunks between two commits without
+  `git add -p`:** kept the full file in the scratchpad, wrote the first
+  commit's version (the second item's paragraphs taken out by a script),
+  committed, restored. ~5 min.
