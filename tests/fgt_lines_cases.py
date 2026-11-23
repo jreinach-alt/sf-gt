@@ -974,6 +974,157 @@ def plet(event: int, seconds: float = 120.0) -> dict:
                 "lifting_ticks": len(ticks_lift)}
 
 
+# --- the stopped-player pass: a parked or crawling player's car is passed ------
+STOP_SHARE = {"straight": 0.0, "apex": 0.0, "across": 0.0, "crawl": 0.1}
+PS_ROUND = 1024                                     # fgt_lines.asm: going round the stopped player's car
+SHOTS = os.environ.get("FGT_SHOTS")                 # pstop: screenshots of a rival going round, here
+
+
+def apex(tr, line: int = INSIDE) -> int:
+    """The circuit's tightest bend's apex: the station whose chords turn the
+    most over the five round it."""
+    S = tr.S
+    return max(range(S), key=lambda i: sum(curvature(tr, (i + k) % S) for k in range(-2, 3)))
+
+
+class Stopped(Held):
+    """Held, off its line by `lat` (8.8 texels across the road) and turned by
+    `turn` (256ths of a turn) from the chord's heading."""
+
+    def __init__(self, m, g, tr, line, st, sf, spd, lap, lat=0, turn=0):
+        self.lat, self.turn = lat, turn
+        super().__init__(m, g, tr, line, st, sf, spd, lap)
+
+    def put(self):
+        x, fx, y, fy = self.tr.point(self.line, self.st, self.sf, self.lat)
+        h = (((self.tr.H(self.st) + self.turn) & 255) << 8) & 0xFFFF
+        for nm, v in (("X", x), ("OX", x), ("FX", fx), ("Y", y), ("OY", y), ("FY", fy), ("H", h), ("VD", h),
+                      ("SPD", self.spd), ("SPF", 0), ("AITOP", self.spd), ("AISPD", 255), ("PLACE", N),
+                      ("STUCK", 0), ("LOST", 0), ("WP", self.wp()), ("LAP", self.lap)):
+            put(self.m, self.g, 0, nm, v)
+
+
+def pstop(event: int, where: str, cap_s: float = 400.0, split: bool = False) -> dict:
+    """The player's car stopped (or crawling at a tenth of the quickest
+    rival's pace) on the circuit, the field having raced 20 s with it parked
+    off the circuit: on the racing line (INSIDE, the two quickest cars')
+    half-way down the longest straight (`straight`; `split`: in the split's
+    own branch instead), on it at the tightest bend's apex (`apex`), across
+    the road there (on the centre line, turned a quarter: `across`), or
+    crawling from the straight on INSIDE (`crawl`). Put where no rival is
+    within ten stations behind it or three ahead, so every rival comes up
+    on it from behind; then run until every rival is home (CF_PLACE) or the
+    cap. Every frame: each rival's place along the lap against the player's
+    car; an encounter begins when a rival is within 8 stations behind it and
+    ends when that rival is four stations ahead of it on its own line again
+    (CF_PASS 0, CF_LAT 0): its length (ticks). Contact (the kernel's hold,
+    with the player's car and between rivals), the floor under every rival,
+    and how long each rival was at under half a texel a tick."""
+    with Machine(str(play.ROM)) as m:
+        g = LW._boot(m, event)
+        track = g.g8("US_TRACK")
+        floor = LW.Floor(track, play.ASSETS)
+        path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        S = tr.S
+        while g.race("US_PHASE") == 0:
+            m.advance(1)
+        green = g.race("US_TICKS")
+        park_player(m, g, path)
+        m.advance(60 * 20)
+        line, lat, turn = INSIDE, 0, 0
+        if where in ("straight", "crawl"):
+            if split and tr.bn:
+                s0 = tr.bs + tr.bn // 2
+            else:
+                pl = places(tr, INSIDE)
+                s0 = (pl["straight"] + pl["straight_len"] // 2) % S
+        else:
+            s0 = apex(tr)
+            if where == "across":
+                line, lat, turn = 1, (-tr.D(1, s0) * 64) & 0xFFFF, 64
+        cars = g.cars()
+        fast = max(range(1, N), key=lambda r: cars[r]["AITOP"])
+        aispd, aitop, aispdd = cars[fast]["AISPD"], cars[fast]["AITOP"], cars[fast]["AISPDD"]
+        share = STOP_SHARE[where]
+
+        def vh(st):
+            return int(share * tr.target(line, st % S, aispd, aitop, aispdd))
+
+        def gap_of(c, st, sf):
+            S4 = S * 4096
+            d = (c["ST"] * 4096 + c["SF"] - st * 4096 - sf) % S4
+            return (d - S4 if d >= S4 // 2 else d) / 4096
+        n = 0
+        while n < 60 * 120:
+            cars = g.cars()
+            if all(not (-10 <= gap_of(cars[r], s0, 0) <= 3) for r in range(1, N)):
+                break
+            m.advance(1)
+            n += 1
+        while g.race("US_TICKS") % 16 != 14:
+            m.advance(1)
+        cars = g.cars()
+        lap0 = max(cars[r]["LAP"] for r in range(1, N))
+        held = Stopped(m, g, tr, line, s0, 0, vh(s0), lap0, lat, turn)
+        prev, tick = g.cars(), g.race("US_TICKS")
+        t_put = tick
+        enc = {i: [] for i in range(1, N)}
+        open_ = {i: None for i in range(1, N)}
+        passes = {i: [] for i in range(1, N)}
+        rp, rr, off, slow = [], [], {i: 0 for i in range(1, N)}, {i: 0 for i in range(1, N)}
+        home = {i: None for i in range(1, N)}
+        trace, shots, last_shot = [], [], -999
+        frames = 0
+        while frames < int(60 * cap_s):
+            m.advance(1)
+            frames += 1
+            cars, now = g.cars(), g.race("US_TICKS")
+            held.spd = vh(held.st)
+            held.run(now - tick)
+            for i, j in LW.kernel_contacts(prev, cars, now - tick):
+                (rp if j == 0 else rr).append((now - t_put, i, j))
+            for i in range(1, N):
+                c = cars[i]
+                off[i] += LW.offroad(floor.surf(c["X"], c["Y"]))
+                if c["SPD"] < 128 and c["PLACE"] == 0:
+                    slow[i] += now - tick
+                if home[i] is None and c["PLACE"]:
+                    home[i] = now - t_put
+                    open_[i] = None                 # (home: past the flag, what it does is its own)
+                a = ahead_of(tr, c, held)
+                if open_[i] is None and -8 <= a <= 0 and c["PLACE"] == 0:
+                    open_[i] = now - t_put
+                if open_[i] is not None:
+                    on = (c["PASS"] & 0x0F) == 1 and not c["PASS"] & (PS_YIELD | PS_BACK | PS_MERGE | PS_HOME)
+                    if on and not (prev[i]["PASS"] & 0x0F) == 1:
+                        passes[i].append([now - t_put, c["ST"], c["LN"], round(a, 2)])
+                    if a >= 4 and c["PASS"] == 0 and c["LAT"] == 0:
+                        enc[i].append([open_[i], now - t_put - open_[i]])
+                        open_[i] = None
+                    elif a < -9:
+                        open_[i] = None
+            if SHOTS and len(shots) < 8 and frames - last_shot > 40 and any(
+                    cars[i]["PASS"] & PS_ROUND and -1.5 <= ahead_of(tr, cars[i], held) <= 0.5 for i in range(1, N)):
+                shots.append(m.screenshot(str(Path(SHOTS) / f"pstop_{event}_{where}_{len(shots)}.png")))
+                last_shot = frames
+            if TRACE and frames % 30 == 0:
+                trace.append([now - t_put, held.st, cars[0]["ST"], cars[0]["HIT"], cars[0]["D16"]] +
+                             [[cars[k][f_] for f_ in ("ST", "SF", "LN", "LAT", "SPD", "TGTE", "FOL", "PASS",
+                                                      "HELD", "PCAR", "PACC", "ABRT", "LAP", "PLACE")]
+                              for k in range(1, N)])
+            prev, tick = cars, now
+            if all(home[i] is not None for i in range(1, N)):
+                break
+        return {"event": event, "where": where, "split": split, "S": S, "at": s0, "line": line,
+                "lat": LW.s16(lat) / 256, "share": share, "green_to_put": (t_put - green) / 60.0,
+                "encounters": enc, "open": {i: (None if open_[i] is None else (tick - t_put) - open_[i])
+                                            for i in range(1, N)},
+                "passes": passes, "rp": rp[:20], "rp_ticks": len(rp), "rr": rr[:20], "rr_ticks": len(rr),
+                "off": off, "slow": slow, "home": home, "ticks": tick - t_put, "laps": g.g8("US_LAPS"),
+                "trace": trace, "shots": shots}
+
+
 def main() -> int:
     kind = sys.argv[1]
     if kind == "level":
@@ -988,6 +1139,9 @@ def main() -> int:
         out = pslow(int(sys.argv[2]), sys.argv[3])
     elif kind == "pabrt":
         out = pabrt(int(sys.argv[2]))
+    elif kind == "pstop":
+        out = pstop(int(sys.argv[2]), sys.argv[3], *(float(a) for a in sys.argv[4:5]),
+                    **({"split": True} if "split" in sys.argv[5:] else {}))
     elif kind == "plet":
         out = plet(int(sys.argv[2]))
     else:

@@ -823,10 +823,13 @@ fgtr_arm_far:
     jmp @car                            ; (bcc is out of range)
 :   .a16
     .i16
-    ; ---- no catch-up easing on an ALL-OUT circuit (gen_game_data.py
-    ; ALL_OUT_TRACKS) or on HARD; HARD's run-off holds the player's car to a
-    ; lower speed (design §1.2 "Difficulty"). Before fgtl_arm: its first
-    ; pace (fgtl_station) reads US_NOCATCH --------------------------------------
+    ; ---- the rubber band (fgtl_pace): NORMAL's row of the gap -> easing
+    ; table, HARD's milder row, none on a MAX level (US_NOCATCH bit 1). On
+    ; an ALL-OUT circuit (gen_game_data.py ALL_OUT_TRACKS) one level milder:
+    ; HARD's row on NORMAL, none on HARD (US_NOCATCH bit 0). HARD's run-off
+    ; holds the player's car to a lower speed (design §1.2 "Difficulty").
+    ; Before fgtl_arm: its first pace (fgtl_station) reads US_NOCATCH and
+    ; US_RBTAB ------------------------------------------------------------------
     lda z:FGT_TRACK
     and #7
     tax
@@ -839,19 +842,39 @@ fgtr_arm_far:
     .i16
     and #1
     sta a:US_NOCATCH
+    lda a:US_LEVEL                      ; (fgtr_lv_arm set it)
+    and #255
+    cmp #FGT_LV_MAX
+    bcc :+
+    lda #2
+    tsb a:US_NOCATCH                    ; MAX and up: pure challenge
+:   .a16
+    .i16
+    stz a:US_RBTAB                      ; NORMAL's row
     lda #FGT_GRASS_CAP
     sta a:US_GCAP
     lda #FGT_SAND_CAP
     sta a:US_SCAP
     lda a:US_SAV + SV_OPT
     and #OPT_HARD
-    beq :+
-    tsb a:US_NOCATCH
+    beq @rbnormal
+    lda #FGT_RB_N
+    sta a:US_RBTAB                      ; HARD's row (MAX's: unread)
     lda #FGT_GRASS_CAP_HARD
     sta a:US_GCAP
     lda #FGT_SAND_CAP_HARD
     sta a:US_SCAP
-:   .a16
+    bra @rbset
+@rbnormal:
+    .a16
+    .i16
+    lda #1
+    trb a:US_NOCATCH                    ; NORMAL on an all-out circuit: not
+    beq @rbset                          ; off, but HARD's row (Z: bit 0 was 0)
+    lda #FGT_RB_N
+    sta a:US_RBTAB
+@rbset:
+    .a16
     .i16
     jsl fgtl_arm_l                      ; (the rivals on their lanes and lines:
                                         ;  fgt_lines.asm)
@@ -1628,47 +1651,8 @@ fgtr_ai:
     .i16
     sta z:RC_T
     sta z:RC_D1                         ; (the pace before any easing: the brake's)
-    ; ---- catch-up: a rival well AHEAD of the player eases off (nobody behind
-    ; ever speeds up). The gap is in waypoints of the line, laps included ------
-    lda a:CAR_PLACE
-    bne @paced                          ; the player is home: race on
-    lda a:CAR_LAP, x
-    sec
-    sbc a:CAR_LAP
-    beq :+
-    bmi @paced                          ; a lap behind
-    lda z:RC_PATHN                      ; a lap ahead: its waypoint + the lap's
-    bra :++
-:   .a16
-    .i16
-    lda #0
-:   .a16
-    .i16
-    clc
-    adc a:CAR_WP, x
-    sec
-    sbc a:CAR_WP
-    bmi @paced
-    cmp #FGT_CATCH_NEAR
-    bcc @paced
-    cmp #FGT_CATCH_FAR
-    lda z:RC_T
-    bcs :+
-    .repeat ::FGT_CATCH_NEAR_SHIFT
-        lsr
-    .endrepeat
-    bra :++
-:   .a16
-    .i16
-    .repeat ::FGT_CATCH_FAR_SHIFT
-        lsr
-    .endrepeat
-:   .a16
-    .i16
-    eor #$FFFF
-    sec
-    adc z:RC_T
-    sta z:RC_T                          ; the pace, less a sixteenth or an eighth
+    ; (no rubber band here: fgtr_ai drives only the player's own car, home
+    ; after its flag — the rivals' is fgt_lines.asm fgtl_pace)
 @paced:
     .a16
     .i16

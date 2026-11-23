@@ -1399,3 +1399,103 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   and the still take about 2 minutes, and the 33-frame turntable under a
   minute. Comparing three figure variants (body / grey / paint-matched
   headrest) before choosing one cost about 5 minutes.
+
+## rubber-band — the rival pace's rubber band and the long tail (2026-11-22)
+
+- **surprise / MEDIUM — the old catch-up's gap was in waypoints, and so is
+  the new one; a waypoint is not a fixed time.** The circuits run 4.0
+  (PINE RIDGE) to 5.6 (RED MESA) waypoints a second at the ceiling cars'
+  pace, so "eight waypoints" — the old dead zone, and the first table
+  tried — is 1.4 to 2.0 s, and a band's edge moves by 40 % in time from
+  one circuit to the next. On PINE RIDGE the leader was never eased
+  inside 2 s, and a 4.3 s mistake left the ceiling car 0.2-0.3 s short of
+  the win with any cap. Two-waypoint bands fixed it. A gap in time would
+  need a divide per station; the bands are tuned per difficulty on the
+  slowest circuits instead. ~40 min (three whole-race rounds).
+- **clunky / MEDIUM — a whole race costs about 2.3 times its own length
+  on the emulator while other agents share the machine** (about 30 ms of
+  host time per emulated frame, all of it inside `RunFramesSync`; the
+  Python driver is 3 %). With two processes allowed, a balance pass of
+  this size (about 40 whole races) is most of the session. Tuning is
+  cheapest with the table patched into copies of one build
+  (`<resume>/rubberband_tools/variant.py`: the rows are bytes of the
+  `fgt_stats` blob) rather than a rebuild per table.
+- **easy / LOW — growing a ROM blob is a two-step fix the build spells
+  out.** The `fgt_stats` claim (`engine/features/fgt_game_rom/feature.toml`)
+  was 16 B over; after raising it, the link's own assert said to run
+  `tools/fgt/blob_order.py --write`, and that was all. ~3 min.
+- **clunky / LOW — a Python process-pool runner kept outside the worktree
+  was refused by the session's command classifier;** the same queue as a
+  plain `xargs -P 2` shell script ran. ~5 min.
+- **clunky / LOW — the blocking waits on long runs again** (the int18
+  entry above): a wait past three minutes is moved to the background, and
+  re-arming it left duplicate waiter tasks to stop. Start the wait in the
+  background once and let its notification come. ~5 min.
+- **surprise / MEDIUM — a player's car sat on the grid is a car in the
+  rivals' way.** The tail test first "parked" the player by leaving it on
+  the grid (the old catch-up test does this for 25 s); at the end of lap 1
+  three of ROOKIE CUP 2's rivals queued behind it at 0 speed and never
+  finished, and the test sat out its 900 s cap twice before a five-second
+  probe of every rival's LAP / WP / SPD showed it. Put the car at rest off
+  the circuit instead (`field_sweep._far_from`). Pre-existing AI
+  behaviour, not changed (a stopped player has stopped racing). ~35 min.
+- **surprise / LOW — the pole car can start on the line,** so its crossings
+  are one short of the others'; count laps by CF_LAP's value, not by
+  crossings. ~10 min (one wasted tail run).
+- **clunky / MEDIUM — the rubber band moves the clean race's traffic too,**
+  so a mistake's cost read as "lap 1 with it minus lap 1 without" in the
+  same field was 2.5 s for a 4.1 s spin (the clean lap sat behind eased
+  back markers). The cost is now its own test, on an empty road. Two
+  whole-race rounds lost (~40 min).
+
+## stopped player — OPTIONS' level text dropped, rivals go round a stopped player (2026-11-22)
+
+- **surprise / MEDIUM — the stopped-player queue was a maneuver that runs
+  on travel, started by a car held at 0.** The pass on the player's car
+  did begin (CF_PASS set, CF_LAT across at -16 texels) — the trace showed
+  it, the race's result did not: a change of line is an S-curve over the
+  car's own travel (256 texels for 16 across on FIRM), and the passer, two
+  stations behind a car at 0, still found it in the strip it was leaving
+  (its across had not moved) and followed it at 0, so the move never ran.
+  Reading CF_PASS / CF_LAT / CF_FOL every half second for one rival
+  (`fgt_lines_cases.py pstop` with FGT_TRACE) found it in one run; reading
+  the code alone pointed at the patience and the passing window first.
+  ~25 min.
+- **clunky / MEDIUM — the bake's road guarantee is per line, and NEON
+  HARBOR's split branch holds one line and a lane 3 texels apart at its
+  outer edge.** "Every line and lane and six texels either side is road"
+  leaves no way round a car stopped on INSIDE in the branch (the other
+  lines are on the other branch, and a change across the island is locked),
+  though the branch is 44 texels wide. The kernel has no road width; the way
+  round now reads the floor itself (`fgtl_froad`, the world in ROM as
+  `fgtr_surface` reads it) when it sits more than six texels off a line.
+  The first split run sat out its 600 s cap with two rivals stopped in the
+  branch. A per-station road half-width in the line blob would make this
+  cheaper. ~30 min.
+- **clunky / LOW — a probe left running against `build/` while the ROM is
+  rebuilt reads a moving target.** Rebuilt mid-probe once (the menu change);
+  every later probe ran on a frozen copy (`FGT_FROZEN`, a copy of the ROM,
+  assets and symbol map per code change). ~5 min.
+- **clunky / LOW — the worktree guard refuses compound commands that name
+  git** (`cd … && git …`, or git after a `cp` in one line); split into
+  plain single git commands. ~5 min.
+- **easy / LOW — splitting one file's hunks between two commits without
+  `git add -p`:** kept the full file in the scratchpad, wrote the first
+  commit's version (the second item's paragraphs taken out by a script),
+  committed, restored. ~5 min.
+- **surprise / MEDIUM — the shipping build's rom0-check passed and the
+  FGT_PROFILE one failed** (537 B free against 147: the profile build is
+  ~390 B dearer in ROM0). The new rival code first went into `$80` whole
+  (927 B); only the profile link said ROM0 was out of margin, after the
+  stopped tests had started on that ROM. Moved the cold path to FARCODE
+  with thunks (net 443 B in ROM0) and restarted the tests. Run
+  `make rom0-check` before the long suites, not after. ~20 min.
+- **surprise / MEDIUM — a way round chosen exactly `FGT_LN_SEP` from a
+  crawling car had no margin for the car's own drift.** NEON HARBOR's
+  INSIDE line crosses the road through the S before the split (stations
+  248..276, -9 to +11 texels); a car crawling along it drifted 2 texels
+  into the way round within 30 ticks, the rival followed it, gave up, and
+  trailed it 23 s on a lane (its home strip held the player). Only the
+  whole-race crawl case on NEON caught it (rival 3's second lap); the
+  probes' first lap passed. Now 4 texels more when the player's car is
+  rolling. ~30 min.

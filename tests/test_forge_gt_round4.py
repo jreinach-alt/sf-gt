@@ -416,8 +416,10 @@ def test_each_setting_races_its_own_field(event, hard):
     """NORMAL races the event's field (gen_game_data EVENTS), HARD its HARD
     field (HARD_FIELDS): every rival's model, acceleration row, corner pace
     and top speed as the race resolved them, against the catalogue worked
-    out in Python. And the catch-up switch: off on HARD and on the all-out
-    circuit (NEON HARBOR, event 3), on otherwise."""
+    out in Python. And the rubber band's switches (fgtr_arm): HARD's row of
+    the table on HARD, NORMAL's on NORMAL (US_RBTAB); on the all-out circuit
+    (NEON HARBOR, event 3) one level milder — HARD's row on NORMAL, off on
+    HARD (US_NOCATCH bit 0)."""
     field = (CAT.HARD_FIELDS if hard else [e[5] for e in CAT.EVENTS])[event]
     with Session() as s:
         onto_grid(s, event, hard=hard)
@@ -428,17 +430,19 @@ def test_each_setting_races_its_own_field(event, hard):
             got["MODEL"] &= 7
             got["ACCROW"] = tuple(s.g.accrow(cars[k]["ACCROW"]))   # (int9: the row the arm built)
             assert got == want, f"event {event} hard {hard}: rival {k} {got}, the catalogue says {want}"
-        nocatch = s.u16("US_NOCATCH", "race")
+        nocatch, rbtab = s.u16("US_NOCATCH", "race"), s.u16("US_RBTAB", "race")
         allout = CAT.EVENTS[event][1] in CAT.ALL_OUT_TRACKS
-        assert bool(nocatch) == (hard or allout), f"event {event} hard {hard}: US_NOCATCH {nocatch}"
+        assert nocatch == int(allout and hard), f"event {event} hard {hard}: US_NOCATCH {nocatch}"
+        assert rbtab == (CAT.RB_N if hard or allout else 0), f"event {event} hard {hard}: US_RBTAB {rbtab}"
 
 
-@pytest.mark.parametrize("event,hard,eases", [(0, False, True), (0, True, False), (3, False, False)])
-def test_the_leaders_ease_only_on_normal_off_the_all_out_circuit(event, hard, eases):
+@pytest.mark.parametrize("event,hard,eases", [(0, False, True), (0, True, True), (3, False, True), (3, True, False)])
+def test_the_leaders_ease_on_normal_and_hard_but_not_hard_on_the_all_out_circuit(event, hard, eases):
     """The player sits on the grid after the green (no throttle: never
-    rescued) while the field drives away. A rival eight waypoints or more
-    ahead is eased (its CF_TGTE under its line's pace CF_TGT) on NORMAL; on
-    HARD and on NEON HARBOR on NORMAL its pace is never eased."""
+    rescued) while the field drives away. A rival well ahead is eased (its
+    CF_TGTE under its line's pace CF_TGT) on NORMAL and (the rubber-band
+    pass) on HARD; on NEON HARBOR, the all-out circuit, on NORMAL (HARD's
+    row) but never on HARD."""
     with Session() as s:
         onto_grid(s, event, hard=hard)
         D.to_green(s)

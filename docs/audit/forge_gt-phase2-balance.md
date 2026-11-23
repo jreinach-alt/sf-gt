@@ -2308,6 +2308,246 @@ the chicane's sand was.
   (8-9), not converged at 220 runs, has a grass line at 316 against the
   best clean 319 so far. And the corners the table marks "not probed".
 
+**rubber-band: the rubber band and the long tail** (`claude/fgt-rubberband`,
+from int18 `7317338f`; ROM md5s in the last commit message). The owner:
+"I'd like to adjust our balance to add some rubber-banding that's common
+for this era so that one wrong move doesn't cost the race to where you're
+driving dead for the next lap and a half. In this pass, I also want to
+establish a longer tail to where the cars are bunched up at first but
+drift apart as the race progresses." Tools and every result file:
+`<resume>/rubberband_tools/` (`variant.py` — a frozen copy of a build
+with other rows patched into its `fgt_stats` blob; `fs.sh` / `q.sh` —
+`field_sweep.py` runs two at a time; `tail.py` — the tail; `results/`).
+
+*1. The mechanism* (`fgt_lines.asm` fgtl_pace, `fgt_race.asm` fgtr_arm,
+design §1.2 "The rubber band"). Was: a rival 8 waypoints or more ahead of
+the player eased by 1/16 of its pace, 24 or more by 1/8; nothing on HARD,
+on any MAX level or on NEON HARBOR. Now: a rival ahead of the player is
+eased by its gap's band — bands of two waypoints (`RB_SHIFT` 1), laps
+included (two laps or more ahead: the last band) — from one byte a band in
+256ths of its pace (`gen_game_data.py RUBBER_BAND`, 16 bands a row, two
+rows in the `fgt_stats` blob at `FGT_OFF_RB`; the race's row in
+`US_RBTAB`), the last band held. Nobody behind is sped up and the player
+is never boosted. The easing is `hi(pace) × e + (lo(pace) × e >> 8)`, two
+byte multiplies, once a station a rival, as before (the station's pace is
+worked out with the waypoint it had before the station: `fgtl_pace` runs
+before `fgtl_wp`). The dead copy of the old catch-up in `fgtr_ai` (it
+drives only the player's car, home, after its flag) is gone.
+
+| difficulty | the row (256ths of the pace, bands of 2 waypoints from level) | in % |
+|---|---|---|
+| NORMAL | 0, 4, 12, 20, 28, 36, 44, then 48 held | 0, 1.6, 4.7, 7.8, 10.9, 14.1, 17.2, **18.75** from 14 waypoints |
+| HARD | 0, 2, 5, 12, 18, 22, 26, 30, then 32 held | 0, 0.8, 2.0, 4.7, 7.0, 8.6, 10.2, 11.7, **12.5** from 16 waypoints |
+| MAX .. MAX 9X | none (`US_NOCATCH` bit 1) | — |
+| NEON HARBOR (all-out) | NORMAL: HARD's row; HARD and MAX: none (`US_NOCATCH` bit 0) | — |
+
+The optional half of the brief — rivals far BEHIND gaining slightly — is
+not used: none of the rows measured needed it (the field behind the
+player is the slower cars by design, and the int8 tail wants them to drop
+away), and a rival over its line's pace would corner over its baked speed.
+
+*2. How it was tuned.* One scripted mistake (`field_sweep.py --mistake
+150`: half-way round lap 1 the driver brakes the car to rest and sits 150
+ticks, a spin; rivals behind go by), whole races, the player from the
+back. The mistake costs 4.3 s on lap 1 (ROOKIE CUP 2: the ceiling car's
+lap 1 72.10 against 67.78 clean). Every row below is one race:
+
+| build (rows, 256ths) | NORMAL ROOKIE CUP 2: ceiling + mistake | HARD ROOKIE CUP 2: career build + mistake | the rows' other races |
+|---|---|---|---|
+| int18 (the old catch-up: 1/16 from 8 waypoints, 1/8 from 24; HARD none) | **2nd**, leader +0.97 (clean: won by 1.58) | — | — |
+| rb1: 4-waypoint bands; N 0, 0, 8, 16, 24, 32, 40, 48; H 0, 0, 0, 8, 12, 16, 20, 24 | 2nd, +0.30 | 2nd, +0.55 | — |
+| rb2: 4-waypoint bands; N 0, 12, 24, 32, 40, 48; H 0, 6, 12, 18, 24 | 2nd, +0.20 | won by 1.68 | — |
+| rb3: 2-waypoint bands; N 0, 8, 16, 24, 32, 40, 48; H 0, 2, 4, 6, 9, 12, 15, 18, 21, 24 | **won by 2.08** | won by 0.13 | NORMAL: the stock car 2nd, +1.73; PRO TROPHY 1 ceiling + mistake won by 2.70, its stock car 2nd, +1.33. HARD purse: ROOKIE CUP 1 2nd, +2.28; CUP 2 2nd, +1.38; CUP 3 3rd |
+| rb4: rb3, H 0, 4, 8, 12, 16, 18, 20, 22, 24 | — | won by 1.43 | **HARD ROOKIE CUP 1's purse 2nd by 0.05 s** |
+| rb5: N 0, 4, 12, 20, 28, 36, 44, 48; H 0, 2, 5, 10, 14, 18, 21, 24 | won by 1.10 (clean: won by 0.27) | **2nd, +0.60** (clean: won by 2.57) | the test module's races (§4) |
+| **final**: N as rb5; H 0, 2, 5, 12, 18, 22, 26, 30, 32 | (as rb5: NORMAL's row unchanged) | won by 1.38 (rb6) | §4 |
+
+What decided it: the gap is in waypoints, and the circuits run 4.0 (PINE
+RIDGE) to 5.6 (RED MESA) waypoints a second at the winning cars' pace, so
+the old 8-waypoint dead zone is 1.4–2.0 s; a recovered car stalled there,
+held off by raw pace alone (rb1, rb2: 0.2–0.3 s short on PINE RIDGE's
+two laps). Two-waypoint bands (rb3) closed it. The near bands are held
+under the deficit of the slower builds the target rows name: a slower car
+settles at the first band whose easing reaches its deficit, so a first
+band of 4/256 on HARD (rb4, 1.6 %) sat the purse — 1.5 % a lap slower
+than HARD ROOKIE CUP 1's pole car — 0.05 s off the win; HARD's 2/256
+(0.8 %) keeps it a band further back. NORMAL's first band was halved
+from rb3's for the same reason (the stock car 0.8 % a lap slower than
+the pole car in the designs). Past the first two bands HARD's row was
+then raised (rb5 → final: 10, 14, 18, 21, 24 → 12, 18, 22, 26, 30, 32): with
+rb5's the career build, after the mistake, spent lap 2 behind the two slow
+cars that had gone by during it and was 2nd by 0.60 s. HARD stays the
+milder row in every band (its cap 12.5 % against NORMAL's 18.75 %).
+
+*3. NEON HARBOR, decided from data* (STREET CUP 1, NORMAL, the class car
+at its ceiling — HALCYON C + nine parts, `late` — with the mistake; the
+quickest one- or two-part car a new career brings, GLACIER X4 +
+INTERCOOLER, CARBON PANELS, `late` (`allout_reach`), clean):
+
+| NEON HARBOR rule | ceiling + mistake | reach car |
+|---|---|---|
+| exempt (as int18) | **2nd**, leader +0.12 | (int10: 2nd, +1.9) |
+| NORMAL's row (rb3) | won by 4.18 | 2nd, leader +0.50 |
+| HARD's row | **won by 3.15** | **2nd, leader +0.63** |
+| (the stock car, sweep, NORMAL's row) | — | 2nd, leader +5.97 |
+
+Exempt, one mistake cost the race — the owner's complaint, on the circuit
+where it is most likely (no run-off: the walls). NORMAL's row brought the
+reach car within half a second. HARD's row keeps both rules on these
+races, and keeps the circuit the one where the field gives least: so on
+an ALL-OUT circuit the rubber band is one level milder (HARD's row on
+NORMAL, none on HARD).
+
+*4. The target rows on the final build* (`5fcbeaeb…`), the test module's
+own races (`tests/test_forge_gt_rubberband.py`) and two more purse races:
+
+The build meant to win, clean and with the mistake (the mistake's own
+cost: lap 1 on an empty road, the rivals parked, with and without it):
+
+| event | build (driver) | clean | one mistake on lap 1 | its cost alone |
+|---|---|---|---|---|
+| NORMAL ROOKIE CUP 2 (PINE RIDGE, 2 laps) | PICO 13 at its ceiling (sweep) | won by 0.27 (int18: 1.58) | **won by 1.10** (int18: 2nd, +0.97) | +4.13 s |
+| NORMAL PRO TROPHY 1 (SUNSET BAY, 4 laps) | MERIDIAN GT at its ceiling (late3) | won by 3.78 | **won by 2.67** | +4.00 s |
+| HARD ROOKIE CUP 2 (PINE RIDGE, 2 laps) | SPARRA RS + seven parts, the career model's (sweep) | won by 2.82 | **won by 1.38** | +4.55 s |
+| NORMAL STREET CUP 1 (NEON HARBOR, 3 laps; HARD's row there) | HALCYON C at its ceiling (late) | — | **won by 3.15** (exempt: 2nd, +0.12) | (+4.3 s, its lap 1 against the clean races') |
+
+The clean ROOKIE CUP 2 win is narrower than int18's: the back markers
+the ceiling car starts behind are ahead of it, so eased, and on PINE
+RIDGE's narrow road it spends longer behind them (its lap 1 69.42 s
+against int18's 67.78) while the pole car gets away; once by them the
+pole car is the eased one. With the mistake the back markers go by
+during the spin and are passed again at full pace.
+
+The target rows, clean (no mistake):
+
+| event | row | result |
+|---|---|---|
+| NORMAL ROOKIE CUP 2 | the stock PICO 13 (sweep) | **2nd**, leader +2.03 (int10: +6.0) |
+| NORMAL PRO TROPHY 1 | the stock MERIDIAN GT (sweep) | **2nd**, leader +1.45 (int10: +4.5) |
+| HARD ROOKIE CUP 1 / 2 / 3 | the starting purse's SPARRA RS + WIDE WHEELS (its quickest driver) | **3rd** (leader +1.40) / **2nd** (+1.03) / **3rd** (+1.20); HARD ROOKIE CUP 3's stock SPARRA RS 4th (round 4's test; int10: 2nd, 3rd, 3rd) |
+| NEON HARBOR, STREET CUP 1 / PRO TROPHY 3 | the quickest reach car (round 4's test) | **2nd** both: the GLACIER X4 + 2, leader +0.62; the NOVALUX S + 2, leader +0.57 (int10: +1.9, +1.3) |
+
+The leader pulls away from a player who stays behind, to where its
+easing equals that player's deficit — about a second on these circuits —
+and stays there: the rubber band holds a leader within reach, it does not
+hand a slower car the win (the first band is never eased, so the last
+second is the cars' own pace). The equilibrium is why the near bands are
+small: a slower build that settles a band behind a leader is a pass away
+from a win it has not earned (rb4's purse, 0.05 s).
+
+*5. The tail* (`tail.py`, the final build; the player sat on the grid all
+race — never home, so every rival is in the last band from the first
+seconds and the easing is the same for all of them: the spread is the
+field's own pace, scaled; neighbour gaps by crossing order, s):
+
+Measured on the emulator (the tail test's own two events; s, in crossing
+order; % — each flag gap as a share of the race):
+
+| event | end of lap 1: neighbour gaps | at the flag | % of the race |
+|---|---|---|---|
+| NORMAL ROOKIE CUP 2 (cars 5, 4, 3, 2, 1) | 8.93, 2.20, 2.93, 3.70 | 17.23, 3.73, 5.57, 7.13 | 9.75, 2.08, 3.01, 3.72 |
+| NORMAL PRO TROPHY 1 (lap 1: 5, 4, 3, 1, 2; flag: 5, 3, 4, 1, 2 — the designed pass) | 5.93, 0.63, 2.47, 1.00 | 19.90, 3.87, 7.07, 5.80 | 9.52, 1.80, 3.21, 2.56 |
+
+Every gap grows from lap 1 to the flag and the order behind the leader is
+the designed one. The pole car is clear of the rest from the first lap
+(the int7/int8 leaders are kept: 5-15 % quicker a lap than car 3); behind
+it the four start within 0.6-3.7 s of each other and string out. (Sat on
+the grid instead, the player's car is a car in the rivals' way: three of
+ROOKIE CUP 2's rivals queued behind it at the end of lap 1 and stopped —
+a parked player blocks the field. Not changed here: a player who stops
+on the line has stopped racing; noted for the AI's next pass.)
+
+Every field by the designer's own model (`field_design.tail`, the
+rivals' laps alone — what the far-behind runs measure, the easing being
+the same for all of them; int8's rule: 2.0 % a lap and 1.0 s at the flag
+between neighbours, both growing down the order):
+
+| setting | event | order | % a lap apart (leader, then down the order) | s apart at the flag | int8 rules |
+|---|---|---|---|---|---|
+| NORMAL | ROOKIE CUP 1 | 5, 3, 4, 1, 2 | 14.8, 2.3, 0.9, 2.5 | 15.1, 2.6, 1.0, 2.5 | **breaks**: lap gaps 2.31 %, 0.86 %, 2.49 %; finish gaps 2.65, 1.05, 2.52; a (model, tune) twice; fewer than 3 tune steps |
+| NORMAL | ROOKIE CUP 2 | 5, 4, 3, 2, 1 | 10.2, 2.3, 2.8, 3.4 | 14.1, 3.1, 4.1, 5.0 | kept |
+| NORMAL | ROOKIE CUP 3 | 5, 4, 3, 2, 1 | 15.8, 3.2, 3.6, 3.6 | 23.0, 5.3, 6.0, 6.9 | kept |
+| NORMAL | STREET CUP 1 | 5, 4, 3, 2, 1 | 18.3, 2.2, 2.8, 3.4 | 35.6, 5.0, 6.5, 8.2 | kept |
+| NORMAL | STREET CUP 2 | 5, 3, 4, 1, 2 | 11.3, 2.4, 2.7, 3.4 | 13.8, 3.3, 3.5, 5.0 | kept |
+| NORMAL | STREET CUP 3 | 5, 3, 4, 1, 2 | 10.1, 2.6, 2.8, 3.3 | 20.7, 5.9, 6.5, 7.5 | kept |
+| NORMAL | PRO TROPHY 1 | 5, 3, 4, 1, 2 | 9.7, 2.1, 2.9, 3.4 | 15.1, 3.7, 4.8, 6.3 | kept |
+| NORMAL | PRO TROPHY 2 | 5, 4, 3, 2, 1 | 14.1, 2.6, 2.8, 3.3 | 21.3, 4.7, 5.0, 5.9 | kept |
+| NORMAL | PRO TROPHY 3 | 5, 3, 4, 1, 2 | 9.2, 2.1, 3.0, 3.3 | 21.4, 5.4, 7.6, 8.8 | kept |
+| NORMAL | WORLD GP 1 | 5, 4, 3, 2, 1 | 7.7, 2.3, 2.9, 3.2 | 13.8, 4.5, 5.7, 6.4 | kept |
+| NORMAL | WORLD GP 2 | 5, 3, 4, 1, 2 | 2.2, 2.9, 0.7, 1.7 | 5.7, 7.7, 2.2, 4.4 | **breaks**: lap gaps 2.93 %, 0.73 %, 1.67 %; finish gaps 7.68, 2.20, 4.43 |
+| NORMAL | GRAND FINAL | 5, 3, 4, 1, 2 | 5.1, 2.2, 2.9, 2.9 | 18.4, 8.1, 11.4, 11.5 | kept |
+| HARD | ROOKIE CUP 1 | 5, 3, 4, 1, 2 | 2.1, 2.7, 3.0, 4.5 | 2.2, 2.7, 3.2, 4.6 | kept |
+| HARD | ROOKIE CUP 2 | 5, 3, 4, 1, 2 | 2.1, 2.6, 3.0, 3.7 | 3.0, 3.7, 3.8, 5.3 | kept |
+| HARD | ROOKIE CUP 3 | 5, 4, 3, 2, 1 | 3.7, 5.7, 5.7, 5.8 | 5.6, 8.6, 9.0, 9.8 | kept |
+| HARD | STREET CUP 1 | 5, 3, 4, 1, 2 | 1.4, 2.2, 3.1, 3.7 | 3.0, 4.9, 6.8, 8.1 | kept |
+| HARD | STREET CUP 2 | 5, 3, 4, 1, 2 | 1.3, 2.0, 2.1, 2.4 | 1.9, 2.2, 3.0, 3.2 | kept |
+| HARD | STREET CUP 3 | 5, 3, 4, 1, 2 | 2.8, 2.6, 3.0, 3.5 | 5.8, 5.1, 6.5, 8.0 | kept |
+| HARD | PRO TROPHY 1 | 5, 1, 4, 3, 2 | 1.2, 0.1, 1.4, 1.5 | 2.0, 0.0, 2.7, 2.2 | **breaks**: lap gaps 0.12 %, 1.38 %, 1.48 %; finish gaps 0.03, 2.68, 2.25 |
+| HARD | PRO TROPHY 2 | 5, 4, 3, 2, 1 | 1.3, 2.1, 2.2, 3.2 | 2.1, 3.2, 3.7, 5.3 | kept |
+| HARD | PRO TROPHY 3 | 5, 3, 4, 1, 2 | 1.3, 2.0, 3.4, 3.7 | 3.0, 4.9, 8.3, 9.4 | kept |
+| HARD | WORLD GP 1 | 5, 3, 4, 1, 2 | 1.3, 2.0, 2.0, 2.4 | 2.4, 3.5, 3.9, 4.8 | kept |
+| HARD | WORLD GP 2 | 5, 3, 4, 1, 2 | 1.2, 2.0, 2.1, 2.4 | 3.1, 5.4, 6.0, 6.6 | kept |
+| HARD | GRAND FINAL | 5, 3, 4, 1, 2 | 0.2, 0.6, 3.5, 2.4 | 0.5, 2.2, 12.9, 9.2 | **breaks**: lap gaps 0.57 %, 3.51 %, 2.44 %; finish gaps 2.23, 12.87, 9.23 |
+
+**The fields whose tails do not spread** (all four are int8's `KEPT`
+fields, kept for the owner's targets, not re-designed here — the balance
+pass after the track variants owns them): NORMAL ROOKIE CUP 1 (cars 4 → 1
+0.9 % a lap, 1.0 s at the flag, and a (model, tune) twice), NORMAL WORLD
+GP 2 (cars 4 → 1 0.7 %, 2.2 s, the gaps not growing), HARD PRO TROPHY 1
+(cars 1 → 4 0.1 %, 0.03 s: a pair that finishes together) and HARD GRAND
+FINAL (cars 3 → 4 0.6 % a lap, the gaps not growing). The start is bunched enough
+everywhere: the grid is 20 texels a slot, and no launch phase was needed.
+
+*6. The cost.* `tools/fgt/rival_cost.py 1 --seconds 60` on the FGT_PROFILE
+build of this branch (the five rivals' share of a race tick, in scanlines
+of 262, NORMAL ROOKIE CUP 2, the stock car racing from the back — rivals
+ahead of it eased): with the rows **mean 38.8, p99 62, worst 76**; the same
+build with both rows zeroed (the band looked up, nothing to multiply)
+mean 38.1, p99 60, worst 73. About 0.7 of a line a tick on the mean, 3 at
+the worst (the races differ: the easing moves the cars). The frame budget
+was not re-scanned (`frame_scan.py`); the worst tick moved by 3 lines.
+ROM0 is unchanged (1,464 B free: the code is in FARCODE, 19,168 B free);
+the `fgt_stats` claim grew 32 B (16,640 → 16,672, `blob_order.py
+--write`).
+
+*Tests and gates (rubber-band; at most two emulator / pytest processes,
+race_rules alone):*
+
+On the final ROM `4b5a26ef…` (silent `e0093b71…`) unless stated.
+Summary lines, verbatim:
+
+```
+test_forge_gt_rubberband -k "rom_holds or eased_by or max_has or hard":
+                                         7 passed, 8 deselected in 921.29s (0:15:21)
+test_forge_gt_rubberband -k "normal and not eased_by":
+                                         6 passed, 9 deselected in 1600.38s (0:26:40)
+test_forge_gt_rubberband -k strings_out: 2 passed, 13 deselected in 467.82s (0:07:47)
+test_forge_gt_race_rules (own process):  22 passed in 1783.35s (0:29:43)
+round4 -k "hard or neon":                12 passed, 37 deselected in 2485.18s (0:41:25)
+test_forge_gt_lines:                     25 passed in 4213.79s (1:10:13)
+test_forge_gt_max_modes:                 23 passed in 504.31s (0:08:24)
+test_fgt_tools:                          1 failed, 20 passed in 551.31s (0:09:11)   (the PINE RIDGE class overlap, 1.8 %: int14's accepted red, solo laps only)
+pause_menu -k restarted_race_runs_exactly (HARD's rules there):
+                                         1 passed, 9 deselected in 25.06s
+```
+
+(The NORMAL rubber-band rows were raced before HARD's row was raised:
+the NORMAL row and every byte they read are the final's; the HARD rows,
+the table tests and the tails ran on the final ROM.) Gates on the final
+tree, each exit 0: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+(ROM0 1,464 B free, FARCODE 19,168 B free, `44840 B of code identical`,
+the profiling build ok), `cleanroom`, `width-check`, `tick-check`,
+`time-check`, `map-check`.
+
+*Open, for the owner:*
+* MAX's OPTIONS text still reads "HARD, AND RIVALS +N0%": a MAX level is
+  HARD less its rubber band too. The three rows of 28 have no room for
+  "NO EASING" beside the prizes and the climb; left as it was.
+* A player's car stopped on the circuit is a car in the rivals' way
+  (they queue behind it, §5): unchanged.
+* The clean ceiling-car win on NORMAL ROOKIE CUP 2 is 0.27 s (int18:
+  1.58), §4.
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

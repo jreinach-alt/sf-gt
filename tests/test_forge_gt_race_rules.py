@@ -458,10 +458,24 @@ def test_a_parked_run_is_uneased(parked_runs):
         f"the catch-up eased a rival in a parked run: {parked_runs['eased']}"
 
 
+def ease_of(pace: int, gap: int, laps_ahead: int, row) -> int:
+    """The rubber band's easing (fgt_lines.asm fgtl_pace) of a rival `gap`
+    waypoints ahead of the player (laps included; `laps_ahead` its laps over
+    the player's) on a difficulty's `row` (gen_game_data RUBBER_BAND): the
+    band's 256ths of the pace, the last band held; nothing behind."""
+    if laps_ahead < 0 or gap < 0:
+        return 0
+    band = CAT.RB_N - 1 if laps_ahead >= 2 else min(gap >> CAT.RB_SHIFT, CAT.RB_N - 1)
+    e = row[band]
+    return (pace >> 8) * e + (((pace & 255) * e) >> 8)
+
+
 def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
-    """The record (§1.2): a rival 8 or more waypoints ahead of the player runs
-    a sixteenth under its pace, 24 or more an eighth; nobody behind is ever
-    sped up; and (audit-5 A5-4) the easing makes a rival coast, never brake.
+    """The record (§1.2): a rival ahead of the player runs under its pace by
+    its gap's band of NORMAL's rubber band (gen_game_data RUBBER_BAND: none
+    in the first bands, more the further ahead, the last band held); nobody
+    behind is ever sped up; and (audit-5 A5-4) the easing makes a rival
+    coast, never brake.
     A rival follows a baked line, and its pace there is the line's speed
     code for its cell times its AISPD, never past its AITOP (fgt_lines.asm
     fgtl_pace). The player is parked on the grid; every rival's SPEED is
@@ -486,6 +500,7 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
         for i, (m, tune, _p, d) in enumerate(CAT.EVENTS[event][5], start=1):
             want = CAT.vmax(min(CAT.LEVELS - 1, CAT.CARS[m][6][1] + tune)) * 256 * CAT.DRIVERS[d][2]
             assert abs(cars[i]["AITOP"] - want) <= 6, f"rival {i}: cap {cars[i]['AITOP']}, catalogue {want:.0f}"
+        row = CAT.RUBBER_BAND["NORMAL"]
         seen = {"near": 0, "far": 0}
         over = []
         brakes = 0
@@ -505,10 +520,12 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
             for i, c in enumerate(s.g.cars()[1:], start=1):
                 pace = tr.target(c["LN"], c["ST"], c["AISPD"], c["AITOP"], c["AISPDD"])
                 ahead = (c["LAP"] - me["LAP"]) * n + c["WP"] - me["WP"]
-                band = "far" if ahead >= 24 else "near" if ahead >= 8 else None
-                cap = pace - (pace >> 3 if band == "far" else pace >> 4 if band == "near" else 0)
+                ease = ease_of(pace, ahead, c["LAP"] - me["LAP"], row)
+                bi = None if ahead < 0 else min(ahead >> CAT.RB_SHIFT, CAT.RB_N - 1)
+                band = None if not ease else "far" if bi == CAT.RB_N - 1 else ("near", bi)
+                cap = pace - ease
                 if band:
-                    seen[band] += 1
+                    seen["far" if band == "far" else "near"] += 1
                 if entered[i][0] != band:
                     entered[i] = (band, tick)
                 bad = tick - entered[i][1] > 300 and c["SPD"] > cap + 12 and not c["HIT"] \
@@ -520,7 +537,11 @@ def test_the_catch_up_only_slows_a_rival_far_ahead_and_never_brakes_it():
                 # band's rate — not more eased (the kernel's target, CF_TGTE,
                 # free of a pass; worked out once a station, so not on the
                 # tick a station or a band begins)
-                if tick - entered[i][1] > 300 and not c["PASS"] and c["ST"] == prev_st[i] \
+                # (the held last band: a band of the ramp is crossed in well
+                # under a second here, and its station's pace was worked out
+                # with the waypoint before that station's — the band-by-band
+                # arithmetic is test_forge_gt_rubberband's)
+                if band == "far" and tick - entered[i][1] > 300 and not c["PASS"] and c["ST"] == prev_st[i] \
                         and abs(c["TGTE"] - cap) > 2:
                     rate.append((i, band, c["ST"], c["TGTE"], cap))
                 prev_st[i] = c["ST"]

@@ -299,7 +299,8 @@ def parse_levels(text: str, event: int):
 
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
          model: int | None = None, parts: int = 0, hard: bool = False, last: int = 0,
-         rocket: bool = False, levels=None, stop_laps: int = 0) -> str:
+         rocket: bool = False, levels=None, stop_laps: int = 0, mistake: int = 0,
+         mistake_at: float = 0.5) -> str:
     """One race of `event` in its stock class car (or `model` with the
     `parts` mask) with `driver`; `solo`: the rivals parked away at the green
     (the driver's own clean laps; the race ends at its flag); `hard`: the
@@ -309,7 +310,12 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
     record at the green (a lap is a function of the levels alone: tuning
     phase 1's method, tools/fgt/tuning_laps.py); `stop_laps`: with `solo`,
     stop once the player has run that many laps (the first a standing one).
-    Not solo, the race's rival-on-rival passes are counted (`passes`)."""
+    Not solo, the race's rival-on-rival passes are counted (`passes`).
+    `mistake` (the rubber-band pass): one scripted mistake on the first
+    racing lap — at `mistake_at` of the lap's waypoints the driver brakes the
+    car to rest (steering on as before), sits there `mistake` ticks, then
+    races on: a spin, as far as the clock and the field are concerned (the
+    rivals behind go by). Printed as a `mistake` line."""
     car = CLASS_CAR[event] if model is None else model
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
@@ -323,6 +329,8 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         path = g.load_path(g.g8("US_TRACK"))
         state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
         frames = off = rescues = 0
+        spin = {"phase": "armed" if mistake else "none", "t0": None, "t1": None, "left": mistake}
+        seg = [None, None]                       # race ticks at mistake_at and a quarter lap on (lap 1)
         cars = g.cars()
         crossed = [[] for _ in cars]             # per car: the tick each lap began
         seen_lap = [c["LAP"] for c in cars]
@@ -365,6 +373,21 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             if phase == 1:
                 pad, blocked = pad_for(g, cars, path, state)
                 c = cars[0]
+                for k, at in enumerate((mistake_at, mistake_at + 0.25)):
+                    if seg[k] is None and c["LAP"] == 1 and c["WP"] >= int(at * len(path)):
+                        seg[k] = g.race("US_TICKS")
+                if spin["phase"] == "armed" and c["LAP"] == 1 and c["WP"] >= int(mistake_at * len(path)):
+                    spin["phase"], spin["t0"] = "brake", g.race("US_TICKS")
+                if spin["phase"] == "brake":
+                    pad.pop("b", None)
+                    pad["y"] = True
+                    if c["SPD"] < 16:
+                        spin["phase"] = "sit"
+                if spin["phase"] == "sit":
+                    pad = {}
+                    spin["left"] -= 1
+                    if spin["left"] <= 0:
+                        spin["phase"], spin["t1"] = "done", g.race("US_TICKS")
                 off += 2 <= c["SURF"] <= 4
                 rescues += bool(g.race("US_EV") & EV_RESCUE)
                 frames += 1
@@ -377,6 +400,13 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         place = g.g8("US_RES_PLACE") if not solo else 0
         out = (f"event {event:2d} car {car} driver {driver}: place {place} in {frames / 60:6.1f} s, "
                f"off the road {100 * off / max(frames, 1):.0f} % of it, rescues {rescues}")
+        if not solo:
+            # lap 1 from `mistake_at` to a quarter lap on, in race ticks (with
+            # or without a mistake: the mistake's cost is the difference)
+            out += f"\n  segment {event} {seg[0]} {seg[1]}"
+        if mistake:
+            out += (f"\n  mistake {event} ticks {mistake} at {mistake_at:.2f} of lap 1: race ticks "
+                    f"{spin['t0']} to {spin['t1']} ({spin['phase']})")
         if last or rocket:
             out += (f"\n  start {event} grid place {grid_place} (last {last}) rocket {int(rocket)}: "
                     f"US_RKT {g.race('US_RKT')}")
@@ -564,6 +594,11 @@ def main() -> int:
                     help="the career's last place (SV_LAST): the grid slot, 1 = pole (0: the back)")
     ap.add_argument("--rocket", action="store_true",
                     help=f"a rocket start: B pressed {ROCKET_AT} ticks before the green and held")
+    ap.add_argument("--mistake", type=int, default=0, metavar="TICKS",
+                    help="one scripted mistake on the first racing lap: braked to rest, then "
+                         "TICKS ticks sitting there (a spin), then racing on")
+    ap.add_argument("--mistake-at", type=float, default=0.5,
+                    help="with --mistake: where on lap 1, as a share of its waypoints")
     ap.add_argument("--levels", default="",
                     help="A/T/G/B/H[@MODEL.SLOT[.FINAL]]: these five levels' rows, for that "
                          "car's engine and gearbox (default: the event's class car, its own box), "
@@ -593,7 +628,7 @@ def main() -> int:
             continue
         lv = parse_levels(a.levels, e) if a.levels else None
         print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket,
-                   lv, a.stop_laps)
+                   lv, a.stop_laps, a.mistake, a.mistake_at)
               + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"
                  + (f" levels {a.levels}" if lv else "")
                  if (a.car is not None or mask or a.hard or lv) else ""), flush=True)

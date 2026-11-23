@@ -288,6 +288,12 @@ def tables() -> tuple[bytes, dict]:
     off["AISPDD"] = len(out)
     for g in range(LEVELS):
         out += u16(AI_PACE * math.sqrt(a_lat_dirt(g) / REF_A_LAT_DIRT) * 256.0)
+    # the rubber band: NORMAL's row, then HARD's (fgtr_arm's US_RBTAB), a byte
+    # a band (fgt_lines.asm fgtl_pace reads a word: one byte over the end)
+    off["RB"] = len(out)
+    for row in ("NORMAL", "HARD"):
+        out += bytes(RUBBER_BAND[row])
+    out += b"\0"
     return bytes(out), off
 
 
@@ -608,15 +614,31 @@ ALL_OUT_DRIVERS = ("FLATOUT", "FULL", "RUSH", "PUSH",
 # turns, while the faster cars hold the inside and make it harder for the
 # player to pass". Every field is laid out slowest on the row ahead of the
 # player (car 1) to the quickest on pole (car 5), in its measured pace order.
-# --- catch-up -------------------------------------------------------------------
-# A rival well AHEAD of the player eases off; nobody behind ever speeds up.
-# In waypoints of the racing line (about 48 texels each) and sixteenths of pace.
-CATCH_NEAR, CATCH_FAR = 8, 24      # ahead by this many waypoints...
-CATCH_NEAR_SHIFT, CATCH_FAR_SHIFT = 4, 3   # ...pace falls by 1/16, by 1/8
-# ...except on an ALL-OUT circuit: there the rivals go flat out whatever the
-# player does — the owner's round 4: "those cars should go ALL out there, full
-# speed, like I do" (NEON HARBOR: docs/audit/forge_gt-round4-race-impl.md). And
-# never on HARD.
+# --- the rubber band ------------------------------------------------------------
+# The owner: "add some rubber-banding that's common for this era so that one
+# wrong move doesn't cost the race". A rival AHEAD of the player eases off by
+# how far ahead it is: the gap in waypoints of the racing line (about 48
+# texels each), laps included, in bands of 2^RB_SHIFT waypoints; each band's
+# easing in 256ths of the rival's pace (fgt_lines.asm fgtl_pace: pace x
+# (256 - e) / 256), the last band held (the cap). Nobody behind is sped up and
+# the player's car is never boosted. A gap of the first bands is not eased, so
+# close racing is the cars' own pace: a slower build cannot be pulled past a
+# leader. NORMAL the strongest, HARD milder (both measured: the record §7
+# "rubber-band"); none on a MAX level (pure challenge) or on an ALL-OUT circuit.
+RB_SHIFT = 1                       # a band is two waypoints (about 96 texels)
+RUBBER_BAND = {
+    "NORMAL": (0, 4, 12, 20, 28, 36, 44, 48, 48, 48, 48, 48, 48, 48, 48, 48),
+    "HARD":   (0, 2, 5, 12, 18, 22, 26, 30, 32, 32, 32, 32, 32, 32, 32, 32),
+}
+RB_N = len(RUBBER_BAND["NORMAL"])
+assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted(r)
+           for r in RUBBER_BAND.values())
+# On an ALL-OUT circuit the rivals go flat out — the owner's round 4: "those
+# cars should go ALL out there, full speed, like I do" (NEON HARBOR:
+# docs/audit/forge_gt-round4-race-impl.md) — and the rubber band is one level
+# milder there (fgtr_arm): HARD's row on NORMAL, none on HARD. (Exempt, a
+# 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
+# it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
 ALL_OUT_TRACKS = (2,)
 
 # name, track, laps, class allowed ("" = any), prize for 1st..6th,
@@ -763,8 +785,7 @@ def game_inc(off: dict) -> str:
           f"FGT_CAR_REC = 16", f"FGT_PART_REC = 16", f"FGT_EVENT_REC = 48",
           f"FGT_SHOP_ROWS = {SHOP_ROWS_MAX}",
           f"FGT_N_DRIVERS = {len(DRIVERS)}",
-          f"FGT_CATCH_NEAR = {CATCH_NEAR}", f"FGT_CATCH_FAR = {CATCH_FAR}",
-          f"FGT_CATCH_NEAR_SHIFT = {CATCH_NEAR_SHIFT}", f"FGT_CATCH_FAR_SHIFT = {CATCH_FAR_SHIFT}",
+          f"FGT_RB_SHIFT = {RB_SHIFT}", f"FGT_RB_N = {RB_N}",
           "",
           "; --- the catalogue, emitted by the FGT_GAME_DATA macro at ONE site ---",
           ".macro FGT_GAME_DATA",

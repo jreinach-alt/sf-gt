@@ -205,8 +205,10 @@ boost   = "u16"          # ticks of rocket-start boost still to run
 rhold   = "u16"          # HARD: ticks a rescued player's car is still held
                          # at rest before it may pull away
                          # TICK: ok — counted in race ticks, 1/60 s on either console (scenes/race.asm)
-nocatch = "u16"          # non-zero: no catch-up easing this race (HARD, or
-                         # an all-out circuit: fgtr_arm)
+nocatch = "u16"          # non-zero: no rubber band this race (bit 0 an
+                         # all-out circuit, bit 1 a MAX level: fgtr_arm)
+rbtab   = "u16"          # the rubber band's row this race: 0 NORMAL,
+                         # FGT_RB_N HARD (fgtr_arm; fgt_lines.asm fgtl_pace)
 gcap    = "u16"          # the player's speed cap on grass this race (8.8:
                          # FGT_GRASS_CAP, lower on HARD)
                          # TICK: ok — a speed per race tick, and a race tick is 1/60 s on either console (scenes/race.asm)

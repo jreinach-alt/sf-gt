@@ -3809,13 +3809,10 @@ options_detail:
     .a16
     .i16
     cmp #2
-    bne @gbox
-    jsl opt_lv_detail_far               ; what the level is (max modes)
-    bra @help
-@gbox:
-    .a16
-    .i16
-    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_g1
+    beq @help                           ; LEVEL: its name on its row and the
+    MENU_STR (MD_ROW * 32 + MD_COL), ::str_o_g1   ; controls, no more (the
+                                                  ; owner: what a level does
+                                                  ; needs no telling)
     MENU_STR ((MD_ROW + 1) * 32 + MD_COL), ::str_o_g2
 @help:
     .a16
@@ -3905,25 +3902,16 @@ options_bit:
     rts
 
 ; =============================================================================
-; the difficulty's text (max modes: docs/fgt/design.md §1.2 "Difficulty")
+; the difficulty's line (max modes: docs/fgt/design.md §1.2 "Difficulty")
 ; =============================================================================
 ; Drawn once a page draw, so in the far code bank: jsl in, rtl out, DB 0, the
-; strings written a character at a time through rb_puts (read long from
-; rb_strs + X: these are in the same bank).
+; string written a character at a time through rb_puts (read long from
+; rb_strs + X: it is in the same bank). OPTIONS names the level on its row
+; and says no more about it (the owner: "It's obvious to a human player that
+; to progress you up the difficulty").
 .pushseg
 .segment "FARCODE"
 lv_s_level: .asciiz "LEVEL"
-lv_s_n0:    .asciiz "THE GAME AS IT WAS MADE"
-lv_s_n1:    .asciiz "A PODIUM OPENS THE NEXT"
-lv_s_h0:    .asciiz "QUICKER RIVALS, NO EASING,"
-lv_s_h1:    .asciiz "SLOWER RESCUES AND RUN-OFF"     ; (int17: the rescue hold, the run-off caps)
-lv_s_h2:    .asciiz "TOP TWO OPEN THE NEXT"
-lv_s_m0:    .asciiz "HARD, AND RIVALS +"
-lv_s_m0u:   .asciiz "HARD, AND RIVALS UP TO +"
-lv_s_m1:    .asciiz "PRIZES -"
-lv_s_m2:    .asciiz "%  PRICES +"
-lv_s_pc:    .asciiz "%"
-lv_s_m3:    .asciiz "NEW CLIMB: A WIN OPENS NEXT"   ; (int17: from ROOKIE CUP 1)
 
 ; mn_lvline_far: HOME's and EVENTS' line: LEVEL (dim) and the career's level
 ; (gold) on the detail strip's fourth row. In/out A16 I16 (jsl). Clobbers A,
@@ -3944,91 +3932,6 @@ mn_lvline_far:
     lda #MT_WHITE
     sta z:FGTT_ATTR
     rtl
-
-; LV_HELD_N: the first MAX nX on which a rival is held at an engine limit
-; (top speed 2,047, a corner pace 255: fgt_maxlv.asm; design.md §1.2
-; "Difficulty" — 2 of HARD's 60 rivals on MAX 5X, none below). From it the
-; detail says RIVALS UP TO +N0%, since a held rival gains less (int17, audit
-; A1-3: "+50%" overstated). tests/test_forge_gt_max_modes.py works the first
-; held level out from every HARD field and holds this to it.
-LV_HELD_N = 5
-.assert LV_HELD_N >= 1 && LV_HELD_N <= FGT_LV_N - 2, error, "menu: LV_HELD_N is not a MAX nX"
-
-; opt_lv_detail_far: OPTIONS' detail for LEVEL: what the career's level is,
-; on the strip's first three rows. In/out A16 I16 (jsl). Clobbers A, X, Y.
-; WIDTH-RISK: the pha / pla around MAX's lines are A16 (two bytes each).
-opt_lv_detail_far:
-    .a16
-    .i16
-    jsl ::fgt_level_far
-    cmp #FGT_LV_MAX
-    bcs @max
-    cmp #FGT_LV_HARD
-    beq @hard
-    ldx #(lv_s_n0 - rb_strs)
-    ldy #(MD_ROW * 32 + MD_COL)
-    jsr rb_puts
-    ldx #(lv_s_n1 - rb_strs)
-    ldy #((MD_ROW + 1) * 32 + MD_COL)
-    jsr rb_puts
-    rtl
-@hard:
-    .a16
-    .i16
-    ldx #(lv_s_h0 - rb_strs)
-    ldy #(MD_ROW * 32 + MD_COL)
-    jsr rb_puts
-    ldx #(lv_s_h1 - rb_strs)
-    ldy #((MD_ROW + 1) * 32 + MD_COL)
-    jsr rb_puts
-    ldx #(lv_s_h2 - rb_strs)
-    ldy #((MD_ROW + 2) * 32 + MD_COL)
-    jsr rb_puts
-    rtl
-@max:
-    .a16
-    .i16
-    dec a                               ; n: MAX nX
-    ldx #(lv_s_m0 - rb_strs)            ; every rival x (1 + p) ...
-    cmp #LV_HELD_N
-    bcc :+
-    ldx #(lv_s_m0u - rb_strs)           ; ... or, from MAX 5X, some held at the
-:   .a16                                ; engine's limits: UP TO (int17, A1-3)
-    .i16
-    asl
-    pha
-    asl
-    asl
-    clc
-    adc 1, s
-    sta 1, s                            ; [1,s] n * FGT_LV_STEP, the per cent
-    ldy #(MD_ROW * 32 + MD_COL)
-    jsr rb_puts
-    jsr @pc
-    ldx #(lv_s_pc - rb_strs)
-    jsr rb_puts
-    ldx #(lv_s_m1 - rb_strs)
-    ldy #((MD_ROW + 1) * 32 + MD_COL)
-    jsr rb_puts
-    jsr @pc
-    ldx #(lv_s_m2 - rb_strs)
-    jsr rb_puts
-    jsr @pc
-    ldx #(lv_s_pc - rb_strs)
-    jsr rb_puts
-    ldx #(lv_s_m3 - rb_strs)
-    ldy #((MD_ROW + 2) * 32 + MD_COL)
-    jsr rb_puts
-    pla
-    rtl
-@pc:                                    ; the per cent at cell Y; Y = the cell after
-    .a16
-    .i16
-    lda 3, s                            ; (under this jsr's return address)
-    tyx
-    jsr rb_two
-    txy
-    rts
 
 ; opt_lv_step_far: LEVEL's press — right one up, left one down, A one up
 ; and round, through the OPEN levels only (int16: NORMAL and HARD always,
@@ -4083,7 +3986,6 @@ opt_lv_step_far:
     pla
     sec
     rtl
-.assert FGT_LV_STEP = 10, error, "menu: opt_lv_detail_far writes the per cent as n * 10"
 .popseg
 
 ; mn_part_tab: Y = the parts' name table in the career's spelling. A, X kept.
