@@ -81,29 +81,24 @@ def _limb(kit, name, p0, p1, radius, role, sym=False, seg=8):
     return out
 
 
-def driver(kit, x, head_role, hip_yz=(-0.56, 0.66)):
-    """An original racing driver for an open car, seated at x (one figure in
-    each of the SPARRA RS's two seats; see `sparra_rs`).
+def driver(kit, x, hip_yz=(-0.56, 0.66)):
+    """An original racing driver for an open car, seated at x (the SPARRA RS's
+    driver's seat; see `sparra_rs`).
 
     The look is a stock-car racing firesuit: a one-piece suit in the car's own
     paint (palette ramp 1..5, so a paint swap dresses the driver too) with
-    darker side panels and a dark band across the back, a grey collar, and a
-    white full-face helmet with a smoked visor and a paint-coloured crest
-    stripe. Proportions are a little heroic (big helmet, broad shoulders) so
-    the figure reads at 15 px a unit.
+    darker side panels and a dark band across the back, a black collar, a
+    white full-face helmet with a smoked (glass) visor and a paint-coloured
+    crest stripe, white gloves at ten-to-two on a black wheel. Proportions are
+    a little heroic (big helmet, broad shoulders, big gloves) so the figure
+    reads at 15 px a unit.
 
-    BOTH SEATS ARE MODELLED OCCUPIED; the engine shows one driver. The helmet
-    is the figure's only part in a role of its own (head_role: seatL / seatR,
-    palette 6 / 8 on this model) and the engine paints that entry lamp white
-    for the seat the driver is in and trim grey for the other, where the
-    helmet then reads as the seat's headrest. Everything else on the figure
-    is in a role an EMPTY seat can wear too: the suit (body / bodydk) reads as
-    the seat back's paint-coloured cushion, and the collar and the visor are
-    trim grey, the headrest's own colour, so an empty seat shows no face. A
-    figure the frames cannot hide (arms, gloves, a wheel) is left out: it
-    would show in the empty seat. The engine mirrors half the angles, which
-    carries each figure into the other seat; it swaps the two entries then
-    (docs/fgt/design.md §2.2, "The SPARRA RS's driver")."""
+    He is modelled in ONE seat; the other is empty (`sparra_rs`). The engine
+    mirrors half the angles, which would carry him into the other seat, so the
+    model is rendered twice, once with him in each seat, and the engine picks
+    the set that puts him on the units' side (docs/fgt/design.md §2.2, "The
+    SPARRA RS's driver"). Every part is symmetric about the figure's own
+    centre line x, so the two renders are mirror images of each other."""
     hy, hz = hip_yz
     sh_y, sh_z = hy - 0.10, hz + 0.50               # shoulder line, leaning back a touch
     # legs, under the scuttle: mostly hidden
@@ -121,22 +116,43 @@ def driver(kit, x, head_role, hip_yz=(-0.56, 0.66)):
         _ovoid(kit, "drv_shoulder", (x + sx * 0.20, sh_y, sh_z - 0.03), (0.095, 0.12, 0.085),
                "body")
     # the collar
-    box(kit, "drv_collar", (x, sh_y, sh_z + 0.03), (0.20, 0.18, 0.07), "trim", bevel=0.03)
-    # the helmet in its seat's own role, a smoked visor across its face, a
-    # paint-colour crest stripe over the top
+    box(kit, "drv_collar", (x, sh_y, sh_z + 0.03), (0.20, 0.18, 0.07), "tyre", bevel=0.03)
+    # the helmet: white, a smoked visor across its face, a paint-colour crest
+    # stripe over the top
     head = (x, sh_y + 0.01, sh_z + 0.19)
-    _ovoid(kit, "drv_helmet", head, (0.155, 0.175, 0.155), head_role, seg=16, rings=10)
+    _ovoid(kit, "drv_helmet", head, (0.155, 0.175, 0.155), "lamp", seg=16, rings=10)
     _ovoid(kit, "drv_visor", (x, head[1] + 0.03, head[2] + 0.02), (0.140, 0.170, 0.095),
-           "trim", seg=16, rings=10)
+           "glass", seg=16, rings=10)
     _ovoid(kit, "drv_crest", (x, head[1], head[2] + 0.006), (0.045, 0.186, 0.166),
            "body", seg=16, rings=10)
+    # the wheel: a black rim on its column, in front of the chest, its top
+    # leaning back towards him
+    wr, tilt = 0.18, 0.35
+    wc = (x, hy + 0.42, hz + 0.20)                  # the rim's centre
+    ring = hoop(kit, "drv_wheel", (0.0, 0.0, 0.0), wr, 0.032, "tyre", sweep=2 * math.pi,
+                seg=16)[0]
+    ring.location = wc
+    ring.rotation_euler = (tilt, 0, 0)
+    _limb(kit, "drv_column", (x, wc[1] + 0.02, wc[2]), (x, wc[1] + 0.40, wc[2] + 0.02),
+          0.03, "tyre")
+    # arms: shoulder -> elbow -> a white glove at ten-to-two ON the rim
+    gx, gz = wr * math.sin(math.radians(60)), wr * math.cos(math.radians(60))
+    for sx in (1, -1):
+        glove = (x + sx * gx, wc[1] - gz * math.sin(tilt), wc[2] + gz * math.cos(tilt))
+        elbow = (x + sx * 0.29, hy + 0.10, hz + 0.24)
+        _limb(kit, "drv_upper", (x + sx * 0.23, sh_y + 0.02, sh_z - 0.05), elbow, 0.062, "body")
+        _limb(kit, "drv_fore", elbow, (glove[0] + sx * 0.02, glove[1] - 0.05, glove[2] - 0.01),
+              0.054, "body")
+        _ovoid(kit, "drv_glove", glove, (0.072, 0.075, 0.072), "lamp")
 
 
-def sparra_rs(kit):
+def sparra_rs(kit, seat="L"):
     """1 — SPARRA RS: small light open roadster. Long bonnet, an open tub set
-    well back, a framed windscreen, two seats, each with a figure in it (see
-    `driver`: the engine shows the one in the driver's seat), and a roll hoop
-    behind each headrest."""
+    well back, a framed windscreen, two seats, a roll hoop behind each
+    headrest, and its driver (see `driver`) in the car's LEFT seat (seat "L",
+    x < 0) or its RIGHT (seat "R"). The other seat is empty: its back and
+    headrest show. The two renders are the SPARRA RS's two frame sets, the
+    engine picking one per draw (docs/fgt/design.md §2.2)."""
     CL.build_body(kit, dict(
         plan=[(-HL, 0.93), (-1.0, 1.0), (0.3, 0.98), (HL, 0.90)],
         rc_r=0.30, cl_r=0.40, rc_f=0.42, cl_f=0.60,
@@ -147,13 +163,16 @@ def sparra_rs(kit):
     tub = box(kit, "tub", (0, -0.42, 1.00), (1.42, 1.02, 0.66), "tyre", bevel=0.06)[0]
     CL.cut(kit, kit.body, tub)
     CL.add_wheels(kit, [-1.18, 1.22], radius=0.33, width=0.28, outer=0.985, wedges=4)
-    # two seats, the car's left (x < 0) and its right, each with its figure:
-    # the left one's helmet in role seatL, the right one's in seatR
+    # two seats, each a back, a cushion and a headrest (the driver's helmet
+    # stands in front of his)
     box(kit, "seat", (0.34, -0.84, 0.88), (0.46, 0.16, 0.56), "trim", sym=True, bevel=0.05,
         rot=(0.16, 0, 0))
     box(kit, "squab", (0.34, -0.50, 0.62), (0.46, 0.46, 0.10), "trim", sym=True, bevel=0.03)
-    driver(kit, -0.34, "seatL")
-    driver(kit, 0.34, "seatR")
+    box(kit, "headrest", (0.34, -0.90, 1.27), (0.30, 0.12, 0.22), "trim", sym=True,
+        bevel=0.05, rot=(0.16, 0, 0))
+    if seat not in ("L", "R"):
+        raise ValueError(f"sparra_rs: seat {seat!r} is not L or R")
+    driver(kit, -0.34 if seat == "L" else 0.34)
     box(kit, "dash", (0, 0.04, 0.86), (1.30, 0.14, 0.12), "trim", bevel=0.03)
     hoop(kit, "hoop", (0.34, -0.92, 0.90), 0.17, 0.04, "trim", sym=True, squash=1.15)
     # the windscreen: a body-colour frame with the glass standing just proud of it
@@ -371,5 +390,18 @@ def aegir_lm(kit):
 
 MODELS = {0: pico_13, 1: sparra_rs, 2: halcyon_c, 3: bison_v8,
           4: glacier_x4, 5: meridian_gt, 6: novalux_s, 7: aegir_lm}
+
+
+def build(kit, model, seat="L"):
+    """Build model `model`; the SPARRA RS (1) with its driver in seat `seat`
+    ("L": the car's left, "R": its right). Every other model has one set."""
+    if model == 1:
+        sparra_rs(kit, seat)
+    elif seat != "L":
+        raise SystemExit(f"model {model} has no seat set {seat!r}")
+    else:
+        MODELS[model](kit)
+
+
 NAMES = ["PICO 13", "SPARRA RS", "HALCYON C", "BISON V8",
          "GLACIER X4", "MERIDIAN GT", "NOVALUX S", "AEGIR LM"]

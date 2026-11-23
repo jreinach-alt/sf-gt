@@ -155,6 +155,8 @@ def main():
     write_anchors()
     for m in models:
         sheet(m, nm[m])
+        if m == RC.SEAT_MODEL:          # its set R: the driver in the car's right seat
+            sheet(RC.tag(m, "R"), nm[m] + " (driver in the right seat)")
     lineup(models, nm)
     show_sheet(models, nm)
     fx_sheet()

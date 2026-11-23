@@ -8,6 +8,12 @@ Output is the checked-in art:
     art/fgt/cars/frames/car<m>_t<t>.png    33 frames side by side, indexed
     art/fgt/cars/show/car<m>_show.png      128 x 80, indexed
 
+The SPARRA RS (model 1) has two frame sets, its driver in the car's left
+seat (`--seat L`: car1_...) and in its right (`--seat R`: car1r_...); see
+rig_const.SEAT_MODEL. Set L is pixelated first: set R's two end-on views are
+set L's mirrored (the end-on view of the car with the driver in the other
+seat IS the mirror image), and set L's are not forced symmetric.
+
 How a sprite pixel is decided (no colour matching anywhere):
 
   1. ROLE. Each sprite pixel covers ss x ss raw samples. The samples vote by
@@ -20,7 +26,8 @@ How a sprite pixel is decided (no colour matching anywhere):
   3. CLEAN-UP. Lone pixels that disagree with everything round them are
      folded into their neighbours; the top edge of each sunlit pane gets the
      glass highlight (near tiers only); the two mirror-symmetric views (a = 0
-     and a = 32) are forced exactly symmetric.
+     and a = 32) are forced exactly symmetric (but the SPARRA RS's: its
+     driver sits in one seat, and its set R's are its set L's mirrored).
   4. OUTLINE. Every empty pixel 4-adjacent to the car becomes index 15, as
      does the drop shadow. Tiers 5 and 6 get the shadow but no outline ring:
      a 14 px car in a 16 px box has no room for one, and a 5 px car ringed in
@@ -28,7 +35,7 @@ How a sprite pixel is decided (no colour matching anywhere):
   5. FIT. Each frame is rendered with a margin; a pixel outside the box is an
      error, never a silent crop.
 
-    python art/fgt/cars/pixelate.py --model 0 [--tiers 0,1] [--show] [--work DIR]
+    python art/fgt/cars/pixelate.py --model 0 [--seat L|R] [--tiers 0,1] [--show] [--work DIR]
 """
 from __future__ import annotations
 
@@ -46,20 +53,17 @@ import rig_const as RC  # noqa: E402
 
 M = RC.MAT_ID
 CAR_IDS = [M["body"], M["glass"], M["tyre"], M["spokeA"], M["spokeB"],
-           M["lamp"], M["tail"], M["trim"], M["bodydk"], M["seatL"], M["seatR"]]
+           M["lamp"], M["tail"], M["trim"], M["bodydk"]]
 
 # vote weight per material, per tier group: small features must not vanish
 VOTE = {
     "near": {"body": 1.0, "bodydk": 1.0, "glass": 1.15, "tyre": 1.0, "spokeA": 1.3,
-             "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9,
-        "seatL": 1.7, "seatR": 1.7},
+             "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9},
     "far": {"body": 1.0, "bodydk": 1.0, "glass": 1.3, "tyre": 1.1, "spokeA": 1.2,
-            "spokeB": 1.2, "lamp": 1.6, "tail": 2.6, "trim": 0.7,
-            "seatL": 1.6, "seatR": 1.6},
+            "spokeB": 1.2, "lamp": 1.6, "tail": 2.6, "trim": 0.7},
     # at 5..7 px the paint has to win: black parts only where they fill the pixel
     "tiny": {"body": 1.0, "bodydk": 1.0, "glass": 1.1, "tyre": 0.55, "spokeA": 0.6,
-             "spokeB": 0.6, "lamp": 1.2, "tail": 2.6, "trim": 0.45,
-             "seatL": 1.2, "seatR": 1.2},
+             "spokeB": 0.6, "lamp": 1.2, "tail": 2.6, "trim": 0.45},
 }
 # brightness = SUN * sunlight + SKY * open-sky fraction; thresholds between
 # ramp steps. With these, a roof lands on body step 4, a face square to the
@@ -88,8 +92,6 @@ def load_palette(model):
     doc = json.loads((HERE / "paints.json").read_text())
     pal = [(255, 0, 255)] + [tuple(c) for c in doc["models"][model]["ramp"]]
     pal += [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
-    for i, c in doc["models"][model].get("own", {}).items():
-        pal[int(i)] = tuple(c)          # the SPARRA RS's two seat entries
     return pal
 
 
@@ -120,8 +122,7 @@ def quantise(raw, ss, cfg):
     body = np.minimum(np.digitize(lum, BODY_T) + 1, cfg.get("top_step", 5))
     glass = np.digitize(lum, GLASS_T) + 6
     fixed = {M["tyre"]: RC.IDX_TYRE, M["spokeA"]: RC.IDX_SPOKE_A, M["spokeB"]: RC.IDX_SPOKE_B,
-             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM,
-             M["seatL"]: RC.SEAT_TMP_L, M["seatR"]: RC.SEAT_TMP_R}
+             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM}
     out = np.where(win == M["body"], body, out)
     out = np.where(win == M["bodydk"], np.maximum(body - 1, 1), out)
     out = np.where(win == M["glass"], glass, out)
@@ -186,8 +187,7 @@ def symmetrise(img):
     """Force left-right symmetry (the a = 0 and a = 32 views)."""
     w = img.shape[1]
     out = img.copy()
-    out[:, w // 2:] = RC.seat_mirror(img[:, :w // 2][:, ::-1]) if img.dtype == np.uint8 \
-        else img[:, :w // 2][:, ::-1]
+    out[:, w // 2:] = img[:, :w // 2][:, ::-1]
     return out
 
 
@@ -230,43 +230,53 @@ def save_indexed(arr, pal, path):
     im.save(path, transparency=0, optimize=False)
 
 
-def do_tier(model, t, work, strict=True, frames=None, report=None):
+def do_tier(model, t, work, strict=True, frames=None, report=None, seat="L", out=HERE):
     bw, bh, _ = RC.TIERS[t]
     ss = RC.SUPERSAMPLE[t]
     cfg = tier_cfg(t)
     strip = np.zeros((bh, bw * RC.N_ANGLES), np.uint8)
     ext = [99, -99, 99, -99]
     clipped = []
+    name = RC.tag(model, seat)
+    seated = model == RC.SEAT_MODEL
+    if seated and seat == "R":
+        # the end-on views: set L's, mirrored (pixelate set L first)
+        lset = np.asarray(Image.open(out / "frames" / f"car{RC.tag(model)}_t{t}.png"))
     for a in (frames or range(RC.N_ANGLES)):
-        raw = np.asarray(Image.open(work / f"car{model}_t{t}_a{a:02d}.png").convert("RGB"))
+        if seated and seat == "R" and a in (0, RC.N_ANGLES - 1):
+            strip[:, a * bw:(a + 1) * bw] = RC.seat_mirror_of(lset[:, a * bw:(a + 1) * bw])
+            continue
+        raw = np.asarray(Image.open(work / f"car{name}_t{t}_a{a:02d}.png").convert("RGB"))
         img, car, shadow = quantise(raw, ss, cfg)
-        if a in (0, RC.N_ANGLES - 1):
+        if a in (0, RC.N_ANGLES - 1) and not seated:
             img, car, shadow = symmetrise(img), symmetrise(car), symmetrise(shadow)
-        img = RC.seat_finish(finish(img, car, shadow, cfg), model)
+        img = finish(img, car, shadow, cfg)
         e = extent(img)
         ext = [min(ext[0], e[0]), max(ext[1], e[1]), min(ext[2], e[2]), max(ext[3], e[3])]
         strip[:, a * bw:(a + 1) * bw], lost = crop(img, car | shadow, bw, bh,
-                                                   f"car{model} t{t} a{a}", strict)
+                                                   f"car{name} t{t} a{a}", strict)
         if lost:
             clipped.append(f"a{a}:{lost}")
     if report is not None:
         report[t] = ext
-    print(f"  car{model} t{t}: x {ext[0]}..{ext[1]} of 0..{bw - 1},  "
+    print(f"  car{name} t{t}: x {ext[0]}..{ext[1]} of 0..{bw - 1},  "
           f"y {ext[2]}..{ext[3]} of 0..{bh - 1}  (anchor row {RC.ANCHOR_Y[t]})"
           + (f"   OUTLINE CLIPPED at the box edge: {' '.join(clipped)}" if clipped else ""))
     return strip
 
 
-def do_show(model, work):
-    raw = np.asarray(Image.open(work / f"car{model}_show.png").convert("RGB"))
+def do_show(model, work, seat="L"):
+    raw = np.asarray(Image.open(work / f"car{RC.tag(model, seat)}_show.png").convert("RGB"))
     cfg = tier_cfg(-1)
     img, car, shadow = quantise(raw, RC.SHOW_SS, cfg)
-    return RC.seat_finish(finish(img, car, shadow, cfg), model)
+    return finish(img, car, shadow, cfg)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=int, required=True)
+    ap.add_argument("--seat", default="L", choices=RC.SEATS,
+                    help="the SPARRA RS's frame set (pixelate L before R)")
     ap.add_argument("--tiers", default=",".join(str(t) for t in range(RC.N_TIERS)))
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--work", type=Path, default=RC.REPO / "build" / "fgt_cars_work")
@@ -277,10 +287,12 @@ def main():
     pal = load_palette(a.model)
     frames = [int(f) for f in a.frames.split(",")] if a.frames else None
     for t in ([int(x) for x in a.tiers.split(",")] if a.tiers else []):
-        strip = do_tier(a.model, t, a.work, strict=not a.lenient, frames=frames)
-        save_indexed(strip, pal, a.out / "frames" / f"car{a.model}_t{t}.png")
+        strip = do_tier(a.model, t, a.work, strict=not a.lenient, frames=frames, seat=a.seat,
+                        out=a.out)
+        save_indexed(strip, pal, a.out / "frames" / f"car{RC.tag(a.model, a.seat)}_t{t}.png")
     if a.show:
-        save_indexed(do_show(a.model, a.work), pal, a.out / "show" / f"car{a.model}_show.png")
+        save_indexed(do_show(a.model, a.work, a.seat), pal,
+                     a.out / "show" / f"car{RC.tag(a.model, a.seat)}_show.png")
     return 0
 
 
