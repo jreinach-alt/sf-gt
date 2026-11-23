@@ -1530,3 +1530,41 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   It also refused any line that named git next to another command
   (`git config … && git merge`, `… ; git diff`). Tree copies went through
   a script file. Each git command was a call of its own. ~5 min.
+
+## driver arms — the SPARRA RS in two frame sets on the 6 MB image (2026-11-23)
+
+- **clunky / MEDIUM — there is no committed way to time a main-thread
+  routine to the cycle.** `FGT_PROF` stamps lines only; `FGT_HPROF` (line
+  and dot) exists, but only under `FGT_ENGPROF`, whose eight stamps the
+  engine-sound probe already uses (0, 1, 6, 7 in `fgt_snd`, 2..5 in
+  `main.asm`), and `US_PROF` holds just eight. Measuring `fgtc_tick` and
+  `fgsh_tick` took a scratch macro, a scratch `FGT_NOSEAT` switch to build the
+  same tree without the new code, and two uncommitted builds. A stamp a
+  scene never writes also keeps a stale value from the last scene that did
+  (the race's stamps read as noise on the menu), which cost a failed run.
+  A generic `FGT_HPROF`-style macro with its own define and a wider
+  `US_PROF`, or a per-routine bracket in the profiling build, would make
+  "measure it" a one-line build. ~25 min.
+- **easy / LOW — undoing a merged feature by reverse-applying its commit
+  worked.** The palette swap's engine commit (`499b3670`) reverse-applied
+  with `git apply -R -C1` (one context line had changed in the 6 MB merge),
+  and the art commit's converters came back with `git checkout <commit>^ --`
+  because nothing else had touched them since. Checking `git log
+  <commit>^..HEAD -- <files>` first is what made both safe. ~5 min.
+- **surprise / LOW — the profiling build's ROM0 margin was one byte short**
+  (511 B free against 512) with the set choice in near code in both
+  `fgt_cars` and `fgt_show`; the shipping build had 901. The turntable's key
+  went to far code (`fgsh_key_far`). The same lesson as the stopped-player
+  entry: `make rom0-check` before the long suites. ~5 min.
+- **surprise / LOW — a per-frame "the two sets differ" rule is wrong at the
+  smallest tiers.** At tier 6 (a 5 px car) the driver's seat can round to
+  the same pixels in both sets; the converter now asks that the two strips
+  differ, not every frame. The tier-0 helmet's "solid 3 x 3" rule of the
+  palette-swap art also had to become "12 px with a solid 2 x 2": the arms
+  and gloves now share the helmet's colour and shoulder line. ~10 min.
+- **clunky / LOW — `show_convert`'s synthetic fixtures build `show_meta.json`
+  by hand,** so a new required key (set R's extents) failed 30 of its tests at
+  once until the fixture learnt it. One line in `meta_doc`. ~3 min.
+- **clunky / LOW — the worktree guard again refused commands that named git
+  beside another command** (`git show a b c d | cat` with a loop, a
+  `git diff ... | head` after a script). Split into single calls. ~3 min.
