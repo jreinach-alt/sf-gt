@@ -440,32 +440,20 @@ def test_the_level_is_chosen_on_options_and_survives_a_power_cycle():
         assert "LEVEL MAX 9X" in s.text_rows()[25]                      # EVENTS
 
 
-def rival_held(model: int, tune: int, level: int) -> bool:
-    """A rival is held at an engine limit on `level`: its top speed x (1 + p)
-    over SPD_MAX, or a corner pace x (1 + p) over a byte (rival_on's own
-    arithmetic, before its clamps)."""
-    import field_design as FD
-    T = FD.tables()
-    _acc, top, grip, _brk, _hnd = FD.rival_levels(model, tune)
-    cb = CAT.gear_combo(model, 0, 0, top)
-    paces = [T.u16(T.off[k] + 2 * grip) >> 1 for k in ("AISPD", "AISPDD")]
-    return lv_mul(cb.vmax88, level) > SPD_MAX or any(lv_mul(x, level) > 255 for x in paces)
+OLD_DESCRIPTIONS = (                     # what OPTIONS said of each level until the owner dropped it
+    "THE GAME AS IT WAS MADE", "A PODIUM OPENS THE NEXT", "QUICKER RIVALS", "LESS EASING",
+    "SLOWER RESCUES", "RUN-OFF", "TOP TWO OPEN", "HARD, AND RIVALS", "RIVALS UP TO", "PRIZES -",
+    "PRICES +", "NEW CLIMB", "A WIN OPENS NEXT")
 
 
-def test_options_describes_each_level_without_overstating():
-    """(int17, audit A1-3) OPTIONS' detail for LEVEL, read from the BG3 map
-    in VRAM at all eleven levels. NORMAL and HARD say what they are (HARD
-    names its run-off); MAX nX says RIVALS +N0% while no rival of any HARD
-    field is held at an engine limit on it, and RIVALS UP TO +N0% from the
-    first level on which one is (worked out here from every HARD field, not
-    read from the ROM) -- never a flat figure some rival does not reach;
-    PRIZES -N0%  PRICES +N0% on every MAX level, and (int17) that it is a
-    new climb where a win opens the next; every line inside the strip's 28
-    columns."""
-    fields = [(m, tu) for f in CAT.HARD_FIELDS for m, tu, _p, _d in f]
-    held = [lv for lv in range(MAX, MAX9X + 1) if any(rival_held(m, tu, lv) for m, tu in fields)]
-    assert held and held == list(range(held[0], MAX9X + 1)), held
-    assert not any(rival_held(m, tu, HARD) for m, tu in fields)
+def test_options_names_each_level_and_describes_none():
+    """OPTIONS at all eleven levels, read from the BG3 map in VRAM. The
+    owner: "we can drop the descriptive text from the different difficulty
+    settings ... We don't need to detail what those are." On the LEVEL row:
+    LEVEL and the level's name; the detail strip's three text rows blank and
+    none of the old descriptions anywhere on the page; its two control rows
+    the same as the SPEED and GEARS rows show (LEFT / RIGHT: CHOOSE, A:
+    CHANGE B: BACK), and SPEED's and GEARS' own detail still there."""
     with Session() as s:
         g = s.g
         g.boot_to_home()
@@ -474,29 +462,25 @@ def test_options_describes_each_level_without_overstating():
         b[SV_CHAMP] = len(CAT.LEVEL_NAMES)                      # every level open
         g.m.write_bytes(W, g.sym("US_SAV")["start"], bytes(b))
         g.home_pick(play.HOME_OPTIONS)
+        speed = s.text_rows()
         g.tap("down")
+        gears = s.text_rows()
+        assert speed[22][2:30].strip() and gears[22][2:30].strip(), "SPEED's or GEARS' detail went too"
+        controls = [r.rstrip() for r in speed[25:27]]
+        assert "LEFT / RIGHT: CHOOSE" in controls[0] and "A: CHANGE" in controls[1] and "B: BACK" in controls[1], \
+            controls
+        assert [r.rstrip() for r in gears[25:27]] == controls
         g.tap("down")
         for level, name in enumerate(CAT.LEVEL_NAMES):
             rows = s.text_rows()
             assert rows[10].strip() == f">LEVEL   {name}", rows[10]
-            text = [rows[r][2:30].rstrip() for r in (22, 23, 24)]
             for r in (22, 23, 24):
-                assert rows[r][:2] == "  " and rows[r][30:] == "  ", f"{name}: row {r} outside the strip: {rows[r]!r}"
-            if level == NORMAL:
-                assert text == ["THE GAME AS IT WAS MADE", "A PODIUM OPENS THE NEXT", ""], text
-            elif level == HARD:
-                assert "QUICKER RIVALS" in text[0] and "RUN-OFF" in " ".join(text), text
-                assert text[0] == "QUICKER RIVALS, LESS EASING,", text   # (rubber band: HARD's milder row)
-                assert "SLOWER RESCUES" in " ".join(text), text      # (int17b: the rescue hold)
-                assert text[2] == "TOP TWO OPEN THE NEXT", text
-            else:
-                pc = CAT.level_n(level) * 10
-                rivals = f"HARD, AND RIVALS {'UP TO ' if level in held else ''}+{pc}%"
-                assert text[0] == rivals, (name, text[0], rivals)
-                assert text[1] == f"PRIZES -{pc}%  PRICES +{pc}%", text
-                assert text[2] == "NEW CLIMB: A WIN OPENS NEXT", text      # (int17: each MAX a climb)
+                assert not rows[r].strip(), f"{name}: the detail strip's row {r} is not blank: {rows[r]!r}"
+            assert [r.rstrip() for r in rows[25:27]] == controls, (name, rows[25:27])
+            page = "\n".join(rows)
+            for t in OLD_DESCRIPTIONS:
+                assert t not in page, f"{name}: {t!r} is still on the page"
             g.tap("right")
-    print(f"first level with a rival held: {CAT.LEVEL_NAMES[held[0]]}")
 
 
 def test_an_old_hard_career_loads_as_hard():
