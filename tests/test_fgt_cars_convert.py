@@ -332,25 +332,54 @@ def solid_square(mask: np.ndarray, k: int) -> bool:
     return any(mask[y:y + k, x:x + k].all() for y in range(h - k + 1) for x in range(w - k + 1))
 
 
-@pytest.mark.parametrize("rel", ["frames/car1_t0.png", "showroom/frames/show_car1.png"])
-def test_the_sparra_rs_driver_wears_a_white_helmet(rel):
-    """The helmet is the figure's read at sprite scale. In every view from
-    dead astern round to the flank (a = 0..20: the race's chase views and
-    the turntable's back half) the largest patch of the lamp-white role holds
-    a solid 3 x 3 block — a helmet shell; no roll hoop, lamp or glass glint on
-    this car is that solid (the pre-driver strips have one in 4 of those 21
-    race views and 1 of the showroom's). In the two end-on views the patch
-    is on the centre line: the driver sits there (an off-centre one would
-    change seats wherever the engine mirrors a frame). From the front the
-    visor and the crest stripe split the shell, so the size test stops at
-    the flank."""
+SEAT_L, SEAT_R = 6, 8                        # the SPARRA RS's left / right seat's helmet
+
+
+@pytest.mark.parametrize("rel,solid_to", [("frames/car1_t0.png", 21), ("showroom/frames/show_car1.png", 12)])
+def test_the_sparra_rs_has_a_figure_in_each_seat(rel, solid_to):
+    """The SPARRA RS's driver changes seats with the units (mph: the car's
+    left, km/h: its right), and the engine mirrors half the angles, so the
+    frames hold a figure in EACH seat, each helmet in an entry of its own —
+    6 the car's left seat's, 8 its right's — which the engine paints lamp
+    white (the driver) or trim grey (a headrest). From the art alone:
+
+    - in every view from dead astern to the flank (race a = 0..21, the
+      turntable's 0..12, where the low camera starts to hide the far seat
+      behind the near one) each entry's largest patch holds a solid 3 x 3
+      helmet shell, and in every view each entry has a patch of 4 px or more;
+    - from behind (a = 0) the car's left seat is the picture's left: entry
+      6's patch lies wholly left of the centre seam, entry 8's wholly right,
+      and the two are mirror images; head-on (a = 32) the other way about;
+    - no other entry-6 / 8 pixel is left in the frame but those two figures'
+      helmets (the model's glass gave the two entries up)."""
     px = np.asarray(Image.open(ART / rel))
     for a in range(33):
         fr = px[:, a * 64:(a + 1) * 64]
-        blob = largest_blob(fr == LAMP)
-        if a <= 20:
-            assert solid_square(blob, 3), f"{rel} angle {a}: no solid helmet in the white patch"
+        for seat in (SEAT_L, SEAT_R):
+            blob = largest_blob(fr == seat)
+            assert blob.sum() >= 4, f"{rel} angle {a}: seat {seat}'s helmet is {blob.sum()} px"
+            if a <= solid_to:
+                assert solid_square(blob, 3), f"{rel} angle {a}: no solid helmet in entry {seat}"
+            rest = (fr == seat) & ~blob
+            assert rest.sum() <= 5, f"{rel} angle {a}: {rest.sum()} stray entry-{seat} pixels"
         if a in (0, 32):
-            xs = np.nonzero(blob)[1]
-            assert abs((xs.min() + xs.max()) / 2 - 31.5) <= 0.5, \
-                f"{rel} angle {a}: the helmet is off the centre line (x {xs.min()}..{xs.max()})"
+            xl = np.nonzero(largest_blob(fr == SEAT_L))[1]
+            xr = np.nonzero(largest_blob(fr == SEAT_R))[1]
+            if a == 0:
+                assert xl.max() < 32 <= xr.min(), f"{rel} from behind: left x {xl}, right x {xr}"
+            else:
+                assert xr.max() < 32 <= xl.min(), f"{rel} head-on: left x {xl}, right x {xr}"
+            assert np.array_equal(fr == SEAT_L, (fr == SEAT_R)[:, ::-1]), f"{rel} angle {a}: not mirrors"
+
+
+def test_no_other_model_draws_a_seat_entry_of_its_own():
+    """Only the SPARRA RS has colours of its own (paints.json "own": entries 6
+    and 8); every other model keeps the shared glass colours there, so its
+    glass still reads as glass."""
+    doc = json.loads((ART / "paints.json").read_text())
+    for m, e in enumerate(doc["models"]):
+        if m == 1:
+            assert sorted(e["own"]) == ["6", "8"]
+            assert e["own"]["6"] == doc["shared"]["12"] and e["own"]["8"] == doc["shared"]["14"]
+        else:
+            assert "own" not in e, f"model {m} has colours of its own"

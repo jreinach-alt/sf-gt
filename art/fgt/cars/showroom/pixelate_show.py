@@ -47,10 +47,11 @@ import rig_const as RC  # noqa: E402
 
 M = RC.MAT_ID
 CAR_IDS = [M["body"], M["glass"], M["tyre"], M["spokeA"], M["spokeB"],
-           M["lamp"], M["tail"], M["trim"], M["bodydk"]]
+           M["lamp"], M["tail"], M["trim"], M["bodydk"], M["seatL"], M["seatR"]]
 # vote weight per material: small important parts must not vanish
 VOTE = {"body": 1.0, "bodydk": 1.0, "glass": 1.15, "tyre": 1.0, "spokeA": 1.3,
-        "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9}
+        "spokeB": 1.3, "lamp": 1.7, "tail": 1.9, "trim": 0.9,
+        "seatL": 1.7, "seatR": 1.7}
 # brightness = (SUN * sunlight + SKY * open-sky fraction) * GAIN; thresholds
 # between ramp steps. Tuned for the showroom light (show_const.SUN_ELEV_DEG):
 # the flank facing the viewer carries the paint's main colour (step 3), the
@@ -66,6 +67,8 @@ def load_palette(model):
     doc = json.loads((SC.CARS / "paints.json").read_text())
     pal = [(255, 0, 255)] + [tuple(c) for c in doc["models"][model]["ramp"]]
     pal += [tuple(doc["shared"][str(i)]) for i in range(6, 16)]
+    for i, c in doc["models"][model].get("own", {}).items():
+        pal[int(i)] = tuple(c)          # the SPARRA RS's two seat entries
     return pal
 
 
@@ -92,7 +95,8 @@ def quantise(raw, ss):
     body = np.minimum(np.digitize(lum, BODY_T) + 1, 5)
     glass = np.digitize(lum, GLASS_T) + 6
     fixed = {M["tyre"]: RC.IDX_TYRE, M["spokeA"]: RC.IDX_SPOKE_A, M["spokeB"]: RC.IDX_SPOKE_B,
-             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM}
+             M["lamp"]: RC.IDX_LAMP, M["tail"]: RC.IDX_TAIL, M["trim"]: RC.IDX_TRIM,
+             M["seatL"]: RC.SEAT_TMP_L, M["seatR"]: RC.SEAT_TMP_R}
     out = np.zeros(win.shape, np.uint8)
     out = np.where(win == M["body"], body, out)
     out = np.where(win == M["bodydk"], np.maximum(body - 1, 1), out)
@@ -150,7 +154,8 @@ def finish(img, car, shadow):
 def symmetrise(img):
     w = img.shape[1]
     out = img.copy()
-    out[:, w // 2:] = img[:, :w // 2][:, ::-1]
+    out[:, w // 2:] = RC.seat_mirror(img[:, :w // 2][:, ::-1]) if img.dtype == np.uint8 \
+        else img[:, :w // 2][:, ::-1]
     return out
 
 
@@ -188,7 +193,8 @@ def do_model(model, work, frames=None):
         img, car, shadow = quantise(raw, SC.SUPERSAMPLE)
         if a in (0, SC.N_ANGLES - 1):
             img, car, shadow = symmetrise(img), symmetrise(car), symmetrise(shadow)
-        strip[:, a * bw:(a + 1) * bw] = crop(finish(img, car, shadow), f"car{model} a{a}")
+        strip[:, a * bw:(a + 1) * bw] = crop(RC.seat_finish(finish(img, car, shadow), model),
+                                                  f"car{model} a{a}")
     return strip
 
 

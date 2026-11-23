@@ -29,6 +29,7 @@ tier, pose): it starts from world positions and the camera heading — the
 race's STATE — and derives where things must appear.
 """
 import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -40,6 +41,7 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
 from fgt_drive import G, Session  # noqa: E402
+import play  # noqa: E402
 from fgt_drive import assert_floor_matches_world, camera, ground, world_map  # noqa: E402
 
 WORLD = 4096
@@ -51,10 +53,14 @@ def built():
     D.build()
 
 
-def race(s: Session, event=0, model=0, parts=0, settle=40):
-    """New career -> a car in the garage -> on the grid of `event`."""
+def race(s: Session, event=0, model=0, parts=0, settle=40, mph=None):
+    """New career -> a car in the garage -> on the grid of `event`. `mph`:
+    the career's unit (None: a new career's own, mph on the NTSC console the
+    emulator runs as — units seat)."""
     s.g.boot_to_home()
     s.g.poke_career(credits=50000, model=model, parts=parts, prog=11)
+    if mph is not None:
+        s.g.set_options(mph=mph)
     s.g.enter_event(event, settle=settle)
     assert s.g.scene() == D.SCENE_RACE
 
@@ -771,19 +777,23 @@ def test_a_cars_slot_always_holds_the_rom_frame_its_sprites_claim():
 
 
 CAR_ART = SUPERFORGE / "art" / "fgt" / "cars" / "frames"
-HELMET = 12                                  # palette role: lamp white
+LAMP, TRIM = 12, 14                          # palette roles: lamp white, trim grey
+SEAT_L, SEAT_R = 6, 8                        # the SPARRA RS's left / right seat's helmet
+OPT_MPH = 1
 
 
-def helmet_pixels(tier: int, angle: int) -> list:
-    """The SPARRA RS driver's helmet in the stored frame (tier, angle), as
+def helmet_pixels(tier: int, angle: int, seat: int) -> list:
+    """The helmet of the SPARRA RS's figure in seat `seat` (palette entry 6:
+    the car's left seat, 8: its right) in the stored frame (tier, angle), as
     (column, row) pixels of the frame box — the largest 4-connected patch of
-    the lamp-white role, read from the ARTIST'S strip (not from the ROM, not
-    from VRAM)."""
+    that entry, read from the ARTIST'S strip (not from the ROM, not from
+    VRAM). Which entry is which seat is the art's own fact, checked from
+    behind in tests/test_fgt_cars_convert.py."""
     from PIL import Image
     bw, bh, _ = G.TIERS[tier]
     im = Image.open(CAR_ART / f"car1_t{tier}.png")
     px = im.load()
-    white = {(x, y) for y in range(bh) for x in range(bw) if px[angle * bw + x, y] == HELMET}
+    white = {(x, y) for y in range(bh) for x in range(bw) if px[angle * bw + x, y] == seat}
     best, seen = [], set()
     for p in sorted(white):
         if p in seen:
@@ -802,21 +812,49 @@ def helmet_pixels(tier: int, angle: int) -> list:
     return best
 
 
-def test_the_sparra_rs_driver_s_helmet_is_on_the_screen_from_behind_and_turning(tmp_path):
-    """The owner's nit: a driver in the SPARRA RS. Driven, not placed: a new
-    career's garage holds the SPARRA RS, the race is entered from the menu and
-    the car is driven on the pad — astern down the straight, then steered
-    right and left at speed, so the camera sees the car from a turning angle
-    on both sides of the mirror (a flipped frame). At each, once the player's
-    slot has held one frame for several ticks and VRAM holds that frame, the
-    SCREENSHOT is read where the art strip puts the helmet (mirrored for a
-    flipped frame, placed by the car's OAM box): every helmet pixel must be
-    the helmet's colour — entry 12 of the player's palette in CGRAM."""
+def seats_of(flip: bool) -> tuple:
+    """(the entry holding the car's LEFT seat's helmet, its right's) in a
+    frame drawn H-flipped or not: the mirror carries each figure into the
+    other seat."""
+    return (SEAT_R, SEAT_L) if flip else (SEAT_L, SEAT_R)
+
+
+# FGT_SHOTS=<dir>: also keep the screenshots the seat tests read (for the owner)
+SHOTS = Path(os.environ.get("FGT_SHOTS", "/nonexistent"))
+
+
+@pytest.mark.parametrize("mph", [True, False], ids=["mph", "kmh"])
+def test_the_sparra_rs_driver_sits_on_the_units_side_from_behind_and_turning(mph, tmp_path):
+    """The owner: "move the driver in the Sparra convertible to the left when
+    MPH is enabled, and to the right when KMH is enabled." Driven, not
+    placed: a career's garage holds the SPARRA RS, its unit set as OPTIONS
+    would, the race entered from the menu and the car driven on the pad —
+    astern down the straight, then steered right and left at speed, so the
+    camera sees the car from a turning angle on both sides of the mirror
+    (the left turn's frame is H-flipped). At each view, once the player's
+    slot has held one frame for several ticks and VRAM holds that frame:
+
+    - OAM: the car's sprites carry the frame's flip;
+    - CGRAM: of the player's palette, the entry holding the helmet of the
+      DRIVER'S seat (the car's left with mph, its right with km/h — which
+      entry that is in this frame follows from the art and the flip) is
+      lamp white and the other trim grey;
+    - the SCREENSHOT, where the art strip puts each helmet (mirrored for a
+      flipped frame, placed by the car's OAM box): every pixel of the
+      driver's helmet is lamp white, every pixel of the empty seat's is trim
+      grey;
+    - from behind, where the car's left is the picture's left, the white
+      helmet's pixels lie wholly left of the car's centre line with mph and
+      wholly right of it with km/h."""
     meta = D.equates(D.GEN / "fgt_tracks.inc")
     seen = {}
     with Session() as s:
-        race(s, event=0, model=1)
-        assert s.g.cars()[0]["MODEL"] == 1
+        s.g.boot_to_home()
+        s.g.poke_career(credits=50000, model=1, prog=11)
+        s.g.set_options(mph=mph)
+        s.g.enter_event(0, settle=40)
+        assert s.g.scene() == D.SCENE_RACE and s.g.cars()[0]["MODEL"] == 1
+        assert s.g.sav()[play.SV_OPT] & OPT_MPH == (OPT_MPH if mph else 0)
         to_green(s, pad={"b": True})
         cs = s.at("ES_FGT_CS", "race")
         script = [("astern", 150, {"b": True}), ("right", 40, {"b": True, "right": True}),
@@ -836,28 +874,138 @@ def test_the_sparra_rs_driver_s_helmet_is_on_the_screen_from_behind_and_turning(
                 vram = D.slot_tiles_vram(s, s.at("ES_V_FGT_OBJ_CHR", "race"), 0, 8, 6)
                 if vram != D.car_frame_rom(s, 1, 0, angle):
                     continue
+                lo = s.sym("ES_O_FGT_CAR_OAM", "race")["start"]
+                mine = [o for o in s.shown(lo, lo + 36) if o["pal"] == 0]
+                assert mine and all(o["hflip"] == flip for o in mine), f"{what}: OAM flips {mine}"
                 box = car_boxes(s)[0]
                 ax, ay = meta["FGT_CAR_T0_ANCHOR_X"], meta["FGT_CAR_T0_ANCHOR_Y"]
                 assert (box[2] - box[0], box[3] - box[1]) == (64, 48)
                 if not flip:
                     assert (box[0] + ax, box[1] + ay) == (128, G.CAR_LINE)
-                want = D.rgb555(pal(s, 0)[HELMET])
+                left, right = seats_of(flip)
+                drv, empty = (left, right) if mph else (right, left)
+                cg = pal(s, 0)
+                assert cg[drv] == cg[LAMP] and cg[empty] == cg[TRIM], \
+                    f"{what}: entries {SEAT_L}/{SEAT_R} are {cg[SEAT_L]:04x}/{cg[SEAT_R]:04x}"
                 img = s.screenshot(tmp_path / f"{what}.png")
                 if s.m.read_u16(D.W, cs) != have:
                     continue                     # it changed under the capture: try again
-                helmet = helmet_pixels(0, angle)
-                assert len(helmet) >= 11, f"{what}: the art's helmet is {len(helmet)} px"
-                wrong = []
-                for x, y in helmet:
-                    sx = box[0] + (63 - x if flip else x)
-                    sy = box[1] - 1 + y          # crop row r is scanline r + 1
-                    got = img.getpixel((sx, sy))
-                    if got != want:
-                        wrong.append((sx, sy, got))
-                assert not wrong, (f"{what} (angle {angle}, flip {flip}): {len(wrong)} of "
-                                   f"{len(helmet)} helmet pixels are not {want}: {wrong[:4]}")
-                seen[what] = (angle, flip, len(helmet))
+                xs = []
+                for seat, colour in ((drv, LAMP), (empty, TRIM)):
+                    want = D.rgb555(cg[colour])
+                    helmet = helmet_pixels(0, angle, seat)
+                    assert len(helmet) >= 8, f"{what}: the art's seat-{seat} helmet is {len(helmet)} px"
+                    wrong = []
+                    for x, y in helmet:
+                        sx = box[0] + (63 - x if flip else x)
+                        sy = box[1] - 1 + y      # crop row r is scanline r + 1
+                        got = img.getpixel((sx, sy))
+                        if got != want:
+                            wrong.append((sx, sy, got))
+                        if seat == drv:
+                            xs.append(sx)
+                    assert not wrong, (f"{what} (angle {angle}, flip {flip}): {len(wrong)} of "
+                                       f"{len(helmet)} seat-{seat} helmet pixels are not {want}: {wrong[:4]}")
+                if what == "astern":             # the car's left is the picture's left
+                    assert (max(xs) < 128) if mph else (min(xs) >= 128), \
+                        f"from behind the white helmet covers x {min(xs)}..{max(xs)}, centre 128"
+                if SHOTS.is_dir():
+                    img.save(SHOTS / f"race_{'mph' if mph else 'kmh'}_{what}.png")
+                seen[what] = (angle, flip)
     assert set(seen) == {"astern", "right", "left"}, f"views checked: {seen}"
+
+
+def test_every_sparra_rs_on_the_road_seats_its_driver_by_its_own_frame():
+    """Every SPARRA RS in a race — the player's and rivals' (ROOKIE CUP 2
+    fields two, one in another paint), at every size grade the race shows
+    them at — paints its seats from the frame its own sprites show: for each
+    such car whose slot has held one frame for two ticks, its OAM sprites
+    carry that frame's flip, and its palette in CGRAM has lamp white in the
+    entry of the units' seat (the car's left with mph, its right with km/h,
+    through the flip) and trim grey in the other. Both units are driven (the
+    option changed between two races); no other model's entries 6 / 8 are
+    touched (they keep the shared glass colours)."""
+    paints = D.ASSETS / "fgt_car_paints.bin"
+    words = struct.unpack("<" + "H" * (len(paints.read_bytes()) // 2), paints.read_bytes())
+    for mph in (True, False):
+        with Session() as s:
+            s.g.boot_to_home()
+            s.g.poke_career(credits=50000, model=1, prog=11)
+            s.g.set_options(mph=mph)
+            s.g.enter_event(1, settle=40)
+            cars = s.g.cars()
+            sparras = [i for i, c in enumerate(cars) if c["MODEL"] == 1]
+            assert len(sparras) >= 3, f"models on the grid: {[c['MODEL'] for c in cars]}"
+            assert len({cars[i]["PAINT"] for i in sparras}) >= 2, "every SPARRA RS in one paint"
+            cs = s.at("ES_FGT_CS", "race")
+            lo = s.sym("ES_O_FGT_CAR_OAM", "race")["start"]
+            last = [None] * 6
+            checked, tiers, flips = 0, set(), set()
+            to_green(s, pad={"b": True})
+            for f in range(900):
+                pad = {"b": True, "right": (f // 90) % 3 == 1, "left": (f // 90) % 3 == 2}
+                s.m.advance(1, pad1=pad)
+                haves = struct.unpack("<6H", s.m.read_bytes(D.W, cs, 12))
+                steady = [haves[i] == last[i] for i in range(6)]
+                last = list(haves)
+                if f % 3:
+                    continue
+                oam = s.shown(lo, lo + 36)
+                cg = s.cgram(128, 96)
+                for i, c in enumerate(cars):
+                    p = cg[i * 16:(i + 1) * 16]
+                    if c["MODEL"] != 1:
+                        base = c["MODEL"] * 16
+                        assert (p[SEAT_L], p[SEAT_R]) == (words[base + SEAT_L], words[base + SEAT_R]), \
+                            f"car {i} (model {c['MODEL']}): its glass entries were repainted"
+                        continue
+                    if haves[i] == NONE or not steady[i]:
+                        continue
+                    flip = bool(haves[i] & 0x80)
+                    mine = [o for o in oam if o["pal"] == i]
+                    if not mine:
+                        continue
+                    assert all(o["hflip"] == flip for o in mine), f"car {i}: OAM flips vs frame {haves[i]:04x}"
+                    left, right = seats_of(flip)
+                    drv, empty = (left, right) if mph else (right, left)
+                    assert p[drv] == p[LAMP] and p[empty] == p[TRIM], \
+                        (f"car {i} frame {haves[i]:04x}, mph {mph}: entries {SEAT_L}/{SEAT_R} are "
+                         f"{p[SEAT_L]:04x}/{p[SEAT_R]:04x}, white {p[LAMP]:04x} grey {p[TRIM]:04x}")
+                    checked += 1
+                    tiers.add(haves[i] >> 8)
+                    flips.add((i == 0, flip))
+            assert checked > 300, checked
+            assert len(tiers) >= 4 and 0 in tiers, f"size grades seen: {sorted(tiers)}"
+            # (the player's flipped views are the test above's; here the
+            # rivals' must come both ways)
+            assert {(True, False), (False, False), (False, True)} <= flips, flips
+
+
+def test_the_cars_sprites_stay_in_their_oam_block_with_a_sparra_rs():
+    """The driver is drawn without a sprite of its own (the frames hold it;
+    the palette seats it), so a race of SPARRAs uses exactly the OAM the cars
+    always had: every sprite drawn in a car's palette is in the cars' block
+    (OAM 28..63), and no sprite of the block uses another subsystem's
+    palette (6: the HUD and effects, 7: the pause panel)."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=50000, model=1, prog=11)
+        s.g.enter_event(1, settle=40)
+        lo = s.sym("ES_O_FGT_CAR_OAM", "race")
+        assert (lo["start"], lo["size"]) == (28, 36)
+        to_green(s, pad={"b": True})
+        drawn = 0
+        for f in range(300):
+            s.m.advance(1, pad1={"b": True, "left": 100 <= f < 160})
+            for o in s.shown():
+                inblock = lo["start"] <= o["i"] < lo["start"] + lo["size"]
+                if inblock:
+                    assert o["pal"] < 6, f"OAM {o['i']} in the cars' block uses palette {o['pal']}"
+                    drawn += 1
+                else:
+                    assert o["pal"] >= 6 or o["tile"] >= 12 * 16, \
+                        f"OAM {o['i']} outside the cars' block draws a car slot's tile {o['tile']} in palette {o['pal']}"
+        assert drawn > 1000
 
 
 def pal(s: Session, n: int) -> tuple:
@@ -952,7 +1100,7 @@ def test_hud_text_badge_speed_and_rev_bar_show_the_race(tmp_path):
     sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
     digits = (D.ASSETS / "fgt_digits.bin").read_bytes()
     with Session() as s:
-        race(s, event=0)
+        race(s, event=0, mph=False)              # (the km/h reading)
         s.m.advance(30)
         rows = s.text_rows()
         laps = s.u8("US_LAPS")

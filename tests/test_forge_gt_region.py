@@ -1,6 +1,7 @@
 """forge_gt (SUPERFORGE GT) — the same race on a 50 Hz console.
 
-runtime: about four minutes (two forked probes, one per region, each booting the game eleven times).
+runtime: about six minutes on an idle machine (two forked probes, one per region, each booting
+the game eleven times; then the units probe, once per region, four power-ons each).
 
 A PAL machine shows 50 frames a second. Left alone, a game that advances once
 a frame runs at five sixths speed there. This rail's race tick is 1/60 s on
@@ -162,3 +163,57 @@ def test_the_run_home_after_the_flag_fits_too(probes):
         assert pr["home_worst_lines"] < 0.95 * pr["lines"], \
             f"{region}: after the flag a frame took {pr['home_worst_lines']} of {pr['lines']} lines " \
             f"({pr['home_top']})"
+
+
+# =============================================================================
+# a new career's unit of speed follows the console (the owner: "let's make MPH
+# the default ... or, if you're able to read the region hardware at startup,
+# change the default appropriately")
+# =============================================================================
+@pytest.fixture(scope="module")
+def units():
+    """tests/fgt_units_probe.py forked under each region, one at a time."""
+    D.build()
+    out = {}
+    for region in ("ntsc", "pal"):
+        env = dict(os.environ, SF_REGION=region)
+        r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_units_probe.py")],
+                           cwd=SUPERFORGE, env=env, capture_output=True, text=True)
+        line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTUNITS ")]
+        assert r.returncode == 0 and line, f"{region} probe failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+        out[region] = json.loads(line[-1][9:])
+    return out
+
+
+OPT_MPH = 1                                      # forge_gt.inc
+
+
+def test_a_new_career_speaks_the_consoles_unit(units):
+    """A new career begun on an NTSC console (the US's, and Japan's: the
+    hardware cannot tell them apart) reads mph; on a PAL console, km/h. Read
+    where the game keeps and shows it: the options byte in work RAM and in
+    the career's battery slot, and the race HUD's unit label as the text
+    layer in VRAM spells it. A DEBUG session's fresh career follows the same
+    rule."""
+    for region, mph in (("ntsc", True), ("pal", False)):
+        u = units[region]
+        assert u["pal_flag"] == (0 if mph else 1), f"{region}: the console reported {u['pal_flag']}"
+        want = OPT_MPH if mph else 0
+        assert u["new_opt"] & OPT_MPH == want and u["new_opt_battery"] & OPT_MPH == want, \
+            f"{region}: a new career's options byte is {u['new_opt']} (battery {u['new_opt_battery']})"
+        assert u["new_hud"] == ("MPH" if mph else "KM/H"), f"{region}: the HUD reads {u['new_hud']}"
+        assert u["debug_opt"] & OPT_MPH == want, f"{region}: a DEBUG career's options byte is {u['debug_opt']}"
+
+
+def test_an_existing_career_keeps_its_own_unit(units):
+    """A career saved with the other unit (SPEED changed on OPTIONS, saved at
+    once) keeps it across a power cycle on the same console: the region's
+    default is a new career's only — the options byte read back after the
+    power-on, and the HUD of its next race."""
+    for region in ("ntsc", "pal"):
+        u = units[region]
+        assert u["kept_opt_before"] == u["new_opt"]
+        assert u["changed_opt"] == u["new_opt"] ^ OPT_MPH == u["changed_opt_battery"], u
+        assert u["kept_opt"] == u["changed_opt"], f"{region}: the saved unit did not survive: {u}"
+        assert u["kept_hud"] == ("MPH" if u["kept_opt"] & OPT_MPH else "KM/H"), \
+            f"{region}: the kept career's HUD reads {u['kept_hud']}"

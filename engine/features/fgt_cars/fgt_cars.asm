@@ -90,6 +90,16 @@ FGTC_PAL_WHEEL = 10                     ; wheel spokes A, then B
 FGTC_PAL_LAMP  = 13                     ; tail lamps
 FGTC_LAMP_LIT  = 31 | (9 << 5) | (6 << 10)      ; under braking
 FGTC_SPIN_BIT  = 1 << 2                 ; the wheels step every fourth tick
+; the SPARRA RS's driver (docs/fgt/design.md §2.2 "The SPARRA RS's driver"):
+; its frames hold a figure in each seat, the left seat's helmet in entry
+; FGT_CAR_PAL_SEAT_L, the right's in FGT_CAR_PAL_SEAT_R. The hook paints the
+; driver's helmet lamp white and the other trim grey (a headrest). The driver
+; sits on the car's LEFT with mph (US left-hand drive), on its right with
+; km/h — and an H-flipped frame carries each figure into the other seat, so
+; the white entry is the left one exactly when mph XOR flipped.
+FGTC_SEAT_BIT  = 1 << 3                 ; the state: the left entry is white
+.assert OPT_MPH = 1, error, "fgt_cars: the seat state reads OPT_MPH as bit 0"
+.assert FGT_CAR_SEAT_MODEL * 32 < 256, error, "fgt_cars: the seat model's palette offset is compared as a byte"
 
 ; --- the near entry of fgtc_arm: run once, at the race's enter, so
 ; the body is in the far code bank (FARCODE, vendor/rom/exhirom_6m.cfg),
@@ -894,7 +904,9 @@ fgtc_draw_car:
 ;   in:       UP_ROWS / UP_SRC / UP_BANK / UP_VADDR / UP_ROWB / UP_STEP
 ;             (staged by fgtc_pick for a car frame, or by fgth_stage for a
 ;             HUD patch — one upload a VBlank, whoever staged it)
-;   out:      every car's wheel and lamp colours written for this frame; the
+;   out:      every car's wheel and lamp colours (and a SPARRA RS's two
+;             helmets: the driver's seat follows the units) written for this
+;             frame; the
 ;             staged tile rows written to the car's VRAM slot (one GP-DMA per
 ;             row: a slot's rows are 16 tiles apart in VRAM); UP_ROWS cleared
 ;   clobbers: A, X, Y, N, Z, C, and the channel's $43xx file
@@ -906,7 +918,8 @@ fgtc_nmi:
     SF_ASSERT_WIDTH 8, 16, "fgtc_nmi"
     ; ---- the palettes: wheels turn, brake lamps light ------------------------
     ; Per car: the state its palette SHOULD show (bit 0 the wheels' phase,
-    ; bit 1 the brake lamp, bit 2 "written once") against the state it shows;
+    ; bit 1 the brake lamp, bit 2 "written once", bit 3 a SPARRA RS's driver
+    ; in the frame's left seat) against the state it shows;
     ; only a change is written. A car's wheel phase is the tick count plus its
     ; own number, so cars change on different ticks.
     ; WIDTH-RISK: A16 only to load the blob offset, a balanced rep/sep; every
@@ -937,6 +950,7 @@ fgtc_nmi:
     and #CTL_BRAKE                      ; (bit 1)
     ora 1, s
     sta 1, s
+    jsl fgtc_seat_st_far                ; | FGTC_SEAT_BIT (a SPARRA RS's driver)
     pla
     cmp a:FGTC_PST, x
     bne :+
@@ -1016,7 +1030,8 @@ fgtc_nmi:
 @wrote:
     .a8
     .i16
-    plx
+    plx                                 ; car * 2 (Y: the model's blob offset)
+    jsl fgtc_seat_far                   ; a SPARRA RS's two helmets
 @next:
     .a8
     .i16
@@ -1067,6 +1082,102 @@ fgtc_nmi:
     .a8
     .i16
     rts
+
+; --- the SPARRA RS's driver: the seat follows the units (far code) -----------
+; docs/fgt/design.md §2.2 "The SPARRA RS's driver". Called from fgtc_nmi's
+; palette loop, so in VBlank; in the far code bank to spare ROM0 (both are
+; reached with jsl and end in rtl; DB 0, every ROM read long).
+.pushseg
+.segment "FARCODE"
+; fgtc_seat_st_far: car X's palette state (the byte at 4,s: the caller's 1,s
+; behind the jsl's three bytes) gets FGTC_SEAT_BIT when the car is a SPARRA RS
+; whose frame's LEFT seat holds the driver: mph XOR the frame its sprites show
+; (FGTC_HAVE) is H-flipped. In/out A8 I16. Clobbers A; X kept.
+fgtc_seat_st_far:
+    .a8
+    .i16
+    lda a:FGTC_PALX, x                  ; (its low byte: model * 32)
+    cmp #(FGT_CAR_SEAT_MODEL * 32)
+    bne @out                            ; only the SPARRA RS has seats to swap
+    lda a:FGTC_HAVE, x                  ; the frame its sprites show: flip bit 7
+    asl                                 ; flipped -> carry
+    lda #0
+    rol                                 ; A = 1 when the frame is H-flipped
+    eor a:US_SAV + SV_OPT               ; ...XOR mph (bit 0)
+    and #OPT_MPH
+    asl
+    asl
+    asl                                 ; -> FGTC_SEAT_BIT
+    ora 4, s
+    sta 4, s
+@out:
+    .a8
+    .i16
+    rtl
+
+; fgtc_seat_far: car X's palette was just written for a new state (fgtc_nmi);
+; on a SPARRA RS, paint its two helmets: lamp white in the driver's seat, trim
+; grey in the other (FGTC_SEAT_BIT of FGTC_PST). In: X = car * 2, Y = the
+; model's offset in the paint blob. In/out A8 I16. Clobbers A; X, Y kept.
+; WIDTH-RISK: A8 I16 throughout. Stack balance: pha (A8, 1 byte) + phx (I16,
+; 2 bytes) after the model test, plx + pla on the one exit (@seated).
+fgtc_seat_far:
+    .a8
+    .i16
+    lda a:FGTC_PALX, x
+    cmp #(FGT_CAR_SEAT_MODEL * 32)
+    bne @out
+    txa
+    asl
+    asl
+    asl                                 ; car * 16 colours
+    clc
+    adc #(ES_C_FGT_CAR_PALS + FGT_CAR_PAL_SEAT_L)
+    sta a:$2121
+    pha                                 ; (the left entry's address, for the right's)
+    lda a:FGTC_PST, x
+    phx
+    tyx                                 ; the model's colours in the blob
+    and #FGTC_SEAT_BIT
+    beq @rseat
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 0, x
+    sta a:$2122
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 1, x
+    sta a:$2122
+    lda 3, s
+    clc
+    adc #(FGT_CAR_PAL_SEAT_R - FGT_CAR_PAL_SEAT_L)
+    sta a:$2121
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 0, x
+    sta a:$2122
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 1, x
+    sta a:$2122
+    bra @seated
+@rseat:
+    .a8
+    .i16
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 0, x
+    sta a:$2122
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_TRIM * 2 + 1, x
+    sta a:$2122
+    lda 3, s
+    clc
+    adc #(FGT_CAR_PAL_SEAT_R - FGT_CAR_PAL_SEAT_L)
+    sta a:$2121
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 0, x
+    sta a:$2122
+    lda f:fgt_car_paints_bin + FGT_CAR_PAL_LAMP * 2 + 1, x
+    sta a:$2122
+@seated:
+    .a8
+    .i16
+    plx
+    pla
+@out:
+    .a8
+    .i16
+    rtl
+.popseg
 
 ; --- tables ------------------------------------------------------------------
 ; A slot is 8 x 6 tiles. Slots 0..3 tile the first OBJ name table two across;

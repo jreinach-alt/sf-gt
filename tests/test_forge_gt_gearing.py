@@ -322,6 +322,7 @@ ACCEL_ROW = 25              # ...and its acceleration line (MD_ROW + 3)
 def shop(s: Session, model: int, parts=(), final=0):
     s.g.boot_to_home()
     s.g.poke_career(credits=500000, model=model, parts=sum(1 << p for p in parts), prog=11, final=final)
+    s.g.set_options(mph=False)          # the 0-160 line (a new NTSC career starts at mph: units seat)
     s.g.home_pick(3)
     s.m.advance(30)
 

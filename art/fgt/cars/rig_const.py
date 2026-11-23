@@ -68,9 +68,45 @@ IDX_LAMP = 12
 IDX_TAIL = 13
 IDX_TRIM = 14
 IDX_OUTLINE = 15
+# the SPARRA RS (model 1) only: its two seats' helmets, each in an entry of its
+# own, painted per draw by the engine (lamp white in the driver's seat, trim
+# grey in the other). The model's glass gives the two entries up: its dark
+# step is drawn in tyre black, its glint in lamp white (MODEL_REMAP).
+SEAT_MODEL = 1
+IDX_SEAT_L = 6          # the figure in the car's LEFT seat (x < 0)
+IDX_SEAT_R = 8          # ...in its right seat
+# While a frame is being pixelated the two helmets carry these placeholder
+# indices (outside the palette, so no despeckle / glint rule touches them);
+# seat_finish() then moves them, and the model's glass, to their entries.
+SEAT_TMP_L, SEAT_TMP_R = 16, 17
+
+
+def seat_mirror(img):
+    """A mirrored half of an end-on view: the left seat's figure lands in the
+    right seat, so its placeholder becomes the right one's (and back)."""
+    out = img.copy()
+    out[img == SEAT_TMP_L] = SEAT_TMP_R
+    out[img == SEAT_TMP_R] = SEAT_TMP_L
+    return out
+
+
+def seat_finish(img, model):
+    """The last pixel step: on the SPARRA RS the glass gives up entries 6 and
+    8 (dark glass -> tyre black, the glint -> lamp white) and the helmets take
+    them. No other model has a seat figure."""
+    out = img.copy()
+    if model == SEAT_MODEL:
+        out[img == IDX_GLASS[0]] = IDX_TYRE
+        out[img == IDX_GLASS[2]] = IDX_LAMP
+        out[img == SEAT_TMP_L] = IDX_SEAT_L
+        out[img == SEAT_TMP_R] = IDX_SEAT_R
+    elif ((img == SEAT_TMP_L) | (img == SEAT_TMP_R)).any():
+        raise SystemExit(f"model {model}: a seat figure on a model that has none")
+    return out
 
 # material pass indices written by the rig into the green channel
 MAT_ID = {
     "body": 1, "glass": 2, "tyre": 3, "spokeA": 4, "spokeB": 5,
     "lamp": 6, "tail": 7, "trim": 8, "shadow": 9, "bodydk": 10,
+    "seatL": 11, "seatR": 12,
 }

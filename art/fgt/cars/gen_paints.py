@@ -101,13 +101,25 @@ def ramp_for(name, base):
     return ramp(base)
 
 
+def own(model):
+    """A model's entries of its own in place of the shared ones. The SPARRA RS
+    (model 1) draws no glass in 6 or 8: they hold its two seats' helmets, and
+    the engine paints them per draw: lamp white in the driver's seat, trim
+    grey (a headrest) in the other. As stored, the driver is in the left seat
+    of an unmirrored frame (the units' MPH)."""
+    if model != 1:
+        return {}
+    return {"own": {"6": snap(SHARED[12]), "8": snap(SHARED[14])}}
+
+
 def main():
     doc = {
         "about": "SUPERFORGE GT car paints. Body ramps are palette indices 1..5 "
-                 "(darkest to lightest); 'shared' are indices 6..15. RGB888, "
+                 "(darkest to lightest); 'shared' are indices 6..15, 'own' a model's own "
+                 "colours in place of shared ones. RGB888, "
                  "already snapped to SNES 5-bit. Written by gen_paints.py.",
-        "models": [{"id": i, "name": NAMES[i], "paint": DEFAULTS[i][0],
-                    "ramp": ramp_for(*DEFAULTS[i])} for i in range(8)],
+        "models": [dict({"id": i, "name": NAMES[i], "paint": DEFAULTS[i][0],
+                         "ramp": ramp_for(*DEFAULTS[i])}, **own(i)) for i in range(8)],
         "alternates": [{"id": i, "paint": n, "ramp": ramp_for(n, c)}
                        for i, (n, c) in enumerate(ALTERNATES)],
         "shared": {str(k): snap(v) for k, v in SHARED.items()},

@@ -19,6 +19,7 @@ State cycles driven: the title's prompt through two whole blinks; a purchase
 refused, made, and refused again (already fitted); a battery kept across a
 power cycle and a battery corrupted before one.
 """
+import os
 import re
 import struct
 import sys
@@ -343,6 +344,7 @@ def test_buying_a_car_takes_its_price_and_puts_it_on_the_turntable():
     name, _cls, hp, kg, _drv, price, _st = CAT.CARS[0]
     with Session() as s:
         s.g.boot_to_home()
+        s.g.set_options(mph=False)                 # km/h (a new career on this NTSC console starts at mph: units seat)
         s.g.buy_car(0)
         sav = s.g.sav()
         assert s.g.credits() == CAT.START_CREDITS - price
@@ -415,6 +417,147 @@ def test_the_turntable_turns_through_every_stored_angle_inside_its_frame(page, m
         assert flips == {False, True}, "the car was never drawn mirrored"
         assert box[0] >= 8 and box[2] < panel_left - 4 and box[3] < panel_top - 4, \
             f"the car's pixels cover x {box[0]}..{box[2]}, y {box[1]}..{box[3]}: over a panel"
+
+
+SEAT_L, SEAT_R, LAMP, TRIM = 6, 8, 12, 14         # the SPARRA RS's seats; lamp white, trim grey
+# FGT_SHOTS=<dir>: also keep the screenshots the seat tests read (for the owner)
+SHOTS = Path(os.environ.get("FGT_SHOTS", "/nonexistent"))
+
+
+def show_helmet(angle: int, seat: int) -> list:
+    """The SPARRA RS's helmet in seat `seat` (palette entry 6: the car's left
+    seat, 8: its right) in showroom frame `angle`, as (column, row) pixels of
+    the 64 x 48 art box: the largest 4-connected patch of that entry in the
+    ARTIST'S strip (art/fgt/cars/showroom/frames)."""
+    from PIL import Image
+    px = Image.open(D.SHOW_ART / "frames" / "show_car1.png").load()
+    pts = {(x, y) for y in range(48) for x in range(64) if px[angle * 64 + x, y] == seat}
+    best, seen = [], set()
+    for p0 in sorted(pts):
+        if p0 in seen:
+            continue
+        cur, stack = [], [p0]
+        seen.add(p0)
+        while stack:
+            x, y = stack.pop()
+            cur.append((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in pts and q not in seen:
+                    seen.add(q)
+                    stack.append(q)
+        if len(cur) > len(best):
+            best = cur
+    return best
+
+
+def turntable_seats(s: Session, mph: bool, tmp_path: Path, tag: str, shots: dict) -> tuple:
+    """One full turn of the SPARRA RS on the turntable now showing. At every
+    frame whose slot holds its showroom frame intact (nothing staged): the
+    car's two sprites carry one flip, and OBJ palette 0 in CGRAM has lamp
+    white in the entry of the driver's seat (the car's left with mph, its
+    right with km/h; the flip exchanges the two figures) and trim grey in the
+    other. At the views named in `shots` (angle, flip) the SCREENSHOT is read
+    where the artist's strip puts each helmet (mirrored with the sprites):
+    the driver's all lamp white, the other's all trim grey; from behind the
+    white helmet lies wholly on the units' side of the car's centre line.
+    Returns (frames checked, flips seen, views read)."""
+    checked, flips, read = 0, set(), set()
+    last, steady = None, 0
+    for _ in range(64 * 4 * (2 if shots else 1) + 16):     # (two turns to read the views)
+        s.m.advance(1)
+        have = s.u16("ES_FGT_SH", "menu", 6)
+        car = s.shown(0, 2)
+        key = (have, tuple(c["hflip"] for c in car))
+        steady = steady + 1 if key == last else 0
+        last = key
+        if have == 0xFFFF or len(car) != 2:
+            continue
+        if s.u16("ES_FGT_SH", "menu", 8) or s.u16("ES_FGT_SH", "menu", 16):
+            continue                             # an upload or the palette in flight
+        angle = have & 0x7F
+        if D.slot_tiles_vram(s, s.at("ES_V_FGT_SH_CHR", "menu"), 0, 8, 4) != D.show_frame_art(1, angle):
+            continue
+        flip = car[0]["hflip"]
+        assert car[1]["hflip"] == flip
+        left, right = (SEAT_R, SEAT_L) if flip else (SEAT_L, SEAT_R)
+        drv, empty = (left, right) if mph else (right, left)
+        cg = s.cgram(128, 16)
+        assert cg[drv] == cg[LAMP] and cg[empty] == cg[TRIM], \
+            (f"{tag} angle {angle} flip {flip}: entries {SEAT_L}/{SEAT_R} are "
+             f"{cg[SEAT_L]:04x}/{cg[SEAT_R]:04x}, white {cg[LAMP]:04x} grey {cg[TRIM]:04x}")
+        checked += 1
+        flips.add(flip)
+        if (angle, flip) not in shots or (angle, flip) in read or steady < 1:
+            continue                             # (the capture spends a frame: checked after)
+        img = s.screenshot(tmp_path / f"{tag}_{angle}_{int(flip)}.png")
+        if s.u16("ES_FGT_SH", "menu", 6) != have or s.shown(0, 2)[0]["hflip"] != flip:
+            continue                             # it turned under the capture
+        x0 = min(c["x"] for c in car)
+        y0 = car[0]["y"]                         # drawn on line y + 1 = crop row y (as the race's)
+        xs = []
+        for seat, colour in ((drv, LAMP), (empty, TRIM)):
+            want = D.rgb555(cg[colour])
+            helmet = show_helmet(angle, seat)
+            assert len(helmet) >= 8, f"the art's seat-{seat} helmet at angle {angle} is {len(helmet)} px"
+            wrong = []
+            for x, y in helmet:
+                sx, sy = x0 + (63 - x if flip else x), y0 + y - D.SHOW_TOP
+                got = img.getpixel((sx, sy))
+                if got != want:
+                    wrong.append((sx, sy, got))
+                if seat == drv:
+                    xs.append(sx)
+            assert not wrong, (f"{tag} angle {angle} flip {flip}: {len(wrong)} of {len(helmet)} "
+                               f"seat-{seat} helmet pixels are not {want}: {wrong[:4]}")
+        if angle == 0:                           # from behind: the car's left is the picture's left
+            assert (max(xs) < x0 + 32) if mph else (min(xs) >= x0 + 32), \
+                f"{tag}: from behind the white helmet covers x {min(xs)}..{max(xs)}, centre {x0 + 32}"
+        if SHOTS.is_dir():
+            img.save(SHOTS / f"{tag}_a{angle}{'_flipped' if flip else ''}.png")
+        read.add((angle, flip))
+    return checked, flips, read
+
+
+@pytest.mark.parametrize("mph", [True, False], ids=["mph", "kmh"])
+def test_the_dealers_sparra_rs_seats_its_driver_on_the_units_side(mph, tmp_path):
+    """The owner: the SPARRA RS's driver on the left with mph, on the right
+    with km/h — on the DEALER's turntable too, all the way round: every intact
+    frame of a full turn checked in OAM and CGRAM (both flips), and the
+    screenshot read from behind (angle 0), from a quarter (8) and from the
+    mirrored three-quarter view (angle 8 flipped: the turntable's angle 56)."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=0, model=0, prog=0)
+        s.g.set_options(mph=mph)
+        s.g.home_pick(2)                         # DEALER
+        s.g.tap("down")                          # the SPARRA RS
+        assert str(CAT.CARS[1][5]) in "\n".join(s.text_rows()[21:27]), "not the SPARRA RS (its price)"
+        views = {(0, False), (8, False), (8, True)}
+        checked, flips, read = turntable_seats(s, mph, tmp_path, f"dealer_{'mph' if mph else 'kmh'}", views)
+        assert checked > 150 and flips == {False, True}, (checked, flips)
+        assert read == views, f"views read: {sorted(read)}"
+
+
+def test_changing_units_moves_the_driver_at_the_next_draw(tmp_path):
+    """OPTIONS' SPEED changes the seat: a career whose SPARRA RS is on HOME's
+    turntable with mph shows the driver on the car's left; SPEED changed to
+    km/h on OPTIONS and back to HOME, the same turntable shows him on the
+    right — CGRAM and OAM through a full turn each way — and back to mph,
+    on the left again."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=0, model=1, prog=0)
+        s.g.set_options(mph=True)
+        s.g.tap("down")
+        s.g.tap("up", settle=30)                 # (HOME redraws with the car)
+        for mph in (True, False, True):
+            assert bool(s.g.sav()[SV_OPT] & play.OPT_MPH) == mph
+            checked, flips, _ = turntable_seats(s, mph, tmp_path, "home", set())
+            assert checked > 150 and flips == {False, True}, (mph, checked, flips)
+            s.g.home_pick(play.HOME_OPTIONS)
+            s.g.tap("a")                         # SPEED: the other unit
+            s.g.tap("b", settle=30)
+            assert s.u8("US_PAGE") == play.MP_HOME
 
 
 def test_a_car_the_player_cannot_afford_is_refused():
@@ -719,6 +862,7 @@ def test_stat_bars_show_the_car_and_preview_what_a_part_would_change():
     nothing pending; the power and weight readouts preview the same part."""
     with Session() as s:
         s.g.boot_to_home()
+        s.g.set_options(mph=False)               # km/h (a new career on this NTSC console starts at mph: units seat)
         s.g.buy_car(0)
         s.g.poke_career(credits=90000)
         s.g.home_pick(3)
@@ -1056,6 +1200,7 @@ def test_options_are_kept_with_the_career_and_mph_respells_the_tyres():
     with Session() as s:
         g = s.g
         g.boot_to_home()
+        g.set_options(mph=False)                 # km/h (a new career on this NTSC console starts at mph: units seat)
         g.poke_career(credits=90000, model=0)
         assert part_names(g, s) == uk
         g.home_pick(play.HOME_OPTIONS)
@@ -1172,6 +1317,7 @@ def test_holding_left_or_right_on_options_chooses_once():
     with Session() as s:
         g = s.g
         g.boot_to_home()
+        g.set_options(mph=False)                 # km/h (a new career on this NTSC console starts at mph: units seat)
         g.home_pick(play.HOME_OPTIONS)
         assert g.sav()[SV_OPT] == 0
         spare = s.at("ES_S_FGT_SAVE_RAM") + SV_SPARE    # a spare byte of slot 1's block

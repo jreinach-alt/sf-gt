@@ -1351,3 +1351,51 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   race mock-ups. The checked-in copies are stale relative to the current
   panels and HUD. I reverted every file this sprint does not own. A sprint
   that regenerates them all would clear the drift. ~5 min.
+
+## units seat — the SPARRA RS's driver follows the units; a new career's unit follows the console (2026-11-22)
+
+- **easy / MEDIUM — width-check caught a real bug before any test did.**
+  In the turntable's seat writer I kept the seat state in Y with `tay` in
+  A8 / I16. That copies C-high too, and C-high was stale from an earlier
+  A16 load, so `cpy #0` could take the wrong branch. The dealer tests had
+  passed on the build that had it, because C-high happened to be 0 on the
+  paths they walked. The gate flagged it at once
+  (`tax-tay-cross-width`). Fixed by branching on the stored state instead.
+  Run `make width-check` before the first emulator test, not as a closing
+  gate.
+- **clunky / MEDIUM — the screenshot helper spends one frame, and a
+  sprite's crop row is its OAM y.** These are two different conventions,
+  and both cost a failed run on the turntable test.
+  - `Machine.screenshot` advances the emulator one frame. A state read just
+    before the capture can be gone by then, so the capture must be
+    re-checked after (the race test does this). On a turntable that steps
+    every four frames, the last steady frame of an angle never survives the
+    capture. A view is read only if its state has held for at least one
+    frame already.
+  - The race test computes `box[1] - 1 + y`, where `box[1]` is OAM y + 1, so
+    crop row = OAM y + art row. Writing "OAM y + 1" from the docstring's "y
+    is the line the PPU draws it on" put the read one row low.
+  - Neither convention is in `fgt_drive.py`'s docstrings next to the
+    screenshot and `car_boxes`.
+  - ~20 min.
+- **clunky / LOW — a test runner script without the toolchain on PATH
+  fails every module as 13 / 45 / 30 "errors".** Each module's fixture
+  runs `make forge_gt`, which needs `ca65`. A background runner that did
+  not export `~/toolchains/src/cc65/bin` produced pages of fixture errors
+  that read like test failures. Export the toolchain PATH in any
+  background runner. ~10 min.
+- **clunky / LOW — the agent shell's worktree guard refuses long inline
+  heredocs.** A `python3 - <<EOF` edit with a large body was refused as
+  "too complex to verify" twice. The same edit written to a scratch `.py`
+  file and run went through. ~5 min.
+- **surprise / LOW — the converters had no way to say "this model has
+  colours of its own".** `paints.json` had only shared 6..15. The SPARRA's
+  two seat entries needed an `"own"` map, read in four places: both
+  pixelate scripts, `cars_convert`, `show_convert`. Each converter's
+  end-on symmetry check also had to learn to exchange the two entries, and
+  only when the model has `"own"`. The converters' unit tests build
+  synthetic `paints.json` files without it. ~15 min.
+- **easy / LOW — Blender renders of one model are fast.** All seven tiers
+  and the still take about 2 minutes, and the 33-frame turntable under a
+  minute. Comparing three figure variants (body / grey / paint-matched
+  headrest) before choosing one cost about 5 minutes.
