@@ -52,6 +52,9 @@ import numpy as np  # noqa: E402  (after fgt_drive: MesenCore loads before numpy
 
 TRACK = 2                    # NEON HARBOR
 EVENT = 3                    # STREET CUP 1 (its first event; PRO TROPHY 3 is 8)
+# (revisits) an event races its own layout: PRO TROPHY 3 is NEON HARBOR's revisit
+# (layout 8, the split kept and a walled bus-stop on the waterfront), its own floor
+LAYOUT_OF = {3: TRACK, 8: 8}
 FIELD = {n: i for i, n in enumerate(play.FIELDS)}
 EV_WALL, EV_RESCUE = 1 << 5, 1 << 9
 ROADLIKE = (0, 1, 5, 6)      # road, kerb, start, pit (the pavement)
@@ -63,11 +66,11 @@ def built():
     D.build()
 
 
-def geometry():
+def geometry(layout: int = TRACK):
     """The circuit's centre line (with its split) from its definition."""
     import trackgeom as TG
     import track_defs
-    cl = TG.from_def(track_defs.TRACKS[TRACK])
+    cl = TG.from_def(track_defs.TRACKS[layout])
     assert len(cl.splits) == 1
     return cl
 
@@ -260,7 +263,7 @@ def parked_races():
         rows, contacts = [], []
         with Session() as s:
             D.on_grid(s, event=event, model=FS.CLASS_CAR[event], settle=1)
-            path = s.g.load_path(TRACK)
+            path = s.g.load_path(LAYOUT_OF[event])
             while s.g.race("US_PHASE") == 0:
                 s.m.advance(1)
             clear, px, py = FS._far_from(path)
@@ -277,7 +280,7 @@ def parked_races():
                 prev, tick = cars, now
                 rows.append(cars[1:])
         out[event] = {"rows": rows, "contacts": contacts,
-                      "tr": LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(TRACK)}
+                      "tr": LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(LAYOUT_OF[event])}
     return out
 
 
@@ -293,8 +296,8 @@ def test_rivals_take_both_branches_on_the_tarmac_and_merge_without_contact(parke
     the merge."""
     r = parked_races[event]
     tr = r["tr"]
-    fl = D.Track(TRACK)
-    cl = geometry()
+    fl = D.Track(LAYOUT_OF[event])
+    cl = geometry(LAYOUT_OF[event])
     y0 = cl.y[cl.at_s(cl.splits[0][0])]
     lo, hi = tr.bs, tr.bs + tr.bn
     used, wrong, off = set(), [], []

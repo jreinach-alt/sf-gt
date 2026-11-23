@@ -2548,6 +2548,123 @@ the profiling build ok), `cleanroom`, `width-check`, `tick-check`,
 * The clean ceiling-car win on NORMAL ROOKIE CUP 2 is 0.27 s (int18:
   1.58), §4.
 
+**revisits: the six revisit events on their new layouts** (`claude/fgt-revisits`,
+from int19 `b855e31d`, rubber band in place; ROM md5s in the last commit
+message). Each circuit's second event races a harder layout of it
+(design.md §3.2): PRO TROPHY 1 SUNSET BAY's straights narrowed to 48, PRO
+TROPHY 2 SAKURA RING's second bus-stop, PRO TROPHY 3 NEON HARBOR's waterfront
+bus-stop, WORLD GP 1 RED MESA's second wash, WORLD GP 2 PINE RIDGE's logging
+road, the GRAND FINAL on GRAND CIRCUIT reversed. Tools and results:
+`<resume>/revisits_tools/` (`rows.py`, the probes, `solo_measure.log`).
+
+*1. The solo laps* (`solo_laps.py measure`, 83 laps on the revisit floors,
+`tools/fgt/solo_laps.json`, keyed `<circuit> REVISIT`), the best of the
+bracket, first visit → revisit:
+
+| event (layout) | car | stock: first visit → revisit | at its ceiling: first visit → revisit |
+|---|---|---|---|
+| PRO TROPHY 1 (6) | MERIDIAN GT | 41.90 → **41.90** (+0.00; late3) | 38.08 → **38.08** (+0.00; late3) |
+| PRO TROPHY 2 (10) | MERIDIAN GT | 40.68 → **43.27** (+2.59; late) | 36.02 → **38.47** (+2.45; late) |
+| PRO TROPHY 3 (8) | NOVALUX S | 61.13 → **64.63** (+3.50; late) | 57.53 → **60.65** (+3.12; late) |
+| WORLD GP 1 (9) | NOVALUX S | 36.62 → **36.65** (+0.03; late) | 34.72 → **34.73** (+0.01; late) |
+| WORLD GP 2 (7) | AEGIR LM | 51.73 → **51.82** (+0.09; brake) | 50.58 → **50.72** (+0.14; sweep) |
+| GRAND FINAL (11) | AEGIR LM | 60.72 → **59.65** (-1.07; late) | 58.93 → **57.72** (-1.21; late) |
+
+What it says: the narrowing and the dirt change little for a scripted
+driver on the racing line (SUNSET BAY's straights were "the player's room"
+since int9; RED MESA's second wash costs the NOVALUX S +0.01..0.03 s a
+lap — the rivals' reference line +0.27 — not analysed further; PINE RIDGE's
+dirt is on two straights). The bus-stops cost 2.4-3.5 s a lap. GRAND CIRCUIT reversed is
+about 1.1 s a lap QUICKER for the player (the rivals' reference lines lap
+the same, 44.13 s against 44.14: the difference is the scripted drivers'
+over the reversed corners; not analysed further).
+
+*2. The fields* (`field_design.py --design [--hard] --write --only
+6,7,8,9,10,11`), against those laps, int8's rules (variety, the long tail,
+the pair rule) and the leaders kept where their windows allow:
+
+| event | setting | field (car 1 .. car 5 = pole) | |
+|---|---|---|---|
+| PRO TROPHY 1 | NORMAL | GLACIER X4 t2 SMOOTH, MERIDIAN GT t1 NOVICE, NOVALUX S t0 TOURER, HALCYON C t3 CHARGER, BISON V8 t2 MANIAC | as int19 (the designer's own on the revisit) |
+| PRO TROPHY 1 | HARD | HALCYON C t4 BLITZ, MERIDIAN GT t1 SMOOTH, BISON V8 t0 DEMON, GLACIER X4 t3 STAR, HALCYON C t3 STORM | as int19 (the designer's own on the revisit) |
+| PRO TROPHY 2 | NORMAL | BISON V8 t3 RACER, MERIDIAN GT t0 RAZOR, GLACIER X4 t2 STORM, HALCYON C t3 MANIAC, NOVALUX S t2 DEMON | re-designed |
+| PRO TROPHY 2 | HARD | BISON V8 t5 DEMON, MERIDIAN GT t4 FURY, NOVALUX S t3 BLITZ, AEGIR LM t1 FLATOUT, AEGIR LM t0 RAZOR | re-designed |
+| PRO TROPHY 3 | NORMAL | MERIDIAN GT t3 RAZOR, BISON V8 t3 MANIAC, NOVALUX S t2 STORM, MERIDIAN GT t2 FURY, AEGIR LM t1 DEMON | re-designed |
+| PRO TROPHY 3 | HARD | AEGIR LM t4 RAZOR, MERIDIAN GT t2 DEMON, AEGIR LM t1 STORM, NOVALUX S t3 STORM, AEGIR LM t0 MANIAC | re-designed |
+| WORLD GP 1 | NORMAL | GLACIER X4 t3 SHARP, NOVALUX S t0 BRAKER, BISON V8 t2 STORM, MERIDIAN GT t1 RAZOR, AEGIR LM t1 VETERAN | as int19 (the designer's own on the revisit) |
+| WORLD GP 1 | HARD | AEGIR LM t0 STEADY, BISON V8 t3 DEMON, MERIDIAN GT t4 PUSH, NOVALUX S t1 RACER, NOVALUX S t2 ACE | re-designed |
+| WORLD GP 2 | NORMAL | NOVALUX S t0 DEMON, BISON V8 t3 MANIAC, MERIDIAN GT t2 RAZOR, AEGIR LM t0 SMOOTH, AEGIR LM t1 STAR | as int19 (the designer's own on the revisit) |
+| WORLD GP 2 | HARD | AEGIR LM t4 STEADY, NOVALUX S t1 PUSH, MERIDIAN GT t2 BLITZ, MERIDIAN GT t3 SHARP, AEGIR LM t0 FULL | re-designed |
+| GRAND FINAL | NORMAL | AEGIR LM t0 STAR, MERIDIAN GT t3 KEEN, AEGIR LM t1 RACER, NOVALUX S t3 BRAKER, NOVALUX S t2 DEMON | re-designed |
+| GRAND FINAL | HARD | NOVALUX S t4 STORM, AEGIR LM t5 KEEN, MERIDIAN GT t3 MANIAC, AEGIR LM t1 PUSH, NOVALUX S t2 MANIAC | re-designed |
+
+(The fields marked "as int19" are the designer's own on the revisit's laps:
+PRO TROPHY 1's laps are the first visit's to the hundredth, WORLD GP 1's
+NORMAL field fits its window as it was, and int7's KEPT fields stay where
+their reasons do: WORLD GP 2 NORMAL and PRO TROPHY 1 HARD, the revisit's laps
+within 0.15 s of the first visit's. The GRAND FINAL's two KEPT fields were
+for the other direction and are the designer's again; its NORMAL pole car is
+the owner's NOVALUX S t2 with DEMON (60.13 a lap, over the window
+58.73..58.91), LEADER_BY_RACE: the window's pole car, NOVALUX S t3 MANIAC
+(58.83), held the ceiling AEGIR LM off from the back and it finished 2nd by
+0.28 s — int14's finding on the first visit's floor again. NEON HARBOR's
+PRO TROPHY 3 keeps its leader AEGIR LM t1 DEMON (62.15) although its window
+(61.45..61.80) holds no candidate: the next quicker, MANIAC, laps 61.08 and
+would leave the ceiling car no margin; raced, the quickest reach car is 2nd,
+the leader +0.60 s.)
+
+*3. The target rows, raced whole* (`tests/test_fgt_revisits.py
+test_the_revisit_events_target_rows`, `field_sweep.py --laps`, one race
+each):
+
+| event | row (target) | build, driver | place | flags against the player (s; + ahead) |
+|---|---|---|---|---|
+| PRO TROPHY 1 | NORMAL, the class car at its ceiling (1st) | MERIDIAN GT + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, late3 | **1** | ['-', '-', '-', '-', '-3.78'] |
+| PRO TROPHY 1 | NORMAL, the stock class car (sweep) (2nd) | MERIDIAN GT + no parts, sweep | **2** | ['-', '-', '-4.25', '-', '+1.45'] |
+| PRO TROPHY 1 | HARD, the plausible career build (1st) | BISON V8 + RACE CAMS, INTERCOOLER, RACE COMPOUND, RACE DAMPERS, BIG DISCS, CARBON PANELS, STRIPPED SHELL, AERO KIT, late3 | **1** | ['-4.72', '-', '-4.42', '-2.53', '-0.67'] |
+| PRO TROPHY 1 | HARD, the stock class car (sweep) (4th or worse) | MERIDIAN GT + no parts, sweep | **3** | ['-1.63', '-4.30', '-1.32', '+0.75', '+0.33'] |
+| PRO TROPHY 2 | NORMAL, the class car at its ceiling (1st) | MERIDIAN GT + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, late | **1** | ['-', '-', '-', '-', '-'] |
+| PRO TROPHY 2 | NORMAL, the stock class car (sweep) (2nd) | MERIDIAN GT + no parts, sweep | **2** | ['-', '-', '-', '-', '+1.32'] |
+| PRO TROPHY 2 | HARD, the plausible career build (1st) | MERIDIAN GT + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, late | **1** | ['-', '-', '-', '-', '-'] |
+| PRO TROPHY 2 | HARD, the stock class car (sweep) (4th or worse) | MERIDIAN GT + no parts, sweep | **4** | ['-', '-1.77', '+0.97', '+1.97', '+1.62'] |
+| PRO TROPHY 3 | NORMAL, the class car at its ceiling (1st) | NOVALUX S + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, late | **1** | ['-', '-', '-', '-', '-4.18'] |
+| PRO TROPHY 3 | NORMAL, the stock class car (sweep) (2nd) | NOVALUX S + no parts, sweep | **2** | ['-', '-', '-3.52', '-', '+3.23'] |
+| PRO TROPHY 3 | NORMAL, the quickest 1-2-part car (not 1st) | NOVALUX S + INTERCOOLER, RACE COMPOUND, late | **2** | ['-', '-', '-', '-', '+0.60'] |
+| PRO TROPHY 3 | HARD, the plausible career build (1st) | MERIDIAN GT + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, late | **1** | ['-', '-', '-', '-', '-'] |
+| PRO TROPHY 3 | HARD, the stock class car (sweep) (4th or worse) | NOVALUX S + no parts, sweep | **4** | ['-4.98', '-', '+9.25', '+3.85', '+16.03'] |
+| WORLD GP 1 | NORMAL, the class car at its ceiling (1st) | NOVALUX S + RACE CAMS, INTERCOOLER, LIGHT FLYWHEEL, RACE COMPOUND, STRIPPED SHELL, late | **1** | ['-', '-', '-', '-', '-4.12'] |
+| WORLD GP 1 | NORMAL, the stock class car (sweep) (2nd) | NOVALUX S + no parts, sweep | **2** | ['-', '-', '-', '-3.73', '+0.93'] |
+| WORLD GP 1 | HARD, the plausible career build (1st) | NOVALUX S + RACE CAMS, INTERCOOLER, RACE COMPOUND, STRIPPED SHELL, late | **1** | ['-', '-', '-', '-', '-3.98'] |
+| WORLD GP 1 | HARD, the stock class car (sweep) (4th or worse) | NOVALUX S + no parts, sweep | **2** | ['-4.68', '-', '-0.55', '-1.58', '+1.07'] |
+| WORLD GP 2 | NORMAL, the class car at its ceiling (1st) | AEGIR LM + QUALI MAP, VENTURI FLOOR, CARBON BRAKES, sweep | **1** | ['-', '-', '-', '-', '-'] |
+| WORLD GP 2 | NORMAL, the stock class car (sweep) (2nd) | AEGIR LM + no parts, sweep | **2** | ['-', '-', '-', '-', '+0.18'] |
+| WORLD GP 2 | HARD, the plausible career build (1st) | NOVALUX S + RACE CAMS, INTERCOOLER, RACE COMPOUND, STRIPPED SHELL, brake | **1** | ['-', '-', '-', '-', '-4.87'] |
+| WORLD GP 2 | HARD, the stock class car (sweep) (4th or worse) | AEGIR LM + no parts, sweep | **1** | ['-', '-', '-', '-', '-'] |
+| GRAND FINAL | NORMAL, the class car at its ceiling (1st) | AEGIR LM + QUALI MAP, VENTURI FLOOR, CARBON BRAKES, late | **1** | ['-', '-', '-', '-', '-'] |
+| GRAND FINAL | NORMAL, the stock class car (sweep) (2nd) | AEGIR LM + no parts, sweep | **2** | ['-', '-', '-4.88', '-', '+1.32'] |
+| GRAND FINAL | HARD, the plausible career build (1st) | AEGIR LM + QUALI MAP, VENTURI FLOOR, CARBON BRAKES, late | **1** | ['-', '-', '-', '-', '-'] |
+| GRAND FINAL | HARD, the stock class car (sweep) (4th or worse) | AEGIR LM + no parts, sweep | **4** | ['-4.95', '-', '+2.28', '+1.32', '+3.10'] |
+
+*Open:*
+* HARD's "stock car off the podium" does not hold on three revisits, each
+  recorded in the test's REVISIT_ROW_EXCEPTIONS: PRO TROPHY 1 3rd and WORLD
+  GP 2 1st are the owner's accepted int11 exceptions (WORLD GP 2's class car
+  is the top car, and HARD's plausible build is slower than it stock, so no
+  pole car the plausible build beats can beat the stock car); WORLD GP 1 2nd
+  — HARD's pole window (36.16..36.36 a lap) and int8's tail rules (the
+  next car 1.2 % slower than the pole, the one after 2 % slower again) leave
+  room for two rivals under the stock car's sweep lap (37.43), not three,
+  and raced, car 3 at -1.6 % still finished 0.55 s behind it. Closing it
+  means relaxing a tail rule on this event or a quicker pole car (the
+  plausible build won by 3.98 s: there is room) — the owner's call.
+* The narrowing (SUNSET BAY) and the dirt (RED MESA, PINE RIDGE) do not slow
+  a scripted driver on the racing line (+0.00 .. +0.14 s a lap): the fields
+  there are the first visit's pace. The challenge is in leaving the line —
+  less room to pass, dirt where a car runs wide — which no solo lap measures.
+* GRAND CIRCUIT reversed is ~1.1 s a lap quicker for the player than the
+  first visit's direction.
+
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first

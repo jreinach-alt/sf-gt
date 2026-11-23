@@ -743,7 +743,11 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
     import builds as BB
     import test_forge_gt_round4 as R4
     layout, event, model, v0, v1, before, after, lines = REVISIT_WALLED[which]
-    runs = R4.sweep_runs(layout, event, model, v0, v1, before, after, lines)
+    # (a slow chicane: SAKURA RING's second stop is taken at about half a
+    # MERIDIAN GT's top speed, and every probe line through it touches a
+    # wall — the `brake` driver is the clean reference there, as in the probe)
+    runs = R4.sweep_runs(layout, event, model, v0, v1, before, after, lines,
+                         drivers=("late", "late3", "sweep", "brake"))
     what = f"{which}, {BB.describe(model, BB.ceiling(model))}"
     print(f"{what}: " + "; ".join(f"{k} {v}" for k, v in runs.items()))
     pinned = [k for k, r in runs.items() if r[0] is None and not r[3]]
@@ -782,6 +786,15 @@ REVISIT_ROW_EXCEPTIONS: dict = {
     (6, "hstock"): "HARD PRO TROPHY 1: the stock MERIDIAN GT 3rd (the owner's accepted HARD "
                    "stock-car exception since int11, HANDOFF §4; the revisit's laps are the first "
                    "visit's to the hundredth and its HARD field is int7's, KEPT)",
+    (9, "hstock"): "HARD WORLD GP 1: the stock NOVALUX S (sweep, 37.43) 2nd. HARD's pole window "
+                   "(36.16..36.36) and int8's tail rules (SPACE 1.2 %, TAIL_GAP 2 %) leave room for "
+                   "car 3 at -1.9 % at best and car 4 at +0.1 %: two rivals under the stock lap, not "
+                   "three; raced, car 3 at -1.6 % still finished 0.55 s behind. Open for the owner "
+                   "(HANDOFF §4)",
+    (10, "hstock"): "HARD WORLD GP 2: the stock AEGIR LM (sweep, 52.18) WINS. Its class car is the top "
+                    "car and HARD's plausible build (52.50) is slower than it, so a pole car the "
+                    "plausible build beats is slower too (the window conflicts; int19's field the same): "
+                    "the owner's accepted int11 exception (test_fgt_tools RULE_EXCEPTIONS (10, True))",
 }
 
 

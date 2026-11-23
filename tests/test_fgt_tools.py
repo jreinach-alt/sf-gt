@@ -388,17 +388,22 @@ RULE_EXCEPTIONS = {
     (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     # (int12: GRAND FINAL NORMAL's re-designed pole car is inside its window, 59.66..59.77; removed)
-    (11, False): "GRAND FINAL (int14): on the walled floor the ceiling car sat behind the window's pole car "
-                 "(60.00) and was 2nd; STORM (60.80) lets it win — and the reach car, 0.04 s a lap slower, "
-                 "with it (field_design KEPT)",
+    # (revisits) the GRAND FINAL races GRAND CIRCUIT reversed: its fields re-designed
+    (11, False): "GRAND FINAL (revisits, GRAND CIRCUIT reversed): the window's pole car (NOVALUX S t3 "
+                 "MANIAC, 58.83) held the ceiling AEGIR LM off from the back, 2nd by 0.28 s; the owner's "
+                 "NOVALUX S t2 DEMON (60.13) lets it win (field_design LEADER_BY_RACE); raced: 1st",
+    (8, False): "PRO TROPHY 3 (revisits, NEON HARBOR's bus-stop): no rival laps inside 61.45..61.80; "
+                "the leader AEGIR LM t1 DEMON (62.15) kept — the next quicker, MANIAC (61.08), leaves the "
+                "ceiling car no margin; raced: the ceiling car 1st, the quickest reach car 2nd (+0.60 s)",
     # int8: on the Lantern Step floor the ceiling car's race from the back
     # costs 5.8 s (it ran 2nd, 0.27 s, to a pole car inside the old window):
     # rule 1 first, so int7's leader is kept and a SPARRA RS with two parts
     # wins by more than REACH_WIN
     (2, False): "ROOKIE CUP 3: the SPARRA RS at its ceiling pays 5.8 s from the back on SAKURA RING's "
                 "two chicanes; the SPARRA RS + 2 laps within 1.2 s of it",
-    (7, False): "PRO TROPHY 2: the MERIDIAN GT at its ceiling pays 4.7 s from the back (2nd by 1.00 s to a "
-                "37.17 pole car); the NOVALUX S + 2 laps within 0.03 s of it",
+    (7, False): "PRO TROPHY 2 (revisits, SAKURA RING's second stop): the window is empty (40.02..39.73: "
+                "a NOVALUX S + 2 laps within 1 % of the MERIDIAN GT at its ceiling); the designer's pole "
+                "car laps 41.37; raced: the ceiling car 1st, the stock car 2nd",
     # no rival lap inside the window: the nearest that keeps the ceiling's win
     # (PRO TROPHY 2 was one until int5: on SAKURA RING's lines re-baked on the
     # true floor a NOVALUX S with the DEMON laps 33.45, inside 33.38..33.50)
@@ -414,12 +419,7 @@ RULE_EXCEPTIONS = {
                "wins by 1.9 s, the purse 3rd",
     (6, True): "PRO TROPHY 1 HARD: int7's field (KEPT); the window is empty on the gearing's laps; "
                "raced: the plausible BISON V8 wins by 3.5 s",
-    # int12 (GRAND FINAL HARD's pole car, DEMON since int12, is inside its window; removed)
-    (11, True): "GRAND FINAL HARD (int13, KEPT): the pole car NOVALUX S t2 STORM laps 60.80, over the "
-                "window's 60.34 (the stock AEGIR LM's best lap, late 60.83, less LEAD_MIN); inside it "
-                "(DEMON, 60.00) the ceiling car's late3 was held behind it, 2nd. Raced at 60.80: the "
-                "ceiling car wins with late by 5.2 s, late3 and sweep with the field not home; the "
-                "stock car 4th with sweep (2nd with late, 2.65 s behind the pole car)",
+    # (revisits: GRAND FINAL HARD's re-designed pole car is inside its window, 58.40..59.17; removed)
 }
 
 

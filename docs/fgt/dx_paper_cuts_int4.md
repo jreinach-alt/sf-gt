@@ -1530,3 +1530,87 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   It also refused any line that named git next to another command
   (`git config … && git merge`, `… ; git diff`). Tree copies went through
   a script file. Each git command was a call of its own. ~5 min.
+
+## revisits — each circuit's second event on a harder layout of it (2026-11-23)
+
+- **surprise / MEDIUM — `allocator/no_literals.py` read a battery claim's
+  OFFSET as its 16-bit address.** Growing the course-record block past
+  battery offset `$FF` made the gate flag every `#256` and `= 256` in the
+  tree (23 findings: stream slots, line constants, title tables). The
+  rule assumed LoROM's `$70:0000`, where offset and address coincide; on
+  the ExHiROM map the battery is at `$A0:6000`. Fixed in the gate: an SRAM
+  claim's literal is now its CPU address from the map's `sram_base_addr`
+  (`load_map`). The `<= 256` assert in `fgt_save.asm` that worked round it
+  is gone. ~15 min.
+- **clunky / MEDIUM — twelve layouts' worth of per-track tables did not
+  fit ROM0.** `fgt_grid_tab`, `fgt_pathn_tab`, `fgtl_trk` and `fgtl_grid`
+  sat in CODE and would have grown ~800 B against 97 B of profile-build
+  headroom. They are far data now, read with `f:`. The Y-indexed grid
+  reads in `fgtl_arm` had to be restaged through X (long,Y does not exist).
+  The MVN stub table went to work RAM. ROM0 ended 910 B lighter. ~40 min.
+- **surprise / MEDIUM — kerbed arcs make dirt expensive in floor tiles.**
+  PINE RIDGE's research stretch (the return loop through Timber Drop on
+  dirt) needs 316 tiles of the 256; every kerbed arc's edge cut on dirt is
+  ~30 new tiles. Dropping the kerbs on dirt saved 3, dropping the alpine
+  snowfield 6. Straights on dirt cost almost nothing (246 for two).
+  `research/gt_track_variants.md` never measured this because the alpine
+  theme painted no dirt. ~30 min of render-and-convert experiments
+  (`<resume>/revisits_tools/try_variant.py` renders a definition into a
+  scratch dir and converts it: worth keeping).
+- **surprise / LOW — `pine_dirt`'s research ranges are not where the
+  research's comment says.** A centre-line distance is from the START LINE
+  (`cl.s`), not from the first control point; reading the pieces' lengths
+  from control point 0 put the "straights" across Timber Drop. Use
+  `cl.piece_range(i)`. ~10 min.
+- **clunky / MEDIUM — the emulator cap was the critical path.** At three
+  processes, the m1 regression suite (lines 70 min, rubber band 50 min,
+  race_rules 30 min) blocked the converged probes (13 complexes at 15-20
+  min each) and the solo laps (83 at ~1 min). The suite was stopped twice to
+  let the sprint's own work run; it was re-run whole at the end. A suite
+  per milestone does not fit a 3-process cap with this much probing.
+- **clunky / LOW — the worktree guard refused heredocs with certain
+  content** ("too complex to verify"), including a `cat >> file <<EOF` of
+  Python test code and an `rsync` chained after `cd`. Script files written
+  with the editor, run as plain commands, went through. ~5 min.
+- **easy / LOW — `probe_rv.py`'s seed grid misses a slow chicane.** SAKURA
+  RING's second bus-stop is taken at ~0.5 of a MERIDIAN GT's top speed;
+  the LEAN seeds brake to 0.6 or 0.8, so every seed hit a wall or ran off
+  and the descent never reached a clean line ("converged" with no clean
+  class). Re-run with braked seeds at 0.38-0.54 (`sk_seeds.py`, via
+  `SEEDS`). A probe that converges with no clean line should say so
+  instead of `converged True`.
+- **clunky / MEDIUM — the target rows are ~4 min a race, 25 races.**
+  `test_the_revisit_events_target_rows` races every row whole (the class
+  car at its ceiling, the stock car's sweep, the reach car, HARD's two):
+  run in four batches it took ~2 h of one emulator lane, so a field change
+  late in the sprint costs an hour of re-racing before the rows can be
+  quoted. A `-k` per event (`[9-` ...) keeps a re-check to the event
+  changed.
+- **surprise / LOW — a lap under the stock car is not a finish ahead of
+  it.** HARD WORLD GP 1's car 3 laps 1.6 % quicker than the stock NOVALUX S
+  on the designer's figures and still finished 0.55 s behind it, raced:
+  the designer's "two quicker than it, with the leader three" is a lap
+  target, and the start and HARD's rubber band eat a 1-2 % margin. The
+  designer could check its HARD tail against `race_time` from the grid,
+  not the flying lap.
+- **surprise / MEDIUM — tests that name an EVENT changed subject when the
+  event's layout moved.** The rival kernel's passing tests
+  (`test_forge_gt_lines`: the slow-pole race, the swap grid, `let_by`) and
+  `test_fgt_tools`' rule exceptions all say "GRAND FINAL" and meant GRAND
+  CIRCUIT's first-visit floor; with the GRAND FINAL on the reversed layout
+  they silently test the new floor (three lines tests red there, two stale
+  exception texts). Worse, `test_forge_gt_split` and round 4's shortcut
+  tests pair an event with a hard-coded first-visit TRACK: the race loads
+  the revisit's world while the test reads the old floor and waypoints
+  (split [8] read rivals in the new bus-stop as "on grass"). Fixed: split
+  reads the event's layout, the shortcut tests enter the first-visit event
+  of their floor, the tools' exceptions were rewritten; the lines tests
+  are an open item. A scenario that is about a circuit should name the
+  layout (a track override in `lines_watch`), not the event.
+- **clunky / LOW — three copies of one line in round 4's run helpers.**
+  `sunset_runs`, `hairpin_runs` and `sweep_runs` each spell out the
+  drivers' runs; giving `sweep_runs` a `drivers` parameter with a
+  whole-file string replace also rewrote the other two, which have no such
+  name — the hairpin tests then failed with a NameError after their braked
+  runs, 40 emulator minutes in. A shared `driver_runs(r, drivers)` helper
+  would make this a one-place change.

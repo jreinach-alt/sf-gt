@@ -891,8 +891,10 @@ LANTERN_CARS = {
     # line the int8 probe found, 483 ticks (849 from 10, 6 out), among them
     "sparra+2": (2, 1, "plus2", (810, 849, 889), (10, 11)),
     # PRO TROPHY 2's class car at its ceiling, the MERIDIAN GT (VMAX 1318):
-    # the probe's best clean 401 ticks (962 from 10, 3 out) among them
-    "meridian ceiling": (7, 5, "ceiling", (909, 935, 962), (10, 11)),
+    # the probe's best clean 401 ticks (962 from 10, 3 out) among them.
+    # (revisits: PRO TROPHY 2 races SAKURA RING's revisit layout, so the car
+    # is put on ROOKIE CUP 3's grid, the first-visit floor these lines are on)
+    "meridian ceiling": (2, 5, "ceiling", (909, 935, 962), (10, 11)),
 }
 
 
@@ -949,7 +951,9 @@ def test_red_mesas_narrows_cannot_be_cut():
     w0, w1, end = narrows_waypoints()
     parts = BB.ceiling(7)
     with Session() as s:
-        onto_grid(s, 9, model=7, parts=sum(1 << p for p in parts))
+        # (revisits) WORLD GP 1 races RED MESA's revisit layout: STREET CUP 2 is
+        # the first-visit floor this complex was measured on (the car is put on)
+        onto_grid(s, 4, model=7, parts=sum(1 << p for p in parts))
         D.to_green(s)
         D.rivals_away(s)
         r = Runs(s, 3, w0, w1, end)
@@ -1082,7 +1086,9 @@ def hairpin_runs(v0: int, v1: int, before: int, after: int, braked: list) -> dic
     import builds as BB
     w0, w1, end = chicane_waypoints(5, v0, v1, before, after)
     with Session() as s:
-        onto_grid(s, 11, model=7, parts=sum(1 << p for p in BB.ceiling(7)))
+        # (revisits) the GRAND FINAL races GRAND CIRCUIT reversed: STREET CUP 3
+        # is the first-visit floor (the AEGIR LM at its ceiling is put on)
+        onto_grid(s, 5, model=7, parts=sum(1 << p for p in BB.ceiling(7)))
         D.to_green(s)
         D.rivals_away(s)
         vmax = s.g.cars()[0]["VMAX"]
@@ -1158,7 +1164,7 @@ def advised_speed(track: int, w: int, path) -> int:
 
 
 def sweep_runs(track: int, event: int, model: int, v0: int, v1: int, before: int, after: int,
-               lines: list) -> dict:
+               lines: list, drivers=("late", "late3", "sweep")) -> dict:
     """(int14) A corner complex from control point v0 to v1, the car `model`
     at its ceiling on `event`'s grid (rivals parked, every run from one
     state: Runs) put on the line on the straight `before` waypoints before
@@ -1168,7 +1174,8 @@ def sweep_runs(track: int, event: int, model: int, v0: int, v1: int, before: int
     waypoints past it. `lines`: Runs.line's family — the complex's coarse
     grid and int14's converged probe's neighbourhoods of its best clean line
     and its quickest line off the tarmac (on the floor before the wall and
-    after it); then field_sweep's drivers as they drive, late15 with its
+    after it); then field_sweep's drivers as they drive (`drivers`; the
+    revisits add `brake` where no probe line gets through clean), late15 with its
     throttle held, and held lines aiming 2, 3 or 4 ahead up to 24 texels
     either side."""
     import builds as BB
@@ -1180,7 +1187,7 @@ def sweep_runs(track: int, event: int, model: int, v0: int, v1: int, before: int
         path = s.g.load_path(track)
         r = Runs(s, track, w0, w1, end, entry=advised_speed(track, w0, path))
         runs = {f"line {ln}": r.line(*ln) for ln in lines}
-        runs.update({f"{d} as it drives": r.driver(d) for d in ("late", "late3", "sweep")})
+        runs.update({f"{d} as it drives": r.driver(d) for d in drivers})
         runs["late15 held"] = r.driver("late15", held=True)
         runs.update({f"held aiming {k} ahead lat {lat}": r.aim(k, lat)
                      for k in (2, 3, 4) for lat in (0, -8, -16, -24, 8, 16, 24)})
@@ -1197,7 +1204,7 @@ WALLED = {
     # GRAND CIRCUIT's Esses (2-4): before the wall a line aiming 4 ahead
     # braked to 0.80 cut all three bends' insides, 434 (108 off ticks) against the best
     # clean line 437; walled both sides behind the kerb: clean 437, no line off the tarmac
-    "gc-esses": (5, 11, 7, 2, 4, 7, 8,
+    "gc-esses": (5, 5, 7, 2, 4, 7, 8,
                       [(2, 0, 4, 0, 4, 0.65, 21, None, 1.0),
                       (2, 4, 4, 0, 4, 0.65, 21, None, 1.0),
                       (2, 0, 8, 0, 4, 0.65, 21, None, 1.0),
@@ -1234,7 +1241,7 @@ WALLED = {
     # the chicane and the Clubhouse (12-14), W0 6 waypoints before the chicane
     # (the int13 audit-2 A2-0's window): before, flat out over the inside grass 261 (59 off
     # ticks) against clean 272; walled both sides: clean 272, no line off the tarmac
-    "gc-chicane-clubhouse": (5, 11, 7, 12, 14, 6, 6,
+    "gc-chicane-clubhouse": (5, 5, 7, 12, 14, 6, 6,
                       [(2, -6, -6, 0, 5, 0.82, 8, 14, 0.62),
                       (2, -10, -6, 0, 5, 0.82, 8, 14, 0.62),
                       (2, -6, -10, 0, 5, 0.82, 8, 14, 0.62),
@@ -1272,7 +1279,7 @@ WALLED = {
                       (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
     # the Infield right to the Clubhouse (11-14), from the straight after the
     # West Hairpin: before, the quickest grass line 454; after, clean 444, no line off
-    "gc-infield-to-clubhouse": (5, 11, 7, 11, 14, 6, 6,
+    "gc-infield-to-clubhouse": (5, 5, 7, 11, 14, 6, 6,
                       [(2, -24, 8, 4, 4, 0.64, 31, None, 1.0),
                       (2, -16, 8, 4, 4, 0.62, 31, None, 1.0),
                       (2, -24, 8, 4, 4, 0.62, 30, None, 1.0),
@@ -1312,7 +1319,7 @@ WALLED = {
                       (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
     # the Lake right and the Back Stretch right (15-16): before, 304 over the
     # inside grass (19 ticks) against clean 306 (converged); walled both sides: clean 306, no line off
-    "gc-lake": (5, 11, 7, 15, 16, 7, 8,
+    "gc-lake": (5, 5, 7, 15, 16, 7, 8,
                       [(3, -16, -8, 0, 5, 0.67, 17, None, 1.0),
                       (3, -20, -8, 0, 5, 0.67, 17, None, 1.0),
                       (3, -12, -8, 0, 5, 0.67, 17, None, 1.0),
@@ -1346,7 +1353,7 @@ WALLED = {
                       (4, 16, 16, 0, None, 1.0, 0, None, 1.0)]),
     # Paddock Bend (0): before, 228 with 8 ticks on the inside grass against
     # clean 229; walled on its inside: clean 229, the quickest line off 236
-    "gc-paddock": (5, 11, 7, 0, 0, 10, 8,
+    "gc-paddock": (5, 5, 7, 0, 0, 10, 8,
                       [(3, -12, 16, 10, 9, 0.75, 16, None, 1.0),
                       (3, -12, 12, 10, 9, 0.75, 16, None, 1.0),
                       (3, -12, 20, 10, 9, 0.75, 16, None, 1.0),
@@ -1382,7 +1389,7 @@ WALLED = {
     # against clean 239; walled on its inside: timed further past it (14 waypoints: a line run
     # wide onto the exit's outside grass only gains on a window that ends there), clean 286,
     # the quickest line off 290
-    "gc-flat-right": (5, 11, 7, 5, 5, 10, 14,
+    "gc-flat-right": (5, 5, 7, 5, 5, 10, 14,
                       [(3, -12, 8, 10, 8, 0.75, 12, None, 1.0),
                       (3, -12, 4, 10, 8, 0.75, 12, None, 1.0),
                       (3, -12, 0, 10, 8, 0.75, 12, None, 1.0),

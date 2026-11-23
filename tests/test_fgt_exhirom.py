@@ -330,7 +330,7 @@ def test_a_bank_tiled_run_stays_in_one_lane(tmp_path):
     lanes = {M.lane(w) for w in ws}
     assert len(lanes) == 1, lanes
     banks = [M.window(w).bank for w in ws]
-    assert banks == list(range(banks[0], banks[0] + 30))
+    assert banks == list(range(banks[0], banks[0] + 8))
     assert len({M.window(w).addr for w in ws}) == 1
     with pytest.raises(AllocationError, match="ROM asset space full"):
         _alloc(tmp_path / "b", "[[claims.rom]]\nname = \"xl\"\nbytes = %d\nbank_tiled = true\n" % (65 * 32768))
