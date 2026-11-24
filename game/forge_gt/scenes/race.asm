@@ -256,12 +256,37 @@ tick:
     ; five frames against at most 7.7 tiles down one axis at the top speed
     ; (10.3 texels a tick); the window reaches 25 texels past the farthest
     ; one shown (measured: HANDOFF §3 "camera d")
+    ;
+    ; ...and the same on a frame whose race tick ended LATE: the beam already
+    ; on line FGT_STREAM_LATE or below of the picture it must finish before
+    ; (the next NMI is line 225 on either console). The cars, the HUD and
+    ; the effects still to come take up to ~120 lines, a full 2 + 2 fetch up
+    ; to 47 more. Under camera d NTSC's launch frame (a 100-line race tick)
+    ; met a row and a column there: 257 of 262 on STREET CUP 2.
 @pace:
     .a16
     .i16
     lda z:US_SUB
     and #FGT_SUB_CATCH
-    beq @paced
+    bne @late
+    sep #$20
+    .a8
+    lda a:$2137                         ; SLHV: latch the H/V counters
+    lda a:$213F                         ; STAT78: reset the read flip-flops
+    lda a:$213D                         ; OPVCT low
+    xba
+    lda a:$213D                         ; OPVCT high (bit 0 is line bit 8)
+    and #1
+    xba
+    rep #$20
+    .a16
+    cmp #FGT_STREAM_LATE
+    bcc @paced                          ; early in the picture: the full pace
+    cmp #225
+    bcs @paced                          ; (still in VBlank: early)
+@late:
+    .a16
+    .i16
     ldx #FGTS_ONE
 @paced:
     .a16
