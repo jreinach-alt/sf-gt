@@ -2,27 +2,37 @@
 ; fgt_persp.asm — SUPERFORGE GT: per-scanline perspective, 512 headings
 ; =============================================================================
 ; Two INDIRECT HDMA channels stream ROM pose rows through M7A/B (the fgt_m7ab
-; channel) and M7C/D (fgt_m7cd). The WRAM index tables (ES_FGT_PERSP_IDX: 2 x
-; 16 B) shape the band:
+; channel) and M7C/D (fgt_m7cd). The floor (FGT_FLOOR_LINES = 152 under
+; camera d) is taller than a pose's FGT_POSE_ROWS = 128 rows, so the top
+; FGT_POSE_UNIQUE lines read a row each and the FGT_POSE_PAIRS rows below
+; each hold two lines (a row's scale is its pair's middle: at most a quarter
+; of a line off, design.md 2.1). ONE work-RAM index table (ES_FGT_PERSP_IDX)
+; serves both channels:
 ;
-;   [FGT_SEAM non-repeat, ptr]      one harmless unit at line 0, then the sky
-;   [repeat 127, ptr]               floor rows 0..126
-;   [repeat FGT_TAIL, ptr + 127*4]  floor rows 127..end
+;   [FGT_SEAM non-repeat, ptr]          one harmless unit at line 0, then the sky
+;   [repeat FGT_POSE_UNIQUE, ptr]       floor rows 0..UNIQUE-1, a line each
+;   {[2, ptr + 4*(UNIQUE+q)]} x PAIRS   row UNIQUE+q, held two lines
 ;   [0]
 ;
 ; A pose is FGT_POSE_STRIDE bytes and a window holds FGT_PER_WIN of them, so
 ; for pose p:  ptr = window base + (p mod FGT_PER_WIN) * stride,
 ;              bank = chunk 0's bank + p / FGT_PER_WIN.
 ; The M7C/M7D channel reads the row of pose p - FGT_POSES/4 (fgt_rom's header
-; carries the identity). Camera origin is CPU shadow stores (ES_FGT_M7ORG,
-; committed by the NMI hook).
+; carries the identity). That pose has p's offset in ITS window (a quarter
+; turn is two windows), so the channels share the pointers and differ only
+; in their DASB bank. The counts are written at the arm; fgtp_set_pose
+; rewrites the pointers (unrolled) in VBlank when the pose changes. Camera
+; origin is CPU shadow stores (ES_FGT_M7ORG, committed by the NMI hook).
 .assert FGT_CAMERA_FORMAT = 1, error, "fgt_persp: fgt_camera.inc format changed"
-.assert FGT_FLOOR_LINES * 4 = FGT_POSE_STRIDE, error, "fgt_persp: a pose is not FLOOR_LINES rows of four bytes"
+.assert FGT_POSE_ROWS * 4 = FGT_POSE_STRIDE, error, "fgt_persp: a pose is not POSE_ROWS rows of four bytes"
+.assert FGT_POSE_UNIQUE + 2 * FGT_POSE_PAIRS = FGT_FLOOR_LINES, error, "fgt_persp: the rows do not cover the floor"
 .assert FGT_POSE_STRIDE = 512 && FGT_POSES = 512, error, "fgt_persp: the pointer shifts below assume 512 poses of 512 B (64 per window)"
 .assert ES_R_FGT_POSES_CHUNKS * 64 = FGT_POSES, error, "fgt_persp: the pose blob does not hold FGT_POSES poses"
 
 FGT_PER_WIN   = 64                      ; poses per 32 KB window
-FGT_TAIL      = FGT_FLOOR_LINES - 127   ; rows left for the second span
+.assert FGT_POSE_PAIRS > 0 && FGT_POSE_UNIQUE <= 127, error, "fgt_persp: the unique span must be one HDMA repeat entry (<= 127 lines) with pairs below"
+.assert ES_FGT_PERSP_IDX_SIZE >= 7 + 3 * FGT_POSE_PAIRS, error, "fgt_persp: the index claim is too small"
+.assert (FGT_POSES / 4) .mod FGT_PER_WIN = 0, error, "fgt_persp: the C/D pose is not at its A/B pose's offset in its window"
 FGT_QUARTER   = FGT_POSES / 4
 FGT_POSE_WANT = ES_FGT_POSE + 0
 FGT_POSE_HAVE = ES_FGT_POSE + 2
@@ -34,7 +44,7 @@ FGT_POSE_HAVE = ES_FGT_POSE + 2
 ; CONTRACT fgtp_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      both index tables built over a zeroed claim, both channels
+;   out:      the index table built over a zeroed claim, both channels
 ;             staged in the scene_mgr shadow, and pose 0 selected
 ;   clobbers: A, X, N, Z, C, V
 ;   assumes:  forced blank (scene enter). The caller ORs the two enable bits
@@ -60,7 +70,7 @@ fgtp_set_pose_l:
 ; CONTRACT fgtp_arm_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   out:      both index tables built over a zeroed claim, both channels
+;   out:      the index table built over a zeroed claim, both channels
 ;             staged in the scene_mgr shadow, and pose 0 selected
 ;   clobbers: A, X, N, Z, C, V
 ;   assumes:  forced blank (scene enter). The caller ORs the two enable bits
@@ -81,15 +91,14 @@ fgtp_arm_far:
     sep #$20
     .a8
     lda #FGT_SEAM
-    sta f:ES_FGT_PERSP_IDX_LONG+0       ; AB head: non-repeat skip of the sky
-    sta f:ES_FGT_PERSP_IDX_LONG+16      ; CD head
-    lda #255                            ; repeat flag | 127 lines
-    sta f:ES_FGT_PERSP_IDX_LONG+3
-    sta f:ES_FGT_PERSP_IDX_LONG+19
-    lda #(128 | FGT_TAIL)               ; repeat flag | tail lines
-    sta f:ES_FGT_PERSP_IDX_LONG+6
-    sta f:ES_FGT_PERSP_IDX_LONG+22
-    ; (terminators at +9 / +25 are the zero-fill above)
+    sta f:ES_FGT_PERSP_IDX_LONG+0       ; head: non-repeat skip of the sky
+    lda #(128 | FGT_POSE_UNIQUE)
+    sta f:ES_FGT_PERSP_IDX_LONG+3       ; the unique span
+    lda #2
+    .repeat ::FGT_POSE_PAIRS, Q
+    sta f:ES_FGT_PERSP_IDX_LONG+6+3*Q   ; a row held two lines
+    .endrepeat
+    ; (the terminator after the last pair is the zero-fill above)
     ; ---- channel shadow: m7ab ---------------------------------------------
     ldx #(ES_H_FGT_M7AB_CH * 16)
     lda #ES_H_FGT_M7AB_DMAP
@@ -114,7 +123,7 @@ fgtp_arm_far:
     sta f:ES_SM_HDMA_LONG+4, x
     rep #$20
     .a16
-    lda #(ES_FGT_PERSP_IDX + 16)
+    lda #ES_FGT_PERSP_IDX               ; the same table
     sta f:ES_SM_HDMA_LONG+2, x
     lda #0
     jsl fgtp_set_pose_l
@@ -136,33 +145,34 @@ fgtp_set_pose:
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtp_set_pose"
     pha
-    ldx #0                              ; the AB table
+    and #(FGT_PER_WIN - 1)
+    xba
+    asl                                 ; * 512 = the pose's offset in a window
+    clc
+    adc #ES_R_FGT_POSES_T0_ADDR
+    sta f:ES_FGT_PERSP_IDX_LONG+1       ; head (line 0's harmless unit)
+    sta f:ES_FGT_PERSP_IDX_LONG+4       ; the unique span
+    adc #(FGT_POSE_UNIQUE * 4)          ; (no carry: a window ends below $10000)
+    sta f:ES_FGT_PERSP_IDX_LONG+7
+    .repeat ::FGT_POSE_PAIRS - 1, Q
+    adc #4
+    sta f:ES_FGT_PERSP_IDX_LONG+10+3*Q  ; the pairs' rows, 4 B apart
+    .endrepeat
+    pla
+    pha
     ldy #(ES_H_FGT_M7AB_CH * 16)
-    jsr fgtp_point
+    jsr fgtp_bank
     pla
     sec
     sbc #FGT_QUARTER                    ; the C/D row is a quarter turn back
     and #(FGT_POSES - 1)
-    ldx #16                             ; the CD table
     ldy #(ES_H_FGT_M7CD_CH * 16)
     ; fall through
-; fgtp_point: A = pose, X = index-table offset (0 / 16), Y = channel * 16.
-; In/out A16 I16. Clobbers A, X.
-fgtp_point:
+; fgtp_bank: A = pose, Y = channel * 16: the channel's DASB. In/out A16 I16.
+; Clobbers A, X.
+fgtp_bank:
     .a16
     .i16
-    pha
-    and #(FGT_PER_WIN - 1)
-    xba                                 ; * 256
-    asl                                 ; * 512 = the pose's offset in a window
-    clc
-    adc #ES_R_FGT_POSES_T0_ADDR
-    sta f:ES_FGT_PERSP_IDX_LONG+1, x    ; head (line 0's harmless unit)
-    sta f:ES_FGT_PERSP_IDX_LONG+4, x    ; span A: rows 0..126
-    clc
-    adc #(127 * 4)
-    sta f:ES_FGT_PERSP_IDX_LONG+7, x    ; span B: rows 127..
-    pla
     .repeat 6
         lsr                             ; pose / 64 = the chunk
     .endrepeat

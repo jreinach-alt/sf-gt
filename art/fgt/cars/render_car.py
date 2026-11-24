@@ -161,7 +161,7 @@ def set_tier_camera(scene, co, t):
     ss, m = RC.SUPERSAMPLE[t], RC.MARGIN
     W, H = bw + 2 * m, bh + 2 * m
     s = RC.px_per_unit(t)
-    d = math.radians(G.tier_depression_deg(t))
+    d = math.radians(G.render_depression_deg(t))
     scene.render.resolution_x = W * ss
     scene.render.resolution_y = H * ss
     cam = co.data
@@ -226,7 +226,7 @@ def fit_report(scene, m):
     ok = True
     for t, (bw, bh, _) in enumerate(RC.TIERS):
         s = RC.px_per_unit(t)
-        d = math.radians(G.tier_depression_deg(t))
+        d = math.radians(G.render_depression_deg(t))
         ax, ay = RC.anchor(t)
         lo_x = hi_x = lo_y = hi_y = None
         worst = {}

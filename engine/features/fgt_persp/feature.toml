@@ -31,11 +31,14 @@ channels = 1
 
 [[claims.wram]]
 name = "fgt_persp_idx"
-bytes = 32               # two 16-B HDMA index tables (head-skip + 2 spans)
+bytes = 80               # ONE HDMA index table for both matrix channels: the sky
+                         # skip, the unique span, then a row a pair of lines
+                         # (fgt_persp.asm; 7 + 3 x FGT_POSE_PAIRS bytes)
 
 [[claims.dp]]
 name = "fgt_m7org"
-bytes = 8                # M7X, M7Y, M7HOFS, M7VOFS shadows (NMI commits)
+bytes = 12               # M7X, M7Y, M7HOFS, M7VOFS shadows (NMI commits);
+                         # +8 / +10 the streamed window's centre (fgtr_camera)
 
 [[claims.dp]]
 name = "fgt_pose"

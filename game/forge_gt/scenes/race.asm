@@ -45,13 +45,13 @@ enter:
     jsr fgtc_arm                        ; slots, car palettes, OBSEL
     jsr fgtf_upload_pal
     jsr fgtf_upload_chr
-    lda z:ES_FGT_M7ORG + 0
+    lda z:FGT_STREAM_ORG + 0            ; the seed: the streamed window's centre
     lsr
     lsr
     lsr
     and #511
     tax
-    lda z:ES_FGT_M7ORG + 2
+    lda z:FGT_STREAM_ORG + 2
     lsr
     lsr
     lsr

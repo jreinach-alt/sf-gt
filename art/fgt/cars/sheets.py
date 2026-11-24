@@ -51,7 +51,7 @@ def write_anchors():
         doc["tiers"].append({
             "tier": t, "box_w": bw, "box_h": bh, "body_px": body,
             "anchor_x": ax, "anchor_y": ay,
-            "depression_deg": round(G.tier_depression_deg(t), 2),
+            "depression_deg": round(G.render_depression_deg(t), 2),
             "distance_texels": round(G.tier_distance(t), 1),
             "px_per_texel": round(body / G.CAR_W, 4),
         })

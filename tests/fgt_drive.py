@@ -558,8 +558,10 @@ def camera(s: Session):
 def ground(cam, sx, sy):
     """The world texel shown at screen (sx, sy), sy below the seam."""
     cx, cy, f, r = cam
-    v = G.fwd_at(sy + 0.5)
-    u = (sx + 0.5 - 128) * G.scale_at(sy + 0.5)
+    # (camera d: the bottom lines share a pose row in pairs; the model draws
+    # what the PPU draws, geometry.drawn_fwd / drawn_scale)
+    v = G.drawn_fwd(sy + 0.5)
+    u = (sx + 0.5 - 128) * G.drawn_scale(sy + 0.5)
     return cx + v * f[0] + u * r[0], cy + v * f[1] + u * r[1]
 
 

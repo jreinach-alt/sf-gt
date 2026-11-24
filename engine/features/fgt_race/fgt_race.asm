@@ -3176,8 +3176,9 @@ fgtr_integrate:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       car 0's position and US_CAM_H
-;   out:      the Mode 7 origin and scroll (ES_FGT_M7ORG) and the pose asked
-;             of the perspective (FGT_POSE_WANT)
+;   out:      the Mode 7 origin and scroll (ES_FGT_M7ORG +0..+6), the
+;             streamed window's centre (+8 / +10) and the pose asked of the
+;             perspective (FGT_POSE_WANT)
 ;   clobbers: A, X, N, Z, C, RC_T, RC_SCL, RC_STEPX, RC_STEPY and the
 ;             multiplier's scratch (RC_MAG, RC_SGN, RC_ACC)
 ;   assumes:  fgtr_arm has placed the cars; the perspective feature is armed
@@ -3214,6 +3215,23 @@ fgtr_camera:
     sec
     sbc #FGT_PIVOT_LINE
     sta z:ES_FGT_M7ORG + 6              ; VOFS = y - the pivot line
+    ; ---- the streamed window's centre: FGT_STREAM_AHEAD texels ahead of the
+    ; pivot along the view (camera d: the far corners of a 556-texel view stay
+    ; inside the 1024-texel window; fgt_stream reads +8 / +10) -------------
+    lda #FGT_STREAM_AHEAD
+    sta z:RC_SCL                        ; (raw: unit * D >> 8 = whole texels)
+    lda z:RC_STEPX
+    jsr fgtr_scale
+    clc
+    adc z:ES_FGT_M7ORG + 0
+    and #FGT_WORLD_MASK
+    sta z:ES_FGT_M7ORG + 8
+    lda z:RC_STEPY
+    jsr fgtr_scale
+    clc
+    adc z:ES_FGT_M7ORG + 2
+    and #FGT_WORLD_MASK
+    sta z:ES_FGT_M7ORG + 10
     lda z:US_CAM_H
     .repeat 7
         lsr                             ; 512 poses per turn

@@ -25,17 +25,17 @@ dma_source = false
 
 [[claims.rom]]
 name = "fgt_proj_y"
-bytes = 800              # forward distance -> screen line
+bytes = 960              # forward distance -> screen line
 dma_source = false
 
 [[claims.rom]]
 name = "fgt_proj_k"
-bytes = 1600             # forward distance -> FOCAL / v, u8.8
+bytes = 1920             # forward distance -> FOCAL / v, u8.8
 dma_source = false
 
 [[claims.rom]]
 name = "fgt_proj_t"
-bytes = 800              # forward distance -> sprite size tier
+bytes = 960              # forward distance -> sprite size tier
 dma_source = false
 
 [[claims.rom]]

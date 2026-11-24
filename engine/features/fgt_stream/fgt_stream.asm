@@ -22,6 +22,10 @@
 ; slices; the NMI hook drains them (VMAIN $00 rows / $02 cols, DAS re-armed per
 ; slot because it is single-shot).
 FGTS_SLOTS  = 2                         ; staged slices per axis per frame
+; the window's centre: FGT_STREAM_AHEAD texels ahead of the Mode 7 pivot
+; along the view (camera d), which fgtr_camera writes beside the origin
+FGT_STREAM_ORG = ES_FGT_M7ORG + 8
+.assert ES_FGT_M7ORG_SIZE >= 12, error, "fgt_stream: fgt_m7org has no room for the window's centre"
 FGTS_MVN    = US_MVN                    ; the work-RAM MVN stub (4 bytes)
 .assert US_MVN + 4 <= $2000, error, "fgt_stream: the MVN stub is not in low work RAM (mirrored in bank $80)"
 .assert US_MVN_SIZE = 4, error, "fgt_stream: state.toml's mvn is not four bytes"
@@ -60,7 +64,7 @@ SF_ASSERT_NO_BANK_CROSS ES_FGT_ST_COLS_LONG, ES_FGT_ST_COLS_SIZE, "fgt_stream: t
 ; CONTRACT fgts_arm
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       ES_FGT_M7ORG +0 / +2 — the camera origin the seed upload used
+;   in:       FGT_STREAM_ORG +0 / +2 — the window centre the seed upload used
 ;   out:      the hot block zeroed, then CAM and LAST seeded level with each
 ;             other from the origin, so the first tick's delta is zero
 ;   clobbers: A, X, N, Z, C
@@ -82,14 +86,14 @@ fgts_arm:
     lda #(FGTS_OP_RTS << 8)             ; src bank (patched per span), RTS
     ora z:FGT_WBANK
     sta a:FGTS_MVN + 2
-    lda z:ES_FGT_M7ORG + 0
+    lda z:FGT_STREAM_ORG + 0
     lsr
     lsr
     lsr
     and #511
     sta z:ST_CAM_TX
     sta z:ST_LAST_TX
-    lda z:ES_FGT_M7ORG + 2
+    lda z:FGT_STREAM_ORG + 2
     lsr
     lsr
     lsr
@@ -103,7 +107,7 @@ fgts_arm:
 ; CONTRACT fgts_tick
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       ES_FGT_M7ORG — the origin shadows, already stepped this frame
+;   in:       FGT_STREAM_ORG — the window centre, already stepped this frame
 ;   out:      LAST walked toward CAM one tile at a time, each entering edge
 ;             staged into a slot; ST_ROW_CNT / ST_COL_CNT bumped per slot
 ;   clobbers: A, X, Y, N, Z, C, V
@@ -113,13 +117,13 @@ fgts_tick:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgts_tick"
-    lda z:ES_FGT_M7ORG + 0
+    lda z:FGT_STREAM_ORG + 0
     lsr
     lsr
     lsr
     and #511
     sta z:ST_CAM_TX
-    lda z:ES_FGT_M7ORG + 2
+    lda z:FGT_STREAM_ORG + 2
     lsr
     lsr
     lsr

@@ -43,7 +43,8 @@ import geometry as G  # noqa: E402
 
 PROJ_NEAR = 512           # quarter-texel entries: v = 0 .. 127.75
 PROJ_SPLIT = 128          # the first whole-texel distance
-PROJ_N = 800              # 512 near entries + 288 whole texels (128..415)
+PROJ_N = 960              # 512 near entries + 448 whole texels (128..575)
+assert PROJ_N >= PROJ_NEAR + int(G.FAR_FWD) - PROJ_SPLIT + 2, "proj tables do not reach the far clip"
 BEAR_N = 128
 SIN_N = 1024
 
@@ -53,8 +54,12 @@ def s16(v: int) -> bytes:
 
 
 def poses() -> bytes:
-    assert G.FLOOR_LINES * 4 == G.POSE_STRIDE
-    scales = [G.scale_at(G.SEAM + k) * 256.0 for k in range(G.FLOOR_LINES)]
+    assert G.POSE_ROWS * 4 == G.POSE_STRIDE
+    # the floor is taller than POSE_ROWS lines: the top POSE_UNIQUE lines
+    # have a row each, the rest share a row in pairs (the row's scale is the
+    # pair's middle), so a pose stays 512 B (design.md 2.1)
+    scales = [G.scale_at(G.pose_row_line(r)) * 256.0 for r in range(G.POSE_ROWS)]
+    assert len(scales) == G.POSE_ROWS
     out = bytearray()
     for p in range(G.POSES):
         th = 2.0 * math.pi * p / G.POSES
@@ -106,7 +111,12 @@ def camera_inc() -> str:
         "FGT_CAMERA_FORMAT = 1",
         f"FGT_SEAM          = {G.SEAM}",
         f"FGT_FLOOR_LINES   = {G.FLOOR_LINES}",
+        f"FGT_POSE_ROWS     = {G.POSE_ROWS}",
+        f"FGT_POSE_UNIQUE   = {G.POSE_UNIQUE}",
+        f"FGT_POSE_PAIRS    = {G.POSE_PAIRS}",
         f"FGT_HUD_LINES     = {G.HUD_LINES}",
+        "; the streamed window's centre, texels ahead of the pivot along the view",
+        f"FGT_STREAM_AHEAD  = {G.STREAM_AHEAD}",
         f"FGT_SKY_SPLIT     = {G.SKY_SPLIT}",
         f"FGT_PIVOT_LINE    = {G.PIVOT_LINE}",
         f"FGT_CAR_LINE      = {G.CAR_LINE}",

@@ -39,24 +39,44 @@ from __future__ import annotations
 import math
 
 # --- the picture -------------------------------------------------------------
+# The race camera is "camera d" (the owner's choice, 2026-11-22; docs/fgt/
+# design.md 2.1): a 72-line sky band, a 60-degree lens and a far clip of 556
+# texels, with the streamed window centred STREAM_AHEAD texels ahead of the
+# Mode 7 pivot so the far corners of the view stay inside it.
 SCREEN_W = 256
 SCREEN_H = 224
-SEAM = 96                 # first Mode 7 scanline; the sky band is lines 0..95
-FLOOR_LINES = SCREEN_H - SEAM          # 128
+SEAM = 72                 # first Mode 7 scanline; the sky band is lines 0..71
+FLOOR_LINES = SCREEN_H - SEAM          # 152
 HUD_LINES = 24            # the BG3 HUD strip occupies lines 0..23 of the sky
-SKY_SPLIT = 48            # sky parallax seam: lines 0..47 "far" (clouds),
-                          # lines 48..95 "near" (the horizon panorama)
+SKY_SPLIT = 24            # sky parallax seam: lines 0..23 "far" (behind the HUD:
+                          # nothing is drawn there), lines 24..71 "near" (the
+                          # horizon panorama, its clouds and moon included)
+POSE_ROWS = 128           # matrix rows stored per heading (512 B a pose)
+POSE_UNIQUE = 2 * POSE_ROWS - FLOOR_LINES   # 104 lines with a row of their own;
+POSE_PAIRS = POSE_ROWS - POSE_UNIQUE        # the 48 below share a row in 24 pairs
 
 # --- the camera --------------------------------------------------------------
-Y_H = 81.0                # geometric horizon scanline (15 lines above SEAM)
-FOCAL = 192.0             # focal length in screen px (hFOV = 67.4 deg)
-H_CAM = 30.5              # camera height above the ground, texels
-PIVOT_LINE = int(Y_H + FOCAL)          # 273
+Y_H = 57.0                # geometric horizon scanline (15 lines above SEAM)
+FOCAL = 224.0             # focal length in screen px (hFOV = 59.5 deg)
+H_CAM = 37.2              # camera height above the ground, texels
+PIVOT_LINE = int(Y_H + FOCAL)          # 281
+assert PIVOT_LINE == Y_H + FOCAL, "the pivot line must be a whole scanline"
 PIVOT_FWD = H_CAM         # the pivot's forward distance from the camera
-CAR_LINE = 200            # scanline of the player car's ground contact point
-CAR_FWD = H_CAM * FOCAL / (CAR_LINE - Y_H)   # 49.2 texels ahead of the camera
-CAR_AHEAD_OF_PIVOT = CAR_FWD - PIVOT_FWD      # 18.7 texels
-FAR_FWD = H_CAM * FOCAL / (SEAM - Y_H)        # 390 texels: the far clip
+CAR_LINE = 202            # scanline of the player car's ground contact point
+CAR_FWD = H_CAM * FOCAL / (CAR_LINE - Y_H)   # 57.5 texels ahead of the camera
+CAR_AHEAD_OF_PIVOT = CAR_FWD - PIVOT_FWD      # 20.3 texels
+FAR_FWD = H_CAM * FOCAL / (SEAM - Y_H)        # 556 texels: the far clip
+STREAM_AHEAD = 160        # the streamed 128 x 128-tile window's centre, texels
+                          # ahead of the pivot along the view (0 = on the pivot)
+
+# --- the art's camera --------------------------------------------------------
+# The car frames were rendered for the camera before camera d (30.5 texels
+# up, focal 192): each tier from atan(30.5 / (CAR_W * 192 / body_px)). Camera
+# d sees each tier 0.3..1.1 degrees steeper, which a 30-px sprite does not
+# resolve, so the frames were kept. render_depression_deg is what the renders
+# used and what a re-render must use to reproduce the shipped frames.
+RENDER_H_CAM = 30.5
+RENDER_FOCAL = 192.0
 
 # --- the world ---------------------------------------------------------------
 WORLD_PX = 4096
@@ -68,7 +88,7 @@ KMH_PER_PXF = 60.0        # HUD km/h per texel/frame (NTSC)
 
 # --- headings ----------------------------------------------------------------
 POSES = 512               # camera headings baked into the pose table
-POSE_STRIDE = 512         # bytes per pose: FLOOR_LINES * 4
+POSE_STRIDE = 512         # bytes per pose: POSE_ROWS * 4
 SPRITE_ANGLES = 64        # car view angles around the full circle
 SPRITE_UNIQUE = SPRITE_ANGLES // 2 + 1        # 33 stored (0..180 deg), rest H-flip
 
@@ -120,6 +140,34 @@ def tier_depression_deg(t: int) -> float:
     return math.degrees(math.atan2(H_CAM, tier_distance(t)))
 
 
+def render_depression_deg(t: int) -> float:
+    """the elevation tier t's car frames were rendered from (the art's camera)."""
+    return math.degrees(math.atan2(RENDER_H_CAM, CAR_W * RENDER_FOCAL / TIERS[t][2]))
+
+
+def pose_row_of(line: int) -> int:
+    """the pose row floor line `line` reads (pair-shared below POSE_UNIQUE)."""
+    k = line - SEAM
+    return k if k < POSE_UNIQUE else POSE_UNIQUE + (k - POSE_UNIQUE) // 2
+
+
+def pose_row_line(r: int) -> float:
+    """the scanline whose scale pose row r holds (a shared row: its pair's middle)."""
+    return SEAM + (r if r < POSE_UNIQUE else POSE_UNIQUE + 2 * (r - POSE_UNIQUE) + 0.5)
+
+
+def drawn_scale(sy: float) -> float:
+    """texels per pixel the PPU draws on line sy: its pose row's scale."""
+    return scale_at(pose_row_line(pose_row_of(int(math.floor(sy)))))
+
+
+def drawn_fwd(sy: float) -> float:
+    """forward ground distance the PPU draws at (fractional) line sy: the
+    Mode 7 rows are (sy - PIVOT_LINE) from the pivot at the row's scale, so
+    a pair-shared row is off the pinhole by up to a quarter of a line."""
+    return PIVOT_FWD + drawn_scale(sy) * (PIVOT_LINE - sy)
+
+
 def tier_for(v: float) -> int:
     """the tier drawn for a car at forward distance v: thresholds sit at the
     geometric mean of neighbouring nominal distances."""
@@ -139,4 +187,5 @@ if __name__ == "__main__":
     print(f"car on screen   {body_px(CAR_FWD):.1f} px wide at the car line")
     for t, (bw, bh, w) in enumerate(TIERS):
         print(f"tier {t}: box {bw}x{bh}  body {w:4.1f} px  at {tier_distance(t):6.1f} tex"
-              f"  line {line_of(tier_distance(t)):5.1f}  depression {tier_depression_deg(t):4.1f} deg")
+              f"  line {line_of(tier_distance(t)):5.1f}  depression {tier_depression_deg(t):4.1f} deg"
+              f" (rendered {render_depression_deg(t):4.1f})")
