@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-23, revisits: each circuit's second event on a harder layout of it, its own world)
+# SUPERFORGE GT — handoff (updated 2026-11-23, int20: the revisits and the SPARRA RS's two frame sets on one 6 MB image)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,128 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int20: the revisits and the SPARRA RS's two frame sets on one 6 MB image**
+(`claude/fgt-int20`, from `claude/fgt-revisits` `181a350d` with
+`claude/fgt-driver-arms` `f0b7076e` merged, both from int19 `b855e31d`;
+ROM `b61e2ffd2ac1fcb702488cb2fb65ec20…`, silent `3d59ed538767fde22025ae695aba1d8e…`,
+`<resume>/builds/superforge_gt_int20_b61e2ffd.sfc` /
+`..._silent_3d59ed53.sfc`). Not merged: `claude/fgt-title-theme` (the
+owner reviews it apart). Nothing generated was taken from either side.
+- **The collision: the car frames' claim.** The arms branch grew `fgt_cars`
+  44 → 45 windows, `fgt_show` 9 → 10 and `fgt_car_dir` to 8,316 B — 66,460 B
+  against int19. The revisits had cut `fgt_cars` 44 → 40 (the eight rows'
+  1,298,432 B) to put four revisit worlds in FastROM, so against the
+  revisits the merge costs 197,532 B: five car windows, a showroom window and
+  924 B of directory. Resolved by taking the arms branch's claim sizes and
+  `pack.py`'s nine-row `CAR_CHUNKS = 45`, then regenerating: `make
+  build/fgt/engine_state_globals.inc`, `blob_order.py --write` (the 51
+  claim sites between BLOBS-BEGIN and BLOBS-END; neither side's block was
+  kept) and `make register`.
+- **Where the claims landed** (the allocator's choice, unchanged by hand):
+  - FastROM holds three revisit runs of eight beside the first visits' 48
+    and the cars' 45, not four (U0 has 13 windows after the 48, L0 19 after
+    the cars). PINE RIDGE's (layout 7, WORLD GP 2: the dearest PAL frame)
+    is in L0 180..187, SAKURA RING's (10) in U0 112..119, GRAND CIRCUIT's
+    (11) in L0 172..179. **RED MESA's (9, WORLD GP 1) moved to a slow lane**,
+    L1 40..47: the revisits measured its WORLD GP 1 at 289 lines slow
+    against 290 fast, the least sensitive of the four, and the allocator's
+    order put it last. Its `fast = true` is dropped from
+    `fgt_tracks/feature.toml` (it changed nothing: the same allocation
+    either way), so the file says what is fast.
+  - The car frames: L0 127..171 (banks `$C0-$EC`, `$0000`), the lane and
+    first window int19's 44 had; set R is the last rows.
+  - The slow lanes are full (8 B free). The scalar claims that no longer fit
+    there went to U0 window 120 (`$B9:8000`, fast): `fgt_proj_k` (read per
+    car a tick by `fgt_cars`), `fgt_font` and nine palettes, 4,416 B.
+- **Room.** 5,902,648 B of claims in the 6,193,152 B of data windows:
+  **290,504 B free** (the revisits: 488,036; int19: 2,039,336 by the arms
+  branch's count). Eight empty windows: U0 121..124 and 126 (fast), L0
+  188..190 (fast); the rest is window 120's tail (28,352 B). ROM0
+  30,877 of 32,704 B used, **1,827 B free** (FGT_PROFILE 1,437); FARCODE
+  15,767 of 32,768 used, **17,001 B free**.
+- **Conflicts and their resolutions.** `fgt_cars_rom/feature.toml` (the
+  arms branch's 45 windows), `tools/fgt/pack.py` (the arms branch's rows,
+  `CAR_CHUNKS = 45`), `main.asm`'s blob block (regenerated), design.md
+  §3.1's room paragraph (both, and int20's figures), the paper cuts' end
+  (both sections, in merge order). `fgt_drive.py`, design.md's other hunks
+  and everything else merged cleanly.
+- **Fixed in the merge** (red only after it, or red on the revisits and
+  found by a test the revisits did not run):
+  - `test_forge_gt_rom0::test_the_asset_windows_keep_out_of_the_linkers_and_end_at_the_map`
+    (merge-caused): it asserted a further 256 KB claim lands in the extra
+    2 MB; the cars' growth filled the extra 2 MB, so the 256 KB lands in
+    FastROM's last windows. It now asserts the game's own claims reach the
+    extra 2 MB and that 256 KB more still fits outside the linker's windows.
+  - **An uninitialised read of `$7E:0DB6`** (already red on the revisits,
+    `89aa62a0`: `test_forge_gt_frontend`'s two uninitialised-read walks; the
+    revisits did not run that module). `SV_CHAMP` is the career block's last
+    byte (71 of 72), and three A16 reads of it (`fgt_level_top_far` twice,
+    `fgen_mark_far`) read one byte past `US_SAV`. Harmless on int19, where
+    what follows `US_SAV` is written first; the revisits' allocation put
+    `US_PROF` (written only by the profiling build) there. Each now reads
+    the word ending at `SV_CHAMP` and keeps its high byte (`xba`), +3 B of
+    FARCODE; menu-side only.
+- **The SPARRA RS's frame sets from the merged claim:** race_view's seat
+  tests (the frame id's set the units and the flip call for, VRAM that
+  set's ROM frame, screenshot pixels of both seats, every SPARRA on the
+  road) and the frontend's turntable tests pass on the merged ROM; the
+  claim is in the lane and windows it had, and the revisit worlds' FastROM
+  runs did not move it.
+- **Frame cost, WORLD GP 2, PAL, the pack driver** (`SF_REGION=pal
+  frame_scan.py 10 --two-ticks-home --noline`, the stock class car, the same
+  scripted driver on each ROM):
+
+  | ROM | WORLD GP 2's layout | to the flag | after the flag (every frame two ticks) |
+  |---|---|---|---|
+  | int20 `b61e2ffd` | 7, the revisit (logging road; FastROM, L0) | **295 of 312** (94.6 %), frame 1763 (two ticks); next 281 | 241 |
+  | int19 `c311c244` | 1, PINE RIDGE's first visit (U0) | **295 of 312** (94.6 %), frame 1763 (two ticks); next 281 | 255 |
+  | revisits `89aa62a0` (re-run here) | 7 | 296 of 312 (94.9 %), frame 1763; next 281 | 242 |
+
+  None dropped on any. The dearest frame is the same frame of the same race
+  on all three (13,403 frames to the flag on the revisit layout, 13,374 on
+  the first visit's), so the revisit layout does not raise WORLD GP 2's
+  worst frame. int20 is a line under the revisits on the same frames (not
+  attributed: the merge moved `fgt_proj_k` into FastROM, added the frame-set
+  choice to `fgtc_tick` and took the palette swap out of VBlank). The
+  pre-fix merge ROM (`326a8ab2`) scanned the same, 295 / 241.
+- **Gates** on `b61e2ffd`: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+  (46,644 B of code identical), `cleanroom`, `width-check`, `tick-check`,
+  `time-check`, `map-check`, `register` — each exit 0.
+- **Tests** on ROM `b61e2ffd` (at most three processes). Verbatim:
+
+  ```
+  (pre-fix merge ROM 326a8ab2)
+  tests/test_fgt_exhirom.py tests/test_forge_gt_rom0.py: 1 failed, 32 passed in 51.18s
+  tests/test_forge_gt_frontend.py:                       2 failed, 44 passed in 501.85s (0:08:21)
+  tests/test_fgt_revisits.py -k 'target_rows and 10-':   3 passed, 54 deselected, 1 xfailed in 1135.17s (0:18:55)
+
+  (final ROM b61e2ffd)
+  tests/test_fgt_exhirom.py tests/test_forge_gt_rom0.py: 33 passed in 63.27s (0:01:03)
+  tests/test_fgt_cars_convert.py tests/test_fgt_show_convert.py: 81 passed in 21.63s
+  tests/test_fgt_tracks.py:                              86 passed in 59.35s
+  tests/test_forge_gt_race_view.py:                      30 passed in 640.58s (0:10:40)
+  tests/test_forge_gt_frontend.py (first run):           2 failed, 44 passed in 530.44s (0:08:50)
+  tests/test_forge_gt_frontend.py (the module again):    46 passed in 517.49s (0:08:37)
+  tests/test_forge_gt_ending.py:                         14 passed in 520.90s (0:08:40)
+  tests/test_fgt_revisits.py -k 'not cannot_be_cut and not target_rows': 22 passed, 36 deselected in 498.04s (0:08:18)
+  tests/test_fgt_revisits.py -k 'target_rows and 10-':   3 passed, 54 deselected, 1 xfailed in 1040.10s (0:17:20)
+  tests/test_forge_gt_laptimes.py:                       12 passed in 1025.74s (0:17:05)
+  ```
+  The pre-fix reds are the two fixed above (the room test; the
+  uninitialised read, which the revisits' ROM shows the same:
+  `test_forge_gt_frontend -k uninitialised` there, 2 failed). The final
+  ROM's first frontend run failed `test_start_pressed_while_the_title_song_loads_gives_the_same_menu`
+  and `test_the_tune_shop_without_a_car_shows_nothing_fitted` with "scene 1
+  never arrived" (the second's capture: the CPU reading wild banks) beside
+  two other emulator processes; both passed alone, passed after the
+  uninitialised walk in one process, and the whole module passed on the
+  re-run, so they are recorded as flaky, not as the merge's (open item
+  below). The row shard is WORLD GP 2's four rows (the xfail is
+  `REVISIT_ROW_EXCEPTIONS` (10, "hstock"), accepted). Not run: the long
+  shortcut tests and the other row shards (not in this sprint), `test_fgt_tools`,
+  `test_forge_gt_lines` (its GRAND FINAL reds are open for the owner) and
+  round 4.
 
 **revisits: each circuit's second event on a harder layout of it**
 (`claude/fgt-revisits`, from int19 `b855e31d`; ROM `89aa62a0044bb87a718dde69be0d79c7…`, silent
@@ -1192,6 +1314,26 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+**int20's open items**:
+0. **The owner's play-test of the merged ROM** (`<resume>/builds/superforge_gt_int20_b61e2ffd.sfc`):
+   the revisits' items below and the SPARRA RS's two frame sets together.
+   `claude/fgt-title-theme` is not in it (the owner reviews it apart).
+1. **FastROM has room for three revisit worlds, not four.** RED MESA's
+   (WORLD GP 1) is in a slow lane again (289 PAL lines slow against 290
+   fast, the revisits' scans). Eight windows are empty, all in FastROM (U0
+   121..124 and 126, L0 188..190): a fourth fast run of eight would need a
+   claim moved out of a fast lane (the cars' 45 could only go to a slow lane
+   if the slow lanes had 45 free; they have 8 B).
+2. **The slow lanes are full.** The next scalar claim that grows lands in
+   FastROM (as `fgt_proj_k`, the font and nine palettes did), changing read
+   timing where it is read per frame; design.md §3.1 says why that matters.
+3. **Two frontend tests failed once beside two other emulator processes**
+   ("scene 1 never arrived": the START-during-the-title-song test and the
+   tune shop without a car, the CPU reading wild banks in the second's
+   capture) and passed alone, in order after the uninitialised walk, and in
+   the whole module re-run. Not reproduced; worth a watch in the next
+   integration's runs.
+
 **revisits' open items**:
 0. **The owner's play-test of the six revisits** (`<resume>/builds/superforge_gt_revisits_89aa62a0.sfc`):
    the narrowed SUNSET BAY, the two dirt layouts, the two new bus-stops, the
@@ -1216,6 +1358,8 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 4. **WORLD GP 2 with the pack driver: 296 of 312 PAL lines** on one
    two-tick frame (none dropped; its world is in FastROM). Not compared with
    int19's WORLD GP 2 (same circuit, other layout) on the same driver.
+   (int20: compared — int19 295, int20 295, on the same frame of the race,
+   before the logging road; §3 "int20".)
 5. **The reversed Flat Right's CUT_MARGIN**: a line run wide off the exit
    past the wall's end ties the best clean line, 301 (the binding rule
    holds: no line off is quicker; int14's accepted gc-flat-right shape).
