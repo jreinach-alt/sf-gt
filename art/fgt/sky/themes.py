@@ -182,7 +182,7 @@ def paint1(c):
         c.el("peaks_a", x, base=HZ + 5, ramps=peaks, flip=fl, clean=1)
         c.el("ridge_a", x, base=HZ + 7, ramps=ra, flip=fl, clean=1)
         c.el("ridge_b", x, base=HZ + 11, ramps=rb, flip=fl, clean=1)
-    ground_strip(c, 92, blend=False)
+    ground_strip(c, 68, blend=False)
     pn = {0: [(0.28, (2, 6, 5)), (0.58, (3, 10, 6)), (2.0, (6, 14, 7))], 1: flat((2, 6, 5))}
     c.el("cabin", 232, base=68, ramps={0: [(0.5, (20, 24, 31)), (2.0, (31, 31, 31))],
                                        1: [(0.5, (8, 5, 5)), (2.0, (13, 8, 5))],
