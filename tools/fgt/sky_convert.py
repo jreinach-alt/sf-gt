@@ -35,9 +35,13 @@ with a message naming the theme and the rule.
 grad<t>.json
     {"theme": "SUNSET BAY",
      "backdrop": [r, g, b],             5-bit; the sky's darkest tone
-     "stops": [[line, r, g, b], ...]}   5-bit key stops, lines ascending, the
+     "stops": [[line, r, g, b], ...],   5-bit key stops, lines ascending, the
                                         first at line 0 and the last at 223;
                                         linear interpolation, round half up
+     "fog": {"k": 0.85, "from": 0.15}}  optional distance fog on the floor lines
+                                        (add_fog); "colour": [r, g, b] overrides
+                                        the add it ramps to (by default what
+                                        takes "ground" to the horizon's sky)
     Any other key is ignored (the artist keeps notes there).
 
 The two palettes are solved from the picture: every tile's colours must sit
@@ -68,7 +72,9 @@ MAP_H = 12                           # the engine's map slot (fgt_sky: two 32 x 
 MAX_TILES = 224                      # including the empty tile 0
 PAL_COLORS = 15                      # usable colours per palette (index 0 = clear)
 PAL_FIELDS = (1, 2)                  # BG palette numbers the map selects
-HAZE_END = 144                       # the gradient must be zero from here down
+FOG_FROM_MIN = 0.15                  # the fog starts no nearer than this x the far clip
+HAZE_END = int(G.line_of(FOG_FROM_MIN * G.FAR_FWD)) + 2   # 159: the gradient is
+                                     # zero from here down (the cars' lines)
 SOLVER_NODE_LIMIT = 2_000_000
 
 
@@ -120,11 +126,63 @@ def build_gradient(spec: dict, tag: str) -> tuple[np.ndarray, tuple[int, int, in
             for ch in range(3):
                 num = c0[ch] * (y1 - y) + c1[ch] * (y - y0)
                 grad[y, ch] = (2 * num + span) // (2 * span)      # round half up
+    fog = spec.get("fog")
+    if fog is not None:
+        grad = add_fog(grad, fog, backdrop, spec.get("ground"), tag)
     if grad[HAZE_END:].any():
         y = HAZE_END + int(np.argmax(grad[HAZE_END:].any(axis=1)))
         raise SkyError(f"{tag}: the floor haze must be zero from line {HAZE_END} "
                        f"down, but line {y} is {grad[y].tolist()}")
     return grad, backdrop
+
+
+def add_fog(grad: np.ndarray, fog: dict, backdrop, ground, tag: str) -> np.ndarray:
+    """The distance fog (design.md 2.1): on each floor line y, whose ground
+    is v(y) texels ahead, the add becomes at least
+
+        k * f(v) * C,   f = clamp((v - from*far) / ((1 - from)*far), 0, 1)
+
+    where C is what the theme's ground needs to become the sky's colour on
+    the horizon line (backdrop + the gradient at Y_H, less the ground colour,
+    each channel at least 0) — or "colour" if the spec names one. It ramps
+    from `from` x the far clip (no add) to the seam (k x C), so the far
+    floor fades into the sky it meets and its shimmer and hard edge go with
+    it. Additive colour can only brighten: a channel where the ground is
+    already brighter than the sky keeps its own. No CPU and no HDMA channel:
+    it is the same three COLDATA planes' data.
+
+    "gamma" (default 1) bends the ramp (f ** gamma: under 1 the fog reaches
+    nearer). "haze": "replace" (the default) makes the fog the floor lines'
+    whole add — the stops' own floor haze, drawn for the old camera, peaked
+    past the sky's colour and read as a pale band; "keep" takes the larger."""
+    try:
+        k, v0 = float(fog["k"]), float(fog["from"])
+        gamma = float(fog.get("gamma", 1.0))
+        keep = fog.get("haze", "replace") == "keep"
+        colour = fog.get("colour")
+    except (KeyError, TypeError, ValueError) as e:
+        raise SkyError(f"{tag}: fog needs 'k' and 'from' ({e})") from None
+    if not (0.0 < k <= 1.0) or not (FOG_FROM_MIN <= v0 < 1.0) or not (0.5 <= gamma <= 2.0):
+        raise SkyError(f"{tag}: fog k {k} must be in (0, 1], from {v0} in [{FOG_FROM_MIN}, 1) "
+                       f"and gamma {gamma} in [0.5, 2]")
+    if fog.get("haze", "replace") not in ("keep", "replace"):
+        raise SkyError(f"{tag}: fog haze must be 'keep' or 'replace'")
+    if colour is None:
+        if ground is None:
+            raise SkyError(f"{tag}: fog without a 'colour' needs the theme's 'ground'")
+        colour = [max(0, min(31, int(backdrop[c]) + int(grad[int(G.Y_H), c])) - int(ground[c]))
+                  for c in range(3)]
+    hz = [int(v) for v in colour]
+    if len(hz) != 3 or not all(0 <= v <= 31 for v in hz):
+        raise SkyError(f"{tag}: the fog colour {hz} is not three 0..31 values")
+    out = grad.copy()
+    far = G.FAR_FWD
+    for y in range(G.SEAM, G.SCREEN_H):
+        f = min(1.0, max(0.0, (G.fwd_at(y) - v0 * far) / ((1.0 - v0) * far))) ** gamma
+        for ch in range(3):
+            add = int(k * f * hz[ch] + 0.5)
+            out[y, ch] = max(int(out[y, ch]), add) if keep else add
+    return out
 
 
 # --- the panorama ------------------------------------------------------------
