@@ -3217,17 +3217,17 @@ fgtr_camera:
     sta z:ES_FGT_M7ORG + 6              ; VOFS = y - the pivot line
     ; ---- the streamed window's centre: FGT_STREAM_AHEAD texels ahead of the
     ; pivot along the view (camera d: the far corners of a 556-texel view stay
-    ; inside the 1024-texel window; fgt_stream reads +8 / +10) -------------
-    lda #FGT_STREAM_AHEAD
-    sta z:RC_SCL                        ; (raw: unit * D >> 8 = whole texels)
+    ; inside the 1024-texel window; fgt_stream reads +8 / +10). 160 x the
+    ; unit (8.8) is unit * 5 / 8 whole texels: unit / 2 + unit / 8, two
+    ; arithmetic shifts (cmp #$8000 / ror) instead of two multiplies ------
     lda z:RC_STEPX
-    jsr fgtr_scale
+    jsr fgtr_ahead
     clc
     adc z:ES_FGT_M7ORG + 0
     and #FGT_WORLD_MASK
     sta z:ES_FGT_M7ORG + 8
     lda z:RC_STEPY
-    jsr fgtr_scale
+    jsr fgtr_ahead
     clc
     adc z:ES_FGT_M7ORG + 2
     and #FGT_WORLD_MASK
@@ -3237,6 +3237,25 @@ fgtr_camera:
         lsr                             ; 512 poses per turn
     .endrepeat
     sta z:FGT_POSE_WANT
+    rts
+
+; fgtr_ahead: A = a unit component (signed 8.8) -> FGT_STREAM_AHEAD (160) x
+; it in whole texels, as unit / 2 + unit / 8 (each shift rounds toward minus
+; infinity: within a texel, the same on every call). In/out A16 I16.
+; Clobbers RC_T.
+.assert FGT_STREAM_AHEAD * 8 = 5 * 256, error, "fgt_race: fgtr_ahead computes 160 x the unit (5/8 of 256)"
+fgtr_ahead:
+    .a16
+    .i16
+    cmp #$8000
+    ror                                 ; unit / 2
+    sta z:RC_T
+    cmp #$8000
+    ror
+    cmp #$8000
+    ror                                 ; unit / 8
+    clc
+    adc z:RC_T
     rts
 
 ; fgtr_round: signed 8.8 in A -> the nearest whole number. In/out A16 I16.

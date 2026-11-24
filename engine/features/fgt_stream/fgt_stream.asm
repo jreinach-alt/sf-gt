@@ -22,6 +22,10 @@
 ; slices; the NMI hook drains them (VMAIN $00 rows / $02 cols, DAS re-armed per
 ; slot because it is single-shot).
 FGTS_SLOTS  = 2                         ; staged slices per axis per frame
+FGTS_ONE    = $FF                       ; US_SMAX: ONE slice this frame, on
+                                        ; the axis further behind (fgts_tick),
+FGTS_ONE_LAG = 2                        ; and only once it is this many tiles
+                                        ; behind
 ; the window's centre: FGT_STREAM_AHEAD texels ahead of the Mode 7 pivot
 ; along the view (camera d), which fgtr_camera writes beside the origin
 FGT_STREAM_ORG = ES_FGT_M7ORG + 8
@@ -107,7 +111,11 @@ fgts_arm:
 ; CONTRACT fgts_tick
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       FGT_STREAM_ORG — the window centre, already stepped this frame
+;   in:       FGT_STREAM_ORG — the window centre, already stepped this
+;             frame; US_SMAX — slices an axis (FGTS_SLOTS, or 1), or
+;             FGTS_ONE: one slice in all, on the axis further behind, and
+;             none while neither is FGTS_ONE_LAG tiles behind (it is then
+;             set to 1)
 ;   out:      LAST walked toward CAM one tile at a time, each entering edge
 ;             staged into a slot; ST_ROW_CNT / ST_COL_CNT bumped per slot
 ;   clobbers: A, X, Y, N, Z, C, V
@@ -129,6 +137,65 @@ fgts_tick:
     lsr
     and #511
     sta z:ST_CAM_TY
+    ; ---- FGTS_ONE (the scene, on a PAL frame that ran two race ticks): ONE
+    ; slice this frame, on the axis further behind; else up to US_SMAX rows
+    ; then up to US_SMAX columns --------------------------------------------
+    lda a:US_SMAX
+    cmp #FGTS_ONE
+    bne @both
+    lda #1
+    sta a:US_SMAX
+    lda z:ST_CAM_TY
+    sec
+    sbc z:ST_LAST_TY
+    jsr fgts_absd
+    sta z:ST_K1                         ; |rows behind|
+    lda z:ST_CAM_TX
+    sec
+    sbc z:ST_LAST_TX
+    jsr fgts_absd                       ; |columns behind|
+    sta z:ST_K2
+    cmp z:ST_K1
+    bcs :+
+    lda z:ST_K1
+:   .a16
+    .i16
+    cmp #FGTS_ONE_LAG                   ; the larger lag: under FGTS_ONE_LAG
+    bcc @rest                           ; tiles, nothing this frame (the next
+    lda z:ST_K2                         ; frame's 2 + 2 takes it)
+    cmp z:ST_K1
+    bcc fgts_rows                       ; (more rows behind, or as many: a row)
+    beq fgts_rows
+    bra fgts_cols
+@rest:
+    .a16
+    .i16
+    rts
+@both:
+    .a16
+    .i16
+    jsr fgts_rows
+    bra fgts_cols
+
+; fgts_absd: A = a wrapped tile delta (any 16-bit) -> its size, 0..256
+; (mod 512, the nearer way round). In/out A16 I16.
+fgts_absd:
+    .a16
+    .i16
+    and #511
+    cmp #256
+    bcc :+
+    eor #511
+    inc a
+:   .a16
+    .i16
+    rts
+
+; fgts_rows / fgts_cols: walk LAST toward CAM down one axis, staging each
+; entering edge, up to US_SMAX slices. In/out A16 I16. Clobbers A, X, Y.
+fgts_rows:
+    .a16
+    .i16
 @walk_ty:
     .a16
     .i16
@@ -171,7 +238,14 @@ fgts_tick:
 @ty_done:
     .a16
     .i16
+    rts
+
+fgts_cols:
+    .a16
+    .i16
 @walk_tx:
+    .a16
+    .i16
     lda z:ST_CAM_TX
     sec
     sbc z:ST_LAST_TX

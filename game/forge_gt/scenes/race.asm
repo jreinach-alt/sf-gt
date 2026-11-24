@@ -238,7 +238,7 @@ tick:
     .i16
     ldx #FGTS_SLOTS
     lda a:US_SEASE
-    beq :+
+    beq @pace
     lda z:US_SUB
     and #FGT_SUB_CATCH
     bne @streamed                       ; (easing, and a two-tick frame: next frame)
@@ -246,7 +246,25 @@ tick:
     dec a
     sta a:US_SEASE
     ldx #1
-:   .a16
+    bra @paced
+    ; ...and on any frame that ran two race ticks (PAL, one in five) the
+    ; streamer stages at most ONE slice, on the axis further behind, and
+    ; none until that axis is two tiles behind (FGTS_ONE): those frames
+    ; are the dearest the race has, and under camera d a 1 + 1 fetch (28
+    ; lines) took WORLD GP 1's pack, on a 181-line two-tick frame, to 307
+    ; of 312. The other four frames' 2 + 2 catch up: 8 slices an axis every
+    ; five frames against at most 7.7 tiles down one axis at the top speed
+    ; (10.3 texels a tick); the window reaches 25 texels past the farthest
+    ; one shown (measured: HANDOFF §3 "camera d")
+@pace:
+    .a16
+    .i16
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    beq @paced
+    ldx #FGTS_ONE
+@paced:
+    .a16
     .i16
     stx a:US_SMAX
     jsr fgts_tick
