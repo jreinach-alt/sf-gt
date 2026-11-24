@@ -15,6 +15,8 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
+
 N_TRACKS = 12             # (revisits) layouts: six circuits' first visits, then
                           # their revisits (art/fgt/tracks/track_defs.py)
 N_CIRCUITS = 6            # the circuits: one sky each
@@ -298,27 +300,61 @@ MINI_TILES = 32            # the text CHR's spare cells (fgt_text_bg)
 MINI_SLOT = MINI_TILES * 16 + 64
 
 
-def pack_minis(src: Path) -> list[str]:
-    """fgt_minis.bin: per track, MINI_SLOT bytes — 32 2bpp tiles, then an 8x8
-    map of cells (0 = blank, n = tile n - 1 of the 32).
+MINI_SRC = 64              # the converter's minimap: 64 x 64 px (world >> 6)
+MINI_PX = 48               # the HUD's: 48 x 48 px (world x 3 >> 8; camera d's
+MINI_CELLS = MINI_PX // 8  # sky band leaves 48 lines under the HUD strip)
 
-    The art is a 64x64 picture in 64 tiles; a circuit's line crosses about a
-    third of them, and the text layer has 32 spare tiles, so only the distinct
-    non-blank tiles are kept. Re-coloured for the text palette: the racing
-    line in colour 3 (white), nothing else — the art's outline ring is
-    dropped, because BG3 text tiles draw in FRONT of every sprite and the map
-    must be thin enough for a car's dot to show around it."""
+
+def mini_shrink(d: bytes) -> np.ndarray:
+    """The converter's 64 x 64 2bpp minimap (64 tiles, row-major) -> the
+    HUD's 48 x 48 line mask: a source pixel on the line (road or the start
+    tick) lights the HUD pixel its centre texel lands on, ((64 p + 32) * 3)
+    >> 8, the pixel a car's dot takes there (fgth_dot: texel * 3 >> 8). A
+    line 8-connected at 64 px stays 8-connected at 48 (a step of one source
+    pixel moves at most one HUD pixel)."""
+    src = np.zeros((MINI_SRC, MINI_SRC), dtype=bool)
+    for i in range(64):
+        ty, tx = divmod(i, 8)
+        for r in range(8):
+            p0, p1 = d[i * 16 + 2 * r], d[i * 16 + 2 * r + 1]
+            line = (p0 ^ p1) & 0xFF                     # road (1) or start (2)
+            for b in range(8):
+                if line & (0x80 >> b):
+                    src[ty * 8 + r, tx * 8 + b] = True
+    out = np.zeros((MINI_PX, MINI_PX), dtype=bool)
+    ys, xs = np.nonzero(src)
+    out[(ys * 192 + 96) >> 8, (xs * 192 + 96) >> 8] = True   # (64 p + 32) * 3 >> 8
+    return out
+
+
+def pack_minis(src: Path) -> list[str]:
+    """fgt_minis.bin: per track, MINI_SLOT bytes — 32 2bpp tiles, then a
+    MINI_CELLS x MINI_CELLS map of cells (0 = blank, n = tile n - 1 of the
+    32), padded to 64 bytes.
+
+    The art is a 64x64 picture in 64 tiles (tracks_convert); the HUD shows it
+    at 48 x 48 (mini_shrink: camera d's sky band has 48 lines below the HUD
+    strip). A circuit's line crosses about half of the 36 cells, and the text
+    layer has 32 spare tiles, so only the distinct non-blank tiles are kept.
+    Re-coloured for the text palette: the racing line in colour 3 (white),
+    nothing else — the art's outline ring is dropped, because BG3 text tiles
+    draw in FRONT of every sprite and the map must be thin enough for a car's
+    dot to show around it."""
     blob = bytearray()
     for t in range(N_TRACKS):
         d = (src / f"fgt_track{t}_mini.bin").read_bytes()
         if len(d) != 1024:
             sys.exit(f"pack: fgt_track{t}_mini.bin is {len(d)} B, expected 1024")
+        img = mini_shrink(d)
         tiles, cells = [], bytearray()
-        for i in range(64):
+        for i in range(MINI_CELLS * MINI_CELLS):
+            ty, tx = divmod(i, MINI_CELLS)
             out = bytearray()
-            for j in range(0, 16, 2):
-                p0, p1 = d[i * 16 + j], d[i * 16 + j + 1]
-                line = (p0 ^ p1) & 0xFF                     # road (1) or start (2)
+            for r in range(8):
+                line = 0
+                for b in range(8):
+                    if img[ty * 8 + r, tx * 8 + b]:
+                        line |= 0x80 >> b
                 out += bytes([line, line])
             out = bytes(out)
             if not any(out):
@@ -331,8 +367,10 @@ def pack_minis(src: Path) -> list[str]:
             sys.exit(f"pack: track {t}'s minimap needs {len(tiles)} tiles, "
                      f"over the {MINI_TILES} the text layer can spare")
         blob += b"".join(tiles) + bytes((MINI_TILES - len(tiles)) * 16) + cells
+        blob += bytes(64 - len(cells))
     (src / "fgt_minis.bin").write_bytes(blob)
-    return [f"FGT_MINI_SLOT = {MINI_SLOT}", f"FGT_MINI_TILES = {MINI_TILES}"]
+    return [f"FGT_MINI_SLOT = {MINI_SLOT}", f"FGT_MINI_TILES = {MINI_TILES}",
+            f"FGT_MINI_CELLS = {MINI_CELLS}"]
 
 
 def main() -> int:

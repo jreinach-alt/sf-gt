@@ -39,6 +39,9 @@ HD_DOT   = ES_FGT_HD + 34               ; the rival whose dot moves next (car * 
 .assert ES_C_FGT_HUD_PAL = 128 + 6 * 16, error, "fgt_hud: the HUD palette is not OBJ palette 6"
 .assert ES_V_FGT_TXT_CHR_WORDS >= (96 + FGT_MINI_TILES) * 8, error, "fgt_hud: the text CHR claim has no room for the minimap"
 .assert FGT_MINI_SLOT = (1 << 9) + (1 << 6), error, "fgt_hud: fgth_arm multiplies the track by a 576-byte minimap slot"
+.assert FGT_MINI_CELLS * FGT_MINI_CELLS <= 64 && FGT_MINI_CELLS * 8 = 48, error, "fgt_hud: fgth_dot draws a 48-px map (texel * 3 >> 8)"
+.assert FGT_WORLD_MASK = 4095, error, "fgt_hud: fgth_dot's * 3 assumes a texel below 4096"
+.assert (HD_MAP_ROW + FGT_MINI_CELLS) * 8 <= FGT_SEAM && HD_MAP_ROW * 8 >= FGT_HUD_LINES, error, "fgt_hud: the minimap is not inside the sky band under the HUD"
 .assert FGT_HUD_REV_OFF >= 224 && FGT_HUD_REV_R2 < 256, error, "fgt_hud: the rev bar left the HUD sheet's last two rows"
 
 HD_ROW1  = 1 * 32
@@ -82,8 +85,9 @@ HD_BANNER_Y = 50
 HD_PAUSE_Y  = 24                        ; ...the PAUSE banner's: lines 24..39,
                                         ; on the pause panel's top edge (line
                                         ; 40), under the rev bar's art (to 23)
-HD_MAP_COL  = 23                        ; the minimap's top-left text cell
-HD_MAP_ROW  = 4
+HD_MAP_COL  = 25                        ; the minimap's top-left text cell: a
+HD_MAP_ROW  = 3                         ; 6 x 6-cell map on lines 24..71, the
+                                        ; sky band under the HUD (camera d)
 HD_MAP_X    = HD_MAP_COL * 8
 HD_MAP_Y    = HD_MAP_ROW * 8
 HD_MINI_TILE = 96                       ; its first tile in the text CHR
@@ -206,19 +210,19 @@ fgth_arm_far:
     sta a:$420B
     rep #$20
     .a16
-    ; ---- the minimap's 8 x 8 cells on the text surface: 0 = blank, n = the
-    ; n-th of its tiles ---------------------------------------------------------
+    ; ---- the minimap's FGT_MINI_CELLS x FGT_MINI_CELLS cells on the text
+    ; surface: 0 = blank, n = the n-th of its tiles ----------------------------
     lda z:HD_T
     clc
     adc #(FGT_MINI_TILES * 16)
     tay                                 ; the cell map's offset in the blob
     ldx #((HD_MAP_ROW * 32 + HD_MAP_COL) * 2)
-    lda #8
+    lda #FGT_MINI_CELLS
     sta z:HD_T2
 @mrow:
     .a16
     .i16
-    lda #8
+    lda #FGT_MINI_CELLS
     sta z:HD_T1
 @mcell:
     .a16
@@ -242,7 +246,7 @@ fgth_arm_far:
     bne @mcell
     txa
     clc
-    adc #((32 - 8) * 2)
+    adc #((32 - FGT_MINI_CELLS) * 2)
     tax
     dec z:HD_T2
     bne @mrow
@@ -991,7 +995,8 @@ fgth_rev:
     rts
 
 ; --- fgth_dots: a dot per car on the minimap --------------------------------
-; The map's pixel is the world texel >> 6. The player's dot (OAM 18, in front
+; The map's pixel is the world texel x 3 >> 8 (48 px for the 4096-texel world;
+; pack.py mini_shrink draws the line the same way). The player's dot (OAM 18, in front
 ; of the rivals') moves every frame; the rivals take turns, one a frame — a
 ; dot moves a pixel in about a second. In/out A16 I16.
 fgth_dots:
@@ -1021,17 +1026,19 @@ fgth_dot:
     .a16
     .i16
     lda a:CAR_Y, x
-    .repeat 6
-        lsr
-    .endrepeat
+    asl                                 ; (a texel is 0..4095: C clear after)
+    adc a:CAR_Y, x                      ; * 3
+    xba
+    and #255                            ; >> 8
     clc
     adc #(HD_MAP_Y - 3 - 1)             ; the dot's centre; OAM y draws a line on
     xba
     sta z:HD_T
     lda a:CAR_X, x
-    .repeat 6
-        lsr
-    .endrepeat
+    asl
+    adc a:CAR_X, x
+    xba
+    and #255
     clc
     adc #(HD_MAP_X - 3)
     ora z:HD_T

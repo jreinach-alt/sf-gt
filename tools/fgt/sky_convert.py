@@ -3,13 +3,14 @@
 
 Art bible section 4. Per theme t (0..5) this reads
 
-    art/fgt/sky/sky<t>.png    512 x 96 RGBA panorama (lines 0..23 empty)
+    art/fgt/sky/sky<t>.png    512 x 72 RGBA panorama (lines 0..23 empty)
     art/fgt/sky/grad<t>.json  backdrop base colour + gradient key stops
 
 and writes, under build/assets/fgt/,
 
     fgt_sky<t>_chr.bin       <= 224 tiles x 32 B, SNES 4bpp planar, tile 0 empty
-    fgt_sky<t>_map.bin       64 x 12 tilemap words (lines 0..95), little-endian
+    fgt_sky<t>_map.bin       64 x 12 tilemap words (lines 0..71 and three empty
+                             rows: the engine's slot), little-endian
                              `vhopppcc cccccccc`: tile number relative to the
                              start of the sky CHR, palette field 1 or 2 (BG
                              palettes 1 and 2 = CGRAM 16..31 and 32..47),
@@ -59,9 +60,11 @@ import geometry as G  # noqa: E402
 
 N_THEMES = 6
 PANO_W = 512
-PANO_H = G.SEAM                      # 96: the Mode 1 sky band
+PANO_H = G.SEAM                      # 72: the Mode 1 sky band (camera d)
 MAP_W = PANO_W // 8                  # 64
-MAP_H = PANO_H // 8                  # 12
+ART_ROWS = PANO_H // 8               # 9 map rows hold the picture
+MAP_H = 12                           # the engine's map slot (fgt_sky: two 32 x 12
+                                     # halves); rows ART_ROWS.. are the empty tile
 MAX_TILES = 224                      # including the empty tile 0
 PAL_COLORS = 15                      # usable colours per palette (index 0 = clear)
 PAL_FIELDS = (1, 2)                  # BG palette numbers the map selects
@@ -126,7 +129,7 @@ def build_gradient(spec: dict, tag: str) -> tuple[np.ndarray, tuple[int, int, in
 
 # --- the panorama ------------------------------------------------------------
 def load_panorama(path: Path, tag: str) -> np.ndarray:
-    """Return a (96, 512) int32 array: -1 where transparent, else the 15-bit
+    """Return a (PANO_H, 512) int32 array: -1 where transparent, else the 15-bit
     colour r | g << 5 | b << 10."""
     img = Image.open(path)
     if img.size != (PANO_W, PANO_H):
@@ -164,7 +167,7 @@ def load_panorama(path: Path, tag: str) -> np.ndarray:
 
 
 def cells(col: np.ndarray):
-    for ty in range(MAP_H):
+    for ty in range(ART_ROWS):
         for tx in range(MAP_W):
             yield ty, tx, col[ty * 8:ty * 8 + 8, tx * 8:tx * 8 + 8]
 
@@ -259,7 +262,7 @@ def build_tiles(col: np.ndarray, pals: list[list[int]], tag: str):
         for flip, arr in ((0, idx), (1, idx[:, ::-1]), (2, idx[::-1, :]), (3, idx[::-1, ::-1])):
             index.setdefault(arr.tobytes(), (n, flip))
 
-    tmap = np.zeros((MAP_H, MAP_W), dtype=np.uint16)
+    tmap = np.full((MAP_H, MAP_W), PAL_FIELDS[0] << 10, dtype=np.uint16)
     new_per_row = [0] * MAP_H
     pal_use = [0, 0]
     for ty, tx, cell in cells(col):
@@ -326,14 +329,16 @@ def convert(t: int, src: Path):
 
 
 def decode(t: int, out: Path) -> np.ndarray:
-    """The files in `out` back to a 96 x 512 RGBA array."""
+    """The files in `out` back to a PANO_H x 512 RGBA array."""
     chr_blob = (out / f"fgt_sky{t}_chr.bin").read_bytes()
     tmap = np.frombuffer((out / f"fgt_sky{t}_map.bin").read_bytes(), dtype="<u2").reshape(MAP_H, MAP_W)
     pal = np.frombuffer((out / f"fgt_sky{t}_pal.bin").read_bytes(), dtype="<u2")
     ntiles = len(chr_blob) // 32
     tiles = [decode_tile(chr_blob[i * 32:i * 32 + 32]) for i in range(ntiles)]
     img = np.zeros((PANO_H, PANO_W, 4), dtype=np.uint8)
-    for ty in range(MAP_H):
+    if (tmap[ART_ROWS:] != PAL_FIELDS[0] << 10).any():
+        raise SkyError(f"sky{t}: the map rows below the sky band ({ART_ROWS}..{MAP_H - 1}) are not empty")
+    for ty in range(ART_ROWS):
         for tx in range(MAP_W):
             w = int(tmap[ty, tx])
             n, p = w & 0x3FF, (w >> 10) & 7

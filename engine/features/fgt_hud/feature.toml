@@ -49,8 +49,8 @@ at = 240                 # OBJ palette 7
 
 [[claims.oam]]
 name = "fgt_pm_oam"
-sprites = 24             # three rows of eight 16x16
-at = 64
+sprites = 24             # three rows of eight 16x16, IN FRONT of the cars
+at = 28                  # (fgt_pause.asm: its bottom rows are over the floor)
 
 # the enter-time uploads (forced blank), on a declared channel
 [[claims.dma_init]]

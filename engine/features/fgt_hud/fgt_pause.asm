@@ -17,9 +17,11 @@
 ;   row  8          EXIT TO MENU
 ;   row  9        (the panel's interior, as the front end's list leaves room
 ;                 under its last item)
-;   row 10        the panel's bottom edge — clear of the floor: no car can
-;                 be drawn in front of it (the far cars' tops are below
-;                 line 93)
+;   row 10        the panel's bottom edge. Under camera d (the sky band is
+;                 lines 0..71) rows 9 and 10 are over the far floor, so the
+;                 panel's sprites are IN FRONT of the cars' in OAM (OAM 28..51,
+;                 the cars 52..87): no car is drawn over it. The menu's text
+;                 rows 6..8 end on line 71, the last line BG3 is drawn on
 ;
 ; Up / down move the cursor (round, as every list in the front end does) with
 ; the menu's move sound; A chooses, with its select sound; START resumes.
@@ -58,10 +60,11 @@
 ;            else in the race), loaded at the scene's enter from the HOME
 ;            palette; what CGRAM held there is kept and written back at the
 ;            scene's exit
-;   sprites  OAM 64..87 (claimed here): three rows of eight 16x16 — the top
+;   sprites  OAM 28..51 (claimed here): three rows of eight 16x16 — the top
 ;            edge and RESUME, RESTART and EXIT, the spare row and the bottom
 ;            edge — 15 cells across, the last sprite overlapping its
-;            neighbour by a cell of interior. Sixteen slivers a line; the
+;            neighbour by a cell of interior. Sixteen slivers a line (with
+;            five far cars at two each, 26 of the PPU's 34 on its floor rows); the
 ;            panel shares no line with the banner (see fgt_hud.asm)
 ;
 ; The sounds: the pause keys the whole driver off (fgt_snd.asm), which also
@@ -85,10 +88,10 @@ FGPM_OAMHI = HD_OAM_HI + ES_O_FGT_PM_OAM / 4
 FGPM_SPR   = 3 * 8                      ; three rows of eight
 FGPM_GRID_CELLS = 12                    ; the strip's cells a grid pause restores
 .assert ES_O_FGT_PM_OAM_SPRITES = FGPM_SPR && ES_O_FGT_PM_OAM .mod 4 = 0, error, "fgt_pause: the panel's OAM claim is not 24 sprites on a hi-table byte"
-.assert ES_O_FGT_PM_OAM >= ES_O_FGT_CAR_OAM + ES_O_FGT_CAR_OAM_SPRITES, error, "fgt_pause: the panel's sprites are not behind the cars' in OAM"
+.assert ES_O_FGT_PM_OAM + FGPM_SPR <= ES_O_FGT_CAR_OAM, error, "fgt_pause: the panel's sprites are not in front of the cars' in OAM"
 .assert ES_C_FGT_PM_PAL = 128 + 7 * 16 && ES_C_FGT_PM_PAL_WORDS = 16, error, "fgt_pause: the panel palette is not OBJ palette 7"
 .assert FGPM_H * 8 = 3 * 16 && FGPM_W > 2 * 7 && FGPM_W <= 2 * 8, error, "fgt_pause: the panel is not three rows of eight 16x16 sprites"
-.assert (FGPM_ROW + FGPM_H) * 8 <= FGT_SEAM - 8, error, "fgt_pause: the panel reaches the lines a far car is drawn on"
+.assert (FGPM_ROW + 1 + FGPM_ITEMS) * 8 <= FGT_SEAM, error, "fgt_pause: the menu's text rows are not in the sky band (BG3 is not drawn below the seam)"
 .assert FGPM_COL + FGPM_W <= HD_MAP_COL, error, "fgt_pause: the panel is under the minimap"
 .assert HD_PAUSE_Y + 16 = FGPM_ROW * 8, error, "fgt_pause: the PAUSE banner does not sit on the panel's top edge"
 .assert FGPM_LEN + 3 = FGPM_W, error, "fgt_pause: a row is the edge, the cursor, the label and the edge"

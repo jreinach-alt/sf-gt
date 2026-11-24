@@ -7,12 +7,18 @@ and so on; `ramps` maps the render's material classes (0, 1, 2 diffuse,
 3 = emitters) to ramps.
 
 Panorama coordinates: x 0..511 (the near layer shows x = 128 dead ahead at
-heading 0 and 180, x = 384 at 90 and 270; the far layer turns at half that
-rate), y = scanline. The far layer is lines 24..47, the near layer 48..95,
-the geometric horizon is line 81.
+heading 0 and 180, x = 384 at 90 and 270; the sky turns at half that
+rate), y = scanline. Camera d (2026-11-23): the sky band is lines 0..71, the
+geometric horizon line 57. Lines 0..23 are the HUD strip and stay empty;
+everything else is the near layer (lines 24..71), so the clouds and moons that
+had a sky of their own (lines 24..47 under the old 96-line band) now sit
+in the near layer's sky, painted first so the horizon scenery stands in front
+of them. The scenery itself kept its place against the horizon: every
+element is 24 lines higher than under the old camera, as the horizon is.
 """
 PAINT = {}
-HZ = 81
+HZ = 57                   # the geometric horizon (tools/fgt/geometry.py Y_H)
+SEAM = 72                 # the sky band's end (geometry.py SEAM)
 
 
 class Lcg:
@@ -30,10 +36,10 @@ def flat(col):
 
 def ground_strip(c, y0, blend=True):
     """The far ground: the lowest lines take the floor's far-edge colour (the
-    theme's ground colour plus the haze of line 96) so the Mode 7 seam has
+    theme's ground colour plus the haze of the seam line) so the Mode 7 seam has
     nothing to show."""
     g = c.far_ground()
-    c.rows(y0, [g] * (96 - y0))
+    c.rows(y0, [g] * (SEAM - y0))
     if blend:
         c.dither_row(y0 - 1, g, phase=0, period=2)
     return g
@@ -62,7 +68,7 @@ def banded(c, y0, bands):
 
 
 def stars(c, seed, cells, bright, dim, skip=()):
-    """One star per chosen 8x8 cell of the far layer, from a small set of
+    """One star per chosen 8x8 cell of the sky, from a small set of
     in-cell positions, so the whole field costs a handful of tiles."""
     r = Lcg(seed)
     spots = ((1, 2), (5, 1), (3, 5), (6, 6), (2, 6))
@@ -84,7 +90,7 @@ def petals(c, seed, cells, col_a, col_b):
     the near layer's sky, from a few in-cell positions (a handful of tiles)."""
     r = Lcg(seed)
     spots = ((1, 1), (4, 5), (5, 2))
-    for ty in (6, 7, 8):
+    for ty in (3, 4, 5):
         for tx in range(64):
             pick, k, b = r.n(100), r.n(len(spots)), r.n(2)
             if pick >= cells or (c.lo[ty * 8:ty * 8 + 8, tx * 8:tx * 8 + 8] >= 0).any():
@@ -98,7 +104,7 @@ def petals(c, seed, cells, col_a, col_b):
 # 0  SUNSET BAY — the sun going down into the sea, a palm headland behind you
 # =============================================================================
 def paint0(c):
-    # --- far layer: evening stratus lit from beneath ---------------------------
+    # --- sky: evening stratus lit from beneath ---------------------------
     cl = {0: [(0.20, (8, 4, 12)), (0.42, (14, 6, 13)), (0.62, (22, 9, 12)),
               (0.82, (29, 15, 10)), (2.0, (31, 24, 14))]}
     # (copies sit on the 8-px grid at the same height modulo 8, so a flipped
@@ -114,7 +120,7 @@ def paint0(c):
     sun_core, sun_rim, sun_low = (31, 30, 21), (31, 25, 11), (29, 17, 9)
     c.disc(128.0, 81.0, 12.0, sun_rim, clip_below=HZ)
     c.disc(128.0, 81.0, 10.0, sun_core, clip_below=HZ)
-    c.el("cloud_c", 104, y=66, ramps={0: [(0.5, (17, 7, 13)), (2.0, (24, 10, 12))]})   # a bar of cloud across the sun
+    c.el("cloud_c", 104, y=42, ramps={0: [(0.5, (17, 7, 13)), (2.0, (24, 10, 12))]})   # a bar of cloud across the sun
     sea_end = banded(c, HZ, [(2, (26, 14, 10)), (2, (20, 10, 12)), (3, (14, 7, 12)), (5, (9, 5, 11))])
     # the sun's road on the water: dashes that break up and spread as they
     # come toward the camera, mirror-symmetric about x = 128
@@ -143,9 +149,9 @@ def paint0(c):
     c.el("rocks", 56, base=HZ + 2, ramps=far, flip=True, crop=(0, 0, 20, 12), clean=1)
     c.el("sail", 168, base=HZ + 4, ramps={0: flat((11, 5, 11)), 1: flat((5, 2, 7))})
     c.el("mid_land", 256, base=HZ + 3, ramps=mid, clean=2)
-    for x, name, base, fl in ((296, "palm_b", 82, False), (328, "palm_a", 82, False),
-                              (376, "palm_c", 82, True), (400, "palm_a", 82, True),
-                              (440, "palm_b", 82, True), (472, "palm_c", 82, False)):
+    for x, name, base, fl in ((296, "palm_b", 58, False), (328, "palm_a", 58, False),
+                              (376, "palm_c", 58, True), (400, "palm_a", 58, True),
+                              (440, "palm_b", 58, True), (472, "palm_c", 58, False)):
         c.el(name, x, base=base, ramps=sil, flip=fl, alpha=0.4)
     c.el("near_land", 288, base=HZ + 6, ramps=near, clean=2)
 
@@ -178,13 +184,13 @@ def paint1(c):
         c.el("ridge_b", x, base=HZ + 11, ramps=rb, flip=fl, clean=1)
     ground_strip(c, 92, blend=False)
     pn = {0: [(0.28, (2, 6, 5)), (0.58, (3, 10, 6)), (2.0, (6, 14, 7))], 1: flat((2, 6, 5))}
-    c.el("cabin", 232, base=92, ramps={0: [(0.5, (20, 24, 31)), (2.0, (31, 31, 31))],
+    c.el("cabin", 232, base=68, ramps={0: [(0.5, (20, 24, 31)), (2.0, (31, 31, 31))],
                                        1: [(0.5, (8, 5, 5)), (2.0, (13, 8, 5))],
                                        3: flat((31, 27, 12))})
-    c.strip("pines", 16, 144, 64, base=93, ramps=pn)
-    c.strip("pines", 304, 432, 64, base=93, ramps=pn)
-    c.el("pine_tall", 176, base=94, ramps=pn)
-    c.el("pine_tall", 472, base=94, ramps=pn, flip=True)
+    c.strip("pines", 16, 144, 64, base=69, ramps=pn)
+    c.strip("pines", 304, 432, 64, base=69, ramps=pn)
+    c.el("pine_tall", 176, base=70, ramps=pn)
+    c.el("pine_tall", 472, base=70, ramps=pn, flip=True)
 
 
 PAINT[1] = paint1
@@ -196,8 +202,8 @@ PAINT[1] = paint1
 def paint2(c):
     neon = [(0.37, (31, 8, 20)), (0.62, (31, 5, 5)), (0.87, (10, 26, 29)), (2.0, (31, 25, 10))]
     dark, dark2, steel = (2, 2, 6), (3, 3, 9), (5, 9, 13)
-    # --- far layer: moon, stars, thin cloud --------------------------------------
-    c.el("moon", 88, y=26, ramps={0: [(0.22, (5, 4, 11)), (0.55, (21, 21, 27)), (2.0, (31, 31, 29))],
+    # --- sky: moon, stars, thin cloud --------------------------------------
+    c.el("moon", 368, y=24, ramps={0: [(0.22, (5, 4, 11)), (0.55, (21, 21, 27)), (2.0, (31, 31, 29))],
                                   1: [(0.22, (5, 4, 11)), (2.0, (21, 21, 27))]})
     nc = {0: [(0.5, (3, 2, 8)), (2.0, (6, 4, 12))]}
     c.el("ncloud_a", 152, y=36, ramps=nc)
@@ -207,7 +213,7 @@ def paint2(c):
     stars(c, 77, 34, (31, 31, 29), (14, 14, 23))
 
     # --- near layer: the water, with the lights lying on it -------------------------
-    shore = 80
+    shore = 56
     yel, cyan, mag = neon[3][1], neon[2][1], neon[0][1]
     water_end = banded(c, shore, [(1, (9, 4, 14)), (3, (4, 3, 10)), (9, (2, 2, 7))])
     # three reflection tiles (and plain water), dealt out along the shore: the
@@ -252,7 +258,7 @@ PAINT[2] = paint2
 # 3  RED MESA — buttes, a stone arch and far tablelands under a noon sky
 # =============================================================================
 def paint3(c):
-    # --- far layer: fair-weather cumulus --------------------------------------------
+    # --- sky: fair-weather cumulus --------------------------------------------
     cl = {0: [(0.55, (21, 25, 30)), (0.8, (27, 29, 31)), (2.0, (31, 31, 31))]}
     c.el("dcl_a", 40, y=26, ramps=cl)
     c.el("dcl_c", 152, y=40, ramps=cl)
@@ -284,7 +290,7 @@ def paint3(c):
     c.el("spire", 472, base=HZ + 4, ramps=rock, flip=True)
     cac = {0: [(0.5, (3, 7, 5)), (2.0, (6, 11, 6))]}
     for x, fl in ((96, False), (192, True), (304, False), (384, True)):
-        c.el("cactus", x, base=88, ramps=cac, flip=fl, alpha=0.4)
+        c.el("cactus", x, base=64, ramps=cac, flip=fl, alpha=0.4)
 
 
 PAINT[3] = paint3
@@ -294,7 +300,7 @@ PAINT[3] = paint3
 # 4  SAKURA RING — a pagoda among blossom at dusk, a full moon rising
 # =============================================================================
 def paint4(c):
-    # --- far layer: the moon, and thin cloud still holding the afterglow ------------
+    # --- sky: the moon, and thin cloud still holding the afterglow ------------
     c.el("moon", 120, y=24, ramps={0: [(0.3, (20, 14, 20)), (0.62, (29, 24, 25)), (2.0, (31, 30, 27))],
                                    1: [(0.62, (24, 18, 22)), (2.0, (29, 24, 25))]})
     dc = {0: [(0.25, (9, 6, 15)), (0.55, (17, 9, 16)), (2.0, (28, 16, 18))]}
@@ -336,7 +342,7 @@ PAINT[4] = paint4
 # 5  GRAND CIRCUIT — grandstands, control tower and floodlights under a dawn sky
 # =============================================================================
 def paint5(c):
-    # --- far layer: heavy cloud catching the first light from below --------------
+    # --- sky: heavy cloud catching the first light from below --------------
     st = {0: [(0.13, (8, 7, 13)), (0.32, (13, 9, 15)), (0.54, (20, 10, 14)),
               (0.76, (28, 16, 11)), (2.0, (31, 26, 15))]}
     c.el("storm_a", 8, y=24, ramps=st)
@@ -356,9 +362,9 @@ def paint5(c):
     built = {0: [(0.35, dk), (0.7, md), (2.0, lt)], 1: [(0.5, md), (2.0, lt)], 2: flat(dk),
              3: [(0.37, blue), (0.62, yel), (0.87, red), (2.0, lampc)]}
     bal = {0: [(0.42, (19, 6, 7)), (2.0, red)], 1: [(0.42, (22, 18, 12)), (2.0, lampc)], 2: flat(dk)}
-    c.el("balloon", 320, y=50, ramps=bal)
-    c.el("balloon", 400, y=58, ramps=bal, flip=True)
-    c.el("balloon", 264, y=58, ramps=bal)
+    c.el("balloon", 320, y=26, ramps=bal)
+    c.el("balloon", 400, y=34, ramps=bal, flip=True)
+    c.el("balloon", 264, y=34, ramps=bal)
     c.el("wheel", 464, base=HZ + 3, ramps={0: flat(md), 1: flat(dk), 3: flat(lampc)},
          alpha=0.3, despeckle=False)
     tr = {0: [(0.3, (3, 6, 6)), (0.6, (4, 9, 7)), (2.0, (7, 13, 8))], 1: flat((3, 5, 5))}

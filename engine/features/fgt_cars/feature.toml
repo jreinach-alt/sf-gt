@@ -50,8 +50,11 @@ at = 128                 # OBJ palettes 0..5: one per car
 [[claims.oam]]
 name = "fgt_car_oam"
 sprites = 36             # six sprites per car, written nearest-first — OAM
-at = 28                  # index IS sprite priority. The HUD's sprites take
-                         # entries 0..23 and the effects' 24..27
+at = 52                  # index IS sprite priority. The HUD's sprites take
+                         # entries 0..23, the effects' 24..27 and the pause
+                         # panel's 28..51 (in front of the cars: camera d's
+                         # sky band is too short for it, so its last rows
+                         # are over the far floor — fgt_pause.asm)
 
 [[claims.hdma]]
 name = "fgt_cq"
