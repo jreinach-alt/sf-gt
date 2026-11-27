@@ -1759,3 +1759,37 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   never run (bash reads its script as it goes). Queue a new lane instead.
 - **No MCP:** the superforge MCP server was disconnected all session; the
   Python harness was used directly.
+
+## orbit — the post-race finish orbit (2026-11-27)
+
+- **surprise / MEDIUM — phase 4 is not "after the flag".** The race's phase
+  number reads 0 grid, 1 racing, 2 the player home, 3 leaving for RESULTS —
+  and 4, written by `scenes/race.asm` once the scene switch is asked, which a
+  pause menu's RESTART and EXIT also reach. The first build gated the orbit,
+  the cull and the HUD trim on `US_PHASE >= 2`, so leaving from a pause on the
+  grid (US_TIMER still the countdown's) would have turned the camera through
+  the fade. The new test's pause paths caught it; the gate is now the
+  player's own `CF_PLACE` (set on the flag's tick only). `state.toml`'s
+  comment for `phase` lists 0..3; phase 4 is documented only at its one
+  writer. ~20 min.
+- **clunky / LOW — `Machine.screenshot` spends a frame.** A per-frame
+  recording that also takes screenshots sees two race ticks on those frames
+  (the hold's timer stepped by 2 every 15th frame in a scratch run, which
+  read like an NTSC frame running two ticks). The trailer's `tcommon.Rec`
+  uses `FlushVideoFrame` + `TakeScreenshotToFile` for this reason; the test
+  marks the frame after a screenshot and pairs around it.
+- **clunky / LOW — the OAM a frame shows is drawn from the slot's frame id of
+  the previous tick.** Pairing a frame's `ES_FGT_CS` HAVE with the same
+  frame's OAM flip failed on every flip-only change; HAVE of frame k is what
+  frame k + 1's OAM and VRAM show. race_view's rival test pairs same-frame
+  values but only where HAVE = WANT, which hides it.
+- **clunky / MEDIUM — a whole-field frame scan is still the critical path.**
+  GRAND FINAL took ~25 min a console under two processes; the remaining
+  events were scanned with `--laps 2` (the closer pack at the flag is the
+  dearer run home) to fit the session. A `--from-lap` / save-state start would
+  let the finish be scanned without driving the race.
+- **easy / LOW — `make forge_gt_silent` needs `FGT_TAD_COMPILER`;** the
+  patched compiler lives at `~/toolchains/tad-sf/tad-compiler` on this
+  machine, which no doc names (the README says `/tmp/tad`).
+- **No MCP:** the superforge MCP server was disconnected; the Python harness
+  was used directly.

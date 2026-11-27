@@ -1375,6 +1375,57 @@ line 200, far clip 390). Floor lines showing ground beyond 150 texels: 41
 512 headings are baked (0.7° apart); row *p*'s C/D pair is row *p* − 128's
 A/B pair, so one blob feeds both matrix channels.
 
+**The finish orbit** (the owner: "the rotation from behind the car to the
+side of the car after you finish the race ... a full rotation"; branch
+`claude/fgt-orbit`). In the 330-tick hold after the player's flag the
+camera turns once round the player's car and is behind it again for the
+hand-over to RESULTS. Only the heading turns: `fgtr_orbit_far` sets
+`US_CAM_H` to the chase heading (the racing camera's quarter-gap ease onto
+the car's heading) plus `US_ORB`, the offset for this tick of the hold from
+`fgt_orbit.inc` (`geometry.orbit_offsets`, written by `gen_tables.py`): 12
+ticks of the chase view, then one turn whose angular speed rises and falls
+on a half-cosine over 72 ticks at each end (peak 280 units, 1.54°, a tick),
+complete at tick 318. Everything else follows from the heading, so the orbit
+keeps the race camera's height (37.2 texels) and distance (the car 57.5
+texels ahead on the car line): `fgtr_camera` puts the pivot and the streamed
+window's centre along the new heading, the floor and the sky turn about the
+car, and the car's view angle (`CAR_H − US_CAM_H`) walks its 64 frames round
+— side and front at the race elevation, no new art. Ticks, not frames: a
+PAL hold is 275 frames, an NTSC one 330.
+
+- **Rivals:** from the player's flag to RESULTS, a rival within
+  `ORBIT_CULL` = 112 texels of the player's car on both world axes is not
+  drawn (`fgtc_orbit_far`, one box test in the projection): 112 − 57.5, so
+  no rival drawn is ever nearer the camera than the player's car, and none
+  piles slivers onto its lines. Only the picture: nothing in the race reads
+  it, and no rival's pace changes, so every place and finishing tick is the
+  race's (measured with and without the orbit: identical, frame for frame).
+- **HUD:** the badge, LAP n/n, the final time and FINISH stay; the speed,
+  the rev bar, the corner arrow and the minimap's dots (OAM 8..23) are
+  parked every frame, and the gear, the unit and the minimap's cells are
+  blanked one text row a frame from the flag (`fgth_orbit_far`, `US_ORBT`),
+  so the flag's frame pays for none of it. No puffs after the flag (born at
+  the rear wheels as seen from behind); sparks still come from the car.
+- **START** in the hold goes straight to RESULTS (phase 3; not on a PAL
+  catch-up tick), the offset held where it was through the fade. The place
+  and time are the flag's either way. The hold is only reached by the flag:
+  a pause's RESTART or EXIT, a DEBUG session's exit, an abandoned race never
+  orbit.
+- `US_ORBX` (nothing in the game sets it; `fgtr_arm` clears it) is a test's
+  switch back to camera d's hold: no offset, no cull, the full HUD, START
+  unread.
+- **Streaming:** the window's centre, 160 texels ahead of the pivot, swings
+  round a ~180-texel circle with the heading — across both axes at once.
+  With every frame of the hold two ticks (frame_scan `--two-ticks-home`),
+  the dear-frame rule (FGTS_ONE: nothing under two tiles of lag) left one
+  stale tile in view near the window's corner for 20 frames on STREET CUP 2
+  (natural PAL and NTSC: none), so after the flag the streamer keeps its
+  full pace on every frame (`scenes/race.asm` @late).
+- **Cost:** ROM0 +50 B (three `jsl` hooks, the puff's phase test, the
+  hold's streaming pace);
+  FARCODE +927 B (the three routines and the 662-B table). Frame time: see
+  §5 and HANDOFF §3 "orbit".
+
 **The sky band** is 72 lines: the HUD's 24, then 48 of panorama. Each
 theme's 512 × 72 panorama (`art/fgt/sky/themes.py`) keeps its horizon
 scenery against the horizon (24 lines higher than before, as the horizon
