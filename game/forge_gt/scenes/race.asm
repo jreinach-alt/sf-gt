@@ -287,15 +287,6 @@ tick:
     .a16
     .i16
     ldx #FGTS_ONE
-    ; ...but not after the flag: the finish orbit swings the window's centre
-    ; round a 180-texel circle, across both axes at once, and a window held
-    ; two tiles behind there leaves a stale corner tile in view (measured
-    ; with every frame of the hold two ticks: one tile for 20 frames on
-    ; STREET CUP 2). The hold streams at the full pace: its frames have the
-    ; time (HANDOFF §3 "orbit")
-    lda a:CAR_PLACE
-    beq @paced
-    ldx #FGTS_SLOTS
 @paced:
     .a16
     .i16

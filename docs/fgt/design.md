@@ -1415,14 +1415,17 @@ PAL hold is 275 frames, an NTSC one 330.
   switch back to camera d's hold: no offset, no cull, the full HUD, START
   unread.
 - **Streaming:** the window's centre, 160 texels ahead of the pivot, swings
-  round a ~180-texel circle with the heading — across both axes at once.
-  With every frame of the hold two ticks (frame_scan `--two-ticks-home`),
-  the dear-frame rule (FGTS_ONE: nothing under two tiles of lag) left one
-  stale tile in view near the window's corner for 20 frames on STREET CUP 2
-  (natural PAL and NTSC: none), so after the flag the streamer keeps its
-  full pace on every frame (`scenes/race.asm` @late).
-- **Cost:** ROM0 +50 B (three `jsl` hooks, the puff's phase test, the
-  hold's streaming pace);
+  round a ~180-texel circle with the heading — across both axes at once —
+  on top of the car's own run home. On NTSC and on natural PAL (a two-tick
+  frame in five) the floor is the world's on every frame of the orbit
+  (frame_scan `--floor`, HANDOFF §3 "orbit"). With EVERY frame of the hold
+  forced to two ticks (`--two-ticks-home`, a frame-time stress) the window
+  falls behind on some circuits: one stale tile near its corner on a few
+  checks with camera d's dear-frame rule (FGTS_ONE); giving the hold the
+  full pace instead was tried and did not fix it (a ten-tile edge on PRO
+  TROPHY 1: two rows and two columns a frame do not cover two ticks of the
+  car's run home plus the centre's swing), so the rule is unchanged.
+- **Cost:** ROM0 +42 B (three `jsl` hooks and the puff's phase test);
   FARCODE +927 B (the three routines and the 662-B table). Frame time: see
   §5 and HANDOFF §3 "orbit".
 
