@@ -168,6 +168,45 @@ def drawn_fwd(sy: float) -> float:
     return PIVOT_FWD + drawn_scale(sy) * (PIVOT_LINE - sy)
 
 
+# --- the finish orbit ----------------------------------------------------------
+# After the player's flag the camera orbits the car once (design.md 2.1 "The
+# finish orbit"). The camera keeps its height and distance — only the heading
+# turns, and the pivot follows from it — so the orbit radius and elevation are
+# the race camera's. ORBIT_OFFSET[t] is the heading offset (65536 = a turn)
+# added to the chase heading t race ticks after the flag: nothing for the
+# first ORBIT_FROM ticks, then a turn whose angular speed rises and falls on
+# a half-cosine over ORBIT_EASE ticks at each end, complete at ORBIT_TO,
+# behind the car again for the rest of the hold. Ticks, not frames: the hold
+# is 330 race ticks on either console (scenes/race.asm runs a sixth tick in
+# every fifth PAL frame).
+ORBIT_HOLD = 330          # = forge_gt.inc FGT_FINISH_HOLD (asserted there)
+ORBIT_FROM = 12           # ticks after the flag the camera holds the chase view
+ORBIT_TO = 318            # ...and the tick the turn is complete
+ORBIT_EASE = 72           # ticks the angular speed takes to rise, and to fall
+ORBIT_CULL = 112          # texels: a rival this close to the player's car on
+                          # both world axes is not drawn while the orbit runs
+                          # (112 - CAR_FWD: none is ever nearer the camera
+                          # than the player's car)
+
+
+def orbit_offsets() -> list[int]:
+    """ORBIT_HOLD + 1 heading offsets, unwrapped: 0 .. 65536, monotonic."""
+    n = ORBIT_TO - ORBIT_FROM
+    w = []
+    for k in range(n):
+        e = min(k + 0.5, n - k - 0.5)
+        w.append(0.5 - 0.5 * math.cos(math.pi * e / ORBIT_EASE) if e < ORBIT_EASE else 1.0)
+    total = sum(w)
+    out, acc = [], 0.0
+    for t in range(ORBIT_HOLD + 1):
+        if ORBIT_FROM < t <= ORBIT_TO:
+            acc += w[t - ORBIT_FROM - 1]
+        out.append(int(round(65536 * acc / total)))
+    assert out[0] == 0 and out[ORBIT_TO] == 65536 and out[-1] == 65536
+    assert all(b >= a for a, b in zip(out, out[1:]))
+    return out
+
+
 def tier_for(v: float) -> int:
     """the tier drawn for a car at forward distance v: thresholds sit at the
     geometric mean of neighbouring nominal distances."""

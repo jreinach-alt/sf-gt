@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -54,9 +55,36 @@ W = MemoryType.SnesWorkRam
 SR = MemoryType.SnesSaveRam
 
 
+def floor_bad(m, g, world: bytes) -> tuple:
+    """The Mode 7 map in VRAM against the world file for every tile the
+    camera can show (each other floor line, every 4th column, +-1 tile: the
+    check of tests/fgt_drive.py assert_floor_matches_world), from the
+    race's state (the origin shadows and the camera heading). Returns (bad
+    tiles, tiles checked)."""
+    import math
+    import geometry as G
+    org = g.sym("ES_FGT_M7ORG", "race")["start"]
+    px, py = struct.unpack("<2H", m.read_bytes(W, org, 4))
+    h = g.race("US_CAM_H") * G.POSES // 65536 / G.POSES * 2 * math.pi
+    f, r = (math.sin(h), -math.cos(h)), (math.cos(h), math.sin(h))
+    cx, cy = px - G.PIVOT_FWD * f[0], py - G.PIVOT_FWD * f[1]
+    m7 = m.read_bytes(MemoryType.SnesVideoRam, g.sym("ES_V_FGT_M7", "race")["start"] * 2, 128 * 128 * 2)
+    tiles = set()
+    for sy in range(G.SEAM, 224, 2):
+        v, sc = G.drawn_fwd(sy + 0.5), G.drawn_scale(sy + 0.5)
+        for sx in range(0, 257, 4):
+            u = (min(sx, 255) + 0.5 - 128) * sc
+            tx, ty = int((cx + v * f[0] + u * r[0]) // 8), int((cy + v * f[1] + u * r[1]) // 8)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    tiles.add(((tx + dx) % 512, (ty + dy) % 512))
+    bad = sum(1 for tx, ty in tiles if m7[((ty % 128) * 128 + tx % 128) * 2] != world[ty * 512 + tx])
+    return bad, len(tiles)
+
+
 def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bool = False,
          laps: int = 0, noline: bool = False, hard: bool = False, last: int = 0,
-         rocket: bool = False) -> dict:
+         rocket: bool = False, floor: int = 0) -> dict:
     """Race `event` in its stock class car on the console this process runs
     as. `seconds` > 0 stops after that much racing (and so before the flag);
     `home` scans on past the flag until the scene begins to leave;
@@ -68,6 +96,9 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
     by, hid the dearest frame). `last`: the career's last place (the grid
     slot, 1 = pole; 0 the back); `rocket`: a rocket start (field_sweep.py
     countdown_pad). The grid's frames are scanned too (before the flag).
+    `floor` > 0: every `floor`-th frame from the flag on (the finish
+    orbit), the floor-vs-world check (floor_bad): `home_floor` is
+    [(frame, bad tiles, tiles checked)].
     Returns {lines, frames, worst, top (frame, cost, ticks), dropped (frame
     numbers)} for the race up to the flag, and the same keys prefixed
     `home_` for the frames from the flag on (`home_frames` 0 if not
@@ -97,6 +128,8 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
             m.write_bytes(W, g.sym("US_LAPS")["start"], bytes((laps,)))
         rows = {False: [], True: []}
         dropped = {False: [], True: []}
+        floors = []
+        world = (play.ASSETS / f"fgt_track{g.g8('US_TRACK')}_map.bin").read_bytes() if floor else b""
         prev_f, t_prev, racing = m.read_u16(W, fr), g.race("US_TICKS"), 0
         grid_place, out_rkt = g.race("US_PLACE"), None
         i = 0
@@ -126,8 +159,10 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
             t = g.race("US_TICKS")
             rows[after].append((i, v - 225 if v >= 225 else v + lines - 225, t - t_prev))
             t_prev = t
+            if floor and g.race("US_PHASE") >= 2 and len(rows[True]) % floor == 0:
+                floors.append((i,) + floor_bad(m, g, world))
             i += 1
-    out = {"lines": lines, "grid_place": grid_place, "rocket": out_rkt}
+    out = {"lines": lines, "grid_place": grid_place, "rocket": out_rkt, "home_floor": floors}
     for after, pre in ((False, ""), (True, "home_")):
         top = sorted(rows[after], key=lambda r: -r[1])[:8]
         out.update({pre + "frames": len(rows[after]), pre + "worst": top[0][1] if top else 0,
@@ -180,6 +215,8 @@ def main() -> int:
                     help="the career's last place (SV_LAST): the grid slot, 1 = pole (0: the back)")
     ap.add_argument("--rocket", action="store_true",
                     help=f"a rocket start: B pressed {FS.ROCKET_AT} ticks before the green and held")
+    ap.add_argument("--floor", type=int, default=0,
+                    help="every N frames from the flag on (the finish orbit): the floor-vs-world check")
     ap.add_argument("--setup", action="store_true",
                     help="only the race's setup: its first forty frames from the menu's A")
     a = ap.parse_args()
@@ -193,7 +230,7 @@ def main() -> int:
               f"{r['lines']} lines ({100 * r['worst'] / r['lines']:.1f} %): {r['costs'][:12]}")
         return 0
     r = scan(a.event, a.seconds, home=not a.to_flag, two_ticks_home=a.two_ticks_home, laps=a.laps,
-             noline=a.noline, hard=a.hard, last=a.last, rocket=a.rocket)
+             noline=a.noline, hard=a.hard, last=a.last, rocket=a.rocket, floor=a.floor)
     if a.last or a.rocket:
         print(f"event {a.event}, the start: grid place {r['grid_place']} (last {a.last}), "
               f"rocket {int(a.rocket)}: (US_RKT, US_BOOST) at the green {r['rocket']}")
@@ -203,7 +240,12 @@ def main() -> int:
         print(f"event {a.event}, {what}: {r[pre + 'frames']} frames, worst {r[pre + 'worst']} of {r['lines']} lines "
               f"({100 * r[pre + 'worst'] / r['lines']:.1f} %), dropped {len(r[pre + 'dropped'])} {r[pre + 'dropped'][:5]}")
         print("  dearest (frame, lines, race ticks in it):", r[pre + "top"])
-    return 0 if not (r["dropped"] or r["home_dropped"]) else 1
+    fl = r["home_floor"]
+    if a.floor:
+        print(f"event {a.event}, the floor after the flag: {len(fl)} checks, "
+              f"{sum(1 for x in fl if x[1])} with a tile not the world's, "
+              f"{sum(x[1] for x in fl)} bad of {sum(x[2] for x in fl)} tiles checked")
+    return 0 if not (r["dropped"] or r["home_dropped"] or any(x[1] for x in fl)) else 1
 
 
 if __name__ == "__main__":

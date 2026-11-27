@@ -182,6 +182,16 @@ cam_h   = "u16@dp"       # the camera's heading: 65536 = a full turn, 0 =
 pln     = "u16"          # the badge's tally: counts of the running order that
                          # differed from the place shown, less those that agreed
                          # TICK: ok — a tally of measurements (one a frame), a debounce for the badge, not a rate
+orb     = "u16"          # the finish orbit (fgt_race.asm fgtr_orbit_far): the
+                         # heading offset in US_CAM_H on top of the chase
+                         # heading, 65536 = a turn (0 while racing)
+orbx    = "u16"          # non-zero: no finish orbit this race — the camera,
+                         # the rivals, the HUD and START after the flag as
+                         # camera d had them. Nothing in the game sets it: a
+                         # test's switch (cleared by fgtr_arm)
+orbt    = "u16"          # the orbit's HUD trim (fgt_hud.asm fgth_orbit_far):
+                         # rows of the speed / gear / minimap cleared so far
+                         # TICK: ok — a count of text rows, one a frame, not a duration
 shold   = "u16"          # frames the map streamer still waits after a rescue
                          # TICK: ok — a wait counted in frames of picture work, not a game rate
 sease   = "u16"          # ...and then frames it runs at half pace

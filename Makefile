@@ -2039,7 +2039,7 @@ FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
               fgt_save fgt_show fgt_title fgt_end
 FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
               $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
-FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc
+FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc $(FGT_MAP)/fgt_orbit.inc
 FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
 FGT_TRACKS := $(FGT_A)/fgt_world.bin $(FGT_MAP)/fgt_tracks.inc
 FGT_LINES  := $(FGT_A)/fgt_lines_st.bin $(FGT_A)/fgt_lines_cell.bin $(FGT_MAP)/fgt_lines.inc

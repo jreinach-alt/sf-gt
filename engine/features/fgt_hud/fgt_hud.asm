@@ -460,6 +460,17 @@ fgth_tick:
 @notime:
     .a16
     .i16
+    ; ---- after the flag the camera orbits the car, under the trimmed HUD:
+    ; the badge and the banner only (fgth_orbit_far parks the rest) ----------
+    lda z:US_PHASE
+    cmp #2
+    bcc :+
+    jsl fgth_orbit_far
+    bcc :+
+    jsr fgth_badge
+    jmp fgth_call
+:   .a16
+    .i16
     ; ---- a frame that ran TWO race ticks (PAL, one frame in five) is the
     ; dearest the game has. The sprites that only follow the picture — the
     ; speed digits, the corner arrow, the rev bar, the minimap's dots — keep
@@ -485,6 +496,111 @@ fgth_tick:
     jsr fgth_rev
     jsr fgth_gear
     jmp fgth_dots
+
+.pushseg
+.segment "FARCODE"
+; --- fgth_orbit_far: the HUD while the camera orbits --------------------------
+; From the flag to the results the race readout is only the finish's: the
+; position badge, LAP n/n, the final time and the FINISH banner (fgth_tick
+; still draws the badge and the banner). The speed's digits, the rev bar, the
+; corner arrow and the minimap's dots (OAM 8..23) are parked every frame,
+; and the text that goes with them — the gear's digit and the unit on row 2,
+; the minimap's cells on rows 3..8 — is blanked one row a frame (US_ORBT
+; counts the rows; not on a two-tick frame), so the flag's own frame pays for
+; none of it. The cells are written and their rows marked dirty as
+; fgt_text.asm's fgtt_putc / fgtt_touch_row do: a space is tile 0 with the
+; current attribute. Not with US_ORBX (a test's switch: camera d's HUD).
+; WIDTH-RISK: one A8 window for the row's dirty byte, a balanced sep/rep on
+; both of its paths; a pha / pla pair, both A16 (2 bytes each).
+; CONTRACT fgth_orbit_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_ORBX, US_ORBT, US_SUB
+;   out:      C set: the HUD is the orbit's (OAM 8..23 parked, a row of text
+;             blanked); C clear (US_ORBX): nothing done
+;   clobbers: A, X, N, Z, C, HD_T
+;   assumes:  called with jsl from fgth_tick in phase 2 or later
+;   tail:     rtl
+fgth_orbit_far:
+    .a16
+    .i16
+    lda a:US_ORBX
+    beq :+
+    clc
+    rtl
+:   .a16
+    .i16
+    lda #HD_PARK
+    ldx #(8 * 4)
+:   sta a:HD_OAM, x
+    inx
+    inx
+    inx
+    inx
+    cpx #(24 * 4)
+    bcc :-
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    bne @done                           ; (a two-tick frame: the next one)
+    ldx a:US_ORBT
+    cpx #(fgth_trim_end - fgth_trim_tab)
+    bcs @done                           ; every row blanked
+    lda f:fgth_trim_tab + 2, x
+    sta z:HD_T                          ; cells in the run
+    lda f:fgth_trim_tab, x              ; its first cell
+    pha
+    asl
+    tax
+    lda z:FGTT_ATTR                     ; a space: tile 0
+@cell:
+    .a16
+    .i16
+    sta f:ES_FGT_TXT_BUF_LONG, x
+    inx
+    inx
+    dec z:HD_T
+    bne @cell
+    pla
+    .repeat 5
+        lsr                             ; the cell's row
+    .endrepeat
+    tax
+    sep #$20
+    .a8
+    lda f:ES_FGT_TXT_DIRTY_LONG, x
+    bne @dirty
+    lda #1
+    sta f:ES_FGT_TXT_DIRTY_LONG, x
+    rep #$20
+    .a16
+    inc z:FGTT_PEND
+    bra @next
+@dirty:
+    .a8
+    .i16
+    rep #$20
+    .a16
+@next:
+    .a16
+    .i16
+    lda a:US_ORBT
+    clc
+    adc #4
+    sta a:US_ORBT
+@done:
+    .a16
+    .i16
+    sec
+    rtl
+; the runs of text the orbit blanks: (first cell, cells), a row each
+fgth_trim_tab:
+    .word HD_GEAR_CELL, HD_ROW2 + 30 - HD_GEAR_CELL     ; the gear, the unit
+    .repeat ::FGT_MINI_CELLS, r
+        .word (HD_MAP_ROW + r) * 32 + HD_MAP_COL, ::FGT_MINI_CELLS
+    .endrepeat
+fgth_trim_end:
+.assert HD_GEAR_CELL < HD_ROW2 + 26 && HD_ROW2 + 26 + 4 <= HD_ROW2 + 30, error, "fgt_hud: the orbit's trim misses the unit's label"
+.popseg
 
 ; fgth_gear: the gear's digit, when it changes. In/out A16 I16.
 fgth_gear:

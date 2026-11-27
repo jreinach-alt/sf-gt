@@ -910,6 +910,9 @@ fgtr_arm_far:
     stz a:US_RKTB
     stz a:US_BOOST
     stz a:US_RHOLD
+    stz a:US_ORB                        ; (the finish orbit: fgtr_orbit_far)
+    stz a:US_ORBX
+    stz a:US_ORBT
     lda #1
     sta z:US_GEAR
     sta z:US_REV                        ; idling (what the first tick would
@@ -1114,6 +1117,94 @@ fgtr_x60:
     sbc 1, s
     ply
     rts
+
+; --- fgtr_orbit_far: the camera after the flag -------------------------------
+; The finish orbit (docs/fgt/design.md 2.1 "The finish orbit"): the camera's
+; heading is the chase heading — eased onto the car's a quarter of the gap a
+; tick, as while racing — plus US_ORB, the orbit's offset for this tick of
+; the hold (fgtr_orbit_tab, from tools/fgt/geometry.py: nothing for a fifth
+; of a second, then one turn whose speed rises and falls, behind the car
+; again before the hold ends). Only the heading turns: the camera keeps its
+; height and distance, so the car stays on the car line and the floor turns
+; about it, and fgtc_tick's view angle (the car's heading less the camera's)
+; walks the car's 64 frames round. START — a fresh press, not on a catch-up
+; tick — ends the hold: phase 3, the results at the scene's next check, the
+; offset held where it was. US_ORBX (a test's switch) keeps the offset at 0
+; and leaves START unread: camera d's hold.
+; CONTRACT fgtr_orbit_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_PHASE (2 or more), US_TIMER (the hold's ticks left), US_SUB,
+;             ES_INP_PRESS, US_ORB, US_ORBX, US_CAM_H, car 0's CF_H
+;   out:      US_CAM_H, US_ORB; US_PHASE 3 on a START press in phase 2
+;   clobbers: A, X, N, Z, C, V
+;   assumes:  called with jsl from fgtr_tick, once a race tick, after
+;             fgtr_rules (which counts US_TIMER down)
+;   tail:     rtl
+fgtr_orbit_far:
+    .a16
+    .i16
+    ; ---- the chase heading: the camera less the last tick's offset ---------
+    lda z:US_CAM_H
+    sec
+    sbc a:US_ORB
+    sta z:US_CAM_H
+    lda a:CAR_H
+    sec
+    sbc z:US_CAM_H
+    cmp #$8000
+    ror
+    cmp #$8000
+    ror                                 ; arithmetic >> 2
+    bne :+
+    lda a:CAR_H                         ; inside four units: land exactly
+    sta z:US_CAM_H
+    bra @offset
+:   .a16
+    .i16
+    clc
+    adc z:US_CAM_H
+    sta z:US_CAM_H
+@offset:
+    .a16
+    .i16
+    lda #0
+    ldx a:US_ORBX
+    bne @set                            ; (a test's switch: no orbit)
+    lda z:US_SUB
+    and #FGT_SUB_CATCH
+    bne @turn                           ; (a catch-up tick takes no press)
+    lda z:ES_INP_PRESS
+    and #JOY_START
+    beq @turn
+    lda z:US_PHASE
+    cmp #2
+    bne @turn
+    lda #3
+    sta z:US_PHASE                      ; START: the results now
+@turn:
+    .a16
+    .i16
+    lda #FGT_FINISH_HOLD
+    sec
+    sbc z:US_TIMER                      ; ticks since the flag, 1..FGT_FINISH_HOLD
+    asl
+    tax
+    lda f:fgtr_orbit_tab, x
+@set:
+    .a16
+    .i16
+    sta a:US_ORB
+    clc
+    adc z:US_CAM_H
+    sta z:US_CAM_H
+    rtl
+
+.assert FGT_ORBIT_HOLD = FGT_FINISH_HOLD, error, "fgt_race: geometry.py's orbit is not timed to the finish hold"
+; the orbit's offset for each tick of the hold (0 .. a turn, wrapped to a word)
+fgtr_orbit_tab:
+    .include "fgt_orbit.inc"
+.assert * - fgtr_orbit_tab = (FGT_FINISH_HOLD + 1) * 2, error, "fgt_race: the orbit table is not one word a tick of the hold"
 .popseg
 
 ; --- fgtr_tick: one frame of the race ---------------------------------------
@@ -1222,6 +1313,16 @@ fgtr_tick:
     .i16
     jsr fgtr_engine
 @geared:
+    .a16
+    .i16
+    ; ---- after the flag the camera orbits the car (fgtr_orbit_far: the same
+    ; chase under a heading offset, and START skips to the results) ---------
+    lda z:US_PHASE
+    cmp #2
+    bcc @chase
+    jsl fgtr_orbit_far
+    bra @cam
+@chase:
     .a16
     .i16
     ; ---- the camera eases onto the player's heading: a quarter of the gap --

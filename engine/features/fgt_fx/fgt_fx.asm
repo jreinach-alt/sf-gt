@@ -131,7 +131,11 @@ fgtx_tick:
     cmp #FX_EVERY
     bcc @move
     lda z:US_PHASE
-    beq @move                           ; on the grid nothing turns
+    cmp #1
+    bne @move                           ; on the grid nothing turns; after the
+                                        ; flag the camera orbits the car, and a
+                                        ; puff is born at the rear wheels as
+                                        ; seen from behind
     lda a:CAR_SPD
     cmp #FX_SLOW
     bcc @launch

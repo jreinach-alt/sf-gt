@@ -239,6 +239,49 @@ fgtc_arm_far:
     rep #$20
     .a16
     rtl
+
+FGTC_ORB_R = FGT_ORBIT_CULL * 16        ; the cull box's half-size, 12.4 texels
+
+; --- fgtc_orbit_far: is this rival in the finish orbit's way? ---------------
+; While the camera orbits the player's car after the flag (fgt_race.asm
+; fgtr_orbit_far) it sweeps a circle CAR_FWD (57.5 texels) round the car, and
+; the field still running home drives through it: a rival that near would
+; fill the shot at tier 0 and pile its slivers onto the player's lines. So a
+; rival within FGT_ORBIT_CULL texels of the player's car on both world axes
+; (a box: 112 - 57.5 = 54.5, so no rival drawn is ever nearer the camera
+; than the player's car) is not drawn. Only the picture: the race never
+; reads it. Not with US_ORBX (a test's switch: camera d's hold).
+; CONTRACT fgtc_orbit_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       P_RX, P_RY (the rival's position less the player's, 12.4),
+;             US_ORBX
+;   out:      C set: cull it; C clear: draw it as usual
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsl from fgtc_project in phase 2 or later
+;   tail:     rtl
+fgtc_orbit_far:
+    .a16
+    .i16
+    lda a:US_ORBX
+    bne @draw
+    lda z:P_RX
+    clc
+    adc #FGTC_ORB_R
+    cmp #(FGTC_ORB_R * 2)
+    bcs @draw                           ; (unsigned: outside -R..R-1)
+    lda z:P_RY
+    clc
+    adc #FGTC_ORB_R
+    cmp #(FGTC_ORB_R * 2)
+    bcs @draw
+    sec                                 ; inside on both axes: not drawn
+    rtl
+@draw:
+    .a16
+    .i16
+    clc
+    rtl
 .popseg
 
 ; --- fgtc_tick: project, sort, pick an upload, build the OAM block ----------
@@ -405,6 +448,15 @@ fgtc_project:
     jsr fgtc_rel
     bcs @cull
     sta z:P_RY
+    ; ---- after the flag the camera orbits the player's car: a rival near it
+    ; is not drawn (fgtc_orbit_far) -------------------------------------------
+    lda z:US_PHASE
+    cmp #2
+    bcc :+
+    jsl fgtc_orbit_far
+    bcs @cull
+:   .a16
+    .i16
     ; ---- v = rel . forward + the player's own distance ---------------------
     lda z:P_RX
     ldy z:P_SIN
