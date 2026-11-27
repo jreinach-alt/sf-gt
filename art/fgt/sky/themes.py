@@ -7,11 +7,11 @@ and so on; `ramps` maps the render's material classes (0, 1, 2 diffuse,
 3 = emitters) to ramps.
 
 Panorama coordinates: x 0..511 (the near layer shows x = 128 dead ahead at
-heading 0 and 180, x = 384 at 90 and 270; the sky turns at half that
-rate), y = scanline. Camera d (2026-11-23): the sky band is lines 0..71, the
-geometric horizon line 57. Lines 0..23 are the HUD strip and stay empty;
+heading 0 and 180, x = 384 at 90 and 270; the far band, which holds
+nothing now, turns at half that rate), y = scanline. Camera d (2026-11-23):
+the sky band is lines 0..71, the geometric horizon line 57. Lines 0..23 are the HUD strip and stay empty;
 everything else is the near layer (lines 24..71), so the clouds and moons that
-had a sky of their own (lines 24..47 under the old 96-line band) now sit
+had a far layer of their own (lines 24..47 under the old 96-line band) now sit
 in the near layer's sky, painted first so the horizon scenery stands in front
 of them. The scenery itself kept its place against the horizon: every
 element is 24 lines higher than under the old camera, as the horizon is.
@@ -118,8 +118,8 @@ def paint0(c):
 
     # --- near layer: the sea ----------------------------------------------------
     sun_core, sun_rim, sun_low = (31, 30, 21), (31, 25, 11), (29, 17, 9)
-    c.disc(128.0, 81.0, 12.0, sun_rim, clip_below=HZ)
-    c.disc(128.0, 81.0, 10.0, sun_core, clip_below=HZ)
+    c.disc(128.0, float(HZ), 12.0, sun_rim, clip_below=HZ)
+    c.disc(128.0, float(HZ), 10.0, sun_core, clip_below=HZ)
     c.el("cloud_c", 104, y=42, ramps={0: [(0.5, (17, 7, 13)), (2.0, (24, 10, 12))]})   # a bar of cloud across the sun
     sea_end = banded(c, HZ, [(2, (26, 14, 10)), (2, (20, 10, 12)), (3, (14, 7, 12)), (5, (9, 5, 11))])
     # the sun's road on the water: dashes that break up and spread as they
