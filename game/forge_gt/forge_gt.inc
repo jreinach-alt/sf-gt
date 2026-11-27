@@ -420,8 +420,9 @@ FGT_STREAM_EASE = 8             ; frames the map streamer runs at half pace once
 ; TICK: ok — frames of picture work the streamer stands aside for, on either console; not a game rate
 FGT_STREAM_HOLD = 2             ; frames the map streamer waits after a rescue
 FGT_STREAM_LATE = 75            ; camera d: a frame whose race tick ends with the
-                                ; beam on this picture line or later streams one
-                                ; slice at most (race.asm, fgt_stream FGTS_ONE)
+                                ; beam on this picture line or later streams only
+                                ; once two tiles behind (race.asm, fgt_stream
+                                ; FGTS_ONE)
 FGT_SUB_CATCH   = 1 << 0        ; US_SUB: this is a frame's SECOND tick (PAL) — a
                                 ; press was taken by the first
 FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the

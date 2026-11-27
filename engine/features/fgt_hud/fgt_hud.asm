@@ -41,6 +41,7 @@ HD_DOT   = ES_FGT_HD + 34               ; the rival whose dot moves next (car * 
 .assert FGT_MINI_SLOT = (1 << 9) + (1 << 6), error, "fgt_hud: fgth_arm multiplies the track by a 576-byte minimap slot"
 .assert FGT_MINI_CELLS * FGT_MINI_CELLS <= 64 && FGT_MINI_CELLS * 8 = 48, error, "fgt_hud: fgth_dot draws a 48-px map (texel * 3 >> 8)"
 .assert FGT_WORLD_MASK = 4095, error, "fgt_hud: fgth_dot's * 3 assumes a texel below 4096"
+.assert HD_LIGHT_Y + 32 < FGT_SEAM, error, "fgt_hud: the start lights reach the floor"
 .assert (HD_MAP_ROW + FGT_MINI_CELLS) * 8 <= FGT_SEAM && HD_MAP_ROW * 8 >= FGT_HUD_LINES, error, "fgt_hud: the minimap is not inside the sky band under the HUD"
 .assert FGT_HUD_REV_OFF >= 224 && FGT_HUD_REV_R2 < 256, error, "fgt_hud: the rev bar left the HUD sheet's last two rows"
 
@@ -80,7 +81,13 @@ HD_ARROW_Y    = 26
 
 HD_LIGHT_X  = 24                        ; the three gantries, clear of the
 HD_LIGHT_DX = 56                        ; minimap on the right
-HD_LIGHT_Y  = 30
+HD_REV_Y    = 16                        ; the rev bar's sprites: lines 17..32
+HD_LIGHT_Y  = HD_REV_Y + 16 + 1         ; 33: the gantries (lines 34..65) share
+                                        ; no line with the rev bar — camera d's
+                                        ; minimap (rows 3..8) puts the cars'
+                                        ; dots on those lines, and lights,
+                                        ; rev bar and six dots on one line
+                                        ; were 36 slivers (race_rules' grid)
 HD_BANNER_Y = 50
 HD_PAUSE_Y  = 24                        ; ...the PAUSE banner's: lines 24..39,
                                         ; on the pause panel's top edge (line
@@ -1088,5 +1095,5 @@ fgth_rev_zone:
     .word HD_REV_BASE + FGT_HUD_REV_Y1, HD_REV_BASE + FGT_HUD_REV_R1
 fgth_rev_x:
     .repeat 6, I
-        .word (76 + I * 16) | (16 << 8)
+        .word (76 + I * 16) | (HD_REV_Y << 8)
     .endrepeat

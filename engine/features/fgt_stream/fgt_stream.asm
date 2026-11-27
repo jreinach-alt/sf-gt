@@ -22,10 +22,10 @@
 ; slices; the NMI hook drains them (VMAIN $00 rows / $02 cols, DAS re-armed per
 ; slot because it is single-shot).
 FGTS_SLOTS  = 2                         ; staged slices per axis per frame
-FGTS_ONE    = $FF                       ; US_SMAX: ONE slice this frame, on
-                                        ; the axis further behind (fgts_tick),
-FGTS_ONE_LAG = 2                        ; and only once it is this many tiles
-                                        ; behind
+FGTS_ONE    = $FF                       ; US_SMAX: a dear frame (fgts_tick):
+FGTS_ONE_LAG = 2                        ; nothing under this many tiles
+                                        ; behind, a slice an axis at it, the
+                                        ; full pace past it
 ; the window's centre: FGT_STREAM_AHEAD texels ahead of the Mode 7 pivot
 ; along the view (camera d), which fgtr_camera writes beside the origin
 FGT_STREAM_ORG = ES_FGT_M7ORG + 8
@@ -113,9 +113,9 @@ fgts_arm:
 ;   exit:     A16 I16
 ;   in:       FGT_STREAM_ORG — the window centre, already stepped this
 ;             frame; US_SMAX — slices an axis (FGTS_SLOTS, or 1), or
-;             FGTS_ONE: one slice in all, on the axis further behind, and
-;             none while neither is FGTS_ONE_LAG tiles behind (it is then
-;             set to 1)
+;             FGTS_ONE: none while both axes are under FGTS_ONE_LAG tiles
+;             behind, one an axis at that lag, FGTS_SLOTS past it (US_SMAX
+;             is then set to the pace used)
 ;   out:      LAST walked toward CAM one tile at a time, each entering edge
 ;             staged into a slot; ST_ROW_CNT / ST_COL_CNT bumped per slot
 ;   clobbers: A, X, Y, N, Z, C, V
@@ -137,13 +137,18 @@ fgts_tick:
     lsr
     and #511
     sta z:ST_CAM_TY
-    ; ---- FGTS_ONE (the scene, on a PAL frame that ran two race ticks): ONE
-    ; slice this frame, on the axis further behind; else up to US_SMAX rows
-    ; then up to US_SMAX columns --------------------------------------------
+    ; ---- FGTS_ONE (the scene, on a dear frame: a PAL frame that ran two
+    ; race ticks, or one whose race tick ended late): nothing while the
+    ; window is under FGTS_ONE_LAG tiles behind on both axes; at that lag a
+    ; slice an axis; past it the full pace. (One slice in all, whatever the
+    ; lag, would let the lag grow without bound over a run of late frames;
+    ; two tiles of lag show nothing stale: the window reaches 25 texels past
+    ; the farthest texel shown.) Else up to US_SMAX rows then up to US_SMAX
+    ; columns ----------------------------------------------------------------
     lda a:US_SMAX
     cmp #FGTS_ONE
     bne @both
-    lda #1
+    lda #FGTS_SLOTS
     sta a:US_SMAX
     lda z:ST_CAM_TY
     sec
@@ -154,19 +159,17 @@ fgts_tick:
     sec
     sbc z:ST_LAST_TX
     jsr fgts_absd                       ; |columns behind|
-    sta z:ST_K2
     cmp z:ST_K1
     bcs :+
     lda z:ST_K1
 :   .a16
     .i16
-    cmp #FGTS_ONE_LAG                   ; the larger lag: under FGTS_ONE_LAG
-    bcc @rest                           ; tiles, nothing this frame (the next
-    lda z:ST_K2                         ; frame's 2 + 2 takes it)
-    cmp z:ST_K1
-    bcc fgts_rows                       ; (more rows behind, or as many: a row)
-    beq fgts_rows
-    bra fgts_cols
+    cmp #FGTS_ONE_LAG                   ; the larger lag
+    bcc @rest                           ; under it: nothing this frame
+    bne @both                           ; past it: the full pace
+    lda #1
+    sta a:US_SMAX                       ; at it: a slice an axis
+    bra @both
 @rest:
     .a16
     .i16

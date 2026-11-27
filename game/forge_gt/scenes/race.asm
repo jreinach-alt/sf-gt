@@ -248,14 +248,13 @@ tick:
     ldx #1
     bra @paced
     ; ...and on any frame that ran two race ticks (PAL, one in five) the
-    ; streamer stages at most ONE slice, on the axis further behind, and
-    ; none until that axis is two tiles behind (FGTS_ONE): those frames
-    ; are the dearest the race has, and under camera d a 1 + 1 fetch (28
-    ; lines) took WORLD GP 1's pack, on a 181-line two-tick frame, to 307
-    ; of 312. The other four frames' 2 + 2 catch up: 8 slices an axis every
-    ; five frames against at most 7.7 tiles down one axis at the top speed
-    ; (10.3 texels a tick); the window reaches 25 texels past the farthest
-    ; one shown (measured: HANDOFF §3 "camera d")
+    ; streamer is asked for FGTS_ONE: nothing while the window is under two
+    ; tiles behind, a slice an axis at two, the full pace past two. Those
+    ; frames are the dearest the race has, and under camera d a 1 + 1 fetch
+    ; (28 lines) took WORLD GP 1's pack, on a 181-line two-tick frame, to
+    ; 307 of 312. The other frames' 2 + 2 catch up; the window reaches 25
+    ; texels past the farthest one shown, so a lag of two tiles shows
+    ; nothing stale (measured: HANDOFF §3 "camera d")
     ;
     ; ...and the same on a frame whose race tick ended LATE: the beam already
     ; on line FGT_STREAM_LATE or below of the picture it must finish before
