@@ -69,6 +69,7 @@ sys.path.insert(0, str(SUPERFORGE / "vendor"))
 
 import fgt_drive as D  # noqa: E402
 import gen_game_data as CAT  # noqa: E402
+import geometry as G  # noqa: E402
 import mesen_runner as MR  # noqa: E402
 import play  # noqa: E402
 from fgt_drive import SR, Session, W  # noqa: E402
@@ -397,6 +398,16 @@ def test_the_panel_is_the_front_ends_glass_and_each_option_highlighted():
             pc = piece_at(cx, cy, g["FGPM_W"], g["FGPM_H"])
             assert got == home_tiles[pc], f"cell ({cx}, {cy}): not the front end's {pc}"
             assert o["prio"] == 3, o
+        # ---- (camera d) its last rows are over the far floor: no car may be
+        # drawn over it, so every panel sprite comes before every car sprite
+        # in OAM (index is priority), and the menu's text rows end in the sky
+        # band (BG3 is not drawn below the seam) -----------------------------
+        pm, cars = s.sym("ES_O_FGT_PM_OAM", "race"), s.sym("ES_O_FGT_CAR_OAM", "race")
+        assert pm["start"] + pm["size"] <= cars["start"], "the panel is behind the cars in OAM"
+        assert (g["FGPM_ROW"] + 4) * 8 <= G.SEAM, "the menu's last row is below the seam"
+        oam = s.oam()
+        on_floor = [i for i in range(pm["start"], pm["start"] + pm["size"]) if G.SEAM <= oam[i]["y"] + 16 and oam[i]["y"] < 224]
+        assert on_floor, "the panel no longer reaches the floor: this check is moot"
         # ---- the colours: its OBJ palette holds the front end's panel colours
         pals = {o["pal"] for o, _t in cells.values()}
         assert len(pals) == 1, pals

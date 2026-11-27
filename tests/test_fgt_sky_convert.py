@@ -24,6 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "fgt" / "sky_convert.py"
 SRC = ROOT / "art" / "fgt" / "sky"
 THEMES = [t for t in range(6) if (SRC / f"sky{t}.png").exists()]
+sys.path.insert(0, str(ROOT / "tools" / "fgt"))
+import geometry as G  # noqa: E402
+
+H = G.SEAM                # the panorama's height: the sky band (camera d: 72)
+HAZE_END = int(G.line_of(0.15 * G.FAR_FWD)) + 2   # where the fog has ended
 KINDS = ("chr", "map", "pal", "grad", "backdrop")
 
 
@@ -32,13 +37,15 @@ def run(*args):
 
 
 def decode(out: Path, t: int) -> np.ndarray:
-    """An independent reader of the five blobs -> 96 x 512 RGBA."""
+    """An independent reader of the five blobs -> H x 512 RGBA (the map's
+    rows below the sky band must be the empty tile)."""
     chr_blob = (out / f"fgt_sky{t}_chr.bin").read_bytes()
     words = np.frombuffer((out / f"fgt_sky{t}_map.bin").read_bytes(), dtype="<u2")
     pal = np.frombuffer((out / f"fgt_sky{t}_pal.bin").read_bytes(), dtype="<u2")
     assert len(chr_blob) % 32 == 0 and words.size == 64 * 12 and pal.size == 32
-    img = np.zeros((96, 512, 4), dtype=np.uint8)
-    for cell, w in enumerate(int(v) for v in words):
+    img = np.zeros((H, 512, 4), dtype=np.uint8)
+    assert (words[64 * (H // 8):] == 0x0400).all(), "a map row below the sky band is not empty"
+    for cell, w in enumerate(int(v) for v in words[:64 * (H // 8)]):
         ty, tx = divmod(cell, 64)
         tile = chr_blob[(w & 0x3FF) * 32:(w & 0x3FF) * 32 + 32]
         assert len(tile) == 32, f"map cell {cell} names a tile past the CHR"
@@ -67,6 +74,9 @@ def converted(tmp_path_factory):
 
 def test_sources_present():
     assert THEMES == list(range(6)), f"expected six sky themes in {SRC}, found {THEMES}"
+    # (camera d) the far parallax band is the HUD strip: nothing can be drawn
+    # there, so nothing can straddle the parallax seam either
+    assert G.SKY_SPLIT == G.HUD_LINES and H == 72
 
 
 @pytest.mark.parametrize("t", THEMES)
@@ -86,8 +96,12 @@ def test_blob_sizes_and_fields(converted, t):
     assert pal[0] == 0 and pal[16] == 0 and not (pal & 0x8000).any()
     grad = np.frombuffer((converted / f"fgt_sky{t}_grad.bin").read_bytes(), dtype=np.uint8).reshape(224, 3)
     assert grad.max() <= 31
-    assert not grad[144:].any(), "the floor haze must have faded out by line 144"
-    assert (grad[95] == grad[96]).all(), "the gradient must be continuous across the Mode 7 seam"
+    assert not grad[HAZE_END:].any(), f"the floor's fog must have faded out by line {HAZE_END}"
+    # (camera d) the fog's add rises toward the seam, line by line, and the
+    # seam line carries it: the floor's far edge is the hazed one
+    floor = grad[G.SEAM:HAZE_END].astype(int).sum(axis=1)
+    assert (np.diff(floor) <= 0).all(), "the fog does not thin out with nearness"
+    assert floor[0] >= 6, f"the seam line's fog is too faint: {grad[G.SEAM].tolist()}"
 
 
 @pytest.mark.parametrize("t", THEMES)
@@ -101,15 +115,15 @@ def test_decodes_back_to_the_source(converted, t):
 
 @pytest.mark.parametrize("t", THEMES)
 def test_far_ground_matches_the_floor_edge(converted, t):
-    """The panorama's last line is the theme's ground colour plus the haze of
-    line 96 — what the Mode 7 floor's far edge shows over that ground."""
+    """The panorama's last line is the theme's ground colour plus the fog of
+    the seam line — what the Mode 7 floor's far edge shows over that ground."""
     spec = json.loads((SRC / f"grad{t}.json").read_text())
     grad = np.frombuffer((converted / f"fgt_sky{t}_grad.bin").read_bytes(), dtype=np.uint8).reshape(224, 3)
-    want = [min(31, spec["ground"][i] + int(grad[96, i])) for i in range(3)]
+    want = [min(31, spec["ground"][i] + int(grad[G.SEAM, i])) for i in range(3)]
     want8 = [(v << 3) | (v >> 2) for v in want]
-    row = decode(converted, t)[95]
-    assert (row[:, 3] == 255).all(), "line 95 must be opaque end to end"
-    assert (row[:, :3] == want8).all(axis=-1).all(), f"line 95 is not uniformly {want8}"
+    row = decode(converted, t)[H - 1]
+    assert (row[:, 3] == 255).all(), f"line {H - 1} must be opaque end to end"
+    assert (row[:, :3] == want8).all(axis=-1).all(), f"line {H - 1} is not uniformly {want8}"
 
 
 def test_deterministic_and_check_mode(converted, tmp_path):
@@ -148,10 +162,9 @@ def _source(tmp_path, mutate_png=None, mutate_json=None):
 def _noise(px):
     # two legal colours, but every cell a different pattern: 384 unique tiles
     rng = np.random.default_rng(7)
-    m = rng.integers(0, 2, (48, 512), dtype=np.uint8)
-    px[24:48] = 0
-    px[48:96, :, :3] = np.where(m[..., None] == 1, 255, 0)
-    px[48:96, :, 3] = 255
+    m = rng.integers(0, 2, (H - 24, 512), dtype=np.uint8)
+    px[24:H, :, :3] = np.where(m[..., None] == 1, 255, 0)
+    px[24:H, :, 3] = 255
 
 
 def _many_colours(px):
@@ -164,11 +177,11 @@ def _many_colours(px):
     ("half alpha", lambda px: px.__setitem__((60, 5, 3), 128), None, "alpha must be 0 or 255"),
     ("hud strip", lambda px: px.__setitem__((10, 5), [255, 255, 255, 255]), None, "HUD strip"),
     ("off-grid colour", lambda px: px.__setitem__((60, 5), [250, 3, 77, 255]), None, "5-bit"),
-    ("seam straddle", lambda px: px.__setitem__((slice(47, 49), 5), [255, 255, 255, 255]), None,
-     "parallax seam"),
     ("tile budget", _noise, None, "budget"),
     ("colours in a tile", _many_colours, None, "colours"),
-    ("haze too long", None, lambda s: s["stops"].__setitem__(-1, [223, 1, 0, 0]), "haze"),
+    ("haze too long", None, lambda s: (s["fog"].__setitem__("haze", "keep"),
+                                       s["stops"].__setitem__(-1, [223, 1, 0, 0])), "haze"),
+    ("fog too near", None, lambda s: s["fog"].__setitem__("from", 0.1), "fog"),
     ("stop range", None, lambda s: s["stops"].__setitem__(0, [0, 40, 0, 0]), "0..31"),
     ("no line 0", None, lambda s: s["stops"].pop(0), "line 0"),
 ])

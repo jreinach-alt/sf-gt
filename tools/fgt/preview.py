@@ -16,7 +16,7 @@ the engine's own emulator screenshots are the ground truth once it runs.
             a 512-B file is taken as the whole CGRAM instead
   --x --y   world position of the PLAYER CAR's ground point (texels)
   --heading camera heading in degrees, 0 = north (-y), clockwise positive
-  --sky     a 512x96 RGBA image: the horizon panorama (transparent = sky)
+  --sky     a 512 x SEAM RGBA image: the horizon panorama (transparent = sky)
   --grad    224*3 B: per-scanline fixed-colour add, R G B each 0..31
   --car     an RGBA sprite pasted with its bottom-centre ANCHOR on the car line
 """
@@ -69,8 +69,8 @@ def render(map_ids, tiles, cgram, x, y, heading_deg, sky=None, grad=None,
     cy = y - fy * G.CAR_FWD
     sx = np.arange(G.SCREEN_W) - 128.0
     for sy in range(G.SEAM, G.SCREEN_H):
-        v = G.fwd_at(sy)
-        s = G.scale_at(sy)
+        v = G.drawn_fwd(sy)                 # (the pair-shared rows as drawn)
+        s = G.drawn_scale(sy)
         wx = cx + fx * v + rx * sx * s
         wy = cy + fy * v + ry * sx * s
         ix = np.floor(wx).astype(np.int64) % G.WORLD_PX

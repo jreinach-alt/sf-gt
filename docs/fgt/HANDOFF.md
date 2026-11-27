@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-23, int20: the revisits and the SPARRA RS's two frame sets on one 6 MB image)
+# SUPERFORGE GT — handoff (updated 2026-11-23, camera d: the owner's camera and distance fog, on int20)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,168 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**camera d: the owner's camera, distance fog** (`claude/fgt-camera-d`, from
+int20 `c674141e`; ROM `015caf27968b23849e0cf6ad0511c267`, silent `84d6455ac9ddc19544ea75a53091230f`,
+`<resume>/builds/superforge_gt_camd_015caf27.sfc` / `..._silent_84d6455a.sfc`;
+the study and its prototype: `<resume>/camera_proto/camera_options.md`,
+`claude/fgt-camera-proto`). design.md §2 and §2.1 say what the camera is.
+
+- **The camera** (`tools/fgt/geometry.py`): seam 72 (the sky band 32 % of
+  the screen), horizon 57, focal 224 (a 59.5° lens), 37.2 texels up, the
+  car on line 202, far clip **556 texels** (int20 390). Floor lines showing
+  ground beyond 150 texels: 41 (24). The car frames are int20's: each tier
+  0.3..1.1° steeper than rendered (`RENDER_H_CAM` / `RENDER_FOCAL` keep the
+  art's camera for a re-render).
+- **Pose rows shared in pairs** (the 152-line floor in 128-row, 512-B poses,
+  the blob 256 KB as before): at most 0.23 of a line and 0.54 px at the
+  screen's edge off the pinhole (`test_fgt_tools::test_the_pair_shared_floor_rows_stay_within_a_quarter_line_of_the_pinhole`).
+  One index table for both matrix channels, 24 pointers rewritten in VBlank
+  on a pose change.
+- **The streamed window 160 texels ahead** of the pivot (`fgtr_camera`
+  writes it, `fgt_stream`, its arm and the seed upload read it).
+- **Sky / HUD:** the six panoramas recomposed at 512 × 72 (scenery against
+  the horizon as before; clouds and moons in the near layer's sky — the old
+  far layer would be under the HUD), the gradients' stops redrawn, the
+  minimap 6 × 6 cells on rows 3..8 (48 px, a texel × 3 >> 8), the pause
+  panel where it was with its sprites IN FRONT of the cars in OAM (28..51,
+  the cars 52..87: its last two rows are over the far floor). The start
+  lights hang from line 34 (was 31), under the rev bar's last line: on the
+  grid the gantries, the rev bar and the map's dots on one line were 36
+  slivers (race_rules' whole-race check: 64 opaque pixels of a gantry lost
+  a frame through the countdown); now at most 26. The banners and the
+  arrow keep their lines (all inside the sky band).
+- **Fog:** gradient data on the three COLDATA channels (no CPU, no channel),
+  ramping from 15 % of the far clip to k × what takes the theme's ground to
+  the sky's horizon colour (design.md §2.1; per-theme table in the fog
+  commit `f13d0013`). 54–68 of 152 floor lines carry an add ≥ 2 (int20's
+  haze: 26–32 of 128). **A deviation from the brief, for the owner:** the
+  brief says "K × each theme's horizon colour"; that overshoots the sky
+  (SUNSET BAY's grass went lime-yellow, (31, 31, 9) against the sky's (31,
+  22, 9)), so C is the horizon sky colour less the ground. One json key
+  (`"colour"`) restores the prototype's look per theme.
+- **ROM:** +640 B (the projection tables 800 → 960 entries); assets
+  289,864 B free (int20 290,504); the sky's claims unchanged (the map keeps
+  its 12-row slot, three rows empty). ROM0 1,510 B free (int20 1,827;
+  FGT_PROFILE 1,120), FARCODE 16,921 B free (17,001).
+- **Frame time** (profiled: `FGT_PROFILE` stamps on every frame of WORLD
+  GP 1 and 2, int20 against d on the same frames). Camera d adds no new
+  kind of work: its dear frames were two-tick frames that the streamer's
+  tile crossings landed on (+9..+28 lines; WORLD GP 1 PAL reached **307 of
+  312** at the pack's start before this), a car-frame upload in VBlank more
+  often (cars 17 % larger, drawn to 556 texels), and the window centre's
+  two multiplies (+1.5 lines a frame). Won back: the centre by two shifts
+  (`fgtr_ahead`); on a PAL two-tick frame, and on any frame whose race tick
+  ends with the beam past picture line 75 (`FGT_STREAM_LATE`: on NTSC the
+  launch frame met a row and a column, 257 of 262 on STREET CUP 2), the
+  streamer gets FGTS_ONE: nothing while under two tiles behind, a slice an
+  axis at two, the full pace past two (a first version took one slice in
+  all whatever the lag, which bounds nothing over a run of late frames).
+  **PAL did not need option c.**
+
+  The frame table (`frame_scan.py E --noline`, PAL also `--two-ticks-home`;
+  the pack driver on every event, the stock class car; int20 `b61e2ffd`
+  against camera d `bd6d021a`; the final ROM `015caf27` differs from it only
+  in SUNSET BAY's panorama, and scans WORLD GP 1 PAL and STREET CUP 3 NTSC
+  the same, 289 / 243 and 241 / 156):
+
+  | event (layout) | PAL to the flag int20 / d | PAL after the flag (two ticks) int20 / d | NTSC to the flag int20 / d | NTSC after the flag int20 / d | dropped |
+  |---|---|---|---|---|---|
+  | 0 ROOKIE CUP 1 | 275 / **267** (-8) | 214 / **224** (+10) | 227 / **225** (-2) | 160 / **175** (+15) | 0 |
+  | 1 ROOKIE CUP 2 | 276 / **260** (-16) | 227 / **229** (+2) | 223 / **224** (+1) | 166 / **168** (+2) | 0 |
+  | 2 ROOKIE CUP 3 | 278 / **273** (-5) | 228 / **233** (+5) | 236 / **235** (-1) | 172 / **174** (+2) | 0 |
+  | 3 STREET CUP 1 | 266 / **265** (-1) | 218 / **220** (+2) | 243 / **239** (-4) | 162 / **163** (+1) | 0 |
+  | 4 STREET CUP 2 | 282 / **286** (+4) | 219 / **253** (+34) | 234 / **234** (+0) | 180 / **179** (-1) | 0 |
+  | 5 STREET CUP 3 | 281 / **269** (-12) | 211 / **223** (+12) | 223 / **241** (+18) | 161 / **156** (-5) | 0 |
+  | 6 PRO TROPHY 1 | 279 / **265** (-14) | 251 / **245** (-6) | 239 / **233** (-6) | 167 / **177** (+10) | 0 |
+  | 7 PRO TROPHY 2 | 280 / **273** (-7) | 226 / **249** (+23) | 238 / **235** (-3) | 167 / **168** (+1) | 0 |
+  | 8 PRO TROPHY 3 | 290 / **279** (-11) | 227 / **245** (+18) | 229 / **236** (+7) | 176 / **175** (-1) | 0 |
+  | 9 WORLD GP 1 | 290 / **289** (-1) | 241 / **243** (+2) | 244 / **236** (-8) | 177 / **184** (+7) | 0 |
+  | 10 WORLD GP 2 | 295 / **277** (-18) | 241 / **260** (+19) | 238 / **232** (-6) | 173 / **174** (+1) | 0 |
+  | 11 GRAND FINAL | 278 / **265** (-13) | 234 / **237** (+3) | 228 / **232** (+4) | 166 / **174** (+8) | 0 |
+
+  None dropped on either console on any event. PAL's worst is now 289
+  (WORLD GP 1; int20's 295, WORLD GP 2); NTSC's 241 (STREET CUP 3; int20's
+  244, WORLD GP 1). After the flag, with every PAL frame two ticks, the
+  streamer catches up at the full pace once two tiles behind: up to 260
+  (WORLD GP 2; int20 241). Before the frame-time work camera d measured 307 of 312
+  on WORLD GP 1 PAL and 257 of 262 on STREET CUP 2 NTSC.
+- **Streaming under d** (scratch `rescue_check.py`: the scripted driver, PAL
+  for the two-tick frames, every 4th frame every world tile the camera can
+  show against the VRAM map — `assert_floor_matches_world`'s check —
+  plus SELECT every 500 frames and the map checked every frame after it
+  until clean): all twelve events on PAL before the late-frame rule (654
+  checks each); with it WORLD GP 1, WORLD GP 2, GRAND FINAL and STREET CUP 2
+  on PAL and WORLD GP 1, STREET CUP 2 and GRAND FINAL on NTSC, and on the
+  final streaming code WORLD GP 1 and GRAND FINAL on both consoles (545
+  checks each): **0 frames with a stale or wrapped tile**, 0 rescue frames
+  stale (127 rescues, the car back on the line). NEON HARBOR's split
+  (STREET CUP 1, PRO TROPHY 3) and the reversed GRAND FINAL among them. A harsher rescue — steered off the road for 90
+  frames, then SELECT, eight times on ROOKIE CUP 1 — left 17 far tiles
+  stale for 5 frames once (the window's centre jumped 115 texels with the
+  heading; int20, the same pads: 0). The map waits FGT_STREAM_HOLD frames
+  after a rescue on either camera; recorded, not changed.
+- **Balance:** none. The camera never touches the race: the same scripted pads on int20 and on
+  camera d (`7fda8505`'s ROM and the final one; `race_record.py`, the pack driver, every frame of the race and
+  the run home: the race tick and each car's X, Y, sub-texel, heading,
+  speed, lap and place) give the same record frame for frame on ROOKIE CUP
+  1 NTSC (7,471 frames; the player's flag on tick 7,143, places
+  2-5-0-4-3-1 alike) and WORLD GP 1 PAL (9,975 frames; flag on tick
+  11,642). The one field that differs is the player's own CF_HOME, a
+  follower's field the player never writes or reads, holding a constant
+  left from before the race (53572 / 531).
+- **Gates** on the final ROM: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+  (47,041 B of code identical), `cleanroom`, `width-check`, `tick-check`,
+  `time-check`, `map-check`, `register` — each exit 0.
+- **Tests** (at most three processes). Verbatim:
+
+  ```
+  (bd6d021a: the final ROM but for SUNSET BAY's sun; three processes, other
+  sessions' emulators also running — load 7..9)
+  tests/test_forge_gt_race_rules.py:                     22 passed in 1903.12s (0:31:43)
+  tests/test_forge_gt_race_view.py:                      30 passed in 903.95s (0:15:03)
+  tests/test_fgt_revisits.py -k 'not cannot_be_cut and not target_rows': 22 passed, 36 deselected in 807.22s (0:13:27)
+  tests/test_forge_gt_pause_menu.py:                     10 passed in 1129.66s (0:18:49)
+  tests/test_forge_gt_split.py:                          10 passed, 2 errors in 1098.83s (0:18:18)
+  tests/test_forge_gt_stopped.py:                        8 passed in 2474.86s (0:41:14)
+  tests/test_forge_gt_laptimes.py:                       12 passed in 1568.78s (0:26:08)
+  tests/test_forge_gt_frontend.py:                       5 failed, 41 passed in 774.31s (0:12:54)
+  tests/test_forge_gt_ending.py:                         14 passed in 819.16s (0:13:39)
+  tests/test_forge_gt_intro.py:                          19 passed in 248.99s (0:04:08)
+  tests/test_fgt_tools.py:                               1 failed, 22 passed in 1487.20s (0:24:47)
+  tests/test_fgt_tracks.py:                              86 passed in 94.34s (0:01:34)
+  tests/test_fgt_exhirom.py:                             12 passed in 7.94s
+  tests/test_forge_gt_rom0.py:                           21 passed in 102.72s (0:01:42)
+  tests/test_fgt_sky_convert.py:                         30 passed in 8.28s
+
+  (015caf27, the final ROM)
+  tests/test_forge_gt_race_view.py:                      30 passed in 933.33s (0:15:33)
+  tests/test_forge_gt_split.py:                          12 passed in 1786.76s (0:29:46)
+  tests/test_forge_gt_frontend.py:                       46 passed in 783.77s (0:13:03)
+  (int20's tree, c674141e)
+  tests/test_fgt_tools.py -k lap_table:                  1 failed, 21 deselected in 3.37s
+  ```
+  The reds: `test_fgt_tools::test_the_lap_table_is_the_catalogues_and_the_classes_overlap_on_the_road`
+  is red on int20's tree too (PINE RIDGE: the HALCYON C maxed 56.22 s is not
+  2 % slower than the quickest stock A, 55.22 s — `tuning_laps.json` and
+  the catalogue, which this branch does not touch; int20 did not run the
+  module). The frontend's five and the split's two errors were "scene 1
+  never arrived" / "START did not skip the intro" under load — int20's
+  open item 3, the same tests — and all passed on the final ROM with the
+  machine quieter. Earlier rounds on this branch found and fixed three real
+  ones: the cars' OAM block (race_view), the start lights' slivers
+  (race_rules' two whole races) and two revisit tests that bake int20's
+  view (a check 9 frames after a rescue; differing tiles counted out to 556
+  texels).
+- **Screenshot sheets** (int20 against d, the same race and frame: the grid,
+  a straight and a corner on every circuit and two revisit layouts — PINE
+  RIDGE's logging road, the reversed GRAND FINAL):
+  `<resume>/camd_shots/camd_e00.png` .. `camd_e05.png` (the six circuits'
+  first events), `camd_e10.png` (WORLD GP 2) and `camd_e11.png` (GRAND
+  FINAL), from the final ROM. The HUD's clock can read a hundredth or two
+  apart on the two ROMs on the same frame (a text patch waiting its upload);
+  the race tick counts are equal (checked: tick 1,100 at racing frame 900
+  on both).
 
 **int20: the revisits and the SPARRA RS's two frame sets on one 6 MB image**
 (`claude/fgt-int20`, from `claude/fgt-revisits` `181a350d` with
@@ -1313,6 +1475,36 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**camera d's open items**:
+0. **The owner's play-test of camera d** (`<resume>/builds/superforge_gt_camd_015caf27.sfc`),
+   with the sheets in `<resume>/camd_shots/`. Things only eyes can settle:
+   the fog's strength per circuit (one json number a theme), its colour
+   (below), and the clouds and moons now in the near layer.
+1. **The fog's colour is not the brief's** "K × each theme's horizon
+   colour": that overshot the sky on every bright theme (SUNSET BAY's far
+   grass lime-yellow against a gold sky), so the add is what takes the
+   ground to the sky's horizon colour. `grad<t>.json` `"fog": {"colour"}`
+   puts any theme back to the prototype's look; NEON HARBOR already has its
+   own colour.
+2. **The sky lost its far parallax layer.** Under a 72-line band the old
+   far layer (lines 24..47) sits under the HUD, so the clouds and moons
+   are painted into the near layer behind the scenery and turn with it.
+   A two-speed sky again would need the clouds in a strip above the
+   tallest scenery (about 6 lines on most themes) or the HUD made opaque.
+3. **A rescue off the road can show far tiles stale for a few frames**
+   (17 tiles at the horizon for 5 frames once in eight off-road rescues on
+   ROOKIE CUP 1; int20 0 with the same pads): the window's centre jumps
+   with the heading the rescue sets. The map's FGT_STREAM_HOLD wait is the
+   same on both cameras. Under the fog's strongest band; not changed.
+4. **The orbit (next sprint) moves the window centre around a 160-texel
+   circle** as the camera turns; at the prototype's 1.1° a tick that is
+   ~3.4 texels a tick — inside the streamer's pace, not yet measured on
+   this build.
+5. **Not run here:** `test_forge_gt_region` (its start-frame probe asserts
+   under 95 %, 249 of 262; the launch frame in the scans was 234 and 236 on
+   STREET CUP 2 and WORLD GP 1 NTSC, so it should hold), round 4,
+   `test_forge_gt_lines`, the long shortcut tests and the row shards.
 
 **int20's open items**:
 0. **The owner's play-test of the merged ROM** (`<resume>/builds/superforge_gt_int20_b61e2ffd.sfc`):

@@ -10,6 +10,7 @@ under a car, the rendered picture.
 """
 from __future__ import annotations
 
+import math
 import struct
 import sys
 from pathlib import Path
@@ -190,7 +191,13 @@ def test_pro_trophy_1_streams_the_narrow_floor_and_shows_it():
             D.assert_floor_matches_world(s, SUNSET_REV, f"frame {f}")
             checks[0] += 1
             if f >= 600:
-                tiles = D.visible_tiles(camera(s))
+                # (camera d sees 556 texels ahead: count only the differing
+                # tiles within 250 texels, which a stopped car still shows
+                # at more than a pixel a texel — the far ones are fog-thin)
+                cam = camera(s)
+                tiles = [t for t in D.visible_tiles(cam)
+                         if math.hypot(((t[0] * 8 + 4 - cam[0] + 2048) % WORLD) - 2048,
+                                       ((t[1] * 8 + 4 - cam[1] + 2048) % WORLD) - 2048) <= 250]
                 differ = [t for t in tiles if w6[t[1] * 512 + t[0]] != w0[t[1] * 512 + t[0]]]
                 if len(differ) >= 60:
                     picked[0] = True
@@ -666,12 +673,21 @@ def test_the_grand_final_is_raced_the_other_way_round():
         path = s.g.load_path(GC_REV)
         worst = [0]
 
+        rescued = [-999]
+
         def on_frame(f, g):
             if g.race("US_PHASE") != 1:
                 return
             worst[0] = max(worst[0], g.race("US_WRONG"))
             c = g.cars()[0]
-            if f % 90 == 0:
+            if g.race("US_EV") & (1 << 9):
+                rescued[0] = f
+            # (a rescue moves the car and turns the camera: the map catches up
+            # over the frames after it — FGT_STREAM_HOLD, then the eased pace —
+            # and under camera d the window centre, 160 texels ahead, swings
+            # with the heading the rescue sets; the check waits it out, as
+            # race_view's drive_leg does)
+            if f % 90 == 0 and f - rescued[0] > 40:
                 D.assert_floor_matches_world(s, GC_REV, f"frame {f}")
             if f == 200:
                 s.screenshot(out / "grand_final_reversed_start_away.png")

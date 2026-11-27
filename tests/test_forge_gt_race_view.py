@@ -15,7 +15,7 @@ region and compares it with something the engine did not compute:
              composited result of Mode 7 + HDMA matrix + colour math
   sky        BG2 tiles in VRAM against the sky converter's file; the
              panorama's measured shift in the screenshot against the heading
-             change (far rows at half the near rows' rate)
+             change (camera d: every row under the HUD is the near layer)
   cars       OAM boxes per car (palette n is car n) against the pinhole
              projection of the cars' world positions; the OBJ slot's tiles
              against the frame in the ROM image; CGRAM against the palette
@@ -603,12 +603,16 @@ def test_sky_tiles_reach_vram_and_the_panorama_follows_the_heading(tmp_path):
                     best, best_err = d, err
             return best
 
-        near = shift(60, 94)                     # the horizon rows
+        # (camera d) the band under the HUD is all near layer: the horizon
+        # rows and the clouds above them move together, at the panorama's
+        # rate; the far band is the HUD strip and draws nothing
+        assert G.SKY_SPLIT == G.HUD_LINES
+        near = shift(G.SKY_SPLIT + 12, G.SEAM - 2)   # the horizon rows
         assert abs(near - near_px) <= 2, \
             f"the panorama moved {near} px for a heading change worth {near_px:.1f}"
-        far = shift(26, 46)                      # the cloud rows: half rate
-        assert abs(far - near_px / 2) <= 2, \
-            f"the far rows moved {far} px; half of {near_px:.1f} was expected"
+        top = shift(G.SKY_SPLIT + 2, G.SKY_SPLIT + 22)   # the clouds' rows
+        assert abs(top - near_px) <= 2, \
+            f"the cloud rows moved {top} px; {near_px:.1f} was expected (the near layer)"
 
 
 # =============================================================================
@@ -966,14 +970,15 @@ def test_the_cars_sprites_stay_in_their_oam_block_with_a_sparra_rs():
     """The driver is drawn without a sprite of its own (the frames hold him;
     the frame set seats him), so a race of SPARRAs uses exactly the OAM the cars
     always had: every sprite drawn in a car's palette is in the cars' block
-    (OAM 28..63), and no sprite of the block uses another subsystem's
-    palette (6: the HUD and effects, 7: the pause panel)."""
+    (OAM 52..87 since camera d put the pause panel in front of them), and no
+    sprite of the block uses another subsystem's palette (6: the HUD and
+    effects, 7: the pause panel)."""
     with Session() as s:
         s.g.boot_to_home()
         s.g.poke_career(credits=50000, model=1, prog=11)
         s.g.enter_event(1, settle=40)
         lo = s.sym("ES_O_FGT_CAR_OAM", "race")
-        assert (lo["start"], lo["size"]) == (28, 36)
+        assert (lo["start"], lo["size"]) == (52, 36)
         to_green(s, pad={"b": True})
         drawn = 0
         for f in range(300):
@@ -1216,9 +1221,14 @@ def test_start_lights_count_down_in_sprites_and_go_green():
 
 def test_the_minimap_is_the_circuit_and_each_dot_sits_on_it():
     """The map's tiles in the text CHR and its cells on the BG3 map are the
-    packed minimap; the dots (OAM 18..23) are where the cars are, and where
-    the dot is, the circuit's own picture has road — the dot rides the line."""
+    packed minimap — camera d's 6 x 6 cells (48 px) on text rows 3..8, the
+    sky band under the HUD; the dots (OAM 18..23) are where the cars are
+    (texel x 3 >> 8), and where the dot is, the map's own picture has road
+    — the dot rides the line."""
     robj = D.equates(D.GEN / "fgt_tracks.inc")
+    n = robj["FGT_MINI_CELLS"]
+    row0, col0 = 3, 25                           # fgt_hud.asm HD_MAP_ROW / HD_MAP_COL
+    assert (row0 + n) * 8 <= G.SEAM and row0 * 8 >= G.HUD_LINES
     with Session() as s:
         race(s, event=4)
         track = s.u8("US_TRACK")
@@ -1229,19 +1239,19 @@ def test_the_minimap_is_the_circuit_and_each_dot_sits_on_it():
         got = s.vram(s.at("ES_V_FGT_TXT_CHR", "race") + 96 * 8, ntiles * 16)
         assert got == blob[:ntiles * 16], "the minimap tiles in VRAM are not the packed ones"
         tm = s.at("ES_V_FGT_TXT_MAP", "race")
-        for r in range(8):
-            cells = [w & 0x3FF for w in s.vram_words(tm + (4 + r) * 32 + 23, 8)]
-            want = [0 if c == 0 else 95 + c for c in blob[ntiles * 16 + r * 8:ntiles * 16 + r * 8 + 8]]
+        for r in range(n):
+            cells = [w & 0x3FF for w in s.vram_words(tm + (row0 + r) * 32 + col0, n)]
+            want = [0 if c == 0 else 95 + c for c in blob[ntiles * 16 + r * n:ntiles * 16 + r * n + n]]
             assert cells == want, f"minimap row {r}"
-        # the art's own picture: road pixels of the 64x64 map
-        art = (D.ASSETS / f"fgt_track{track}_mini.bin").read_bytes()
+        # the map's own picture, as VRAM holds it: its lit pixels
         road = set()
-        for t in range(64):
+        for cell in range(n * n):
+            k = blob[ntiles * 16 + cell]
             for y in range(8):
-                p0, p1 = art[t * 16 + y * 2], art[t * 16 + y * 2 + 1]
+                row = 0 if k == 0 else blob[(k - 1) * 16 + y * 2]
                 for x in range(8):
-                    if ((p0 >> (7 - x)) & 1) | (((p1 >> (7 - x)) & 1) << 1) in (1, 2):
-                        road.add(((t % 8) * 8 + x, (t // 8) * 8 + y))
+                    if row & (0x80 >> x):
+                        road.add(((cell % n) * 8 + x, (cell // n) * 8 + y))
         to_green(s)
         checked = 0
         for _ in range(30):
@@ -1259,14 +1269,14 @@ def test_the_minimap_is_the_circuit_and_each_dot_sits_on_it():
             dots = s.oam()[18:24]
             # the player's dot moves every frame; a rival's within five
             c, o = cars[0], dots[0]
-            cx, cy = o["x"] + 3 - 184, o["y"] + 1 + 3 - 32
-            assert (cx, cy) == (c["X"] >> 6, c["Y"] >> 6), "the player's dot is not at the car"
+            cx, cy = o["x"] + 3 - col0 * 8, o["y"] + 1 + 3 - row0 * 8
+            assert (cx, cy) == ((c["X"] * 3) >> 8, (c["Y"] * 3) >> 8), "the player's dot is not at the car"
             assert o["tile"] == robj["FGT_ROBJ_DOT_PLAYER"]
             assert any((cx + dx, cy + dy) in road for dx in (-1, 0, 1) for dy in (-1, 0, 1)), \
                 f"the player's dot at {(cx, cy)} is off the drawn circuit"
-            for n in range(1, 6):
-                o = dots[n]
+            for k in range(1, 6):
+                o = dots[k]
                 assert o["tile"] == robj["FGT_ROBJ_DOT_RIVAL"]
-                cx, cy = o["x"] + 3 - 184, o["y"] + 1 + 3 - 32
-                assert abs(cx - (cars[n]["X"] >> 6)) <= 1 and abs(cy - (cars[n]["Y"] >> 6)) <= 1
+                cx, cy = o["x"] + 3 - col0 * 8, o["y"] + 1 + 3 - row0 * 8
+                assert abs(cx - ((cars[k]["X"] * 3) >> 8)) <= 1 and abs(cy - ((cars[k]["Y"] * 3) >> 8)) <= 1
         assert checked >= 24, f"only {checked} of 30 samples fell outside a rescue: the test saw too little"

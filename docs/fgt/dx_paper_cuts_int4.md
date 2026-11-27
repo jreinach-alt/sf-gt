@@ -1695,3 +1695,67 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   non-conflict.** Take either side's block, regenerate, and the 51 claim
   sites come out in the allocator's order; the build's own `.assert`s
   confirm every one.
+
+## camera d — the owner's camera, distance fog (2026-11-23)
+
+- **surprise / MEDIUM — the sky recipe still had a line number of the old
+  camera.** `themes.py` writes most of its placements against `HZ`, but
+  PINE RIDGE's ground strip started on a literal line 92. Moving the horizon
+  by 24 left the 72-line panorama's last three lines clear (the gradient
+  showing through under the pines). The compose step accepted it;
+  `test_fgt_sky_convert`'s far-ground check caught it. A recipe written in
+  horizon-relative and seam-relative lines only (and a compose-time check
+  that the last line is opaque end to end) would have made it a build
+  error. ~15 min.
+- **surprise / MEDIUM — a profile comparison of two builds needs the frames
+  aligned, and a dropped frame shifts every frame after it.** The first
+  WORLD GP 1 profile pair (int20 against camera d) read as "+83 lines of
+  race tick" on dozens of frames: the d profile build (slower by its
+  stamps) overran one two-tick frame, so its two-tick frames fell one frame
+  later from there on. Compare stage costs only after checking each frame's
+  tick count matches (the scratch `prof_cmp.py` now does; worth a
+  `tools/fgt/` tool beside `frame_scan.py`). ~20 min.
+- **easy / MEDIUM — a per-frame stage profile of a whole race was the
+  lever.** `FGT_PROFILE` + reading `US_PROF` after every frame of
+  `frame_scan.py`'s race, for both builds, named the cost (the streamer's
+  tile crossings landing on two-tick frames) in one run; the camera study's
+  "+16..+23, not separated" was settled in ten minutes. Worth promoting to
+  `tools/fgt/prof_scan.py` with a `--cmp` mode.
+- **clunky / LOW — `pkill -f <pattern>` killed its own shell again**
+  (HANDOFF §5 warns of it; the pattern was in the same command line). Kill
+  by PID. ~2 min.
+- **clunky / LOW — a scratch path collided with an old file:** `scratchpad/
+  prof` was a leftover cProfile dump from an earlier session, so `mkdir -p
+  prof` failed and a profile pair wrote nowhere (its `>` redirections into
+  `prof/...` failed silently in the background). ~10 min.
+- **clunky / LOW — the worktree guard refuses heredoc Python that names
+  the worktree's own path, and `git archive | tar` pipes.** Scripts written
+  to files ran fine; `git archive -o FILE` then `tar` as two calls ran.
+- **clunky / LOW — the brief named "`lines_watch` projections"; there are
+  none** (`lines_watch.py` reads rivals' lines, not the screen). Nothing to
+  update there.
+- **surprise / MEDIUM — moving the minimap broke the sliver budget on the
+  grid, and only the whole-race test saw it.** Camera d's minimap on text
+  rows 3..8 put the cars' dots (six 16 x 16 sprites, two slivers each) on
+  the rev bar's lines; on SUNSET BAY's grid the three start lights, the rev
+  bar and the dots met on lines 31..32 — 36 slivers, 64 opaque pixels of a
+  gantry dropped on each of the countdown's 275 frames. Placement asserts
+  in `fgt_hud.asm` check each element against the band, not the 34-sliver
+  sum of elements sharing lines; a build-time sliver table per HUD line
+  (from the OAM layout's y ranges) would make it an assemble error. ~25 min.
+- **clunky / MEDIUM — a periodic floor check during a drive with
+  automatic rescues is a phase lottery.** `test_the_grand_final_is_raced_the_other_way_round`
+  checked the map every 90 frames whatever had just happened; the scripted
+  driver rescues itself every ~170 frames on the reversed GRAND FINAL, and
+  under camera d a rescue's catch-up is longer (the window centre swings
+  with the heading the rescue sets), so one build landed a check 9 frames
+  after a rescue. I first blamed the new late-frame streaming rule and
+  changed it before a diagnostic run showed the lag was 0 except after
+  rescues — diagnose with the lag (`ES_FGT_ST_HOT`) and the rescue frames
+  first. The test now waits 40 frames after a rescue, as race_view's
+  `drive_leg` already did. ~45 min.
+- **clunky / LOW — editing a lane script while bash runs it dropped a
+  module.** Appending `race_view` to a running lane's command line was
+  never run (bash reads its script as it goes). Queue a new lane instead.
+- **No MCP:** the superforge MCP server was disconnected all session; the
+  Python harness was used directly.

@@ -1313,12 +1313,13 @@ first three HARD events; on NEON HARBOR no reach car wins.
 
 ```
    lines 0..23     HUD: BG3 text + OBJ (badge, speed, rev bar)
-   lines 24..95    sky: BG2 512-px panorama, two parallax bands (HDMA BG2HOFS),
-                   over a per-scanline COLDATA gradient; minimap on BG3
-   ─ line 96 ───── the seam: BGMODE 1 → 7, TM switched, by split_band's two channels
-   lines 96..223   Mode 7 floor, per-scanline perspective (2 indirect HDMA
+   lines 24..71    sky: BG2 512-px panorama (HDMA BG2HOFS: lines 0..23 the
+                   empty far band, 24..71 the near), over a per-scanline
+                   COLDATA gradient; minimap on BG3 (rows 3..8)
+   ─ line 72 ───── the seam: BGMODE 1 → 7, TM switched, by split_band's two channels
+   lines 72..223   Mode 7 floor, per-scanline perspective (2 indirect HDMA
                    channels into a 256 KB pose blob); the gradient continues
-                   below the seam as distance haze; cars are OBJ
+                   below the seam as distance fog; cars are OBJ
 ```
 
 All eight HDMA channels are in use in the race: two for the mode/layer
@@ -1326,15 +1327,80 @@ split, two for the Mode 7 matrix, three COLDATA planes, one BG2HOFS.
 
 ### 2.1 The camera — one source
 
-`tools/fgt/geometry.py` is the only place the camera is written down: a
-pinhole 30.5 texels above the ground, focal length 192 px, geometric horizon
-on line 81, the player's car on line 200 (49 texels ahead), far clip 390
-texels at the seam. The pose blob, the cars' projection tables, the artists'
-render elevations, the software preview and the tests' model of the picture
-all import it. The engine reads the `.inc` it emits.
+`tools/fgt/geometry.py` is the only place the camera is written down. The
+pose blob, the cars' projection tables, the software preview, the sky's
+recipe and gradients and the tests' model of the picture all import it;
+the engine reads the `.inc` it emits.
+
+**Camera d** (the owner's choice from the camera study, 2026-11-22; the
+study and its prototype: `<resume>/camera_proto/camera_options.md`, branch
+`claude/fgt-camera-proto`): a pinhole 37.2 texels above the ground, focal
+length 224 px (a 59.5° lens), geometric horizon on line 57, the seam on
+line 72 (the sky band is 32 % of the screen), the player's car on line 202
+(57.5 texels ahead), far clip **556 texels** at the seam — 43 % farther
+than the camera before it (30.5 up, focal 192, horizon 81, seam 96, car
+line 200, far clip 390). Floor lines showing ground beyond 150 texels: 41
+(24 before).
+
+- **The cars' art is the old camera's.** Each size tier is seen 0.3..1.1°
+  steeper than its frames were rendered (31.8° → 32.9° for tier 0), which a
+  30-px sprite does not resolve, so the frames were kept: `RENDER_H_CAM` /
+  `RENDER_FOCAL` hold the art's camera and `render_depression_deg` is what
+  `render_car.py` renders from. A car is still 30 px wide on the car line.
+- **A floor taller than a pose.** 152 floor lines, poses of 128 rows (512 B,
+  so the blob stays 256 KB). The top 104 lines (`POSE_UNIQUE`) have a row
+  each; the bottom 48 share a row in pairs, each at the scale of its pair's
+  middle: at most a quarter of a line forward and 0.6 px sideways at the
+  screen's edge, in the bottom third where a texel spans 3–5 lines
+  (`geometry.drawn_fwd` / `drawn_scale` are what the PPU draws there; the
+  tests' model uses them). Exact rows would need a 1 KB stride: +256 KB of
+  the 290 KB the image had free. ONE work-RAM index table serves both
+  matrix channels — `[72, ptr] [repeat 104, ptr] {[2, ptr + 4(104 + q)]} × 24`
+  — because pose *p* − 128 (the C/D row) sits at *p*'s offset in its own
+  window; the channels differ only in DASB. `fgtp_set_pose` rewrites the 24
+  pair pointers in VBlank when the pose changes.
+- **The streamed window goes ahead of the camera.** The 128 × 128-tile
+  window must hold every texel the camera can show, for any heading: around
+  the pivot that caps the far clip at about 450 (the far corners). So
+  `fgtr_camera` puts the window's centre `STREAM_AHEAD` = 160 texels ahead
+  of the pivot along the view (`ES_FGT_M7ORG` +8 / +10), and `fgt_stream`,
+  its arm and the scene's seed upload read it: the farthest texel shown is
+  479 texels from the centre (the window reaches 504). Turning moves the
+  centre (160 × the turn rate: ~3.7 texels a frame in an 80°/s hairpin) on
+  top of the car's own speed; the streamer's 2 + 2 slices a frame cover it
+  (§2.3, measured in HANDOFF §3 "camera d").
+- **Projection tables** of 960 entries reach 575 texels; a rival is drawn
+  out to the far clip.
 
 512 headings are baked (0.7° apart); row *p*'s C/D pair is row *p* − 128's
 A/B pair, so one blob feeds both matrix channels.
+
+**The sky band** is 72 lines: the HUD's 24, then 48 of panorama. Each
+theme's 512 × 72 panorama (`art/fgt/sky/themes.py`) keeps its horizon
+scenery against the horizon (24 lines higher than before, as the horizon
+is); the clouds and moons, which had a far parallax layer of their own on
+lines 24..47, would now sit under the HUD, so they are in the near layer's
+sky behind the scenery, and the far band (`SKY_SPLIT` = 24) is the HUD
+strip and holds nothing. The gradient's stops were redrawn with it
+(`grad<t>.json`: the old lines 0..48 squeezed behind the HUD, 48..95 moved
+up 24). The minimap is 6 × 6 cells (48 px, a texel × 3 >> 8) on text rows
+3..8; the start lights hang from line 34, under the rev bar (the dots on
+the bar's lines left no slivers for gantries there too); the pause panel's
+last two rows are over the far floor, so its sprites are in front of the
+cars in OAM (§2.4).
+
+**Distance fog** (`sky_convert.add_fog`, a theme's `"fog"`): the floor
+lines' COLDATA add ramps from 15 % of the far clip (line 157) to k × C at
+the seam, f ** 0.8 with f linear in ground distance; C is what the theme's
+ground needs to become the sky's own colour on the horizon line (each
+channel ≥ 0), so the far floor fades into the sky it meets and the far
+plane's shimmer (2.5 texels a pixel at the seam) and its hard edge go with
+it. k = 0.85; NEON HARBOR has its own magenta (9, 2, 11) at k = 1, the
+night asphalt being too dark for the sky's colour alone to show. It is the
+same data on the same three channels as the haze it replaces: no CPU, no
+channel. 54–68 of the 152 floor lines carry an add of 2 or more (the old
+haze: 26–32 of 128). Additive colour only brightens, and the cars (OBJ)
+are outside colour math, so a far car is not fogged.
 
 ### 2.2 Cars: 1.3 MB of frames through 16 KB of video RAM
 
@@ -1453,6 +1519,17 @@ camera origin moves, the rows and columns entering the window are read from
 the ROM world into work RAM during the frame and written at their wrapped
 map position in VBlank — two rows and two columns a frame, which covers two
 race ticks at the highest top speed in the game (the PAL case, §4).
+
+Since camera d the window is centred 160 texels ahead of the camera (§2.1),
+so turning moves it too, and a fetch is not free: a row costs ~9 lines, a
+column ~19. On the race's dearest frames — a PAL frame that runs two race
+ticks, and any frame whose race tick has left the beam on picture line 75
+(`FGT_STREAM_LATE`) or later, such as every race's launch — the scene asks
+for `FGTS_ONE`: nothing while the window is under two tiles behind on both
+axes, a slice an axis at two, the full pace past two (the window reaches
+25 texels past the farthest texel shown, so two tiles of lag show nothing
+stale). The other frames' 2 + 2 catch up; HANDOFF §3 "camera d" has the
+checks.
 Collision reads the same ROM world under each car, so the picture and the
 surface cannot disagree.
 
@@ -1471,8 +1548,9 @@ surface cannot disagree.
 only about a third of its 64 tiles: `tools/fgt/pack.py` keeps the distinct
 non-blank ones (at most 23) and an 8 × 8 cell map.
 
-OAM: 0..23 HUD (in front), 24..27 effects, 28..63 cars (six a car, nearest
-first), 64..87 the pause panel (paused only). CGRAM: 0 backdrop, 1..15 text,
+OAM: 0..23 HUD (in front), 24..27 effects, 28..51 the pause panel (paused
+only; in front of the cars since camera d put its last rows over the floor),
+52..87 cars (six a car, nearest first). CGRAM: 0 backdrop, 1..15 text,
 16..47 sky, 48..127 floor, 128..223 one palette a car, 224..239 HUD and
 effects, 240..255 the pause panel's glass.
 
@@ -1714,7 +1792,7 @@ select sounds.
   and interior pieces; OBJ palette 7 (CGRAM 240..255, claimed by `fgt_hud`,
   free in the race) loaded at the scene's enter from the HOME screen
   palette's panel slot (what CGRAM held there is written back at the exit);
-  OAM 64..87, three rows of eight. The text is the ordinary font on BG3, in
+  OAM 28..51, three rows of eight. The text is the ordinary font on BG3, in
   front of every sprite, as in the front end. The panel is 15 x 6 cells at
   rows 5..10 — it ends at line 87, above every line a car is drawn on (the
   far cars' tops are below 93), so no car can be in front of it — and the
@@ -2679,6 +2757,7 @@ profiling build is named. The tests cited re-measure them.
 | What the five rivals cost a tick (the baked lines) | profiling build, whole races of STREET CUP 3 and GRAND FINAL, both drivers, both consoles: mean 29.8–33.0 lines, 99th centile 48–52 (the old steering AI: 49.6–50.0 and 53–54; the spike on one circuit 30.4–32.7 and 46–50); the race tick with sound mean 55.5–62.9 lines. The dearest race tick is the START: 1.4–2.3 s after the green, all five rivals mid-merge from lane to line — 105 lines NTSC (the rivals 80–81 of it; PAL two-tick frames 155–161); mid-race 85 (the rivals 62: all five stepping a station on one tick), against the old AI's 79–82. (The rollout's record had "183 NTSC / 119 PAL" as the rivals' worst tick: a stale pair of stamps on the race's first frame, not a tick — audit-1 A1-10; `rival_cost.py` now drops stamps outside the frame's own race-tick window.) After remediation-1 (the level / converging check, the pass feasibility test): STREET CUP 3 sweep NTSC mean 32.2, worst 81 at race tick 339 | `tools/fgt/rival_cost.py`, scratch `prof_probe.py` on the profiling build (`FGT_DEFS="-D FGT_PROFILE"`); `docs/audit/forge_gt-lines-remediation-1.md` §4 |
 | A rival where its line's bytes say | every tick of 12 s on all six circuits, exactly; a rival's clear lap against `lines_model.py`'s arithmetic: within 0.07 s (parked runs), to the hundredth in `lines_watch.py` | `test_rivals_drive_exactly_where_their_lines_are`; the parked runs |
 | **Round 4** (the grid by the last finish, the rocket start, HARD, NEON HARBOR all out; ROM `44bfb025`) | NORMAL: ten of twelve sweep races the base ROM's to the tick (place, every car's laps, the flags; NEON HARBOR's two changed by design); HARD: the stock car with the sweep's driver off the podium on all twelve, the class car with six cheap parts first on ten; frame scans of NEON HARBOR, RED MESA and SAKURA RING, both drivers, NORMAL and HARD, NTSC and PAL (24 races): worst NTSC 226 of 262 (86.3 %), PAL 288 of 312 (92.3 %), none dropped | `docs/audit/forge_gt-round4-race-impl.md` §2–§6 |
+| **Camera d** (§2.1; the frame-time work §2.3) | all twelve events, whole races through the run home, the pack driver (`frame_scan.py --noline`, PAL also `--two-ticks-home`): PAL worst **289 of 312** (WORLD GP 1; int20 295, WORLD GP 2), NTSC worst **241 of 262** (STREET CUP 3; int20 244); none dropped on either console. Before the work: 307 PAL (WORLD GP 1), 257 NTSC (STREET CUP 2). The floor against the world every 4th frame on every event (PAL): no stale or wrapped tile | HANDOFF §3 "camera d" (the table) |
 | **The revisits** (each revisit its own world; four in FastROM, SUNSET BAY's and NEON HARBOR's in slow lanes: §3.2) | the six revisit events, whole races through the run home, PAL, every frame after the flag a two-tick one (`frame_scan.py --two-ticks-home`; `--noline` the pack driver): PRO TROPHY 1 285, PRO TROPHY 2 (pack) 280, PRO TROPHY 3 293 (with its world in a slow lane and in a fast one alike: the pack's work), WORLD GP 1 289, WORLD GP 2 (pack) **296 of 312 (94.9 %)** — one two-tick frame 29 s in, the next 281 — GRAND FINAL (pack) 279; with the pack driver on the final ROM also PRO TROPHY 3 290 and WORLD GP 1 290; after the flag 227–242; none dropped | `tools/fgt/frame_scan.py`; `docs/audit/forge_gt-phase2-balance.md` §7 "revisits" |
 | Sprite slivers on a line | over 34 on about one frame in a thousand of the scripted podium race (38 at most); opaque pixels in the dropped slivers: 0, asserted on every frame of both whole-race tests | `test_forge_gt_race_rules.py`, §2.4 |
 
@@ -2734,7 +2813,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | module | what it pins |
 |---|---|
 | `test_forge_gt_frontend.py` (46) | the image; title upload against the art files; the title car's nose decoded from VRAM equal to the checked-in art and free of dither (the composite-proof hood); the prompt's blink in VRAM; START in the first second after power-on; dealer, garage (use; sell, asked twice; the only car refused; a full garage's refusal) and tune shop through refusals and purchases, with and without a car; panel text inside its panels; stat bars decoded from the panel map, with gain and loss previews; the turntable's 33 showroom frames against the artist's strips, inside the frame at every angle, on the garage, dealer and tune-shop pages; no sprite left over after a race; battery kept, tampered and virgin; **three careers in three slots of cartridge RAM**, independent byte for byte across power cycles, erased only on a second press, and (tuning phase 1) a slot of the previous save format read as NEW GAME and overwritten in the current one on the first save; the bars' ceiling ticks and closed segments; the initials set the era's way (up / down the letter, left / right the position, read off the text layer with the chevrons), repeating when held, and written to the battery only on START; left / right on OPTIONS choosing once when held; the options byte in cartridge RAM and the tune shop's names in each spelling; parts bought last-first with the levels the catalogue says; the new pages' text inside the panels; no uninitialised read on the paths walked (now through DRIVERS, NEW DRIVER and OPTIONS); round 4: **every weight on the dealer, tune shop and garage in kg and in lb** against the catalogue converted by the pound's definition, the preview's after-figure the garage's; **the title's code** — the fanfare on the DSP's effect voices, the gold line in VRAM, one career opened in cartridge RAM (every event, 5,000,000 CR, the dearest car bought, a power cycle), and a partial, wrong, random or menu-side entry opening nothing; **the title's effects** — the sweep's screenshot pixels exactly the logo's letters inside two bands at one position, 3 px a frame further each frame, the effect tiles and palettes in VRAM / CGRAM the tool's files; the glints' OAM runs centred on the headlights found in the picture; the glow's OAM with the prompt and its CGRAM wave; the title's frame cost (US_LOAD_V), no frame missed; (units seat; driver arms) the SPARRA RS's driver on the DEALER turntable on the units' side through two turns, mph and km/h (every intact frame: the sprites' flip the slot's frame's, SH_HAVE's frame set the one the units and the flip call for, the slot's tiles that set's art, the palette the model's own; screenshot pixels from behind, a three-quarter view and the mirrored three-quarter: the helmet and gloves lamp white, no lamp white in the empty seat, from behind the helmet on the units' side), and SPEED changed on OPTIONS moving him on HOME's turntable |
-| `test_forge_gt_race_view.py` (30) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots; (units seat; driver arms: two frame sets) the SPARRA RS's driver on the units' side, mph and km/h, driven astern and turning both ways (a mirrored frame): the frame id's set the one the units and the flip call for and VRAM that set's ROM frame, OAM flips, screenshot pixels where the two sets' art puts the seats (the helmet and the gloves lamp white, no lamp white in the empty seat), from behind the helmet wholly on the units' side of the centre line, and his gloves seen beside him; every SPARRA on the road (player and two rivals in two paints, four or more size grades, both flips) drawing the set its own frame's flip calls for, from the ROM, no other model naming set R, and no car's palette repainted; the cars' sprites staying in their OAM block (28..63) |
+| `test_forge_gt_race_view.py` (30) | the Mode 7 map against the world file through forward / reverse / idle; **screenshot pixels of the floor band against a model built from the camera, the world, the tile set, the colours in CGRAM and the haze** on three circuits; the floor palette in CGRAM and the floor tiles in VRAM against the files (which is what makes those colours the files'); the floor texel under the player's car against its world position; the fade-in on the grid the race starts from; sky tiles and the panorama's measured parallax; every car's OAM box against the pinhole projection of its world position, and the angle it is drawn from; car slots against ROM frames; wheel-spoke and brake-lamp colours in CGRAM against each car's speed and pedals (and frozen in a pause); HUD text; the badge against a running order computed from positions alone — right when the player is clear, always on screen, at most four changes a second, never stale; digits, rev bar, lights sequence; the digits in mph (km/h × 159 / 256) with the MPH label and the gear's digit beside the rev bar, in both units; the corner arrow staying up through a change of grade; minimap and dots; (units seat; driver arms: two frame sets) the SPARRA RS's driver on the units' side, mph and km/h, driven astern and turning both ways (a mirrored frame): the frame id's set the one the units and the flip call for and VRAM that set's ROM frame, OAM flips, screenshot pixels where the two sets' art puts the seats (the helmet and the gloves lamp white, no lamp white in the empty seat), from behind the helmet wholly on the units' side of the centre line, and his gloves seen beside him; every SPARRA on the road (player and two rivals in two paints, four or more size grades, both flips) drawing the set its own frame's flip calls for, from the ROM, no other model naming set R, and no car's palette repainted; the cars' sprites staying in their OAM block (52..87) |
 | `test_forge_gt_tuning.py` (22) | the ROM against the Python model tick for tick for ten car/part sets; a falsification test (each stat, two levels off, must be detected); and the outcomes a player sees — sprint, top speed read off the HUD, stopping distance, a held d-pad as an arc that scrubs nothing, braking into a corner without a slide, the handbrake's slide and its recovery, cornering grip, nose response, sector time; manual gears — each gear to its limiter and no further, one press one gear, a high gear labouring from rest, a low gear holding the car back, and an automatic career deaf to the shoulder buttons |
 | `test_forge_gt_tuning_shop.py` (16) | tuning phase 1 and its remediation: per class, the shop's rows — its class's list, then the next class's greyed, nothing below, wrapping at the end — (text palette dim exactly when the class cannot take the part), the detail line (NOT FOR CLASS x / A: BUY), the FITS caption, the part's picture (the works parts' from the badges' sheet) and the four class badges in OAM, their tiles in VRAM against the ROM, the tags' palettes in CGRAM against the ROM, the screenshot's pixels; a part the class cannot take refused (career and battery unchanged); **every part bought alone through the shop on a stock car of its class raises US_LV and the bars by its whole line** (audit-1 A1-3: a part zeroed in the ROM turns it red); a car full of parts at its ceilings in US_LV, the garage's bars and the race's orders, the last part's preview its whole line; the NO GAIN guard (ceilings patched in the console's ROM memory: shown, no power/weight gain, refused); the dealer's badge for all eight cars and the bars' ticks at their ceilings; the garage's badge following the car shown; (nit) every row, one car a class, km/h and mph: the "becomes" arrow (glyph 126) in column 12 and green, the new time after it, cell 17 blank before BRK (BG3 map in VRAM), the arrow's CHR against font.png and its screenshot pixels against CGRAM |
 | `test_forge_gt_race_rules.py` (22) | two whole races (podium / off it): events once and in order, lap readout, banners against the sheet, zero overrun frames, no opaque sprite pixel dropped on an over-full line, the music fading at the flag and on CONTINUE, results page, prize by place, unlock, battery; rivals leave the grid forward; line-wiggling scores no lap; a cut line is found again; wrong way; pause; the race clock's cap; barriers are solid; the start line and painted run-off drive as road; a car held against a barrier is rescued without gaining ground, and SELECT does the same on the grid and at speed; grass caps speed; the PPU's sliver-drop order; the quick cars hold the inside and the slow ones go wide (positions against the converter's path through the bends, from the twentieth second of a race: every car on a line outside every car on the next line in); every field's grid in its pace order, each car more than 0.1 s a lap quicker than the one behind it, measured on the emulator with the player parked (all twelve events); a parked run is uneased (no rival's CF_TGTE ever under its CF_TGT in those runs — audit-8 A8-3 b); the catch-up slows only a rival far ahead, by its rates (the kernel's target against the pace the blob's own bytes give, eased by the band's rate; the speed never over it but while coming down at the kernel's own rate), and never brakes it on a straight; the first event is a podium for its own stock car (a whole race); a manual box labouring on open grass is not rescued |

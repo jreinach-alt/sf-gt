@@ -172,13 +172,32 @@ def test_pose_rows_are_the_cameras_rotation_at_the_pinholes_scale():
     for p in range(0, G.POSES, 7):
         th = 2 * math.pi * p / G.POSES
         q = (p - G.POSES // 4) % G.POSES         # the C/D channel reads this row
-        for k in (0, 1, 17, 64, 127):
+        for k in (0, 1, 17, 64, G.POSE_UNIQUE - 1, G.POSE_UNIQUE, G.POSE_ROWS - 1):
             a, b = struct.unpack_from("<2h", blob, p * G.POSE_STRIDE + k * 4)
             c, d = struct.unpack_from("<2h", blob, q * G.POSE_STRIDE + k * 4)
-            s = G.scale_at(G.SEAM + k) * 256.0
+            # a row of its own: its line's scale; a pair-shared row: the scale
+            # at the middle of its two lines
+            line = G.SEAM + (k if k < G.POSE_UNIQUE else G.POSE_UNIQUE + 2 * (k - G.POSE_UNIQUE) + 0.5)
+            s = G.scale_at(line) * 256.0
             for got, want in ((a, s * math.cos(th)), (b, -s * math.sin(th)),
                               (c, s * math.sin(th)), (d, s * math.cos(th))):
                 assert abs(got - want) <= 1.0, f"pose {p} line {k}: {got} vs {want:.2f}"
+
+
+def test_the_pair_shared_floor_rows_stay_within_a_quarter_line_of_the_pinhole():
+    """Camera d's floor is 152 lines in 128-row poses: the bottom 48 lines
+    share a row in pairs. On every floor line the distance the PPU draws
+    (the pivot's distance plus the row's scale times the lines to the pivot)
+    lands within a quarter of a line of the pinhole's, and within 0.6 px
+    sideways at the screen's edge; the rows above the pairs are exact."""
+    assert G.FLOOR_LINES == G.POSE_UNIQUE + 2 * G.POSE_PAIRS and G.POSE_ROWS * 4 == G.POSE_STRIDE
+    for sy in range(G.SEAM, G.SCREEN_H):
+        off = G.line_of(G.drawn_fwd(sy)) - sy
+        side = abs(G.drawn_scale(sy) / G.scale_at(sy) - 1) * 128
+        if sy < G.SEAM + G.POSE_UNIQUE:
+            assert abs(off) < 1e-9 and side < 1e-9, sy
+        else:
+            assert abs(off) <= 0.25 and side <= 0.6, (sy, off, side)
 
 
 def test_projection_tables_are_the_geometry_at_every_index():
@@ -677,26 +696,42 @@ def test_prices_are_stored_as_the_bcd_the_engine_adds():
 # the packs
 # =============================================================================
 def test_the_minimap_survives_packing_into_the_text_layers_spare_tiles():
+    """Camera d's sky band has 48 lines under the HUD strip, so the HUD's
+    map is the converter's 64 x 64 picture drawn at 48 x 48 (6 x 6 cells):
+    a source pixel on the line lights the HUD pixel its texels' dots land
+    on (texel x 3 >> 8, fgth_dot), and nothing else is lit."""
     eq = D.equates(D.GEN / "fgt_tracks.inc")
-    slot, ntiles = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"]
+    slot, ntiles, cells_n = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"], eq["FGT_MINI_CELLS"]
     packed = (D.ASSETS / "fgt_minis.bin").read_bytes()
-    assert len(packed) == 12 * slot and ntiles == 32
+    assert len(packed) == 12 * slot and ntiles == 32 and cells_n == 6
     for track in range(12):
         art = (D.ASSETS / f"fgt_track{track}_mini.bin").read_bytes()
         blob = packed[track * slot:(track + 1) * slot]
         tiles, cells = blob[:ntiles * 16], blob[ntiles * 16:]
-        road = 0
+        assert not any(cells[cells_n * cells_n:]), "the cell map's padding is not empty"
+        want = set()
         for cell in range(64):
             for y in range(8):
                 p0, p1 = art[cell * 16 + y * 2], art[cell * 16 + y * 2 + 1]
-                want = (p0 ^ p1) & 0xFF          # road (1) or start line (2)
-                k = cells[cell]
-                got = 0 if k == 0 else tiles[(k - 1) * 16 + y * 2]
-                assert got == want, f"track {track} cell {cell} row {y}"
+                line = (p0 ^ p1) & 0xFF          # road (1) or start line (2)
+                for x in range(8):
+                    if line & (0x80 >> x):
+                        sx, sy = (cell % 8) * 8 + x, (cell // 8) * 8 + y
+                        # the HUD pixel a texel of this source pixel's centre
+                        # draws its dot on: texel = 64 sx + 32
+                        want.add((((64 * sx + 32) * 3) >> 8, ((64 * sy + 32) * 3) >> 8))
+        got = set()
+        for cell in range(cells_n * cells_n):
+            k = cells[cell]
+            for y in range(8):
+                row = 0 if k == 0 else tiles[(k - 1) * 16 + y * 2]
                 if k:
-                    assert tiles[(k - 1) * 16 + y * 2 + 1] == got, "not colour 3"
-                road += bin(want).count("1")
-        assert road > 150, f"track {track}'s minimap has only {road} road pixels"
+                    assert tiles[(k - 1) * 16 + y * 2 + 1] == row, "not colour 3"
+                for x in range(8):
+                    if row & (0x80 >> x):
+                        got.add(((cell % cells_n) * 8 + x, (cell // cells_n) * 8 + y))
+        assert got == want, f"track {track}: {len(got ^ want)} HUD map pixels differ"
+        assert len(got) > 100, f"track {track}'s minimap has only {len(got)} road pixels"
 
 
 def test_the_race_obj_sheet_is_laid_out_where_the_engine_looks():
