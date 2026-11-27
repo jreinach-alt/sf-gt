@@ -258,7 +258,7 @@ FGTC_ORB_R = FGT_ORBIT_CULL * 16        ; the cull box's half-size, 12.4 texels
 ;             US_ORBX
 ;   out:      C set: cull it; C clear: draw it as usual
 ;   clobbers: A, N, Z, C
-;   assumes:  called with jsl from fgtc_project in phase 2 or later
+;   assumes:  called with jsl from fgtc_project after the player's flag
 ;   tail:     rtl
 fgtc_orbit_far:
     .a16
@@ -449,10 +449,9 @@ fgtc_project:
     bcs @cull
     sta z:P_RY
     ; ---- after the flag the camera orbits the player's car: a rival near it
-    ; is not drawn (fgtc_orbit_far) -------------------------------------------
-    lda z:US_PHASE
-    cmp #2
-    bcc :+
+    ; is not drawn (fgtc_orbit_far). (The player's place: the flag fell) ------
+    lda a:CAR_PLACE
+    beq :+
     jsl fgtc_orbit_far
     bcs @cull
 :   .a16

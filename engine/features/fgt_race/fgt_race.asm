@@ -1134,12 +1134,13 @@ fgtr_x60:
 ; CONTRACT fgtr_orbit_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_PHASE (2 or more), US_TIMER (the hold's ticks left), US_SUB,
+;   in:       US_PHASE, US_TIMER (the hold's ticks left), US_SUB,
 ;             ES_INP_PRESS, US_ORB, US_ORBX, US_CAM_H, car 0's CF_H
 ;   out:      US_CAM_H, US_ORB; US_PHASE 3 on a START press in phase 2
 ;   clobbers: A, X, N, Z, C, V
-;   assumes:  called with jsl from fgtr_tick, once a race tick, after
-;             fgtr_rules (which counts US_TIMER down)
+;   assumes:  called with jsl from fgtr_tick once a race tick after the
+;             player's flag (CF_PLACE set), after fgtr_rules (which counts
+;             US_TIMER down)
 ;   tail:     rtl
 fgtr_orbit_far:
     .a16
@@ -1316,10 +1317,11 @@ fgtr_tick:
     .a16
     .i16
     ; ---- after the flag the camera orbits the car (fgtr_orbit_far: the same
-    ; chase under a heading offset, and START skips to the results) ---------
-    lda z:US_PHASE
-    cmp #2
-    bcc @chase
+    ; chase under a heading offset, and START skips to the results). The
+    ; player's place says the flag fell: phase 4 is also a pause menu's
+    ; RESTART or EXIT leaving (scenes/race.asm), which must not orbit ------
+    lda a:CAR_PLACE
+    beq @chase
     jsl fgtr_orbit_far
     bra @cam
 @chase:

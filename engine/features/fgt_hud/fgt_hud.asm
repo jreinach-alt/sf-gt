@@ -461,10 +461,10 @@ fgth_tick:
     .a16
     .i16
     ; ---- after the flag the camera orbits the car, under the trimmed HUD:
-    ; the badge and the banner only (fgth_orbit_far parks the rest) ----------
-    lda z:US_PHASE
-    cmp #2
-    bcc :+
+    ; the badge and the banner only (fgth_orbit_far parks the rest). (The
+    ; player's place: the flag fell — not a pause menu's leaving) -----------
+    lda a:CAR_PLACE
+    beq :+
     jsl fgth_orbit_far
     bcc :+
     jsr fgth_badge
@@ -519,7 +519,7 @@ fgth_tick:
 ;   out:      C set: the HUD is the orbit's (OAM 8..23 parked, a row of text
 ;             blanked); C clear (US_ORBX): nothing done
 ;   clobbers: A, X, N, Z, C, HD_T
-;   assumes:  called with jsl from fgth_tick in phase 2 or later
+;   assumes:  called with jsl from fgth_tick after the player's flag
 ;   tail:     rtl
 fgth_orbit_far:
     .a16
