@@ -316,7 +316,8 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
     song's data, and it is the one the screen is meant to have — the title's on
     the title, the menu's in the menu, and on each of the six circuits that
     circuit's own (the game used to pick by circuit number modulo four: two
-    pairs of circuits shared a song, and the mountain road had the city's)."""
+    pairs of circuits shared a song, and the mountain road had the city's) —
+    on both of its layouts, the first visit's and the revisit's."""
     songs = export_songs()
     assert set(CIRCUIT_SONG.values()) <= set(songs) and len(set(CIRCUIT_SONG.values())) == 6
     with Session() as s:
@@ -336,7 +337,10 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
             assert s.u8("US_TRACK") == track
             seen[track] = loaded_songs(s, songs)
             assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
-    assert seen == {t: {name} for t, name in CIRCUIT_SONG.items()}, f"songs in memory by circuit: {seen}"
+    # (int21) keyed by LAYOUT since the revisits (events 6..11 race layouts
+    # 6..11, a circuit's second visit): every layout plays its circuit's song
+    assert seen == {t: {CIRCUIT_SONG[CAT.circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
+        f"songs in memory by layout: {seen}"
 
 
 def test_every_circuits_song_fades_right_down_before_another_loads():
