@@ -47,6 +47,15 @@ FIRST_EVENT = {0: 0, 1: 1, 4: 2, 2: 3, 3: 4, 5: 5}   # a circuit -> its first ev
 NL = 3                   # real lines; 3, 4 the lanes
 MERGE = 4                # fgt_lines.inc FGT_LN_MERGE (asserted below)
 RADIUS = 9               # forge_gt.inc FGT_CAR_RADIUS: boxes this near touch
+# (int21) The passing tests keyed to the GRAND FINAL (event 11) were written
+# for its field on GRAND CIRCUIT's first visit (layout 5); the revisits moved
+# the event to GRAND CIRCUIT reversed (layout 11), and those tests raced that
+# floor by accident. They race the first visit's floor again (the event's
+# field and laps, its track byte patched: lines_watch.LAYOUT / FGT_LAYOUT);
+# the reversed layout has a passing check of its own below
+# (test_a_genuinely_quicker_rival_gets_by_on_the_reversed_grand_final).
+GF = 11                  # the GRAND FINAL
+GF_FLOOR = 5             # ...on GRAND CIRCUIT's first visit
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -424,9 +433,14 @@ SLOW_SPAN = 90            # ticks: the longest a rival may run a texel a tick un
 def passing():
     """The player parked off the circuit (field_sweep.py --parked), GRAND
     FINAL's pole car made slow (its top speed cut to 3.5 texels a tick at the
-    green) so the field behind must get by it; a lap of every rival."""
+    green) so the field behind must get by it; a lap of every rival. On
+    GRAND CIRCUIT's first visit (GF_FLOOR), the floor this was written for."""
     import lines_watch as LW
-    return LW.watch(11, "parked", laps=1, slow_car=5, slow_top=3 * 256 + 128, pass_window=True)
+    LW.LAYOUT[GF] = GF_FLOOR
+    try:
+        return LW.watch(GF, "parked", laps=1, slow_car=5, slow_top=3 * 256 + 128, pass_window=True)
+    finally:
+        del LW.LAYOUT[GF]
 
 
 def test_passes_are_made_on_another_line_without_touching(passing):
@@ -518,10 +532,15 @@ def test_a_race_is_tick_for_tick_the_same_on_either_console(regions):
 
 
 # --- the baked-lines audit-2's constructions (A2-1, A2-2, A2-3, passing) --------------
-def case(*args) -> dict:
-    """tests/fgt_lines_cases.py in its own process (one emulator a process)."""
+def case(*args, layout: int | None = None) -> dict:
+    """tests/fgt_lines_cases.py in its own process (one emulator a process);
+    `layout`: the event (args[1]) raced on that layout (lines_watch.LAYOUT)."""
+    env = dict(os.environ)
+    env.pop("FGT_LAYOUT", None)
+    if layout is not None:
+        env["FGT_LAYOUT"] = f"{args[1]}:{layout}"
     r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_lines_cases.py"), *map(str, args)],
-                       cwd=SUPERFORGE, capture_output=True, text=True, timeout=3600)
+                       cwd=SUPERFORGE, capture_output=True, text=True, timeout=3600, env=env)
     line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTCASE ")]
     assert r.returncode == 0 and line, f"case {args} failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
     return json.loads(line[-1][8:])
@@ -605,7 +624,7 @@ def test_a_rival_held_up_by_a_slower_one_gets_by():
     (fgt_lines_cases.py swap: the field's five paces dealt out at the green
     quickest to the back of the grid, slowest to pole — built explicitly:
     phase 2's fields are not in pace order) on GRAND CIRCUIT (the GRAND FINAL's
-    field), the player parked, three laps. Before (audit-2 §7) the quicker
+    field, on the first visit's floor: GF_FLOOR), the player parked, three laps. Before (audit-2 §7) the quicker
     cars ran as a train behind slower ones for laps. Now every rival at
     least 2 % quicker (its own lap alone, lines_model) than a car it started
     behind is ahead of that car at the end — the quickest, 4 % quicker, by
@@ -615,7 +634,7 @@ def test_a_rival_held_up_by_a_slower_one_gets_by():
     no rival-rival contact (the kernel's hold), no wheel off the road, no
     give-way over 3 s and no crawl over 1.5 s (more than a texel a tick under
     its pace and every car ahead)."""
-    r = case("swap", 11, "parked", 3, "held")    # (int10: the deal that holds the most cars up)
+    r = case("swap", GF, "parked", 3, "held", layout=GF_FLOOR)    # (int10: the deal that holds the most cars up)
     alone = {int(k): v for k, v in r["alone"].items()}
     # (quicker car, the slower car it started behind: a higher number is further up the grid)
     pairs = [(j, i) for j in alone for i in alone if i > j and alone[i] >= alone[j] * 1.02]
@@ -713,8 +732,36 @@ def stuck_spells(r, j, i) -> tuple:
     return spells, (None if start is None else max(0.0, (end - max(start, caught)) / 60.0))
 
 
-@pytest.mark.parametrize("event,laps", [(9, 5), (5, 3)])      # RED MESA (WORLD GP 1), GRAND CIRCUIT (STREET CUP 3)
-def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
+# (event, laps, layout; None: the event's own). (int21) WORLD GP 1's field on
+# RED MESA's first visit is the auditor's construction on the floor it was
+# written for; on its revisit (the second wash) it is the event as raced; the
+# GRAND FINAL on GRAND CIRCUIT reversed (its own layout since the revisits)
+# is the reversed layout's swap case — a strict xfail, measured (int21): with
+# the swap's deal rival 3 (MIDDLE, 64.78 alone) never gets by rival 5
+# (INSIDE, 66.23) in four laps. MIDDLE runs 7 texels from INSIDE through a
+# bend (lines_bake LINES: +5 against +12), so 3 catches 5 in the reversed
+# lap's braking zones (the West Hairpin's entry, the Esses, the run to Turn
+# One and to the Clubhouse: stations ~355, ~736, ~790, ~140) and its only
+# pass is WIDE round the outside (-10), 3.7 % a lap slower than INSIDE: the
+# pass loses 6-10 stations in the bend and is given up for no gain
+# (fgtl_pass FGT_LN_GAIN) — eight times. On the first visit's floor the same
+# five paces get by (3 gives up on 5 twice, then passes). Not a reversed-path
+# fault: the reversed layout's lines are baked for its own direction, its
+# windows run forward (69 cells at the hairpin's entry, 44 left at the give-up
+# 25 cells on) and its stations are consistent. The GRAND FINAL's own field
+# makes every designed pass there (the next test).
+GF_SWAP_STUCK = ("int21: the swap's rival 3 (MIDDLE) cannot get by rival 5 (INSIDE) on GRAND "
+                 "CIRCUIT reversed — caught in the braking zones, passed only round the outside (WIDE), "
+                 "given up for no gain; the GRAND FINAL's own field passes there "
+                 "(test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed)")
+QUICKER = [(9, 5, 3), (9, 5, None), (5, 3, None),
+           pytest.param(GF, 4, None, marks=pytest.mark.xfail(strict=True, reason=GF_SWAP_STUCK))]
+QUICKER_IDS = [D.event_id(9, 3, "5laps"), D.event_id(9, None, "5laps"), D.event_id(5, None, "3laps"),
+               D.event_id(GF, None, "4laps", "swap")]
+
+
+@pytest.mark.parametrize("event,laps,layout", QUICKER, ids=QUICKER_IDS)
+def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps, layout):
     """The owner: rivals "pass each other when needed"; decision 2 (the
     round-4 race audit-2 N2): a rival whose lap alone is at least 1.5 %
     quicker than the car it is stuck behind gets past it within about two
@@ -728,8 +775,10 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     of the slower car's laps alone, and none left running that long at the
     end; no
     rival-rival contact (the kernel's hold), no wheel off the road, no
-    give-way over 3 s, no crawl over 2.5 s."""
-    r = case("swap", event, "parked", laps)
+    give-way over 3 s, no crawl over 2.5 s. (int21) And on GRAND CIRCUIT
+    reversed, the GRAND FINAL's layout: the same reading on the field the
+    revisits designed for it."""
+    r = case("swap", event, "parked", laps, layout=layout)
     alone = {int(k): v for k, v in r["alone"].items()}
     pairs = genuine(r)
     print(f"alone {alone}; held order {r['held_order']}; changes {r['changes']}; fol {r['fol']}; "
@@ -756,7 +805,44 @@ def test_a_genuinely_quicker_rival_gets_by_within_two_laps(event, laps):
     # two laps; the spell still running at the end is held to them above)
 
 
-@pytest.mark.parametrize("event,laps", [(11, 4), (1, 2)])     # GRAND FINAL, ROOKIE CUP 2
+def test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed():
+    """(int21) The reversed layout's passing check, on the field the revisits
+    designed for it: the GRAND FINAL (GRAND CIRCUIT reversed, its own layout),
+    the player parked off the circuit (field_sweep.py --parked: no rubber
+    band, nobody in anyone's way but the rivals), six laps. Each designed
+    pass (field_design.pairs_for: car 1 starts behind car 2, car 3 behind car
+    4, each quicker alone) is made: from the passer's second lap on, its laps
+    are its own pace — within 1 % of its lap alone on its line (lines_model)
+    — and quicker than the car it started behind, not that car's laps (a
+    passer stuck in a train laps as the car ahead). Read: every rival's lap
+    times on the emulator, against the build's own lines."""
+    import field_design as FD
+    import gen_game_data as CAT
+    cmd = [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), str(GF), "--parked", "6"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, cwd=SUPERFORGE)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    laps = {int(ln.split()[2]): [float(x) for x in ln.split()[3:]]
+            for ln in r.stdout.splitlines() if ln.strip().startswith(f"laps {GF} ")}
+    assert sorted(laps) == [1, 2, 3, 4, 5], r.stdout[-1500:]
+    track = CAT.EVENTS[GF][1]
+    assert track == 11, "the GRAND FINAL is not on GRAND CIRCUIT reversed"
+    alone = dict(enumerate(FD.pace(track, CAT.EVENTS[GF][5]), 1))
+    pairs = FD.pairs_for(track, GF, False)
+    print(f"laps {laps}; alone {alone}; designed passes {pairs}")
+    assert pairs, "the GRAND FINAL's field designs no pass"
+    for a, b in pairs:
+        own = laps[a][1:]
+        assert max(own) <= alone[a] * 1.01, \
+            f"rival {a} (alone {alone[a]:.2f} s) lapped {own} — held, not at its own pace"
+        assert max(own) < min(laps[b][1:]), \
+            f"rival {a} {own} is no quicker than rival {b} {laps[b][1:]}, the car it started behind"
+
+
+LET_BY = [(GF, 4), (1, 2)]       # the GRAND FINAL (on GF_FLOOR), ROOKIE CUP 2
+
+
+@pytest.mark.parametrize("event,laps", LET_BY,
+                         ids=[D.event_id(e, GF_FLOOR if e == GF else None, f"{n}laps") for e, n in LET_BY])
 def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(event, laps):
     """Decision 2 (the round-4 race audit-2 N2, N3, N8), the reversed-pace
     field with the sweep's driver racing in it. Before: on the GRAND FINAL a
@@ -784,7 +870,8 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     toward the edge, and the rival waits there for the player's car to be
     clear instead of rejoining into it: 16 ticks on ROOKIE CUP 2 at int7),
     and back on it OFF_BACK after the shove (int10: PUSH_LEAD, OFF_BACK)."""
-    r = case("swap", event, "sweep", laps)
+    floor = GF_FLOOR if event == GF else None      # (int21: the GRAND FINAL on the first visit's floor)
+    r = case("swap", event, "sweep", laps, layout=floor)
     alone = {int(k): v for k, v in r["alone"].items()}
     print(f"alone {alone}; held order {r['held_order']}; lets {r['lets']}; aborts {r['aborts']}; "
           f"fol {r['fol']}; player-behind runs {r['let_behind']}")
@@ -803,7 +890,7 @@ def test_only_a_quicker_rival_asks_to_be_let_by_and_none_tries_again_and_again(e
     # from read as 0.4 % (63.93 on MIDDLE against 64.20 on INSIDE)
     import gen_game_data as CAT
     import lines_model as LM
-    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(CAT.EVENTS[event][1])
+    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(CAT.EVENTS[event][1] if floor is None else floor)
     pace = {int(k): v for k, v in r["pace"].items()}
 
     def on_line(i, line):
@@ -970,7 +1057,7 @@ def test_no_lift_is_renewed_with_the_players_car_just_behind_the_lifting_car():
     across. The kernel has the player's car on the lap within a few ticks
     (CF_HIT of car 0 clear) and the lift then runs out within a turn and its
     eight ticks."""
-    r = case("plet", 11)
+    r = case("plet", GF, layout=GF_FLOOR)
     print(r)
     assert r["lifter"], "no let-by in the construction"
     assert r["found_after"] is not None and r["found_after"] <= 20, f"the player's car not on the lap: {r}"

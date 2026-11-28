@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -91,12 +92,52 @@ def offroad(s: int) -> bool:
     return 2 <= s <= 4                     # grass, sand, wall
 
 
+# (int21) An event raced on another layout than its own: FGT_LAYOUT="11:5"
+# puts the GRAND FINAL's field (its laps, its rivals) on GRAND CIRCUIT's first
+# visit, the floor the passing tests keyed to event 11 were written for before
+# the revisits moved that event to the reversed layout (11). Only the event
+# table's track byte is patched (in ROM0 and its bank-$00 mirror, the bytes
+# the menu reads when the event is entered): the race then loads that layout's
+# floor, stream, lines, path and grid as it would for its own event.
+LAYOUT = {int(a): int(b) for a, b in (kv.split(":") for kv in os.environ.get("FGT_LAYOUT", "").split(",") if kv)}
+
+
+def layout_of(event: int) -> int:
+    """the layout `event` is raced on here: LAYOUT's, else the event table's."""
+    import gen_game_data as C
+    return LAYOUT.get(event, C.EVENTS[event][1])
+
+
+def patch_layout(m, event: int, layout: int) -> None:
+    """Write `layout` into event `event`'s track byte in the running ROM
+    (fgt_event_tab: track, laps, 0, 0, six 4-byte BCD prizes, five rivals),
+    found by its header and prizes, once in ROM0 and once in its mirror."""
+    import gen_game_data as C
+    _n, track, laps, _c, prizes, _r = C.EVENTS[event]
+    key = bytes((track, laps, 0, 0)) + b"".join(
+        bytes(int(b[1:], 16) for b in C.bcd4(p).split(", ")) for p in prizes)
+    rom = Path(play.ROM).read_bytes()
+    at, i = [], rom.find(key)
+    while i >= 0:
+        at.append(i)
+        i = rom.find(key, i + 1)
+    assert len(at) == 2 and at[1] - at[0] == 0x400000, \
+        f"event {event}'s record is not once in ROM0 and once in its mirror: {at}"
+    for a in at:
+        m.write_bytes(MemoryType.SnesPrgRom, a, bytes((layout,)))
+        assert m.read_bytes(MemoryType.SnesPrgRom, a, 1)[0] == layout
+
+
 def _boot(m, event):
     m.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+    if event in LAYOUT:
+        patch_layout(m, event, LAYOUT[event])
     g = play.Career(m)
     g.boot_to_home()
     g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
     g.enter_event(event, settle=1)
+    if event in LAYOUT:
+        assert g.g8("US_TRACK") == LAYOUT[event], f"event {event} entered on layout {g.g8('US_TRACK')}"
     return g
 
 

@@ -458,7 +458,7 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
         # player's car was to the lifting car (the largest axis, texels);
         # every pass given up on (a rival's CF_PASS taking the yield bit, not
         # a merge's), by (passer, passed); rival-player contact ticks
-        lets, open_lets, aborts, rp, abort_list = [], {}, {}, 0, []
+        lets, open_lets, aborts, rp, abort_list, abort_at = [], {}, {}, 0, [], []
         fol = {}                             # (a, b): [first tick a followed b (s), ticks it did]
         was_yield = {i: False for i in range(1, N)}
         was_pass, attempts = {i: False for i in range(1, N)}, []
@@ -526,6 +526,16 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
                     # CF_FOL names another car, 0 the player's) or not (None)
                     third = (c["FOL"] & 14) // 2 if c["FOL"] & 1 else None
                     abort_list.append([i, passed, None if third == passed else third, now - green])
+                    # (int21) where it gave up: the passer's station and
+                    # line, the passed car's, the bake's window left for the
+                    # pair there (cells; None: the same line or a lane) and
+                    # the gap (stations, + the passed car ahead)
+                    pc = cars[passed]
+                    gap = ((pc["ST"] - c["ST"] + S // 2) % S) - S // 2
+                    abort_at.append([i, passed, now - green, c["ST"], c["LN"], pc["ST"], pc["LN"],
+                                     tr.window(c["LN"], pc["LN"], c["ST"] >> 1)
+                                     if pc["LN"] < 3 and pc["LN"] != c["LN"] and c["LN"] < 3 else None,
+                                     gap, c["LAP"]])
                 was_yield[i] = y
                 if c["LAP"] != seen[i]:
                     seen[i] = c["LAP"]
@@ -596,7 +606,7 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
                 "behind": behind, "fol": fol, "seconds": round((now - green) / 60.0, 2),
                 "held_order": list(held) if held else None, "green": green,
                 "let_behind": let_behind + [v for v in behind_run.values() if v],
-                "abort_list": abort_list, "attempts": attempts,
+                "abort_list": abort_list, "abort_at": abort_at, "attempts": attempts,
                 "off_spells": off_spells + list(open_off.values())}
 
 
