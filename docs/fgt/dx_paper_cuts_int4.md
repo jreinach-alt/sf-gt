@@ -1984,3 +1984,49 @@ Audit-1 of `claude/fgt-int21` `d48660b5` (`docs/audit/forge_gt-int21-audit-1.md`
   first (`<resume>/int22_tools/edit_*.py`), always passed.
 - **No MCP:** the superforge MCP server was not connected; the Python
   harness was used directly.
+
+## int22 audit-2 (2026-11-28)
+
+Audit: `docs/audit/forge_gt-int22-audit-2.md` (of `docs/audit/forge_gt-int21-audit-1.md`'s remediation).
+
+- **surprise / HIGH — a kernel change for one situation costs frame time
+  in that situation, and no test the remediation ran measures it there.**
+  int22's held-by-a-slow-player path (`fgtl_rbusy` → `fgtl_round_far`)
+  adds ~45 lines on the frames a rival follows a crawling player's car.
+  Every normal race is frame-for-frame identical to int21, so the frame
+  scans and the passing tests saw nothing; `test_forge_gt_laptimes[pal]`
+  (not on int22's list) went red at 307 of 312 lines (int21 288), and a
+  scripted spin on NTSC STREET CUP 2 dropped a frame (int21 drops one on
+  PRO TROPHY 1's instead — the spin-with-the-field-behind frames were
+  already at the edge). Any kernel change near the stopped/slow-player
+  paths wants a frame-cost read on a spin race (`regress.py COST=1`-style:
+  every frame's `US_LOAD_V`, and `US_TICKS` stepping by one) on both
+  consoles. ~25 min to find and pin.
+- **easy / MEDIUM — a per-frame state digest of a whole race, two ROMs,
+  "first frame they differ", is the regression test for a kernel change.**
+  Three normal races came back identical over 7,097..10,691 frames in a few
+  minutes each, the spin race parted at exactly the frame the fix acts on,
+  and the digest's tick column doubles as a dropped-frame detector (it is
+  how the NTSC drop was found). Worth promoting from the audit's probe to
+  `tools/fgt/` (with the int21 ROM rebuilt from `git archive` of its commit:
+  the same md5 as the tracked build, so the comparison is honest).
+- **surprise / MEDIUM — "held at its stop every frame" is an instant stop.**
+  The kernel test's `pdrive` and the audit-1 construction freeze the car
+  at racing speed; on SUNSET BAY 30 % on WIDE that leaves the tailgating
+  rival 19 texels straight behind, at rest for the race (int22's open
+  item 1, which int22 only reached by moving the car across after it
+  stopped). Braked to rest by the pad at the same place, every rival goes
+  round. A stopped-car case wants both constructions: the held one finds
+  the kernel's corners, the pad one says whether a player can reach them.
+- **clunky / MEDIUM — a serial probe queue read with `while read` from a
+  file cannot be re-ordered.** Appending works (same inode); editing in
+  place does not (`sed -i` writes a new file the loop never sees). When a
+  red needed probes first, the runner had to be killed between items and
+  a new list started behind the orphaned job (three times). A queue
+  directory (one file a job, taken in name order) would let the order
+  change under a running lane.
+- **clunky / LOW — blocking waits.** A foreground `until … done` wait is
+  moved to the background after 180 s and a Monitor expires after 30 min;
+  waits had to be written as `timeout 170 …` loops and monitors re-armed.
+- **No MCP:** the superforge MCP server was not connected; the Python
+  harness was used directly.
