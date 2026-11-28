@@ -232,7 +232,7 @@ def winner_build(event: int, hard: bool) -> tuple:
     return model, tuple(parts), driver
 
 
-@pytest.mark.parametrize("event,hard", RECOVERY, ids=[f"{'hard' if h else 'normal'}-{e}" for e, h in RECOVERY])
+@pytest.mark.parametrize("event,hard", RECOVERY, ids=[D.event_id(e, None, 'hard' if h else 'normal') for e, h in RECOVERY])
 def test_the_scripted_mistake_costs_three_to_five_seconds(event, hard):
     """The mistake the recovery test makes is a realistic one: on an empty
     road (the rivals parked away at the green), the same build and driver,
@@ -250,7 +250,7 @@ def test_the_scripted_mistake_costs_three_to_five_seconds(event, hard):
     assert MISTAKE_COST[0] <= cost <= MISTAKE_COST[1], f"the mistake cost {cost:.2f} s"
 
 
-@pytest.mark.parametrize("event,hard", RECOVERY, ids=[f"{'hard' if h else 'normal'}-{e}" for e, h in RECOVERY])
+@pytest.mark.parametrize("event,hard", RECOVERY, ids=[D.event_id(e, None, 'hard' if h else 'normal') for e, h in RECOVERY])
 def test_one_mistake_on_lap_one_does_not_cost_the_race(event, hard):
     """The owner: "one wrong move doesn't cost the race". The build meant to
     win the event, raced whole clean and with one mistake on lap 1 (braked
@@ -268,7 +268,7 @@ def test_one_mistake_on_lap_one_does_not_cost_the_race(event, hard):
     assert spun["place"] == 1, f"after the mistake: place {spun['place']} {spun['flag']}"
 
 
-@pytest.mark.parametrize("event,hard", RECOVERY, ids=[f"{'hard' if h else 'normal'}-{e}" for e, h in RECOVERY])
+@pytest.mark.parametrize("event,hard", RECOVERY, ids=[D.event_id(e, None, 'hard' if h else 'normal') for e, h in RECOVERY])
 def test_the_target_rows_hold_without_a_mistake(event, hard):
     """Rubber-banding must not let a slower build win. Clean races: on NORMAL
     the stock class car (sweep, no parts) is 2nd with the leader's flag
@@ -325,7 +325,7 @@ def crossings(event: int, seconds_cap: int = 900) -> tuple:
         return nlaps, crossed
 
 
-@pytest.mark.parametrize("event", [1, 6])
+@pytest.mark.parametrize("event", [1, 6], ids=D.event_id)     # (int21: PRO TROPHY 1 on SUNSET BAY's revisit)
 def test_the_field_starts_bunched_and_strings_out(event):
     """The owner: "the cars are bunched up at first but drift apart as the
     race progresses". The player far behind (the rubber band the same for

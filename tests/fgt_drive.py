@@ -47,6 +47,19 @@ def build() -> None:
     assert r.returncode == 0, f"make forge_gt failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
 
 
+def event_id(event: int, layout: int | None = None, *extra) -> str:
+    """(int21) A test id that names the event and the LAYOUT it is raced on
+    (since the revisits an event number no longer names a floor: events
+    6..11 race their circuits' revisit layouts) — "e9-world-gp-1-on-red-mesa-revisit";
+    `layout` where a test puts the event on another floor than its own
+    (lines_watch.LAYOUT); `extra` appended ("hard", a lap count, ...)."""
+    import gen_game_data as CAT
+    lay = CAT.EVENTS[event][1] if layout is None else layout
+    slug = lambda t: re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")  # noqa: E731
+    return "-".join([f"e{event}", slug(CAT.EVENTS[event][0]), "on", slug(CAT.TRACK_NAMES[lay]),
+                     *(str(x) for x in extra)])
+
+
 def equates(path: Path) -> dict:
     """NAME = integer lines of a generated .inc (decimal or $hex)."""
     out = {}

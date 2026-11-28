@@ -152,10 +152,16 @@ def ahead_of_player(p: dict, r: dict) -> float:
 # (the last, PRO TROPHY 2 on HARD from mid-grid: the player's car and rival 3
 # side by side for four seconds, 96 contact ticks and the rival shoved onto
 # the grass for 156 — the round-4 race audit-2 N4)
-@pytest.mark.parametrize("event,last,rocket,hard", [(0, 1, False, False), (3, 1, True, False),
-                                                    (5, 1, False, False), (1, 3, True, False),
-                                                    (9, 4, False, False), (3, 3, False, False),
-                                                    (7, 3, False, True)])
+# (int21) each case names the layout it races (events 6..11 race their
+# circuits' revisit layouts: WORLD GP 1 the second wash, PRO TROPHY 2 SAKURA
+# RING's second bus-stop) — the start is the event's own, whatever its floor
+START_CASES = [(0, 1, False, False), (3, 1, True, False), (5, 1, False, False), (1, 3, True, False),
+               (9, 4, False, False), (3, 3, False, False), (7, 3, False, True)]
+
+
+@pytest.mark.parametrize("event,last,rocket,hard", START_CASES,
+                         ids=[D.event_id(e, None, f"last{la}", "rocket" if r else "plain", "hard" if h else "normal")
+                              for e, la, r, h in START_CASES])
 def test_a_player_on_pole_or_mid_grid_does_not_break_the_start(event, last, rocket, hard):
     """SV_LAST = `last`: the player on pole (1) or in mid-grid (the slots
     for 3rd and 4th), the five rivals round it in pace order, each leaving
@@ -363,7 +369,7 @@ def start_lead(event: int, last: int, rocket: bool) -> dict:
         return out
 
 
-@pytest.mark.parametrize("event", [0, 9])
+@pytest.mark.parametrize("event", [0, 9], ids=D.event_id)     # (int21: WORLD GP 1 on RED MESA's revisit)
 def test_a_nailed_start_pulls_away_from_the_cars_beside(event):
     """The owner: "it should be pretty obvious when you nail the start time
     as you accelerate away from the pack". From mid-grid (the slot for 3rd)
@@ -411,7 +417,11 @@ def resolved(model, tune, driver, hard=False):
             "AITOP": r["AITOP"]}
 
 
-@pytest.mark.parametrize("event,hard", [(0, False), (0, True), (3, False), (3, True), (11, True)])
+SETTING_CASES = [(0, False), (0, True), (3, False), (3, True), (11, True)]
+
+
+@pytest.mark.parametrize("event,hard", SETTING_CASES,
+                         ids=[D.event_id(e, None, "hard" if h else "normal") for e, h in SETTING_CASES])
 def test_each_setting_races_its_own_field(event, hard):
     """NORMAL races the event's field (gen_game_data EVENTS), HARD its HARD
     field (HARD_FIELDS): every rival's model, acceleration row, corner pace
@@ -1479,7 +1489,7 @@ def sweep_race(event: int, model: int, parts: tuple, driver: str, hard: bool = F
     return int(head.split("place ")[1].split()[0]), flag
 
 
-@pytest.mark.parametrize("event", [3, 8])
+@pytest.mark.parametrize("event", [3, 8], ids=D.event_id)     # (int21: PRO TROPHY 3 on NEON HARBOR's revisit)
 def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
     """The owner: on NEON HARBOR no car a new career can have with one or
     two parts may win — every car of the event's class or a lower one, each
@@ -1503,7 +1513,7 @@ def test_no_car_a_new_career_brings_wins_on_neon_harbor(event):
 PURSE_OFF_PODIUM_OK = (2,)
 
 
-@pytest.mark.parametrize("event", [0, 1, 2])
+@pytest.mark.parametrize("event", [0, 1, 2], ids=D.event_id)
 def test_hard_is_not_won_with_the_starting_purse(event):
     """HARD, "a hard mode that will definitely try your patience": the
     quickest build a new career's 12,000 CR buys (builds.purse), by its
@@ -1525,7 +1535,7 @@ def test_hard_is_not_won_with_the_starting_purse(event):
         assert 2 <= place <= 3, f"the starting purse's car finished {place}"
 
 
-@pytest.mark.parametrize("event", [0, 11])
+@pytest.mark.parametrize("event", [0, 11], ids=D.event_id)    # (int21: the GRAND FINAL on GRAND CIRCUIT reversed)
 def test_hard_is_won_with_upgrades(event):
     """HARD, the owner's rule: each event is winnable after the earnings a
     player would plausibly have by then (builds.career: the purse, a win of

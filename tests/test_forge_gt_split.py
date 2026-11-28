@@ -284,7 +284,7 @@ def parked_races():
     return out
 
 
-@pytest.mark.parametrize("event", [3, 8])
+@pytest.mark.parametrize("event", [3, 8], ids=D.event_id)     # (NEON HARBOR's first visit and its revisit)
 def test_rivals_take_both_branches_on_the_tarmac_and_merge_without_contact(parked_races, event):
     """STREET CUP 1 and PRO TROPHY 3, the player parked: two laps of the
     field. Through the split every rival is on the branch its line is baked

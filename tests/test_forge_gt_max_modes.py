@@ -293,7 +293,11 @@ def test_prices_on_max_3x_are_the_levels_and_resale_is_of_what_was_paid():
 
 
 # --- 4. the rivals' pace ----------------------------------------------------------------
-@pytest.mark.parametrize("event,level", [(3, MAX5X), (8, MAX9X), (0, HARD)])
+PACE_CASES = [(3, MAX5X), (8, MAX9X), (0, HARD)]   # (int21: PRO TROPHY 3 on NEON HARBOR's revisit)
+
+
+@pytest.mark.parametrize("event,level", PACE_CASES,
+                         ids=[D.event_id(e, None, CAT.LEVEL_NAMES[lv].replace(" ", "")) for e, lv in PACE_CASES])
 def test_the_rivals_pace_is_the_levels(event, level):
     """MAX nX races HARD's field (HARD_FIELDS), every rival (1 + p) times as
     quick everywhere: its top speed and corner paces x (1 + p), its pull
