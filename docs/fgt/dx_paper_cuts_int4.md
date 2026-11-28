@@ -1801,7 +1801,7 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   (load 7..11): race_rules ran at a third of its usual pace, and the scan
   set had to be trimmed (natural-PAL floor runs on five events, not twelve).
 - **easy / LOW — `make forge_gt_silent` needs `FGT_TAD_COMPILER`;** the
-  patched compiler lives at `~/toolchains/tad-sf/tad-compiler` on this
-  machine, which no doc names (the README says `/tmp/tad`).
+  patched compiler survives in a toolchains directory outside the repo on this
+  machine, which no doc names (the README says to build it under `/tmp`).
 - **No MCP:** the superforge MCP server was disconnected; the Python harness
   was used directly.

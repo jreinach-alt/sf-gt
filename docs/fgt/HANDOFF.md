@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-23, camera d: the owner's camera and distance fog, on int20)
+# SUPERFORGE GT — handoff (updated 2026-11-27, the finish orbit, on camera d)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,101 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**orbit: the post-race finish orbit** (`claude/fgt-orbit`, from camera d
+`03ed6f79`; ROM `fd3e2ef8abf005fff85a505b24b0912a`, silent `9a4d5cfff841ff7f0f9399a185d1c603`,
+`<resume>/builds/superforge_gt_orbit_fd3e2ef8.sfc` / `..._silent_9a4d5cff.sfc`;
+the prototype: `<resume>/camera_proto/camera_options.md` Part 3). design.md
+§2.1 "The finish orbit" says what it is.
+
+- **The turn:** after the player's flag the camera holds the chase view for
+  12 ticks, turns once round the car (half-cosine ease over 72 ticks at each
+  end, 1.54° a tick at the peak) and is on its chase heading again from tick
+  318 of the 330-tick hold, so RESULTS takes over from behind the car as
+  before. The race camera's height and distance, the 512 poses and the 64 car
+  angles serve it unchanged (`fgtr_orbit_far`, `fgt_orbit.inc` from
+  `geometry.orbit_offsets`). START skips the hold from its 12th tick (a
+  START that resumes a pause on the finishing tick must not also skip it:
+  pause_menu's finishing-tick test caught that). The player's car keeps its
+  autopilot home.
+- **Rivals:** not drawn inside a 112-texel box round the player's car
+  (none drawn is nearer the camera than the player's car); only the
+  picture changes. **Results:** the same one-lap ROOKIE CUP 1 with the orbit
+  and with `US_ORBX` (camera d's hold) gives the same cars, places, clock
+  and finishing ticks on every frame and the same RESULTS page (2ND, 1'00"35;
+  finishing ticks car 5 3627, player 3821, 4 3845, 3 3855, 1 3970, 2 4022 on
+  both: `test_the_result_is_the_same_with_and_without_the_orbit`).
+- **HUD:** badge, LAP, the final time and FINISH stay; speed, rev bar, arrow,
+  the dots, the gear, the unit and the minimap go (one text row a frame).
+- **Gated on the player's CF_PLACE,** not the phase: phase 4 is also a pause
+  menu's RESTART / EXIT leaving (first build's bug, caught by the new test).
+- **ROM:** ROM0 1,468 B free (camera d 1,510); FARCODE 15,983 B free (16,921).
+- **Frame time and the floor** (`frame_scan.py E --noline --floor 3`, PAL also
+  `--two-ticks-home`; `--laps 2` — the closer field at an early flag is the
+  dearer run home — except where marked; natural PAL `--laps 1`). The
+  "after the flag" column is the whole hold, the orbit in it:
+
+  | event | PAL to the flag | PAL after the flag, every frame two ticks | NTSC to the flag | NTSC after the flag | dropped | floor, NTSC: checks (bad) | floor, natural PAL: checks (bad) | floor, PAL all two-tick: checks (bad tiles) |
+  |---|---|---|---|---|---|---|---|---|
+  | 0 ROOKIE CUP 1 | 267 | **233** | 225 | **175** | 0 | 110 (0) | — | 55 (0: 0) |
+  | 1 ROOKIE CUP 2 | 261 | **241** | 224 | **183** | 0 | 110 (0) | — | 55 (0: 0) |
+  | 2 ROOKIE CUP 3 | 274 | **242** | 236 | **173** | 0 | 110 (0) | — | 56 (0: 0) |
+  | 3 STREET CUP 1 | 265 | **255** | 239 | **174** | 0 | 110 (0) | 92 (0) | 56 (0: 0) |
+  | 4 STREET CUP 2 | 286 | **256** | 234 | **183** | 0 | 110 (0) | 92 (0) | 56 (7: 7) |
+  | 5 STREET CUP 3 | 270 | **238** | 242 | **176** | 0 | 110 (0) | — | 56 (0: 0) |
+  | 6 PRO TROPHY 1 | 265 | **253** | 233 | **186** | 0 | 110 (0) | 92 (0) | 56 (3: 47) |
+  | 7 PRO TROPHY 2 | 274 | **249** | 235 | **192** | 0 | 110 (0) | 92 (0) | 56 (2: 2) |
+  | 8 PRO TROPHY 3 | 280 | **240** | 236 | **177** | 0 | 110 (0) | — | 56 (0: 0) |
+  | 9 WORLD GP 1 | 290 | **269** | 236 | **190** | 0 | 110 (0) | — | 56 (0: 0) |
+  | 10 WORLD GP 2 (full race) | 278 | **245** | 232 | **166** | 0 | 110 (0) | — | 56 (0: 0) |
+  | 11 GRAND FINAL (full race) | 265 | **240** | 233 | **171** | 0 | 110 (0) | 92 (0) | 56 (0: 0) |
+
+  (lines of work, of 312 PAL / 262 NTSC; the frame that ends past the
+  next VBlank would be dropped — 0 on every run. Builds: b5b0691e (the final
+  ROM but for the START check's 12-tick wait, a press-only path), and for
+  WORLD GP 1 / 2, PRO TROPHY 3 and GRAND FINAL partly the build before it,
+  whose code after the flag is the same: the gate there was the phase, not
+  CF_PLACE. Natural PAL on the five events that matter most — the three the
+  forced mode found, NEON's split (STREET CUP 1) and the reversed GRAND
+  FINAL. The logs: `<resume>/orbit_shots/scans/`.)
+
+  Camera d after the flag (full races, HANDOFF below): PAL two-tick 220..260,
+  NTSC 156..184. **The floor:** NTSC and natural PAL (a two-tick frame in
+  five) — 0 checks with a tile that is not the world's on every event. With
+  EVERY frame of the hold forced to two ticks the window falls behind on some
+  circuits (the PAL two-tick column): one stale tile near the window's corner
+  on a few checks (up to a 47-tile edge on PRO TROPHY 1). A full streaming pace in the hold was tried (6f32fc1a)
+  and did not fix it (PRO TROPHY 1 still stale) and was reverted
+  (a5204380): the forced mode exceeds two rows and two columns a frame with
+  the car's run home plus the centre's swing. Open item 1.
+- **Gates** on the final ROM: `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+  (48,021 B of code identical), `cleanroom`, `width-check`, `tick-check`,
+  `time-check`, `map-check`, `register` — each exit 0.
+- **Tests** (verbatim):
+
+  ```
+  (b5b0691e, the final ROM but for the START check's 12-tick wait; three
+  processes, other sessions' emulators also running — load 7..11)
+  tests/test_forge_gt_orbit.py:                          10 passed in 628.04s (0:10:28)
+  tests/test_forge_gt_race_rules.py:                     22 passed in 3226.83s (0:53:46)
+  tests/test_forge_gt_race_view.py:                      30 passed in 1049.40s (0:17:29)
+  tests/test_forge_gt_laptimes.py:                       12 passed in 1512.30s (0:25:12)
+  tests/test_forge_gt_pause_menu.py:                     1 failed, 9 passed in 944.16s (0:15:44)
+  (the failure: the finishing-tick test — a START that resumes a pause on
+  the line also skipped the hold; fixed in 3c3a772a)
+  (the final ROM fd3e2ef8; split, ending and revisits built b5b0691e at
+  their start and loaded fd3e2ef8 from the rebuild on)
+  tests/test_forge_gt_split.py:                          12 passed in 1327.62s (0:22:07)
+  tests/test_forge_gt_ending.py:                         14 passed in 663.70s (0:11:03)
+  tests/test_fgt_revisits.py -k 'not cannot_be_cut and not target_rows': 22 passed, 36 deselected in 688.81s (0:11:28)
+  tests/test_forge_gt_orbit.py:                          10 passed in 420.84s (0:07:00)
+  tests/test_forge_gt_pause_menu.py:                     10 passed in 773.29s (0:12:53)
+  ```
+- **Pictures:** `<resume>/orbit_shots/` — the contact sheet and an
+  effects-only clip of one orbit (ROOKIE CUP 1, 8.65 s, the flag at frame
+  150) from the silent ROM `32f239fd` (b5b0691e's: the same picture), no music;
+  `orbit_worldgp1_pal_1lap_sheet.png` is WORLD GP 1 on PAL, one lap.
+
 
 **camera d: the owner's camera, distance fog** (`claude/fgt-camera-d`, from
 int20 `c674141e`; ROM `015caf27968b23849e0cf6ad0511c267`, silent `84d6455ac9ddc19544ea75a53091230f`,
@@ -1475,6 +1570,19 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**orbit's open items**:
+0. **The owner's look** at the orbit (`<resume>/builds/superforge_gt_orbit_fd3e2ef8.sfc`,
+   `<resume>/orbit_shots/`): its speed (one turn in ~5 s, `geometry.ORBIT_*`),
+   the cull box (112 texels: a rival pops out at ~170 texels from the camera),
+   and the trimmed HUD (the minimap goes too).
+1. **The forced all-two-tick hold streams behind** on some circuits (a stale
+   corner tile on a few checks; NTSC and natural PAL clean). If it should
+   hold in that stress too, the cheapest lever is a slower window centre in
+   the hold (STREAM_AHEAD eased toward the pivot as the orbit starts, the far
+   clip falling under the fog) — not the streamer's pace.
+2. **Not run here:** the suites beyond the brief's list (frontend, stopped, region, tools, round 4, lines, the long shortcut tests).
+
 
 **camera d's open items**:
 0. **The owner's play-test of camera d** (`<resume>/builds/superforge_gt_camd_015caf27.sfc`),
