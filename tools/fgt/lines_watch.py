@@ -93,13 +93,28 @@ def offroad(s: int) -> bool:
 
 
 # (int21) An event raced on another layout than its own: FGT_LAYOUT="11:5"
-# puts the GRAND FINAL's field (its laps, its rivals) on GRAND CIRCUIT's first
-# visit, the floor the passing tests keyed to event 11 were written for before
-# the revisits moved that event to the reversed layout (11). Only the event
-# table's track byte is patched (in ROM0 and its bank-$00 mirror, the bytes
-# the menu reads when the event is entered): the race then loads that layout's
-# floor, stream, lines, path and grid as it would for its own event.
+# puts the GRAND FINAL (its laps, its rivals) on GRAND CIRCUIT's first visit,
+# the floor the passing tests keyed to event 11 were written for before the
+# revisits moved that event to the reversed layout (11). The event table's
+# track byte is patched (in ROM0 and its bank-$00 mirror, the bytes the menu
+# reads when the event is entered): the race then loads that layout's floor,
+# stream, lines, path and grid as it would for its own event.
+# (int22, the int21 audit-1 A1-3) ...and its FIELD with it: the revisits
+# re-designed the GRAND FINAL's rivals for the reversed layout, so the floor
+# alone raced a field / floor pairing no career contains. FIELD_ON names, for
+# every (event, layout) an override may ask for, the five rivals a career
+# raced there — the event's field on that layout before the revisits — and
+# patch_layout writes them into the event's record too (NORMAL's table: the
+# passing tests race NORMAL). An override with no entry is refused.
 LAYOUT = {int(a): int(b) for a, b in (kv.split(":") for kv in os.environ.get("FGT_LAYOUT", "").split(",") if kv)}
+FIELD_ON = {
+    # the GRAND FINAL on GRAND CIRCUIT's first visit: its field from int14
+    # (5210c36c, re-raced on the walled floor) to the revisits (f8dde98c)
+    (11, 5): [(7, 2, 2, 13), (5, 3, 7, 19), (7, 1, 4, 17), (6, 3, 1, 5), (6, 2, 6, 28)],
+    # WORLD GP 1 on RED MESA's first visit: the revisits kept its NORMAL field
+    # (int21 moved only HARD's pole car)
+    (9, 3): [(4, 3, 4, 19), (6, 0, 1, 5), (3, 2, 6, 28), (5, 1, 3, 27), (7, 1, 0, 10)],
+}
 
 
 def layout_of(event: int) -> int:
@@ -111,9 +126,15 @@ def layout_of(event: int) -> int:
 def patch_layout(m, event: int, layout: int) -> None:
     """Write `layout` into event `event`'s track byte in the running ROM
     (fgt_event_tab: track, laps, 0, 0, six 4-byte BCD prizes, five rivals),
-    found by its header and prizes, once in ROM0 and once in its mirror."""
+    found by its header and prizes, once in ROM0 and once in its mirror;
+    and (int22) the five rivals a career raced it with on that layout
+    (FIELD_ON) over its record's own, read back first."""
     import gen_game_data as C
-    _n, track, laps, _c, prizes, _r = C.EVENTS[event]
+    _n, track, laps, _c, prizes, rivals = C.EVENTS[event]
+    assert (event, layout) in FIELD_ON, \
+        f"no field is known for event {event} on layout {layout}: no career raced that pairing"
+    field = bytes(b for r in FIELD_ON[(event, layout)] for b in r)
+    own = bytes(b for r in rivals for b in r)
     key = bytes((track, laps, 0, 0)) + b"".join(
         bytes(int(b[1:], 16) for b in C.bcd4(p).split(", ")) for p in prizes)
     rom = Path(play.ROM).read_bytes()
@@ -124,8 +145,12 @@ def patch_layout(m, event: int, layout: int) -> None:
     assert len(at) == 2 and at[1] - at[0] == 0x400000, \
         f"event {event}'s record is not once in ROM0 and once in its mirror: {at}"
     for a in at:
+        assert m.read_bytes(MemoryType.SnesPrgRom, a + 28, 20) == own, \
+            f"event {event}'s rivals are not at its record's offset 28"
         m.write_bytes(MemoryType.SnesPrgRom, a, bytes((layout,)))
+        m.write_bytes(MemoryType.SnesPrgRom, a + 28, field)
         assert m.read_bytes(MemoryType.SnesPrgRom, a, 1)[0] == layout
+        assert m.read_bytes(MemoryType.SnesPrgRom, a + 28, 20) == field
 
 
 def _boot(m, event):
@@ -138,6 +163,9 @@ def _boot(m, event):
     g.enter_event(event, settle=1)
     if event in LAYOUT:
         assert g.g8("US_TRACK") == LAYOUT[event], f"event {event} entered on layout {g.g8('US_TRACK')}"
+        models = [c["MODEL"] for c in g.cars()[1:]]
+        assert models == [r[0] for r in FIELD_ON[(event, LAYOUT[event])]], \
+            f"event {event} on layout {LAYOUT[event]}: the grid's rivals are models {models}"
     return g
 
 

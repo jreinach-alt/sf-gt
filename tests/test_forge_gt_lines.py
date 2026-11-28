@@ -51,9 +51,11 @@ RADIUS = 9               # forge_gt.inc FGT_CAR_RADIUS: boxes this near touch
 # for its field on GRAND CIRCUIT's first visit (layout 5); the revisits moved
 # the event to GRAND CIRCUIT reversed (layout 11), and those tests raced that
 # floor by accident. They race the first visit's floor again (the event's
-# field and laps, its track byte patched: lines_watch.LAYOUT / FGT_LAYOUT);
-# the reversed layout has a passing check of its own below
-# (test_a_genuinely_quicker_rival_gets_by_on_the_reversed_grand_final).
+# field and laps, its track byte patched: lines_watch.LAYOUT / FGT_LAYOUT;
+# int22: and its field, the one a career raced there — lines_watch.FIELD_ON);
+# the reversed layout has passing checks of its own below (the genuinely-
+# quicker test's reversed swap case, ...[e11-...-revisit-4laps-swap], and
+# test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed).
 GF = 11                  # the GRAND FINAL
 GF_FLOOR = 5             # ...on GRAND CIRCUIT's first visit
 
@@ -831,6 +833,32 @@ def test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed():
             f"rival {a} (alone {alone[a]:.2f} s) lapped {own} — held, not at its own pace"
         assert max(own) < min(laps[b][1:]), \
             f"rival {a} {own} is no quicker than rival {b} {laps[b][1:]}, the car it started behind"
+
+
+def test_no_genuinely_quicker_rival_is_stuck_in_the_grand_finals_own_field_raced():
+    """(int22, the int21 audit-1 A1-3) The reversed layout's known stuck
+    pair came from the swap's deal (rival 3 on MIDDLE behind rival 5 on
+    INSIDE, caught in the reversed lap's braking zones, giving up eight
+    times); does the GRAND FINAL's OWN field, as a career races it — its own
+    layout (GRAND CIRCUIT reversed), its own paces where its grid puts them
+    (fgt_lines_cases.py swap ... own: no deal), the sweep's driver racing in
+    it — leave a genuinely quicker rival stuck? The genuinely-quicker test's
+    reading: every rival at least 1.5 % quicker alone than a car it started
+    behind and followed (CF_FOL named it) gets by it within two of that car's
+    laps (every spell directly behind it, and one left running at the end);
+    no rival-rival contact. Red or green on the data: no xfail."""
+    r = case("swap", GF, "sweep", 6, "own")
+    alone = {int(k): v for k, v in r["alone"].items()}
+    pairs = genuine(r)
+    print(f"alone {alone}; held order {r['held_order']}; changes {r['changes']}; fol {r['fol']}; "
+          f"aborts {r['abort_list']}; genuinely quicker and held {pairs}")
+    assert r["rr_ticks"] == 0, f"rivals touched: {r['rr'][:8]}"
+    for j, i in pairs:
+        spells, still = stuck_spells(r, j, i)
+        print(f"rival {j} ({alone[j]:.2f} s) behind {i} ({alone[i]:.2f} s): spells {spells}, at the end {still}")
+        for sp in spells + ([still] if still is not None else []):
+            assert sp <= 2 * alone[i], \
+                f"rival {j} (alone {alone[j]:.2f} s) stuck {sp:.1f} s behind rival {i} ({alone[i]:.2f} s)"
 
 
 LET_BY = [(GF, 4), (1, 2)]       # the GRAND FINAL (on GF_FLOOR), ROOKIE CUP 2

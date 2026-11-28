@@ -373,7 +373,9 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
     cars up — a rival at least 2 % quicker alone ON ITS OWN LINE than a car it
     starts behind — then the most pairs out of order (the GRAND FINAL's int8 /
     int10 fields, dealt by the INSIDE-line lap, put the quicker paces on the
-    slow WIDE line: laps alone within 2 % of each other, at most one pair)."""
+    slow WIDE line: laps alone within 2 % of each other, at most one pair).
+    `deal` "own" (int22): no deal — the field's own paces where its grid
+    puts them, the race the event is (the same readings)."""
     with Machine(str(play.ROM)) as m:
         g = LW._boot(m, event)
         track = g.g8("US_TRACK")
@@ -399,8 +401,9 @@ def swap(event: int, driver: str, laps: int, deal: str = "inside") -> dict:
         # five paces does better (the fewest pairs out of order, each on its
         # own line: the same deal as this).
         paces = [{nm: cars[i][nm] for nm in ("AISPD", "AISPDD", "AITOP", "ACCROW")} for i in range(1, N)]
-        paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], g.accrow(p["ACCROW"]), INSIDE,
-                                            laps=2, aispdd=p["AISPDD"])[1])
+        if deal != "own":                        # (int22) "own": the field as raced, no deal
+            paces.sort(key=lambda p: LM.predict(tr, p["AISPD"], p["AITOP"], g.accrow(p["ACCROW"]), INSIDE,
+                                                laps=2, aispdd=p["AISPDD"])[1])
         if deal == "held":
             import itertools
             homes = [cars[i]["HOME"] for i in range(1, N)]
