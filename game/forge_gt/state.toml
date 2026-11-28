@@ -207,6 +207,27 @@ hgear   = "u16"          # the gear the HUD last drew
 passn   = "u16"          # passes the followers have completed this race
                          # (fgt_lines.asm: a pass is counted when the car is
                          # back on its own line)
+rlast   = "u16"          # (int23) the race tick the last way round a slow
+                         # player's car was looked for (fgt_lines.asm
+                         # fgtl_round_far: one search in any two ticks)
+                         # TICK: ok — a race-tick stamp (1/60 s on either console), compared, not a rate
+rnext   = "u16[6]"       # (int23) per car: the race tick before which a way
+                         # round that was not found is not looked for again
+                         # TICK: ok — race-tick stamps (1/60 s on either console), compared, not a rate
+rclr    = "u16[5]"       # (int23) a way round's search: the cars whose strip
+                         # it may not take (fgtl_clearr), their offsets across
+                         # the road, gathered once a search (bytes used, then
+                         # up to four words)
+rlq     = "u16[5]"       # (int23) ...each line and lane at the player's car
+                         # less its offset across (or none: across a split's
+                         # island), gathered once a search (fgtl_rln0)
+rld     = "u16[5]"       # (int23) ...each line and lane where the searching
+                         # car is, read once a search when first needed (fgtl_rdat)
+rcc     = "u16"          # (int23) ...the ways it may take on this look (bytes
+                         # used of rce / rcn)
+rce     = "u16[10]"      # (int23) ...each way's offset off its line (1/16 texel)
+rcn     = "u16[10]"      # (int23) ...and its key, |E| * 8 + its line: the
+                         # ways kept in that order, nearest their line first
 ls      = "u16[16]"       # a follower's working words (fgt_lines.asm: the
                          # race's direct page is full)
                          # TICK: ok — scratch, not a duration

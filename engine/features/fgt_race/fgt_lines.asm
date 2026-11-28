@@ -55,6 +55,15 @@ LN_D1  = US_LS + 30
 .assert US_LS + US_LS_SIZE <= (1 << 13), error, "fgt_lines: US_LS left the low-RAM mirror"
 .assert US_LNB + US_LNB_SIZE <= (1 << 13), error, "fgt_lines: US_LNB left the low-RAM mirror"
 .assert US_PASSN < (1 << 13), error, "fgt_lines: US_PASSN left the low-RAM mirror"
+.assert US_RLAST < (1 << 13), error, "fgt_lines: US_RLAST left the low-RAM mirror"
+.assert US_RNEXT + US_RNEXT_SIZE <= (1 << 13), error, "fgt_lines: US_RNEXT left the low-RAM mirror"
+.assert US_RCLR + US_RCLR_SIZE <= (1 << 13), error, "fgt_lines: US_RCLR left the low-RAM mirror"
+.assert US_RNEXT_SIZE = FGT_CAR_STRIDE, error, "fgt_lines: US_RNEXT is a word a car"
+.assert US_RCLR_SIZE = 10, error, "fgt_lines: US_RCLR is a count and four words"
+.assert US_RLQ + US_RLQ_SIZE <= (1 << 13) && US_RLD + US_RLD_SIZE <= (1 << 13), error, "fgt_lines: US_RLQ / US_RLD left the low-RAM mirror"
+.assert US_RLQ_SIZE = 2 * FGT_LN_NLL && US_RLD_SIZE = 2 * FGT_LN_NLL, error, "fgt_lines: US_RLQ / US_RLD are a word a line"
+.assert US_RCC < (1 << 13) && US_RCE + US_RCE_SIZE <= (1 << 13) && US_RCN + US_RCN_SIZE <= (1 << 13), error, "fgt_lines: US_RCC / US_RCE / US_RCN left the low-RAM mirror"
+.assert US_RCE_SIZE = 4 * FGT_LN_NLL && US_RCN_SIZE = 4 * FGT_LN_NLL, error, "fgt_lines: US_RCE / US_RCN hold two ways a line"
 ; US_LNB: this circuit's sections, copied from fgtl_trk at race setup
 LB_H   = US_LNB + 0                     ; H (fgt_lines_st_lo_bin)
 LB_D   = US_LNB + 2                     ; D, five words: the lines, then the lanes
@@ -286,6 +295,29 @@ FGT_LN_RMARG = 4 * 16                   ; 1/16 texel: ...and this much further f
 FGT_LN_RROLL = 32                       ; ...when it is rolling, this fast or over (8.8)
 FGT_LN_RSIDE = 2 * 16                   ; 1/16 texel: a car this nearly straight behind it
                                         ; may go round either side; else on its own side
+; (int23, the int22 audit-2 N-1) the way round's cost: its search of the lines
+; and lanes, both sides, with the floor read at each candidate (fgtl_froad),
+; cost 33..130 scanlines (int22, measured in scripted spins on NTSC and PAL)
+; on the ticks a rival met a slow player's car, two cars could search in one
+; tick, and a car whose search failed searched again every turn: a PAL frame
+; of 307 lines (the laptimes test) and a dropped NTSC frame in a spin. int23:
+; the same way found, tick for tick (the three spins' races identical), at
+; 36..69 lines a search — each line's offsets read once a search (fgtl_rln0,
+; fgtl_rdat), the cars in the way gathered once (fgtl_rclr0), the second look
+; only the side the first did not try, the ways tried nearest first and the
+; floor read only until one is taken (@pick) — and at most one search a
+; frame, none again soon after one found nothing (below).
+FGT_LN_RGATE = 2                        ; race ticks: one search in any two (a PAL
+                                        ; frame runs at most two ticks: one search a
+                                        ; frame on either console, by the tick alone)
+FGT_LN_RCOOL = 16                       ; race ticks: a car whose search found no way
+                                        ; round does not search again for this long
+                                        ; (four of its turns; it follows as it did)
+FGT_LN_RNONE = $8000                    ; (a search's per-line words: none / not read —
+                                        ;  never an offset)
+FGT_LN_RX2R = 200 * 16                  ; (LN_U1X on the second look: the right side
+FGT_LN_RX2L = .loword(-FGT_LN_RX2R)     ;  only, the left only: 200 texels, never a
+                                        ;  real across — no road is half that wide)
 
 ; per layout: its sections (LB_*), copied to US_LNB at race setup. (revisits)
 ; Far data: twelve layouts' tables would not fit ROM0 — read with `f:`.
@@ -485,7 +517,7 @@ fgtl_qmul:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       FGT_TRACK; the cars on the grid (fgtr_arm)
-;   out:      US_LNB, US_PASSN; every rival's follower fields
+;   out:      US_LNB, US_PASSN, US_RLAST, US_RNEXT, US_RCLR; every rival's follower fields
 ;   clobbers: A, X, Y, N, Z, C, V, US_LS, the RC multiply scratch
 ;   assumes:  fgtr_arm has set the track's tables (RC_PATHN)
 ;   tail:     rts
@@ -493,6 +525,17 @@ fgtl_arm:
     .a16
     .i16
     stz a:US_PASSN
+    lda #.loword(-FGT_LN_RGATE)         ; (int23) the way round's search: none
+    sta a:US_RLAST                      ;  yet (US_TICKS starts at 0 after this),
+    ldx #(FGT_CAR_STRIDE - 2)           ;  no car waiting to search again
+@rnx:
+    .a16
+    .i16
+    stz a:US_RNEXT, x
+    dex
+    dex
+    bpl @rnx
+    stz a:US_RCLR
     .assert LB_WORDS * 2 = 50, error, "fgt_lines: fgtl_arm takes a layout's sections as 50 bytes"
     lda z:FGT_TRACK
     .repeat 4
@@ -3728,7 +3771,7 @@ fgtl_froad:
     .endrepeat
     pha                                 ; [d]
     ldy a:CAR_NX, x
-    jsl fgtl_dn_l                         ; across, on x (1/16 texel)
+    jsr fgtl_dnf                        ; across, on x (1/16 texel)
     .repeat 4
         cmp #$8000
         ror
@@ -3738,7 +3781,7 @@ fgtl_froad:
     pha                                 ; [x]
     lda 3, s
     ldy a:CAR_NY, x
-    jsl fgtl_dn_l
+    jsr fgtl_dnf
     .repeat 4
         cmp #$8000
         ror
@@ -3764,6 +3807,69 @@ fgtl_froad:
     .a16
     .i16
     clc
+    rts
+
+; --- fgtl_dnf: fgtl_dn, in the far bank (int23) ------------------------------
+; The same code, called by jsr from fgtl_froad (six a floor read: the thunk's
+; jsl / rtl on each was an eighth of the way round's floor cost). In / out /
+; clobbers as fgtl_dn.
+; WIDTH-RISK: one A8 window for the multiplier ports (a balanced sep/rep).
+fgtl_dnf:
+    .a16
+    .i16
+    stz z:RC_SGN
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    inc z:RC_SGN
+:   .a16
+    .i16
+    sta z:RC_MAG                        ; |d|
+    tya
+    cmp #$8000
+    bcc :+
+    eor #$FFFF
+    inc a
+    dec z:RC_SGN                        ; (odd = negative either way)
+:   .a16
+    .i16
+    cmp #256
+    bcc :+
+    lda z:RC_MAG                        ; |n| = 1.0: |d| quarter texels
+    asl
+    asl
+    bra @sign
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    sta a:$4202                         ; |n|
+    lda z:RC_MAG
+    sta a:$4203                         ; * |d|
+    xba                                 ; eight cycles before RDMPY is valid
+    xba
+    nop
+    rep #$20
+    .a16
+    lda a:$4216
+    .repeat 6
+        lsr
+    .endrepeat
+@sign:
+    .a16
+    .i16
+    tay
+    lda z:RC_SGN
+    and #1
+    beq :+
+    tya
+    eor #$FFFF
+    inc a
+    rts
+:   .a16
+    .i16
+    tya
     rts
 
 ; --- fgtl_fsurf: the surface table's code at world texel (A, Y) ------------
@@ -3840,7 +3946,10 @@ fgtl_fsurf:
 ; Out (int22): C set = it goes round (CAR_PASS, the switch, the swerve set);
 ; C clear = not (nothing changed).
 ; In/out A16 I16. Clobbers A, Y, LN_T0, LN_T1, LN_H0, LN_H1, LN_CX0, LN_CX1,
-; LN_CY0, LN_CY1, LN_CAR, LN_U1X, LN_U1Y, LN_D0, LN_D1, RC_MAG, RC_SGN; X kept.
+; LN_CY0, LN_CY1, LN_CAR, LN_U1X, LN_U1Y, LN_D0, LN_D1, RC_MAG, RC_SGN, and (int23)
+; the search's own words (US_RCLR, US_RLQ, US_RLD, US_RCC, US_RCE, US_RCN); sets
+; US_RLAST when it searches and this car's US_RNEXT when it finds nothing; X
+; kept.
 ; WIDTH-RISK: the line being looked at is pushed and pulled once a candidate
 ; (A16 throughout, I16: phy / ply, two bytes each).
 fgtl_round_far:
@@ -3912,6 +4021,35 @@ fgtl_round_far:
 @swv:
     .a16
     .i16
+    ; ---- (int23) the search's cost bounded by the tick (the same on either
+    ; console): none if any car searched this tick or the last, none for
+    ; FGT_LN_RCOOL ticks after this car's own found nothing — it follows the
+    ; player's car as it did, and asks again on a later turn
+    lda z:US_TICKS
+    sec
+    sbc a:US_RLAST
+    cmp #FGT_LN_RGATE
+    bcs @gate
+    clc
+    rtl                                 ; (another search this tick or the last)
+@gate:
+    .a16
+    .i16
+    lda a:US_RNEXT, x                   ; (its next search, less now, less 1:
+    sec                                 ;  0..FGT_LN_RCOOL - 1 while it waits;
+    sbc z:US_TICKS                      ;  a stamp older than that, any other)
+    dec a
+    cmp #FGT_LN_RCOOL
+    bcs @cool
+    clc
+    rtl                                 ; (its own found nothing a moment ago)
+@cool:
+    .a16
+    .i16
+    lda z:US_TICKS
+    sta a:US_RLAST
+    jsr fgtl_rclr0                      ; the cars whose strips it may not take
+    jsr fgtl_rln0                       ; ...and each line's offset at the car
     lda a:LN_H1                         ; (int22) the side it looks on: its own
     sta a:LN_U1X                        ;  (0 below: either)
     lda #$7FFF
@@ -3928,22 +4066,26 @@ fgtl_round_far:
 @k:
     .a16
     .i16
-    phy
-    tya
-    jsl fgtl_xok_l                        ; (not across a split's island)
-    ply
-    bcs :+
-    jmp @nk
-:   .a16
+    ; ---- (int23) this look's ways: each line and lane on each side it looks
+    ; on (q0 - p: fgtl_rln0's), E off the line, those no further off it than
+    ; the floor could allow kept (US_RCE / US_RCN) — then tried nearest their
+    ; line first (@pick), the first whose strip and floor are clear taken.
+    ; int22 tried them in the lines' order and kept the nearest, reading the
+    ; floor at each (a PRO TROPHY 1 spin: eight floor reads for one way
+    ; round); the way chosen is the same (two as near: the earlier, as before)
+    stz a:US_RCC
+@kl0:
+    .a16
     .i16
     phy
     tya
-    jsl fgtl_dpl_l                        ; q0: the line at the player's car
+    asl
+    tay
+    lda a:US_RLQ, y
     ply
-    sec
-    sbc a:LN_H0
+    cmp #FGT_LN_RNONE
+    beq @nk                             ; (across a split's island)
     sta a:LN_T0                         ; q0 - p
-    pha                                 ; [q0 - p] (@try spends LN_T0)
     ; ---- this line, to the right of the player's car: SEP right of p (the
     ; line itself if it is further) — not with this car well to its left
     lda a:LN_U1X
@@ -3952,71 +4094,150 @@ fgtl_round_far:
     lda a:LN_U0Y
     sec
     sbc a:LN_T0
-    bpl :+
+    bpl @kr
     lda #0
-:   .a16
+@kr:
+    .a16
     .i16
-    sta a:LN_T1                         ; E (+)
-    jsr @try
+    jsr @add                            ; E (+)
 @kl:
     .a16
     .i16
     ; ---- ...and to its left: SEP left of p
-    lda 1, s
-    sta a:LN_T0
     lda a:LN_U1X
     cmp #FGT_LN_RSIDE
-    bpl @kx
+    bpl @nk
     lda #0
     sec
     sbc a:LN_U0Y
     sec
     sbc a:LN_T0
-    bmi :+
+    bmi @kq
     lda #0
+@kq:
+    .a16
+    .i16
+    jsr @add                            ; E (-)
+@nk:
+    .a16
+    .i16
+    iny
+    cpy #FGT_LN_NLL
+    bcc @kl0
+    ; ---- the ways in order, nearest their line first (US_RCN is kept in
+    ; that order as they are found: @add) — the first taken
+    stz a:LN_U1Y                        ; (the next to try, bytes)
+@pick:
+    .a16
+    .i16
+    lda a:LN_U1Y
+    cmp a:US_RCC
+    bcc :+
+    jmp @look2                          ; (none left: this look found none)
 :   .a16
     .i16
-    sta a:LN_T1                         ; E (-)
+    phx
+    tax
+    inx
+    inx
+    stx a:LN_U1Y
+    dex
+    dex
+    lda a:US_RCN, x                     ; |E| * 8 + the line
+    pha
+    and #7
+    tay                                 ; the line
+    pla
+    lsr
+    lsr
+    lsr
+    sta a:LN_CX0                        ; |E|
+    lda a:US_RCE, x
+    plx
+    sta a:LN_T1                         ; E
     jsr @try
-@kx:
+    bcc @pick                           ; (refused there: the next nearest)
+    jmp @found
+@add:
     .a16
     .i16
-    pla                                 ; ([q0 - p])
-    jmp @nk
-@try:
-    .a16
-    .i16
-    ; ---- line Y, offset E (LN_T1) off it: no further off than the floor
-    ; allows, nearer its line than the best so far, its strip clear
-    lda a:LN_T1                         ; |E|
+    ; ---- a way: line Y, E (A) off it — kept if no further off than the
+    ; floor could allow (FGT_LN_RFAR), in its place in US_RCE / US_RCN by
+    ; |E| * 8 + the line (no two the same: one line's two sides are never as
+    ; near — E is 0 on one side only): the nearest first, of two as near the
+    ; earlier line, as int22's look in the lines' order kept. X, Y kept
+    sta a:LN_T1                         ; E
     bpl :+
     eor #$FFFF
     inc a
 :   .a16
     .i16
     cmp #(FGT_LN_RFAR + 1)
-    bcc :+
-    rts
-:   .a16
+    bcs @ax
+    asl
+    asl
+    asl
+    sta a:LN_CX0                        ; (|E| * 8)
+    tya
+    ora a:LN_CX0
+    sta a:LN_CX0                        ; its key
+    phx
+    ldx a:US_RCC
+@ai:
+    .a16
     .i16
-    cmp a:LN_CY0
-    bcc :+
-    rts
-:   .a16
+    cpx #0
+    beq @ap
+    lda a:US_RCN - 2, x                 ; (the one before it: nearer? then
+    cmp a:LN_CX0                        ;  here)
+    bcc @ap
+    sta a:US_RCN, x                     ; (no: it moves up one)
+    lda a:US_RCE - 2, x
+    sta a:US_RCE, x
+    dex
+    dex
+    bra @ai
+@ap:
+    .a16
     .i16
-    sta a:LN_CX0
-    lda a:LN_T0                         ; q - p at the player's car
+    lda a:LN_CX0
+    sta a:US_RCN, x
+    lda a:LN_T1
+    sta a:US_RCE, x
+    lda a:US_RCC
+    inc a
+    inc a
+    sta a:US_RCC
+    plx
+@ax:
+    .a16
+    .i16
+    rts
+@try:
+    .a16
+    .i16
+    ; ---- line Y, offset E (LN_T1; |E| LN_CX0) off it: its strip clear beside
+    ; this car, and the floor road there where it is further off its line or
+    ; lane than the bake's margin. Out: C set = taken (LN_D0 E, LN_CX1 the
+    ; line, LN_CY0 |E|); C clear = refused
+    phy
+    tya
+    asl
+    tay
+    lda a:US_RLQ, y                     ; q0 - p
+    ply
     clc
     adc a:LN_T1
     pha                                 ; [q - p]
     lda a:LN_T1
     pha                                 ; [E]
     phy                                 ; [the line]
-    tya
-    jsl fgtl_dat_l                        ; the line where this car is, and E
+    jsr fgtl_rdat                       ; the line where this car is, and E
     clc
     adc 3, s
     pha                                 ; [q here]
+    jsr fgtl_clearr                     ; its strip clear beside this car? (int23:
+    bcc @fno                            ;  first — the gathered cars, a few compares)
     lda a:LN_CX0                        ; (further off its line or lane than
     cmp #(FGT_LN_RMAX + 1)              ;  the bake's six texels of road: the
     bcc @fok                            ;  floor itself, here and there)
@@ -4036,20 +4257,15 @@ fgtl_round_far:
 @fok:
     .a16
     .i16
-    pla                                 ; q here: its strip clear beside
-    jsr fgtl_clearr                     ;  this car?
+    pla                                 ; ([q here])
     ply
     pla
-    sta a:LN_T1                         ; (E; C kept)
+    sta a:LN_D0                         ; the way: its E, line, |E|
     pla
-    bcc :+
-    lda a:LN_T1
-    sta a:LN_D0                         ; the best: its E, line, |E|
     sty a:LN_CX1
     lda a:LN_CX0
     sta a:LN_CY0
-:   .a16
-    .i16
+    sec
     rts
 @fno:
     .a16
@@ -4058,19 +4274,11 @@ fgtl_round_far:
     ply
     pla
     pla
+    clc
     rts
-@nk:
+@look2:
     .a16
     .i16
-    iny
-    cpy #FGT_LN_NLL
-    bcs :+
-    jmp @k
-:   .a16
-    .i16
-    lda a:LN_CY0
-    cmp #$7FFF
-    bne @found
     ; ---- (int22) nowhere on its own side: the other side too, crossing
     ; behind the player's car — from FGT_LN_RCROSS behind it on the 64-texel
     ; swerve, from FGT_LN_RNEAR on the 32, from FGT_LN_RCROSST on the 16. A rival
@@ -4078,8 +4286,26 @@ fgtl_round_far:
     ; WIDE too narrow for the way round, waited for the race though INSIDE's
     ; side was free (ROOKIE CUP 1: the int21 audit-1 A1-1's "try the other
     ; side")
+    ; (int23) ...the side the first look did not try, only: every way round
+    ; on the side it did try was refused there, and is refused again (the
+    ; same strips, the same floor), so the second look is the first's other
+    ; half — the same way found, at a third of int22's cost when there is none
     lda a:LN_U1X
-    beq @none                           ; (both sides looked at already)
+    cmp #FGT_LN_RX2R
+    beq @none                           ; (the second look done)
+    cmp #FGT_LN_RX2L
+    beq @none
+    ldy #FGT_LN_RX2L                    ; (only its right looked at: the left)
+    cmp #FGT_LN_RSIDE
+    bpl @x2
+    ldy #FGT_LN_RX2R                    ; (only its left: the right)
+    cmp #.loword(-FGT_LN_RSIDE)
+    bmi @x2
+    bra @none                           ; (both sides looked at already)
+@x2:
+    .a16
+    .i16
+    sty a:LN_U1X
     lda a:LN_D1
     ldy #0                              ; (the 64-texel swerve)
     cmp #FGT_LN_RCROSS
@@ -4094,12 +4320,15 @@ fgtl_round_far:
     .a16
     .i16
     sty a:LN_CY1
-    stz a:LN_U1X
     ldy #0
     jmp @k
 @none:
     .a16
     .i16
+    lda z:US_TICKS                      ; (int23) not again for FGT_LN_RCOOL
+    clc
+    adc #FGT_LN_RCOOL
+    sta a:US_RNEXT, x
     clc
     rtl                                 ; (nowhere to go round: it follows)
 @found:
@@ -4135,22 +4364,94 @@ fgtl_round_far:
     sec                                 ;  own: no offset to rejoin from yet)
     rtl                                 ; (C set: it goes round, int22)
 
-; --- fgtl_clearr: is the strip at offset A free for a way round? ----------
-; (int22) fgtl_clear's (no other follower within FGT_LN_SEP of the offset,
-; from three stations behind this car to five ahead), but a car a station or
-; more behind this one and under FGT_LN_RSLOW is not in the way: it is the
-; queue behind the stopped car, and it can stop for a car pulling out in
-; front of it; nor a car a station or more ahead going round the player's car
-; too (it leads the way, followed there as any car ahead: the second of two
-; rivals at rest behind it waited 15 s for the first's strip to clear). Two rivals at rest behind the player's car on ROOKIE CUP 1,
-; the one behind in the other's way round and following it, waited for each
-; other for the race (the int21 audit-1 A1-1). In: A = the offset (1/16
-; texel), X = car * 2. Out: C set = clear. In/out A16 I16. Clobbers A, Y,
-; LN_T0, LN_CAR; X kept.
-fgtl_clearr:
+; --- fgtl_rln0: each line and lane at the player's car, for one search -----
+; (int23) What the way round's first look and its second both read of each of
+; the three lines and two lanes, worked out once a search (int22 worked it out
+; on each look, and each way's offset at this car for each side): US_RLQ[i] =
+; line i at the player's car less p (LN_H0; fgtl_dpl), or FGT_LN_RNONE where
+; this car may not go to it (across a split's island: fgtl_xok); US_RLD[i] =
+; FGT_LN_RNONE, line i at this car not yet read (fgtl_rdat). In: X = car * 2,
+; LN_H0. In/out A16 I16. Clobbers A, Y, LN_T0, LN_T1; X kept.
+; WIDTH-RISK: the line pushed and pulled once a pass (A16 / I16, a word).
+fgtl_rln0:
+    .a16
+    .i16
+    ldy #0
+@k:
+    .a16
+    .i16
+    phy                                 ; [the line]
+    tya
+    jsl fgtl_xok_l
+    lda #FGT_LN_RNONE
+    bcc @st                             ; (across the island: none)
+    lda 1, s
+    jsl fgtl_dpl_l
+    sec
+    sbc a:LN_H0
+@st:
     .a16
     .i16
     sta a:LN_T0
+    lda 1, s
+    asl
+    tay
+    lda a:LN_T0
+    sta a:US_RLQ, y
+    lda #FGT_LN_RNONE
+    sta a:US_RLD, y
+    ply
+    iny
+    cpy #FGT_LN_NLL
+    bcc @k
+    rts
+
+; --- fgtl_rdat: line Y where this car is (fgtl_dat), once a search ---------
+; (int23) A way's offset at this car is its line's there plus E: the line's
+; is the same for both sides of it and both looks — read once (US_RLD, set
+; to FGT_LN_RNONE by fgtl_rln0). In: Y = the line, X = car * 2, RC_T. Out: A
+; = fgtl_dat's. In/out A16 I16. Clobbers fgtl_dat's (LN_T0, LN_T1) the first
+; time; X, Y kept. WIDTH-RISK: two words pushed and pulled (A16 / I16).
+fgtl_rdat:
+    .a16
+    .i16
+    phy                                 ; [the line]
+    tya
+    asl
+    tay
+    lda a:US_RLD, y
+    cmp #FGT_LN_RNONE
+    bne @have
+    phy                                 ; [the line * 2]
+    tya
+    lsr
+    jsl fgtl_dat_l
+    ply
+    sta a:US_RLD, y
+@have:
+    .a16
+    .i16
+    ply                                 ; (the line; A kept)
+    rts
+
+; --- fgtl_rclr0: the cars whose strip a way round may not take --------------
+; (int22's fgtl_clearr, int23: gathered once a search into US_RCLR, not again
+; for each of the up to ten ways it looks at — the search's strips cost four
+; compares each.) Every other rival from three stations behind this car to
+; five ahead, but not one a station or more behind it and under FGT_LN_RSLOW
+; (the queue behind the stopped car: it can stop for a car pulling out in
+; front of it), nor one a station or more ahead going round the player's car
+; too (it leads the way, followed there as any car ahead: the second of two
+; rivals at rest behind it waited 15 s for the first's strip to clear). Two
+; rivals at rest behind the player's car on ROOKIE CUP 1, the one behind in
+; the other's way round and following it, waited for each other for the race
+; (the int21 audit-1 A1-1). In: X = car * 2. Out: US_RCLR = the bytes used
+; (0..8), then each such car's offset across (fgtl_across, 1/16 texel).
+; In/out A16 I16. Clobbers A, Y, LN_CAR; X kept.
+fgtl_rclr0:
+    .a16
+    .i16
+    stz a:US_RCLR
     stx a:LN_CAR
     ldy #2
 @k:
@@ -4182,6 +4483,37 @@ fgtl_clearr:
     .a16
     .i16
     jsl fgtl_across_l
+    phx
+    ldx a:US_RCLR
+    inx
+    inx
+    stx a:US_RCLR
+    sta a:US_RCLR, x                    ; (the words after the count)
+    plx
+@nk:
+    .a16
+    .i16
+    iny
+    iny
+    cpy #FGT_CAR_STRIDE
+    bcc @k
+    rts
+
+; --- fgtl_clearr: is the strip at offset A free for a way round? ----------
+; No car fgtl_rclr0 gathered for this search within FGT_LN_SEP of it. In: A =
+; the offset (1/16 texel), US_RCLR (this search's). Out: C set = clear. In/out
+; A16 I16. Clobbers A, LN_T0; X, Y kept.
+fgtl_clearr:
+    .a16
+    .i16
+    sta a:LN_T0
+    phx
+    ldx a:US_RCLR
+    beq @clear
+@k:
+    .a16
+    .i16
+    lda a:US_RCLR, x
     sec
     sbc a:LN_T0
     bpl :+
@@ -4190,17 +4522,21 @@ fgtl_clearr:
 :   .a16
     .i16
     cmp #FGT_LN_SEP
-    bcs @nk
-    clc                                 ; (someone there)
-    rts
-@nk:
+    bcc @in
+    dex
+    dex
+    bne @k
+@clear:
     .a16
     .i16
-    iny
-    iny
-    cpy #FGT_CAR_STRIDE
-    bcc @k
+    plx
     sec
+    rts
+@in:
+    .a16
+    .i16
+    plx
+    clc                                 ; (someone there)
     rts
 
 ; --- fgtl_rbusy_far: a car busy with a move, held by the slow player's car --
@@ -4294,11 +4630,6 @@ fgtl_rejoin_l:
     .a16
     .i16
     jsr fgtl_rejoin
-    rtl
-fgtl_dn_l:
-    .a16
-    .i16
-    jsr fgtl_dn
     rtl
 
 
