@@ -4140,7 +4140,9 @@ fgtl_round_far:
 ; from three stations behind this car to five ahead), but a car a station or
 ; more behind this one and under FGT_LN_RSLOW is not in the way: it is the
 ; queue behind the stopped car, and it can stop for a car pulling out in
-; front of it. Two rivals at rest behind the player's car on ROOKIE CUP 1,
+; front of it; nor a car a station or more ahead going round the player's car
+; too (it leads the way, followed there as any car ahead: the second of two
+; rivals at rest behind it waited 15 s for the first's strip to clear). Two rivals at rest behind the player's car on ROOKIE CUP 1,
 ; the one behind in the other's way round and following it, waited for each
 ; other for the race (the int21 audit-1 A1-1). In: A = the offset (1/16
 ; texel), X = car * 2. Out: C set = clear. In/out A16 I16. Clobbers A, Y,
@@ -4162,7 +4164,17 @@ fgtl_clearr:
     cmp #(3 + 5 + 1)
     bcs @nk                             ; (not from three behind to five ahead)
     cmp #3
-    bcs @in                             ; (level with it or ahead)
+    bcc @bh
+    cmp #4
+    bcc @in                             ; (level with it)
+    lda a:CAR_PASS, y                   ; (ahead of it and going round the
+    and #(PS_ROUND | PS_HOME | PS_YIELD | PS_BACK)  ; player's car too: it leads
+    cmp #PS_ROUND                       ;  the way, and this car follows it
+    beq @nk                             ;  there — fgtl_seek)
+    bra @in
+@bh:
+    .a16
+    .i16
     lda a:CAR_SPD, y
     cmp #FGT_LN_RSLOW
     bcc @nk                             ; (behind it and slow: the queue)
@@ -5543,9 +5555,13 @@ fgtl_pass:
     sta a:LN_CY1
     lda a:LN_U0Y
     beq :+
-    lda a:LN_CY1                        ; (by: clear from three behind to five
-    jsr fgtl_clear                      ;  ahead — the passed car is behind)
-    bra :++
+    lda a:CAR_PASS, x                   ; (int22: by the player's car it went
+    and #PS_ROUND                       ;  round, the merge's window — three
+    bne :+                              ;  rivals round it in a line each held
+    lda a:LN_CY1                        ;  the one behind off its home for up
+    jsr fgtl_clear                      ;  to 36 s, ROOKIE CUP 1. By a rival:
+    bra :++                             ;  clear from three behind to five
+                                        ;  ahead — the passed car is behind)
 :   .a16
     .i16
     lda a:LN_CY1                        ; (behind a car, or from a lane: the

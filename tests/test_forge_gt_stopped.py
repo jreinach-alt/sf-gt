@@ -7,7 +7,7 @@ there (ROOKIE CUP 2: three rivals stopped behind it and never finished).
 Now a rival going round it (engine/features/fgt_race/fgt_lines.asm
 fgtl_round): onto another line or lane, beside it, four stations by, home.
 
-runtime: about an hour on a loaded machine (twelve whole races, one
+runtime: about an hour on a loaded machine (thirteen whole races, one
 emulator a case: tests/fgt_lines_cases.py pstop and pdrive).
 
 Each case: the field races 20 s with the player's car parked off the
@@ -41,10 +41,11 @@ nothing else of it written (no CF_PLACE: a stopped car is not home) — so it
 stops where a player's would, with the rivals close behind it: on ROOKIE CUP
 1 (SUNSET BAY) three and seven tenths of the way round, where the pad's
 line leaves it a texel or four off MIDDLE (the audit's two places: four and
-five rivals queued behind it for minutes, none home), and BETWEEN lines,
-moved across at its station: on SUNSET BAY between MIDDLE and WIDE, and on
-ROOKIE CUP 3 (SAKURA RING) between MIDDLE and INSIDE. Then the same
-readings. The kernel's tiers of the way round are checked against the cars'
+five rivals queued behind it for minutes, none home), and BETWEEN lines or
+beyond them, driven its last waypoints off its line (offset_path): on
+SUNSET BAY between MIDDLE and INSIDE, and outside every line (12 texels
+past INSIDE), and on ROOKIE CUP 3 (SAKURA RING) between INSIDE and MIDDLE.
+Then the same readings. The kernel's tiers of the way round are checked against the cars'
 boxes in Python too (the last test).
 """
 import json
@@ -73,8 +74,10 @@ CASES = [(1, "straight"), (1, "apex"), (1, "across"), (1, "crawl"),
          (3, "split"), (3, "apex"), (3, "across"), (3, "crawl")]
 # (int22) driven there: (event, share of lap 1 round, None or (line, texels off it))
 INSIDE, MIDDLE, WIDE = 0, 1, 2
-DRIVEN = [(0, 0.30, None), (0, 0.70, None), (0, 0.45, (MIDDLE, -4.0)), (2, 0.55, (MIDDLE, 5.0))]
-DRIVEN_IDS = ["sunset-30pc", "sunset-70pc", "sunset-45pc-middle-to-wide", "sakura-55pc-middle-to-inside"]
+DRIVEN = [(0, 0.30, None), (0, 0.70, None), (0, 0.30, (MIDDLE, 5.0)), (0, 0.60, (MIDDLE, 5.0)),
+          (2, 0.40, (MIDDLE, -5.0))]
+DRIVEN_IDS = ["sunset-30pc", "sunset-70pc", "sunset-30pc-between-middle-and-inside",
+              "sunset-60pc-outside-every-line", "sakura-40pc-between-inside-and-middle"]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -131,18 +134,19 @@ def test_every_rival_goes_round_the_players_car_driven_to_a_stop_and_finishes(ev
     close behind (on SUNSET BAY a rival stopped 18 texels behind it, too
     near for either swerve, and waited there for the race; another, on its
     way home from a pass, followed it at 0 and never moved; and two rivals
-    at rest behind it were each in the other's way round) — or moved across
-    at its station to `across` (a line, texels off it: between two lines).
-    The same readings as above, PASS_BY each."""
+    at rest behind it were each in the other's way round; and rivals that
+    went round it in a line held each other off their lines for up to 36 s)
+    — or driven its last waypoints to `across` (a line, texels off it), and
+    stopped on none of the lines. The same readings as above, PASS_BY each."""
     args = ["pdrive", event, frac] + ([across[0], across[1], 600] if across else [])
     r = case(*args)
     print(f"stopped at waypoint {r['wp']} lap {r['lap']}, station {r['at']} (of {r['S']}), {r['across']} texels "
           f"across (off INSIDE / MIDDLE / WIDE {r['off_lines']}); encounters {r['encounters']}; "
           f"passes {r['passes']}; home {r['home']}; slow {r['slow']}")
     assert r["lap"] == 1, f"the player's car stopped on lap {r['lap']}"
-    if across:
-        assert abs(r["off_lines"][across[0]] - across[1]) <= 1.0, \
-            f"stopped {r['off_lines'][across[0]]} texels off line {across[0]}, not {across[1]}"
+    if across:                                      # (off its line: on none of them)
+        assert min(abs(x) for x in r["off_lines"]) >= 2.0, \
+            f"stopped {r['off_lines']} texels off INSIDE / MIDDLE / WIDE: on a line"
     went_round(r, PASS_BY)
 
 

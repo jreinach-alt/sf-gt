@@ -1167,15 +1167,17 @@ class Parked:
 
 def offset_path(tr, path, k: int, line: int, off: float) -> list:
     """The driver's path (play.Career.load_path's records) with waypoints
-    k - 12 .. k + 3 moved across the road, eased in over the first six, to
-    `off` texels off line `line` (its offset at the nearest station, + right
-    of travel, as CF_D16 reads)."""
+    k - 14 .. k + 8 moved across the road, eased in over the first six and
+    out over the last three, to `off` texels off line `line` (its offset at
+    the nearest station, + right of travel, as CF_D16 reads): the pursuit
+    driver aims three waypoints on, so the ones it aims at as it stops are
+    moved too."""
     out = list(path)
     n = len(path)
 
     def xy(q):
         return q[0] + q[1] / 256.0, q[2] + q[3] / 256.0
-    for j in range(k - 12, k + 4):
+    for j in range(k - 14, k + 9):
         x, y, *rest = path[j % n]
         i = min(range(tr.S), key=lambda s_: (LW.wrap(xy(tr.point(1, s_, 0))[0] - x) ** 2
                                              + LW.wrap(xy(tr.point(1, s_, 0))[1] - y) ** 2))
@@ -1183,7 +1185,7 @@ def offset_path(tr, path, k: int, line: int, off: float) -> list:
         nx, ny = xy(tr.point(1, i, 0, 256))
         nx, ny = LW.wrap(nx - mx), LW.wrap(ny - my)              # a texel right of travel
         across = tr.D(1, i) / 4.0 + LW.wrap(x - mx) * nx + LW.wrap(y - my) * ny
-        d = (tr.D(line, i) / 4.0 + off - across) * min(1.0, (j - (k - 12)) / 6.0)
+        d = (tr.D(line, i) / 4.0 + off - across) * min(1.0, (j - (k - 14)) / 6.0, (k + 9 - j) / 3.0)
         out[j % n] = (int(round(x + d * nx)) % 4096, int(round(y + d * ny)) % 4096, *rest)
     return out
 
@@ -1196,7 +1198,7 @@ def pdrive(event: int, frac: float, line=None, off: float = 0.0, cap_s: float = 
     round its first lap, then held at rest there every frame (its X, Y,
     heading and speed rewritten; nothing else of it touched: no CF_PLACE, no
     AITOP — a stopped player's car is not home); with `line`, driven the
-    last few waypoints there `off` texels off that line (the driver's path
+    last waypoints there `off` texels off that line (the driver's path
     moved across, so the car stops where a player's would, a station or two
     from a rival close behind it: a car moved across after it stopped was put
     into the rival beside it). Then round_watch until every rival is home."""
