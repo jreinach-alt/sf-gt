@@ -7,8 +7,8 @@ there (ROOKIE CUP 2: three rivals stopped behind it and never finished).
 Now a rival going round it (engine/features/fgt_race/fgt_lines.asm
 fgtl_round): onto another line or lane, beside it, four stations by, home.
 
-runtime: about forty minutes on a loaded machine (eight whole races, one
-emulator a case: tests/fgt_lines_cases.py pstop).
+runtime: about an hour on a loaded machine (twelve whole races, one
+emulator a case: tests/fgt_lines_cases.py pstop and pdrive).
 
 Each case: the field races 20 s with the player's car parked off the
 circuit; then the player's car is put on the road where no rival is within
@@ -33,6 +33,19 @@ longest straight — on NEON HARBOR in the Warehouse split instead, where no
 car may change across the island; on it at the tightest bend's apex; across
 the road there (on the centre line, turned a quarter); and crawling from
 the straight.
+
+(int22, the int21 audit-1 A1-1) And DRIVEN there (tests/fgt_lines_cases.py
+pdrive): the player's car driven by the pad from the green to a waypoint of
+lap 1 and stopped there — its waypoint, lap and station the game's own,
+nothing else of it written (no CF_PLACE: a stopped car is not home) — so it
+stops where a player's would, with the rivals close behind it: on ROOKIE CUP
+1 (SUNSET BAY) three and seven tenths of the way round, where the pad's
+line leaves it a texel or four off MIDDLE (the audit's two places: four and
+five rivals queued behind it for minutes, none home), and BETWEEN lines,
+moved across at its station: on SUNSET BAY between MIDDLE and WIDE, and on
+ROOKIE CUP 3 (SAKURA RING) between MIDDLE and INSIDE. Then the same
+readings. The kernel's tiers of the way round are checked against the cars'
+boxes in Python too (the last test).
 """
 import json
 import subprocess
@@ -46,11 +59,22 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 import fgt_drive as D  # noqa: E402
 
-PASS_BY = 20.0           # s: a rival within 8 stations behind the player's car to 4 stations by and home.
-                         # (Two rivals reaching a crawling car together in NEON HARBOR's S take turns:
-                         # the second waits for the first's strip, 14.4 s measured; a queue was forever.)
+# s: a rival within 8 stations behind the player's car to 4 stations by and
+# home. (int22, the int21 audit-1 A1-4) A bound a case: 12 s for a car at
+# rest; the crawl from NEON HARBOR's straight PASS_BY_QUEUE — two rivals
+# reach the crawling car together in the S before the split and take turns,
+# the second waiting for the first's strip (14.4 s measured at int19: the
+# crawling car drifts across the S's INSIDE line, the way round needs its
+# four texels more, and one strip is free at a time); a queue was forever.
+PASS_BY = 12.0
+PASS_BY_QUEUE = 16.0
+BOUND = {(3, "crawl"): PASS_BY_QUEUE}
 CASES = [(1, "straight"), (1, "apex"), (1, "across"), (1, "crawl"),
          (3, "split"), (3, "apex"), (3, "across"), (3, "crawl")]
+# (int22) driven there: (event, share of lap 1 round, None or (line, texels off it))
+INSIDE, MIDDLE, WIDE = 0, 1, 2
+DRIVEN = [(0, 0.30, None), (0, 0.70, None), (0, 0.45, (MIDDLE, -4.0)), (2, 0.55, (MIDDLE, 5.0))]
+DRIVEN_IDS = ["sunset-30pc", "sunset-70pc", "sunset-45pc-middle-to-wide", "sakura-55pc-middle-to-inside"]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -80,10 +104,17 @@ def test_every_rival_goes_round_the_stopped_players_car_and_finishes(event, wher
           f"{r['share']} of the pace; encounters {r['encounters']}; passes {r['passes']}; home {r['home']}; "
           f"slow {r['slow']}")
     assert r["split"] == (where == "split")
+    went_round(r, BOUND.get((event, where), PASS_BY))
+
+
+def went_round(r: dict, bound: float) -> None:
+    """Every rival came up on the player's car and got by it within `bound`
+    s each time, none still behind it at the end; no contact with it or
+    between rivals; no wheel off the road; every rival home."""
     for i, enc in r["encounters"].items():
         assert enc, f"rival {i} never came up on the player's car (the construction did not exercise it)"
         for t0, took in enc:
-            assert took <= 60 * PASS_BY, \
+            assert took <= 60 * bound, \
                 f"rival {i} took {took / 60:.1f} s to get by the player's car (from {t0 / 60:.1f} s)"
         assert r["open"][i] is None, \
             f"rival {i} was behind the player's car {r['open'][i] / 60:.1f} s at the end and never by"
@@ -91,3 +122,80 @@ def test_every_rival_goes_round_the_stopped_players_car_and_finishes(event, wher
     assert r["rr_ticks"] == 0, f"rivals touched each other: {r['rr']}"
     assert not any(r["off"].values()), f"rivals off the road (ticks): {r['off']}"
     assert all(h is not None for h in r["home"].values()), f"rivals not home: {r['home']} after {r['ticks']} ticks"
+
+
+@pytest.mark.parametrize("event,frac,across", DRIVEN, ids=DRIVEN_IDS)
+def test_every_rival_goes_round_the_players_car_driven_to_a_stop_and_finishes(event, frac, across):
+    """(int22, the int21 audit-1 A1-1) The player's car driven by the pad to
+    a waypoint `frac` of the way round lap 1 and stopped there, the rivals
+    close behind (on SUNSET BAY a rival stopped 18 texels behind it, too
+    near for either swerve, and waited there for the race; another, on its
+    way home from a pass, followed it at 0 and never moved; and two rivals
+    at rest behind it were each in the other's way round) — or moved across
+    at its station to `across` (a line, texels off it: between two lines).
+    The same readings as above, PASS_BY each."""
+    args = ["pdrive", event, frac] + ([across[0], across[1], 600] if across else [])
+    r = case(*args)
+    print(f"stopped at waypoint {r['wp']} lap {r['lap']}, station {r['at']} (of {r['S']}), {r['across']} texels "
+          f"across (off INSIDE / MIDDLE / WIDE {r['off_lines']}); encounters {r['encounters']}; "
+          f"passes {r['passes']}; home {r['home']}; slow {r['slow']}")
+    assert r["lap"] == 1, f"the player's car stopped on lap {r['lap']}"
+    if across:
+        assert abs(r["off_lines"][across[0]] - across[1]) <= 1.0, \
+            f"stopped {r['off_lines'][across[0]]} texels off line {across[0]}, not {across[1]}"
+    went_round(r, PASS_BY)
+
+
+def _clears(d0: float, run: float, a: float, t: float, radius: float) -> bool:
+    """A car `d0` texels straight behind a stopped car and `a` across from it
+    swerves to `t` across over `run` texels of its travel on the kernel's
+    S-curve ((1 - cos pi u) / 2: lines_bake.py curve_tables); the two boxes
+    (fgtr_collide: closer than `radius` on both world axes touches) never
+    meet, on any heading of the road (every 1/128 turn of a quarter: the
+    boxes are square, so a quarter turn is all of them)."""
+    import math
+    for k in range(33):
+        th = k * math.pi / 64
+        c, s = math.cos(th), math.sin(th)
+        q = 0.0
+        while q <= d0 + 2 * radius + 2:
+            u = min(q / run, 1.0)
+            lat = a + (t - a) * (1 - math.cos(math.pi * u)) / 2
+            along = d0 - q
+            if abs(along * c - lat * s) <= radius and abs(along * s + lat * c) <= radius:
+                return False
+            q += 0.25
+    return True
+
+
+def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
+    """(int22) The kernel's tiers of the way round a stopped player's car
+    (fgt_lines.asm fgtl_round_far): from FGT_LN_RLONG behind it the 64-texel
+    swerve, from FGT_LN_RNEAR the 32-texel one, and (new) from FGT_LN_RTINY
+    less half of how far across of it the car is already (counted from
+    FGT_LN_RSIDE, to FGT_LN_RTA) the 16-texel one — a rival that stopped
+    18 texels behind it and 8 across waited there for the race (the int21
+    audit-1 A1-1). Read: the constants from the kernel's own source and the
+    car's box from forge_gt.inc; at the nearest distance each tier begins
+    from, for every start across from 0 to 13 texels (and up to FGT_LN_RSIDE
+    the wrong way, straight behind: either side), the swerve to FGT_LN_SEP
+    across never meets the stopped car's box; nor (new) the crossing to the
+    other side behind it, from FGT_LN_RCROSS on the 64-texel swerve, from
+    up to 13 texels the wrong side. (A model of the kernel's geometry; the
+    races above are the evidence that the kernel drives it.)"""
+    import lines_watch as LW
+    radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
+    sep = LW.asm_const("FGT_LN_SEP") / 16
+    side, ta = LW.asm_const("FGT_LN_RSIDE") / 16, LW.asm_const("FGT_LN_RTA") / 16
+    tiers = [(64, lambda a: LW.asm_const("FGT_LN_RLONG") / 256),
+             (32, lambda a: LW.asm_const("FGT_LN_RNEAR") / 256),
+             (16, lambda a: LW.asm_const("FGT_LN_RTINY") / 256 - (min(a, ta) / 2 if a >= side else 0))]
+    starts = [x / 2 for x in range(-int(2 * side), 27)]
+    bad = [(run, a, round(from_(abs(a)), 2)) for run, from_ in tiers for a in starts
+           if not _clears(from_(abs(a)), run, a, sep, radius)]
+    # ...and the crossing (no way round on its own side: the other side,
+    # behind it, from FGT_LN_RCROSS on the 64-texel swerve), from up to 13
+    # texels the wrong side
+    cross = LW.asm_const("FGT_LN_RCROSS") / 256
+    bad += [("cross", -a / 2, cross) for a in range(0, 27) if not _clears(cross, 64, -a / 2, sep, radius)]
+    assert not bad, f"(swerve, across, from) whose boxes meet: {bad}"

@@ -240,6 +240,7 @@ PS_ROUND = PS_PUSH << 1                 ; ...(stopped player) going round the pl
                                         ; that car until it is four stations by
 PS_RSHORT = PS_ROUND << 1               ; ...from near behind it: the 32-texel swerve
                                         ; (else the 64-texel one)
+PS_RTINY = PS_RSHORT << 1               ; (int22) ...from nearer still: the 16-texel one
 ; (stopped player) the player's car SLOW — under a quarter of a rival's pace
 ; there (fgtl_pslow): stopped, spun or crawling — is gone round, not queued
 ; behind (the owner: "Regarding stopped players, that's a bug. We have
@@ -248,7 +249,24 @@ FGT_LN_RSTOP = 4                        ; stations: a rival closes on it to this
 FGT_LN_RLONG = 56 * 256                 ; 1/4096 station: this far behind it or more, the
                                         ; 64-texel swerve clears its box (14 texels
                                         ; across before the boxes could meet along)
-FGT_LN_RNEAR = 36 * 256                 ; ...this far, the 32-texel one; nearer, none
+FGT_LN_RNEAR = 36 * 256                 ; ...this far, the 32-texel one; nearer,
+FGT_LN_RTINY = 21 * 256                 ; (int22) this far, the 16-texel one — less half
+                                        ; of how far across of it the car is already
+                                        ; when that is FGT_LN_RSIDE or more (it pulls
+                                        ; away from it: from 8 texels across, 17 — the
+                                        ; boxes on every heading of the road clear,
+                                        ; test_forge_gt_stopped's geometry); nearer, none
+FGT_LN_RCROSS = 60 * 256                ; (int22) 1/4096 station: this far behind it or
+                                        ; more, a car with no way round on its own
+                                        ; side may cross to the other behind it (the
+                                        ; 64-texel swerve: from up to 13 texels the
+                                        ; wrong side, the boxes clear on every heading)
+FGT_LN_RTA = 13 * 16                    ; ...(the across counted up to this, 1/16 texel)
+FGT_LN_RSLOW = 2 * 256                  ; 8.8: a car going round sees a car under this
+                                        ; speed a station or more behind it as no car
+                                        ; in the strip it goes to (a queue behind the
+                                        ; stopped car: two rivals at rest behind it,
+                                        ; each the other's strip — ROOKIE CUP 1)
 FGT_LN_RMAX = 6 * 16                    ; 1/16 texel: the most a car going round sits off
                                         ; the line or lane it is on (the bake's six texels
                                         ; of road either side of every line and lane)
@@ -1743,7 +1761,8 @@ fgtl_tick:
     and #3
     bne @man
     jsr fgtl_seek
-    jsr fgtl_form
+    jsr fgtl_rbusy                      ; (int22: held by the slow player's car,
+    jsr fgtl_form                       ;  it goes round it, the move dropped)
     bra @man
 :   .a16
     .i16
@@ -2046,11 +2065,18 @@ fgtl_rejoin:
     sta a:CAR_MK, x                     ; the run, log2 texels (6..9)
     jsr fgtl_rnow                       ; (stopped player: going round, the
     bne @rk                             ;  swerve — 64 texels, or 32 from near
-    lda #6                              ;  behind it: fgtl_round)
-    sta a:CAR_MK, x
+    lda #6                              ;  behind it: fgtl_round; 16 from
+    sta a:CAR_MK, x                     ;  nearer, int22)
     lda a:CAR_PASS, x
     and #PS_RSHORT
     beq :+
+    dec a:CAR_MK, x
+:   .a16
+    .i16
+    lda a:CAR_PASS, x
+    and #PS_RTINY
+    beq :+
+    dec a:CAR_MK, x
     dec a:CAR_MK, x
 :   .a16
     .i16
@@ -2127,11 +2153,15 @@ fgtl_maneuver:
     sec
     sbc #4
     tay                                 ; the run is 2^(MK + 4) sixteenths: the
-:   .a16                                ; curve's 256 steps are MP >> (MK - 4)
+    beq @mk4                            ; curve's 256 steps are MP >> (MK - 4)
+:   .a16                                ; (MK 4: the 16-texel swerve, int22)
     .i16
     lsr a:LN_T0
     dey
     bne :-
+@mk4:
+    .a16
+    .i16
     lda a:LN_T0
     cmp #256
     bcc :+
@@ -3810,27 +3840,64 @@ fgtl_round_far:
     rtl
 :   .a16
     .i16
-    stz a:LN_CY1                        ; the swerve: 64 texels (0) or 32
-    lda a:LN_D1
-    cmp #FGT_LN_RLONG
-    bcs :+
-    cmp #FGT_LN_RNEAR
-    bcs @short
-    rtl                                 ; (too near: it waits)
-@short:
-    .a16
-    .i16
-    lda #PS_RSHORT
-    sta a:LN_CY1
-:   .a16
-    .i16
-    lda a:CAR_D16    
+    lda a:CAR_D16
     sta a:LN_H0                         ; p: the player's car across
     txy
     jsl fgtl_across_l
     sec
     sbc a:LN_H0
     sta a:LN_H1                         ; this car less p
+    stz a:LN_CY1                        ; the swerve: 64 texels (0), 32 or 16
+    lda a:LN_D1
+    cmp #FGT_LN_RLONG
+    bcs @swv
+    ldy #PS_RSHORT
+    cmp #FGT_LN_RNEAR
+    bcs @short
+    ; ---- (int22) nearer: the 16-texel swerve, from FGT_LN_RTINY less half
+    ; of how far across of it this car is (pulling away from it, on its own
+    ; side: FGT_LN_RSIDE or more). A rival that stopped nearer than
+    ; FGT_LN_RNEAR behind it (the player's car stopping in front of it from
+    ; speed) waited there for the race, and the field queued behind it
+    ; (ROOKIE CUP 1, 18 texels behind and 8 across: the int21 audit-1 A1-1)
+    lda a:LN_H1
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp #FGT_LN_RSIDE
+    bcs :+
+    lda #0                              ; (straight behind: either side)
+:   .a16
+    .i16
+    cmp #FGT_LN_RTA
+    bcc :+
+    lda #FGT_LN_RTA
+:   .a16
+    .i16
+    .repeat 3
+        asl                             ; |across| / 2, 1/4096 station
+    .endrepeat
+    eor #$FFFF
+    sec
+    adc #FGT_LN_RTINY
+    cmp a:LN_D1
+    beq :+
+    bcc :+
+    rtl                                 ; (too near even for that: it waits)
+:   .a16
+    .i16
+    ldy #PS_RTINY
+@short:
+    .a16
+    .i16
+    sty a:LN_CY1
+@swv:
+    .a16
+    .i16
+    lda a:LN_H1                         ; (int22) the side it looks on: its own
+    sta a:LN_U1X                        ;  (0 below: either)
     lda #$7FFF
     sta a:LN_CY0                        ; the least offset so far
     lda #FGT_LN_SEP                     ; how far from p: FGT_LN_SEP, and
@@ -3863,7 +3930,7 @@ fgtl_round_far:
     pha                                 ; [q0 - p] (@try spends LN_T0)
     ; ---- this line, to the right of the player's car: SEP right of p (the
     ; line itself if it is further) — not with this car well to its left
-    lda a:LN_H1
+    lda a:LN_U1X
     cmp #.loword(-FGT_LN_RSIDE)
     bmi @kl
     lda a:LN_U0Y
@@ -3881,7 +3948,7 @@ fgtl_round_far:
     ; ---- ...and to its left: SEP left of p
     lda 1, s
     sta a:LN_T0
-    lda a:LN_H1
+    lda a:LN_U1X
     cmp #FGT_LN_RSIDE
     bpl @kx
     lda #0
@@ -3954,7 +4021,7 @@ fgtl_round_far:
     .a16
     .i16
     pla                                 ; q here: its strip clear beside
-    jsl fgtl_clear_l                      ;  this car?
+    jsr fgtl_clearr                     ;  this car?
     ply
     pla
     sta a:LN_T1                         ; (E; C kept)
@@ -3988,6 +4055,23 @@ fgtl_round_far:
     lda a:LN_CY0
     cmp #$7FFF
     bne :+
+    ; ---- (int22) nowhere on its own side: the other side too, crossing
+    ; behind the player's car — from FGT_LN_RCROSS behind it, on the 64-texel
+    ; swerve. A rival on WIDE with the car stopped a few texels inside it,
+    ; and the road beyond WIDE too narrow for the way round, waited for the
+    ; race though INSIDE's side was free (ROOKIE CUP 1: the int21 audit-1
+    ; A1-1's "try the other side")
+    lda a:LN_U1X
+    beq @none                           ; (both sides looked at already)
+    lda a:LN_D1
+    cmp #FGT_LN_RCROSS
+    bcc @none
+    stz a:LN_U1X
+    ldy #0
+    jmp @k
+@none:
+    .a16
+    .i16
     rtl                                 ; (nowhere to go round: it follows)
 :   .a16
     .i16
@@ -3996,7 +4080,13 @@ fgtl_round_far:
     and #255
     sta a:LN_T0
     lda a:LN_D0                         ; E in quarter texels, CF_PGAP's high
-    .repeat 2                           ;  byte (arithmetic: 1/16 -> 1/4)
+    bmi @eq                             ;  byte (arithmetic: 1/16 -> 1/4),
+    clc                                 ;  rounded away from the player's car
+    adc #3                              ;  (int22: to the right, down by up to
+@eq:                                    ;  3/16 it sat inside its strip and
+    .a16                                ;  followed it at 0 — ROOKIE CUP 1)
+    .i16
+    .repeat 2
         cmp #$8000
         ror
     .endrepeat
@@ -4014,6 +4104,95 @@ fgtl_round_far:
     jsl fgtl_rejoin_l                   ; (the swerve, though the line be its
     rtl
                                         ;  own: no offset to rejoin from yet)
+
+; --- fgtl_clearr: is the strip at offset A free for a way round? ----------
+; (int22) fgtl_clear's (no other follower within FGT_LN_SEP of the offset,
+; from three stations behind this car to five ahead), but a car a station or
+; more behind this one and under FGT_LN_RSLOW is not in the way: it is the
+; queue behind the stopped car, and it can stop for a car pulling out in
+; front of it. Two rivals at rest behind the player's car on ROOKIE CUP 1,
+; the one behind in the other's way round and following it, waited for each
+; other for the race (the int21 audit-1 A1-1). In: A = the offset (1/16
+; texel), X = car * 2. Out: C set = clear. In/out A16 I16. Clobbers A, Y,
+; LN_T0, LN_CAR; X kept.
+fgtl_clearr:
+    .a16
+    .i16
+    sta a:LN_T0
+    stx a:LN_CAR
+    ldy #2
+@k:
+    .a16
+    .i16
+    cpy a:LN_CAR
+    beq @nk
+    jsl fgtl_gap_l
+    clc
+    adc #3
+    cmp #(3 + 5 + 1)
+    bcs @nk                             ; (not from three behind to five ahead)
+    cmp #3
+    bcs @in                             ; (level with it or ahead)
+    lda a:CAR_SPD, y
+    cmp #FGT_LN_RSLOW
+    bcc @nk                             ; (behind it and slow: the queue)
+@in:
+    .a16
+    .i16
+    jsl fgtl_across_l
+    sec
+    sbc a:LN_T0
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    cmp #FGT_LN_SEP
+    bcs @nk
+    clc                                 ; (someone there)
+    rts
+@nk:
+    .a16
+    .i16
+    iny
+    iny
+    cpy #FGT_CAR_STRIDE
+    bcc @k
+    sec
+    rts
+
+; --- fgtl_rbusy_far: a car busy with a move, held by the slow player's car --
+; (int22) A car in a change of line (home after a pass, a merge) or in a pass
+; on another rival follows whoever is in its way on its turn (fgtl_seek) —
+; the player's car, stopped, too: at its speed, 0, and the move, which runs
+; on the car's travel, never ran (ROOKIE CUP 1: a rival on its way home from
+; a pass stopped 75 texels behind it, and the field queued behind that one:
+; the int21 audit-1 A1-1). Following the player's car slow (fgtl_pslow), and
+; not going round it already: it goes round it now (fgtl_round_far, from
+; where it is: the switch takes its offset with it), the move it was making
+; dropped. In: X = car * 2, after fgtl_seek. Out: C set = it began to go
+; round. In/out A16 I16. Clobbers fgtl_round_far's; X kept.
+fgtl_rbusy_far:
+    .a16
+    .i16
+    lda a:CAR_FOL, x
+    and #(FL_PWAIT + 15)
+    cmp #FL_ON
+    bne @no                             ; (not the player's car it follows)
+    jsl fgtl_rnow_l
+    beq @no                             ; (going round it already)
+    jsl fgtl_pslow_l
+    bcc @no
+    jsl fgtl_round_far
+    jsl fgtl_rnow_l
+    bne @no
+    sec
+    rtl
+@no:
+    .a16
+    .i16
+    clc
+    rtl
 
 .popseg
 
@@ -4045,10 +4224,15 @@ fgtl_dat_l:
     .i16
     jsr fgtl_dat
     rtl
-fgtl_clear_l:
+fgtl_pslow_l:
     .a16
     .i16
-    jsr fgtl_clear
+    jsr fgtl_pslow
+    rtl
+fgtl_rnow_l:
+    .a16
+    .i16
+    jsr fgtl_rnow
     rtl
 fgtl_gap_l:
     .a16
@@ -4078,6 +4262,14 @@ fgtl_round:
     .a16
     .i16
     jsl fgtl_round_far
+    rts
+
+; --- fgtl_rbusy: its entry in $80 (the body is far: fgtl_rbusy_far) --------
+; In/out as fgtl_rbusy_far. A16 I16.
+fgtl_rbusy:
+    .a16
+    .i16
+    jsl fgtl_rbusy_far
     rts
 
 ; --- fgtl_meas: the car directly ahead, and this car's pace over it ---------
@@ -5078,6 +5270,11 @@ fgtl_pass:
     ; ---- passing, dropping back or waiting to go home: it follows whoever is
     ; in its way on the strip it is in, on its turn, as any car does ------
     jsr fgtl_seek
+    jsr fgtl_rbusy                      ; (int22: held by the slow player's car,
+    bcc :+                              ;  it goes round it, the pass dropped)
+    rts
+:   .a16
+    .i16
     lda a:CAR_PASS, x
     and #$0E
     tay

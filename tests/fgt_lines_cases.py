@@ -1079,60 +1079,164 @@ def pstop(event: int, where: str, cap_s: float = 400.0, split: bool = False) -> 
         held = Stopped(m, g, tr, line, s0, 0, vh(s0), lap0, lat, turn)
         prev, tick = g.cars(), g.race("US_TICKS")
         t_put = tick
-        enc = {i: [] for i in range(1, N)}
-        open_ = {i: None for i in range(1, N)}
-        passes = {i: [] for i in range(1, N)}
-        rp, rr, off, slow = [], [], {i: 0 for i in range(1, N)}, {i: 0 for i in range(1, N)}
-        home = {i: None for i in range(1, N)}
-        trace, shots, last_shot = [], [], -999
-        frames = 0
-        while frames < int(60 * cap_s):
-            m.advance(1)
-            frames += 1
-            cars, now = g.cars(), g.race("US_TICKS")
+
+        def hold(dt):
             held.spd = vh(held.st)
-            held.run(now - tick)
-            for i, j in LW.kernel_contacts(prev, cars, now - tick):
-                (rp if j == 0 else rr).append((now - t_put, i, j))
-            for i in range(1, N):
-                c = cars[i]
-                off[i] += LW.offroad(floor.surf(c["X"], c["Y"]))
-                if c["SPD"] < 128 and c["PLACE"] == 0:
-                    slow[i] += now - tick
-                if home[i] is None and c["PLACE"]:
-                    home[i] = now - t_put
-                    open_[i] = None                 # (home: past the flag, what it does is its own)
-                a = ahead_of(tr, c, held)
-                if open_[i] is None and -8 <= a <= 0 and c["PLACE"] == 0:
-                    open_[i] = now - t_put
-                if open_[i] is not None:
-                    on = (c["PASS"] & 0x0F) == 1 and not c["PASS"] & (PS_YIELD | PS_BACK | PS_MERGE | PS_HOME)
-                    if on and not (prev[i]["PASS"] & 0x0F) == 1:
-                        passes[i].append([now - t_put, c["ST"], c["LN"], round(a, 2)])
-                    if a >= 4 and c["PASS"] == 0 and c["LAT"] == 0:
-                        enc[i].append([open_[i], now - t_put - open_[i]])
-                        open_[i] = None
-                    elif a < -9:
-                        open_[i] = None
-            if SHOTS and len(shots) < 8 and frames - last_shot > 40 and any(
-                    cars[i]["PASS"] & PS_ROUND and -1.5 <= ahead_of(tr, cars[i], held) <= 0.5 for i in range(1, N)):
-                shots.append(m.screenshot(str(Path(SHOTS) / f"pstop_{event}_{where}_{len(shots)}.png")))
-                last_shot = frames
-            if TRACE and frames % 30 == 0:
-                trace.append([now - t_put, held.st, cars[0]["ST"], cars[0]["HIT"], cars[0]["D16"]] +
-                             [[cars[k][f_] for f_ in ("ST", "SF", "LN", "LAT", "SPD", "TGTE", "FOL", "PASS",
-                                                      "HELD", "PCAR", "PACC", "ABRT", "LAP", "PLACE")]
-                              for k in range(1, N)])
-            prev, tick = cars, now
-            if all(home[i] is not None for i in range(1, N)):
-                break
-        return {"event": event, "where": where, "split": split, "S": S, "at": s0, "line": line,
-                "lat": LW.s16(lat) / 256, "share": share, "green_to_put": (t_put - green) / 60.0,
-                "encounters": enc, "open": {i: (None if open_[i] is None else (tick - t_put) - open_[i])
-                                            for i in range(1, N)},
-                "passes": passes, "rp": rp[:20], "rp_ticks": len(rp), "rr": rr[:20], "rr_ticks": len(rr),
-                "off": off, "slow": slow, "home": home, "ticks": tick - t_put, "laps": g.g8("US_LAPS"),
-                "trace": trace, "shots": shots}
+            held.run(dt)
+        out = round_watch(m, g, tr, floor, held, hold, cap_s, f"pstop_{event}_{where}")
+        out.update({"event": event, "where": where, "split": split, "S": S, "at": s0, "line": line,
+                    "lat": LW.s16(lat) / 256, "share": share, "green_to_put": (t_put - green) / 60.0})
+        return out
+
+
+def round_watch(m, g, tr, floor, held, hold, cap_s: float, shot_name: str) -> dict:
+    """(int22: pstop's watch, shared with pdrive.) From now (the player's car
+    just put), every frame: `hold(race ticks since the last frame)` keeps the
+    player's car where it is; each rival's place along the lap against it
+    (`held.st`, `held.sf`); an encounter begins when a rival is within 8
+    stations behind it and ends when that rival is four stations ahead of it
+    on its own line again (CF_PASS 0, CF_LAT 0); contact (the kernel's hold,
+    with the player's car and between rivals), the floor under every rival,
+    how long each was at under half a texel a tick; until every rival is
+    home (CF_PLACE) or `cap_s`."""
+    prev, tick = g.cars(), g.race("US_TICKS")
+    t_put = tick
+    enc = {i: [] for i in range(1, N)}
+    open_ = {i: None for i in range(1, N)}
+    passes = {i: [] for i in range(1, N)}
+    rp, rr, off, slow = [], [], {i: 0 for i in range(1, N)}, {i: 0 for i in range(1, N)}
+    home = {i: None for i in range(1, N)}
+    trace, shots, last_shot = [], [], -999
+    frames = 0
+    while frames < int(60 * cap_s):
+        m.advance(1)
+        frames += 1
+        cars, now = g.cars(), g.race("US_TICKS")
+        hold(now - tick)
+        for i, j in LW.kernel_contacts(prev, cars, now - tick):
+            (rp if j == 0 else rr).append((now - t_put, i, j))
+        for i in range(1, N):
+            c = cars[i]
+            off[i] += LW.offroad(floor.surf(c["X"], c["Y"]))
+            if c["SPD"] < 128 and c["PLACE"] == 0:
+                slow[i] += now - tick
+            if home[i] is None and c["PLACE"]:
+                home[i] = now - t_put
+                open_[i] = None                 # (home: past the flag, what it does is its own)
+            a = ahead_of(tr, c, held)
+            if open_[i] is None and -8 <= a <= 0 and c["PLACE"] == 0:
+                open_[i] = now - t_put
+            if open_[i] is not None:
+                on = (c["PASS"] & 0x0F) == 1 and not c["PASS"] & (PS_YIELD | PS_BACK | PS_MERGE | PS_HOME)
+                if on and not (prev[i]["PASS"] & 0x0F) == 1:
+                    passes[i].append([now - t_put, c["ST"], c["LN"], round(a, 2)])
+                if a >= 4 and c["PASS"] == 0 and c["LAT"] == 0:
+                    enc[i].append([open_[i], now - t_put - open_[i]])
+                    open_[i] = None
+                elif a < -9:
+                    open_[i] = None
+        if SHOTS and len(shots) < 8 and frames - last_shot > 40 and any(
+                cars[i]["PASS"] & PS_ROUND and -1.5 <= ahead_of(tr, cars[i], held) <= 0.5 for i in range(1, N)):
+            shots.append(m.screenshot(str(Path(SHOTS) / f"{shot_name}_{len(shots)}.png")))
+            last_shot = frames
+        if TRACE and frames % 30 == 0:
+            trace.append([now - t_put, held.st, cars[0]["ST"], cars[0]["HIT"], cars[0]["D16"]] +
+                         [[cars[k][f_] for f_ in ("ST", "SF", "LN", "LAT", "SPD", "TGTE", "FOL", "PASS",
+                                                  "HELD", "PCAR", "PACC", "ABRT", "LAP", "PLACE")]
+                          for k in range(1, N)])
+        prev, tick = cars, now
+        if all(home[i] is not None for i in range(1, N)):
+            break
+    return {"encounters": enc, "open": {i: (None if open_[i] is None else (tick - t_put) - open_[i])
+                                    for i in range(1, N)},
+            "passes": passes, "rp": rp[:20], "rp_ticks": len(rp), "rr": rr[:20], "rr_ticks": len(rr),
+            "off": off, "slow": slow, "home": home, "ticks": tick - t_put, "laps": g.g8("US_LAPS"),
+            "trace": trace, "shots": shots}
+
+
+class Parked:
+    """(int22) Where the player's car stopped (its own tracked station and
+    fraction: CF_ST / CF_SF of car 0, the game's), for ahead_of."""
+
+    def __init__(self, st: int, sf: int):
+        self.st, self.sf = st, sf
+
+
+def offset_path(tr, path, k: int, line: int, off: float) -> list:
+    """The driver's path (play.Career.load_path's records) with waypoints
+    k - 12 .. k + 3 moved across the road, eased in over the first six, to
+    `off` texels off line `line` (its offset at the nearest station, + right
+    of travel, as CF_D16 reads)."""
+    out = list(path)
+    n = len(path)
+
+    def xy(q):
+        return q[0] + q[1] / 256.0, q[2] + q[3] / 256.0
+    for j in range(k - 12, k + 4):
+        x, y, *rest = path[j % n]
+        i = min(range(tr.S), key=lambda s_: (LW.wrap(xy(tr.point(1, s_, 0))[0] - x) ** 2
+                                             + LW.wrap(xy(tr.point(1, s_, 0))[1] - y) ** 2))
+        mx, my = xy(tr.point(1, i, 0))
+        nx, ny = xy(tr.point(1, i, 0, 256))
+        nx, ny = LW.wrap(nx - mx), LW.wrap(ny - my)              # a texel right of travel
+        across = tr.D(1, i) / 4.0 + LW.wrap(x - mx) * nx + LW.wrap(y - my) * ny
+        d = (tr.D(line, i) / 4.0 + off - across) * min(1.0, (j - (k - 12)) / 6.0)
+        out[j % n] = (int(round(x + d * nx)) % 4096, int(round(y + d * ny)) % 4096, *rest)
+    return out
+
+
+def pdrive(event: int, frac: float, line=None, off: float = 0.0, cap_s: float = 400.0) -> dict:
+    """(int22, the int21 audit-1 A1-1's construction) The player's car DRIVEN
+    by the pad from the green (play.Career.drive's pursuit driver: the game
+    tracks its waypoint, lap and station itself — a teleported car keeps the
+    grid's, and the rivals do not see it) to the waypoint `frac` of the way
+    round its first lap, then held at rest there every frame (its X, Y,
+    heading and speed rewritten; nothing else of it touched: no CF_PLACE, no
+    AITOP — a stopped player's car is not home); with `line`, driven the
+    last few waypoints there `off` texels off that line (the driver's path
+    moved across, so the car stops where a player's would, a station or two
+    from a rival close behind it: a car moved across after it stopped was put
+    into the rival beside it). Then round_watch until every rival is home."""
+    with Machine(str(play.ROM)) as m:
+        g = LW._boot(m, event)
+        track = g.g8("US_TRACK")
+        floor = LW.Floor(track, play.ASSETS)
+        path = g.load_path(track)
+        tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
+        k = int(len(path) * frac)
+        if line is not None:
+            path = offset_path(tr, path, k, line, off)
+            g.load_path = lambda _t: path
+
+        class Done(Exception):
+            pass
+
+        def at_k(_f, gg):
+            c = gg.cars()[0]
+            if c["LAP"] >= 1 and k - 1 <= c["WP"] <= k + 2:
+                raise Done
+        try:
+            g.drive(on_frame=at_k)
+        except Done:
+            pass
+        c0 = g.cars()[0]
+        x, y, h = c0["X"], c0["Y"], c0["H"]
+
+        def put0():
+            for nm, v in (("X", x), ("OX", x), ("Y", y), ("OY", y), ("H", h), ("SPD", 0), ("SPF", 0)):
+                put(m, g, 0, nm, v)
+        for _ in range(8):                          # (the kernel measures it: a tick in four)
+            put0()
+            m.advance(1)
+        c0 = g.cars()[0]
+        held = Parked(c0["ST"], c0["SF"])
+        lines_at = [tr.D(L, c0["ST"]) / 4.0 for L in range(3)]
+        across = LW.s16(c0["D16"]) / 16.0
+        out = round_watch(m, g, tr, floor, held, lambda _dt: put0(), cap_s, f"pdrive_{event}_{k}")
+        out.update({"event": event, "frac": frac, "wp": c0["WP"], "lap": c0["LAP"], "S": tr.S, "at": c0["ST"],
+                    "across": across, "lines_at": lines_at,
+                    "off_lines": [round(across - v, 1) for v in lines_at]})
+        return out
 
 
 def main() -> int:
@@ -1152,6 +1256,10 @@ def main() -> int:
     elif kind == "pstop":
         out = pstop(int(sys.argv[2]), sys.argv[3], *(float(a) for a in sys.argv[4:5]),
                     **({"split": True} if "split" in sys.argv[5:] else {}))
+    elif kind == "pdrive":
+        out = pdrive(int(sys.argv[2]), float(sys.argv[3]), *(
+            (int(sys.argv[4]), float(sys.argv[5])) if len(sys.argv) > 5 else ()),
+            **({"cap_s": float(sys.argv[6])} if len(sys.argv) > 6 else {}))
     elif kind == "plet":
         out = plet(int(sys.argv[2]))
     else:
