@@ -63,11 +63,15 @@ def mask(parts) -> int:
     return sum(1 << p for p in parts)
 
 
-def on_the_grid(s: Session, model: int, parts, event=2):
+def on_the_grid(s: Session, model: int, parts, event=2, mph=None):
     """A car with these parts on the grid, rivals out of the way, lights out.
-    Event 2 is the oval: the longest straight in the game."""
+    Event 2 is the oval: the longest straight in the game. `mph`: the
+    career's unit (None: a new career's own — mph on the NTSC console the
+    emulator runs as, since the units seat)."""
     s.g.boot_to_home()
     s.g.poke_career(credits=0, model=model, parts=mask(parts), prog=11)
+    if mph is not None:
+        s.g.set_options(mph=mph)
     s.g.enter_event(event)
     while s.g.race("US_PHASE") == 0:
         s.m.advance(1)
@@ -220,7 +224,10 @@ def test_gearing_raises_the_top_speed_the_hud_shows():
 
     def top_speed(parts):
         with Session() as s:
-            on_the_grid(s, 0, parts)
+            # (int21) the HUD in km/h, the unit the row's speed is worked in: a
+            # new career's NTSC default is mph since the units seat (int19),
+            # and the stock PICO 13's 192 km/h read 119 (mph)
+            on_the_grid(s, 0, parts, mph=False)
             path = s.g.load_path(s.u8("US_TRACK"))
             best = 0
             for _ in range(2600):
