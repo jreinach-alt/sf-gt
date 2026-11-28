@@ -802,11 +802,9 @@ REVISIT_ROW_EXCEPTIONS: dict = {
     (6, "hstock"): "HARD PRO TROPHY 1: the stock MERIDIAN GT 3rd (the owner's accepted HARD "
                    "stock-car exception since int11, HANDOFF §4; the revisit's laps are the first "
                    "visit's to the hundredth and its HARD field is int7's, KEPT)",
-    (9, "hstock"): "HARD WORLD GP 1: the stock NOVALUX S (sweep, 37.43) 2nd. HARD's pole window "
-                   "(36.16..36.36) and int8's tail rules (SPACE 1.2 %, TAIL_GAP 2 %) leave room for "
-                   "car 3 at -1.9 % at best and car 4 at +0.1 %: two rivals under the stock lap, not "
-                   "three; raced, car 3 at -1.6 % still finished 0.55 s behind. Open for the owner "
-                   "(HANDOFF §4)",
+    # (int21: HARD WORLD GP 1's stock car, 2nd on the revisits' field, is 4th
+    # since the pole car went quicker inside the plausible build's margin —
+    # field_design START_COST (9, True); the record §7 "int21")
     (10, "hstock"): "HARD WORLD GP 2: the stock AEGIR LM (sweep, 52.18) WINS. Its class car is the top "
                     "car and HARD's plausible build (52.50) is slower than it, so a pole car the "
                     "plausible build beats is slower too (the window conflicts; int19's field the same): "

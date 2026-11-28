@@ -100,9 +100,17 @@ START_COST = {
     # HARD: the earnings model's build, by its quickest driver
     # (int10, the gearing's rows: HARD ROOKIE CUP 1, the plausible SPARRA RS 2nd by 0.85 s
     # to a 50.20 pole car: 2 x (50.20 - 47.53) + 0.85; ROOKIE CUP 2, 2nd by 0.72 s to
-    # 66.68: 2 x (66.68 - 64.80) + 0.72)
+    # 66.68: 2 x (66.68 - 64.80) + 0.72; (int21) WORLD GP 1 on RED MESA's revisit
+    # floor, re-measured: the plausible NOVALUX S (late) won by 3.98 s against the
+    # revisits' 36.28 pole car (5 x (36.28 - 34.78) - 3.98 = 3.5, not 5.4), and
+    # the stock car was 2nd — only two rivals had room under its sweep lap.
+    # Raced with the pole car quicker (the HARD rubber band eases a leader the
+    # plausible build has not caught yet, so the cost falls with it): 3.5 ->
+    # pole 35.88, won by 3.75, the stock car 3rd (car 4 at -0.7 % 0.18 s
+    # behind it); 2.0 -> 35.48, won by 1.70, stock 3rd; 2.5 -> 35.65, won by
+    # 2.90 (1.45 s of cost), the stock car 4th — the one that keeps both rows)
     (0, True): 6.2, (1, True): 4.5, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
-    (5, True): 2.6, (6, True): 3.1, (7, True): 8.8, (8, True): 1.3, (9, True): 5.4,
+    (5, True): 2.6, (6, True): 3.1, (7, True): 8.8, (8, True): 1.3, (9, True): 2.5,
     (10, True): 3.9, (11, True): 2.6,
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
