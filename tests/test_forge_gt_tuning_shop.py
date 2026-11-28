@@ -225,7 +225,12 @@ def test_the_shop_lists_the_class_then_the_next_class_and_shows_each_parts_pictu
             fits = cls in CAT.fits(p)
             rr, c = item_cell(s, r)
             row = s.text_rows()[rr]
-            assert row[c:c + len(part_name(p))] == part_name(p), (r, p, row)
+            # (int21) the name as the career's unit spells it: with mph (a new
+            # career's NTSC default since the units seat) TYRES reads TIRES
+            shown = part_name(p)
+            if s.g.sav()[play.SV_OPT] & play.OPT_MPH:
+                shown = shown.replace("TYRES", "TIRES")
+            assert row[c:c + len(shown)] == shown, (r, p, row)
             assert s.text_attr(rr, c) == (gold if fits else dim), \
                 f"{CAT.CARS[model][0]}: {part_name(p)} in palette {s.text_attr(rr, c)}"
             last = s.text_rows()[MD_ROW + 4][2:17].strip()
