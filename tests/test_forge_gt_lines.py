@@ -736,26 +736,21 @@ def stuck_spells(r, j, i) -> tuple:
 # RED MESA's first visit is the auditor's construction on the floor it was
 # written for; on its revisit (the second wash) it is the event as raced; the
 # GRAND FINAL on GRAND CIRCUIT reversed (its own layout since the revisits)
-# is the reversed layout's swap case — a strict xfail, measured (int21): with
-# the swap's deal rival 3 (MIDDLE, 64.78 alone) never gets by rival 5
-# (INSIDE, 66.23) in four laps. MIDDLE runs 7 texels from INSIDE through a
-# bend (lines_bake LINES: +5 against +12), so 3 catches 5 in the reversed
-# lap's braking zones (the West Hairpin's entry, the Esses, the run to Turn
-# One and to the Clubhouse: stations ~355, ~736, ~790, ~140) and its only
-# pass is WIDE round the outside (-10), 3.7 % a lap slower than INSIDE: the
-# pass loses 6-10 stations in the bend and is given up for no gain
-# (fgtl_pass FGT_LN_GAIN) — eight times. On the first visit's floor the same
-# five paces get by (3 gives up on 5 twice, then passes). Not a reversed-path
-# fault: the reversed layout's lines are baked for its own direction, its
-# windows run forward (69 cells at the hairpin's entry, 44 left at the give-up
-# 25 cells on) and its stations are consistent. The GRAND FINAL's own field
-# makes every designed pass there (the next test).
-GF_SWAP_STUCK = ("int21: the swap's rival 3 (MIDDLE) cannot get by rival 5 (INSIDE) on GRAND "
-                 "CIRCUIT reversed — caught in the braking zones, passed only round the outside (WIDE), "
-                 "given up for no gain; the GRAND FINAL's own field passes there "
-                 "(test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed)")
-QUICKER = [(9, 5, 3), (9, 5, None), (5, 3, None),
-           pytest.param(GF, 4, None, marks=pytest.mark.xfail(strict=True, reason=GF_SWAP_STUCK))]
+# is the reversed layout's swap case (int21). It holds there — but read it
+# with the record (§7 "int21" 2): in the swap's deal rival 3 (MIDDLE, 64.78
+# alone) never gets by rival 5 (INSIDE, 66.23) in four laps. Parked, it sits
+# behind rival 4 (65.37, 0.9 % slower than it), which sits behind 5 (1.3 %):
+# neither pair is "genuinely quicker" (HELD_UP, 1.5 %), and 3 is never
+# directly behind 5, so no spell is read. With the sweep's driver in the
+# field it is directly behind 5 and gives up on it eight times (the let-by
+# test's construction on this layout): caught in the reversed lap's braking
+# zones (the West Hairpin's entry, the Esses, the run to Turn One and to the
+# Clubhouse), MIDDLE 7 texels from INSIDE through a bend, its only pass is
+# WIDE round the outside, 3.7 % a lap slower — given up for no gain
+# (fgtl_pass FGT_LN_GAIN). The same paces get by on the first visit's floor;
+# the reversed path's lines, windows and stations are consistent; the GRAND
+# FINAL's own field makes every designed pass there (the next test).
+QUICKER = [(9, 5, 3), (9, 5, None), (5, 3, None), (GF, 4, None)]
 QUICKER_IDS = [D.event_id(9, 3, "5laps"), D.event_id(9, None, "5laps"), D.event_id(5, None, "3laps"),
                D.event_id(GF, None, "4laps", "swap")]
 
