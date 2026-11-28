@@ -1131,6 +1131,11 @@ fgtr_x60:
 ; tick — ends the hold: phase 3, the results at the scene's next check, the
 ; offset held where it was. US_ORBX (a test's switch) keeps the offset at 0
 ; and leaves START unread: camera d's hold.
+; START is not read for the hold's first FGTR_SKIP_FROM ticks: a START that
+; resumes a pause on the very tick the car would cross the line lets that
+; tick run (fgt_pause.asm), the flag falls in it, and the same press would
+; have skipped the whole hold (test_forge_gt_pause_menu's finishing-tick
+; test caught it).
 ; CONTRACT fgtr_orbit_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -1181,6 +1186,11 @@ fgtr_orbit_far:
     lda z:US_PHASE
     cmp #2
     bne @turn
+    lda #FGT_FINISH_HOLD
+    sec
+    sbc z:US_TIMER
+    cmp #FGTR_SKIP_FROM
+    bcc @turn                           ; (the hold's first ticks: see below)
     lda #3
     sta z:US_PHASE                      ; START: the results now
 @turn:
@@ -1201,6 +1211,7 @@ fgtr_orbit_far:
     sta z:US_CAM_H
     rtl
 
+FGTR_SKIP_FROM = 12                     ; race ticks into the hold before START skips it
 .assert FGT_ORBIT_HOLD = FGT_FINISH_HOLD, error, "fgt_race: geometry.py's orbit is not timed to the finish hold"
 ; the orbit's offset for each tick of the hold (0 .. a turn, wrapped to a word)
 fgtr_orbit_tab:

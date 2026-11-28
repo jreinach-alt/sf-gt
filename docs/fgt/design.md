@@ -1407,7 +1407,8 @@ PAL hold is 275 frames, an NTSC one 330.
   so the flag's frame pays for none of it. No puffs after the flag (born at
   the rear wheels as seen from behind); sparks still come from the car.
 - **START** in the hold goes straight to RESULTS (phase 3; not on a PAL
-  catch-up tick), the offset held where it was through the fade. The place
+  catch-up tick, and not in the hold's first 12 ticks — a START that resumes
+  a pause on the finishing tick lets the flag fall in that same tick), the offset held where it was through the fade. The place
   and time are the flag's either way. The hold is only reached by the flag:
   a pause's RESTART or EXIT, a DEBUG session's exit, an abandoned race never
   orbit.
@@ -1420,13 +1421,14 @@ PAL hold is 275 frames, an NTSC one 330.
   frame in five) the floor is the world's on every frame of the orbit
   (frame_scan `--floor`, HANDOFF §3 "orbit"). With EVERY frame of the hold
   forced to two ticks (`--two-ticks-home`, a frame-time stress) the window
-  falls behind on some circuits: one stale tile near its corner on a few
-  checks with camera d's dear-frame rule (FGTS_ONE); giving the hold the
-  full pace instead was tried and did not fix it (a ten-tile edge on PRO
-  TROPHY 1: two rows and two columns a frame do not cover two ticks of the
-  car's run home plus the centre's swing), so the rule is unchanged.
+  falls behind on three circuits of twelve: a stale edge of 1 to 47 tiles
+  on 2 or 3 of 56 checks, with camera d's dear-frame rule (FGTS_ONE);
+  giving the hold the full pace instead was tried and did not fix it (PRO
+  TROPHY 1 still stale: two rows and two columns a frame do not cover two
+  ticks of the car's run home plus the centre's swing), so the rule is
+  unchanged.
 - **Cost:** ROM0 +42 B (three `jsl` hooks and the puff's phase test);
-  FARCODE +927 B (the three routines and the 662-B table). Frame time: see
+  FARCODE +938 B (the three routines and the 662-B table). Frame time: see
   §5 and HANDOFF §3 "orbit".
 
 **The sky band** is 72 lines: the HUD's 24, then 48 of panorama. Each

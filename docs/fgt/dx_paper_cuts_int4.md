@@ -1788,6 +1788,18 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   events were scanned with `--laps 2` (the closer pack at the flag is the
   dearer run home) to fit the session. A `--from-lap` / save-state start would
   let the finish be scanned without driving the race.
+- **surprise / MEDIUM — `--two-ticks-home` is a frame-time stress, not a
+  streaming one, and the orbit makes the difference matter.** Its floor
+  checks (the new `--floor`) found a stale corner tile in the hold on three
+  circuits; natural PAL and NTSC were clean on every frame. A first fix (the
+  full streaming pace in the hold) cleared two of them but not PRO TROPHY 1
+  (30 stale tiles over three checks, against 47) and was reverted: with every frame two ticks, the car's run home plus the
+  window centre's swing exceed two rows and two columns a frame. ~40 min of
+  scans; the forced mode's floor result is now reported beside, not instead
+  of, a natural-PAL run.
+- **clunky / MEDIUM — the machine was loaded by other sessions' emulators**
+  (load 7..11): race_rules ran at a third of its usual pace, and the scan
+  set had to be trimmed (natural-PAL floor runs on five events, not twelve).
 - **easy / LOW — `make forge_gt_silent` needs `FGT_TAD_COMPILER`;** the
   patched compiler lives at `~/toolchains/tad-sf/tad-compiler` on this
   machine, which no doc names (the README says `/tmp/tad`).
