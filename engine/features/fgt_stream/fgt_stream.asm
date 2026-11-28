@@ -21,7 +21,9 @@
 ; holding tiles from 128 world columns ago) and stages position-wrapped 128-B
 ; slices; the NMI hook drains them (VMAIN $00 rows / $02 cols, DAS re-armed per
 ; slot because it is single-shot).
-FGTS_SLOTS  = 2                         ; staged slices per axis per frame
+FGTS_SLOTS  = 3                         ; slices per axis a frame can stage (the buffers)
+FGTS_PACE   = 2                         ; ...and the race's full pace (int21: the third is
+                                        ; the finish orbit's hold's, scenes/race.asm)
 FGTS_ONE    = $FF                       ; US_SMAX: a dear frame (fgts_tick):
 FGTS_ONE_LAG = 2                        ; nothing under this many tiles
                                         ; behind, a slice an axis at it, the
@@ -112,9 +114,10 @@ fgts_arm:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       FGT_STREAM_ORG — the window centre, already stepped this
-;             frame; US_SMAX — slices an axis (FGTS_SLOTS, or 1), or
+;             frame; US_SMAX — slices an axis (FGTS_PACE, FGTS_SLOTS in the
+;             finish orbit's hold, or 1), or
 ;             FGTS_ONE: none while both axes are under FGTS_ONE_LAG tiles
-;             behind, one an axis at that lag, FGTS_SLOTS past it (US_SMAX
+;             behind, one an axis at that lag, FGTS_PACE past it (US_SMAX
 ;             is then set to the pace used)
 ;   out:      LAST walked toward CAM one tile at a time, each entering edge
 ;             staged into a slot; ST_ROW_CNT / ST_COL_CNT bumped per slot
@@ -148,7 +151,7 @@ fgts_tick:
     lda a:US_SMAX
     cmp #FGTS_ONE
     bne @both
-    lda #FGTS_SLOTS
+    lda #FGTS_PACE
     sta a:US_SMAX
     lda z:ST_CAM_TY
     sec
@@ -210,7 +213,7 @@ fgts_rows:
     tax                                 ; the wrapped delta
     lda z:ST_ROW_CNT
     and #255
-    cmp a:US_SMAX                       ; (the scene's pace: FGTS_SLOTS, or one
+    cmp a:US_SMAX                       ; (the scene's pace: FGTS_PACE, or one
     bcs @ty_done                        ; after a rescue) — rest next frame, no snap
     cpx #256
     bcs @ty_up

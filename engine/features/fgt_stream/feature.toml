@@ -32,17 +32,17 @@ bytes = 2                # NMI dispatch loop scratch (remaining-slot count)
 
 [[claims.wram]]
 name = "fgt_st_rows"
-bytes = 256              # 2 row slots x 128 B, position-wrapped dest indexing
+bytes = 384              # 3 row slots x 128 B, position-wrapped dest indexing (int21: 3, the orbit hold)
 dma_source = true
 
 [[claims.wram]]
 name = "fgt_st_cols"
-bytes = 256              # 2 col slots x 128 B
+bytes = 384              # 3 col slots x 128 B
 dma_source = true
 
 [[claims.wram]]
 name = "fgt_st_meta"
-bytes = 8                # 2 + 2 per-slot VMADD words (rows, then cols)
+bytes = 12               # 3 + 3 per-slot VMADD words (rows, then cols)
 
 [[claims.hdma]]
 name = "fgt_mzs"

@@ -36,7 +36,7 @@ enter:
     stz z:US_FRAMES
     stz a:US_SHOLD
     stz a:US_SEASE
-    lda #FGTS_SLOTS
+    lda #FGTS_PACE
     sta a:US_SMAX
     stz z:US_SUB
     stz z:US_PALF
@@ -236,7 +236,7 @@ tick:
     bra @streamed
 :   .a16
     .i16
-    ldx #FGTS_SLOTS
+    ldx #FGTS_PACE
     lda a:US_SEASE
     beq @pace
     lda z:US_SUB
@@ -288,6 +288,20 @@ tick:
     .i16
     ldx #FGTS_ONE
 @paced:
+    .a16
+    .i16
+    ; ...but in the finish orbit's hold (int21) the streamer may stage up to
+    ; FGTS_SLOTS (three) slices an axis on every frame, two-tick ones too:
+    ; there the window's centre swings round the car as the camera turns, on
+    ; top of the run home — two tiles a frame on one axis with every frame
+    ; two ticks (frame_scan --two-ticks-home), the race's whole pace — and
+    ; FGTS_ONE's two tiles of lag, or even the race's two slices, left the
+    ; window behind at the view's far corner. The hold's frames have the
+    ; time (HANDOFF §3 "orbit", "int21")
+    lda a:CAR_PLACE
+    beq @pace_set
+    ldx #FGTS_SLOTS
+@pace_set:
     .a16
     .i16
     stx a:US_SMAX
