@@ -190,7 +190,7 @@ HARD_TUNES = 6           # a HARD rival's tune step 0..5 (held at the car's ceil
 # stock car 2nd on NORMAL, no reach car wins NEON HARBOR, HARD's career and
 # purse rules, the flat-out pair rule); the tail fits around them.
 LEADERS = {
-    (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
+    (0, False): (4, 0, 15), (1, False): (1, 2, 14), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
     (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
     (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 0), (11, False): (6, 2, 29),
     (0, True): (2, 0, 10), (1, True): (1, 2, 10), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
@@ -226,9 +226,18 @@ LEADERS = {
 # tune with ACE (51.62), cars 1..4 the designer's around it: raced, the stock
 # car 2nd by a sturdier margin and the ceiling car still 1st (the record §7
 # "int22" 2; LEADER_BY_RACE: the race decides, not the empty window).
+# (int22) ...and NORMAL ROOKIE CUP 2's: with the rivals going round a stopped
+# player's car (the int21 audit-1 A1-1) the rubber band's recovery test —
+# the PICO 13 at its ceiling (sweep), one 4.1 s mistake on lap 1 — lost by
+# 0.35 s behind the SPARRA RS t2 BRAKER (66.68 a lap; won by 1.22 at int21,
+# and clean only by 0.27): the race turned on how the scripted driver got
+# by a rival that had gone round it, a knife's edge. The same car and tune
+# with SMOOTH (67.07; the window empty, 66.92 .. 66.03), cars 1..4 the
+# designer's unchanged: raced, the mistake race won by 1.40, clean by 2.38,
+# the stock car 2nd with the leader +2.00 (the record §7 "int22" 5).
 LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30),
-                  (11, False): (6, 2, 30), (10, False): (7, 1, 11)}
-LEADER_BY_RACE = {(11, False), (10, False)}
+                  (11, False): (6, 2, 30), (10, False): (7, 1, 11), (1, False): (1, 2, 5)}
+LEADER_BY_RACE = {(11, False), (10, False), (1, False)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
