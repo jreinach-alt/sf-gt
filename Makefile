@@ -2151,11 +2151,17 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
 	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) $(FGT_DEFS) --bin-include-dir $(BUILD)/assets \
 		-o $(BUILD)/forge_gt.o $(FGT)/main.asm
-	$(LD65) -C $(FGT_CFG) -o $@ -m $(FGT_MAP)/forge_gt.map \
+	@# (int21) the image is linked and post-processed under another name and
+	@# renamed into place in one step: a test process loading build/forge_gt.sfc
+	@# while another rebuilds it saw ld65's raw output — no ROM0 mirror in bank
+	@# $$00, so the reset vector ran into wild banks ("scene 1 never arrived",
+	@# "START did not skip the intro" under load: docs/fgt/HANDOFF.md §3 "int21")
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(FGT_MAP)/forge_gt.map \
 		--dbgfile $(FGT_MAP)/forge_gt.dbg $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
-	$(PY) tools/fgt/exhirom_post.py $@
-	$(PY) tools/fix_checksum.py $@
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	mv -f $@.part $@
 
 forge_gt: $(BUILD)/forge_gt.sfc
 
@@ -2219,10 +2225,11 @@ $(BUILD)/fgt_silent_tad_data.o: $(FGT_SIL)/export/tad_audio_data.asm \
 	$(CA65) --bin-include-dir $(FGT_SIL)/export -o $@ $<
 
 $(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data.o
-	$(LD65) -C $(FGT_CFG) -o $@ $(BUILD)/forge_gt.o \
+	$(LD65) -C $(FGT_CFG) -o $@.part $(BUILD)/forge_gt.o \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_silent_tad_data.o
-	$(PY) tools/fgt/exhirom_post.py $@
-	$(PY) tools/fix_checksum.py $@
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	mv -f $@.part $@
 
 .PHONY: forge_gt_silent
 forge_gt_silent: $(BUILD)/forge_gt_silent.sfc

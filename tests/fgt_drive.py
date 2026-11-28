@@ -40,11 +40,22 @@ SR = MemoryType.SnesSaveRam
 SCENE_TITLE, SCENE_MENU, SCENE_RACE = 0, 1, 2
 
 
+BUILT_MD5 = None          # (int21) the image the last build() left, as this process saw it
+
+
 def build() -> None:
-    """`make forge_gt`, asserted. Every module's session fixture calls this."""
+    """`make forge_gt`, asserted. Every module's session fixture calls this.
+    (int21) Records the image's md5: a Session loading a different image
+    (another process rebuilt the tree's ROM under this one — a variant build,
+    or a rebuild after an edit) fails at once, naming it, instead of racing
+    the wrong ROM; the Makefile renames a finished image into place, so a
+    load never sees a half-written one."""
+    global BUILT_MD5
     r = subprocess.run(["make", "forge_gt"], cwd=SUPERFORGE,
                        capture_output=True, text=True)
     assert r.returncode == 0, f"make forge_gt failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
+    import hashlib
+    BUILT_MD5 = hashlib.md5(ROM.read_bytes()).hexdigest()
 
 
 def event_id(event: int, layout: int | None = None, *extra) -> str:
@@ -94,6 +105,13 @@ class Session:
 
     def __enter__(self):
         self.m = Machine(str(ROM), uninit_detection=self.uninit)
+        if BUILT_MD5 is not None and self.m.rom_md5 != BUILT_MD5:
+            got = self.m.rom_md5
+            self.m.close()
+            raise AssertionError(
+                f"build/forge_gt.sfc changed under this test process (loaded {got}, built {BUILT_MD5}): "
+                "another process rebuilt the tree's ROM — run ROM-rebuilding modules in their own "
+                "tree copy (docs/fgt/HANDOFF.md §5)")
         size = self.m.get_memory_size(SR)
         if isinstance(self.battery, (bytes, bytearray)):
             self.m.write_bytes(SR, 0, bytes(self.battery) + bytes(size - len(self.battery)))
