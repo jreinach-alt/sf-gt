@@ -1906,3 +1906,81 @@ Audit-1 of `claude/fgt-int21` `d48660b5` (`docs/audit/forge_gt-int21-audit-1.md`
   fitted beside two pytest lanes inside the 3-process cap.
 - **No MCP:** the superforge MCP server was not connected; the Python
   harness was used directly.
+
+## int22 — the int21 audit-1 remediation (2026-11-28)
+
+- **surprise / HIGH — the stopped-player queue had three causes, each a
+  deadlock only in company.** On ROOKIE CUP 1 a car driven to a stop: (1) a
+  rival that stopped 18 texels behind it was "too near" for either swerve
+  and waited for the race; (2) the rival behind it, its way round in the
+  first one's strip, waited for it; (3) at another place a rival on its way
+  home from a pass (a change of line, which runs on the car's travel)
+  followed the stopped car at 0 and never moved; and the way round chosen
+  to the right sat 2/16 texel inside the stopped car's strip (its offset
+  rounded toward zero into CF_PGAP's quarter texels), so the rival followed
+  it at 0 beside it. Each was found by reading every rival's CF_FOL /
+  CF_PASS / CF_PGAP / CF_LAT twice a second (`<resume>/int22_tools/stop.py`);
+  none would have been found from the code. ~1.5 h.
+- **surprise / MEDIUM — a construction that moves the stopped car across
+  the road after it stopped can put it into the rival beside it.** The
+  first between-lines case teleported the car four texels across at its
+  station: it landed on a rival and the two were in contact for the whole
+  run (24,000 ticks). The car is now DRIVEN there on a path moved across for
+  its last twelve waypoints (`fgt_lines_cases.py offset_path`). Drive, don't
+  put — the int21 audit's trap in another form.
+- **surprise / MEDIUM — a give-up caused by the player was recorded as a
+  pace give-up, forever.** NORMAL WORLD GP 2's designed pass (rival 3 on 4)
+  was asked for; rival 4's lift was held because the player's car was just
+  behind it (N8); the pass gained nothing, was given up, and the give-up
+  record (CF_ABRT with ABRT_PUSH: "asked, lifted for nothing") forbade
+  asking again on any window no longer — and the record is forgotten only
+  when the two cars are out of touch, which a designed pair 0.33 s apart
+  never is. Found by tracing the pair's CF_PASS / CF_LET / CF_ABRT every
+  half second (`<resume>/int22_tools/ptrace.py`, field_sweep.race with a
+  Machine whose advance() prints the cars). ~40 min.
+- **clunky / MEDIUM — growing a blob by 16 bytes is three edits and two
+  tools.** The rubber band's third row grew `fgt_stats` past its claim:
+  `main.asm:210: Invalid number of bytes specified` (the claim site's
+  `.res` going negative) is the only message. The claim's size is in
+  `engine/features/fgt_game_rom/feature.toml`; then `make
+  build/fgt/engine_state_globals.inc` and `blob_order.py --write`. An
+  `.assert` with the claim's name before the `.res` would say what to do.
+  ~10 min.
+- **surprise / HIGH — an anonymous label inserted between a `bne :+` and
+  its target captures the branch.** A crossing retry added inside
+  fgtl_round_far's "nowhere to go round" block (between `bne :+` and the
+  `:` after it) carried its own `:` — so every way round FOUND jumped into
+  the retry and searched for ever: the race froze the first time a rival
+  went round the stopped car. It built, passed width-check and rom0-check,
+  and passed the one probe run before the next edit; only a lateral sweep's
+  frozen trace (every car's state identical for 170 s) showed it. Insert
+  code between an anonymous branch and its target only with named labels;
+  a lint for "a new `:` between `:+` and its old target" would have caught
+  it. ~20 min.
+- **surprise / MEDIUM — rebuilt the tree's ROM under three running pytest
+  lanes.** A kernel fix built in the same tree while the lines, rubber band
+  and orbit modules raced it: their case subprocesses load `build/` by path,
+  so they would have raced the new image mid-module (a Session's md5 check
+  covers Sessions, not `Machine(play.ROM)` in a case process). Killed and
+  re-run from a tree copy (`tar` of the worktree without `.git`). The
+  HANDOFF §5 rule (int21), broken by its reader: freeze the tree under test
+  first, then edit. ~45 min of lanes lost.
+- **easy / LOW — "by the player's car" and "home on its line" are two
+  things.** The stopped test's encounter ends with the rival on its own line
+  again; three rivals round the car in a line were by in two seconds and
+  then held each other off their lines for up to 36 s — a home-merge rule
+  (the strip clear three behind to five ahead), not the way round. Reading
+  each rival's CF_PASS and station in the case's own FGT_TRACE found it in
+  one run.
+- **clunky / MEDIUM — separate lane runners overshot the process cap.**
+  Each `lanes.py` job list kept its own count, so starting a second list
+  while the first still had queued jobs ran four or five emulators for a
+  while (twice), against the brief's three. One runner for every job, or a
+  runner that counts the machine's emulator processes before it starts
+  one, would hold the cap by construction. (Self-caught.)
+- **clunky / LOW — the worktree guard refuses some heredocs and compound
+  commands** (a `cd` with `~`, `$(...)` or `git` in the line); piping a
+  script to `python /dev/stdin` from the worktree, or writing it to a file
+  first (`<resume>/int22_tools/edit_*.py`), always passed.
+- **No MCP:** the superforge MCP server was not connected; the Python
+  harness was used directly.

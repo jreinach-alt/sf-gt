@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-27, the finish orbit, on camera d)
+# SUPERFORGE GT — handoff (updated 2026-11-28, int22: the int21 audit-1 remediation)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,152 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int22: the int21 audit-1 remediation** (`claude/fgt-int22`, from
+`claude/fgt-int21-audit1` `a234dfaa`, local only; ROM `394a8cd6df7978b181c6026c02309821`, silent `3135d7055dd1a42568f19b51a0be1115`,
+`<resume>/builds/superforge_gt_int22_394a8cd6.sfc` / `..._silent_3135d705.sfc`;
+tools and logs `<resume>/int22_tools/`). The audit: `docs/audit/forge_gt-int21-audit-1.md`.
+One commit an item (item 1 has six: each later one a shape a sweep or a test run found):
+
+1. **A1-1, the stopped-player queue on ROOKIE CUP 1** (`c4933885`,
+   `3357b570`, `5f238868`, `4a79c374`, `e7ac1bfe`). Traced with the car
+   DRIVEN to a stop by the pad (the audit's construction; `int22_tools/
+   stop.py` reads every rival's CF_FOL / CF_PASS / CF_PGAP / CF_LAT / CF_MK
+   twice a second). Root causes, each a deadlock only in company:
+   - a rival that stopped nearer than FGT_LN_RNEAR behind the car (it
+     stopped in front of it from speed: 18 texels behind, 8 across) had no
+     swerve and waited for the race — now a 16-texel swerve (PS_RTINY,
+     CF_MK 4) from FGT_LN_RTINY (19.5 texels) less half its across,
+     FGT_LN_RTINYS (21) straight behind;
+   - the rival behind it, its way round in the first one's strip, waited
+     for it — the way round's strip test (fgtl_clearr) does not count a car
+     a station or more behind and under FGT_LN_RSLOW (the queue), nor one
+     ahead going round the player's car too (it leads the way);
+   - a rival busy with a change of line (home after a pass) or a pass on a
+     rival followed the stopped car at 0, and a move runs on the car's
+     travel — fgtl_rbusy: held by the slow player's car it goes round it;
+     and a car already going round that finds the car in the strip it goes
+     to (it moved across) chooses again, on a lane too (fgtl_pslow says
+     "not slow" on a lane: the start's rule);
+   - a way round to the right rounded its offset toward zero into CF_PGAP's
+     quarter texels and sat 2/16 inside the stopped car's strip — rounded
+     away;
+   - no way on its own side: the other side, crossing behind it, from
+     FGT_LN_RCROSS on the 64-texel swerve, FGT_LN_RNEAR on the 32,
+     FGT_LN_RCROSST on the 16;
+   - three rivals round it in a line on one lane held each other off their
+     own lines for up to 36 s (home needed the line's strip clear three
+     behind to five ahead) — a car by the player's car now goes home by the
+     merge's window (two either way).
+   Every tier's distance is checked against the cars' boxes on every
+   heading of the road in Python (the stopped module's last test). One
+   build of the series froze the race (an anonymous label inserted between
+   `bne :+` and its target: `5f238868`; paper cuts). ROM0 52 B (1,408 free,
+   int21 1,460), FARCODE 251 B (15,732 free).
+   The stopped module's driven cases (`fgt_lines_cases.py pdrive`: the car
+   driven there, its waypoint and station the game's; `offset_path` drives
+   its last waypoints off its line) on SUNSET BAY at 30 % and 70 % round,
+   30 % between MIDDLE and INSIDE, 60 % outside every line, and SAKURA
+   RING 40 % between INSIDE and MIDDLE: the results are the test lines
+   below. Off the test, on the final ROM (`fgt_lines_cases.py pdrive`,
+   driven there): PINE RIDGE 25 % and 50 % (10.9 texels across), NEON
+   HARBOR 40 % (15 across) and 70 %, RED MESA 60 %, GRAND CIRCUIT 35 %:
+   every rival by in 0.7..5.7 s and home, no wheel off the road; one tick
+   of contact each for two rivals passing the car on PINE RIDGE 25 % (§4
+   "int22" 1). The lateral sweep (the car MOVED 3..12 texels across at its
+   station after it stopped: `stop.py ACROSS`, ROOKIE CUP 1): of the six
+   placements re-run on the final ROM, both at 70 % round with the car
+   moved toward MIDDLE or WIDE see every rival home; at 30 % round (three
+   placements) one rival, 18 texels straight behind it on WIDE, its own
+   side's road too narrow for the way round and too near to cross, waits;
+   at 70 % one rival already swerving round it that the car was moved into
+   waits (§4 "int22" 1).
+   A1-4: the stopped test's bound is per case — 12 s at rest, 16 s the NEON
+   HARBOR crawl (two rivals reach it together in the S and take turns:
+   14.4 s measured at int19), the reason in a comment.
+   The balance it moved (`3b8454f6`): the rubber band's recovery race on
+   NORMAL ROOKIE CUP 2 (the ceiling PICO 13, one lap-1 mistake) lost by
+   0.35 s on the new kernel (won by 1.22 at int21; it flipped with each
+   kernel build — how the script got by a rival that had gone round it);
+   the leader the same SPARRA RS t2 with SMOOTH: the mistake race won by
+   1.40, clean by 2.38, the stock car 2nd by 2.00 (the record §7 "int22" 4).
+2. **A1-5, a designed pass with the player in the race** (`3c5bbc61`).
+   Traced on NORMAL WORLD GP 2 with the stock car (every car's CF_PASS /
+   CF_LET / CF_ABRT every half second; `int22_tools/ptrace.py`): rival 3
+   asked to pass rival 4 in lap 1 (PS_PUSH); 4's lift was held because the
+   player's car was just behind it (fgtl_pfront, N8), the pass gained
+   nothing and was given up, and the give-up was recorded as a lift for
+   nothing (CF_ABRT | ABRT_PUSH), which forbids asking again on any window
+   no longer — and is forgotten only when the two are out of touch, which a
+   designed pair never is. Not the rubber band (both behind the player),
+   not the windows. Fixed in the kernel: a pass whose lift was held for the
+   player's car is marked (PS_PHELD) and its give-up recorded unasked; it
+   asks again. Raced: rival 3 asks again in lap 2 and is by. The stock-car
+   row: WORLD GP 2's leader the same car and tune with ACE (cars 1..4 the
+   designer's round it): the stock car 2nd, the leader **+0.43 s** (was
+   +0.20); the ceiling car 1st by 4.12 (was 4.35). The margin is the rubber
+   band's equilibrium (a leader ahead of the player eases by its gap), not
+   the leader's pace: ACE, the quickest driver the leader rule allows, buys
+   0.23 s. PINE RIDGE REVISIT's seeded record follows the field (ACE
+   0'52"13). `field_sweep.py --laps` prints each car's crossings (`cross`).
+3. **A1-3, the lines-test fixture** (`4fd1eeef`). `lines_watch.FIELD_ON`:
+   an override puts the event's field on that layout too (the GRAND FINAL's
+   int14 field on GRAND CIRCUIT's first visit; WORLD GP 1's NORMAL field,
+   unchanged, on RED MESA's first visit), written into the event's record
+   and the grid's models asserted. On their restored fixture int21's two
+   lines reds PASS: the let-by `[e11-…-4laps]` (int21: rival 2 lifted 715
+   ticks) and the held-up swap (int21: 15 ticks of contact) — both were the
+   revisits' field on the first visit's floor. New, red or green: the GRAND
+   FINAL's own field raced on its own layout with the sweep's driver —
+   green: no genuinely quicker rival stuck (rival 1 behind 2 36 s and 3
+   behind 4 15 s, each under two of the slower car's laps; the swap's stuck
+   pair, 3 behind 5, is not a pair of this field).
+4. **NEON HARBOR on HARD** (`ae0f8eca`): a third rubber-band row, "HARD
+   ALL-OUT" (HARD's halved, 6.25 % at the cap), for HARD on the all-out
+   circuit (was none). Raced on HARD: STREET CUP 1 the plausible build 1st
+   by 5.18 s, the stock car 4th; PRO TROPHY 3 the plausible build 1st, the
+   stock car 4th. The quickest one/two-part reach cars WIN both on HARD —
+   with this row and with none (the int21 ROM, the same race to the tick on
+   STREET CUP 1; PRO TROPHY 3 by 4.17 / 4.18 s): a HARD-field matter the
+   band cannot reach (§4 "int22" 2).
+5. **The orbit** (`beb36b29`): the PAL with/without equivalence, by race
+   tick (`tests/fgt_orbit_probe.py`); the NTSC VBlank cost of the
+   three-slice hold, profiled (the FGT_PROFILE build, US_PROF[6] — the race
+   hook's exit line — on every frame of four races cut to one lap and on
+   through the orbit: ROOKIE CUP 1, STREET CUP 1, WORLD GP 1, GRAND FINAL):
+   the worst exit **line 254 of the 225..261 VBlank, in the race and in the
+   hold alike**, none past it (`int22_tools/orbit_vblank.py`; the
+   FGT_PROFILE link of this branch at `084b8a46` — nothing int22 changed
+   after it runs in VBlank). L-7: the lines
+   test's comment names the tests that exist.
+6. **Not in scope:** the off-road rescue's stale far tiles (A1-2), the
+   owner's choice — unchanged.
+
+- **Tests** (ROM `394a8cd6df7978b181c6026c02309821`, three lanes, each its own Mesen home; race_rules
+  alone after). Verbatim:
+
+  ```
+  tests/test_forge_gt_stopped.py:                      14 passed in 2227.86s (0:37:07)
+  tests/test_forge_gt_lines.py -k "genuinely or own_field or held_up_by": 6 passed in 1673.08s (0:27:53)
+  tests/test_forge_gt_lines.py -k "designed or give_way or only_a_quicker": 8 passed in 1699.14s (0:28:19)
+  tests/test_forge_gt_lines.py -k "not (those)":        19 passed in 1647.67s (0:27:27)
+  tests/test_forge_gt_rubberband.py:                    16 passed in 2252.52s (0:37:32)
+  tests/test_forge_gt_orbit.py:                         11 passed in 412.02s (0:06:52)
+  tests/test_fgt_revisits.py -k "not cannot_be_cut and not target_rows": 22 passed in 480.49s (0:08:00)
+  tests/test_fgt_revisits.py target rows [10-nceil]:    1 passed in 250.54s (0:04:10)
+  tests/test_fgt_revisits.py target rows [10-nstock]:   1 passed in 254.63s (0:04:14)
+  tests/test_fgt_revisits.py target rows [8-reach]:     1 passed in 243.19s (0:04:03)
+  tests/test_fgt_revisits.py target rows [7-nstock]:    1 passed in 174.08s (0:02:54)
+  tests/test_fgt_revisits.py target rows [11-nstock]:   1 passed in 358.89s (0:05:58)
+  tests/test_fgt_tools.py:                              1 failed, 22 passed in 576.82s (0:09:36)
+  tests/test_forge_gt_split.py:                         12 passed in 928.45s (0:15:28)
+  tests/test_forge_gt_round4.py -k "each_setting or leaders_ease": 9 passed in 102.86s (0:01:42)
+  tests/test_forge_gt_max_modes.py -k rivals_pace_is_the_levels: 3 passed in 9.93s (0:00:09)
+  tests/test_forge_gt_race_rules.py (alone):            22 passed in 1266.05s (0:21:06)
+  ```
+- **ROM:** ROM0 1,408 B free (int21 1,460), FARCODE 15,732 B free (int21 15,983); `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` 48,332 B of code identical. The lines' first shard, orbit, the five target rows, split, round 4 and max_modes ran on `f1ade574` (this kernel, before ROOKIE CUP 2's leader; none of them races event 1's field); the rest on the final ROM.
+- **Gates** on the final ROM: rom0-check (with the silent ROM), cleanroom,
+  width-check, tick-check, time-check, map-check, register — each exit 0 (width 0 findings across 295 files; tick 0 NEW; time 0 NEW; map 0 NEW, 1,828 accessor sites; cleanroom clean; register census matches, 209 dirs).
 
 **int21: the final integration pass** (`claude/fgt-int21`, from the orbit
 `fdd2030e`, local only; ROM `3756dc2d637ff334ba20aa2fd6cb2b9c`, silent `f5502911bbaae27d3f94adc6ca3d9ff5`,
@@ -1728,6 +1874,47 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**int22's open items**:
+0. **The owner's play-test of the int22 ROM** (`<resume>/builds/superforge_gt_int22_394a8cd6.sfc`):
+   stop the car on ROOKIE CUP 1 (anywhere, any line) and watch the field go
+   round; NORMAL WORLD GP 2's new leader (ACE) and its pass 3-over-4 with
+   the stock car racing; HARD NEON HARBOR's new rubber band. Then an
+   independent audit-2 of this branch (the Audit Protocol).
+1. **A stopped car with a rival 18 texels straight behind it** whose own
+   side of the road is too narrow for the way round (SUNSET BAY's straight
+   at 30 % round, the car moved 4..12 texels toward WIDE's side after it
+   stopped): the rival is too near to cross behind it (the boxes would
+   meet on any swerve that does not back up) and waits; the rest of the
+   field goes round both. It needs a car that cannot reverse to be in the
+   one place no swerve clears; the lateral sweep's only other failure was a
+   car moved INTO a rival already swerving round it. And on PINE RIDGE 25 %
+   (driven there, off the test) two rivals passing it touched it for one
+   tick each: the way round is FGT_LN_SEP from the car at ITS station, and
+   the line curves between there and the passer (FGT_LN_RMARG's 4 texels
+   are added only for a rolling car). Options: (a) accept; (b) a reverse-out
+   for a rival at rest behind a stopped player (new physics: the owner's
+   call); (c) let such a rival swerve with a box's contact allowed at
+   walking pace; (d) a texel or two of margin for a car at rest too (every
+   stopped case to re-race).
+2. **HARD NEON HARBOR: the quickest one/two-part reach cars win** STREET CUP
+   1 (the GLACIER X4 + 2, late: the leader 11 s behind after two laps) and
+   PRO TROPHY 3 (the NOVALUX S + 2, by 4.2 s), with the new row and with none
+   — the HARD fields there are slower than the reach builds (not the rubber
+   band). The owner's NEON rule is NORMAL's ("no car a new career has with
+   one or two parts may win there", met on NORMAL); whether it holds on HARD
+   too is the owner's call (a HARD field re-design if so).
+3. **NORMAL WORLD GP 2's stock-car margin** is 0.43 s (ACE, the quickest
+   driver the leader rule allows): the rubber band eases a leader ahead of
+   the player, so a sturdier margin needs a milder band's first rows on
+   NORMAL (the balance targets stand) or the rule that keeps a leader's car
+   and tune relaxed.
+4. **Left red, accepted:** `test_fgt_tools`' PINE RIDGE lap table (int18's, unchanged). The two lines reds int21 left (`only_a_quicker…[e11-…-4laps]`, `a_rival_held_up_by_a_slower_one_gets_by`) PASS on their restored fixture (the GRAND FINAL's int14 field on the first visit's floor); the GRAND FINAL's own field leaves no genuinely quicker rival stuck.
+5. **Not done:** `make gates` as one target (each gate by name, §3
+   "int22"); the full suite (the brief's list only) — in particular
+   `test_forge_gt_laptimes` (PINE RIDGE's and PINE RIDGE REVISIT's seeded
+   course records follow the two leaders' new drivers: SMO 4065 ticks, ACE
+   3128), round 4 beyond its settings and easing tests, frontend, ending.
 
 **int21's open items**:
 0. **The owner's play-test of the int21 ROM** (`<resume>/builds/superforge_gt_int21_3756dc2d.sfc`):

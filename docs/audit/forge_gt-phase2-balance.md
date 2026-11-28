@@ -2727,6 +2727,73 @@ is the reversed layout's check.
 | HARD GRAND FINAL | **already strings out** | the first visit's field races nowhere since the revisits; the reversed layout's (the revisits' design) keeps the rules: 2.0, 2.8, 3.0, 3.6 % a lap, 7.0, 10.2, 10.9, 13.8 s. Raced the same way: 1.97, 2.07, 1.87, 3.07 s at the end of lap 1, 8.63, 12.10, 10.60, 18.60 at the flag — every one grows |
 
 
+**int22: the int21 audit-1 remediation** (`claude/fgt-int22`; ROM md5s in
+HANDOFF §3 "int22"). Tools and logs: `<resume>/int22_tools/` (`ptrace.py`,
+`fd10.py`, `mkfs.py`, `logs/`). Every row below raced whole by
+`field_sweep.py --laps` with the row's build and driver
+(`test_fgt_revisits.row_build`), on a frozen copy of the build named.
+
+*1. The designed pass with the player in the race (A1-5).* NORMAL WORLD GP
+2, the stock AEGIR LM (sweep) 2nd: at int21 rival 3 crossed the line 15
+ticks behind rival 4 at every lap's end (3590/3575, 6831/6816, ...). With
+the kernel fix (PS_PHELD: a give-up whose lift was held for the player's
+car is not recorded as asked) on int21's field: rival 3 ahead of rival 4
+from the end of lap 2 (6798 / 6857, 9960 / 10098, 13121 / 13340); the stock
+car 2nd, the leader +0.20 (unchanged); the ceiling AEGIR LM (sweep) 1st by
+4.35 (unchanged), 3 ahead of 4 from lap 2.
+
+*2. WORLD GP 2's stock-car row (L-3).* The leader the same car and tune
+with ACE (51.62 a lap alone; STAR's 51.97; the window empty, 51.84 ..
+51.76), cars 1..4 the designer's round it (`field_design.design`, leader
+by race): `[(6, 1, 7, 26), (6, 3, 4, 21), (5, 2, 1, 28), (7, 0, 6, 12),
+(7, 1, 3, 0)]` (the model: 55.60, 57.32, 52.68, 54.00, 51.62; paints kept):
+
+| build (driver) | int21's field | int22's field |
+|---|---|---|
+| stock AEGIR LM (sweep) | 2nd, leader +0.20 | **2nd, leader +0.43** |
+| AEGIR LM at its ceiling (sweep) | 1st by 4.35 | **1st by 4.12** |
+| rival 3 against rival 4 (stock car racing) | never by | by at the end of lap 2 |
+
+The stock car's margin is the rubber band's equilibrium: the leader, ahead
+of the player, eases by its gap (NORMAL: 1.6 % two waypoints up, 4.7 % at
+four), so it settles a band or two ahead whatever its pace; ACE (the
+quickest driver the leader rule allows) buys 0.23 s.
+
+*3. NEON HARBOR on HARD (L-1).* The third row, "HARD ALL-OUT": 0, 1, 2, 6,
+9, 11, 13, 15, then 16 held (6.25 % at the cap; HARD's 12.5 %):
+
+| HARD event | the plausible build (late) | the stock car (sweep) | the quickest reach car (late) | reach car, no band (int21 ROM) |
+|---|---|---|---|---|
+| STREET CUP 1 (NEON HARBOR) | stock BISON V8: **1st** by 5.18 | HALCYON C: **4th** (cars 3, 4, 5 ahead by 3.92, 2.35, 6.47) | GLACIER X4 + INTERCOOLER, CARBON PANELS: **1st** (the leader 11 s back after two laps) | 1st, the same race to the tick |
+| PRO TROPHY 3 (NEON HARBOR revisit) | MERIDIAN GT + 5 parts: **1st** (no rival home before the scene left) | NOVALUX S: **4th** (cars 3, 4, 5 ahead by 3.30, 1.72, 6.63) | NOVALUX S + INTERCOOLER, RACE COMPOUND: **1st** by 4.18 | 1st by 4.17 |
+
+Two of NEON's targets hold on HARD with the row (the career build wins,
+the stock car off the podium); the third (no one/two-part reach win) fails
+with any row, the band's mildest (none) included: the HARD fields there are
+slower than the reach builds — HANDOFF §4 "int22" 2.
+
+*4. NORMAL ROOKIE CUP 2's leader (the rubber band's recovery, invariant 1).*
+With the rivals going round a stopped player's car, `test_forge_gt_rubberband`'s
+recovery race — the PICO 13 at its ceiling (sweep), one scripted mistake on
+lap 1 (4.13 s on an empty road) — lost by 0.35 s to the leader, SPARRA RS
+t2 BRAKER (66.68 a lap alone). The same race on the int22 builds in order:
+won by 1.22 (int21 and the first two), lost by 0.35, won by 1.22, lost
+(the last three): it turned on how the scripted driver got by rival 4,
+which had gone round it during the mistake (the traces part as the player
+catches it, ~10 s after), not on the leader, which was ahead of the player
+all race. Clean, the same build won by only 0.27 s. The leader the same car
+and tune with SMOOTH (67.07; the window empty, 66.92 .. 66.03), cars 1..4
+the designer's, unchanged:
+
+| ROOKIE CUP 2 NORMAL | BRAKER (int21's leader) | SMOOTH (int22) | KEEN (66.90; not taken) |
+|---|---|---|---|
+| ceiling PICO 13 (sweep), one mistake | won by 1.22 (int21 ROM); 2nd, +0.35 (int22's kernel) | **won by 1.40** | won by 1.32 |
+| ceiling PICO 13 (sweep), clean | won by 0.27 | **won by 2.38** | — |
+| stock PICO 13 (sweep) | 2nd, leader +2.03 | **2nd, leader +2.00** | — |
+
+PINE RIDGE's seeded course record follows the field (SMO, 4065 ticks).
+
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first
