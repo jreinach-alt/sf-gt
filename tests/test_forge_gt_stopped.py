@@ -75,9 +75,16 @@ CASES = [(1, "straight"), (1, "apex"), (1, "across"), (1, "crawl"),
 # (int22) driven there: (event, share of lap 1 round, None or (line, texels off it))
 INSIDE, MIDDLE, WIDE = 0, 1, 2
 DRIVEN = [(0, 0.30, None), (0, 0.70, None), (0, 0.30, (MIDDLE, 5.0)), (0, 0.60, (MIDDLE, 5.0)),
-          (2, 0.40, (MIDDLE, -5.0))]
+          (2, 0.40, (MIDDLE, -5.0)), (0, 0.30, (WIDE, 0.0))]
 DRIVEN_IDS = ["sunset-30pc", "sunset-70pc", "sunset-30pc-between-middle-and-inside",
-              "sunset-60pc-outside-every-line", "sakura-40pc-between-inside-and-middle"]
+              "sunset-60pc-outside-every-line", "sakura-40pc-between-inside-and-middle",
+              "sunset-30pc-on-wide-stopped-dead-from-speed"]
+# (int23, the int22 audit-2 N-2) the last: driven onto WIDE at SUNSET BAY 30 %
+# and stopped dead there from racing speed (pdrive holds the car at rest from
+# the frame it gets there: a crash stop, not a braking one) — the rival
+# tailgating it on WIDE stopped 19 texels straight behind it, too near for the
+# 16-texel swerve, and waited for the race (int22; braked to rest by the pad
+# there, every rival goes round). It takes the 8-texel swerve from rest.
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -144,7 +151,7 @@ def test_every_rival_goes_round_the_players_car_driven_to_a_stop_and_finishes(ev
           f"across (off INSIDE / MIDDLE / WIDE {r['off_lines']}); encounters {r['encounters']}; "
           f"passes {r['passes']}; home {r['home']}; slow {r['slow']}")
     assert r["lap"] == 1, f"the player's car stopped on lap {r['lap']}"
-    if across:                                      # (off its line: on none of them)
+    if across and across[1]:                        # (off its line: on none of them)
         assert min(abs(x) for x in r["off_lines"]) >= 2.0, \
             f"stopped {r['off_lines']} texels off INSIDE / MIDDLE / WIDE: on a line"
     went_round(r, PASS_BY)
@@ -187,8 +194,11 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     across never meets the stopped car's box; nor (new) the crossing to the
     other side behind it, from FGT_LN_RCROSS on the 64-texel swerve, from
     FGT_LN_RNEAR on the 32 and from FGT_LN_RCROSST on the 16, from up to 13
-    texels the wrong side. (A model of the kernel's geometry; the
-    races above are the evidence that the kernel drives it.)"""
+    texels the wrong side; and (int23) for a car AT REST, from
+    FGT_LN_RSNAP the 8-texel swerve, on its own side or crossing behind it,
+    from any start across up to 13 texels either way. (A model of the
+    kernel's geometry; the races above are the evidence that the kernel
+    drives it.)"""
     import lines_watch as LW
     radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
     sep = LW.asm_const("FGT_LN_SEP") / 16
@@ -207,4 +217,7 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     crosst = LW.asm_const("FGT_LN_RCROSST") / 256
     bad += [("cross", run, -a / 2, d) for run, d in ((64, cross), (32, near), (16, crosst)) for a in range(0, 27)
             if not _clears(d, run, -a / 2, sep, radius)]
+    snap = LW.asm_const("FGT_LN_RSNAP") / 256
+    bad += [("snap", 8, a / 2, snap) for a in range(-26, 27) if not _clears(snap, 8, a / 2, sep, radius)]
+    bad += [("snap-cross", 8, -a / 2, snap) for a in range(0, 27) if not _clears(snap, 8, -a / 2, sep, radius)]
     assert not bad, f"(swerve, across, from) whose boxes meet: {bad}"

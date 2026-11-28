@@ -250,6 +250,8 @@ PS_ROUND = PS_PUSH << 1                 ; ...(stopped player) going round the pl
 PS_RSHORT = PS_ROUND << 1               ; ...from near behind it: the 32-texel swerve
                                         ; (else the 64-texel one)
 PS_RTINY = PS_RSHORT << 1               ; (int22) ...from nearer still: the 16-texel one
+PS_RSNAP = PS_RSHORT | PS_RTINY         ; (int23) ...from AT REST and nearer still: the
+                                        ;  8-texel one (both bits: the run 64 >> 3)
 PS_PHELD = PS_RTINY << 1                ; (int22) a pass asked for whose lift was held
                                         ; for the player's car just behind the passed
                                         ; car (fgtl_pfront, N8): given up, it is not
@@ -280,6 +282,19 @@ FGT_LN_RCROSS = 60 * 256                ; (int22) 1/4096 station: a car with no 
                                         ; on every heading)
 FGT_LN_RCROSST = 24 * 256               ; (int22) ...and from this far on the 16
 FGT_LN_RTA = 13 * 16                    ; ...(the across counted up to this, 1/16 texel)
+FGT_LN_RSNAP = 18 * 256                 ; (int23, the int22 audit-2 N-2) 1/4096 station:
+                                        ; a car AT REST this far behind it or more,
+                                        ; nearer than the 16-texel swerve may begin,
+                                        ; takes the 8-texel one — on its own side or
+                                        ; crossing behind it, from up to 13 texels the
+                                        ; wrong side (the boxes clear from 17 on every
+                                        ; heading: test_forge_gt_stopped's geometry).
+                                        ; A rival tailgating the player's car on
+                                        ; SUNSET BAY's WIDE, the car stopped dead in
+                                        ; front of it, stopped 19 texels straight
+                                        ; behind it and waited for the race
+FGT_LN_RREST = 64                       ; ...at rest: under this speed (8.8: a quarter
+                                        ; texel a tick — pulling out from rest)
 FGT_LN_RSLOW = 2 * 256                  ; 8.8: a car going round sees a car under this
                                         ; speed a station or more behind it as no car
                                         ; in the strip it goes to (a queue behind the
@@ -2118,7 +2133,8 @@ fgtl_rejoin:
     jsr fgtl_rnow                       ; (stopped player: going round, the
     bne @rk                             ;  swerve — 64 texels, or 32 from near
     lda #6                              ;  behind it: fgtl_round; 16 from
-    sta a:CAR_MK, x                     ;  nearer, int22)
+    sta a:CAR_MK, x                     ;  nearer, int22; 8 from rest, int23:
+                                        ;  PS_RSNAP is both bits)
     lda a:CAR_PASS, x
     and #PS_RSHORT
     beq :+
@@ -2204,6 +2220,7 @@ fgtl_maneuver:
     lda a:CAR_MK, x
     sec
     sbc #4
+    bcc @mk3                            ; (int23: MK 3, the 8-texel swerve)
     tay                                 ; the run is 2^(MK + 4) sixteenths: the
     beq @mk4                            ; curve's 256 steps are MP >> (MK - 4)
 :   .a16                                ; (MK 4: the 16-texel swerve, int22)
@@ -2211,6 +2228,11 @@ fgtl_maneuver:
     lsr a:LN_T0
     dey
     bne :-
+    bra @mk4
+@mk3:
+    .a16
+    .i16
+    asl a:LN_T0                         ; (MP << 1)
 @mk4:
     .a16
     .i16
@@ -4009,6 +4031,17 @@ fgtl_round_far:
     cmp a:LN_D1
     beq :+
     bcc :+
+    lda a:CAR_SPD, x                    ; (int23) nearer: at rest, the 8-texel
+    cmp #FGT_LN_RREST                   ;  swerve from FGT_LN_RSNAP (named
+    bcs @near                           ;  labels here: between a `bcc :+`
+    lda a:LN_D1                         ;  and its target)
+    cmp #FGT_LN_RSNAP
+    bcc @near
+    ldy #PS_RSNAP
+    bra @short
+@near:
+    .a16
+    .i16
     clc
     rtl                                 ; (too near even for that: it waits)
 :   .a16
@@ -4315,7 +4348,13 @@ fgtl_round_far:
     bcs @xs
     ldy #PS_RTINY                       ; (the 16)
     cmp #FGT_LN_RCROSST
+    bcs @xs
+    ldy #PS_RSNAP                       ; (int23: at rest, the 8)
+    cmp #FGT_LN_RSNAP
     bcc @none
+    lda a:CAR_SPD, x
+    cmp #FGT_LN_RREST
+    bcs @none
 @xs:
     .a16
     .i16
