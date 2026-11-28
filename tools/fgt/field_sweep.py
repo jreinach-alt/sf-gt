@@ -433,6 +433,10 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             for i, at in enumerate(crossed):
                 times = [(b - a) / 60.0 for a, b in zip(at, at[1:])]
                 out += f"\n  laps {event} {i} " + " ".join(f"{t:.2f}" for t in times)
+            # (int22) ...and the race tick of every crossing (each car's
+            # order at the line, lap by lap: a designed pass made or not)
+            for i, at in enumerate(crossed):
+                out += f"\n  cross {event} {i} " + " ".join(str(t) for t in at)
             # ...and how far ahead of the stock car each car crossed the line
             # the stock car took its flag on (s; + = ahead, the same lap)
             me = crossed[0]

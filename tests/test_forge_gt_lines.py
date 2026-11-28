@@ -861,6 +861,55 @@ def test_no_genuinely_quicker_rival_is_stuck_in_the_grand_finals_own_field_raced
                 f"rival {j} (alone {alone[j]:.2f} s) stuck {sp:.1f} s behind rival {i} ({alone[i]:.2f} s)"
 
 
+# (int22, the int21 audit-1 A1-5) Designed passes with the player's car in the
+# field: NORMAL WORLD GP 2 (PINE RIDGE's revisit, 5 laps) and PRO TROPHY 1
+# (SUNSET BAY's revisit, 4 laps), raced whole by field_sweep.py with the
+# stock class car (sweep: 2nd, among the field) and the class car at its
+# ceiling (it wins).
+DESIGNED_WITH_PLAYER = [(10, "stock"), (10, "ceiling"), (6, "stock"), (6, "ceiling")]
+DESIGNED_BY_LAP = 3      # the passer ahead at the end of this lap and at every crossing after
+
+
+@pytest.mark.parametrize("event,build", DESIGNED_WITH_PLAYER,
+                         ids=[D.event_id(e, None, b) for e, b in DESIGNED_WITH_PLAYER])
+def test_the_designed_passes_are_made_with_the_player_racing_in_the_field(event, build):
+    """(int22, the int21 audit-1 A1-5) A field's designed passes
+    (field_design.pairs_for: car 1 starts behind car 2, car 3 behind car 4,
+    each quicker alone) are made with the player's car racing among them —
+    every passing and tail test before raced it far behind or parked. On
+    WORLD GP 2 with the stock car 2nd, rival 3 (2.5 % a lap quicker) sat
+    0.33 s behind rival 4 for the race: its asked pass was given up because
+    rival 4's lift was held for the player's car just behind it (N8), and
+    the give-up was recorded as a lift for nothing, so it never asked again.
+    Read: every car's crossing of the line in race ticks (field_sweep.py
+    --laps, `cross`): each passer crosses before the car it started behind
+    at the end of lap DESIGNED_BY_LAP and at every crossing both make after."""
+    import builds as BB
+    import field_design as FD
+    import gen_game_data as CAT
+    model = BB.CLASS_CAR[event]
+    parts = BB.ceiling(model) if build == "ceiling" else ()
+    driver = FD.player(FD.load_laps(), CAT.EVENTS[event][1], model, tuple(parts))[1] if parts else "sweep"
+    cmd = [sys.executable, str(SUPERFORGE / "tools" / "fgt" / "field_sweep.py"), str(event), "--laps",
+           "--driver", driver, "--car", str(model), "--parts", ",".join(str(p) for p in parts)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, cwd=SUPERFORGE)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    head = [ln for ln in r.stdout.splitlines() if ln.startswith("event ")][-1]
+    cross = {int(ln.split()[2]): [int(x) for x in ln.split()[3:]]
+             for ln in r.stdout.splitlines() if ln.strip().startswith(f"cross {event} ")}
+    pairs = FD.pairs_for(CAT.EVENTS[event][1], event, False)
+    print(f"{head}; crossings {cross}; designed passes {pairs}")
+    assert pairs, f"event {event}'s field designs no pass"
+    place = int(head.split("place ")[1].split()[0])
+    assert place == (1 if build == "ceiling" else 2), f"the {build} car finished {place}: not the race meant"
+    for a, b in pairs:
+        both = min(len(cross[a]), len(cross[b]))
+        assert both > DESIGNED_BY_LAP, f"rivals {a} and {b} crossed {both} times: too few laps read"
+        late = [k for k in range(DESIGNED_BY_LAP, both) if cross[a][k] >= cross[b][k]]
+        assert not late, \
+            f"rival {a} behind rival {b} at the end of lap(s) {late} ({cross[a]} / {cross[b]})"
+
+
 LET_BY = [(GF, 4), (1, 2)]       # the GRAND FINAL (on GF_FLOOR), ROOKIE CUP 2
 
 

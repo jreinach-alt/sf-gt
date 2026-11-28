@@ -241,6 +241,11 @@ PS_ROUND = PS_PUSH << 1                 ; ...(stopped player) going round the pl
 PS_RSHORT = PS_ROUND << 1               ; ...from near behind it: the 32-texel swerve
                                         ; (else the 64-texel one)
 PS_RTINY = PS_RSHORT << 1               ; (int22) ...from nearer still: the 16-texel one
+PS_PHELD = PS_RTINY << 1                ; (int22) a pass asked for whose lift was held
+                                        ; for the player's car just behind the passed
+                                        ; car (fgtl_pfront, N8): given up, it is not
+                                        ; recorded as asked (ABRT_PUSH) — it may ask
+                                        ; again (fgtl_pass @yield)
 ; (stopped player) the player's car SLOW — under a quarter of a rival's pace
 ; there (fgtl_pslow): stopped, spun or crawling — is gone round, not queued
 ; behind (the owner: "Regarding stopped players, that's a bug. We have
@@ -5285,14 +5290,22 @@ fgtl_pass:
     lda a:CAR_PASS, x                   ; a pass asked for, still on: the passed
     and #(PS_PUSH | PS_YIELD | PS_BACK) ;  car lifts another turn (it runs out
     cmp #PS_PUSH                        ;  FGT_LN_LET ticks after the pass ends
-    bne :+                              ;  or gives way) — not just in front
+    bne @nolift                         ;  or gives way) — not just in front
     cpy #0                              ;  of the player's car (N8), and never
-    beq :+                              ;  the player's car itself
+    beq @nolift                         ;  the player's car itself
     jsr fgtl_pfront
-    bcs :+
+    bcc @lift
+    lda a:CAR_PASS, x                   ; (int22: held for the player's car —
+    ora #PS_PHELD                       ;  a give-up then is traffic: @yield)
+    sta a:CAR_PASS, x
+    bra @nolift
+@lift:
+    .a16
+    .i16
     lda #FGT_LN_LET
     sta a:CAR_LET, y
-:   .a16
+@nolift:
+    .a16
     .i16
     jsr fgtl_gap                        ; + = the passed car is ahead
     sta a:LN_T1
@@ -5417,11 +5430,14 @@ fgtl_pass:
     ora a:LN_T1
     sta a:CAR_ABRT, x                   ; (replaces any record before it)
     pla
-    and #PS_PUSH
-    beq :+
-    lda a:CAR_ABRT, x
-    ora #ABRT_PUSH
-    sta a:CAR_ABRT, x
+    and #(PS_PUSH | PS_PHELD)           ; (int22) asked, and its lift not held
+    cmp #PS_PUSH                        ;  for the player's car: a lift for
+    bne :+                              ;  nothing — no asking again on a window
+    lda a:CAR_ABRT, x                   ;  no longer. Held for the player's car
+    ora #ABRT_PUSH                      ;  (PS_PHELD), it may ask again: NORMAL
+    sta a:CAR_ABRT, x                   ;  WORLD GP 2's designed pass was given
+                                        ;  up so and never tried again (the
+                                        ;  int21 audit-1 A1-5)
 :   .a16
     .i16
     rts

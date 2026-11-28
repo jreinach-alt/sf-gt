@@ -192,7 +192,7 @@ HARD_TUNES = 6           # a HARD rival's tune step 0..5 (held at the car's ceil
 LEADERS = {
     (0, False): (4, 0, 15), (1, False): (1, 2, 5), (2, False): (2, 2, 14), (3, False): (6, 2, 25),
     (4, False): (6, 0, 15), (5, False): (5, 1, 21), (6, False): (3, 2, 30), (7, False): (6, 2, 29),
-    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 11), (11, False): (6, 2, 29),
+    (8, False): (7, 1, 29), (9, False): (7, 1, 10), (10, False): (7, 1, 0), (11, False): (6, 2, 29),
     (0, True): (2, 0, 10), (1, True): (1, 2, 10), (2, True): (4, 1, 10), (3, True): (4, 1, 28),
     (4, True): (3, 4, 3), (5, True): (5, 2, 20), (6, True): (2, 3, 28), (7, True): (7, 0, 12),
     (8, True): (7, 0, 30), (9, True): (6, 2, 23), (10, True): (7, 0, 21), (11, True): (6, 2, 28),
@@ -219,9 +219,16 @@ LEADERS = {
 # owner's car and tune with DEMON (60.13 a lap): the reach car's narrow-win
 # rule gives way to the ceiling car's win (LEADER_BY_RACE: the race decides,
 # not the window). The record §7 "revisits" has the races.
+# (int22, the int21 audit-1 L-3) And NORMAL WORLD GP 2's on PINE RIDGE's
+# revisit: its AEGIR LM t1 STAR (51.97 a lap; the window empty, 51.84 ..
+# 51.76) left the stock AEGIR LM (sweep) 2nd by only 0.20 s at the flag — a
+# player 0.04 s a lap better than the script won it stock. The same car and
+# tune with ACE (51.62), cars 1..4 the designer's around it: raced, the stock
+# car 2nd by a sturdier margin and the ceiling car still 1st (the record §7
+# "int22" 2; LEADER_BY_RACE: the race decides, not the empty window).
 LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30),
-                  (11, False): (6, 2, 30)}
-LEADER_BY_RACE = {(11, False)}
+                  (11, False): (6, 2, 30), (10, False): (7, 1, 11)}
+LEADER_BY_RACE = {(11, False), (10, False)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
@@ -309,7 +316,9 @@ KEPT = {
     # (the leader kept) raced both rows — the AEGIR LM at its ceiling (sweep)
     # 1st, the stock AEGIR LM (sweep) 2nd, the leader +0.20 — where int8's
     # varied field had left the ceiling car 2nd (int7's field was kept for
-    # that: the record §7 "int21")
+    # that: the record §7 "int21"). (int22) Its leader's driver ACE since
+    # (LEADER_CHANGES), cars 1..4 the designer's round it: the record §7
+    # "int22"
     # (int21) HARD PRO TROPHY 1 stays int7's: the designer's own varied field
     # on SUNSET BAY's revisit floor, [(5, 1, 3, 13), (3, 2, 0, 18), (4, 2, 5,
     # 25), (6, 0, 2, 15), (2, 3, 7, 28)], raced with the rubber band on, let
