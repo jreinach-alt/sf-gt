@@ -292,6 +292,9 @@ BEAM = 60                       # candidates a pace slot the search tries (best 
 # Events whose int7 field is kept: the int8 rules cannot all hold there, and
 # the owner's targets come first (the brief: keep the field, record why).
 KEPT = {
+    # (int21, the re-design asked for the fields that do not string out)
+    # ROOKIE CUP 1 NORMAL has no varied field: design() finds none that meets
+    # the rules (the reason below), and none with STOCK_GAIN eased to 1.5 s
     (0, False): (
         [(0, 0, 1, 16), (1, 0, 6, 8), (0, 0, 3, 18), (0, 0, 0, 3), (4, 0, 5, 15)],
         "ROOKIE CUP 1 (two laps, the stock PICO 13's 823 top speed): of the cars one class either "
@@ -300,12 +303,18 @@ KEPT = {
         "or NOVICE); a fourth different pair laps at most +2.7 % (the tune-2 PICO 13 with LEARNER), "
         "faster on the straights than the stock car. The varied field the rules allow put the stock "
         "PICO 13 (sweep) 3rd, 0.12 s behind that car: rule 1's podium first."),
-    (10, False): (
-        [(6, 0, 7, 29), (3, 3, 4, 30), (5, 2, 1, 27), (7, 0, 6, 14), (7, 1, 3, 11)],
-        "WORLD GP 2: the varied tail field ([(7, 2, 7, 17), (6, 3, 4, 19), (5, 3, 1, 26), (5, 0, 6, 30), "
-        "(7, 1, 3, 11)]) left the AEGIR LM at its ceiling (sweep) 2nd, 1.2 s behind the pole car; int7's "
-        "field (five different cars and tunes, four models; cars 1..4 0.3-1.4 s a lap apart, short of "
-        "TAIL_GAP) won by 3.8 s in phase 2: rule 1 first."),
+    # (int21) WORLD GP 2 NORMAL is the designer's own again: on PINE RIDGE's
+    # revisit floor, with the rubber band on, its varied tail field
+    # [(6, 1, 7, 26), (7, 0, 4, 17), (5, 2, 1, 28), (6, 3, 6, 0), (7, 1, 3, 11)]
+    # (the leader kept) raced both rows — the AEGIR LM at its ceiling (sweep)
+    # 1st, the stock AEGIR LM (sweep) 2nd, the leader +0.20 — where int8's
+    # varied field had left the ceiling car 2nd (int7's field was kept for
+    # that: the record §7 "int21")
+    # (int21) HARD PRO TROPHY 1 stays int7's: the designer's own varied field
+    # on SUNSET BAY's revisit floor, [(5, 1, 3, 13), (3, 2, 0, 18), (4, 2, 5,
+    # 25), (6, 0, 2, 15), (2, 3, 7, 28)], raced with the rubber band on, let
+    # the plausible BISON V8 win by 5.37 s — and the stock MERIDIAN GT (sweep)
+    # WIN too (int7's field: 3rd, the owner's accepted exception)
     (6, True): (
         [(2, 4, 3, 25), (5, 1, 0, 14), (3, 0, 5, 29), (4, 3, 2, 11), (2, 3, 7, 28)],
         "PRO TROPHY 1 HARD: the varied tail field ([(3, 2, 3, 11), (6, 1, 0, 4), (4, 5, 5, 20), (5, 0, "
