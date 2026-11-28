@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-28, int22: the int21 audit-1 remediation)
+# SUPERFORGE GT — handoff (updated 2026-11-28, int23: the int22 audit-2 remediation)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,126 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int23: the int22 audit-2 remediation** (`claude/fgt-int23`, from
+`claude/fgt-int22-audit2` `3ae0a8ed`, local only; ROM `2b3a59a039d8754f51e5ebf84b5bfb17`, silent `3d6a3edfb1d812c36322b5df2ffa15ea`,
+`<resume>/builds/superforge_gt_int23_2b3a59a0.sfc` / `..._silent_3d6a3edf.sfc`;
+tools and logs `<resume>/int23_tools/`). The audit: `docs/audit/forge_gt-int22-audit-2.md` (N-1 … N-4).
+One commit an item:
+
+1. **N-1, the way round's cost** (`1a3091e4`). Measured with a profile link of
+   a tree copy that stamps the beam at fgtl_round / fgtl_rbusy's thunks
+   (`int23_tools/rprof_patch.py`, `-D FGT_RPROF`; per-routine accumulators
+   `rprof_seg.py`) on the balance record's race with its scripted lap-1 spin
+   (`spin.py`, field_sweep.race `--mistake 150`): int22's search cost 33..130
+   lines (a failing one 89..92 on NTSC STREET CUP 2, every turn of the rival
+   waiting; a successful one 57..83, most of it the floor reads — fgtl_froad
+   ~3.5 lines a call, up to nine a search — and the switch onto the new line,
+   ~18), and two rivals could search in one tick. The fix, in two parts:
+   - **result-identical speed-ups**: each line's offset at the player's car
+     read once a search (fgtl_rln0) and at this car once (fgtl_rdat); the
+     cars in the way gathered once (fgtl_rclr0: fgtl_clearr is four
+     compares); the strip tested before the floor; the second look only the
+     side the first did not try (int22 re-tried both); the ways kept in
+     order nearest their line first as they are found (@add, key |E| * 8 +
+     line) and tried in that order until one is taken (@pick) — the floor
+     read only for those; fgtl_dn copied far for fgtl_froad (fgtl_dnf).
+     With the cap compiled out, the three spin races are **tick for tick
+     identical to int22's** (STREET CUP 2 8,795 ticks, PRO TROPHY 1 11,010,
+     ROOKIE CUP 1 7,428; `cmpt.py`); a search now costs 36..69 lines
+     (successful 37..55, failing 54..59);
+   - **the cap, by the race tick** (the same on either console): one search
+     in any two ticks (US_RLAST, FGT_LN_RGATE 2 — so at most one in a PAL
+     frame), and none for FGT_LN_RCOOL (16) ticks after a car's own search
+     found nothing (US_RNEXT); the car follows the player's car meanwhile,
+     as it did. New race words (state.toml): rlast, rnext, rclr, rlq, rld,
+     rcc, rce, rcn. ROM0 1,386 B free (int22 1,408), FARCODE 15,365.
+   The test that was missing: `tests/test_forge_gt_spin_frames.py` (the
+   spin race on STREET CUP 2, PRO TROPHY 1 and ROOKIE CUP 1, NTSC and PAL;
+   every frame's US_LOAD_V and US_FRAMES, and a rival seen going round the
+   spun car). The frame table is below.
+2. **N-2, the rival at rest behind a car stopped dead** (`014e2534`). int22's
+   option (c), a different swerve for a car at rest: from FGT_LN_RSNAP (18
+   texels) behind, nearer than the 16-texel swerve may begin, a rival AT
+   REST (under FGT_LN_RREST, a quarter texel a tick) takes an 8-texel swerve
+   (PS_RSNAP = PS_RSHORT | PS_RTINY: the run 64 >> 3; fgtl_maneuver runs MK
+   3), on its own side or crossing behind the car on the second look; the
+   boxes clear from 17 texels on every heading for any start up to 13
+   texels across either way (the stopped module's geometry test, extended).
+   Raced (`n3probe.py`, the kernel test's own pdrive on SUNSET BAY 30 %
+   driven onto WIDE and stopped dead from speed: WP 63, station 186, 1.8
+   texels off WIDE — the audit's stop): rival 2 by in 3.7 s and every rival
+   home, no contact, no wheel off the road (int22 and the N-1 build alone:
+   rival 2 at rest for the race). The case is in DRIVEN
+   (`sunset-30pc-on-wide-stopped-dead-from-speed`), not an xfail.
+3. **N-3, RED MESA 40 %'s seven run-off ticks: not the way round** (no
+   change). Every off-road frame logged (`n3probe.py 4 0.40`): rival 4 with
+   CF_PASS 0 and CF_MK 8 (a FIRM rejoin), 12.7 → 9.4 texels inside INSIDE,
+   3..7 stations AHEAD of the car just stopped there, at speed — a rejoin
+   after a push by the driven car stopping dead on its bumper, not a pass
+   round it (its encounters with the stopped car, laps 2 and 3, are clean).
+   The bake's margin for the round offset is not involved; the push's
+   FGT_LN_ROOM (28 texels from the centre) lets a pushed car onto the
+   run-off, as in a race. Not added to DRIVEN (it would be red on a push the
+   way round does not make); reported (§4 "int23" 2).
+4. **N-4, the older stopped cases driven there** (`85653b4b`). pstop drives
+   the car by the pad (pdrive's construction: the pursuit driver on a path
+   moved onto the case's line — or the centre, `across` — for its last
+   waypoints) to the waypoint at the case's station on lap 1, then holds it
+   at rest (`across`: its heading a quarter turned), or (`crawl`) drives it on
+   by the pad at a tenth of the quickest rival's pace (crawl_pad). No
+   CF_PLACE / AITOP / AISPD write for the player's car; it stops in the
+   field, rivals close behind. round_watch takes the player's pad.
+
+- **The spin-race frame table** (NTSC 262 lines, PAL 312; 95 % = 249 / 296;
+  int22 from the audit, or this probe on a profile link of int22; int23 the
+  committed test on the final ROM):
+
+  | spin race | console | int22: worst frame / dropped | int23: worst frame (race frame) / worst round the spun car / dropped |
+  |---|---|---|---|
+  | STREET CUP 2 | NTSC | 260 / **one** (the audit's; this probe on a profile link: 250, the drop at race frame 1,618) | **237** (1,718) / 237 / none |
+  | STREET CUP 2 | PAL | 291 at frame 33, the grid (profile link; the spin's search frames up to 284) | **289** (33, the grid) / 263 / none |
+  | PRO TROPHY 1 | NTSC | 256 / none (int21 255 / one) | **230** (38, the start) / 214 / none |
+  | PRO TROPHY 1 | PAL | **300** at frame 1,188, a search (profile link) | **275** (133) / 260 / none |
+  | ROOKIE CUP 1 | NTSC | 239 / none | **226** (52) / 223 / none |
+  | ROOKIE CUP 1 | PAL | **298** at frame 1,603, a search on a two-tick frame (profile link) | **285** (1,603) / 285 / none |
+
+  A search's own cost (the profile link's thunk stamps, NTSC): int22 33..130
+  lines, int23 36..69. The laptimes race (`test_forge_gt_laptimes`, PAL red
+  at int22 with 307): **NTSC worst 235 of 262, PAL 290 of 312** (bound 296).
+  The stopped module's longest pass a case (s): PINE RIDGE straight 3.5,
+  apex 3.1, across 5.0, crawl 4.0; NEON HARBOR split 1.0, apex 1.8, across
+  1.8, crawl 14.0 (bound 16); driven: SUNSET BAY 30 % 4.0, 70 % 4.6,
+  between MIDDLE and INSIDE 4.0, outside every line 3.5, SAKURA RING 5.3,
+  WIDE stopped dead 3.7 — every rival home, no contact, no wheel off.
+
+- **Clean racing unchanged** (the audit's regress.py on int22's ROM and the
+  final one, field_sweep.race with the stock class car, `cmp.py`):
+
+  | NORMAL event (clean, stock class car) | int22 | int23 | digests |
+  |---|---|---|---|
+  | ROOKIE CUP 1 | 2nd, 112.8 s; rival–rival 0, rival–player 50; none off | the same | identical over 7,097 frames |
+  | STREET CUP 2 | 2nd, 133.9 s; rival–rival 0, rival–player 66; none off | the same | identical over 8,365 frames |
+  | PRO TROPHY 1 | 2nd, 172.7 s; rival–rival 0, rival–player 40; none off | the same | identical over 10,691 frames |
+
+- **Tests** (ROM `2b3a59a039d8754f51e5ebf84b5bfb17`, a frozen tree copy, three lanes,
+  each module its own Mesen home; race_rules alone after). Verbatim:
+
+  ```
+  tests/test_forge_gt_spin_frames.py (new):             6 passed in 1139.65s (0:18:59)
+  tests/test_forge_gt_stopped.py:                      15 passed in 3252.55s (0:54:12)
+  tests/test_forge_gt_laptimes.py:                     12 passed in 1147.57s (0:19:07)
+  tests/test_forge_gt_lines.py -k "genuinely or own_field or held_up_by": 6 passed, 27 deselected in 1973.37s (0:32:53)
+  tests/test_forge_gt_lines.py -k "designed or give_way or only_a_quicker": 8 passed, 25 deselected in 2075.93s (0:34:35)
+  tests/test_forge_gt_lines.py -k "not (those)":        19 passed, 14 deselected in 2035.02s (0:33:55)
+  tests/test_forge_gt_rubberband.py:                    16 passed in 2848.97s (0:47:28)
+  tests/test_forge_gt_orbit.py:                         11 passed in 525.36s (0:08:45)
+  tests/test_forge_gt_split.py:                         12 passed in 1160.61s (0:19:20)
+  tests/test_forge_gt_race_rules.py (alone):            22 passed in 1423.98s (0:23:43)
+  ```
+- **ROM:** ROM0 1,386 B free (int22 1,408), FARCODE 15,365 B free (int22 15,732); `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` 48,721 B of code identical (the FGT_PROFILE link: ROM0 996 B free, ok).
+- **Gates** on the final ROM: rom0-check (with the silent ROM), cleanroom,
+  width-check, tick-check, time-check, map-check, register — each exit 0 (width 0 findings across 295 files; tick 0 NEW; time 0 NEW; map 0 NEW, 1,831 accessor sites; cleanroom clean; register census matches, 209 dirs).
 
 **int22: the int21 audit-1 remediation** (`claude/fgt-int22`, from
 `claude/fgt-int21-audit1` `a234dfaa`, local only; ROM `394a8cd6df7978b181c6026c02309821`, silent `3135d7055dd1a42568f19b51a0be1115`,
@@ -1874,6 +1994,30 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
   (seconds or less: §4 of the impl record) read well.
 
 ## 4. Open items, in order
+
+**int23's open items**:
+0. **The owner's play-test of the int23 ROM** (`<resume>/builds/superforge_gt_int23_2b3a59a0.sfc`):
+   spin or stop on STREET CUP 2 / PRO TROPHY 1 with the field behind (no
+   hitch, on either console); stop dead in front of a rival on SUNSET BAY's
+   WIDE (it pulls out round you from rest — a sharp, short swerve). Then an
+   independent audit-2 of this branch (the Audit Protocol).
+1. **PAL's dearest frames are not the way round's.** The PAL spin races'
+   dearest frames are mostly the start's two-tick frames (STREET CUP 2 frame
+   33: 291 of 312 on int22, 289 on int23; the laptimes race 290; the 95 %
+   line 296) — not a rival meeting the player (ROOKIE CUP 1's 285, the one
+   search frame among them). A PAL frame running two ticks has ~20 lines of
+   headroom there; anything new that runs at the green on both ticks wants a
+   PAL frame read.
+2. **A pushed rival on the run-off (N-3):** a rival pushed by the player's
+   car (the push's FGT_LN_ROOM, 28 texels from the centre) can be on the
+   run-off while it rejoins — RED MESA 40 %: 7 ticks, rival 4, after the
+   pad-driven car stopped dead on its bumper. Race physics, not the way
+   round; the owner's call if a push should keep a car on the road.
+3. The off-road rescue's stale far tiles (int21 audit-1 A1-2): the owner's
+   choice — unchanged. int22's open items 2..3 (HARD NEON HARBOR's reach
+   cars, WORLD GP 2's stock margin) stand.
+4. **Not done:** the full suite (the brief's list only); `make gates` as one
+   target (each gate by name).
 
 **int22's open items**:
 0. **The owner's play-test of the int22 ROM** (`<resume>/builds/superforge_gt_int22_394a8cd6.sfc`):

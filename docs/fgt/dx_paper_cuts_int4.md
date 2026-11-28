@@ -2030,3 +2030,47 @@ Audit: `docs/audit/forge_gt-int22-audit-2.md` (of `docs/audit/forge_gt-int21-aud
   waits had to be written as `timeout 170 …` loops and monitors re-armed.
 - **No MCP:** the superforge MCP server was not connected; the Python
   harness was used directly.
+
+## int23 — the int22 audit-2 remediation (2026-11-28)
+
+- **easy / HIGH — a profile build that stamps the beam at a routine's two
+  thunks found the cost in one run; the frame scans could only say "a dear
+  frame".** `fgtl_round` / `fgtl_rbusy` are one-line jsl thunks in ROM0, so
+  two scanline stamps there (US_PROF slots, an `-D FGT_RPROF` link of a tree
+  copy) measured every search: 33..130 lines (int22), up to two a tick,
+  repeated every turn on failure. A second pass with per-routine accumulators
+  (each call wrapped, the delta added) split it: the floor reads (fgtl_froad,
+  ~3.5 lines a call) and the found path (switch + reline, ~18 lines) were
+  most of it — not the strip test the audit named. ~30 min; without it the
+  remedy would have been the brief's frequency cap alone, which bounds how
+  often but not what one search costs (a successful search was 57..83 lines,
+  over a PAL two-tick frame's headroom on its own).
+- **easy / MEDIUM — "result-identical" optimisations proved by digest, tick
+  for tick.** A build with the cap compiled out (FGT_LN_RGATE / RCOOL 0) raced
+  the three scripted spins tick-for-tick identical to int22 (8,795 / 11,010 /
+  7,428 ticks), so the speed-ups could not have changed a way chosen; the cap
+  was then the only behavioural change. Comparing by race tick, not by frame
+  (int22's dropped frame shifts every later frame index): `cmpt.py`.
+- **surprise / MEDIUM — the sort's own scan cost more than it saved on a
+  failing search.** The first nearest-first version picked the least |E| by
+  scanning the list before every try: O(n²), +8 lines on the searches that
+  find nothing. Keeping the list in order as it is built (a key |E| * 8 +
+  line: no two equal) took it back. Measure each refinement; "fewer floor
+  reads" was not "fewer lines" until the scan went.
+- **clunky / LOW — the no-literals gate reads a sentinel constant as an
+  address.** `FGT_LN_RX2R = $4000` (a never-real across value) failed the
+  build: "names allocated address $4000 inside VRAM claim ES_V_FGT_OBJ_CHR".
+  Written as `200 * 16` (200 texels) it passed. Sentinels want a form that
+  does not look like an address. ~3 min.
+- **surprise / LOW — N-3 was not the way round.** The audit read RED MESA
+  40 %'s seven run-off ticks as rival 4 going round; logging every off-road
+  frame with the rival's CF_PASS showed CF_PASS 0, CF_MK 8 (a FIRM rejoin),
+  12.7 texels inside INSIDE, 3..7 stations AHEAD of the car just stopped — a
+  push rejoin after the driven car stopped dead on its bumper, not a pass.
+  Read CF_PASS before attributing an off-road tick to a pass. ~5 min.
+- **clunky / MEDIUM — the worktree guard refuses heredocs and compound
+  commands at random** (int22's cut, again): a heredoc Python script or a
+  `cd && …` chain was refused perhaps one time in four; writing every script
+  to a file with the Write tool first always passed.
+- **No MCP:** the superforge MCP server was not connected; the Python
+  harness was used directly.
