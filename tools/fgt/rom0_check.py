@@ -241,6 +241,11 @@ class Dbg:
             if on is None:
                 return b""
             rom = Path(on) if Path(on).is_absolute() else ROOT / on
+            # (int21) the Makefile links the image as <name>.part and renames
+            # it into place once post-processed: the debug info names the
+            # .part, which is gone by now — the image is the renamed one
+            if rom.suffix == ".part" and not rom.exists():
+                rom = rom.with_suffix("")
         return rom.read_bytes()
 
     def seg_of(self, addr: int):
