@@ -1863,3 +1863,46 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   copy's; only `co_filename` is stale). Confusing for a minute.
 - **No MCP:** the superforge MCP server was not connected; the Python
   harness was used directly.
+
+## int21 audit-1 (2026-11-28)
+
+Audit-1 of `claude/fgt-int21` `d48660b5` (`docs/audit/forge_gt-int21-audit-1.md`).
+
+- **surprise / HIGH — the stopped-player test never races SUNSET BAY or a
+  car off INSIDE, and the queue is back there.** Its eight cases are PINE
+  RIDGE and NEON HARBOR, the car on INSIDE or across the road. On ROOKIE
+  CUP 1 a car driven to a stop near MIDDLE has the WIDE rivals wait behind
+  it at 0 and the whole field queue (4 or 5 of 5, for minutes). A test of
+  "rivals go round an obstacle" has to sweep the circuits and the
+  obstacle's lateral offset, not sample the lines' own points.
+- **surprise / HIGH — teleporting the player's car leaves its waypoint and
+  station at the grid.** The game does not re-track `CF_WP` / `CF_ST`
+  after X/Y are written, and the rival kernel finds the player's car by
+  them. The audit's first stopped probes teleported the car, so the
+  rivals did not "see" it and drove into it — a false contact finding,
+  caught only by reading the car's WP back (214 at station 192). Drive the
+  car there, or write its waypoint, lap and station with it (the test's
+  `Stopped` does).
+- **clunky / MEDIUM — a layout override restores half a fixture.**
+  `FGT_LAYOUT` puts an event back on the floor its tests were written for,
+  but the event's field had been re-designed for the other layout, so the
+  tests race a field/floor pair no career contains. When a test's subject
+  is "this field on this floor", both have to be pinned (pass the field as
+  data), or the reds that come out mean nothing about the game.
+- **clunky / MEDIUM — HANDOFF §3 is newest-first, but "from exlorom onward"
+  in a brief reads as file order.** The int19..int21 sections sit *above*
+  "exhirom" in the file, and the rubber band, stopped player and title hood
+  have no section of their own in §3 (they are inside int19's merge notes
+  and the balance record). A short index at the top of §3 (sprint →
+  heading → line) would save the next auditor a pass through 1,600 lines.
+- **clunky / LOW — a bash lane script that also drains a side queue lost
+  commands.** Its `while read … done < cmds.txt` loop skipped a line each
+  time a queued probe ran (the probe's tag ran through the wrong runner;
+  not root-caused). Re-written as a Python runner with `stdin=DEVNULL` and
+  a fixed job list, it ran clean. Keep lanes as fixed lists in Python.
+- **easy / LOW — the race harness's scripted runs are faster than real
+  time** on an idle machine (a 5-lap race in ~4 min, the whole rubber band
+  module in 37 min against int21's 60 under load); the audit's own races
+  fitted beside two pytest lanes inside the 3-process cap.
+- **No MCP:** the superforge MCP server was not connected; the Python
+  harness was used directly.
