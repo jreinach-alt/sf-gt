@@ -1,7 +1,7 @@
 """forge_gt (SUPERFORGE GT) — the finish orbit: after the player's flag the
 camera turns once round the player's car and hands over to RESULTS behind it.
 
-runtime: ~10 min (five short races, one lap each).
+runtime: ~12 min (seven short races, one lap each).
 
 The owner: "The rotation from behind the car to the side of the car after
 you finish the race ... a full rotation". Every claim is read where it
@@ -31,7 +31,8 @@ lands, and compared with something the engine did not compute:
             text map in VRAM)
   result    the same race with the orbit switched off (US_ORBX, a test's
             switch) gives the same cars, places and finishing ticks on every
-            frame, and the same RESULTS page
+            frame, and the same RESULTS page; (int22) on PAL by race tick
+            (tests/fgt_orbit_probe.py: a two-tick frame may fall elsewhere)
   START     skips the hold straight to RESULTS, with the flag's place and
             time
   no flag   a pause's RESTART and EXIT and a DEBUG session's EXIT never
@@ -439,6 +440,36 @@ def test_the_result_is_the_same_with_and_without_the_orbit():
     assert a["place"] == b["place"] and a["results"] == b["results"] and a["credits"] == b["credits"]
     print(f"\nplace {a['place']}; finishing (tick, place) per car with and without the orbit: {fin}")
     print(a["results"])
+
+
+def test_the_result_is_the_same_with_and_without_the_orbit_on_pal_tick_by_tick():
+    """(int22, the int21 audit-1 L-6) The same race on a PAL console
+    (tests/fgt_orbit_probe.py, its own process: SF_REGION=pal), compared by
+    RACE TICK, not by frame: on PAL a frame may run two ticks and the orbit's
+    dearer hold may change which frames do. Every tick both runs ended a
+    frame on — at least nine in ten of each run's — holds the same cars,
+    place, US_DONE and clock; some frames ran two ticks (the PAL path was
+    driven); RESULTS' text, the place and the credits are the same."""
+    import json
+    import os
+    import subprocess
+    r = subprocess.run([sys.executable, str(SUPERFORGE / "tests" / "fgt_orbit_probe.py")], cwd=SUPERFORGE,
+                       env=dict(os.environ, SF_REGION="pal"), capture_output=True, text=True, timeout=1800)
+    line = [ln for ln in r.stdout.splitlines() if ln.startswith("FGTORB ")]
+    assert r.returncode == 0 and line, f"the probe failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}"
+    out = json.loads(line[-1][7:])
+    a, b = out["with"], out["without"]
+    assert a["pal"] == 1 and b["pal"] == 1, "not a PAL console"
+    assert a["orb"] > 80 and b["orb"] == 0, f"the switch did not switch the orbit ({a['orb']}, {b['orb']})"
+    assert a["two"] > 0 and b["two"] > 0, "no two-tick frame: the PAL path was not driven"
+    common = sorted(set(a["ticks"]) & set(b["ticks"]), key=int)
+    assert len(common) >= 0.9 * max(len(a["ticks"]), len(b["ticks"])), \
+        (len(common), len(a["ticks"]), len(b["ticks"]))
+    bad = [t for t in common if a["ticks"][t] != b["ticks"][t]]
+    assert not bad, f"tick {bad[0]}: the race differs with the orbit ({a['ticks'][bad[0]][:3]} / " \
+                    f"{b['ticks'][bad[0]][:3]}; {len(bad)} ticks)"
+    assert a["place"] == b["place"] and a["results"] == b["results"] and a["credits"] == b["credits"]
+    print(f"\nPAL: {len(common)} ticks in common ({a['two']} / {b['two']} two-tick frames); place {a['place']}")
 
 
 # =============================================================================
