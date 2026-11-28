@@ -180,8 +180,8 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     from, for every start across from 0 to 13 texels (and up to FGT_LN_RSIDE
     the wrong way, straight behind: either side), the swerve to FGT_LN_SEP
     across never meets the stopped car's box; nor (new) the crossing to the
-    other side behind it, from FGT_LN_RCROSS on the 64-texel swerve, from
-    up to 13 texels the wrong side. (A model of the kernel's geometry; the
+    other side behind it, from FGT_LN_RCROSS on the 64-texel swerve and
+    from FGT_LN_RNEAR on the 32, from up to 13 texels the wrong side. (A model of the kernel's geometry; the
     races above are the evidence that the kernel drives it.)"""
     import lines_watch as LW
     radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
@@ -196,6 +196,7 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     # ...and the crossing (no way round on its own side: the other side,
     # behind it, from FGT_LN_RCROSS on the 64-texel swerve), from up to 13
     # texels the wrong side
-    cross = LW.asm_const("FGT_LN_RCROSS") / 256
-    bad += [("cross", -a / 2, cross) for a in range(0, 27) if not _clears(cross, 64, -a / 2, sep, radius)]
+    cross, near = LW.asm_const("FGT_LN_RCROSS") / 256, LW.asm_const("FGT_LN_RNEAR") / 256
+    bad += [("cross", run, -a / 2, d) for run, d in ((64, cross), (32, near)) for a in range(0, 27)
+            if not _clears(d, run, -a / 2, sep, radius)]
     assert not bad, f"(swerve, across, from) whose boxes meet: {bad}"
