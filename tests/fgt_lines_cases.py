@@ -1000,39 +1000,34 @@ def apex(tr, line: int = INSIDE) -> int:
     return max(range(S), key=lambda i: sum(curvature(tr, (i + k) % S) for k in range(-2, 3)))
 
 
-class Stopped(Held):
-    """Held, off its line by `lat` (8.8 texels across the road) and turned by
-    `turn` (256ths of a turn) from the chord's heading."""
-
-    def __init__(self, m, g, tr, line, st, sf, spd, lap, lat=0, turn=0):
-        self.lat, self.turn = lat, turn
-        super().__init__(m, g, tr, line, st, sf, spd, lap)
-
-    def put(self):
-        x, fx, y, fy = self.tr.point(self.line, self.st, self.sf, self.lat)
-        h = (((self.tr.H(self.st) + self.turn) & 255) << 8) & 0xFFFF
-        for nm, v in (("X", x), ("OX", x), ("FX", fx), ("Y", y), ("OY", y), ("FY", fy), ("H", h), ("VD", h),
-                      ("SPD", self.spd), ("SPF", 0), ("AITOP", self.spd), ("AISPD", 255), ("PLACE", N),
-                      ("STUCK", 0), ("LOST", 0), ("WP", self.wp()), ("LAP", self.lap)):
-            put(self.m, self.g, 0, nm, v)
-
-
 def pstop(event: int, where: str, cap_s: float = 400.0, split: bool = False) -> dict:
     """The player's car stopped (or crawling at a tenth of the quickest
-    rival's pace) on the circuit, the field having raced 20 s with it parked
-    off the circuit: on the racing line (INSIDE, the two quickest cars')
-    half-way down the longest straight (`straight`; `split`: in the split's
-    own branch instead), on it at the tightest bend's apex (`apex`), across
-    the road there (on the centre line, turned a quarter: `across`), or
-    crawling from the straight on INSIDE (`crawl`). Put where no rival is
-    within ten stations behind it or three ahead, so every rival comes up
-    on it from behind; then run until every rival is home (CF_PLACE) or the
-    cap. Every frame: each rival's place along the lap against the player's
-    car; an encounter begins when a rival is within 8 stations behind it and
-    ends when that rival is four stations ahead of it on its own line again
-    (CF_PASS 0, CF_LAT 0): its length (ticks). Contact (the kernel's hold,
-    with the player's car and between rivals), the floor under every rival,
-    and how long each rival was at under half a texel a tick."""
+    rival's pace) on the circuit: on the racing line (INSIDE, the two
+    quickest cars') half-way down the longest straight (`straight`; `split`:
+    in the split's own branch instead), on it at the tightest bend's apex
+    (`apex`), across the road there (on the centre line, turned a quarter:
+    `across`), or crawling from the straight on INSIDE (`crawl`).
+
+    (int23, the int22 audit-2 N-4) DRIVEN there by the pad, as pdrive: from
+    the green, play.Career.drive's pursuit driver on a path moved onto that
+    line (or the centre) for its last waypoints (offset_path), to the
+    waypoint at that station on lap 1 — the game tracks the car's waypoint,
+    lap and station itself — then held there at rest every frame (X, Y,
+    heading, speed; `across` its heading a quarter turned: a car spun across
+    the road), or (`crawl`) driven on by the pad at a tenth of the quickest
+    rival's pace there (crawl_pad: the pursuit's steering, the throttle and
+    the brake). Nothing else of it is written: no CF_PLACE (int22 and before
+    wrote CF_PLACE = 6 — counted home, the rubber band off — and its AITOP
+    and AISPD, which a stopped player's car does not carry, and put it on
+    the road 20 s after the green where no rival was near). So it stops in
+    the field, rivals close behind it, as a player's would. Then round_watch
+    until every rival is home: every frame each rival's place along the lap
+    against the player's car; an encounter begins when a rival is within 8
+    stations behind it and ends when that rival is four stations ahead of it
+    on its own line again (CF_PASS 0, CF_LAT 0): its length (ticks). Contact
+    (the kernel's hold, with the player's car and between rivals), the floor
+    under every rival, and how long each rival was at under half a texel a
+    tick."""
     with Machine(str(play.ROM)) as m:
         g = LW._boot(m, event)
         track = g.g8("US_TRACK")
@@ -1040,12 +1035,7 @@ def pstop(event: int, where: str, cap_s: float = 400.0, split: bool = False) -> 
         path = g.load_path(track)
         tr = LM.Data(play.ASSETS, LM.inc_for(play.ASSETS)).track(track)
         S = tr.S
-        while g.race("US_PHASE") == 0:
-            m.advance(1)
-        green = g.race("US_TICKS")
-        park_player(m, g, path)
-        m.advance(60 * 20)
-        line, lat, turn = INSIDE, 0, 0
+        line, off, turn = INSIDE, 0.0, 0
         if where in ("straight", "crawl"):
             if split and tr.bn:
                 s0 = tr.bs + tr.bn // 2
@@ -1055,44 +1045,87 @@ def pstop(event: int, where: str, cap_s: float = 400.0, split: bool = False) -> 
         else:
             s0 = apex(tr)
             if where == "across":
-                line, lat, turn = 1, (-tr.D(1, s0) * 64) & 0xFFFF, 64
+                line, off, turn = 1, -tr.D(1, s0) / 4.0, 64     # (MIDDLE: onto the centre line)
+        n = len(path)
+        k = min(range(n), key=lambda w: min((tr.ws(w) - s0) % S, (s0 - tr.ws(w)) % S))
+        path = offset_path(tr, path, k, line, off)
+        g.load_path = lambda _t: path
+
+        class Done(Exception):
+            pass
+
+        def at_k(_f, gg):
+            c = gg.cars()[0]
+            if c["LAP"] >= 1 and k - 1 <= c["WP"] <= k + 2:
+                raise Done
+        try:
+            g.drive(on_frame=at_k)
+        except Done:
+            pass
+        c0 = g.cars()[0]
+        x, y = c0["X"], c0["Y"]
+        h = (c0["H"] + (turn << 8)) & 0xFFFF
         cars = g.cars()
         fast = max(range(1, N), key=lambda r: cars[r]["AITOP"])
         aispd, aitop, aispdd = cars[fast]["AISPD"], cars[fast]["AITOP"], cars[fast]["AISPDD"]
         share = STOP_SHARE[where]
 
         def vh(st):
-            return int(share * tr.target(line, st % S, aispd, aitop, aispdd))
+            return int(share * tr.target(INSIDE, st % S, aispd, aitop, aispdd))
 
-        def gap_of(c, st, sf):
-            S4 = S * 4096
-            d = (c["ST"] * 4096 + c["SF"] - st * 4096 - sf) % S4
-            return (d - S4 if d >= S4 // 2 else d) / 4096
-        n = 0
-        while n < 60 * 120:
-            cars = g.cars()
-            if all(not (-10 <= gap_of(cars[r], s0, 0) <= 3) for r in range(1, N)):
-                break
-            m.advance(1)
-            n += 1
-        while g.race("US_TICKS") % 16 != 14:
-            m.advance(1)
-        cars = g.cars()
-        lap0 = max(cars[r]["LAP"] for r in range(1, N))
-        held = Stopped(m, g, tr, line, s0, 0, vh(s0), lap0, lat, turn)
-        prev, tick = g.cars(), g.race("US_TICKS")
-        t_put = tick
+        if where == "crawl":
+            held = Parked(c0["ST"], c0["SF"])
 
-        def hold(dt):
-            held.spd = vh(held.st)
-            held.run(dt)
-        out = round_watch(m, g, tr, floor, held, hold, cap_s, f"pstop_{event}_{where}")
-        out.update({"event": event, "where": where, "split": split, "S": S, "at": s0, "line": line,
-                    "lat": LW.s16(lat) / 256, "share": share, "green_to_put": (t_put - green) / 60.0})
+            def pad():
+                return crawl_pad(g, path, vh)
+
+            def hold(_dt):
+                c = g.cars()[0]
+                held.st, held.sf = c["ST"], c["SF"]
+        else:
+            def put0():
+                for nm, v in (("X", x), ("OX", x), ("Y", y), ("OY", y), ("H", h), ("SPD", 0), ("SPF", 0)):
+                    put(m, g, 0, nm, v)
+            for _ in range(8):                      # (the kernel measures it: a tick in four)
+                put0()
+                m.advance(1)
+            c0 = g.cars()[0]
+            held = Parked(c0["ST"], c0["SF"])
+            pad = None
+
+            def hold(_dt):
+                put0()
+        out = round_watch(m, g, tr, floor, held, hold, cap_s, f"pstop_{event}_{where}", pad=pad)
+        out.update({"event": event, "where": where, "split": split, "S": S, "at": c0["ST"], "s0": s0,
+                    "wp": c0["WP"], "lap": c0["LAP"], "line": line, "lat": round(off, 2), "share": share})
         return out
 
 
-def round_watch(m, g, tr, floor, held, hold, cap_s: float, shot_name: str) -> dict:
+def crawl_pad(g, path, vh) -> dict:
+    """(int23) One frame of a crawling player's pad: play.Career.drive's pure
+    pursuit (three waypoints on) and the throttle or the brake to hold the
+    speed at vh(its station)."""
+    c = g.cars()[0]
+    tx, ty = play.aim(path, c["WP"] + 3, c)
+    dx = ((tx - c["X"] + 2048) % 4096) - 2048
+    dy = ((ty - c["Y"] + 2048) % 4096) - 2048
+    want = math.degrees(math.atan2(dx, -dy)) % 360.0
+    have = c["H"] / 65536.0 * 360.0
+    err = ((want - have + 180.0) % 360.0) - 180.0
+    pad = {}
+    if err > 2.0:
+        pad["right"] = True
+    elif err < -2.0:
+        pad["left"] = True
+    v = vh(c["ST"])
+    if c["SPD"] > v + 8:
+        pad["y"] = True
+    elif c["SPD"] < v:
+        pad["b"] = True
+    return pad
+
+
+def round_watch(m, g, tr, floor, held, hold, cap_s: float, shot_name: str, pad=None) -> dict:
     """(int22: pstop's watch, shared with pdrive.) From now (the player's car
     just put), every frame: `hold(race ticks since the last frame)` keeps the
     player's car where it is; each rival's place along the lap against it
@@ -1101,7 +1134,8 @@ def round_watch(m, g, tr, floor, held, hold, cap_s: float, shot_name: str) -> di
     on its own line again (CF_PASS 0, CF_LAT 0); contact (the kernel's hold,
     with the player's car and between rivals), the floor under every rival,
     how long each was at under half a texel a tick; until every rival is
-    home (CF_PLACE) or `cap_s`."""
+    home (CF_PLACE) or `cap_s`. `pad` (int23): the player's pad each frame, or
+    none (a neutral pad)."""
     prev, tick = g.cars(), g.race("US_TICKS")
     t_put = tick
     enc = {i: [] for i in range(1, N)}
@@ -1112,7 +1146,7 @@ def round_watch(m, g, tr, floor, held, hold, cap_s: float, shot_name: str) -> di
     trace, shots, last_shot = [], [], -999
     frames = 0
     while frames < int(60 * cap_s):
-        m.advance(1)
+        m.advance(1, pad1=pad() if pad else None)
         frames += 1
         cars, now = g.cars(), g.race("US_TICKS")
         hold(now - tick)

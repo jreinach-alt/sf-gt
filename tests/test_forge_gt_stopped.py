@@ -7,15 +7,17 @@ there (ROOKIE CUP 2: three rivals stopped behind it and never finished).
 Now a rival going round it (engine/features/fgt_race/fgt_lines.asm
 fgtl_round): onto another line or lane, beside it, four stations by, home.
 
-runtime: about an hour on a loaded machine (thirteen whole races, one
+runtime: about an hour on a loaded machine (fourteen whole races, one
 emulator a case: tests/fgt_lines_cases.py pstop and pdrive).
 
-Each case: the field races 20 s with the player's car parked off the
-circuit; then the player's car is put on the road where no rival is within
-ten stations behind it or three ahead, and held there every frame (at rest,
-or crawling at a tenth of the quickest rival's pace), the kernel left to find
-it on the lap by itself; the race runs until every rival is home. What each
-test reads, and why it is the output:
+Each case (int23, the int22 audit-2 N-4: DRIVEN there by the pad, as the
+driven cases below — int22 and before parked the car off the circuit for
+20 s and then put it on the road, writing CF_PLACE = 6, AITOP and AISPD,
+which a stopped player's car does not carry): the player's car driven from
+the green to its place on lap 1 and stopped there — held at rest every frame,
+or crawling on by the pad at a tenth of the quickest rival's pace — its
+waypoint, lap and station the game's own; the race runs until every rival
+is home. What each test reads, and why it is the output:
 
   * every rival's station and fraction (CF_ST, CF_SF) against the player's
     car's place along the lap, every frame: an encounter opens when a rival
