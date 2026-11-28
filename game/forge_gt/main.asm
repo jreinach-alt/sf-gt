@@ -213,7 +213,8 @@ FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_WIN, ES_R_F
 FGT_BLOB fgt_ui_event_pal_bin, "fgt/fgt_ui_event_pal.bin", ES_R_FGT_UI_EVENT_PAL_WIN, ES_R_FGT_UI_EVENT_PAL_BANK, ES_R_FGT_UI_EVENT_PAL_ADDR, ES_R_FGT_UI_EVENT_PAL_SIZE
 FGT_BLOB fgt_ui_home_pal_bin, "fgt/fgt_ui_home_pal.bin", ES_R_FGT_UI_HOME_PAL_WIN, ES_R_FGT_UI_HOME_PAL_BANK, ES_R_FGT_UI_HOME_PAL_ADDR, ES_R_FGT_UI_HOME_PAL_SIZE
 FGT_BLOB fgt_tags_pal_bin, "fgt/fgt_tags_pal.bin", ES_R_FGT_TAGS_PAL_WIN, ES_R_FGT_TAGS_PAL_BANK, ES_R_FGT_TAGS_PAL_ADDR, ES_R_FGT_TAGS_PAL_SIZE
-FGT_BLOB fgt_title_fx_pal_bin, "fgt/fgt_title_fx_pal.bin", ES_R_FGT_TITLE_FX_PAL_WIN, ES_R_FGT_TITLE_FX_PAL_BANK, ES_R_FGT_TITLE_FX_PAL_ADDR, ES_R_FGT_TITLE_FX_PAL_SIZE
+FGT_BLOB fgt_font_pal_bin, "fgt/fgt_font_pal.bin", ES_R_FGT_FONT_PAL_WIN, ES_R_FGT_FONT_PAL_BANK, ES_R_FGT_FONT_PAL_ADDR, ES_R_FGT_FONT_PAL_SIZE
+FGT_BLOB fgt_hud_obj_pal_bin, "fgt/fgt_hud_obj_pal.bin", ES_R_FGT_HUD_OBJ_PAL_WIN, ES_R_FGT_HUD_OBJ_PAL_BANK, ES_R_FGT_HUD_OBJ_PAL_ADDR, ES_R_FGT_HUD_OBJ_PAL_SIZE
 FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_WIN, ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS_ADDR, ES_R_FGT_MINIS_SIZE
 FGT_BLOB fgt_intro_card_map_bin, "fgt/fgt_intro_card_map.bin", ES_R_FGT_INTRO_CARD_MAP_WIN, ES_R_FGT_INTRO_CARD_MAP_BANK, ES_R_FGT_INTRO_CARD_MAP_ADDR, ES_R_FGT_INTRO_CARD_MAP_SIZE
 FGT_BLOB fgt_sky_grad_bin, "fgt/fgt_sky_grad.bin", ES_R_FGT_SKY_GRAD_WIN, ES_R_FGT_SKY_GRAD_BANK, ES_R_FGT_SKY_GRAD_ADDR, ES_R_FGT_SKY_GRAD_SIZE
@@ -226,8 +227,7 @@ FGT_BLOB fgt_ui_home_map_bin, "fgt/fgt_ui_home_map.bin", ES_R_FGT_UI_HOME_MAP_WI
 FGT_BLOB fgt_ui_shop_map_bin, "fgt/fgt_ui_shop_map.bin", ES_R_FGT_UI_SHOP_MAP_WIN, ES_R_FGT_UI_SHOP_MAP_BANK, ES_R_FGT_UI_SHOP_MAP_ADDR, ES_R_FGT_UI_SHOP_MAP_SIZE
 FGT_BLOB fgt_ui_shop_pal_bin, "fgt/fgt_ui_shop_pal.bin", ES_R_FGT_UI_SHOP_PAL_WIN, ES_R_FGT_UI_SHOP_PAL_BANK, ES_R_FGT_UI_SHOP_PAL_ADDR, ES_R_FGT_UI_SHOP_PAL_SIZE
 FGT_BLOB fgt_ui_title_pal_bin, "fgt/fgt_ui_title_pal.bin", ES_R_FGT_UI_TITLE_PAL_WIN, ES_R_FGT_UI_TITLE_PAL_BANK, ES_R_FGT_UI_TITLE_PAL_ADDR, ES_R_FGT_UI_TITLE_PAL_SIZE
-FGT_BLOB fgt_font_pal_bin, "fgt/fgt_font_pal.bin", ES_R_FGT_FONT_PAL_WIN, ES_R_FGT_FONT_PAL_BANK, ES_R_FGT_FONT_PAL_ADDR, ES_R_FGT_FONT_PAL_SIZE
-FGT_BLOB fgt_hud_obj_pal_bin, "fgt/fgt_hud_obj_pal.bin", ES_R_FGT_HUD_OBJ_PAL_WIN, ES_R_FGT_HUD_OBJ_PAL_BANK, ES_R_FGT_HUD_OBJ_PAL_ADDR, ES_R_FGT_HUD_OBJ_PAL_SIZE
+FGT_BLOB fgt_title_fx_pal_bin, "fgt/fgt_title_fx_pal.bin", ES_R_FGT_TITLE_FX_PAL_WIN, ES_R_FGT_TITLE_FX_PAL_BANK, ES_R_FGT_TITLE_FX_PAL_ADDR, ES_R_FGT_TITLE_FX_PAL_SIZE
 FGT_BLOB fgt_icons_pal_bin, "fgt/fgt_icons_pal.bin", ES_R_FGT_ICONS_PAL_WIN, ES_R_FGT_ICONS_PAL_BANK, ES_R_FGT_ICONS_PAL_ADDR, ES_R_FGT_ICONS_PAL_SIZE
 FGT_BLOB fgt_intro_card_pal_bin, "fgt/fgt_intro_card_pal.bin", ES_R_FGT_INTRO_CARD_PAL_WIN, ES_R_FGT_INTRO_CARD_PAL_BANK, ES_R_FGT_INTRO_CARD_PAL_ADDR, ES_R_FGT_INTRO_CARD_PAL_SIZE
 FGT_BLOB fgt_lines_st_lo_bin, "fgt/fgt_lines_st_lo.bin", ES_R_FGT_LINES_ST_LO_WIN, ES_R_FGT_LINES_ST_LO_BANK, ES_R_FGT_LINES_ST_LO_ADDR, ES_R_FGT_LINES_ST_LO_SIZE

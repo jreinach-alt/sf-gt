@@ -313,9 +313,11 @@ def test_the_rivals_pace_is_the_levels(event, level):
         dec = lv_mul(lv_mul(DECEL, level), level)
         assert (s.u16("US_LNDEC", "race"), s.u16("US_LNDEC2", "race")) == (dec, 2 * dec)
         # the rubber band (fgtr_arm): off on every MAX level (US_NOCATCH bit
-        # 1), HARD's row on HARD; test_forge_gt_rubberband races it
+        # 1), HARD's row on HARD — (int22) on the all-out circuit HARD's
+        # milder one; test_forge_gt_rubberband races it
         assert bool(s.u16("US_NOCATCH", "race") & 2) == (level >= MAX), s.u16("US_NOCATCH", "race")
-        assert s.u16("US_RBTAB", "race") == CAT.RB_N
+        allout = CAT.EVENTS[event][1] in CAT.ALL_OUT_TRACKS
+        assert s.u16("US_RBTAB", "race") == CAT.RB_ROWS.index("HARD ALL-OUT" if allout else "HARD") * CAT.RB_N
         cars = s.g.cars()
         held = 0
         for k, (m, tu, _p, d) in enumerate(field, 1):

@@ -826,7 +826,8 @@ fgtr_arm_far:
     ; ---- the rubber band (fgtl_pace): NORMAL's row of the gap -> easing
     ; table, HARD's milder row, none on a MAX level (US_NOCATCH bit 1). On
     ; an ALL-OUT circuit (gen_game_data.py ALL_OUT_TRACKS) one level milder:
-    ; HARD's row on NORMAL, none on HARD (US_NOCATCH bit 0). HARD's run-off
+    ; HARD's row on NORMAL, the third (milder) row on HARD — int22; until
+    ; then none (US_NOCATCH bit 0, now cleared on either). HARD's run-off
     ; holds the player's car to a lower speed (design §1.2 "Difficulty").
     ; Before fgtl_arm: its first pace (fgtl_station) reads US_NOCATCH and
     ; US_RBTAB ------------------------------------------------------------------
@@ -858,12 +859,17 @@ fgtr_arm_far:
     lda a:US_SAV + SV_OPT
     and #OPT_HARD
     beq @rbnormal
-    lda #FGT_RB_N
-    sta a:US_RBTAB                      ; HARD's row (MAX's: unread)
     lda #FGT_GRASS_CAP_HARD
     sta a:US_GCAP
     lda #FGT_SAND_CAP_HARD
     sta a:US_SCAP
+    lda #FGT_RB_N
+    sta a:US_RBTAB                      ; HARD's row (MAX's: unread)
+    lda #1                              ; (int22) HARD on an all-out circuit:
+    trb a:US_NOCATCH                    ;  not off, but the milder row after
+    beq @rbset                          ;  HARD's (Z: bit 0 was 0)
+    lda #(2 * FGT_RB_N)
+    sta a:US_RBTAB
     bra @rbset
 @rbnormal:
     .a16

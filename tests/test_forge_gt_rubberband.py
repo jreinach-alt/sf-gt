@@ -78,14 +78,15 @@ def built():
 
 
 def rb_rows() -> tuple:
-    """The rubber band's two rows as the ROM holds them (NORMAL, HARD)."""
+    """The rubber band's rows as the ROM holds them: (NORMAL, HARD, the
+    band's shift, and (int22) HARD's on an all-out circuit)."""
     eq = D.equates(D.GEN / "fgt_game.inc")
     n, off = eq["FGT_RB_N"], eq["FGT_OFF_RB"]
     rom = (SUPERFORGE / "build" / "forge_gt.sfc").read_bytes()
     smap = play.load_map()
     start = next(p["start"] for p in smap["globals"] if p["sym"] == "ES_R_FGT_STATS")
-    blob = rom[start + off:start + off + 2 * n]
-    return tuple(blob[:n]), tuple(blob[n:]), eq["FGT_RB_SHIFT"]
+    blob = rom[start + off:start + off + 3 * n]
+    return tuple(blob[:n]), tuple(blob[n:2 * n]), eq["FGT_RB_SHIFT"], tuple(blob[2 * n:])
 
 
 def ease_of(pace: int, gap: int, laps_ahead: int, row, shift: int) -> int:
@@ -138,26 +139,32 @@ def test_the_rom_holds_each_difficultys_table():
     rival level with the player or a waypoint ahead: close racing is the
     cars' own pace), never less easing further ahead, HARD
     milder than NORMAL in every band and at the cap, the cap under a quarter
-    of the pace."""
-    normal, hard, shift = rb_rows()
+    of the pace. (int22) And HARD's row on an all-out circuit (NEON HARBOR:
+    until int22 none) milder than HARD's, and not none."""
+    normal, hard, shift, allout = rb_rows()
     assert normal == CAT.RUBBER_BAND["NORMAL"] and hard == CAT.RUBBER_BAND["HARD"], (normal, hard)
+    assert allout == CAT.RUBBER_BAND["HARD ALL-OUT"], allout
     assert shift == CAT.RB_SHIFT
-    for row in (normal, hard):
+    for row in (normal, hard, allout):
         assert row[0] == 0, row
         assert list(row) == sorted(row) and row[-1] < 64, row
     assert all(h <= nm for h, nm in zip(hard, normal)) and hard[-1] < normal[-1]
+    assert all(a <= h for a, h in zip(allout, hard)) and 0 < allout[-1] < hard[-1]
 
 
-@pytest.mark.parametrize("level", [0, 1], ids=["normal", "hard"])
-def test_each_rival_is_eased_by_its_gaps_band(level):
+@pytest.mark.parametrize("level,event", [(0, 0), (1, 0), (1, 3)], ids=["normal", "hard", "hard-neon-harbor"])
+def test_each_rival_is_eased_by_its_gaps_band(level, event):
     """The player sits on the grid of ROOKIE CUP 1 for 40 s while the field
     drives away through every band to the cap. At every station a rival
     reaches (its CF_ST one on since the tick before, free of a pass) its
     eased pace CF_TGTE is its line's pace CF_TGT less the ROM table's easing
     for its gap the tick before (the waypoint the station's pace was worked
-    out with; fgtl_pace runs before fgtl_wp). Every band of the row is met."""
+    out with; fgtl_pace runs before fgtl_wp). Every band of the row is met.
+    (int22) And on HARD STREET CUP 1 (NEON HARBOR, the all-out circuit) by
+    its own row, HARD ALL-OUT's."""
     rows = rb_rows()
-    row, shift = rows[level], rows[2]
+    allout = CAT.EVENTS[event][1] in CAT.ALL_OUT_TRACKS
+    row, shift = (rows[3] if allout else rows[level]), rows[2]
     bad, bands = [], set()
 
     def each(s, cars, prev, n):
@@ -172,7 +179,7 @@ def test_each_rival_is_eased_by_its_gaps_band(level):
             if c["TGTE"] != want:
                 bad.append((i, c["ST"], gap, c["TGT"], c["TGTE"], want))
 
-    sat_on_grid(0, level, 40, each)
+    sat_on_grid(event, level, 40, each)
     assert not bad, f"{len(bad)} stations off the table: {bad[:6]}"
     assert set(range(len(row))) <= bands, f"bands met {sorted(bands)}"
 

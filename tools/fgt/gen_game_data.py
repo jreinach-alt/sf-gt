@@ -288,10 +288,11 @@ def tables() -> tuple[bytes, dict]:
     off["AISPDD"] = len(out)
     for g in range(LEVELS):
         out += u16(AI_PACE * math.sqrt(a_lat_dirt(g) / REF_A_LAT_DIRT) * 256.0)
-    # the rubber band: NORMAL's row, then HARD's (fgtr_arm's US_RBTAB), a byte
-    # a band (fgt_lines.asm fgtl_pace reads a word: one byte over the end)
+    # the rubber band: NORMAL's row, then HARD's, then (int22) HARD's on an
+    # all-out circuit (fgtr_arm's US_RBTAB), a byte a band (fgt_lines.asm
+    # fgtl_pace reads a word: one byte over the end)
     off["RB"] = len(out)
-    for row in ("NORMAL", "HARD"):
+    for row in RB_ROWS:
         out += bytes(RUBBER_BAND[row])
     out += b"\0"
     return bytes(out), off
@@ -629,14 +630,19 @@ RB_SHIFT = 1                       # a band is two waypoints (about 96 texels)
 RUBBER_BAND = {
     "NORMAL": (0, 4, 12, 20, 28, 36, 44, 48, 48, 48, 48, 48, 48, 48, 48, 48),
     "HARD":   (0, 2, 5, 12, 18, 22, 26, 30, 32, 32, 32, 32, 32, 32, 32, 32),
+    # (int22) HARD on an ALL-OUT circuit: milder still (HARD's row halved;
+    # the owner's "HARD milder" — until int22 NEON HARBOR's HARD had none)
+    "HARD ALL-OUT": (0, 1, 2, 6, 9, 11, 13, 15, 16, 16, 16, 16, 16, 16, 16, 16),
 }
+RB_ROWS = ("NORMAL", "HARD", "HARD ALL-OUT")     # the blob's order (fgtr_arm's US_RBTAB / RB_N)
 RB_N = len(RUBBER_BAND["NORMAL"])
 assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted(r)
            for r in RUBBER_BAND.values())
 # On an ALL-OUT circuit the rivals go flat out — the owner's round 4: "those
 # cars should go ALL out there, full speed, like I do" (NEON HARBOR:
 # docs/audit/forge_gt-round4-race-impl.md) — and the rubber band is one level
-# milder there (fgtr_arm): HARD's row on NORMAL, none on HARD. (Exempt, a
+# milder there (fgtr_arm): HARD's row on NORMAL, and (int22) "HARD ALL-OUT"
+# on HARD (until int22 none: the record §7 "int22" 4). (Exempt, a
 # 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
 # it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
 ALL_OUT_TRACKS = (2, 8)           # NEON HARBOR, both visits (revisits: layout 8)
