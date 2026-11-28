@@ -4063,7 +4063,7 @@ fgtl_round_far:
     .i16
     lda a:LN_CY0
     cmp #$7FFF
-    bne :+
+    bne @found
     ; ---- (int22) nowhere on its own side: the other side too, crossing
     ; behind the player's car — from FGT_LN_RCROSS behind it on the 64-texel
     ; swerve, from FGT_LN_RNEAR on the 32-texel one (never the 16). A rival
@@ -4077,10 +4077,11 @@ fgtl_round_far:
     cmp #FGT_LN_RNEAR
     bcc @none
     cmp #FGT_LN_RCROSS
-    bcs :+
+    bcs @x64
     lda #PS_RSHORT
     sta a:LN_CY1
-:   .a16
+@x64:
+    .a16
     .i16
     stz a:LN_U1X
     ldy #0
@@ -4090,7 +4091,8 @@ fgtl_round_far:
     .i16
     clc
     rtl                                 ; (nowhere to go round: it follows)
-:   .a16
+@found:
+    .a16
     .i16
     ldy #0
     jsl fgtl_gap_l                        ; (the gap, for the pass's gain check)
