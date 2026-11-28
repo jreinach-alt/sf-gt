@@ -1805,3 +1805,61 @@ ExLoROM; the sprint shipped ExHiROM after a stop-and-report.
   machine, which no doc names (the README says to build it under `/tmp`).
 - **No MCP:** the superforge MCP server was disconnected; the Python harness
   was used directly.
+
+## int21 — the final integration pass (2026-11-27)
+
+- **surprise / HIGH — the frontend flake was the build, not the harness or
+  the game.** "scene 1 never arrived" / "START did not skip the intro" beside
+  other emulator processes (int20, camera d, orbit) came from a test process
+  loading `build/forge_gt.sfc` while another process in the same tree
+  rebuilt it: ld65 wrote the image in place and `exhirom_post.py` added the
+  bank-$00 ROM0 mirror after, so for a moment the file had no code in bank
+  $00 and the reset ran into bank $27 (the failing logs' "Uninitialized
+  memory read: $27:00xx"). Booting ld65's raw output reproduces the exact
+  message. The image is now renamed into place, and `fgt_drive.build()`
+  records its md5 so a Session on a changed image fails naming it. Three
+  sessions recorded it as "flaky under load"; the failing log's first reads
+  would have named it in minutes. ~30 min.
+- **surprise / HIGH — the off-road rescue's "17 tiles once in eight" was a
+  measurement artefact.** camera d's scratch `rescue_check.py` stopped at the
+  first frame with a clean map, and the frame right after SELECT is always
+  clean (the camera has not moved yet), so seven of eight rescues read 0.
+  Checked over every frame after the rescue, every off-road rescue on ROOKIE
+  CUP 1 PAL shows stale far tiles for 6..20 frames (up to 211 tiles);
+  camera d's "0 stale in 127 rescues" was read the same way. An "until
+  clean" loop needs a minimum count of frames before it may stop.
+- **surprise / MEDIUM — `pytest -k` matches the tree's path.** In a tree
+  copy under a directory whose name holds a date, `-k "target_rows and (6-
+  or 7- or 8-)"` selected all 25 revisit rows (the date holds "6-1")
+  where the worktree selected 13; the row shard raced everything and its
+  twin had to be stopped. Shard by explicit node ids, or by words no path
+  holds.
+- **clunky / MEDIUM — tests nobody had run since a feature changed them.**
+  Two reds of the full suite were tests left behind: the circuit-song test
+  keyed by the track byte (a layout since the revisits) and two tuning
+  tests reading names and speeds in km/h while a new NTSC career shows mph
+  (the units seat, int19). Each sprint ran "its" modules; the whole suite
+  is the only place such drift shows.
+- **clunky / MEDIUM — the brief's lever for the orbit's streaming did not
+  exist.** Pulling the window's centre toward the car costs the view's far
+  corner: at 136 texels ahead of the pivot (not 160) a tile at the window's
+  very edge showed stale with no lag at all. The geometry (every pose,
+  `<resume>/int21_tools/win_cover.py`) leaves ~150..160; the fix was the
+  streamer's capacity in the hold. ~1 h of scans on a lever the geometry
+  could have ruled out in five minutes.
+- **clunky / MEDIUM — round 4's walled-corner probes ran ~40 min each** under
+  the machine's load (other sessions' Mesen and verilator builds, load
+  10..16): one lane of eight of them would have run past the session; they
+  were moved two a process to lanes as those freed.
+- **clunky / LOW — the worktree guard refuses `source`, `eval` and
+  multi-step heredocs that also run git;** scripts written to files and
+  plain one-step commands work. The venv's python by its full path.
+- **easy / LOW — `make forge_gt` needs ca65 on PATH inside pytest:** a test
+  module started without the cc65 tools' directory on PATH errors at its
+  build fixture ("make: ca65: No such file"), leaving a half-regenerated
+  build/ (the game data rewritten, the image not).
+- **easy / LOW — `cp -a` of a tree carries its `__pycache__`,** so a copy's
+  tracebacks name the original tree's files (the code that ran is the
+  copy's; only `co_filename` is stale). Confusing for a minute.
+- **No MCP:** the superforge MCP server was not connected; the Python
+  harness was used directly.

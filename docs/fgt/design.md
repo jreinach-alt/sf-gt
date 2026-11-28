@@ -1421,12 +1421,15 @@ PAL hold is 275 frames, an NTSC one 330.
   frame in five) the floor is the world's on every frame of the orbit
   (frame_scan `--floor`, HANDOFF §3 "orbit"). With EVERY frame of the hold
   forced to two ticks (`--two-ticks-home`, a frame-time stress) the window
-  falls behind on three circuits of twelve: a stale edge of 1 to 47 tiles
-  on 2 or 3 of 56 checks, with camera d's dear-frame rule (FGTS_ONE);
-  giving the hold the full pace instead was tried and did not fix it (PRO
-  TROPHY 1 still stale: two rows and two columns a frame do not cover two
-  ticks of the car's run home plus the centre's swing), so the rule is
-  unchanged.
+  fell behind on three circuits of twelve (a stale edge of 1 to 47 tiles
+  on 2 or 3 of 56 checks): the centre ran two tiles a frame on one axis,
+  the race's whole pace, with FGTS_ONE's two tiles of dead zone on top.
+  (int21) In the hold the streamer may stage THREE slices an axis on every
+  frame (FGTS_SLOTS; the race keeps two, FGTS_PACE, and its FGTS_ONE rule):
+  0 stale tiles on all three, the dearest frame after the flag 261 of 312.
+  Pulling the centre toward the car while the orbit runs (a smaller swing)
+  does not work: below ~150 texels ahead of the pivot the view's far
+  corners leave the window at some pose.
 - **Cost:** ROM0 +42 B (three `jsl` hooks and the puff's phase test);
   FARCODE +938 B (the three routines and the 662-B table). Frame time: see
   §5 and HANDOFF §3 "orbit".
@@ -1574,7 +1577,8 @@ A circuit is 512 × 512 Mode 7 tiles; the PPU's map is 128 × 128. As the
 camera origin moves, the rows and columns entering the window are read from
 the ROM world into work RAM during the frame and written at their wrapped
 map position in VBlank — two rows and two columns a frame, which covers two
-race ticks at the highest top speed in the game (the PAL case, §4).
+race ticks at the highest top speed in the game (the PAL case, §4). (int21:
+the buffers hold three of each, used only in the finish orbit's hold, §2.1.)
 
 Since camera d the window is centred 160 texels ahead of the camera (§2.1),
 so turning moves it too, and a fetch is not free: a row costs ~9 lines, a

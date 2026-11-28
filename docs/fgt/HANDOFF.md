@@ -123,6 +123,164 @@ R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
 
+**int21: the final integration pass** (`claude/fgt-int21`, from the orbit
+`fdd2030e`, local only; ROM `3756dc2d637ff334ba20aa2fd6cb2b9c`, silent `f5502911bbaae27d3f94adc6ca3d9ff5`,
+`<resume>/builds/superforge_gt_int21_3756dc2d.sfc` / `..._silent_f5502911.sfc`;
+tools and logs `<resume>/int21_tools/`). Not merged: `claude/fgt-title-theme`
+(the owner reviews it apart). One commit an item:
+
+1. **HARD WORLD GP 1's stock car off the podium** (`42440159`). The pole
+   car moved quicker inside the plausible build's margin (START_COST (9,
+   True) 5.4 → 2.5, the designer's field): the plausible NOVALUX S wins by
+   2.90 s, the stock car (sweep) is 4th (was 2nd). Three pole cars raced;
+   only this one keeps both rows (balance record §7 "int21" 1). Its
+   REVISIT_ROW_EXCEPTIONS entry is gone; RED MESA REVISIT's seeded record
+   follows the field (FUR 0'36"01).
+2. **The GRAND FINAL's passing tests on their floor** (`ee3b47b9`).
+   `lines_watch.LAYOUT` / `FGT_LAYOUT="11:5"` patches the event table's track
+   byte (ROM0 and its bank-$00 mirror) before the menu reads it: the
+   slow-pole fixture, the held-up swap, the let-by asks and the lift renewal
+   race the GRAND FINAL's field on GRAND CIRCUIT's first visit again. The
+   reversed layout, investigated: with the swap's deal rival 3 (MIDDLE)
+   gives up on rival 5 (INSIDE) eight times — caught in the reversed lap's
+   braking zones (West Hairpin entry, the Esses, Turn One's and the
+   Clubhouse's approaches), its only pass is WIDE round the outside, 3.7 % a
+   lap slower, given up for no gain. The same paces get by on the first
+   visit's floor; the lines, windows and stations of the reversed path are
+   consistent; the GRAND FINAL's own field makes both its designed passes
+   there (parked, six laps). New: `test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed`,
+   and the genuinely-quicker test's reversed swap case (it passes: parked,
+   the stuck rival 3 sits behind rival 4, which sits behind 5 — no pair
+   genuinely quicker and directly behind; first committed as a strict xfail,
+   which XPASSed in the suite, `7842f6d7`). Kernel unchanged. On their
+   restored floor the slow-pole fixture and the lift renewal pass; the
+   let-by and held-up swaps are red (§4 "int21" 4).
+3. **The four fields that did not string out** (`b3b4b796`): NORMAL WORLD
+   GP 2 re-designed (the designer's own varied field; raced: the ceiling
+   car 1st, the stock car 2nd by 0.20; raced far behind, every neighbour gap
+   grows lap 1 → flag: 2.0, 1.0, 2.6, 1.9 → 4.4, 6.8, 8.9, 12.9 s). HARD
+   PRO TROPHY 1 kept (the designer's own let the stock car WIN), NORMAL
+   ROOKIE CUP 1 kept (no varied field meets the rules), HARD GRAND FINAL
+   already strings out on its reversed layout (2.0, 2.1, 1.9, 3.1 → 8.6,
+   12.1, 10.6, 18.6 s).
+4. **Event-keyed tests name their layout** (`b9cb04bc`):
+   `fgt_drive.event_id` ids — round 4's start, nailed-start, settings,
+   NEON-reach and HARD tests, max_modes' rivals' pace, the rubber band's rows
+   and tail, the split, the lines tests. Each round-4 / max_modes / rubber
+   band case means the event as raced (its field designed on that layout):
+   kept, named. The lines tests that meant a first-visit floor: item 2;
+   `[9-5]` now races both RED MESA floors.
+5. **The orbit's streaming under the forced two-tick stress** (`6809c87e`).
+   The brief's lever, the window's centre pulled toward the car during the
+   orbit, was built and measured and does not work: the centre has to stay
+   ~150..160 texels ahead of the pivot for the view's far corners to stay
+   inside the window at every pose (at 136: PRO TROPHY 1 61 stale tiles
+   against the orbit's 47; with the full pace 23, one at the window's edge
+   with no lag). Diagnosed: the centre ran two tiles a frame on an axis
+   (the run home plus the swing), the race's whole pace. Fixed by capacity:
+   the staging buffers hold three slices an axis (FGTS_SLOTS 3; WRAM +260
+   B), the race keeps two (FGTS_PACE) and FGTS_ONE, the hold asks for three
+   every frame. `frame_scan.py E --noline --floor 3 --two-ticks-home --laps
+   2` (PAL), STREET CUP 2 / PRO TROPHY 1 / PRO TROPHY 2: 56 checks each,
+   **0 stale tiles** (orbit: 7 / 47 / 2); the dearest frame after the flag
+   250 / 261 / 249 of 312 (orbit 256 / 253 / 249), none dropped.
+6. **The off-road rescue's stale far tiles: found, not fixed** (no
+   commit; §4). The camera d figure ("17 tiles for 5 frames once in
+   eight") was the scratch checker's: it stopped at the first clean frame,
+   and the frame right after SELECT is always clean. Read on every frame,
+   every off-road rescue on ROOKIE CUP 1 PAL shows stale far tiles for
+   6..20 frames (5..211 tiles; one rescue in eight none): the window's centre
+   jumps 61..120 texels (8..22 tiles) — the car's jump and the camera
+   heading's swing at 160 texels of lever — and the map waits two frames,
+   then eases at a slice an axis for eight (none on a two-tick frame),
+   with ~3 tiles of window to spare round the view. Without the ease (the
+   late-frame rule instead) the worst is 14 frames, but the rescue's dearest
+   frame rises to 256 of 262 NTSC (252) and 303 of 312 PAL (302): not taken.
+7. **The frontend flake was the build** (`f52c91e4`, `133904ca`): a test
+   process loading `build/forge_gt.sfc` while another process in the same
+   tree rebuilt it saw ld65's raw image (no bank-$00 ROM0 mirror yet: the
+   reset ran into bank $27). Reproduced exactly ("START did not skip the
+   intro" from the raw image). The image is now linked as `.part` and
+   renamed into place (forge_gt and the silent ROM; rom0_check reads the
+   renamed image), and `fgt_drive.build()` records the md5 so a Session on
+   a changed image fails naming both.
+8. **The full suite**, once, as the final integration pass:
+   four lanes, each its own tree copy and Mesen home, at most four
+   pytest processes; race_rules alone after; the ROM `3756dc2d` throughout.
+   Verbatim, the first run:
+
+   ```
+   tests/test_fgt_revisits.py -k "not cannot_be_cut and not target_rows": 22 passed, 36 deselected in 687.90s (0:11:27)
+   tests/test_fgt_revisits.py -k cannot_be_cut:          11 passed, 47 deselected in 5499.82s (1:31:39)
+   tests/test_fgt_revisits.py (all 25 target rows):      23 passed, 33 deselected, 2 xfailed in 8455.17s (2:20:55)
+   tests/test_forge_gt_stopped.py:                       8 passed in 2986.64s (0:49:46)
+   tests/test_forge_gt_laptimes.py:                      12 passed in 1417.56s (0:23:37)
+   tests/test_fgt_tools.py:                              1 failed, 22 passed in 1208.54s (0:20:08)
+   tests/test_forge_gt_region.py:                        13 passed in 1024.26s (0:17:04)
+   tests/test_forge_gt_split.py:                         12 passed in 1558.35s (0:25:58)
+   tests/test_forge_gt_frontend.py:                      46 passed in 728.18s (0:12:08)
+   tests/test_forge_gt_ending.py:                        14 passed in 775.20s (0:12:55)
+   tests/test_forge_gt_engine_audio.py:                  49 passed in 2746.96s (0:45:46)
+   tests/test_forge_gt_audio.py:                         1 failed, 6 passed in 365.14s (0:06:05)
+   tests/test_forge_gt_gearing.py:                       12 passed in 191.76s (0:03:11)
+   tests/test_forge_gt_round4.py -k "lantern or bus_stop or narrows or dog_leg or wide_straights": 2 failed, 5 passed, 42 deselected in 7209.76s (2:00:09)
+   tests/test_forge_gt_round4.py -k "hairpins or int14_walled": the two hairpins passed, then stopped (stopped to spread the six walled probes, ~40 min each under the load, over three lanes as they freed)
+   tests/test_forge_gt_round4.py int14_walled[chicane-clubhouse, esses]: 2 passed in 1709.16s (0:28:29)
+   tests/test_forge_gt_round4.py int14_walled[flat-right, infield-to-clubhouse]: 1 failed, 1 passed in 1203.96s (0:20:03)
+   tests/test_forge_gt_round4.py int14_walled[lake, paddock]: 2 passed in 1170.06s (0:19:30)
+   tests/test_forge_gt_round4.py -k "not cannot_be_cut and not dog_leg and not wide_straights": 34 passed, 15 deselected in 2702.67s (0:45:02)
+   tests/test_forge_gt_race_view.py:                     30 passed in 1011.32s (0:16:51)
+   tests/test_forge_gt_pause_menu.py:                    10 passed in 1021.67s (0:17:01)
+   tests/test_forge_gt_orbit.py:                         10 passed in 476.76s (0:07:56)
+   tests/test_forge_gt_tuning.py:                        1 failed, 21 passed in 657.68s (0:10:57)
+   tests/test_forge_gt_tuning_shop.py:                   1 failed, 15 passed in 264.80s (0:04:24)
+   tests/test_forge_gt_max_modes.py:                     23 passed in 469.30s (0:07:49)
+   tests/test_forge_gt_intro.py:                         19 passed in 194.00s (0:03:14)
+   tests/test_forge_gt_lines.py -k "genuinely or only_a_quicker or designed_passes or held_up_by or give_way": 3 failed, 6 passed, 19 deselected in 2763.36s (0:46:03)
+   tests/test_forge_gt_lines.py -k "not (those)":        19 passed, 9 deselected in 3239.48s (0:53:59)
+   tests/test_forge_gt_rubberband.py:                    15 passed in 3572.14s (0:59:32)
+   dirt, rom0, exhirom, tracks, sky/cars/show/ui convert: 257 passed in 324.70s (0:05:24)
+   tests/test_fgt_capture_silent.py:                     4 passed in 12.31s
+   tests/test_forge_gt_race_rules.py (alone):            22 passed in 1425.49s (0:23:45)
+   ```
+
+   Fixed and re-run (only those):
+
+   ```
+   test_forge_gt_audio.py:                               7 passed in 366.76s (0:06:06)
+   test_forge_gt_tuning.py::test_gearing_raises_the_top_speed_the_hud_shows: 1 passed in 122.24s (0:02:02)
+   test_forge_gt_tuning_shop.py::test_the_shop_lists_the_class_then_the_next_class_and_shows_each_parts_picture: 4 passed in 21.77s
+   test_forge_gt_lines.py::test_a_genuinely_quicker_rival_gets_by_within_two_laps[e11-grand-final-on-grand-circuit-revisit-4laps-swap]: 1 passed in 368.20s (0:06:08)
+   test_forge_gt_round4.py::test_grand_circuits_hairpins_cannot_be_cut[east-hairpin]: 1 passed in 1160.04s (0:19:20)
+   test_forge_gt_round4.py::test_grand_circuits_hairpins_cannot_be_cut[west-hairpin]: 1 passed in 1158.14s (0:19:18)
+   ```
+
+   The fixes: the audio module's circuit-song test was keyed by the track
+   byte, a LAYOUT since the revisits (12 correct songs read as 6 expected:
+   `41d6d71b`); the tuning test read the HUD in mph (a new career's NTSC unit
+   since the units seat) against a km/h row (`1fa624f1`); the shop test
+   expected SPORT TYRES where mph spells TIRES (`0169fb60`); the reversed
+   swap case XPASSed its strict xfail (`7842f6d7`, item 2). Left red, each
+   accepted or recorded: `test_fgt_tools` PINE RIDGE's lap table (int18's);
+   round 4 `lantern_step[sparra+2]` (493 against braked 496),
+   `wide_straights[harbour-gate]` and `int14_walled[gc-flat-right]`
+   (CUT_MARGIN, int19's); the two xfailed rows are the accepted HARD stock-car
+   revisit rows (PRO TROPHY 1 3rd, WORLD GP 2 1st); and two lines tests now
+   on the GRAND FINAL's first-visit floor (§4 "int21" 4):
+   `test_only_a_quicker_rival_asks_to_be_let_by…[e11…-4laps]` (rival 2 lifted
+   715 ticks for rival 1 — int12/int14's let-by red, `[11-4]`, now on the
+   revisits' field) and `test_a_rival_held_up_by_a_slower_one_gets_by` (15
+   ticks of contact between rivals 1 and 4, level side by side on WIDE and
+   INSIDE where the lines meet, ~station 512 at 42 s). (The revisit rows'
+   second shard was stopped: in a tree copy whose path holds a date,
+   `-k "6-"` matched every row, so the first shard raced all 25.)
+- **ROM:** ROM0 1,460 B free (orbit 1,468), FARCODE 15,983 B free;
+  `rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc` 48,029 B of code
+  identical.
+- **Gates** on the final ROM: rom0-check (with the silent ROM), cleanroom,
+  width-check, tick-check, time-check, map-check, register — each exit 0.
+
+
 **orbit: the post-race finish orbit** (`claude/fgt-orbit`, from camera d
 `03ed6f79`; ROM `fd3e2ef8abf005fff85a505b24b0912a`, silent `9a4d5cfff841ff7f0f9399a185d1c603`,
 `<resume>/builds/superforge_gt_orbit_fd3e2ef8.sfc` / `..._silent_9a4d5cff.sfc`;
@@ -1571,6 +1729,42 @@ counts; the records: `docs/audit/forge_gt-lines-impl.md`, audit-1
 
 ## 4. Open items, in order
 
+**int21's open items**:
+0. **The owner's play-test of the int21 ROM** (`<resume>/builds/superforge_gt_int21_3756dc2d.sfc`):
+   HARD WORLD GP 1's new field (the stock car 4th), NORMAL WORLD GP 2's
+   varied field, the orbit's streaming. `claude/fgt-title-theme` is still
+   apart. Then an independent audit of the branch.
+1. **The off-road rescue leaves stale far tiles for 6..20 frames** (§3
+   "int21" 6: every off-road rescue measured, not one in eight; up to 211
+   tiles at the horizon, under the fog's strongest band). The map's
+   catch-up is held to the rescue frames' budget (the hold and the ease are
+   audit-2 N2's and audit-3 A2's: those are the game's dearest frames), so
+   the streamer cannot fill a jump of 8..22 tiles quickly. Options: (a)
+   re-seed the window in forced blank on a rescue (`fgtf_upload_seed`, ~150
+   lines: a one- or two-frame black blink — the owner's look); (b) drop the
+   ease for the late-frame rule (measured: 14 frames at worst instead of 20;
+   the dearest rescue frame 256 of 262 NTSC (252) and 303 of 312 PAL (302),
+   none dropped but with less margin than the audits asked); (c) accept.
+2. **The reversed GRAND FINAL's stuck pair** (only the swap's deal makes
+   it): a MIDDLE car that catches an INSIDE car in a braking zone can pass
+   only on WIDE round the outside and gives up for no gain, again and
+   again; the real field's designed passes happen. A kernel that measured a
+   pass's gain on the passing line (not the asker's) would follow to the
+   straight instead — a rival-AI change, the owner's call.
+3. **NORMAL ROOKIE CUP 1 and HARD PRO TROPHY 1 still do not string out**
+   (int7's KEPT fields; the record §7 "int21" 3 says why each).
+4. **Two passing tests red on their restored floor** (the GRAND FINAL's
+   field on GRAND CIRCUIT's first visit — the revisits' field, designed for
+   the reversed layout): the let-by test `[e11-…-4laps]` (rival 2 lifted
+   715 ticks for rival 1; the 8 s bound — int12/int14's `[11-4]` red with
+   their fields), and `test_a_rival_held_up_by_a_slower_one_gets_by` (rivals
+   1 and 4 touch for 15 ticks running level on WIDE and INSIDE where the two
+   lines meet, ~station 512, 42 s in: a contact the kernel's level-car case
+   does not cover). Kernel unchanged (the brief: no rival-AI change but a
+   real bug's); both constructions deal the field's paces in reverse.
+5. **Not done:** `make gates` as one target was not run (each gate was, by
+   name, §3 "int21").
+
 **orbit's open items**:
 0. **The owner's look** at the orbit (`<resume>/builds/superforge_gt_orbit_fd3e2ef8.sfc`,
    `<resume>/orbit_shots/`): its speed (one turn in ~5 s, `geometry.ORBIT_*`),
@@ -1898,6 +2092,14 @@ the rollout's.)
   `build/fgt/symbol_map.json`) so the tree can change underneath.
 - Every test module runs `make forge_gt` when it starts: do not edit a build
   input while any test process in that tree still has modules to start.
+  (int21) Run parallel modules in separate tree copies (and a Mesen home
+  each, `SF_MESEN_HOME`): a module that rebuilds the tree's ROM (a variant
+  build such as `test_forge_gt_engine_audio`'s FGT_ENGINE_NOPITCH freeze,
+  or any rebuild after an edit) swaps the image under every other process
+  in that tree. The image is renamed into place (never half-written), and a
+  `fgt_drive.Session` on an image other than the one its module built fails
+  at once naming both md5s — that, not "scene 1 never arrived", is what a
+  shared tree now looks like.
 - `make forge_gt FGT_DEFS=…` needs `touch game/forge_gt/main.asm` first.
 - `pytest a.py b.py` with a mistyped name collects 0 items and exits 0.
 - Never `pkill -f` / `pgrep -f` — or `ps | grep "[x]name" | xargs kill` — in a

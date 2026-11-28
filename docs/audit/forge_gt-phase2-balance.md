@@ -2665,6 +2665,68 @@ each):
   first visit's direction.
 
 
+**int21: the final integration pass** (`claude/fgt-int21`, from the orbit
+`fdd2030e`; ROM md5s in HANDOFF §3 "int21"). Tools and logs:
+`<resume>/int21_tools/` (`rows.py`, `fd_try.py`, `fd_unkept.py`,
+`write_unkept.py`, `tail21.py`, `logs/`).
+
+*1. HARD WORLD GP 1 (RED MESA's revisit): the stock car off the podium.* The
+revisits' field (pole NOVALUX S t2 0, 36.28 a lap; START_COST (9, True) 5.4,
+the window 36.16..36.36) raced the plausible build to a 3.98 s win, so its
+race cost was 3.5 s, not 5.4, and the window had room for only two rivals
+under the stock car's sweep lap (37.43): the stock car 2nd. The pole car was
+moved quicker through START_COST, each field the designer's own
+(`field_design.py --design --hard --write --only 9`), each raced whole:
+
+| START_COST (9, True) | pole (a lap) | car 3 / car 4 against the stock lap | HARD, the plausible build (late) | HARD, the stock car (sweep) |
+|---|---|---|---|---|
+| 5.4 (revisits) | NOVALUX S t2 0, 36.28 | -1.6 % / +0.5 % | **1**, by 3.98 | **2** (car 3 0.55 behind) |
+| 3.5 | NOVALUX S t2 25, 35.88 | -2.8 % / -0.7 % | 1, by 3.75 | 3 (car 4 -0.18) |
+| 2.0 | NOVALUX S t2 28, 35.48 | -3.9 % / -1.9 % | 1, by 1.70 | 3 (car 4 -0.20) |
+| **2.5 (kept)** | NOVALUX S t2 26, 35.65 | -3.6 % / -1.5 % | **1, by 2.90** | **4** (leader +2.58, car 3 +2.12, car 4 +1.60) |
+
+The kept field: `[(5, 5, 4, 0), (3, 3, 1, 30), (7, 1, 6, 18), (5, 4, 3,
+21), (6, 2, 0, 26)]` (MERIDIAN GT t5 ACE, BISON V8 t3 MANIAC, AEGIR LM t1
+KEEN, MERIDIAN GT t4 FULL, NOVALUX S t2 FURY): tail 1.2, 2.2, 2.5, 3.7 % a
+lap, 1.9 .. 7.0 s at the flag. The cost is not linear in the pole car's
+pace (HARD's rubber band eases a leader the plausible build has not caught):
+2.5 is the one value of the three that keeps both rows. RED MESA REVISIT's
+seeded record follows the field: FUR 0'36"01 (was VET 0'36"21).
+`REVISIT_ROW_EXCEPTIONS (9, "hstock")` is gone. NORMAL's two rows on this
+event are unchanged (their field is untouched).
+
+*2. Passing on GRAND CIRCUIT reversed* (`tests/fgt_lines_cases.py swap`,
+which now records where each pass was given up, `abort_at`). With the
+swap's deal (the five paces reversed at the green) rival 3 (MIDDLE, 64.78
+alone) gives up on rival 5 (INSIDE, 66.23) eight times in four laps and is
+behind it at the flag, raced (`sweep`) or parked. Where: the reversed lap's
+braking zones — the West Hairpin's entry (station ~355), the Esses (~736),
+the run to Turn One (~790) and to the Clubhouse (~140). Why: MIDDLE runs 7
+texels from INSIDE through a bend (lines_bake LINES: +5 against +12), so 3
+catches 5 there, in its strip, and its only pass is WIDE round the outside
+(-10), 3.7 % a lap slower than INSIDE; the pass loses 6-10 stations in the
+bend and is given up for no gain (FGT_LN_GAIN) with 31-147 cells of window
+still open. The same five paces on the first visit's floor: two give-ups,
+then by. Not a kernel fault of the reversed path (lines baked for its own
+direction, windows counted forward — 69 cells at the hairpin's entry, 44 left
+25 cells on — stations consistent) and not the field's: the GRAND FINAL's
+own field, parked, six laps on its own layout, laps 67.20 / 69.47 / 63.80 /
+65.40 / 60.13 from lap 2 (cars 1..5) — both designed passes made (car 3 at
+its own pace, 63.82 alone, from lap 2; car 1 likewise). The kernel is
+unchanged; the reversed swap case is a strict xfail with this reason, and
+`test_the_grand_finals_designed_passes_are_made_on_grand_circuit_reversed`
+is the reversed layout's check.
+
+*3. The four fields whose tails did not spread* (§7 "rubber-band" §5):
+
+| field | outcome | evidence |
+|---|---|---|
+| NORMAL WORLD GP 2 | **re-designed**: the designer's own varied field, `[(6, 1, 7, 26), (7, 0, 4, 17), (5, 2, 1, 28), (6, 3, 6, 0), (7, 1, 3, 11)]`, the leader kept; KEPT (10, False) dropped | the model: 1.4, 2.5, 2.9, 3.3 % a lap, 3.6, 6.6, 8.0, 9.1 s (growing). Raced (rubber band on): the AEGIR LM at its ceiling (sweep) 1st; the stock AEGIR LM (sweep) 2nd, the leader +0.20. Raced with the player far behind (tail21.py, every rival in the band's last row): neighbour gaps 2.03, 1.03, 2.57, 1.90 s at the end of lap 1, 4.37, 6.80, 8.93, 12.90 at the flag — every one grows (order 5, 3, 4, 1, 2) |
+| HARD PRO TROPHY 1 | **kept** (int7's) | the designer's own field (`[(5, 1, 3, 13), (3, 2, 0, 18), (4, 2, 5, 25), (6, 0, 2, 15), (2, 3, 7, 28)]`) raced: the plausible BISON V8 won by 5.37 — and the stock MERIDIAN GT (sweep) won too (int7's field: 3rd, the owner's accepted exception); the pole window is empty (41.65..41.56) |
+| NORMAL ROOKIE CUP 1 | **kept** (int7's) | no varied field meets the rules (`design()`: none; none with STOCK_GAIN eased to 1.5 s): KEPT's reason (two laps, the stock PICO 13's 823 top speed) stands |
+| HARD GRAND FINAL | **already strings out** | the first visit's field races nowhere since the revisits; the reversed layout's (the revisits' design) keeps the rules: 2.0, 2.8, 3.0, 3.6 % a lap, 7.0, 10.2, 10.9, 13.8 s. Raced the same way: 1.97, 2.07, 1.87, 3.07 s at the end of lap 1, 8.63, 12.10, 10.60, 18.60 at the flag — every one grows |
+
+
 ### BEFORE (int3, reduced)
 
 The before column was cut short by the owner's time limit after its first
