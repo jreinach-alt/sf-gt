@@ -255,18 +255,21 @@ FGT_LN_RLONG = 56 * 256                 ; 1/4096 station: this far behind it or 
                                         ; 64-texel swerve clears its box (14 texels
                                         ; across before the boxes could meet along)
 FGT_LN_RNEAR = 36 * 256                 ; ...this far, the 32-texel one; nearer,
-FGT_LN_RTINY = 21 * 256                 ; (int22) this far, the 16-texel one — less half
+FGT_LN_RTINY = 39 * 128                 ; (int22) this far, the 16-texel one — less half
                                         ; of how far across of it the car is already
                                         ; when that is FGT_LN_RSIDE or more (it pulls
-                                        ; away from it: from 8 texels across, 17 — the
-                                        ; boxes on every heading of the road clear,
-                                        ; test_forge_gt_stopped's geometry); nearer, none
+                                        ; away from it: from 5 texels across, 17 — the
+                                        ; boxes on every heading of the road clear by
+                                        ; 3/4 texel, test_forge_gt_stopped's geometry);
+FGT_LN_RTINYS = 21 * 256                ; ...straight behind it (either side), this;
+                                        ; nearer, none
 FGT_LN_RCROSS = 60 * 256                ; (int22) 1/4096 station: a car with no way
                                         ; round on its own side may cross to the other
                                         ; behind it — from this far on the 64-texel
                                         ; swerve, from FGT_LN_RNEAR on the 32 (from up
                                         ; to 13 texels the wrong side, the boxes clear
                                         ; on every heading)
+FGT_LN_RCROSST = 24 * 256               ; (int22) ...and from this far on the 16
 FGT_LN_RTA = 13 * 16                    ; ...(the across counted up to this, 1/16 texel)
 FGT_LN_RSLOW = 2 * 256                  ; 8.8: a car going round sees a car under this
                                         ; speed a station or more behind it as no car
@@ -3876,7 +3879,8 @@ fgtl_round_far:
     .i16
     cmp #FGT_LN_RSIDE
     bcs :+
-    lda #0                              ; (straight behind: either side)
+    lda #FGT_LN_RTINYS                  ; (straight behind: either side)
+    bra @tth
 :   .a16
     .i16
     cmp #FGT_LN_RTA
@@ -3890,6 +3894,9 @@ fgtl_round_far:
     eor #$FFFF
     sec
     adc #FGT_LN_RTINY
+@tth:
+    .a16
+    .i16
     cmp a:LN_D1
     beq :+
     bcc :+
@@ -4066,7 +4073,7 @@ fgtl_round_far:
     bne @found
     ; ---- (int22) nowhere on its own side: the other side too, crossing
     ; behind the player's car — from FGT_LN_RCROSS behind it on the 64-texel
-    ; swerve, from FGT_LN_RNEAR on the 32-texel one (never the 16). A rival
+    ; swerve, from FGT_LN_RNEAR on the 32, from FGT_LN_RCROSST on the 16. A rival
     ; on WIDE with the car stopped a few texels inside it, and the road beyond
     ; WIDE too narrow for the way round, waited for the race though INSIDE's
     ; side was free (ROOKIE CUP 1: the int21 audit-1 A1-1's "try the other
@@ -4074,15 +4081,19 @@ fgtl_round_far:
     lda a:LN_U1X
     beq @none                           ; (both sides looked at already)
     lda a:LN_D1
-    cmp #FGT_LN_RNEAR
-    bcc @none
+    ldy #0                              ; (the 64-texel swerve)
     cmp #FGT_LN_RCROSS
-    bcs @x64
-    lda #PS_RSHORT
-    sta a:LN_CY1
-@x64:
+    bcs @xs
+    ldy #PS_RSHORT                      ; (the 32)
+    cmp #FGT_LN_RNEAR
+    bcs @xs
+    ldy #PS_RTINY                       ; (the 16)
+    cmp #FGT_LN_RCROSST
+    bcc @none
+@xs:
     .a16
     .i16
+    sty a:LN_CY1
     stz a:LN_U1X
     ldy #0
     jmp @k
@@ -4202,7 +4213,19 @@ fgtl_rbusy_far:
     cmp #FL_ON
     bne @no                             ; (not the player's car it follows)
     jsl fgtl_pslow_l
-    bcc @no
+    bcs @go
+    lda a:CAR_PASS, x                   ; (pslow: not on a lane — the start's
+    and #(PS_ROUND | PS_HOME | PS_YIELD | PS_BACK)  ; rules — but a car going
+    cmp #PS_ROUND                       ;  round it on a lane is not starting:
+    bne @no                             ;  slow by the same measure there)
+    lda a:CAR_SPD
+    asl
+    asl
+    cmp a:CAR_TGTE, x
+    bcs @no
+@go:
+    .a16
+    .i16
     jml fgtl_round_far                  ; (its C: a way round taken)
 @no:
     .a16

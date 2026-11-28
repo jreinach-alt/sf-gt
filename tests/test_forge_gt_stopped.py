@@ -172,16 +172,18 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     """(int22) The kernel's tiers of the way round a stopped player's car
     (fgt_lines.asm fgtl_round_far): from FGT_LN_RLONG behind it the 64-texel
     swerve, from FGT_LN_RNEAR the 32-texel one, and (new) from FGT_LN_RTINY
-    less half of how far across of it the car is already (counted from
-    FGT_LN_RSIDE, to FGT_LN_RTA) the 16-texel one — a rival that stopped
+    less half of how far across of it the car is already (from FGT_LN_RSIDE,
+    to FGT_LN_RTA; straight behind it FGT_LN_RTINYS) the 16-texel one — a
+    rival that stopped
     18 texels behind it and 8 across waited there for the race (the int21
     audit-1 A1-1). Read: the constants from the kernel's own source and the
     car's box from forge_gt.inc; at the nearest distance each tier begins
     from, for every start across from 0 to 13 texels (and up to FGT_LN_RSIDE
     the wrong way, straight behind: either side), the swerve to FGT_LN_SEP
     across never meets the stopped car's box; nor (new) the crossing to the
-    other side behind it, from FGT_LN_RCROSS on the 64-texel swerve and
-    from FGT_LN_RNEAR on the 32, from up to 13 texels the wrong side. (A model of the kernel's geometry; the
+    other side behind it, from FGT_LN_RCROSS on the 64-texel swerve, from
+    FGT_LN_RNEAR on the 32 and from FGT_LN_RCROSST on the 16, from up to 13
+    texels the wrong side. (A model of the kernel's geometry; the
     races above are the evidence that the kernel drives it.)"""
     import lines_watch as LW
     radius = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")["FGT_CAR_RADIUS"]
@@ -189,14 +191,16 @@ def test_each_way_round_clears_the_stopped_cars_box_from_where_it_may_begin():
     side, ta = LW.asm_const("FGT_LN_RSIDE") / 16, LW.asm_const("FGT_LN_RTA") / 16
     tiers = [(64, lambda a: LW.asm_const("FGT_LN_RLONG") / 256),
              (32, lambda a: LW.asm_const("FGT_LN_RNEAR") / 256),
-             (16, lambda a: LW.asm_const("FGT_LN_RTINY") / 256 - (min(a, ta) / 2 if a >= side else 0))]
-    starts = [x / 2 for x in range(-int(2 * side), 27)]
+             (16, lambda a: LW.asm_const("FGT_LN_RTINY") / 256 - min(a, ta) / 2 if a >= side
+              else LW.asm_const("FGT_LN_RTINYS") / 256)]
+    starts = [x / 2 for x in range(-int(2 * side) + 1, 27)]      # (a car FGT_LN_RSIDE across goes its own way)
     bad = [(run, a, round(from_(abs(a)), 2)) for run, from_ in tiers for a in starts
            if not _clears(from_(abs(a)), run, a, sep, radius)]
     # ...and the crossing (no way round on its own side: the other side,
     # behind it, from FGT_LN_RCROSS on the 64-texel swerve), from up to 13
     # texels the wrong side
     cross, near = LW.asm_const("FGT_LN_RCROSS") / 256, LW.asm_const("FGT_LN_RNEAR") / 256
-    bad += [("cross", run, -a / 2, d) for run, d in ((64, cross), (32, near)) for a in range(0, 27)
+    crosst = LW.asm_const("FGT_LN_RCROSST") / 256
+    bad += [("cross", run, -a / 2, d) for run, d in ((64, cross), (32, near), (16, crosst)) for a in range(0, 27)
             if not _clears(d, run, -a / 2, sep, radius)]
     assert not bad, f"(swerve, across, from) whose boxes meet: {bad}"
