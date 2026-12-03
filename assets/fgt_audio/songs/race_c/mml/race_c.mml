@@ -1,0 +1,112 @@
+#Title Race C - Heat Haze
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 80
+
+; Desert and high-speed circuits: 160 BPM, E minor, rock-fusion.
+; 4-bar intro, then a 32-bar loop (48 s): the theme twice over a chugging
+; root-and-fifth guitar, a half-time middle that opens out over C - D - Em,
+; and a sixteenth-note break that climbs a B major arpeggio back to the top.
+;
+; A lead  B pick bass  C kick/snare  D hats  E power guitar  F organ
+; G lead harmony  H octave guitar      (G and H are ducked by sound effects)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_c.mml.
+
+#EchoLength 80
+#EchoVolume 26
+#EchoFeedback 32
+#FirFilter 96 24 8 0 0 0 0 0
+
+@saw lead_saw_round adsr 14 7 7 0
+@bass bass_slap adsr 15 7 7 16
+@pw gtr_power adsr 15 7 6 18
+@org organ
+@gtr guitar_mute
+@k kick
+@s snare gain F112
+@t tom
+@h hat_closed gain F127
+@g shaker gain F60
+@oh hat_open adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+!pw o2 l16 e8 e e e8 e8 r e e8 e8 e8
+!bs o1 l8 e e e e e e >e <e
+!gm o3 l16 e e r e >e r <e e r e >e <e r e b >e
+!da @k s0,8 s0,8 @s s0,4 @k s0,8 s0,8 @s s0,4
+!db @k s0,4 @s s0,8 @k s0,8 s0,8 s0,8 @s s0,4
+!dh @k s0,2 @s s0,4. @k s0,8
+!dx @k s0,8 s0,8 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,8
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+
+; ================= A: lead =================
+A @saw V66 p58 E1 l8 MP16,4,15
+A [r1]3 r2. r o4 a
+A L
+A [o4 b4. >e ^2 | d e g4 f+ e d4 | <b4. >d ^2 | c+ d e4 d c+ <a4
+A b4. >e ^4 g4 | f+ g a4 g f+ e4 | g2 ^ e c e | f+2. r <a]2
+A o5 e2. g4 | f+2. a4 | g2 ^ f+ e d | e2. r4 | >c2. <b4 | a2. f+4 | e2. ^ d+ | f+2. r4
+A o5 l16 e r e g r e r d r <b r >d e8 r8 | g r g b r g r a r g r e d8 r8
+A d r d g r d r <b r >d r g b8 r8 | a r a >c+ r <a r g r e r c+ e8 r8
+A e r e g r e r d r <b r >d e8 r8 | g r g b r g r a r g r e d8 r8
+A f+ r f+ a r f+ r e r d r <a >d8 r8 | l8 d+ f+ b >d+ f+4 r <<a
+
+; ================= B: bass =================
+B @bass V150 p64
+B _0 [!bs ]4
+B L
+B [_0 !bs !bs _+3 !bs _+5 !bs _0 !bs !bs _+8 !bs _+10 !bs ]2
+B _+8 !bs _+10 !bs _0 !bs !bs _+8 !bs _+10 !bs _+7 !bs !bs
+B _0 !bs !bs _+3 !bs _+5 !bs _0 !bs !bs _+10 !bs _+7 !bs
+
+; ================= C: kick / snare / toms =================
+C V105 p64
+C !da !db !da !dx
+C L
+C [!da !db !da !db !da !db !da !dx ]2
+C [!dh ]7 !dx
+C [!da !db ]3 !da !dx
+
+; ================= D: hats / cymbals =================
+D V165 p76
+D [!hh ]4
+D L
+D [!hc [!hh ]7]4
+
+; ================= E: power guitar =================
+E @pw V72 p40
+E _0 [!pw ]4
+E L
+E [_0 !pw !pw _+3 !pw _+5 !pw _0 !pw !pw _-4 !pw _-2 !pw ]2
+E _0 o2 c1 d1 e1 e1 c1 d1 <b1 b1
+E _0 !pw !pw _+3 !pw _+5 !pw _0 !pw !pw _-2 !pw _+7 !pw
+
+; ================= F: organ =================
+F @org V44 p88 E1
+F [r1]4
+F L
+F [o4 b1 b1 b1 >c+1 <b1 b1 g1 a1]2
+F o4 g1 a1 b1 b1 g1 a1 f+1 f+1
+F o4 b1 b1 b1 >c+1 <b1 b1 a1 b1
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @saw V41 p76 E1 l8
+G [r1]4
+G L
+G [r1]8
+G o4 g4. b ^2 | b >c e4 d c <b4 | g4. b ^2 | a b >c+4 <b a e4
+G g4. b ^4 >e4 | d e f+4 e d c4 | e2 ^ c <g >c | d2. r4
+G o5 c2. e4 | d2. f+4 | e2 ^ d <b b | b2. r4 | >g2. g4 | f+2. d4 | <b2. ^ b | >d+2. r4
+G [r1]8
+
+; ================= H: octave guitar (ducked by sound effects) =================
+H @gtr V76 p26 E1
+H [r1]4
+H L
+H [_0 !gm !gm _+3 !gm _+5 !gm _0 !gm !gm _-4 !gm _-2 !gm ]2
+H [r1]8
+H _0 !gm !gm _+3 !gm _+5 !gm _0 !gm !gm _-2 !gm _+7 !gm

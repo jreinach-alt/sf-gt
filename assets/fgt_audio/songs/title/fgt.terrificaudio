@@ -1,0 +1,201 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "bass_slap",
+   "source": "../../library/slap_bass.brr",
+   "freq": 260.87,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 3,
+   "envelope": "adsr 15 4 4 17",
+   "comment": "slap_bass (library) replacing bass_slap"
+  },
+  {
+   "name": "guitar_mute",
+   "source": "../../library/electric_guitar.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 15 6 1 24",
+   "comment": "electric_guitar (library) replacing guitar_mute"
+  },
+  {
+   "name": "gtr_power",
+   "source": "../../library/distortion_guitar.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 4,
+   "envelope": "adsr 14 2 5 12",
+   "comment": "distortion_guitar (library) replacing gtr_power"
+  },
+  {
+   "name": "strings",
+   "source": "../../library/violin.brr",
+   "freq": 1032.258,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 8 1 6 4",
+   "comment": "violin (library) replacing strings"
+  },
+  {
+   "name": "lead_saw_round",
+   "source": "../../library/saxophone.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 12 2 6 8",
+   "comment": "saxophone (library) replacing lead_saw_round"
+  },
+  {
+   "name": "brass_round",
+   "source": "../../library/brass_section.brr",
+   "freq": 311.891,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 12 2 6 6",
+   "comment": "brass_section (library) replacing brass_round"
+  },
+  {
+   "name": "lead_saw_quick",
+   "source": "../../library/saxophone.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 12 2 6 8",
+   "comment": "saxophone (library) replacing lead_saw_quick"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/kick.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "kick (library) replacing kick"
+  },
+  {
+   "name": "snare",
+   "source": "../../library/snare.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    26000
+   ],
+   "envelope": "gain F127",
+   "comment": "snare (library) replacing snare"
+  },
+  {
+   "name": "tom",
+   "source": "../../library/tom.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    41600,
+    32000,
+    25000,
+    15000
+   ],
+   "envelope": "gain F127",
+   "comment": "tom (library) replacing tom"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library) replacing hat_closed"
+  },
+  {
+   "name": "cymbal",
+   "source": "../../library/crash_cymbal.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    24000,
+    12000
+   ],
+   "envelope": "adsr 15 0 7 21",
+   "comment": "crash_cymbal (library) replacing cymbal"
+  },
+  {
+   "name": "hat_open",
+   "source": "../../library/open_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    24000,
+    12000
+   ],
+   "envelope": "gain F127",
+   "comment": "open_hat (library)"
+  },
+  {
+   "name": "shaker",
+   "source": "../../library/shaker.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "shaker (library)"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "title",
+   "source": "mml/title.mml"
+  }
+ ]
+}

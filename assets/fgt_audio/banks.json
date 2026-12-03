@@ -1,0 +1,20 @@
+{
+ "song_dirs": {
+  "title": "songs/title",
+  "garage": "songs/garage",
+  "results": "songs/results",
+  "win": "songs/win",
+  "lose": "songs/lose",
+  "race_c": "songs/race_c",
+  "race_f": "songs/race_f"
+ },
+ "banks": [
+  {"name": "old", "effects": "race", "base_all": true, "songs": ["race_a", "race_b", "race_d", "race_e"]},
+  {"name": "title", "effects": "front", "songs": ["title"]},
+  {"name": "menu", "effects": "front", "songs": ["garage", "results"]},
+  {"name": "win", "effects": "race", "songs": ["win"]},
+  {"name": "lose", "effects": "race", "songs": ["lose"]},
+  {"name": "race_c", "effects": "race", "songs": ["race_c"]},
+  {"name": "race_f", "effects": "race", "songs": ["race_f"]}
+ ]
+}

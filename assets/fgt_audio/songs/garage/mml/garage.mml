@@ -1,0 +1,184 @@
+#Title Garage - Pit Lane
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Tempo 132
+
+; The front-end loop (home / garage / dealer / tune shop / events):
+; 132 BPM, G minor, four-on-the-floor dance-rock.  A notch under the title:
+; the kick is on every beat, the bass bounces root - octave, the hook is one
+; dotted figure that is stated and then gets out of the way.
+; 4-bar intro, then a 40-bar loop (73 s):
+;   A1  8 bars  Gm - Eb - Bb - F: the hook (pulse lead), then four bars' room
+;   A2  8 bars  the hook with a harmony line, off-beat power-chord stabs,
+;               and a second half that climbs
+;   B   8 bars  breakdown: a syncopated bass riff, a break-beat, a guitar
+;               scratch; the lead is out for four bars, then a low saw phrase
+;               over the dorian fourth chord (C major)
+;   C   8 bars  the lift: long saw notes over Eb - F - Gm, a snare build on D
+;   A3  8 bars  the hook, full band, the arpeggio an octave up
+;
+; A lead  B synth bass  C kick (snare + toms in fills and in B)
+; D hats + back-beat snare  E muted guitar / power-chord stabs  F arpeggio
+; G lead harmony  H tambourine / pad     (G and H are ducked by sound effects)
+
+; ZenLen 192 gives a 9.5 ms tick.  The driver applies the game's
+; music-volume fades on song ticks, and on menu -> race the game steps the
+; volume once a video frame and stops this song about six frames in: with a
+; 19 ms tick (ZenLen 96) it was stopped at 41 % of its level instead of
+; 27 %, and tests/test_forge_gt_audio.py failed.  Keep the tick under a
+; video frame.
+
+#EchoLength 112
+#EchoVolume 28
+#EchoFeedback 36
+#FirFilter 96 24 8 0 0 0 0 0
+
+@pls lead_pulse_round adsr 14 7 7 0
+@saw lead_saw_round adsr 14 7 7 0
+@arp lead_pulse adsr 15 7 4 22
+@bass bass_synth adsr 15 7 7 16
+@pw gtr_power adsr 15 7 6 20
+@gtr guitar_mute
+@str strings
+@k kick
+@s snare gain F76
+@sf snare gain F104
+@t tom
+@h hat_closed gain F127
+@g shaker gain F60
+@oh hat_open adsr 15 7 7 25
+@cr cymbal adsr 15 7 7 16
+
+; ---- bass: root on the beat, octave off it; one bar on G1, moved with _ ----
+!bo o1 l8 g >g <g >g <g >g <g >g
+!bv o1 l16 g8 >g8 <g8 >g8 <g8 >g8 <g8 >g g
+; ---- bass: the breakdown riff (two bars) and its turnaround on D ----
+!r1 o1 l16 g8 r g r8 r g r8 b- >c r <g f g
+!r2 o1 l16 g8 r g r8 r g r8 >d f r d c <b-
+!c1 o2 l16 c8 r c r8 r c r8 e f r c <b- >c
+!c2 o2 l16 c8 r c r8 r c r8 g b- r g f e
+!rd o2 l16 d8 r d r8 r d r8 d d r <a >c d
+
+; ---- arpeggio: one bar per chord, voiced around G3 - G4 ----
+!ag o3 l16 g b- >d g d <b- g b- >d g d <b- g b- >d g
+!ae o3 l16 g b- >e- g e- <b- g b- >e- g e- <b- g b- >e- g
+!ab o3 l16 f b- >d f d <b- f b- >d f d <b- f b- >d f
+!af o3 l16 f a >c f c <a f a >c f c <a f a >c f
+!ad o3 l16 f+ a >d f+ d <a f+ a >d f+ d <a f+ a >d f+
+!ac o3 l16 g >c e g e c <g >c e g e c <g >c e g
+
+; ---- guitar: the "e-and" chug, off-beat power stabs, the scratch ----
+!gc o3 l16 r g g r r g >d <r r g g r r g >g <r
+!ps o3 l8 r g r g r g r g
+!pt o3 l8 r g r g r g r g16 g16
+!gs o3 l16 r8 g r r g g r r g r8 >d <r g r
+
+; ---- drums ----
+!k4 @k s0,4 s0,4 s0,4 s0,4
+!k5 @k s0,4 s0,4 s0,4 s0,8 s0,8
+!kf @k s0,4 s0,4 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16 @sf s0,16 s0,16
+!kb @k s0,4 @sf s0,8. @k s0,8. s0,8 @sf s0,8. s0,16
+!kc @k s0,8 s0,8 @sf s0,4 @k s0,8 s0,8 @sf s0,8 s0,16 s0,16
+!ks @k s0,8 @sf s0,8 @k s0,8 @sf s0,8 @k s0,8 @sf s0,8 @k s0,8 @sf s0,8
+!kr l16 @sf s0 s0 s0 s0 s0 s0 s0 s0 @t s0 s0 s1 s1 s2 s2 @sf s1 s1
+!kl @k s0,4 s0,4 @sf s0,8 @k s0,8 @t s1,16 s2,16 @sf s0,16 s0,16
+!hq l8 @g s0 @h s0 @s s0 @h s0 @g s0 @h s0 @s s0 @h s0
+!ha l8 @h s0 @oh s0 @s s0 @oh s0 @h s0 @oh s0 @s s0 @oh s0
+!hx l8 @cr s1,4 @s s0 @oh s0 @h s0 @oh s0 @s s0 @oh s0
+!hy l8 @cr s1,4 @s s0 @h s0 @g s0 @h s0 @s s0 @h s0
+!hn l8 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0 @h s0 @oh s0
+!hb l16 @h s0 @g s0 s0 s0 @h s0 @g s0 s0 s0 @h s0 @g s0 s0 s0 @h s0 @g s0 @oh s0,8
+!hz l16 @cr s1,4 @h s0 @g s0 s0 s0 @h s0 @g s0 s0 s0 @h s0 @g s0 @oh s0,8
+
+; ================= A: lead =================
+A @pls V84 p58 E1 l16 MP16,7,24
+A [r1]4
+A L
+; A1: the hook, then room
+A o5 d8. <b-8. >d8 g4. r8 | g8. f8. e-8 <b-4. r8 | >d8. <b-8. >d8 f4. r8 | e-8. d8. c8 <a8 >c4 r8
+A r1 r1 | r4 r8 d8 f8. g8. b-8 | a4. r8 r2
+; A2: the hook, and a second half that climbs
+A o5 d8. <b-8. >d8 g4. r8 | g8. f8. e-8 <b-4. r8 | >d8. <b-8. >d8 f4. r8 | e-8. d8. c8 <a8 >c4 r8
+A d8. <b-8. >d8 g4. r8 | g8. f8. e-8 b-4. r8 | b-8. g8. f8 d4. r8 | d8. c8. <a8 >d4 r4
+; B: four bars out, then a low phrase on the saw
+A @saw V54 MP16,7,24
+A [r1]4
+A o4 r8 e8 g8 >c8 ^4 <b-4 | a4 g8 e8 ^2 | r8 d8 g8 b-8 ^4 g4 | f+2 r2
+; C: the lift
+A o5 b-2. g4 | a2. f4 | g2 ^8 f8 g8 b-8 | >d2. r4
+A <b-2. g4 | >c2. <a4 | f+2. a4 | >d2 r2
+; A3
+A @pls V84 MP16,7,24
+A o5 d8. <b-8. >d8 g4. r8 | g8. f8. e-8 <b-4. r8 | >d8. <b-8. >d8 f4. r8 | e-8. d8. c8 <a8 >c4 r8
+A d8. <b-8. >d8 g4. r8 | g8. f8. e-8 b-4. r8 | b-8. g8. f8 d4. r8 | d8. c8. <a8 >d4 r4
+
+; ================= B: bass =================
+B @bass V135 p64
+B _0 !bo !bo !bo !bv
+B L
+B [_0 !bo _+8 !bo _+3 !bo _-2 !bv ]3 _0 !bo _+8 !bo _+3 !bo _+7 !bv
+B _0 !r1 !r2 !r1 !r2 !c1 !c2 !r1 !rd
+B _+8 !bo _-2 !bo _0 !bo !bv _+8 !bo _-2 !bo _+7 !bo !bv
+B _0 !bo _+8 !bo _+3 !bo _-2 !bv _0 !bo _+8 !bo _+3 !bo _+7 !bv
+
+; ================= C: kick (snare + toms in fills and in the breakdown) =================
+C V120 p64
+C !k4 !k4 !k4 !kf
+C L
+C [!k4 !k4 !k4 !k5 ]3 !k4 !k4 !k4 !kf
+C [!kb !kc ]3 !kb !kf
+C [!k4 ]6 !ks !kr
+C !k4 !k4 !k4 !k5 !k4 !k4 !k4 !kl
+
+; ================= D: hats / back-beat snare / cymbals =================
+D V165 p68
+D !hy !hq !hq !hq
+D L
+D !hy [!hq ]7
+D !hx [!ha ]7
+D !hz [!hb ]7
+D !hx [!ha ]5 !hn !hn
+D !hx [!ha ]6 !hn
+
+; ================= E: muted guitar / power-chord stabs =================
+E @gtr V100 p40 E1
+E r1 r1 _0 !gc !gc
+E L
+E @gtr V100 E1 [_0 !gc _-4 !gc _+3 !gc _-2 !gc ]2
+E @pw V80 E0 _0 !ps _-4 !ps _+3 !ps _-2 !pt _0 !ps _-4 !ps _+3 !ps _-5 !pt
+E @gtr V100 E1 _0 [!gs ]4 _+5 !gs !gs _0 !gs _-5 !gs
+E @pw V80 E0 _0 o2 e-1 f1 g1 g1 e-1 f1 d1 d2. r4
+E _0 !ps _-4 !ps _+3 !ps _-2 !pt _0 !ps _-4 !ps _+3 !ps _-5 !pt
+
+; ================= F: arpeggio =================
+F @arp V56 p88 E1
+F !ag !ag !ag !ag
+F L
+F _0 [!ag !ae !ab !af ]3 !ag !ae !ab !ad
+F [r1]4 !ac !ac !ag !ad
+F !ae !af !ag !ag !ae !af !ad !ad
+F _+12 !ag !ae !ab !af !ag !ae !ab !ad
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @pls V47 p76 E1 l16
+G [r1]4
+G L
+G [r1]8
+G o4 b-8. g8. b-8 >d4. r8 | <b-8. b-8. g8 g4. r8 | b-8. f8. b-8 >d4. r8 | c8. <b-8. a8 f8 a4 r8
+G b-8. g8. b-8 >d4. r8 | <b-8. b-8. >e-8 g4. r8 | f8. d8. d8 <b-4. r8 | a8. a8. f+8 a4 r4
+G [r1]8
+G @saw V32 o5 g2. e-4 | f2. c4 | d2 ^8 r8 r4 | b-2. r4
+G g2. e-4 | a2. f4 | d2. f+4 | a2 r2
+G @pls V47 o4 b-8. g8. b-8 >d4. r8 | <b-8. b-8. g8 g4. r8 | b-8. f8. b-8 >d4. r8 | c8. <b-8. a8 f8 a4 r8
+G b-8. g8. b-8 >d4. r8 | <b-8. b-8. >e-8 g4. r8 | f8. d8. d8 <b-4. r8 | a8. a8. f+8 a4 r4
+
+; ================= H: tambourine / pad (ducked by sound effects) =================
+H V80 p30
+H [r1]4
+H L
+H [r1]8
+H @g l16 [[s1 s1 s1,8]4]8
+H [r1]8
+H @str V56 E1 o4 g1 a1 b-1 b-1 g1 a1 a1 f+2. r4
+H @g V80 E0 l16 [[s1 s1 s1,8]4]8
