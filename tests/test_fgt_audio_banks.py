@@ -1,6 +1,6 @@
 """forge_gt — the audio banks (assets/fgt_audio/banks.json, tools/fgt/audio_banks.py).
 
-runtime: ~1 min (one emulator session) plus a few seconds of static checks;
+runtime: ~2 min (two emulator sessions) plus a few seconds of static checks;
 the compiler checks are skipped without the patched tad-compiler
 (FGT_TAD_COMPILER, ~/toolchains/tad-sf/tad-compiler or on PATH).
 
@@ -22,6 +22,14 @@ What is read, and from where:
                  choreography (the fade-up at frame 260).
   front end      no title or menu code path can queue an effect whose sample
                  a front-end bank leaves out: read from the source (below).
+  front-end      (FGT_FRONT_BLOCK = 1, audit-1 A1-1) every front-end bank
+  reloads        change (title -> DRIVERS, EXIT TO MENU, race -> RESULTS,
+                 RESULTS -> the ending, the ending -> HOME), one session:
+                 the loader's common-data states and the bank byte (a bank
+                 reload, not a song's), a SCREENSHOT of the hold (every
+                 pixel black), and the effect voices' envelopes in the
+                 S-DSP (ENVX) after a menu key 5 and 25 frames past the
+                 fade-in: they must key on (round 2 was silent ~80 frames).
   export         the committed banks_export is what the tool makes (with the
                  compiler); the library files are the README's checksums.
 """
@@ -289,3 +297,147 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
             assert bank0 == bi, f"{song}: asked for from bank {bank0}, not {bank}"
             assert not states & {0x7B, 0x7D}, f"{song} in {bank}: the common data was reloaded ({states})"
             assert before[:len(common)] == ram[:len(common)], f"{song} in {bank}: the common data changed"
+
+
+# --------------------------------------------------------------------------
+# the front end's bank reloads: behind the black, and the menu's effects play
+# --------------------------------------------------------------------------
+TAD_COMMON = (0x7B, 0x7D)           # tad-audio.s TadState: WAITING_FOR_LOADER_COMMON, LOADING_COMMON_AUDIO_DATA
+TAD_PLAYING = (0x81, 0x82)          # PLAYING_SFX, PLAYING
+FX_VOICES = (6, 7)                  # the S-DSP voices of the driver's two effect channels
+PROBE_AFTER = (5, 25)               # frames after the new screen's fade-in ends (audit-1 A1-1's probe)
+PROBE_WINDOW = 12                   # frames from the press in which the effect must key on
+HOLD_SHOT = 20                      # the screenshot of the hold: this many frames into the common data
+
+
+def fx_env(s) -> int:
+    """The effect voices' envelopes (ENVX) in the S-DSP, the larger."""
+    from machine import MemoryType
+    r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
+    return max(r[v * 16 + 8] for v in FX_VOICES)
+
+
+def tad_state(s) -> int:
+    return s.u8("ES_TAD_BSS", None, 2)
+
+
+def screen_settled(s) -> bool:
+    """The scene manager running the scene (phase 0), no fade ramping and no
+    page reload pending: the new screen's fade-in is over."""
+    return (s.u8("ES_SM_CTL", None, 2) == 0 and s.u8("ES_FADE_CTL", None, 1) == 0
+            and s.u16("US_MRELOAD", "menu") == 0)
+
+
+def through_bank_reload(s, what: str, shots: Path):
+    """From the frame a front-end transition was set off, frame by frame
+    until its new screen's fade-in has ended. It must be a BANK reload (the
+    loader in its common-data states, the bank byte changed); the screen
+    must be black while the common data loads (a screenshot HOLD_SHOT frames
+    into it: every pixel 0); and the song must be playing once the screen is
+    up."""
+    bank0 = s.u8("ES_TAD_BANKS")
+    common, black = 0, None
+    for _ in range(1500):
+        s.m.advance(1)
+        st = tad_state(s)
+        if st in TAD_COMMON:
+            common += 1
+            if common == HOLD_SHOT:
+                img = s.screenshot(shots / f"hold_{what}.png")
+                black = img.convert("L").getextrema()[1]
+        if common and st in TAD_PLAYING and screen_settled(s):
+            break
+    else:
+        raise AssertionError(f"{what}: the new screen never settled")
+    assert common >= HOLD_SHOT, f"{what}: no bank reload ({common} frames in the loader's common-data states)"
+    assert s.u8("ES_TAD_BANKS") != bank0, f"{what}: the bank did not change"
+    assert black == 0, f"{what}: the screen was not black while the bank reloaded (brightest pixel {black})"
+
+
+def effects_play_at_once(s, what: str, key: str):
+    """The probe: `key` (a menu sound) pressed PROBE_AFTER frames after the
+    fade-in ended; an effect voice must key on (its envelope up from rest in
+    the S-DSP) within PROBE_WINDOW frames of each press."""
+    t = 0
+    for after in PROBE_AFTER:
+        s.m.advance(after - t)
+        assert fx_env(s) == 0, f"{what} +{after}: an effect was already sounding"
+        s.m.advance(2, pad1={key: True})
+        env = [fx_env(s)]
+        for _ in range(PROBE_WINDOW - 2):
+            s.m.advance(1)
+            env.append(fx_env(s))
+        t = after + PROBE_WINDOW
+        assert max(env) > 0, f"{what}: {key.upper()} {after} frames after the fade-in played no effect ({env})"
+
+
+def test_every_front_end_bank_reload_finishes_behind_the_black_and_the_menus_effects_play(built, tmp_path):
+    """FGT_FRONT_BLOCK = 1 (audit-1 A1-1). Every front-end transition that
+    changes the audio bank: title -> DRIVERS, the pause's EXIT TO MENU ->
+    EVENTS, race -> RESULTS, RESULTS -> the ending (the title's bank) and
+    the ending -> HOME (the menu's). Each reload runs behind the black (a
+    screenshot of the hold is black, the bank changes, the song plays when
+    the screen is up), and the new screen's menu sounds play from its first
+    second: the effect voices key on in the S-DSP 5 and 25 frames after the
+    fade-in (in round 2 a live menu was silent for ~80 frames there). The
+    GRAND FINAL is forced home by its lap count (test_forge_gt_ending's
+    way); the cars are not moved."""
+    import fgt_drive as D
+    import play
+    import test_forge_gt_ending as E
+    with D.Session() as s:
+        g = s.g
+        # ---- title -> DRIVERS (title bank -> menu bank) ---------------------
+        g.pass_intro(at=60)
+        s.m.advance(28)
+        s.m.advance(2, pad1={"start": True})
+        through_bank_reload(s, "title-drivers", tmp_path)
+        assert s.u8("US_PAGE") == play.MP_FILE
+        effects_play_at_once(s, "DRIVERS", "down")
+        for _ in range(2):
+            g.tap("up")
+        g.pick_driver(0, "JRX")
+        g.poke_career(credits=500000, model=7, parts=0, prog=E.GF)
+        s.m.advance(240)
+        # ---- the pause's EXIT TO MENU -> EVENTS (race bank -> menu bank) ----
+        g.enter_event(0, settle=2)
+        while g.race("US_PHASE") != 1:
+            s.m.advance(1)
+        s.m.advance(120)
+        g.tap("start", settle=8)
+        for _ in range(2):
+            g.tap("down", settle=8)
+        s.m.advance(2, pad1={"a": True})
+        through_bank_reload(s, "exit-events", tmp_path)
+        assert s.u8("US_PAGE") == E.MP_EVENTS
+        effects_play_at_once(s, "EVENTS", "down")
+        g.tap("b", settle=70)
+        assert s.u8("US_PAGE") == play.MP_HOME
+        # ---- race -> RESULTS (race bank -> menu bank): the GRAND FINAL won -
+        g.enter_event(E.GF, settle=2)
+        while g.race("US_PHASE") != 1:
+            s.m.advance(1)
+        s.m.advance(30)
+        laps = s.u8("US_LAPS")
+        s.m.write_bytes(D.W, E.car_field(s, "LAP", 0), bytes([laps + 1, 0]))
+        through_bank_reload(s, "race-results", tmp_path)
+        assert s.u8("US_PAGE") == E.MP_RESULTS
+        effects_play_at_once(s, "RESULTS", "down")
+        for _ in range(2):
+            g.tap("up")
+        # ---- RESULTS -> the ending (menu bank -> title bank) ----------------
+        s.m.advance(2, pad1={"a": True})
+        through_bank_reload(s, "results-ending", tmp_path)
+        assert s.u8("US_PAGE") == E.MP_END
+        effects_play_at_once(s, "the ending", "start")
+        # ---- the ending -> HOME (title bank -> menu bank) -------------------
+        for _ in range(1500):
+            if s.u8("US_PAGE") != E.MP_END:
+                break
+            if screen_settled(s):
+                s.m.advance(2, pad1={"start": True})
+            else:
+                s.m.advance(1)
+        through_bank_reload(s, "ending-home", tmp_path)
+        assert s.u8("US_PAGE") == play.MP_HOME
+        effects_play_at_once(s, "HOME", "down")
