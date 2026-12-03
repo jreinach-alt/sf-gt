@@ -108,3 +108,27 @@ The fixes:
 About 2.5 hours of reruns, because each module run takes 30 minutes.
 Diagnose from `tests/fgt_engine_probe.py race` traces (two at once), not
 from module runs.
+
+### The capture build's code drifted from the shipping build's with the table head (surprise, LOW)
+
+The export sized its table head (the tables ahead of the loader and driver
+binaries in `$01:8100`) to each export's own tables. The race banks' stings
+doubled the shipping tables, which pushed the head from 2 KB to 4 KB; the
+silent build's tables still fitted 2 KB. The loader and driver binaries then
+sat at different addresses in the two ROMs. `Tad_Init` (ROM0) holds those
+addresses, so `make rom0-check FGT_ROM0_ALSO=build/forge_gt_silent.sfc`
+failed with "CODE differs". The head is now a fixed 4 KB, and the export
+refuses to build if the tables outgrow it. About 15 minutes; the gate
+caught it. Separately, ld65 warns that `Tad_Loader_Bin` / `Tad_AudioDriver_Bin`
+are exported far and imported absolute. This is harmless (the values are
+used whole) and has been there since the first banked export.
+
+### Per-bank sting variants needed one tool change, not a game change (easy, LOW)
+
+`banks.json` bank entries now take `{"name", "dir", "mml"}`, so each race
+bank compiles its own `win` / `lose` from `songs/<race>/mml/win_<race>.mml`
+under the ids the game already queues. Song→bank membership was already a
+mask, so the flag's sting resolves to the loaded race bank with no reload,
+and the CPU-side code and timing are int23's. The composer's check builds
+and the repo's banks are byte for byte the same (common data and every
+song).
