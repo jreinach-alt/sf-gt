@@ -148,6 +148,18 @@ exit:
     jsl ::Tad_Process
     jsr ::Tad_IsSongLoaded
     bcc @finish
+@ready:                                 ; ...and the driver up and reporting
+    .a8                                 ; (its first acknowledgement): the race's
+    .i16                                ; first engine handshake then takes the
+    jsr ::Tad_GetSfxIds                 ; same frames whatever sub-frame the
+    bcc @ready                          ; load ended on
+    ; ...and the next scene entered at a frame's vertical blank, not wherever
+    ; the loader's last handshake left the frame: the race's enter then ends,
+    ; and its first tick runs, on the same frame every time
+:   lda a:$4212                         ; HVBJOY: bit 7 in the vertical blank
+    bmi :-
+:   lda a:$4212
+    bpl :-
     ldx #FGT_SONG_SLICE
     jsr ::Tad_SetTransferSize
     rep #$20
