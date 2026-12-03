@@ -304,9 +304,25 @@ def song_ids() -> dict:
 
 
 def loaded_songs(s: Session, songs: dict) -> set:
-    """The songs whose data is in the audio CPU's memory right now."""
+    """The songs whose data is in the audio CPU's memory right now: where
+    the driver loads a song, right after (word-aligned) the common audio data of the bank
+    that is resident (since the library swap a bank change leaves an older,
+    longer song's bytes further up, so "anywhere in memory" no longer says
+    loaded)."""
+    import audio_banks_export as X
+    c = X.load_committed()
     ram = bytes(s.m.read_bytes(MemoryType.SpcRam, 0, 65536))
-    return {name for name, data in songs.items() if data in ram}
+    at = X.AB.DRIVER_END
+    names = {int(i): n for n, i in song_ids().items()}
+    out = set()
+    for bank, common in enumerate(c["commons"]):
+        if ram[at:at + len(common)] != common:
+            continue
+        song_at = (at + len(common) + 1) & ~1         # (the loader word-aligns it)
+        for (sid, b), data in c["songs"].items():
+            if b == bank and ram[song_at:song_at + len(data)] == data:
+                out.add(names[sid])
+    return out
 
 
 def test_every_screen_and_every_circuit_plays_its_own_song():

@@ -110,8 +110,8 @@ def test_on_the_title_the_music_is_silent_and_in_the_menu_the_blips_sound(built)
         r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
         return [(r[v * 16 + 4], r[v * 16 + 8], r[v * 16 + 9]) for v in range(8)]
 
-    old = D.ROM
-    D.ROM = ROM
+    old, old_md5 = D.ROM, D.BUILT_MD5
+    D.ROM, D.BUILT_MD5 = ROM, None          # (another module's build check is the shipping ROM's)
     try:
         with D.Session() as s:
             s.g.pass_intro(at=60)
@@ -129,7 +129,7 @@ def test_on_the_title_the_music_is_silent_and_in_the_menu_the_blips_sound(built)
                     blips.append(voices(s))
                     s.m.advance(1)
     finally:
-        D.ROM = old
+        D.ROM, D.BUILT_MD5 = old, old_md5
     live = [out for f in title for (src, env, out) in f[:6] if env > 0]
     assert len(live) > 240, f"the title song's voices were live on {len(live)} voice-frames"
     assert all(out == 0 for out in live), "a music voice output a sample"

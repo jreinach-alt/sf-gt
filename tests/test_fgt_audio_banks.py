@@ -245,8 +245,16 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
             else:
                 raise AssertionError(f"{song} never played")
             seen[song] = bytes(s.m.read_bytes(A, COMMON_AT, 65536 - COMMON_AT))
+    import audio_banks_export as X
+    committed = X.load_committed()
+    names = [b["name"] for b in committed["banks"]]
     for song, ram in seen.items():
         bank = home_bank(song)
+        bi = names.index(bank["name"])
+        common = committed["commons"][bi]
+        data = committed["songs"][(ids[song], bi)]
+        at = (COMMON_AT + len(common) + 1 & ~1) - COMMON_AT    # (the loader word-aligns it)
+        assert ram[at:at + len(data)] == data, f"{song}: its data is not where the driver loads it"
         if bank.get("base_all"):
             assert ram[:len(old)] == old, f"{song}: audio RAM is not the old bank's common data"
             continue
