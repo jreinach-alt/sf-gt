@@ -246,3 +246,35 @@ worktree: heredoc-built scripts, `for` loops that start background jobs,
 python one-liners reading files outside it, and `git` with `-S` or
 `$(...)`. Write the script with the editor tool, then run it as one plain
 command. About 10 minutes over the round.
+
+## Round 3: audit-2 (2026-12-03)
+
+Audit report: `docs/audit/forge_gt-libswap-audit-2.md` (audit-1:
+`docs/audit/forge_gt-libswap-audit-1.md`). Verdict REMEDIATION VERIFIED.
+
+### The session scratchpad is shared with other agents (surprise, MEDIUM)
+
+The scratch directory an agent is handed is the session's, not the agent's:
+it already held earlier agents' frozen builds and Mesen homes (`fz_new`,
+`fz_int23`, `mh_b`, `mh_c`, ...). Copying into a name that already existed
+(`cp -r src fz_new/assets`) nested a copy inside another agent's frozen
+build, and was caught and undone only by listing timestamps. Work in a
+subdirectory named for the agent and the round (this audit used one), and
+`ls` a name before creating it. About 10 minutes.
+
+### Machine.screenshot's spent frame halves a naive per-frame capture (clunky, LOW)
+
+The round-3 cut above covers hooking `advance`. The other side of it: a
+probe that does `advance(1)` and then `screenshot()` each iteration sees
+every OTHER frame (the PPU frame counter steps by 2), so a 51-frame black
+hold read as 26 captures. Capture back-to-back with no `advance` between
+(the capture is the frame's advance) to see every frame; a probe that
+must press a pad on a frame cannot capture that frame. About 15 minutes.
+
+### `test_forge_gt_race_rules.py` runs for 26 minutes, not "~3 min" (clunky, LOW)
+
+Its header says ~3 min plus several minutes of parked fields "three
+emulators at once". On a shared machine with two other emulator processes
+it took 26 min 17 s, and its three internal emulators count against the
+machine's process cap. Budget it as a long module, and do not run it beside
+two other emulator jobs.
