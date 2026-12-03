@@ -158,19 +158,21 @@ class Career:
         """Until scene `sid` is current, then `settle` frames (the fade in).
         The scene byte is the new scene's from the frame its enter starts.
         A menu entered while an audio bank reloads holds its enter behind
-        the blank screen for ~50 frames (FGT_FRONT_BLOCK): if the switch
-        (phase 2) is still running after `settle`, wait for it to end and
-        settle again. Only the menu (scene 1) is held so; every other wait
-        (the race's enter takes ~6 frames, past a short `settle`) keeps the
-        timing it always had."""
+        the blank screen for ~45-50 frames (FGT_FRONT_BLOCK): if the
+        transition (the switch, phase 2, or its fade-in, 3) is still running
+        after `settle`, wait for the scene to run (phase 0) and settle
+        again. (A PAL hold is shorter in frames, so a `settle` of 40 can end
+        inside the fade-in, where the menu reads no keys.) Only the menu
+        (scene 1) is held so; every other wait (the race's enter takes ~6
+        frames, past a short `settle`) keeps the timing it always had."""
         ph = self.sym("ES_SM_CTL")["start"] + 2
         for _ in range(max_frames):
             if self.scene() == sid:
                 self.m.advance(settle)      # the fade in
-                if sid == 1 and self.m.read_bytes(W, ph, 1)[0] == 2:
+                if sid == 1 and self.m.read_bytes(W, ph, 1)[0] != 0:
                     for _ in range(max_frames):
                         self.m.advance(1)
-                        if self.m.read_bytes(W, ph, 1)[0] != 2:
+                        if self.m.read_bytes(W, ph, 1)[0] == 0:
                             break
                     self.m.advance(settle)
                 return
