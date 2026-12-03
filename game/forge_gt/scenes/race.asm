@@ -138,10 +138,12 @@ enter:
     lda #((1 << ES_H_BGM_CH) | (1 << ES_H_TMI_CH) | (1 << ES_H_FGT_M7AB_CH) | (1 << ES_H_FGT_M7CD_CH) | (1 << ES_H_FGT_GR_CH) | (1 << ES_H_FGT_GG_CH) | (1 << ES_H_FGT_GB_CH) | (1 << ES_H_FGT_SKY_HOFS_CH))
     sta z:ES_SM_NMI+2                   ; HDMAEN shadow
     ; ---- the track's music: each circuit's own (main.asm fgt_track_song).
-    ; The menu began loading it as it faded out, so this is a no-op unless
-    ; the scene was entered some other way ---------------------------------------
-    ldx #FGT_RACE_SLICE                 ; a bank's reload runs on over the
-    jsr ::Tad_SetTransferSize           ; grid: a slice its frames can afford
+    ; The menu's exit loaded it, bank and all, so this is a no-op unless the
+    ; scene was entered some other way: RESTART RACE, whose song (the same,
+    ; asked for in the fade-out) loads on at the menus' FGT_SONG_SLICE, as in
+    ; int23 (at FGT_RACE_SLICE it took 11 frames, not 3, and the restarted
+    ; race's music came 8 frames late: audit-1 A1-4). Only a bank's reload
+    ; run on over the grid takes the slice its frames can afford ---------------
     rep #$20
     .a16
     lda f:US_TRACK_LONG
@@ -151,6 +153,12 @@ enter:
     .a8
     lda a:::fgt_track_song, x
     jsr ::Tad_LoadSongIfChanged
+    jsr ::Tad_IsLoadingCommonAudioData
+    bcc :+
+    ldx #FGT_RACE_SLICE
+    jsr ::Tad_SetTransferSize
+:   .a8
+    .i16
     jsr ::fade_start_in
     rep #$20
     .a16

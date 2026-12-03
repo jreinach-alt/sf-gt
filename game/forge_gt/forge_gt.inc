@@ -452,11 +452,12 @@ FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a bank's reload
 ; int24 (libswap round 3); 0 is libswap round 2.
 FGT_FRONT_BLOCK = 1
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
-FGT_RACE_SLICE  = 384           ; ...in the race scene before the green (a load
-                                ; the menu's exit did not finish: the audio CPU
-                                ; takes ~0.32 line a byte, and 512 bytes ran the
-                                ; grid's frames past their end, a skipped frame
-                                ; each)
+FGT_RACE_SLICE  = 384           ; ...a bank's reload in the race scene before
+                                ; the green (one the menu's exit did not finish:
+                                ; the audio CPU takes ~0.32 line a byte, and 512
+                                ; bytes ran the grid's frames past their end, a
+                                ; skipped frame each). A song-only load there
+                                ; (RESTART RACE) keeps FGT_SONG_SLICE, as int23
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_STING_SLICE = 1 << 6        ; ...while the race runs on after the flag: the
                                 ; sting loads under a running race, and the
