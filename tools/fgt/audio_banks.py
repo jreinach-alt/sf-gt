@@ -219,8 +219,11 @@ def _digest(path):
 # ---------------------------------------------------------------------------
 # a bank's project
 # ---------------------------------------------------------------------------
-def song_source(song, song_dir):
-    """(mml path, {instrument name: (kind, entry with _abs)}) for one song."""
+def song_source(song, song_dir, mml_name=None):
+    """(mml path, {instrument name: (kind, entry with _abs)}) for one song.
+    `mml_name`: the MML file's name in the directory when it is not the
+    song's (a per-bank variant: `win_race_a.mml` played as `win`)."""
+    mml_name = mml_name or song
     if song_dir is None:
         proj, base = base_project(), AUDIO
         src = [s["source"] for s in proj["songs"] if s["name"] == song]
@@ -230,9 +233,9 @@ def song_source(song, song_dir):
     else:
         base = os.path.abspath(song_dir)
         proj = _load(os.path.join(base, "fgt.terrificaudio"))
-        mml = os.path.join(base, "mml", song + ".mml")
+        mml = os.path.join(base, "mml", mml_name + ".mml")
         if not os.path.exists(mml):
-            mml = os.path.join(base, song + ".mml")
+            mml = os.path.join(base, mml_name + ".mml")
     ents = _entries(proj)
     used = {}
     for name in mml_instruments(mml):
@@ -270,8 +273,8 @@ def make_bank(out, songs, effects, silent=False, base_all=False):
 
     # the songs' instruments, union by name (alike, or an error)
     song_ents, echo = {}, {}
-    for song, sdir in songs:
-        mml, used = song_source(song, sdir)
+    for song, sdir, *mname in songs:
+        mml, used = song_source(song, sdir, mname[0] if mname else None)
         echo[song] = echo_bytes(mml)
         ren = {}
         for name, ke in used.items():
@@ -373,11 +376,11 @@ def make_bank(out, songs, effects, silent=False, base_all=False):
     proj = {k: v for k, v in base.items() if k not in ("instruments", "samples", "songs")}
     proj["instruments"] = insts
     proj["samples"] = samps
-    proj["songs"] = [{"name": s, "source": "mml/%s.mml" % s} for s, _ in songs]
+    proj["songs"] = [{"name": e[0], "source": "mml/%s.mml" % e[0]} for e in songs]
     with open(os.path.join(out, "fgt.terrificaudio"), "w") as f:
         json.dump(proj, f, indent=1)
         f.write("\n")
-    return {"songs": [s for s, _ in songs], "echo": echo}
+    return {"songs": [e[0] for e in songs], "echo": echo}
 
 
 def compile_bank(out, info, tc=None):
@@ -459,8 +462,8 @@ def _song_arg(tok, song=None):
 def cmd_check(a):
     songs = [_song_arg(t, a.song if i == 0 else None) for i, t in enumerate(a.dirs)]
     first = songs[0][0]
-    effects = a.effects or ("front" if all(default_effects(n) == "front" for n, _ in songs) else "race")
-    out = a.out or os.path.join(BUILD, "check_" + "_".join(n for n, _ in songs))
+    effects = a.effects or ("front" if all(default_effects(n) == "front" for n, *_ in songs) else "race")
+    out = a.out or os.path.join(BUILD, "check_" + "_".join(n for n, *_ in songs))
     info = make_bank(out, songs, effects)
     print("bank project: %s  (effects: %s)" % (out, effects))
     rows = compile_bank(out, info)
@@ -480,14 +483,28 @@ def cmd_check(a):
     return 0 if ok else 1
 
 
+def layout_song(lay, e):
+    """A bank's song entry: a name (its directory from `song_dirs`, or the
+    committed project's old voices), or {"name", "dir", "mml"}: this bank's
+    own version of the song (a sting written on the bank's voices: `win`
+    from `songs/race_a/mml/win_race_a.mml`), the id the game asks for kept."""
+    if isinstance(e, dict):
+        return (e["name"], os.path.join(AUDIO, e["dir"]), e.get("mml"))
+    d = lay.get("song_dirs", {}).get(e)
+    return (e, os.path.join(AUDIO, d) if d else None, None)
+
+
+def bank_song_names(b):
+    return [e["name"] if isinstance(e, dict) else e for e in b["songs"]]
+
+
 def build_layout(silent=False, root=None):
     """Every bank of banks.json under `root`; [(bank, rows)]."""
     lay = layout()
     root = root or os.path.join(BUILD, "silent" if silent else "banks")
     res = []
     for b in lay["banks"]:
-        songs = [(s, os.path.join(AUDIO, lay["song_dirs"][s]) if s in lay.get("song_dirs", {}) else None)
-                 for s in b["songs"]]
+        songs = [layout_song(lay, e) for e in b["songs"]]
         out = os.path.join(root, b["name"])
         info = make_bank(out, songs, b["effects"], silent=silent, base_all=b.get("base_all", False))
         rows = compile_bank(out, info)

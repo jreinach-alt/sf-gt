@@ -12,21 +12,27 @@
 #EchoFeedback 52
 #FirFilter 80 32 12 4 0 0 0 0
 
-@horn lead_soft adsr 12 7 7 0
+@horn strings adsr 12 7 7 0
+@hsin sine adsr 12 7 7 0
 @vib bell
-@bass bass_finger
+@bass bass_slap adsr 14 3 5 13
 @M chord_maj7
 @m chord_m7
 @o chord_m7b5
 @str strings
 
-A @horn V120 p58 E1 l8 MP14,3,10
+A @horn V59 p58 E1 l8 MP14,3,10
 A o5 f4 e d e4. d | c2. r4
 
-B @vib V95 p84 E1 l8
+; the horn line: the race's violin, soft, in unison with the game's own sine (resident with
+; the effects) on D, free in this sting -- the pair is as round as the horn above 3 kHz
+D @hsin V62 p64 E1 l8 MP14,3,10
+D o5 f4 e d e4. d | c2. r4
+
+B @vib V87 p84 E1 l8
 B o5 r2 r4 r g | >e2. r4
 
-C @bass V150 p64
+C @bass V210 p64
 C o2 d2 g2 | c2. r4
 
 E V118 p42 E1

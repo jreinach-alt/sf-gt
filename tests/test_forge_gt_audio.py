@@ -292,7 +292,7 @@ def export_songs() -> dict:
     ids = {name: int(i) for name, i in song_ids().items()}
     home = {}
     for bi, b in enumerate(c["banks"]):
-        for name in b["songs"]:
+        for name in X.AB.bank_song_names(b):
             home.setdefault(name, bi)
     out = {name: c["songs"][(ids[name], bi)] for name, bi in home.items()}
     assert all(len(b) > 64 for b in out.values()) and len(set(out.values())) == len(out)

@@ -75,7 +75,7 @@ def test_the_songs_and_the_effects_are_the_layouts_and_the_committed_projects(ba
     lay = AB.layout()
     for (b, rows, out), lb in zip(banks, lay["banks"]):
         proj = json.loads((Path(out) / "fgt.terrificaudio").read_text())
-        assert [s["name"] for s in proj["songs"]] == lb["songs"]
+        assert [s["name"] for s in proj["songs"]] == AB.bank_song_names(lb)
         for k in ("high_priority_sound_effects", "sound_effects", "low_priority_sound_effects",
                   "default_sfx_flags"):
             assert proj[k] == base[k], (b["name"], k)

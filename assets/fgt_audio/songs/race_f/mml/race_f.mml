@@ -40,7 +40,7 @@
 @r rim gain F90
 @h hat_closed gain F127
 @g shaker gain F60
-@oh hat_open adsr 15 7 7 25
+@oh cymbal adsr 15 7 7 26
 @cr cymbal adsr 15 7 7 16
 
 ; ---- bass: one bar on Bb1 (root root fifth root | root octave root fifth) ----
@@ -60,8 +60,8 @@
 !db @k s0,4 @s s0,8 @k s0,8 r8 @k s0,8 @s s0,4
 !dc @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,8 s0,16 s0,16
 !dx @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s1,8
-!hh l16 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @oh s0,8
-!hc l16 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @oh s0,8
+!hh l16 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 V30 @oh N30,8 V150
+!hc l16 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 V30 @oh N30,8 V150
 
 ; ================= A: lead =================
 A @pls V84 p58 E1 l8 MP16,5,16

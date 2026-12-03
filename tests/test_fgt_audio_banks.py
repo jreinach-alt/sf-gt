@@ -6,17 +6,16 @@ the compiler checks are skipped without the patched tad-compiler
 
 What is read, and from where:
 
-  residency      for every song, once the driver plays it: the audio CPU's
-                 RAM (SpcRam) from $10E8, the common audio data. A song of the
-                 old bank: byte for byte the int23 export's common data (the
-                 committed assets/fgt_audio/export/tad_audio_data.bin, which
-                 this branch does not link). A library song: every library
-                 BRR its project names is in audio RAM byte for byte (the
-                 committed files under assets/fgt_audio/library), and, with
-                 the compiler, the whole of its bank's common data is
-                 tad-compiler's. Each song is asked for through US_SONG_NEXT,
-                 the game's own path (fgt_music_tick -> Tad_LoadSong), from
-                 the menu.
+  residency      all eleven songs and the twelve stings (each race bank's own
+                 win / lose), once the driver plays each: the audio CPU's RAM
+                 (SpcRam) from $10E8: the bank's common data (the committed
+                 export's, and with the compiler the compiler's), every
+                 library BRR the bank's version of the song names (the
+                 committed files under assets/fgt_audio/library), and the
+                 song's data where the driver loads it. Asked for through
+                 US_SONG_NEXT, the game's own path (fgt_music_tick ->
+                 Tad_LoadSong), from the menu. A sting asked for in its race's
+                 bank never reloads (the loader's states, the bank, the bytes).
   first note     the title's: the first frame after power-on that a music
                  voice (0-5) has a live envelope in the S-DSP, pinned at 95
                  (int23's) so the hook (2.8 s in) lands on the intro's
@@ -59,19 +58,9 @@ def song_ids():
     return {m.group(1): int(m.group(2)) for m in re.finditer(r"^\s*(\w+)\s*=\s*(\d+)", body, re.M)}
 
 
-def int23_common() -> bytes:
-    """The int23 export's common audio data (item 0 of its data table)."""
-    asm = (AUDIO / "export" / "tad_audio_data.asm").read_text()
-    b = (AUDIO / "export" / "tad_audio_data.bin").read_bytes()
-    table = int(re.search(r"Tad_DataTable := __Tad_AudioData_0 \+ (\d+)", asm).group(1))
-    code = int(re.search(r"\.sizeof\(LoadAudioData\) = (\d+)", asm).group(1))
-    off = [int.from_bytes(b[table + 3 * i:table + 3 * i + 3], "little") - code for i in range(2)]
-    return b[off[0]:off[1]]
-
-
 def home_bank(song: str) -> dict:
     for b in AB.layout()["banks"]:
-        if song in b["songs"]:
+        if song in AB.bank_song_names(b):
             return b
     raise AssertionError(song)
 
@@ -216,51 +205,87 @@ def test_the_titles_first_note_is_on_frame_95_and_the_hook_on_the_choreography(b
         assert brr_body(p) in ram, f"{p.name} is not in audio RAM under the title"
 
 
+def bank_library_brrs(bank: dict, song: str) -> list[Path]:
+    """The library files a bank's version of `song` names (its @ lines)."""
+    lay = AB.layout()
+    for e in bank["songs"]:
+        name, d, m = AB.layout_song(lay, e)
+        if name == song and d is not None:
+            _mml, used = AB.song_source(name, d, m)
+            return sorted({Path(e2["_abs"]).resolve() for _k, e2 in used.values()
+                           if "/library/" in e2["_abs"]})
+    return []
+
+
 def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
+    """All eleven songs and the twelve stings (each race bank's own `win` and
+    `lose`), each asked for through US_SONG_NEXT (the game's own path), read
+    in the audio CPU's RAM once the driver plays it: the bank's common data
+    (the compiler's, with the compiler; else the committed export's), every
+    library BRR the bank's version of the song names, and the song's data
+    where the driver loads it. A race song reloads its own bank; its stings,
+    asked for after it, NEVER reload: the S-CPU's loader state never enters
+    the common-data states, the bank does not change, and the common data in
+    audio RAM is the same bytes before and after."""
     import fgt_drive as D
     from machine import MemoryType
     W, A = MemoryType.SnesWorkRam, MemoryType.SpcRam
     ids = song_ids()
-    old = int23_common()
+    import audio_banks_export as X
+    committed = X.load_committed()
+    banks = committed["banks"]
+    names = [b["name"] for b in banks]
     compiled = {}
     if have_compiler():
         for b, rows, out in AB.build_layout():
             compiled[b["name"]] = (Path(out) / "common.bin").read_bytes()
-    order = ["race_a", "garage", "race_b", "results", "race_c", "title", "race_d", "win",
-             "garage", "race_e", "lose", "race_f", "results"]
-    seen = {}
+    plan = []                                     # (song, the bank it must play in, a sting?)
+    for r in ("race_a", "race_b", "race_c", "race_d", "race_e", "race_f"):
+        plan += [(r, r, False), ("win", r, True), ("lose", r, True)]
+        if r == "race_c":
+            plan += [("title", "title", False)]
+        if r == "race_e":
+            plan += [("garage", "menu", False), ("results", "menu", False)]
+    seen = []
     with D.Session() as s:
         s.g.pass_intro()
         s.g.tap("start")
         s.g.wait_scene(D.SCENE_MENU)
         s.g.pick_driver(0)
         s.m.advance(200)
-        for song in order:
+        for song, bank, sting in plan:
+            before = bytes(s.m.read_bytes(A, COMMON_AT, 65536 - COMMON_AT))
+            bank0 = s.m.read_bytes(W, s.at("ES_TAD_BANKS"), 1)[0]
             s.m.write_bytes(W, s.at("US_SONG_NEXT"), bytes([ids[song] + 1]))
+            states = set()
             for _ in range(600):
                 s.m.advance(1)
                 b = s.m.read_bytes(W, s.at("ES_TAD_BSS"), 16)
+                states.add(b[2])
                 if s.u8("US_SONG_NEXT") == 0 and b[2] in (0x81, 0x82) and b[12] == ids[song]:
                     break
             else:
-                raise AssertionError(f"{song} never played")
-            seen[song] = bytes(s.m.read_bytes(A, COMMON_AT, 65536 - COMMON_AT))
-    import audio_banks_export as X
-    committed = X.load_committed()
-    names = [b["name"] for b in committed["banks"]]
-    for song, ram in seen.items():
-        bank = home_bank(song)
-        bi = names.index(bank["name"])
+                raise AssertionError(f"{song} in bank {bank} never played")
+            ram = bytes(s.m.read_bytes(A, COMMON_AT, 65536 - COMMON_AT))
+            bank1 = s.m.read_bytes(W, s.at("ES_TAD_BANKS"), 1)[0]
+            seen.append((song, bank, sting, ram, before, bank0, bank1, states))
+    assert len(seen) == 9 + 12                  # nine songs (the stings counted below) + twelve stings
+    for song, bank, sting, ram, before, bank0, bank1, states in seen:
+        bi = names.index(bank)
+        assert bank1 == bi, f"{song}: bank {bank1} loaded, not {bank} ({bi})"
         common = committed["commons"][bi]
+        assert ram[:len(common)] == common, f"{song}: audio RAM is not bank {bank}'s common data"
+        if bank in compiled:
+            assert ram[:len(compiled[bank])] == compiled[bank], f"{song}: not the compiler's {bank}"
         data = committed["songs"][(ids[song], bi)]
         at = (COMMON_AT + len(common) + 1 & ~1) - COMMON_AT    # (the loader word-aligns it)
-        assert ram[at:at + len(data)] == data, f"{song}: its data is not where the driver loads it"
-        if bank.get("base_all"):
-            assert ram[:len(old)] == old, f"{song}: audio RAM is not the old bank's common data"
-            continue
-        for p in library_brrs(song):
-            assert brr_body(p) in ram, f"{song}: {p.name} is not in audio RAM"
-        assert ram[:len(old)] != old, f"{song}: the old bank is loaded"
-        if bank["name"] in compiled:
-            c = compiled[bank["name"]]
-            assert ram[:len(c)] == c, f"{song}: audio RAM is not bank {bank['name']}'s common data"
+        assert ram[at:at + len(data)] == data, f"{song} in {bank}: its data is not where the driver loads it"
+        brrs = bank_library_brrs(banks[bi], song)
+        assert brrs, f"{song} in {bank}: no library voice found"
+        for p in brrs:
+            assert brr_body(p) in ram, f"{song} in {bank}: {p.name} is not in audio RAM"
+        if sting:
+            # the race bank was loaded by the race song just before: no reload
+            assert bank0 == bi, f"{song}: asked for from bank {bank0}, not {bank}"
+            assert not states & {0x7B, 0x7D}, f"{song} in {bank}: the common data was reloaded ({states})"
+            assert before[:len(common)] == ram[:len(common)], f"{song} in {bank}: the common data changed"

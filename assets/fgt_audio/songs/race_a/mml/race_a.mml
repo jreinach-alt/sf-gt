@@ -1,0 +1,134 @@
+#Title Race A - Open Road
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 144
+#Timer 90
+
+; Coast and alpine circuits: 148 BPM, A major, bright and driving.
+; 4-bar intro, then a 32-bar loop (52 s): theme, theme with a harmony line,
+; a broader middle eight on brass, and a call-and-answer build.
+;
+; A lead  B slap bass  C kick/snare  D hats  E chord stabs  F muted guitar
+; G lead harmony  H tambourine + pad      (G and H are ducked by sound
+; effects -- the engine note lives on H for the whole race -- so nothing
+; structural is on them.)
+;
+; The lead and its harmony line are on the round, soft-front voices, with
+; the late slow vibrato, at the front end's level (README, "The front of the
+; note"); the notes are those of mml/alt_v1/race_a.mml.
+;
+; ZenLen 144 with timer 90 is the same 148 BPM as before on an 11.25 ms tick
+; (it was 16.875 ms, a quarter of a millisecond over a video frame): the
+; game's music-volume fades are applied on song ticks.
+
+#EchoLength 80
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@saw lead_saw_round adsr 14 7 7 0
+@brs brass adsr 14 7 7 0
+@bass bass_slap adsr 15 7 7 14
+@M chord_maj7 adsr 15 7 5 20
+@m chord_m7 adsr 15 7 5 20
+@o chord_m7b5 adsr 15 7 5 20
+@gtr guitar_mute
+@str strings
+@k kick
+@s snare gain F110
+@t tom
+@h hat_closed gain F127
+@g hat_ghost gain F60
+@oh cymbal adsr 15 7 7 26
+@cr cymbal adsr 15 7 7 16
+
+; bass: one bar on A, moved with the driver transpose ( _ )
+!bp o1 l16 a8 a a >a8 <a8 a8 a a >a8 <a8
+!bq o1 l16 a8 a a >a8 <a8 a8 >e g a8 e8
+; chord stab rhythm on C3, moved with the transpose
+!st o3 l16 c8 r c8 r c8 r8 c8 r c r8
+; muted guitar chug on A3, moved with the transpose
+!gm o3 l16 a a r a >a r <a a r a >a <a r a >g a
+; drums
+!da @k s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 @k s0,8
+!db @k s0,4 @s s0,8. @k s0,16 s0,8 s0,8 @s s0,4
+!dx @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,16 s0,16
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 V34 @oh N30 V170
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 V34 @oh N30 V170
+
+; ================= A: lead =================
+A @saw V65 p58 E1 l8 MP16,6,21
+A [r1]3 r2. r o4 e
+A L
+A o4 r e a b >c+4. <b | a4 e4 ^ f+ a4 | r f+ a b >c+4. e | c+2 ^ <b a f+
+A >f+4. e d4 <a4 | b4. a f+2 | g+4 b4 >e4. d | c+ <b ^2 r e
+A o4 r e a b >c+4. <b | a4 e4 ^ f+ a4 | r f+ a b >c+4. e | c+2 ^ <b a f+
+A >f+4. e d4 <a4 | b4. a f+2 | g+4 b4 >e4. f+ | g+2. r4
+A @brs V48 MP16,6,21 o4
+A a2. >c+4 | <b2 g+4 e4 | f+2. a4 | g+4. b ^2
+A >d2. f+4 | e2 c+4 <b4 | a4. >d ^4 f+4 | e2. r4
+A @saw V65 MP16,6,21 o5
+A f+ f+ a4 f+ d4. | g+ g+ b4 g+ e4. | e4. g+ ^4 b4 | a2 ^ g+ f+ e
+A d d f+4 d <b4. | >e e g+4 e <b4. | >c+4. e ^4 a4 | g+2 r4 r <e
+
+; ================= B: bass =================
+B @bass V130 p64
+B _0 !bp !bq !bp !bq
+B L
+B [_0 !bp !bq _-3 !bp !bq _+5 !bp !bq _+7 !bp !bq ]2
+B _-3 !bp _+4 !bq _+5 !bp _+7 !bq _+2 !bp _+4 !bq _+5 !bp _+7 !bq
+B _+5 !bp _+7 !bq _+4 !bp _-3 !bq _+2 !bp _+7 !bq _0 !bp _+7 !bq
+
+; ================= C: kick / snare / toms =================
+C V105 p64
+C !da !db !da !dx
+C L
+C [!da !db !da !db !da !db !da !dx ]2
+C [!da !db ]3 !da !dx
+C [!da !db ]3 !da !dx
+
+; ================= D: hats / cymbals =================
+D V170 p76
+D [!hh ]4
+D L
+D [!hc [!hh ]7]2
+D !hc [!hh ]7
+D !hc [!hh ]7
+
+; ================= E: chord stabs =================
+E V76 p42 E1
+E @m _+13 [!st ]4
+E L
+E [@m _+13 !st !st @M _+9 !st !st @m _+6 !st !st @M _+14 !st @o _+8 !st ]2
+E @M _+9 !st @m _+13 !st @M _+14 !st @o _+8 !st @m _+11 !st _+13 !st @M _+14 !st @o _+8 !st
+E @m _+6 !st @o _+8 !st @m _+13 !st @M _+9 !st @m _+11 !st @o _+8 !st @m _+13 !st @o _+8 !st
+
+; ================= F: muted guitar / pad =================
+F @gtr V76 p88 E1
+F _0 [!gm ]4
+F L
+F [_0 !gm !gm _-3 !gm !gm _+5 !gm !gm _+7 !gm !gm ]2
+F @str V66 _0 o4 a1 g+1 a1 b1 | b1 >c+1 <a1 b1
+F @gtr V76 _+5 !gm _+7 !gm _+4 !gm _-3 !gm _+2 !gm _+7 !gm _0 !gm _+7 !gm
+
+; ================= G: lead harmony (ducked by sound effects) =================
+G @saw V41 p74 E1 l8
+G [r1]4
+G L
+G [r1]8
+G o4 r c+ e g+ a4. g+ | e4 c+4 ^ d e4 | r c+ f+ g+ a4. >c+ | <a2 ^ g+ f+ c+
+G >d4. c+ <a4 f+4 | g+4. f+ d2 | e4 g+4 b4. >c+ | e2. r4
+G @brs V30 p70 MD+14 MP16,6,21 o4 ; the middle eight: a second trumpet 14 cents sharp, the section
+G a2. >c+4 | <b2 g+4 e4 | f+2. a4 | g+4. b ^2
+G >d2. f+4 | e2 c+4 <b4 | a4. >d ^4 f+4 | e2. r4
+G @saw V41 p74 MD0 MP0
+G o5 d d f+4 d <a4. | >e e g+4 e <b4. | >c+4. e ^4 g+4 | f+2 ^ e c+ c+
+G <b b >d4 <b f+4. | b b >e4 <b g+4. | a4. >c+ ^4 e4 | e2 r2
+
+; ================= H: tambourine + pad (ducked by sound effects) =================
+H V80 p30
+H [r1]4
+H L
+H @g l16 [[s1 s1 s1,8]4]16
+H @str V56 E1 o4 c+1 e1 f+1 e1 | f+1 e1 f+1 g+1
+H @g V80 E0 l16 [[s1 s1 s1,8]4]8

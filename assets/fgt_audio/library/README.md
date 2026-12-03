@@ -3,12 +3,12 @@
 These BRR samples are the instruments of the owner's instrument swap: every
 GT song was re-voiced from this project's synthesised samples onto the
 instrument library of the sibling dungeon-crawler project. Each one is a
-per-song TAD project in `../songs/<song>/`: the seven swapped songs that
-fit audio RAM with all 44 effects. `title`, `garage` and `results` play them
-in the game (sample banks: `../banks.json`, `tools/fgt/audio_banks.py`).
-`race_c`, `race_f`, `win` and `lose` wait on the stings' rule (`../README.md`
-"Sample banks"): a race bank must hold the stings too, and theirs have no
-room.
+per-song TAD project in `../songs/<song>/`. `title`, `garage` and `results`
+play the swap's projects as they were; the six race songs play the
+composer's recomposition of the swap, each in a bank of its own with its own
+`win` and `lose` (each folder's `CHANGES.md` says what changed and why: no
+stored sample was edited). Sample banks: `../banks.json`,
+`tools/fgt/audio_banks.py`.
 
 ## Provenance: synthesised, like everything else here
 
@@ -23,7 +23,7 @@ room.
   data.
 - **The novelty gate.** Every library sample passed it: it is compared, by
   numbers only, with every sample of the survey those measurements came from,
-  and must not resemble any of them. All 21 library instruments behind the
+  and must not resemble any of them. All 22 library instruments behind the
   files here pass (`pass` for each, at the library's thresholds).
 - **The swap.** `swap.py`, the swap's own script in the sibling project,
   turned library instruments into these files in one of three ways:
@@ -47,6 +47,7 @@ room.
 | `chord_m7b5.brr` | 722 | `b44304913df0db089d5a4fb9de223e79` | electric_piano | chord | low |
 | `chord_maj7.brr` | 1,154 | `e6710e9d494d76e1ce54a323ad4ee5a3` | electric_piano | chord | low |
 | `chord_quartal.brr` | 1,298 | `d9386f6cdd2cf194fc124f1c6a775917` | electric_piano | chord | low |
+| `clap.brr` | 1,800 | `d8df73ea5c93a300239c6b5fa0986f4d` | clap | copy | medium |
 | `clarinet.brr` | 1,154 | `d640bbf60fa1cd70e450e8dc6e4a5757` | clarinet | rebuilt | medium |
 | `closed_hat.brr` | 1,530 | `a405d38173049a12ebd30baf5ae08ef8` | closed_hat | rebuilt | medium |
 | `crash_cymbal.brr` | 4,466 | `4fa9bcc91b8de833908350aa36174c8d` | crash_cymbal | copy | medium |

@@ -1,0 +1,42 @@
+#Title Lose - Next Time
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 54
+
+; Consolation sting: 108 BPM, two bars (about 4 s).  No loop point.
+; A falling line over a minor ninth and a dominant ninth that settles on a
+; major ninth chord: disappointed, not defeated.
+
+#EchoLength 128
+#EchoVolume 36
+#EchoFeedback 52
+#FirFilter 80 32 12 4 0 0 0 0
+
+@horn lead_soft adsr 12 7 7 0
+@vib bell
+@bass bass_synth adsr 14 3 5 13
+@M chord_maj7
+@m chord_m7
+@o chord_m7b5
+@str lead_pulse_round adsr 10 2 6 4
+@psin sine adsr 10 2 6 4
+
+A @horn V120 p58 E1 l8 MP14,3,10
+A o5 f4 e d e4. d | c2. r4
+
+B @vib V87 p84 E1 l8
+B o5 r2 r4 r g | >e2. r4
+
+C @bass V110 p64
+C o2 d2 g2 | c2. r4
+
+E V118 p42 E1
+E o3 @M f2 @o b2 | @m e2. r4
+
+F @str V40 p88 E1
+F o4 a2 b2 | g2. r4
+
+; the string pad: the race's clarinet, soft, in unison with the game's own sine (resident
+; with the effects) on D, free in this sting -- as dark above 3 kHz as the swap's violin pad
+D @psin V70 p64 E1
+D o4 a2 b2 | g2. r4

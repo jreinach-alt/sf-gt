@@ -1,0 +1,41 @@
+#Title Win - Chequered Flag
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#Tempo 75
+
+; Victory sting: 150 BPM, A major, three bars and a ringing last chord
+; (about 5 s).  No loop point: it plays once and stops.
+; Rising calls on the tonic and subdominant, then leading tone to tonic.
+
+#EchoLength 96
+#EchoVolume 34
+#EchoFeedback 48
+#FirFilter 80 32 12 4 0 0 0 0
+
+@saw lead_saw_round adsr 15 7 7 0
+@brs brass adsr 14 7 7 0
+@bass bass_slap adsr 15 7 7 14
+@m chord_m7
+@o chord_m7b5
+@k kick
+@s snare gain F112
+@t tom
+@cr cymbal adsr 15 7 7 12
+
+A @saw V118 p58 E1 l16 MP18,2,6
+A o4 e8 e e a4 >c+8 <a8 >e4 | d8 d d f+4 e8 f+8 g+4 | a1 ^2 r2
+
+B @brs V100 p74 E1 l16
+B o4 c+8 c+ c+ e4 a8 e8 >c+4 | <a8 a a >d4 <b8 >d8 e4 | e1 ^2 r2
+
+C @bass V150 p64 l8
+C o2 a4 a a a4 e4 | d4 d d e4 e g+ | a1 ^2 r2
+
+D V130 p64
+D @k s0,4 @s s0,4 @k s0,8 s0,8 @s s0,4 | @k s0,4 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,8 | @k s0,1 r1
+
+E V112 p42 E1 l4
+E o4 @m c+4. c+4. c+4 | <f+4. f+8 @o g+4. g+8 | @m >c+1 ^2 r2
+
+F V120 p80 E1
+F r1 r1 @cr s1,1 ^2 r2

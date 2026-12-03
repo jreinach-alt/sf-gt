@@ -2,12 +2,34 @@
  "song_dirs": {
   "title": "songs/title",
   "garage": "songs/garage",
-  "results": "songs/results"
+  "results": "songs/results",
+  "race_a": "songs/race_a",
+  "race_b": "songs/race_b",
+  "race_c": "songs/race_c",
+  "race_d": "songs/race_d",
+  "race_e": "songs/race_e",
+  "race_f": "songs/race_f"
  },
  "banks": [
-  {"name": "old", "effects": "race", "base_all": true,
-   "songs": ["race_a", "race_b", "race_c", "race_d", "race_e", "race_f", "win", "lose"]},
   {"name": "title", "effects": "front", "songs": ["title"]},
-  {"name": "menu", "effects": "front", "songs": ["garage", "results"]}
+  {"name": "menu", "effects": "front", "songs": ["garage", "results"]},
+  {"name": "race_a", "effects": "race", "songs": ["race_a",
+   {"name": "win", "dir": "songs/race_a", "mml": "win_race_a"},
+   {"name": "lose", "dir": "songs/race_a", "mml": "lose_race_a"}]},
+  {"name": "race_b", "effects": "race", "songs": ["race_b",
+   {"name": "win", "dir": "songs/race_b", "mml": "win_race_b"},
+   {"name": "lose", "dir": "songs/race_b", "mml": "lose_race_b"}]},
+  {"name": "race_c", "effects": "race", "songs": ["race_c",
+   {"name": "win", "dir": "songs/race_c", "mml": "win_race_c"},
+   {"name": "lose", "dir": "songs/race_c", "mml": "lose_race_c"}]},
+  {"name": "race_d", "effects": "race", "songs": ["race_d",
+   {"name": "win", "dir": "songs/race_d", "mml": "win_race_d"},
+   {"name": "lose", "dir": "songs/race_d", "mml": "lose_race_d"}]},
+  {"name": "race_e", "effects": "race", "songs": ["race_e",
+   {"name": "win", "dir": "songs/race_e", "mml": "win_race_e"},
+   {"name": "lose", "dir": "songs/race_e", "mml": "lose_race_e"}]},
+  {"name": "race_f", "effects": "race", "songs": ["race_f",
+   {"name": "win", "dir": "songs/race_f", "mml": "win_race_f"},
+   {"name": "lose", "dir": "songs/race_f", "mml": "lose_race_f"}]}
  ]
 }

@@ -30,7 +30,7 @@
 @t tom
 @h hat_closed gain F127
 @g shaker gain F60
-@oh hat_open adsr 15 7 7 25
+@oh cymbal adsr 15 7 7 26
 @cr cymbal adsr 15 7 7 16
 
 !pw o2 l16 e8 e e e8 e8 r e e8 e8 e8
@@ -40,8 +40,8 @@
 !db @k s0,4 @s s0,8 @k s0,8 s0,8 s0,8 @s s0,4
 !dh @k s0,2 @s s0,4. @k s0,8
 !dx @k s0,8 s0,8 @s s0,8 s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @s s0,8
-!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
-!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
+!hh l8 @h s0 @g s0 @h s0 @g s0 @h s0 @g s0 @h s0 V33 @oh N30 V165
+!hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 V33 @oh N30 V165
 
 ; ================= A: lead =================
 A @saw V66 p58 E1 l8 MP16,4,15

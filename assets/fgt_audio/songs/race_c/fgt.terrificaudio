@@ -63,6 +63,67 @@
    "last_octave": 6,
    "envelope": "adsr 12 2 6 8",
    "comment": "saxophone (library) replacing lead_saw_round"
+  },
+  {
+   "name": "chord_maj7",
+   "source": "../../library/chord_maj7.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_maj7: electric_piano timbre transplanted to the voicing"
+  },
+  {
+   "name": "chord_m7",
+   "source": "../../library/chord_m7.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7: electric_piano timbre transplanted to the voicing"
+  },
+  {
+   "name": "chord_m7b5",
+   "source": "../../library/chord_m7b5.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7b5: electric_piano timbre transplanted to the voicing"
+  },
+  {
+   "name": "bell",
+   "source": "../../samples/bell.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1024,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 15 3 3 17",
+   "comment": "vibraphone / glock bar, clang attack + 1-period loop"
+  },
+  {
+   "name": "lead_soft",
+   "source": "../../library/french_horn.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 10 1 6 6",
+   "comment": "french_horn (library) replacing lead_soft"
   }
  ],
  "samples": [
@@ -92,21 +153,6 @@
    "comment": "snare (library) replacing snare"
   },
   {
-   "name": "tom",
-   "source": "../../library/tom.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    41600,
-    32000,
-    25000,
-    15000
-   ],
-   "envelope": "gain F127",
-   "comment": "tom (library) replacing tom"
-  },
-  {
    "name": "hat_closed",
    "source": "../../library/closed_hat.brr",
    "loop": "none",
@@ -134,20 +180,6 @@
    "comment": "crash_cymbal (library) replacing cymbal"
   },
   {
-   "name": "hat_open",
-   "source": "../../library/open_hat.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    32000,
-    24000,
-    12000
-   ],
-   "envelope": "gain F127",
-   "comment": "open_hat (library)"
-  },
-  {
    "name": "shaker",
    "source": "../../library/shaker.brr",
    "loop": "none",
@@ -159,6 +191,34 @@
    ],
    "envelope": "gain F127",
    "comment": "shaker (library)"
+  },
+  {
+   "name": "tom",
+   "source": "../../samples/tom.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    23000,
+    18000,
+    14000,
+    9000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+  },
+  {
+   "name": "rumble",
+   "source": "../../samples/rumble.wav",
+   "loop": "loop_reset_filter",
+   "loop_setting": 0,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    8000
+   ],
+   "envelope": "gain F127",
+   "comment": "low noise loop for grass, gravel and kerbs"
   }
  ],
  "default_sfx_flags": {
@@ -172,6 +232,14 @@
   {
    "name": "race_c",
    "source": "mml/race_c.mml"
+  },
+  {
+   "name": "win_race_c",
+   "source": "mml/win_race_c.mml"
+  },
+  {
+   "name": "lose_race_c",
+   "source": "mml/lose_race_c.mml"
   }
  ]
 }

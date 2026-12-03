@@ -245,7 +245,7 @@ def build(silent=False, out=None, quiet=False):
     song_mask = [0] * 256
     song_mask[0] = 0xFFFF                          # the blank song: any bank
     for bi, (b, rows, bdir) in enumerate(banks):
-        for s in b["songs"]:
+        for s in AB.bank_song_names(b):
             if song_bank[ids[s]] == 0xFF:
                 song_bank[ids[s]] = bi
             song_mask[ids[s]] |= 1 << bi
@@ -292,7 +292,7 @@ def build(silent=False, out=None, quiet=False):
         f.write(asm)
     report = {"banks": [], "rom_bytes": used, "items": []}
     for bi, (b, rows, bdir) in enumerate(banks):
-        report["banks"].append({"name": b["name"], "effects": b["effects"], "songs": b["songs"],
+        report["banks"].append({"name": b["name"], "effects": b["effects"], "songs": AB.bank_song_names(b),
                                 "rows": rows})
     for label, data, chunks in items:
         report["items"].append({"item": label, "bytes": len(data), "chunks": len(chunks)})
@@ -330,7 +330,7 @@ def _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head):
         items.append(("bank %s common" % b["name"], common, pk.pack(common)))
     song_item = [0xFF] * ((last + 1) * 16)        # [song * 16 + bank] -> item
     for bi, (b, rows, bdir) in enumerate(banks):
-        for s in b["songs"]:
+        for s in AB.bank_song_names(b):
             data = open(os.path.join(bdir, s + ".bin"), "rb").read()
             song_item[ids[s] * 16 + bi] = len(items)
             items.append(("song %s in bank %s" % (s, b["name"]), data, pk.pack(data)))
