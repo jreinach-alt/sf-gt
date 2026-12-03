@@ -167,10 +167,12 @@
 ;; several sets of common audio data ("banks"), each stored as a list of
 ;; CHUNKS so that bytes the banks share are in ROM once:
 ;;
-;;  * `Tad_SongBank` (256 bytes, far): the bank each song id plays in ($FF:
-;;    any). `Tad_LoadSong` of a song whose bank is not the one loaded sets
-;;    RELOAD_COMMON_AUDIO_DATA and records the bank (`TadSF_bank`), which
-;;    `LoadAudioData` reads when the loader asks for the common data.
+;;  * `Tad_SongMask` (256 words, far): the banks that hold each song id, and
+;;    `Tad_SongBank` (256 bytes, far): its home bank ($FF: none).
+;;    `Tad_LoadSong` of a song the loaded bank does not hold sets
+;;    RELOAD_COMMON_AUDIO_DATA and records the home bank (`TadSF_bank`), which
+;;    `LoadAudioData` reads when the loader asks for the common data; a song
+;;    the loaded bank holds loads without a reload. `Tad_BankBit`: 1 << bank.
 ;;  * `Tad_ChunkTable` (far): 5-byte entries (u16 address, u8 bank, u16 size).
 ;;    `LoadAudioData` returns an item's FIRST chunk and sets `TadSF_chunkNext`
 ;;    (byte offset of the next entry) and `TadSF_chunkCount` (entries left);
@@ -180,6 +182,8 @@
 ;;    item's last has an even size, and the build checks that two consecutive
 ;;    words never carry the same spinlock value across a chunk boundary.
 .import Tad_SongBank: Far
+.import Tad_SongMask: Far
+.import Tad_BankBit: Far
 .import Tad_ChunkTable: Far
 TadSF_bank       = ES_TAD_BANKS_LONG        ; u8: the bank loaded / being loaded
 TadSF_chunkNext  = ES_TAD_BANKS + 2         ; u16 (low RAM, DB access lowram)
@@ -1573,9 +1577,11 @@ ReturnFalse:
     .assert TAD__FIRST_LOADING_SONG_STATE > TadState::LOADING_COMMON_AUDIO_DATA, error
 
 .ifdef TAD_SUPERFORGE_CHUNKS
-    ; SUPERFORGE FORK (sample banks): a song in a bank other than the one
-    ; loaded reloads the common audio data (its bank's) first.
+    ; SUPERFORGE FORK (sample banks): a song the loaded bank does not hold
+    ; (Tad_SongMask) reloads the common audio data first: its home bank's
+    ; (Tad_SongBank). A song several banks hold plays in whichever is loaded.
     ; WIDTH-RISK: entry A8, I unknown; php/plp restores both; A, X preserved.
+    ; Stack: P, A (2), X (2), then the song's mask (2) while it is tested.
     php
     rep     #$30
 .a16
@@ -1583,17 +1589,31 @@ ReturnFalse:
     pha
     phx
     and     #$00ff
+    asl
     tax
-    sep     #$20
+    lda     f:Tad_SongMask,x
+    pha
+    lda     f:TadSF_bank                ; (the byte after it is always 0)
+    and     #$00ff
+    asl
+    tax
+    lda     f:Tad_BankBit,x
+    and     1,s
+    tax                                 ; (X: non-zero = the bank holds it)
+    pla
+    txa
+    bne     :+
+        lda     3,s                     ; the song id
+        and     #$00ff
+        tax
+        sep     #$20
 .a8
-    lda     f:Tad_SongBank,x
-    cmp     #$ff
-    beq     :+
-    cmp     f:TadSF_bank
-    beq     :+
-        sta     f:TadSF_bank
-        lda     #TadFlags::RELOAD_COMMON_AUDIO_DATA
-        tsb     Tad_flags
+        lda     f:Tad_SongBank,x
+        cmp     #$ff
+        beq     :+
+            sta     f:TadSF_bank
+            lda     #TadFlags::RELOAD_COMMON_AUDIO_DATA
+            tsb     Tad_flags
     :
     rep     #$30
 .a16

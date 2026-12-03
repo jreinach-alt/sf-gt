@@ -237,12 +237,18 @@ def build(silent=False, out=None, quiet=False):
     ids = enums_song_ids()
     last = max(ids.values())
     nb = len(banks)
+    if nb > 16:
+        raise SystemExit("audio_banks: more than 16 banks")
+    # a song's HOME bank is the first that lists it; a song in several banks
+    # plays in whichever is loaded (no reload) and from elsewhere reloads home
     song_bank = [0xFF] * 256
+    song_mask = [0] * 256
+    song_mask[0] = 0xFFFF                          # the blank song: any bank
     for bi, (b, rows, bdir) in enumerate(banks):
         for s in b["songs"]:
-            if song_bank[ids[s]] != 0xFF:
-                raise SystemExit("audio_banks: song %s is in two banks" % s)
-            song_bank[ids[s]] = bi
+            if song_bank[ids[s]] == 0xFF:
+                song_bank[ids[s]] = bi
+            song_mask[ids[s]] |= 1 << bi
     missing = [s for s, i in ids.items() if i and song_bank[i] == 0xFF]
     if missing:
         raise SystemExit("audio_banks: songs in no bank: %s" % missing)
@@ -250,11 +256,11 @@ def build(silent=False, out=None, quiet=False):
     loader, driver = loader_and_driver(banks[0][2], tc)
     head = 1024
     while True:
-        packed = _pack_all(banks, ids, last, song_bank, loader, driver, head)
+        packed = _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head)
         if packed is not None:
             break
         head *= 2
-    regs, items, lpos, dpos, t_items, t_songbank, t_chunks = packed
+    regs, items, lpos, dpos, t = packed
 
     # the export
     if os.path.isdir(out):
@@ -280,7 +286,7 @@ def build(silent=False, out=None, quiet=False):
             seg_lines.append((seg, fn, pos, n, link))
             pos += size
     base_a = (0x01 << 16) | (0x8000 + CODE_AREA)
-    asm = render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
+    asm = render_asm(seg_lines, base_a, t, nb, last,
                      base_a + lpos, len(loader), base_a + dpos, len(driver))
     with open(os.path.join(out, "tad_audio_banks.asm"), "w") as f:
         f.write(asm)
@@ -306,9 +312,10 @@ def build(silent=False, out=None, quiet=False):
     return report
 
 
-def _pack_all(banks, ids, last, song_bank, loader, driver, head):
+def _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head):
     """Pack every item behind a table head of `head` bytes; None if the
-    tables do not fit it."""
+    tables do not fit it. Items: the banks' common data (0..nb-1), then each
+    (song, bank) the layout lists, in bank order."""
     nb = len(banks)
     regs = regions()
     pk = Packer(regs)
@@ -321,33 +328,41 @@ def _pack_all(banks, ids, last, song_bank, loader, driver, head):
     for bi, (b, rows, bdir) in enumerate(banks):
         common = open(os.path.join(bdir, "common.bin"), "rb").read()
         items.append(("bank %s common" % b["name"], common, pk.pack(common)))
-    song_items = {}
+    song_item = [0xFF] * ((last + 1) * 16)        # [song * 16 + bank] -> item
     for bi, (b, rows, bdir) in enumerate(banks):
         for s in b["songs"]:
             data = open(os.path.join(bdir, s + ".bin"), "rb").read()
-            song_items[ids[s]] = ("song %s" % s, data, pk.pack(data))
-    for i in range(1, last + 1):
-        items.append(song_items[i])
+            song_item[ids[s] * 16 + bi] = len(items)
+            items.append(("song %s in bank %s" % (s, b["name"]), data, pk.pack(data)))
+    if len(items) > 255:
+        raise SystemExit("audio_banks: more than 255 items")
     table = bytearray()
     entries = bytearray()
     for label, data, chunks in items:
         table += (len(entries)).to_bytes(2, "little") + len(chunks).to_bytes(2, "little")
         for b, a, n, reg, off in chunks:
             entries += a.to_bytes(2, "little") + bytes([b]) + n.to_bytes(2, "little")
-    t_items = 0
-    t_songbank = len(table)
+    t = {"items": 0}
+    t["songbank"] = len(table)
     table += bytes(song_bank)
-    t_chunks = len(table)
+    t["songmask"] = len(table)
+    for m in song_mask:
+        table += m.to_bytes(2, "little")
+    t["bankbit"] = len(table)
+    for i in range(16):
+        table += (1 << i).to_bytes(2, "little")
+    t["songitem"] = len(table)
+    table += bytes(song_item)
+    t["chunks"] = len(table)
     table += entries
     if len(table) > head:
         return None
     regs[0].data[0:len(table)] = table
     for label, data, chunks in items:
         verify(data, chunks, label)
-    return regs, items, lpos, dpos, t_items, t_songbank, t_chunks
+    return regs, items, lpos, dpos, t
 
-
-def render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
+def render_asm(seg_lines, base_a, t, nb, last,
                loader_addr, loader_size, driver_addr, driver_size):
     L = []
     w = L.append
@@ -365,12 +380,15 @@ def render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
     w(".export LoadAudioData: far")
     w(".export Tad_Loader_Bin: far, Tad_AudioDriver_Bin: far")
     w(".export Tad_Loader_SIZE, Tad_AudioDriver_SIZE")
-    w(".export Tad_SongBank: far, Tad_ChunkTable: far")
+    w(".export Tad_SongBank: far, Tad_SongMask: far, Tad_BankBit: far, Tad_ChunkTable: far")
     w("")
     w("TADSF_BASE = $%06X" % base_a)
-    w("Tad_Items = TADSF_BASE + %d" % t_items)
-    w("Tad_SongBank = TADSF_BASE + %d" % t_songbank)
-    w("Tad_ChunkTable = TADSF_BASE + %d" % t_chunks)
+    w("Tad_Items = TADSF_BASE + %d          ; per item: u16 first entry, u16 chunks" % t["items"])
+    w("Tad_SongBank = TADSF_BASE + %d     ; per song id: its home bank ($FF: none)" % t["songbank"])
+    w("Tad_SongMask = TADSF_BASE + %d     ; per song id: u16, the banks that hold it" % t["songmask"])
+    w("Tad_BankBit = TADSF_BASE + %d      ; per bank: u16, 1 << bank" % t["bankbit"])
+    w("Tad_SongItem = TADSF_BASE + %d     ; [song * 16 + bank]: its item" % t["songitem"])
+    w("Tad_ChunkTable = TADSF_BASE + %d   ; per chunk: u16 address, u8 bank, u16 size" % t["chunks"])
     w("Tad_Loader_Bin = $%06X" % loader_addr)
     w("Tad_Loader_SIZE = %d" % loader_size)
     w("Tad_AudioDriver_Bin = $%06X" % driver_addr)
@@ -403,9 +421,23 @@ def render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
     w(".a16")
     w("    and     #$00ff")
     w("    beq     @Common")
+    w("        ; song: its item in the bank loaded (Tad_LoadSong saw to it)")
+    w("        asl")
+    w("        asl")
+    w("        asl")
+    w("        asl")
     w("        clc")
-    w("        adc     #TADSF_N_BANKS - 1")
-    w("        bra     @Item")
+    w("        adc     f:ES_TAD_BANKS_LONG          ; + the bank (the next byte is 0)")
+    w("        tax")
+    w("        lda     f:Tad_SongItem,x")
+    w("        and     #$00ff")
+    w("        cmp     #$00ff")
+    w("        bne     @Item")
+    w("            sep     #$20")
+    w(".a8")
+    w("            clc")
+    w("            rtl")
+    w(".a16")
     w("@Common:")
     w("    lda     f:ES_TAD_BANKS_LONG")
     w("    and     #$00ff")

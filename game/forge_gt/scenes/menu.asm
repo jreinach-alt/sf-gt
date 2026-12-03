@@ -112,6 +112,8 @@ enter:
 @song:
     .a8
     .i16
+    ldx #FGT_SONG_SLICE                 ; (the title's boot pace ends here)
+    jsr ::Tad_SetTransferSize
     jsr ::Tad_LoadSongIfChanged
     jsr ::fade_start_in
     rep #$20

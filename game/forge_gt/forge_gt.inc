@@ -432,6 +432,20 @@ FGT_MUSIC_HOLD  = 2              ; frames the music is held silent before a wait
 FGT_MUSIC_STEP  = 2              ; levels a frame the music falls while a song waits
 FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
+FGT_BOOT_SLICE  = 656           ; ...from power-on to the title's song: the sample
+                                ; banks (libswap) made the title's common audio
+                                ; data 10 KB larger, and at this pace the title's
+                                ; first note is on the frame it was on at 512
+                                ; (95 after power-on: the hook stays on the
+                                ; intro's choreography); the intro's frames have
+                                ; the room (tests/test_fgt_audio_banks.py)
+; TICK: ok — bytes a frame, a load's pace, not a game rate
+FGT_RACE_SLICE  = 384           ; ...in the race scene before the green: a bank's
+                                ; common audio data (34-48 KB) loads over the
+                                ; grid's frames, and the audio CPU takes ~0.32
+                                ; line a byte; 512 bytes ran the grid's frames
+                                ; past their end (a skipped frame each)
+; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_STING_SLICE = 1 << 6        ; ...while the race runs on after the flag: the
                                 ; sting loads under a running race, and the
                                 ; audio CPU takes ~0.3 scanline a byte, so the

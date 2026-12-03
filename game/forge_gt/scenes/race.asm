@@ -140,6 +140,8 @@ enter:
     ; ---- the track's music: each circuit's own (main.asm fgt_track_song).
     ; The menu began loading it as it faded out, so this is a no-op unless
     ; the scene was entered some other way ---------------------------------------
+    ldx #FGT_RACE_SLICE                 ; a bank's reload runs on over the
+    jsr ::Tad_SetTransferSize           ; grid: a slice its frames can afford
     rep #$20
     .a16
     lda f:US_TRACK_LONG

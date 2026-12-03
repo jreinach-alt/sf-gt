@@ -6,8 +6,12 @@
    "songs": [
     "race_a",
     "race_b",
+    "race_c",
     "race_d",
-    "race_e"
+    "race_e",
+    "race_f",
+    "win",
+    "lose"
    ],
    "rows": [
     {
@@ -25,6 +29,13 @@
      "free": 9049
     },
     {
+     "song": "race_c",
+     "common": 34589,
+     "song_data": 1364,
+     "echo": 10240,
+     "free": 15015
+    },
+    {
      "song": "race_d",
      "common": 34589,
      "song_data": 1022,
@@ -37,6 +48,27 @@
      "song_data": 1382,
      "echo": 12288,
      "free": 12949
+    },
+    {
+     "song": "race_f",
+     "common": 34589,
+     "song_data": 1486,
+     "echo": 10240,
+     "free": 14893
+    },
+    {
+     "song": "win",
+     "common": 34589,
+     "song_data": 276,
+     "echo": 12288,
+     "free": 14055
+    },
+    {
+     "song": "lose",
+     "common": 34589,
+     "song_data": 126,
+     "echo": 16384,
+     "free": 10109
     }
    ]
   },
@@ -79,73 +111,9 @@
      "free": 8570
     }
    ]
-  },
-  {
-   "name": "win",
-   "effects": "race",
-   "songs": [
-    "win"
-   ],
-   "rows": [
-    {
-     "song": "win",
-     "common": 37778,
-     "song_data": 276,
-     "echo": 12288,
-     "free": 10866
-    }
-   ]
-  },
-  {
-   "name": "lose",
-   "effects": "race",
-   "songs": [
-    "lose"
-   ],
-   "rows": [
-    {
-     "song": "lose",
-     "common": 25928,
-     "song_data": 126,
-     "echo": 16384,
-     "free": 18770
-    }
-   ]
-  },
-  {
-   "name": "race_c",
-   "effects": "race",
-   "songs": [
-    "race_c"
-   ],
-   "rows": [
-    {
-     "song": "race_c",
-     "common": 47783,
-     "song_data": 1374,
-     "echo": 10240,
-     "free": 1811
-    }
-   ]
-  },
-  {
-   "name": "race_f",
-   "effects": "race",
-   "songs": [
-    "race_f"
-   ],
-   "rows": [
-    {
-     "song": "race_f",
-     "common": 48254,
-     "song_data": 1510,
-     "echo": 10240,
-     "free": 1204
-    }
-   ]
   }
  ],
- "rom_bytes": 112320,
+ "rom_bytes": 95527,
  "items": [
   {
    "item": "bank old common",
@@ -163,78 +131,58 @@
    "chunks": 18
   },
   {
-   "item": "bank win common",
-   "bytes": 37778,
-   "chunks": 18
-  },
-  {
-   "item": "bank lose common",
-   "bytes": 25928,
-   "chunks": 12
-  },
-  {
-   "item": "bank race_c common",
-   "bytes": 47783,
-   "chunks": 25
-  },
-  {
-   "item": "bank race_f common",
-   "bytes": 48254,
-   "chunks": 24
-  },
-  {
-   "item": "song title",
-   "bytes": 1766,
-   "chunks": 1
-  },
-  {
-   "item": "song garage",
-   "bytes": 2393,
-   "chunks": 1
-  },
-  {
-   "item": "song race_a",
+   "item": "song race_a in bank old",
    "bytes": 1477,
    "chunks": 1
   },
   {
-   "item": "song race_b",
+   "item": "song race_b in bank old",
    "bytes": 1185,
    "chunks": 1
   },
   {
-   "item": "song race_c",
-   "bytes": 1373,
+   "item": "song race_c in bank old",
+   "bytes": 1363,
    "chunks": 1
   },
   {
-   "item": "song race_d",
+   "item": "song race_d in bank old",
    "bytes": 1021,
-   "chunks": 1
+   "chunks": 3
   },
   {
-   "item": "song win",
-   "bytes": 276,
-   "chunks": 1
-  },
-  {
-   "item": "song lose",
-   "bytes": 126,
-   "chunks": 1
-  },
-  {
-   "item": "song results",
-   "bytes": 640,
-   "chunks": 1
-  },
-  {
-   "item": "song race_e",
+   "item": "song race_e in bank old",
    "bytes": 1381,
    "chunks": 1
   },
   {
-   "item": "song race_f",
-   "bytes": 1510,
+   "item": "song race_f in bank old",
+   "bytes": 1486,
+   "chunks": 1
+  },
+  {
+   "item": "song win in bank old",
+   "bytes": 276,
+   "chunks": 1
+  },
+  {
+   "item": "song lose in bank old",
+   "bytes": 126,
+   "chunks": 1
+  },
+  {
+   "item": "song title in bank title",
+   "bytes": 1766,
+   "chunks": 1
+  },
+  {
+   "item": "song garage in bank menu",
+   "bytes": 2393,
+   "chunks": 1
+  },
+  {
+   "item": "song results in bank menu",
+   "bytes": 640,
    "chunks": 1
   }
  ],
@@ -246,7 +194,7 @@
   },
   {
    "region": "b",
-   "bytes": 47048,
+   "bytes": 30255,
    "size": 131072
   },
   {

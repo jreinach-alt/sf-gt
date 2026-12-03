@@ -1405,8 +1405,10 @@ MAIN:
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
     jsr Tad_QueueCommandOverride
     ; a song is loaded in the frames of a fade, which have nothing else to do:
-    ; twice the driver's default slice, so it is in before the next scene
-    ldx #FGT_SONG_SLICE
+    ; twice the driver's default slice, so it is in before the next scene. The
+    ; title's (its bank's common audio data first) at FGT_BOOT_SLICE; the
+    ; menu's enter returns to FGT_SONG_SLICE.
+    ldx #FGT_BOOT_SLICE
     jsr Tad_SetTransferSize
     lda #0
     sta f:US_TRACK_LONG
