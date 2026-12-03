@@ -145,9 +145,17 @@ driver reloads the common audio data when a song needs another bank.
     and 188-189 (claims of `engine/features/fgt_tad_rom`).
 - **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
   bank loads at `FGT_BOOT_SLICE` 656 bytes a frame, so the title's first
-  note stays on frame 95. Menus load at `FGT_SONG_SLICE` 512, the race
-  scene before the green at `FGT_RACE_SLICE` 384 (what the grid's frames
-  can afford), and the sting at the flag at `FGT_STING_SLICE` 64.
+  note stays on frame 95. Menus load at `FGT_SONG_SLICE` 512, and the sting
+  at the flag at `FGT_STING_SLICE` 64.
+- **Menu to race: the reload finishes before the race starts.** The menu's
+  exit runs the loader flat out (`FGT_BLOCK_SLICE`) until the race's song
+  plays. The screen is blank and NMI masked, and this takes about 40 frames
+  for the `old` bank. So the race scene starts with the driver running, as
+  before. A reload run over the grid's frames instead lost the countdown's
+  first beep and held the engine back 90 frames.
+- **A load in the race scene before the green** (a race the menu's exit did
+  not hand a load to) runs at `FGT_RACE_SLICE` 384, what the grid's frames
+  can afford.
 - **The flag's sting has to be in the race's own bank.** It loads at 64
   bytes a frame while the race runs on. A bank reload there would take
   about ten seconds, longer than the run home. So `win` and `lose` are
