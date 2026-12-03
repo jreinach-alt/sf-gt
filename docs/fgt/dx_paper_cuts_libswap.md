@@ -132,3 +132,38 @@ mask, so the flag's sting resolves to the loaded race bank with no reload,
 and the CPU-side code and timing are int23's. The composer's check builds
 and the repo's banks are byte for byte the same (common data and every
 song).
+
+### The bank tool never treats a song's copy of an effect entry as the same entry (clunky, LOW; not fixed)
+
+`audio_banks._same` compares two instrument entries while ignoring
+`source` and `comment`, but it does not ignore the private `_abs` path the
+tool adds to each entry. That path always differs between a song directory
+and `assets/fgt_audio`. So a song entry that is byte-identical to an
+effect's (the composer's borrowed `sine`, `bell`, `tom`) is renamed
+`<name>_sfx` and listed twice. tad-compiler still stores the BRR once, so
+only the second directory and instrument-table entry costs anything:
+
+| bank | bytes |
+|---|---|
+| each race bank | 16-24 |
+| `menu` | 80 |
+| `title` | 0 |
+
+It was left as is: the fix (add `"_abs"` to the two exclusions) changes
+every affected bank's common data away from the composer's checked builds,
+and the whole verification would have to be re-run for about 20 bytes. Fix
+it with the next re-export that re-verifies anyway. It also means the
+composer's note that a borrowed entry "must stay byte-identical or it is
+stored twice" is about the entries, not the samples.
+
+### The engine module read S-DSP source numbers in the committed project's order (surprise, LOW)
+
+`test_forge_gt_engine_audio` keyed every engine and rival voice on its
+source number, taken from the committed project's entry order. The old bank
+kept that order; a race bank numbers its own entries (its songs'
+instruments among them). So with the old bank retired, the module's first
+run failed 17 of its early tests. The new `audio_banks.bank_srcn(bank)`
+numbers a bank's entries as tad-compiler does: one number per entry, and two
+entries on one file get two numbers. It was checked against the DSP (SAKURA
+RING's `engine_four`: 17). The module now takes event 2's bank as the
+effects name it. About 20 minutes.
