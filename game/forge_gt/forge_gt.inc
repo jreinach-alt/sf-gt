@@ -442,12 +442,15 @@ FGT_BOOT_SLICE  = 656           ; ...from power-on to the title's song: the samp
 ; TICK: ok — bytes a call, a load's pace, not a game rate
 FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a bank's reload
                                 ; in one go behind the blank screen (TAD's most)
-; The front end's bank reloads (title -> menu, race -> RESULTS, a quit to
-; HOME): 0 = the menu comes up at once and its music when the reload is done
-; (about 80 frames late); 1 = the menu's enter finishes the reload behind the
-; blank screen, so the screen comes up about 45 frames later with its music.
-; The owner's call (libswap); 0 is what shipped.
-FGT_FRONT_BLOCK = 0
+; The front end's bank reloads (title -> menu, race -> RESULTS, EXIT TO MENU,
+; RESULTS -> the ending, the ending -> HOME): 1 = each finishes behind the
+; blank screen (the menu's enter, or a blanked page reload), so the screen
+; comes up later by the upload, with its music, and its effects play from its
+; first frame; 0 = the menu comes up at once and its music when the reload is
+; done (about 80 frames late), its effects silent until then (the driver
+; plays none while its loader runs: audit-1 A1-1). The owner's call: 1 since
+; int24 (libswap round 3); 0 is libswap round 2.
+FGT_FRONT_BLOCK = 1
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_RACE_SLICE  = 384           ; ...in the race scene before the green (a load
                                 ; the menu's exit did not finish: the audio CPU

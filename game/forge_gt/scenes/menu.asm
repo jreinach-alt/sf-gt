@@ -116,9 +116,21 @@ enter:
     jsr ::Tad_SetTransferSize
     jsr ::Tad_LoadSongIfChanged
 .if ::FGT_FRONT_BLOCK
-    ; (libswap, off: the owner's choice) the menu's song, a bank reload
-    ; included, loaded HERE behind the blank screen: the screen comes up
-    ; later by the upload and the music with it
+    ; (libswap, on: the owner's choice, int24) a bank reload is finished HERE,
+    ; behind the blank screen: the driver plays no effect while its loader
+    ; runs, so a reload left to run on under a live menu silenced its first
+    ; ~80 frames of cursor sounds (audit-1 A1-1). The screen comes up later
+    ; by the reload, and from there the song keeps int23's timing:
+    ;   asked for here (title -> menu, race -> RESULTS): int23 loaded the
+    ;     song from this point, behind the fade-in, so only the bank's common
+    ;     data is waited for; the song's own data follows at FGT_SONG_SLICE;
+    ;   already on its way (EXIT TO MENU: asked for in the race's fade-out,
+    ;     and in int23 loaded by now): all of it.
+    ; (lda / sta keep the carry.) A song the race left waiting is this one:
+    ; the music tick must not start it a second time.
+    lda #0
+    sta f:US_SONG_NEXT_LONG
+    bcs @front_common
     ldx #FGT_BLOCK_SLICE
     jsr ::Tad_SetTransferSize
 @front_load:
@@ -127,6 +139,21 @@ enter:
     jsl ::Tad_Process
     jsr ::Tad_IsSongLoaded
     bcc @front_load
+    bra @front_done
+@front_common:
+    .a8
+    .i16
+    ldx #FGT_BLOCK_SLICE
+    jsr ::Tad_SetTransferSize
+@front_common_load:
+    .a8
+    .i16
+    jsl ::Tad_Process
+    jsr ::Tad_IsLoadingCommonAudioData
+    bcs @front_common_load
+@front_done:
+    .a8
+    .i16
     ldx #FGT_SONG_SLICE
     jsr ::Tad_SetTransferSize
 .endif
@@ -397,6 +424,31 @@ tick:
     .a8
     stz a:$4200                         ; mask the NMI: long uploads follow
     lda a:$4210
+.if ::FGT_FRONT_BLOCK
+    ; (libswap, int24) a page change that reloads a sample bank (RESULTS ->
+    ; the ending: the title's bank; the ending -> HOME: the menu's) finishes
+    ; the reload HERE, behind the blank screen, as the menu's enter does. Its
+    ; song was asked for with the page (US_SONG_NEXT), and the music's fade
+    ; (two levels a frame) has started the load before the screen's (one a
+    ; frame) went black. A song-only load (RESULTS -> EVENTS) is left to run
+    ; behind the fade-in, as before. First, so the reload is still in
+    ; progress (US_MRELOAD) for as long as the screen is held black.
+    jsr ::Tad_IsLoadingCommonAudioData
+    bcc @front_done
+    ldx #FGT_BLOCK_SLICE
+    jsr ::Tad_SetTransferSize
+@front_load:
+    .a8
+    .i16
+    jsl ::Tad_Process
+    jsr ::Tad_IsSongLoaded
+    bcc @front_load
+    ldx #FGT_SONG_SLICE
+    jsr ::Tad_SetTransferSize
+@front_done:
+    .a8
+    .i16
+.endif
     rep #$20
     .a16
     jsr menu_load

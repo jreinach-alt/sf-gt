@@ -155,8 +155,14 @@ class Career:
         self.m.advance(settle)
 
     def wait_scene(self, sid, max_frames=600, settle=40):
+        """Until scene `sid` is current AND its enter has returned (the scene
+        manager's phase is past the switch, 2): a menu entered while an audio
+        bank reloads holds its enter behind the blank screen for ~50 frames
+        (FGT_FRONT_BLOCK), with the scene byte already the menu's. Then
+        `settle` frames (the fade in)."""
+        ph = self.sym("ES_SM_CTL")["start"] + 2
         for _ in range(max_frames):
-            if self.scene() == sid:
+            if self.scene() == sid and self.m.read_bytes(W, ph, 1)[0] != 2:
                 self.m.advance(settle)      # the fade in
                 return
             self.m.advance(1)

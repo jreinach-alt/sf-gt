@@ -44,6 +44,9 @@
 
 .exportzp Tad_sfxQueue_sfx, Tad_sfxQueue_pan
 .export Tad_flags, Tad_audioMode
+.ifdef TAD_SUPERFORGE_CHUNKS
+.export Tad_IsLoadingCommonAudioData   ; SUPERFORGE FORK (sample banks)
+.endif
 
 ;; SUPERFORGE FORK — NOT UPSTREAM TAD (vendor/tad/README.md, patches 0001,
 ;; 0002 and 0003). With `TAD_SUPERFORGE_FORK` defined this file speaks the
@@ -1806,5 +1809,29 @@ ReturnFalse:
     cmp     #TadState::PLAYING
     rts
 .endproc
+
+
+.ifdef TAD_SUPERFORGE_CHUNKS
+; SUPERFORGE FORK (sample banks) — NOT UPSTREAM TAD.
+; OUT: carry set while a bank's common audio data is being (re)loaded (state
+;      is `WAITING_FOR_LOADER_COMMON` or `LOADING_COMMON_AUDIO_DATA`): a
+;      game can tell a sample-bank reload, which takes many frames and during
+;      which the driver plays no sound effect, from a song-only load.
+.a8
+; I unknown
+; DB access lowram
+.proc Tad_IsLoadingCommonAudioData
+    lda     TadPrivate_state
+    cmp     #TadState::WAITING_FOR_LOADER_COMMON
+    beq     @Yes
+    cmp     #TadState::LOADING_COMMON_AUDIO_DATA
+    beq     @Yes
+        clc
+        rts
+@Yes:
+    sec
+    rts
+.endproc
+.endif
 
 

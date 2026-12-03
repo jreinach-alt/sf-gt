@@ -560,6 +560,17 @@ TAD_MIN_TICK_CLOCK = 64
 ;; DB access lowram
 .import Tad_IsSongLoaded
 
+.ifdef TAD_SUPERFORGE_CHUNKS
+;; SUPERFORGE FORK (sample banks) — NOT UPSTREAM TAD.
+;; OUT: Carry set while a bank's common audio data is being (re)loaded
+;;      (state is `WAITING_FOR_LOADER_COMMON` or `LOADING_COMMON_AUDIO_DATA`)
+;;
+;; A8
+;; I unknown
+;; DB access lowram
+.import Tad_IsLoadingCommonAudioData
+.endif
+
 
 ;; OUT: Carry set if the song is loaded into audio-RAM and sound effects are not paused
 ;;      (state is `PLAYING_SFX` or `PLAYING`)

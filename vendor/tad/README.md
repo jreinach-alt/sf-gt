@@ -18,8 +18,8 @@ the bytes came from the project that publishes them.
 
 | file | sha256 AS VENDORED (upstream, before our changes) | sha256 NOW |
 |---|---|---|
-| `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `912a8f2c2ac9c37efad5b0ead9598184e1342cbbdb0f2ebd2255b905b6219b23` |
-| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `e15b4af3692380c8817aa16b270681b61297daf020c8d73042d4b4c89d604b24` |
+| `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `2d483ea2ec5ed3bab3d594766b98a1dd4120e96f7559265d873c6548cc0b8321` |
+| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `0cbd0c93bf452f55db4edbad98b4b62aeb1350ffd1fa632eda78086a9eb126f0` |
 
 Both columns are kept: the first is the provenance claim (these bytes came
 from upstream), the second is what is on disk (and differs, deliberately).
@@ -117,7 +117,7 @@ upstream uses eleven. 22, 24 and 26 are now taken; 28 and 30 remain.
 SUPERFORGE GT plays its songs from several sets of common audio data
 (`assets/fgt_audio/README.md` "Sample banks"). With `TAD_SUPERFORGE_CHUNKS`
 defined (GT's objects only, `Makefile` `FGT_TAD_DEFS`) `tad-audio.s` changes
-in three places, each marked `SUPERFORGE FORK (sample banks)`. The driver and
+in four places, each marked `SUPERFORGE FORK (sample banks)`. The driver and
 the loader on the audio CPU are not touched:
 
 * **`Tad_LoadSong`** looks the song up in `Tad_SongMask` (the banks that
@@ -132,6 +132,11 @@ the loader on the audio CPU are not touched:
   ended, the loader waits for the last word's acknowledgement and continues
   with the next chunk, in the same frame, within the frame's byte budget
   (`TadSF_budget`). The audio CPU sees one unbroken stream.
+* **`Tad_IsLoadingCommonAudioData`** (new, exported): carry set while the
+  state is `WAITING_FOR_LOADER_COMMON` or `LOADING_COMMON_AUDIO_DATA`. A bank
+  reload takes many frames, and the driver plays no sound effect while it
+  runs; the game uses this to finish a menu page's reload behind the blank
+  screen (`FGT_FRONT_BLOCK`) while leaving a song-only load alone.
 * **Upstream's early-out** on an unacknowledged spinlock became a forward
   branch round a `clc / rts`: the routine outgrew the short branch.
 
