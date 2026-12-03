@@ -257,7 +257,10 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
             s.m.advance(1)
             down.append(music_level(s))
             envs.append(sum(1 for v in voices(s)[:6] if v["env"] > 0))
-            assert len(down) < 60
+            # (libswap) the menu's exit finishes a sample-bank reload before
+            # the race begins (about 56 frames for the old bank, the scene
+            # still the menu's): the bound is the fade plus that
+            assert len(down) < 60 + 90
         assert all(b <= a for a, b in zip(down, down[1:])), f"the level rose during the fade: {down}"
         # the driver goes quiet (every envelope at rest) when the load begins:
         # by then the level must be well down, in several steps
