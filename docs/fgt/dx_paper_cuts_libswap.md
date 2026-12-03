@@ -37,3 +37,31 @@ nothing was lost. Still, a reader who takes the snapshot's top-level project
 as the base would drop four effects and the 20 engine voices without
 noticing. Take the effects from `assets/fgt_audio/`, never from the
 snapshot.
+
+### A sting that loads under the running race cannot change bank (surprise, MEDIUM)
+
+The bank plan assumed that a bank reload costs only the time of a load
+screen. One reload does not. At the flag the game loads `win` or `lose`
+while the race runs on; the run home can afford only 64 bytes a frame of
+audio upload (`FGT_STING_SLICE`, audit-7 A7-1). A 35 to 48 KB common-data
+reload at that rate takes about ten seconds, so the RESULTS screen's song
+superseded the sting and the sting was never heard. The first banked build
+lost both stings, and the load trace showed it (`win` never reached
+PLAYING).
+
+The rule that follows is that every bank holding a race song must also hold
+the stings. The export now lets a song sit in several banks (it plays in
+whichever is loaded). `race_c` and `race_f` fit on their own but have no
+room for a sting, so they stay on the old voices with `win` and `lose`.
+About 30 minutes. A dispatch that adds banks should list which loads happen
+under gameplay, not only which screens change.
+
+### The audio upload costs about 0.32 scanline a byte, so bank reloads have a floor (clunky, LOW)
+
+The loader's 512 bytes a frame took about 164 lines. Run during the race
+grid's frames, that pushed them past their end, which skipped a frame
+each: the green came 50 frames late on the first race. A 34-48 KB bank
+therefore needs 42 or more frames of the audio CPU even with the CPU doing
+nothing else. The usable lever is the slice per context: 656 at boot (the
+intro's frames have the room), 512 in menus, 384 on the grid, 64 after the
+flag. Measure with `US_LOAD_V` before raising one. About 20 minutes.
