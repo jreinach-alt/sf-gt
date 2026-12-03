@@ -2208,28 +2208,30 @@ rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
 		--margin $(FGT_ROM0_MARGIN)
 
 # ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---
-# Every song silent, every sound effect real: tools/fgt/silent_music.py writes
-# a copy of the audio project under $(FGT_SIL) (the songs' instruments on one
-# silent sample, the instruments the effects share split off on the real one)
-# and exports it with the PATCHED tad-compiler (assets/fgt_audio/README.md,
-# "Capture-only silent-music build"; FGT_TAD_COMPILER=<path> if it is not on
-# PATH). The song / effect ids are checked identical, so the code object is
-# forge_gt's own: only the audio data object differs. Its own build/ paths;
-# the normal ROM and its objects are never written by this target.
+# Every song silent, every sound effect real: `tools/fgt/audio_banks.py export
+# --silent` builds every bank of assets/fgt_audio/banks.json with the songs'
+# instruments on one silent sample and the effects' on their own (a name both
+# use split: the effects' copy `<name>_sfx`), with the PATCHED tad-compiler
+# (assets/fgt_audio/README.md; FGT_TAD_COMPILER=<path> if it is not
+# ~/toolchains/tad-sf/tad-compiler or on PATH). It first re-exports the
+# committed banks and stops unless that reproduces assets/fgt_audio/banks_export
+# byte for byte. The song / effect ids are the shipping ones, so the code
+# object is forge_gt's own: only the audio data object differs. Its own build/
+# paths; the normal ROM and its objects are never written by this target.
 FGT_SIL          := $(BUILD)/fgt_silent
-FGT_TAD_COMPILER ?= tad-compiler
+FGT_TAD_COMPILER ?=
 
-$(FGT_SIL)/export/tad_audio_data.asm $(FGT_SIL)/export/tad_audio_data.bin &: \
-		tools/fgt/silent_music.py assets/fgt_audio/fgt.terrificaudio \
+$(FGT_SIL)/tad_audio_banks.asm &: tools/fgt/audio_banks.py tools/fgt/audio_banks_export.py \
+		assets/fgt_audio/banks.json assets/fgt_audio/fgt.terrificaudio \
 		assets/fgt_audio/sound-effects.txt $(wildcard assets/fgt_audio/mml/*.mml) \
-		$(wildcard assets/fgt_audio/samples/*.wav) assets/fgt_audio/export/tad_audio_data.asm \
-		assets/fgt_audio/export/tad_audio_data.bin \
-		assets/fgt_audio/export/tad_audio_enums.inc | $(BUILD)
-	$(PY) tools/fgt/silent_music.py build $(FGT_SIL) --compiler $(FGT_TAD_COMPILER)
+		$(wildcard assets/fgt_audio/samples/*.wav) $(wildcard assets/fgt_audio/songs/*/*) \
+		$(wildcard assets/fgt_audio/songs/*/mml/*.mml) $(wildcard assets/fgt_audio/library/*.brr) \
+		$(FGT_BANKX)/tad_audio_banks.asm $(wildcard $(FGT_BANKX)/*.bin) | $(BUILD)
+	FGT_TAD_COMPILER=$(FGT_TAD_COMPILER) $(PY) tools/fgt/audio_banks.py export --silent --out $(FGT_SIL)
 
-$(BUILD)/fgt_silent_tad_data.o: $(FGT_SIL)/export/tad_audio_data.asm \
-		$(FGT_SIL)/export/tad_audio_data.bin | $(BUILD)
-	$(CA65) --bin-include-dir $(FGT_SIL)/export -o $@ $<
+$(BUILD)/fgt_silent_tad_data.o: $(FGT_SIL)/tad_audio_banks.asm \
+		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
+	$(CA65) -I $(FGT_MAP) --bin-include-dir $(FGT_SIL) -o $@ $<
 
 $(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data.o
 	$(LD65) -C $(FGT_CFG) -o $@.part $(BUILD)/forge_gt.o \

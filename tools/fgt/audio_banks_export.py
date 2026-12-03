@@ -475,6 +475,30 @@ def render_asm(seg_lines, base_a, t, nb, last,
     return "\n".join(L) + "\n"
 
 
+def verify_committed():
+    """Re-export into a scratch directory and require the committed
+    banks_export byte for byte (the compiler is the one the export was made
+    with; the sources are the committed ones)."""
+    tmp = tempfile.mkdtemp(prefix="fgt_banks_verify_")
+    try:
+        build(out=os.path.join(tmp, "x"), quiet=True)
+        a = sorted(os.listdir(os.path.join(tmp, "x")))
+        b = sorted(os.listdir(OUT))
+        bad = [f for f in sorted(set(a) | set(b))
+               if f not in a or f not in b
+               or open(os.path.join(tmp, "x", f), "rb").read() != open(os.path.join(OUT, f), "rb").read()]
+        return bad
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main(a):
-    rep = build(silent=a.silent, out=a.out)
+    if a.silent:
+        bad = verify_committed()
+        if bad:
+            raise SystemExit("audio_banks: the compiler does not reproduce the committed %s (%s): "
+                             "the patched tad-compiler of assets/fgt_audio/README.md, and a "
+                             "re-export after any change to the songs or the layout"
+                             % (os.path.relpath(OUT, AB.ROOT), ", ".join(bad)))
+    build(silent=a.silent, out=a.out)
     return 0

@@ -316,7 +316,7 @@ def make_bank(out, songs, effects, silent=False, base_all=False):
         _write_silent_wav(os.path.join(out, "src", SILENT + ".wav"))
     if absent:
         _write_silent_wav(os.path.join(out, "src", ABSENT + ".wav"))
-        emit("samples", {"name": ABSENT, "source": "src/%s.wav" % ABSENT, "loop": "loop_with_filter",
+        emit("samples", {"name": ABSENT, "source": "src/%s.wav" % ABSENT, "loop": "loop_reset_filter",
                          "loop_setting": 0, "evaluator": "default", "ignore_gaussian_overflow": False,
                          "sample_rates": [32000], "envelope": "gain F0",
                          "comment": "front-end banks: the race-only effects' samples are not here"})
@@ -356,12 +356,9 @@ def make_bank(out, songs, effects, silent=False, base_all=False):
     for name, (kind, e) in song_ents.items():
         e2 = dict(e)
         if silent:
-            e2["source"] = "src/%s.wav" % SILENT
-            if kind == "instruments":
-                e2["freq"] = 500.0
-            else:
-                e2["sample_rates"] = [32000]
-            e2["loop"] = "loop_with_filter"
+            e2["source"] = "src/%s.wav" % SILENT    # (every rate and range kept)
+            e2["loop"] = "loop_reset_filter"
+            e2["evaluator"] = "default"
             e2["loop_setting"] = 0
             e2["comment"] = "silent (capture build)"
         else:
@@ -448,21 +445,34 @@ def budget(effects, echo):
     return ARAM - DRIVER_END - effects_only_common(effects) - echo - MARGIN
 
 
+def _song_arg(tok, song=None):
+    """`DIR` (a song directory; the song is its last path component, or
+    `song`), `DIR:NAME`, or `old:NAME` (the committed old-voice version)."""
+    if tok.startswith("old:"):
+        return tok[4:], None
+    if ":" in tok and not os.path.isdir(tok):
+        d, n = tok.rsplit(":", 1)
+        return n, d
+    return song or os.path.basename(os.path.normpath(tok)), tok
+
+
 def cmd_check(a):
-    song = a.song or os.path.basename(os.path.normpath(a.dir))
-    effects = a.effects or default_effects(song)
-    out = a.out or os.path.join(BUILD, "check_" + song)
-    info = make_bank(out, [(song, a.dir)], effects)
+    songs = [_song_arg(t, a.song if i == 0 else None) for i, t in enumerate(a.dirs)]
+    first = songs[0][0]
+    effects = a.effects or ("front" if all(default_effects(n) == "front" for n, _ in songs) else "race")
+    out = a.out or os.path.join(BUILD, "check_" + "_".join(n for n, _ in songs))
+    info = make_bank(out, songs, effects)
     print("bank project: %s  (effects: %s)" % (out, effects))
     rows = compile_bank(out, info)
     print_rows(rows)
     fx = effects_only_common(effects)
-    for r in rows:
-        room = ARAM - DRIVER_END - fx - r["echo"] - MARGIN
-        print("%s: the effects take %d B of common data; with echo %d B and the %d B margin, the "
-              "song's own samples + song data may use %d B; this version uses %d B (%+d)"
-              % (r["song"], fx, r["echo"], MARGIN, room, r["common"] - fx + r["song_data"],
-                 room - (r["common"] - fx + r["song_data"])))
+    own = rows[0]["common"] - fx
+    worst = max(r["song_data"] + r["echo"] for r in rows)
+    room = ARAM - DRIVER_END - fx - worst - MARGIN
+    print("the effects take %d B of common data; the bank's songs' own samples (with their "
+          "instrument entries) take %d B" % (fx, own))
+    print("with the bank's largest song data + echo (%d B) and the %d B margin there is room for "
+          "%d B of the songs' own samples; %+d B" % (worst, MARGIN, room, room - own))
     rc, text = check_bank(out)
     print("tad-compiler check: %s" % text)
     ok = rc == 0 and all(r["free"] >= MARGIN for r in rows)
@@ -501,8 +511,9 @@ def cmd_report(a):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check", help="one song directory as a bank of its own")
-    c.add_argument("dir")
+    c = sub.add_parser("check", help="song directories as one bank")
+    c.add_argument("dirs", nargs="+", metavar="DIR",
+                   help="a song directory, DIR:SONG, or old:SONG (the committed old voices)")
     c.add_argument("--song")
     c.add_argument("--effects", choices=("front", "race"))
     c.add_argument("--out")
