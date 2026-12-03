@@ -79,3 +79,32 @@ green; `grid_engine.py` with the resume notes) showed it in one run. The fix
 is to finish the load in the menu's exit, behind the blank screen. Any
 change to load timing should get that listing, int23 against the new ROM,
 before the suites. About 40 minutes.
+
+### The engine module's A/B tests encode "a load takes a few frames" (clunky, MEDIUM)
+
+`test_forge_gt_engine_audio`'s A/B comparisons (the shipping build against
+the `FGT_ENGINE_NOPITCH` control) assumed three things:
+
+1. the two builds' race phases match row for row from the menu's A press;
+2. a load's first music commands come within 40 frames of the loader's
+   ready;
+3. song ticks agree within one from each build's detected start.
+
+Bank reloads broke all three. The race now waits for its bank's reload, and
+a reload lasts about 80 frames. Where the loader's last handshake falls in
+the frame now decides the frame the race enters and the sub-frame its song
+starts.
+
+The fixes:
+- **Assumption 1, in the game.** The menu's exit waits for the driver's first
+  report, then for a vertical blank; both builds now enter on the same row.
+- **Assumptions 2 and 3, in the test,** with comments:
+  - the commands' window runs from the load's end;
+  - a song's start may be nearer than the ready offset, never further;
+  - frames where either build is loading are skipped;
+  - the tick delta is judged as a bounded spread around each song's own
+    offset (at most 3 values, offset at most 2), not exactly ±1.
+
+About 2.5 hours of reruns, because each module run takes 30 minutes.
+Diagnose from `tests/fgt_engine_probe.py race` traces (two at once), not
+from module runs.
