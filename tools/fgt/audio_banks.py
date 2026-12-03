@@ -550,3 +550,19 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def bank_srcn(bank_name, silent=False):
+    """{instrument / sample name: its S-DSP source number (SRCN)} in a bank
+    of banks.json, as tad-compiler numbers them: the instruments, then the
+    samples, in the project's order, one number per entry (two entries on one
+    file get two numbers; the BRR bytes are stored once). An effect's renamed
+    copy is under its bank name (`<name>_sfx`). Measured: SAKURA RING's
+    engine (`engine_four`) at 17 in race_f, as computed."""
+    lay = layout()
+    b = next(x for x in lay["banks"] if x["name"] == bank_name)
+    out = os.path.join(BUILD, "srcn", bank_name)
+    make_bank(out, [layout_song(lay, e) for e in b["songs"]], b["effects"], silent=silent,
+              base_all=b.get("base_all", False))
+    proj = _load(os.path.join(out, "fgt.terrificaudio"))
+    return {e["name"]: i for i, e in enumerate(proj["instruments"] + proj["samples"])}

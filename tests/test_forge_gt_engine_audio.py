@@ -93,8 +93,18 @@ ARAM = MemoryType.SpcRam
 SFX_VOICES = (6, 7)
 MUSIC_VOICES = range(6)          # A..F: G and H are the effects' (README "Channels G and H")
 PROJECT = json.loads((SUPERFORGE / "assets" / "fgt_audio" / "fgt.terrificaudio").read_text())
-SRCN = {n: i for i, n in enumerate([x["name"] for x in PROJECT["instruments"]]
-                                   + [x["name"] for x in PROJECT["samples"]])}
+# (libswap) the S-DSP source numbers are the loaded bank's: every test here that
+# reads them races event 2 (SAKURA RING), whose song's bank they come from
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+import audio_banks as AB  # noqa: E402
+import gen_game_data as _CAT  # noqa: E402
+_CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+_GRID_SONG = _CIRCUIT_SONG[_CAT.circuit(_CAT.EVENTS[2][1])]
+SRCN = AB.bank_srcn(next(b["name"] for b in AB.layout()["banks"]
+                         if _GRID_SONG in AB.bank_song_names(b)))
+# ...as the EFFECTS name them: where a song's instrument shares an effect's
+# name, the effect's own copy is `<name>_sfx` in the bank (the countdown's sine)
+SRCN.update({n[:-len(AB.SFX_SUFFIX)]: v for n, v in list(SRCN.items()) if n.endswith(AB.SFX_SUFFIX)})
 SFX_ID = {n: i for i, n in enumerate(PROJECT["high_priority_sound_effects"] + PROJECT["sound_effects"]
                                      + PROJECT["low_priority_sound_effects"])}
 RIVAL_IDS = {SFX_ID[n] for n in EV.rival_names()}
