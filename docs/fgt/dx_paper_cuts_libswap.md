@@ -193,10 +193,24 @@ menu's scene byte for 50 frames while the screen is still black and no
 input is read. `play.Career.wait_scene` returned on the scene byte and
 settled 40 frames, so `boot_to_home` pressed A into the hold and failed
 ("the career did not open on HOME"). Every suite that boots to HOME would
-have failed the same way. `wait_scene` now also waits for the phase byte to
-leave the switch (2). The race's existing block sits in the menu's `exit`,
-before the scene byte changes, which is why it never showed this. About 10
-minutes.
+have failed the same way. The race's existing block sits in the menu's
+`exit`, before the scene byte changes, which is why it never showed this.
+
+The fix took three tries, each found by a suite:
+1. Waiting for the phase to leave the switch for EVERY scene moved every
+   race entry by the race's own enter (~6 frames, track loads with NMI
+   masked): `test_the_menu_sounds_and_nothing_is_left_playing` missed
+   countdown 179, and the engine module's countdown test heard 16 tone
+   frames, not 18.
+2. Waiting only for the menu, but only while the phase was still 2, missed
+   PAL: a PAL hold is fewer frames, so the 40-frame settle ended in the
+   fade-in (phase 3), where the menu reads no keys.
+3. Now: the scene byte, `settle`, and only for the menu, if the scene is
+   not yet running (phase 0), wait for it and settle again.
+
+Each wrong try cost a 15-35 minute suite. A harness wait that changes for
+one scene should be checked on the other scenes and on PAL before the long
+runs. About 1.5 hours in all.
 
 ### A sampled envelope peak is not a measure of a two-frame blip (clunky, LOW)
 
@@ -214,6 +228,16 @@ itself on the first `take_screenshot`, because the capture spends its frame
 through `self.advance(1)`. Its docstring says so; it is still easy to miss
 when hooking `advance`. Guard the hook with a re-entry flag, and let the
 capture be that frame's advance.
+
+### Fixed-frame settles in the ending tests hid a timing assumption (clunky, LOW)
+
+`test_forge_gt_ending.continue_` pressed A on RESULTS and settled a fixed
+80 frames, then took screenshots of the card. With the ending's page change
+now holding ~52 frames behind the black, frame 80 fell inside the fade-in,
+and two tests read the gold text at a dimmed level. `continue_` now waits
+for the reload and its fade-in to end, then the 48 frames int23's 80 left
+after them. Also: `play.Career.tap(settle=0)` raises (`advance` refuses 0
+frames); press with `m.advance(2, pad1=...)` when no settle is wanted.
 
 ### Compound shell commands are refused in an isolated worktree (clunky, LOW)
 
