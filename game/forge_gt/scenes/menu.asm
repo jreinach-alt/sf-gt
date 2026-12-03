@@ -115,6 +115,21 @@ enter:
     ldx #FGT_SONG_SLICE                 ; (the title's boot pace ends here)
     jsr ::Tad_SetTransferSize
     jsr ::Tad_LoadSongIfChanged
+.if ::FGT_FRONT_BLOCK
+    ; (libswap, off: the owner's choice) the menu's song, a bank reload
+    ; included, loaded HERE behind the blank screen: the screen comes up
+    ; later by the upload and the music with it
+    ldx #FGT_BLOCK_SLICE
+    jsr ::Tad_SetTransferSize
+@front_load:
+    .a8
+    .i16
+    jsl ::Tad_Process
+    jsr ::Tad_IsSongLoaded
+    bcc @front_load
+    ldx #FGT_SONG_SLICE
+    jsr ::Tad_SetTransferSize
+.endif
     jsr ::fade_start_in
     rep #$20
     .a16
