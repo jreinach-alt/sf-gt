@@ -31,6 +31,7 @@ SF_HDR_MAP_MODE = SF_LD_MAP_MODE
 .include "fgt_intro.inc"                ; GENERATED (tools/fgt/intro_fx.py)
 .include "tad-audio.inc"                ; vendor/tad — the TAD API imports
 .include "tad_audio_enums.inc"          ; GENERATED — Song:: / SFX:: ids
+.import Tad_SongBank: far               ; the audio banks' export: each song's bank
 .include "header.inc"
 .include "init.inc"
 .include "sf_asm.inc"
@@ -1371,6 +1372,20 @@ MAIN:
     ; song loads: the driver boots in mono, where every pan is ignored.
     sep #$20
     .a8
+    ; the sample banks (vendor/tad TAD_SUPERFORGE_CHUNKS): the common audio
+    ; data the loader asks for first is the title's bank's, and no chunk
+    ; list is pending while Tad_Init sends the driver
+    rep #$20
+    .a16
+    lda #0
+    sta f:ES_TAD_BANKS_LONG             ; (every byte written: LoadAudioData
+    sta f:ES_TAD_BANKS_LONG + 2         ; reads the bank as a word)
+    sta f:ES_TAD_BANKS_LONG + 4
+    sta f:ES_TAD_BANKS_LONG + 6
+    sep #$20
+    .a8
+    lda f:Tad_SongBank + Song::title
+    sta f:ES_TAD_BANKS_LONG
     jsl Tad_Init
     lda #TadAudioMode::STEREO
     sta a:Tad_audioMode

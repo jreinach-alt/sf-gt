@@ -2064,9 +2064,14 @@ $(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
 # 0002; TAD_IO_VERSION 22): the API is assembled for it on both sides of the
 # link. Every other rail builds the upstream API (version 20) from the same
 # files, byte for byte.
-FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK
+# TAD_SUPERFORGE_CHUNKS: the sample banks (libswap) — a song in another bank
+# reloads the common audio data, which the export stores as chunk lists
+# (vendor/tad/README.md "Sample banks", tools/fgt/audio_banks.py).
+FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK -D TAD_SUPERFORGE_CHUNKS
 # (On the ExHiROM image the export keeps its LoROM form: windows 1 and 2 are
-# $01:8000 and $02:8000 there too, allocator/rom_maps.py.)
+# $01:8000 and $02:8000 there too, allocator/rom_maps.py; the banks spill into
+# windows 121-124, 126 and 188-190, engine/features/fgt_tad_rom.)
+FGT_BANKX    := assets/fgt_audio/banks_export
 FGT_CFG      := $(VROM)/exhirom_6m.cfg
 
 # the link config is the ROM map's, regenerated when the map changes (it is
@@ -2137,9 +2142,11 @@ $(BUILD)/fgt_tad_wrapper.o: engine/features/audio/tad_wrapper.asm \
 		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
 	$(CA65) -I $(FGT_MAP) -I vendor/tad $(FGT_TAD_DEFS) -o $@ $<
 
-$(BUILD)/fgt_tad_data.o: assets/fgt_audio/export/tad_audio_data.asm \
-		assets/fgt_audio/export/tad_audio_data.bin | $(BUILD)
-	$(CA65) --bin-include-dir assets/fgt_audio/export -o $@ $<
+# the audio banks' export (tools/fgt/audio_banks.py export; checked in, like
+# tad-compiler's own: the build needs no compiler)
+$(BUILD)/fgt_tad_data.o: $(FGT_BANKX)/tad_audio_banks.asm $(wildcard $(FGT_BANKX)/*.bin) \
+		$(FGT_MAP)/engine_state_globals.inc | $(BUILD)
+	$(CA65) -I $(FGT_MAP) --bin-include-dir $(FGT_BANKX) -o $@ $<
 
 $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_MAP)/engine_state_globals.inc $(FGT_TABLES) $(FGT_TRACKS) \

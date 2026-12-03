@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""The linked export of SUPERFORGE GT's audio banks (tools/fgt/audio_banks.py).
+
+    python3 tools/fgt/audio_banks.py export            # -> assets/fgt_audio/banks_export/
+    python3 tools/fgt/audio_banks.py export --silent --out build/fgt_silent_banks
+
+Writes `tad_audio_banks.asm` (LoadAudioData, the tables' labels, the
+`.incbin`s) and one `.bin` per ROM region, assembled as its own ca65 unit
+like tad-compiler's own export.
+
+What the audio CPU is sent is exactly what tad-compiler made: each bank's
+common audio data and each song's data (`tad-compiler common` / `song` on the
+bank's project). Only how the bytes sit in ROM differs: an item is a list of
+CHUNKS, and a chunk may point at bytes another item already put in ROM (the
+same sample in two banks is stored once). The CPU-side loader walks the list
+(vendor/tad/tad-audio.s, TAD_SUPERFORGE_CHUNKS). The build re-reads every item
+from the region images through its chunk list and compares it with the
+compiler's bytes, and checks the loader's two rules at every chunk seam:
+every chunk but an item's last is an even number of bytes, and two
+consecutive words never carry the same spinlock value.
+
+ROM: the regions are whole windows the allocator gives to this export
+(engine/features/tad_rom + fgt_tad_rom): windows 1-2 ($01:8000-$02:FFFF, the
+export's old home), 121-124 ($BA:8000-$BD:FFFF), 190 + 126 ($FF:0000-$FFFF,
+the last 256 bytes left empty), 188 ($FD:0000) and 189 ($FE:0000).
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+import audio_banks as AB
+
+OUT = os.path.join(AB.AUDIO, "banks_export")
+CODE_AREA = 0x100          # LoadAudioData's room at $01:8000
+MINMATCH = 64              # the shortest run worth a chunk of its own
+KEY = 32                   # bytes hashed to find a run
+LOROM = "lorom"            # bank-crossing: bank + 1, $8000
+FLAT = "flat"              # one 64 KB bank addressed from $0000 (no crossing)
+
+
+class Region:
+    def __init__(self, name, segments, bank, addr, size, kind):
+        self.name, self.segments, self.bank, self.addr = name, segments, bank, addr
+        self.size, self.kind = size, kind
+        self.data = bytearray()
+
+    def cpu(self, off):
+        """(bank, address) of byte `off` of the region."""
+        if self.kind == LOROM:
+            o = (self.addr - 0x8000) + off
+            return self.bank + o // 0x8000, 0x8000 + o % 0x8000
+        return self.bank, self.addr + off
+
+    def free(self):
+        return self.size - len(self.data)
+
+
+def regions():
+    return [
+        # the code area first: LoadAudioData at $01:8000
+        Region("a", [("AUDIO_DATA0", 0x8000 - CODE_AREA), ("AUDIO_DATA1", 0x8000)],
+               0x01, 0x8000 + CODE_AREA, 0x10000 - CODE_AREA, LOROM),
+        Region("b", [("BANK121", 0x8000), ("BANK122", 0x8000), ("BANK123", 0x8000), ("BANK124", 0x8000)],
+               0xBA, 0x8000, 0x20000, LOROM),
+        # window 126 is linked at $BF:8000 and read here as $FF:8000 (the same
+        # bytes: ExHiROM's $FF upper half), so bank $FF is one 64 KB run
+        Region("c", [("BANK190", 0x8000), ("BANK126", 0x8000 - 0x100, 0xBF8000)],
+               0xFF, 0x0000, 0x10000 - 0x100, FLAT),
+        Region("d", [("BANK188", 0x8000)], 0xFD, 0x0000, 0x8000, FLAT),
+        Region("e", [("BANK189", 0x8000)], 0xFE, 0x0000, 0x8000, FLAT),
+    ]
+
+
+def spin(bank, addr):
+    """The spinlock value the CPU-side loader sends with the word at (bank, addr)."""
+    y = addr + 1
+    if y == 0x10000:
+        y = 0x8000
+    return (y & 7) + 1
+
+
+class Packer:
+    def __init__(self, regs):
+        self.regs = regs
+        self.index = {}            # key bytes -> [(region, offset)]
+
+    def _add_index(self, reg, start, end):
+        for p in range(max(0, start - KEY + 1), end - KEY + 1):
+            k = bytes(reg.data[p:p + KEY])
+            lst = self.index.setdefault(k, [])
+            if len(lst) < 8:
+                lst.append((reg, p))
+
+    def find(self, item, i):
+        """Longest stored run equal to item[i:...] (>= MINMATCH): (reg, off, n)."""
+        if i + KEY > len(item):
+            return None
+        best = None
+        for reg, p in self.index.get(bytes(item[i:i + KEY]), ()):
+            n = KEY
+            lim = min(len(item) - i, len(reg.data) - p)
+            while n < lim and reg.data[p + n] == item[i + n]:
+                n += 1
+            if best is None or n > best[2]:
+                best = (reg, p, n)
+        if best and best[2] >= MINMATCH:
+            return best
+        return None
+
+    def place_literal(self, lit, prev_spin, next_spin, last_of_item):
+        """Store `lit` and return its chunks [(bank, addr, size, region, off)]."""
+        out = []
+        while lit:
+            for reg in self.regs:
+                if reg.free() >= min(len(lit), 2) + 8:
+                    break
+            else:
+                raise SystemExit("audio_banks: the audio regions are full")
+            room = reg.free() - 8
+            part = lit if len(lit) <= room else lit[:room & ~1]
+            rest = lit[len(part):]
+            is_last = not rest
+            for pad in range(8):
+                off = len(reg.data) + pad
+                b, a = reg.cpu(off)
+                first = spin(b, a)
+                bl, al = reg.cpu(off + max(len(part), 2) - 2)
+                last = spin(bl, al)
+                if first == prev_spin:
+                    continue
+                if is_last and next_spin is not None and last == next_spin:
+                    continue
+                break
+            reg.data.extend(b"\0" * pad)
+            off = len(reg.data)
+            reg.data.extend(part)
+            self._add_index(reg, off, len(reg.data))
+            b, a = reg.cpu(off)
+            out.append((b, a, len(part), reg, off))
+            prev_spin = spin(*reg.cpu(off + max(len(part), 2) - 2))
+            lit = rest
+        return out
+
+    def pack(self, item, dedup=True):
+        """The chunk list of `item` (bytes)."""
+        chunks, lit, i = [], bytearray(), 0
+        prev = 0
+        pending = []                               # matches found, in order
+
+        def last_spin():
+            if not chunks:
+                return 0
+            b, a, n, reg, off = chunks[-1]
+            return spin(*reg.cpu(off + max(n, 2) - 2))
+
+        while i < len(item):
+            m = self.find(item, i) if dedup else None
+            if m:
+                reg, p, n = m
+                if i + n < len(item):
+                    n &= ~1
+                # the seam rule against what comes before the run
+                first = spin(*reg.cpu(p))
+                if lit:
+                    chunks.extend(self.place_literal(bytes(lit), last_spin(), first, False))
+                    lit = bytearray()
+                elif chunks and first == last_spin():
+                    # two runs back to back on the same spinlock: their
+                    # first word goes to a literal of its own
+                    lit.extend(item[i:i + 2])
+                    i += 2
+                    continue
+                chunks.append((*reg.cpu(p), n, reg, p))
+                i += n
+            else:
+                lit.extend(item[i:i + 2])
+                i += 2
+        if lit:
+            chunks.extend(self.place_literal(bytes(lit), last_spin(), None, True))
+        return chunks
+
+
+def verify(item, chunks, label):
+    got = bytearray()
+    prev = 0
+    for k, (b, a, n, reg, off) in enumerate(chunks):
+        if k < len(chunks) - 1 and n & 1:
+            raise SystemExit("audio_banks: %s chunk %d has an odd size" % (label, k))
+        if spin(b, a) == prev:
+            raise SystemExit("audio_banks: %s chunk %d repeats the spinlock" % (label, k))
+        got.extend(reg.data[off:off + n])
+        prev = spin(*reg.cpu(off + max(n, 2) - 2))
+        if reg.kind == FLAT and a + n > 0x10000:
+            raise SystemExit("audio_banks: %s chunk %d leaves its bank" % (label, k))
+    if bytes(got[:len(item)]) != bytes(item) or len(got) != len(item):
+        raise SystemExit("audio_banks: %s does not read back as compiled" % label)
+
+
+def loader_and_driver(bank_dir, tc):
+    """The loader and driver binaries, from a ca65-export of one bank."""
+    tmp = tempfile.mkdtemp(prefix="fgt_tadx_")
+    try:
+        r = subprocess.run([tc, "ca65-export", "--lorom", "--segment", "AUDIO_DATA0",
+                            "-a", os.path.join(tmp, "x.asm"), "-b", os.path.join(tmp, "x.bin"),
+                            "-i", os.path.join(tmp, "x.inc"),
+                            os.path.join(os.path.abspath(bank_dir), "fgt.terrificaudio")],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit("audio_banks: ca65-export failed:\n" + r.stdout + r.stderr)
+        asm = open(os.path.join(tmp, "x.asm")).read()
+        ls = int(re.search(r"Tad_Loader_SIZE = (\d+)", asm).group(1))
+        ds = int(re.search(r"Tad_AudioDriver_SIZE = (\d+)", asm).group(1))
+        b = open(os.path.join(tmp, "x.bin"), "rb").read()
+        return b[:ls], b[ls:ls + ds]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def enums_song_ids():
+    """{song: id} from the committed enums (the ids the game's code uses)."""
+    txt = open(os.path.join(AB.AUDIO, "export", "tad_audio_enums.inc")).read()
+    body = txt.split(".enum Song", 1)[1].split(".endenum", 1)[0]
+    ids = {}
+    for m in re.finditer(r"^\s*(\w+)\s*=\s*(\d+)", body, re.M):
+        ids[m.group(1)] = int(m.group(2))
+    return ids
+
+
+def build(silent=False, out=None, quiet=False):
+    out = out or (os.path.join(AB.BUILD, "silent_export") if silent else OUT)
+    tc = AB.compiler()
+    banks = AB.build_layout(silent=silent)
+    ids = enums_song_ids()
+    last = max(ids.values())
+    nb = len(banks)
+    song_bank = [0xFF] * 256
+    for bi, (b, rows, bdir) in enumerate(banks):
+        for s in b["songs"]:
+            if song_bank[ids[s]] != 0xFF:
+                raise SystemExit("audio_banks: song %s is in two banks" % s)
+            song_bank[ids[s]] = bi
+    missing = [s for s, i in ids.items() if i and song_bank[i] == 0xFF]
+    if missing:
+        raise SystemExit("audio_banks: songs in no bank: %s" % missing)
+
+    loader, driver = loader_and_driver(banks[0][2], tc)
+    head = 1024
+    while True:
+        packed = _pack_all(banks, ids, last, song_bank, loader, driver, head)
+        if packed is not None:
+            break
+        head *= 2
+    regs, items, lpos, dpos, t_items, t_songbank, t_chunks = packed
+
+    # the export
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    seg_lines = []
+    used = 0
+    for reg in regs:
+        if not reg.data:
+            continue
+        fn = "tad_audio_banks_%s.bin" % reg.name
+        with open(os.path.join(out, fn), "wb") as f:
+            f.write(reg.data)
+        used += len(reg.data)
+        pos = 0
+        for sg in reg.segments:
+            seg, size = sg[0], sg[1]
+            n = min(size, len(reg.data) - pos)
+            if n <= 0:
+                break
+            b, a = reg.cpu(pos)
+            link = sg[2] if len(sg) > 2 else (b << 16) | a
+            seg_lines.append((seg, fn, pos, n, link))
+            pos += size
+    base_a = (0x01 << 16) | (0x8000 + CODE_AREA)
+    asm = render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
+                     base_a + lpos, len(loader), base_a + dpos, len(driver))
+    with open(os.path.join(out, "tad_audio_banks.asm"), "w") as f:
+        f.write(asm)
+    report = {"banks": [], "rom_bytes": used, "items": []}
+    for bi, (b, rows, bdir) in enumerate(banks):
+        report["banks"].append({"name": b["name"], "effects": b["effects"], "songs": b["songs"],
+                                "rows": rows})
+    for label, data, chunks in items:
+        report["items"].append({"item": label, "bytes": len(data), "chunks": len(chunks)})
+    for reg in regs:
+        report.setdefault("regions", []).append({"region": reg.name, "bytes": len(reg.data),
+                                                 "size": reg.size})
+    import json
+    with open(os.path.join(out, "report.json"), "w") as f:
+        json.dump(report, f, indent=1)
+        f.write("\n")
+    if not quiet:
+        total = sum(len(d) for _, d, _ in items) + len(loader) + len(driver)
+        print("audio banks export -> %s" % out)
+        print("  %d banks, %d items, %d B compiled, %d B in ROM (regions: %s)"
+              % (nb, len(items), total, used,
+                 ", ".join("%s %d/%d" % (r.name, len(r.data), r.size) for r in regs)))
+    return report
+
+
+def _pack_all(banks, ids, last, song_bank, loader, driver, head):
+    """Pack every item behind a table head of `head` bytes; None if the
+    tables do not fit it."""
+    nb = len(banks)
+    regs = regions()
+    pk = Packer(regs)
+    regs[0].data.extend(b"\0" * head)
+    lpos = len(regs[0].data)
+    regs[0].data.extend(loader)
+    dpos = len(regs[0].data)
+    regs[0].data.extend(driver)
+    items = []                                     # (label, bytes, chunks)
+    for bi, (b, rows, bdir) in enumerate(banks):
+        common = open(os.path.join(bdir, "common.bin"), "rb").read()
+        items.append(("bank %s common" % b["name"], common, pk.pack(common)))
+    song_items = {}
+    for bi, (b, rows, bdir) in enumerate(banks):
+        for s in b["songs"]:
+            data = open(os.path.join(bdir, s + ".bin"), "rb").read()
+            song_items[ids[s]] = ("song %s" % s, data, pk.pack(data))
+    for i in range(1, last + 1):
+        items.append(song_items[i])
+    table = bytearray()
+    entries = bytearray()
+    for label, data, chunks in items:
+        table += (len(entries)).to_bytes(2, "little") + len(chunks).to_bytes(2, "little")
+        for b, a, n, reg, off in chunks:
+            entries += a.to_bytes(2, "little") + bytes([b]) + n.to_bytes(2, "little")
+    t_items = 0
+    t_songbank = len(table)
+    table += bytes(song_bank)
+    t_chunks = len(table)
+    table += entries
+    if len(table) > head:
+        return None
+    regs[0].data[0:len(table)] = table
+    for label, data, chunks in items:
+        verify(data, chunks, label)
+    return regs, items, lpos, dpos, t_items, t_songbank, t_chunks
+
+
+def render_asm(seg_lines, base_a, t_items, t_songbank, t_chunks, nb, last,
+               loader_addr, loader_size, driver_addr, driver_size):
+    L = []
+    w = L.append
+    w(";; SUPERFORGE GT audio banks: LoadAudioData and the .incbins.")
+    w(";;")
+    w(";; GENERATED by `python3 tools/fgt/audio_banks.py export` -- do not edit.")
+    w(";; The bytes are tad-compiler's (each bank's common data and each song's")
+    w(";; data), stored as chunk lists (tools/fgt/audio_banks_export.py); the")
+    w(";; loader and driver binaries inside are Terrific Audio Driver code (Zlib,")
+    w(";; (c) Marcus Rowe), the driver altered by vendor/tad/patches (SUPERFORGE FORK).")
+    w("")
+    w(".setcpu \"65816\"")
+    w(".include \"engine_state_globals.inc\"")
+    w("")
+    w(".export LoadAudioData: far")
+    w(".export Tad_Loader_Bin: far, Tad_AudioDriver_Bin: far")
+    w(".export Tad_Loader_SIZE, Tad_AudioDriver_SIZE")
+    w(".export Tad_SongBank: far, Tad_ChunkTable: far")
+    w("")
+    w("TADSF_BASE = $%06X" % base_a)
+    w("Tad_Items = TADSF_BASE + %d" % t_items)
+    w("Tad_SongBank = TADSF_BASE + %d" % t_songbank)
+    w("Tad_ChunkTable = TADSF_BASE + %d" % t_chunks)
+    w("Tad_Loader_Bin = $%06X" % loader_addr)
+    w("Tad_Loader_SIZE = %d" % loader_size)
+    w("Tad_AudioDriver_Bin = $%06X" % driver_addr)
+    w("Tad_AudioDriver_SIZE = %d" % driver_size)
+    w("TADSF_N_BANKS = %d" % nb)
+    w("TADSF_LAST_SONG = %d" % last)
+    w("")
+    w(".import TAD_IO_VERSION")
+    w(".assert TAD_IO_VERSION = 23, lderror, \"TAD_IO_VERSION in audio driver does not match TAD_IO_VERSION in tad-audio.s\"")
+    w("")
+    w(".segment \"AUDIO_DATA0\"")
+    w("  .assert * = $018000, lderror, \"AUDIO_DATA0 is not at $01:8000\"")
+    w("")
+    w(";; LoadAudioData callback (JSL, RTL)")
+    w(";; IN: A = 0 - the common audio data of bank TadSF_bank (ES_TAD_BANKS)")
+    w(";;     A >= 1 - song A (its bank's compile)")
+    w(";; OUT: carry set if A was valid; A:X = far address and Y = size of the item's")
+    w(";;      FIRST chunk; ES_TAD_BANKS+2 / +4 = the next entry and the chunks left")
+    w(";;      (tad-audio.s TAD_SUPERFORGE_CHUNKS walks them)")
+    w(";; WIDTH-RISK: entry A8 I16, DB = $80 (TAD); exit A8 I16.")
+    w(".a8")
+    w(".i16")
+    w(".proc LoadAudioData")
+    w("    cmp     #TADSF_LAST_SONG + 1")
+    w("    bcc     @Valid")
+    w("        clc")
+    w("        rtl")
+    w("@Valid:")
+    w("    rep     #$30")
+    w(".a16")
+    w("    and     #$00ff")
+    w("    beq     @Common")
+    w("        clc")
+    w("        adc     #TADSF_N_BANKS - 1")
+    w("        bra     @Item")
+    w("@Common:")
+    w("    lda     f:ES_TAD_BANKS_LONG")
+    w("    and     #$00ff")
+    w("@Item:")
+    w("    asl")
+    w("    asl")
+    w("    tax")
+    w("    lda     f:Tad_Items + 2,x")
+    w("    dec     a")
+    w("    sta     f:ES_TAD_BANKS_LONG + 4")
+    w("    lda     f:Tad_Items,x")
+    w("    tax")
+    w("    clc")
+    w("    adc     #5")
+    w("    sta     f:ES_TAD_BANKS_LONG + 2")
+    w("    lda     f:Tad_ChunkTable + 3,x")
+    w("    tay")
+    w("    lda     f:Tad_ChunkTable,x")
+    w("    pha")
+    w("    sep     #$20")
+    w(".a8")
+    w("    lda     f:Tad_ChunkTable + 2,x")
+    w("    plx")
+    w("    sec")
+    w("    rtl")
+    w(".endproc")
+    w("  .res %d - (* - LoadAudioData), 0" % CODE_AREA)
+    w("")
+    for seg, fn, pos, n, link in seg_lines:
+        b, a = link >> 16, link & 0xFFFF
+        w(".segment \"%s\"" % seg)
+        w("  .assert * = $%02X%04X, lderror, \"%s is not at $%02X:%04X\"" % (b, a, seg, b, a))
+        w("  .incbin \"%s\", %d, %d" % (fn, pos, n))
+        w("")
+    return "\n".join(L) + "\n"
+
+
+def main(a):
+    rep = build(silent=a.silent, out=a.out)
+    return 0

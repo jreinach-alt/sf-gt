@@ -161,6 +161,32 @@
 ;; DB access registers
 .import LoadAudioData: Far
 
+.ifdef TAD_SUPERFORGE_CHUNKS
+;; SUPERFORGE FORK (sample banks) — NOT UPSTREAM TAD (vendor/tad/README.md,
+;; "Sample banks"). The game's export (tools/fgt/audio_banks_export.py) holds
+;; several sets of common audio data ("banks"), each stored as a list of
+;; CHUNKS so that bytes the banks share are in ROM once:
+;;
+;;  * `Tad_SongBank` (256 bytes, far): the bank each song id plays in ($FF:
+;;    any). `Tad_LoadSong` of a song whose bank is not the one loaded sets
+;;    RELOAD_COMMON_AUDIO_DATA and records the bank (`TadSF_bank`), which
+;;    `LoadAudioData` reads when the loader asks for the common data.
+;;  * `Tad_ChunkTable` (far): 5-byte entries (u16 address, u8 bank, u16 size).
+;;    `LoadAudioData` returns an item's FIRST chunk and sets `TadSF_chunkNext`
+;;    (byte offset of the next entry) and `TadSF_chunkCount` (entries left);
+;;    `TadPrivate_Loader_TransferData` moves on to the next chunk where it
+;;    would have ended the transfer, inside the same frame's byte budget.
+;;    The loader on the audio CPU sees one unbroken stream. Every chunk but an
+;;    item's last has an even size, and the build checks that two consecutive
+;;    words never carry the same spinlock value across a chunk boundary.
+.import Tad_SongBank: Far
+.import Tad_ChunkTable: Far
+TadSF_bank       = ES_TAD_BANKS_LONG        ; u8: the bank loaded / being loaded
+TadSF_chunkNext  = ES_TAD_BANKS + 2         ; u16 (low RAM, DB access lowram)
+TadSF_chunkCount = ES_TAD_BANKS + 4         ; u16
+TadSF_budget     = ES_TAD_BANKS + 6         ; u16: bytes left in this frame's slice
+.endif
+
 
 ;; =========
 ;; CONSTANTS
@@ -655,8 +681,22 @@ ReturnFalse:
     ; (`finish_loading_data()` will freeze if the loader has crashed/glitched.
     lda     TadPrivate_dataToTransfer_prevSpinLock
     cmp     f:TadIO_Loader::SPINLOCK_PORT
+.ifdef TAD_SUPERFORGE_CHUNKS
+    ; (the body grew past a short branch's reach)
+    beq     :+
+        clc
+        rts
+    :
+.else
     bne     @ReturnFalse
+.endif
 
+.ifdef TAD_SUPERFORGE_CHUNKS
+    ; SUPERFORGE FORK (sample banks): the frame's slice, spent across chunks
+    ldx     TadPrivate_bytesToTransferPerFrame
+    stx     TadSF_budget
+@NextChunk:
+.endif
     phd
     phb
 
@@ -665,10 +705,17 @@ ReturnFalse:
 
     ; Calculate number of words to read
     lda     TadPrivate_dataToTransfer_size
+.ifdef TAD_SUPERFORGE_CHUNKS
+    cmp     TadSF_budget
+    bcc     :+
+        lda     TadSF_budget
+    :
+.else
     cmp     TadPrivate_bytesToTransferPerFrame
     bcc     :+
         lda     TadPrivate_bytesToTransferPerFrame
     :
+.endif
     inc     ; required
     lsr
 
@@ -681,6 +728,18 @@ ReturnFalse:
 
     ; Reverse subtract TadPrivate_dataToTransfer_size (with clamping)
     asl                             ; convert number of words to number of bytes
+.ifdef TAD_SUPERFORGE_CHUNKS
+    ; SUPERFORGE FORK (sample banks): the bytes sent come off the slice
+    pha
+    eor     #$ffff
+    sec
+    adc     TadSF_budget
+    bcs     :+
+        lda     #0
+    :
+    sta     TadSF_budget
+    pla
+.endif
     eor     #$ffff
     sec
     adc     TadPrivate_dataToTransfer_size
@@ -757,6 +816,44 @@ ReturnFalse:
 
     ldy     TadPrivate_dataToTransfer_size
     bne     @ReturnFalse
+.ifdef TAD_SUPERFORGE_CHUNKS
+        ; SUPERFORGE FORK (sample banks): the end of a chunk is the end of
+        ; the transfer only if no chunk follows
+        ldy     TadSF_chunkCount
+        beq     @LastChunk
+            ; the next chunk's first word must not overtake this one's
+            :
+                cmp     f:TadIO_Loader::SPINLOCK_PORT
+                bne     :-
+            dey
+            sty     TadSF_chunkCount
+            ldx     TadSF_chunkNext
+            lda     f:Tad_ChunkTable + 2,x
+            sta     TadPrivate_dataToTransfer_bank
+            rep     #$20
+.a16
+            lda     f:Tad_ChunkTable,x
+            sta     TadPrivate_dataToTransfer_addr
+            lda     f:Tad_ChunkTable + 3,x
+            sta     TadPrivate_dataToTransfer_size
+            txa
+            clc
+            adc     #5
+            sta     TadSF_chunkNext
+            sep     #$20
+.a8
+            ; a word of the slice left: on with it, in this frame
+            ldy     TadSF_budget
+            cpy     #2
+            bcc     :+
+                jmp     @NextChunk
+            :
+            ; (else the next frame starts it; its spinlock check passes, the
+            ; last word having been acknowledged above)
+            clc
+            rts
+    @LastChunk:
+.endif
         ; End of data transfer
 
         ; Wait for Loader to acknowledge the last write
@@ -1475,6 +1572,36 @@ ReturnFalse:
     .assert TAD__FIRST_LOADING_SONG_STATE > TadState::WAITING_FOR_LOADER_SONG, error
     .assert TAD__FIRST_LOADING_SONG_STATE > TadState::LOADING_COMMON_AUDIO_DATA, error
 
+.ifdef TAD_SUPERFORGE_CHUNKS
+    ; SUPERFORGE FORK (sample banks): a song in a bank other than the one
+    ; loaded reloads the common audio data (its bank's) first.
+    ; WIDTH-RISK: entry A8, I unknown; php/plp restores both; A, X preserved.
+    php
+    rep     #$30
+.a16
+.i16
+    pha
+    phx
+    and     #$00ff
+    tax
+    sep     #$20
+.a8
+    lda     f:Tad_SongBank,x
+    cmp     #$ff
+    beq     :+
+    cmp     f:TadSF_bank
+    beq     :+
+        sta     f:TadSF_bank
+        lda     #TadFlags::RELOAD_COMMON_AUDIO_DATA
+        tsb     Tad_flags
+    :
+    rep     #$30
+.a16
+    plx
+    pla
+    plp
+.a8
+.endif
 
     sta     TadPrivate_nextSong
 
