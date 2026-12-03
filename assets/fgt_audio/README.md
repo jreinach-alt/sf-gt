@@ -149,9 +149,11 @@ driver reloads the common audio data when a song needs another bank.
   at the flag at `FGT_STING_SLICE` 64.
 - **Menu to race: the reload finishes before the race starts.** The menu's
   exit runs the loader flat out (`FGT_BLOCK_SLICE`) until the race's song
-  plays. The screen is blank and NMI masked, and this takes about 40 frames
-  for the `old` bank. So the race scene starts with the driver running, as
-  before. A reload run over the grid's frames instead lost the countdown's
+  plays. It then waits for the driver's first status report and for a
+  vertical blank, so the race is entered on the same frame whatever
+  sub-frame the loader's last handshake fell on. The screen is blank and
+  NMI masked, and the whole wait is about 56 frames for the `old` bank. So
+  the race scene starts with the driver running, as before. A reload run over the grid's frames instead lost the countdown's
   first beep and held the engine back 90 frames.
 - **A load in the race scene before the green** (a race the menu's exit did
   not hand a load to) runs at `FGT_RACE_SLICE` 384, what the grid's frames
