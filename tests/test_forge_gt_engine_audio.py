@@ -1031,9 +1031,13 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
         # (where both builds were ready on the same frame — and before the
         # first load — the head can only be empty: the alignment is no shift
         # and an extra step needs an earlier build)
-        assert all(f - s <= 40 for h, s in ((ha, a0), (hb, b0)) for f, _c, _v in h), \
+        # (libswap) the window runs 40 frames past the load's END: a sample
+        # bank's reload takes some 80 frames between the loader's ready and the
+        # song's start, where a song's load took a few
+        la_, lb_ = load_length(on, a0), load_length(off, b0)
+        assert all(f - s - ll <= 40 for h, s, ll in ((ha, a0, la_), (hb, b0, lb_)) for f, _c, _v in h), \
             f"{what}: the builds differ more than 40 frames after a load: " \
-            f"{[x for x in ha if x[0] - a0 > 40][:3]} / {[x for x in hb if x[0] - b0 > 40][:3]}"
+            f"{[x for x in ha if x[0] - a0 - la_ > 40][:3]} / {[x for x in hb if x[0] - b0 - lb_ > 40][:3]}"
         n = min(len(ha), len(hb))
         # (the level a fade-in step takes is the S-CPU's fade on that frame
         # while its first and last step follow the ready, so a head's level
@@ -1083,6 +1087,16 @@ def song_loads(t: dict) -> list:
                 j += 1
             out.append((i, j))
     return out
+
+
+def load_length(t: dict, ready: int) -> int:
+    """Frames from a loader's ready to the song playing (the S-CPU state back
+    at PAUSED / PLAYING); 0 for the race's first frame (no load there)."""
+    rows = t["rows"]
+    j = ready
+    while j < len(rows) and rows[j]["state"] < 0x80:
+        j += 1
+    return j - ready
 
 
 def near_load(t: dict, f: int, span: int = 40) -> bool:
@@ -1235,28 +1249,53 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
         f"{region} {race}: the songs started on other frames: {sa} / {sb}"
     for x, y in zip(sa, sb):
         k = max((i for i, (_r, ya) in enumerate(la) if ya <= x), default=None)
-        assert k is not None and x - y == la[k][1] - lb[k][1], \
+        # (libswap) no further apart than the ready, and nearer where the
+        # menu's exit held the race until the driver was up and a blank began
+        assert k is not None and abs(x - y) <= abs(la[k][1] - lb[k][1]) and (x - y) * (la[k][1] - lb[k][1]) >= 0, \
             f"{region} {race}: a song's start moved by more than its loader's ready: starts {sa} / {sb}, " \
             f"loads (request, ready) {la} / {lb}"
     bounds = list(zip([0] + sa, sa + [n])), list(zip([0] + sb, sb + [n]))
-    torn = []
+    torn, offsets = [], []
     for (a0, a1), (b0, b1) in zip(*bounds):
+        seg = {}
         for k in range(1, min(a1 - a0, b1 - b0) - 1):
+            # (libswap) no song ticks while the audio CPU loads, and a sample
+            # bank's reload, begun a frame apart, lasts some 80 frames: those
+            # frames hold the old song's last tick, a frame's worth apart
+            if on["rows"][a0 + k]["state"] < 0x80 or off["rows"][b0 + k]["state"] < 0x80:
+                continue
             ta, ca = song_tick(on["rows"], a0 + k)
             tb, cb = song_tick(off["rows"], b0 + k)
             torn += [("on", a0 + k)] * ca + [("off", b0 + k)] * cb
             d = (ta - tb + 0x8000) % 0x10000 - 0x8000
-            ticks[d] = ticks.get(d, 0) + 1
+            seg[d] = seg.get(d, 0) + 1
+        # (libswap) the menu's exit starts the race on a vertical blank once the
+        # driver is up, so the two builds' race songs are SEEN to start on the
+        # same frame (or one apart) while the audio CPU began them anywhere up
+        # to a frame apart (where the loader's last handshake fell): a song can
+        # run a tick or two ahead for its whole length, and a frame's sample
+        # then falls on one side of a tick or the other (int3's PAL frames are
+        # 20 ms, the race songs' ticks 9-14 ms). The rule is that it never
+        # DRIFTS: over the whole song the deltas span at most three adjacent
+        # values (a frame's worth of ticks and the sample's side), around an
+        # offset of at most two.
+        off_ = max(seg, key=seg.get) if seg else 0
+        assert abs(off_) <= 2, f"{region} {race}: a song started {off_} ticks apart: {seg}"
+        assert not seg or max(seg) - min(seg) <= 3, f"{region} {race}: a song's tick drifted: {seg}"
+        offsets.append(off_)
+        for d, c in seg.items():
+            ticks[d - off_] = ticks.get(d - off_, 0) + c
     assert len(torn) <= 4, f"{region} {race}: too many torn tick reads to be a frame boundary's chance: {torn}"
     for a, b in zip(on["rows"], off["rows"]):
         lag += bool(a["lag"] & 3) + bool(b["lag"] & 3)
     total = sum(on["rows"][-1]["notes"][c] - on["rows"][0]["notes"][c] for c in range(8))
     print(f"\n{region} {race}: {n} frames; {total} notes on eight channels, {checked} labels compared; "
-          f"tick deltas {ticks} (torn reads mended: {torn}); song starts {sa} / {sb}; "
+          f"tick deltas {ticks} (each song's start offset {offsets}; torn reads mended: {torn}); "
+          f"song starts {sa} / {sb}; "
           f"loads (request, ready) {la} / {lb}")
     assert total > 2000, f"{region} {race}: only {total} notes counted"
     assert not problems, f"{region} {race}: the music differs: {problems[:8]}"
-    assert set(ticks) <= {-1, 0, 1}, f"{region} {race}: the song drifted: tick deltas {ticks}"
+    assert set(ticks) <= {-2, -1, 0, 1, 2}, f"{region} {race}: the song drifted: tick deltas {ticks}"
     assert lag == 0, f"{region} {race}: the driver's lag bits were set on {lag} frames"
 
 
