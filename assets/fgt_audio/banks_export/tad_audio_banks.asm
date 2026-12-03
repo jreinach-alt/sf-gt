@@ -10,7 +10,7 @@
 .include "engine_state_globals.inc"
 
 .export LoadAudioData: far
-.export Tad_Loader_Bin: far, Tad_AudioDriver_Bin: far
+.export Tad_Loader_Bin, Tad_AudioDriver_Bin    ; (absolute, as tad-audio.s imports them)
 .export Tad_Loader_SIZE, Tad_AudioDriver_SIZE
 .export Tad_SongBank: far, Tad_SongMask: far, Tad_BankBit: far, Tad_ChunkTable: far
 

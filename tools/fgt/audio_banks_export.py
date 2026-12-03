@@ -36,6 +36,7 @@ import audio_banks as AB
 
 OUT = os.path.join(AB.AUDIO, "banks_export")
 CODE_AREA = 0x100          # LoadAudioData's room at $01:8000
+TABLE_HEAD = 0x1000        # the tables' room after it (the loader follows)
 MINMATCH = 64              # the shortest run worth a chunk of its own
 KEY = 32                   # bytes hashed to find a run
 LOROM = "lorom"            # bank-crossing: bank + 1, $8000
@@ -254,12 +255,14 @@ def build(silent=False, out=None, quiet=False):
         raise SystemExit("audio_banks: songs in no bank: %s" % missing)
 
     loader, driver = loader_and_driver(banks[0][2], tc)
-    head = 1024
-    while True:
-        packed = _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head)
-        if packed is not None:
-            break
-        head *= 2
+    # a FIXED head: the loader and driver binaries sit right after it, and the
+    # ROM's code (Tad_Init, in ROM0) holds their addresses, so the capture
+    # build's export (smaller tables) must put them at the same place or its
+    # code differs from the shipping build's (make rom0-check FGT_ROM0_ALSO)
+    head = TABLE_HEAD
+    packed = _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head)
+    if packed is None:
+        raise SystemExit("audio_banks: the tables outgrew TABLE_HEAD (%d B): raise it" % head)
     regs, items, lpos, dpos, t = packed
 
     # the export
@@ -378,7 +381,7 @@ def render_asm(seg_lines, base_a, t, nb, last,
     w(".include \"engine_state_globals.inc\"")
     w("")
     w(".export LoadAudioData: far")
-    w(".export Tad_Loader_Bin: far, Tad_AudioDriver_Bin: far")
+    w(".export Tad_Loader_Bin, Tad_AudioDriver_Bin    ; (absolute, as tad-audio.s imports them)")
     w(".export Tad_Loader_SIZE, Tad_AudioDriver_SIZE")
     w(".export Tad_SongBank: far, Tad_SongMask: far, Tad_BankBit: far, Tad_ChunkTable: far")
     w("")
