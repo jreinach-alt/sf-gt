@@ -3,9 +3,12 @@
 These BRR samples are the instruments of the owner's instrument swap: every
 GT song was re-voiced from this project's synthesised samples onto the
 instrument library of the sibling dungeon-crawler project. Each one is a
-per-song TAD project in `../songs/<song>/`. The songs that fit audio RAM
-play them in the game, one sample bank per song or group of songs
-(`../banks.json`, `tools/fgt/audio_banks.py`).
+per-song TAD project in `../songs/<song>/`: the seven swapped songs that
+fit audio RAM with all 44 effects. `title`, `garage` and `results` play them
+in the game (sample banks: `../banks.json`, `tools/fgt/audio_banks.py`).
+`race_c`, `race_f`, `win` and `lose` wait on the stings' rule (`../README.md`
+"Sample banks"): a race bank must hold the stings too, and theirs have no
+room.
 
 ## Provenance: synthesised, like everything else here
 
