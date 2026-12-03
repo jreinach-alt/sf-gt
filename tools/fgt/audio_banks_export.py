@@ -502,3 +502,52 @@ def main(a):
                              % (os.path.relpath(OUT, AB.ROOT), ", ".join(bad)))
     build(silent=a.silent, out=a.out)
     return 0
+
+
+def load_committed(out=None):
+    """The committed export read back: {"commons": [each bank's common data],
+    "songs": {(song id, bank): song data}, "banks": banks.json's list},
+    rebuilt from the tables and the region images alone (what the ROM holds)."""
+    out = out or OUT
+    asm = open(os.path.join(out, "tad_audio_banks.asm")).read()
+
+    def eq(name):
+        return int(re.search(r"^%s = TADSF_BASE \+ (\d+)" % name, asm, re.M).group(1))
+    nb = int(re.search(r"^TADSF_N_BANKS = (\d+)", asm, re.M).group(1))
+    last = int(re.search(r"^TADSF_LAST_SONG = (\d+)", asm, re.M).group(1))
+    regs = regions()
+    for reg in regs:
+        fn = os.path.join(out, "tad_audio_banks_%s.bin" % reg.name)
+        if os.path.exists(fn):
+            reg.data = bytearray(open(fn, "rb").read())
+    head = regs[0].data
+
+    def at(b, a, n):
+        """n bytes from the region byte the CPU reads at (b, a)."""
+        for reg in regs:
+            if reg.kind == LOROM:
+                o = (b - reg.bank) * 0x8000 + (a - 0x8000) - (reg.addr - 0x8000)
+            else:
+                o = a - reg.addr if b == reg.bank else -1
+            if 0 <= o < len(reg.data) and reg.cpu(o) == (b, a):
+                return bytes(reg.data[o:o + n])
+        raise KeyError((b, a))
+
+    def item(i):
+        t = eq("Tad_Items") + 4 * i
+        first = int.from_bytes(head[t:t + 2], "little")
+        count = int.from_bytes(head[t + 2:t + 4], "little")
+        data = bytearray()
+        for k in range(count):
+            e = eq("Tad_ChunkTable") + first + 5 * k
+            data += at(head[e + 2], int.from_bytes(head[e:e + 2], "little"),
+                       int.from_bytes(head[e + 3:e + 5], "little"))
+        return bytes(data)
+    commons = [item(i) for i in range(nb)]
+    songs = {}
+    for sid in range(1, last + 1):
+        for bank in range(16):
+            it = head[eq("Tad_SongItem") + sid * 16 + bank]
+            if it != 0xFF:
+                songs[(sid, bank)] = item(it)
+    return {"commons": commons, "songs": songs, "banks": AB.layout()["banks"]}

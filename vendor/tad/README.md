@@ -19,7 +19,7 @@ the bytes came from the project that publishes them.
 | file | sha256 AS VENDORED (upstream, before our changes) | sha256 NOW |
 |---|---|---|
 | `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `912a8f2c2ac9c37efad5b0ead9598184e1342cbbdb0f2ebd2255b905b6219b23` |
-| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `2b65d1c98f0cf75cfb2cc58cf9650e94454c3bb16ced98dc7be3503da744720e` |
+| `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `e15b4af3692380c8817aa16b270681b61297daf020c8d73042d4b4c89d604b24` |
 
 Both columns are kept: the first is the provenance claim (these bytes came
 from upstream), the second is what is on disk (and differs, deliberately).
@@ -111,6 +111,33 @@ build) rather than producing a subtly wrong ROM.
 
 The protocol had room: the command field is four bits, sixteen slots,
 upstream uses eleven. 22, 24 and 26 are now taken; 28 and 30 remain.
+
+### Sample banks (`TAD_SUPERFORGE_CHUNKS`, CPU side only)
+
+SUPERFORGE GT plays its songs from several sets of common audio data
+(`assets/fgt_audio/README.md` "Sample banks"). With `TAD_SUPERFORGE_CHUNKS`
+defined (GT's objects only, `Makefile` `FGT_TAD_DEFS`) `tad-audio.s` changes
+in three places, each marked `SUPERFORGE FORK (sample banks)`. The driver and
+the loader on the audio CPU are not touched:
+
+* **`Tad_LoadSong`** looks the song up in `Tad_SongMask` (the banks that
+  hold it, from the game's export). When the loaded bank (`TadSF_bank`, four
+  words of low RAM pinned by `engine/features/fgt_tad_rom`) does not hold
+  the song, it sets `RELOAD_COMMON_AUDIO_DATA` and records the song's home
+  bank (`Tad_SongBank`). The next load then re-sends the common data, as
+  upstream's `Tad_ReloadCommonAudioData` would.
+* **`TadPrivate_Loader_TransferData`** sends an item as a list of chunks.
+  The game's `LoadAudioData` returns the first chunk and leaves the rest in
+  `TadSF_chunkNext` / `TadSF_chunkCount`. Where the transfer would have
+  ended, the loader waits for the last word's acknowledgement and continues
+  with the next chunk, in the same frame, within the frame's byte budget
+  (`TadSF_budget`). The audio CPU sees one unbroken stream.
+* **Upstream's early-out** on an unacknowledged spinlock became a forward
+  branch round a `clc / rts`: the routine outgrew the short branch.
+
+The loader's own rule, that every word carries a spinlock value different
+from the one before, is the export's job: `tools/fgt/audio_banks_export.py`
+places chunks so that no seam repeats a value, and checks it.
 
 ## Rebuilding the patched driver
 

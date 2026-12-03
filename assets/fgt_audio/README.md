@@ -4,10 +4,18 @@ One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
 rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
-class), and the checked-in
-`ca65-export` the ROM embeds. Built and checked with `tad-compiler` at the
-vendored pin (`822164b`) **with SuperForge's three driver patches applied** —
-GT's driver is a marked fork of TAD, see `vendor/tad/README.md`.
+class), and its `ca65-export` (`export/`). Built and checked with
+`tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
+driver patches applied** — GT's driver is a marked fork of TAD, see
+`vendor/tad/README.md`.
+
+**Since the library swap (branch `claude/fgt-libswap`) the ROM plays its songs
+from SAMPLE BANKS** ("Sample banks" below): `songs/<song>/` holds the songs
+the owner re-voiced on the instrument library (`library/`), `banks.json` says
+which songs share a set of samples, and `banks_export/` is what the ROM
+links. `export/` is still this project's export: the old voices' bank is this
+project as it is, and `export/tad_audio_enums.inc` is the game's song and
+effect ids.
 
 ## Provenance — everything is synthesised here
 
@@ -17,6 +25,14 @@ GT's driver is a marked fork of TAD, see `vendor/tad/README.md`.
 song in `mml/` and every effect in `sound-effects.txt` was written for this
 game; no melody, bass line, progression-with-melody, drum signature or sample
 is taken from any existing game or recording.
+
+**The library voices** (`library/`, played by the songs under `songs/`) are
+synthesised from numbers in the sibling dungeon-crawler project and copied
+here with their checksums (`library/README.md`). The library's recipes are
+computed from numbers alone: sizes and envelope figures measured from retail
+titles' sample sets, kept as measurements only, never as sample data, and
+cited acoustic facts. Each library sample passed a novelty gate against the
+samples of that survey.
 
 The generated `export/tad_audio_data.asm` carries tad-compiler's Unlicense
 header; the loader and driver binaries inside `export/tad_audio_data.bin` are
@@ -82,6 +98,69 @@ and the rivals' renders the real `SET_SFX_VOLUME` ones.)
 emulator crate and models the CPU-side queue (one effect per frame, lowest id
 wins), so the wavs are what the console would play.
 
+## Sample banks
+
+The audio CPU holds one set of samples and effects at a time (TAD's "common
+audio data") with one song on top of it. One set for every song no longer
+fits once songs use the instrument library: a library song's samples are
+31-39 KB on their own. So the ROM holds several sets, **banks**, and the
+driver reloads the common audio data when a song needs another bank.
+
+- **`banks.json`** lists the banks in order. Each bank names its songs and
+  its effects: `race` means every effect with its own sample; `front` means
+  the title, garage and results banks, which leave out the samples that only
+  race effects use (the engine voices, the rivals' pack, `squeal`,
+  `rumble`). The front-end banks keep every effect's id, and the effects
+  that would use a missing sample point at one silent block instead.
+  `tests/test_fgt_audio_banks.py` checks from the source that no title or
+  menu code path can queue any of those effects.
+- **Songs in several banks.** A song may be listed in several banks. It plays
+  in whichever bank is loaded if that bank holds it. Otherwise it reloads its
+  *home* bank, the first one that lists it.
+- **`song_dirs`** maps a song to its directory under `songs/`: its MML and
+  a TAD project naming its instruments (sources relative to the directory;
+  the library files under `library/`). A song with no entry plays its old
+  voices from this project. The `old` bank is this project as it is
+  (`base_all`), so its common data is `export/`'s byte for byte.
+- **Building a bank.** `tools/fgt/audio_banks.py` writes each bank's TAD
+  project under `build/fgt_banks/`. The project holds the songs'
+  instruments plus all 44 effects from `sound-effects.txt` with their own
+  samples. An effect's sample that shares a name with a different song
+  instrument is renamed `<name>_sfx`; two songs that tune one name
+  differently get `<name>__<song>` on their `@` lines (no note changes).
+  The tool then compiles each bank and measures every song's audio RAM:
+  `free = 65536 - 4328 (driver) - common - song - echo`, at least 512 B.
+- **The export.** `audio_banks.py export` writes `banks_export/`: the
+  `LoadAudioData` callback, the tables and one `.bin` per ROM region.
+  - **Chunks.** Each item (a bank's common data, a song's data as compiled in
+    that bank) is stored as a list of chunks. A run of bytes two items share
+    is in ROM once: today 135 KB of compiled data takes 96 KB of ROM.
+  - **The loader.** The CPU-side loader walks the list within its byte
+    budget per frame (`vendor/tad/tad-audio.s`, `TAD_SUPERFORGE_CHUNKS`).
+  - **The checks.** The export reads every item back through its chunks and
+    compares it with the compiler's bytes. It also checks the loader's seam
+    rules: every chunk except an item's last is even-sized, and two
+    consecutive words never carry the same spinlock value.
+  - **The ROM windows.** It fills windows 1-2 first, then 121-124, 190 + 126
+    and 188-189 (claims of `engine/features/fgt_tad_rom`).
+- **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
+  bank loads at `FGT_BOOT_SLICE` 656 bytes a frame, so the title's first
+  note stays on frame 95. Menus load at `FGT_SONG_SLICE` 512, the race
+  scene before the green at `FGT_RACE_SLICE` 384 (what the grid's frames
+  can afford), and the sting at the flag at `FGT_STING_SLICE` 64.
+- **The flag's sting has to be in the race's own bank.** It loads at 64
+  bytes a frame while the race runs on. A bank reload there would take
+  about ten seconds, longer than the run home. So `win` and `lose` are
+  listed in every bank that holds a race song.
+
+```bash
+python3 tools/fgt/audio_banks.py check DIR [DIR ...]   # song directories as one bank
+python3 tools/fgt/audio_banks.py report                # every bank of banks.json
+python3 tools/fgt/audio_banks.py export                # -> banks_export/ (commit it)
+```
+
+`check` also accepts `old:SONG`, the old-voice version of a song.
+
 ## Capture-only silent-music build
 
 **For recording trailer footage with effects-only audio. Never the shipping
@@ -90,42 +169,53 @@ every sound effect (the engine, the squeals, contacts, rumbles, the countdown,
 the menu blips, the jingles that are effects) exactly as it ships:
 
 ```bash
-make forge_gt_silent FGT_TAD_COMPILER=/tmp/tad/target/release/tad-compiler
+make forge_gt_silent FGT_TAD_COMPILER=<the patched tad-compiler>
 ```
 
-(the compiler of "Regenerating" step 3; the variable can be left off when the
-patched `tad-compiler` is on `PATH`.) `tools/fgt/silent_music.py` writes a
-copy of this project under `build/fgt_silent/` — the committed project is
-never touched — with ONE silent sample added (16 zero samples, looped at 0),
-every instrument and sample the songs name (parsed from the songs' `@`
-definition lines) pointed at it, and every one the songs SHARE with an effect
-(parsed from `sound-effects.txt`'s `set_instrument*` lines) split: the copy's
-`sound-effects.txt` names `<name>_sfx`, on the real sample, and only the
-songs' original goes silent. It prints the mapping (`silent_music.py plan`
-prints it without building); today 21 are silenced, six split (`bell`,
-`clap`, `lead_pulse`, `rim`, `snare`, `tom`), and the effects-only ones
-(`sine`, `squeal`, `rumble`, the 20 engine voices and the rivals' pack)
-and `ep` (used by
-nothing) are untouched.
+(`FGT_TAD_COMPILER` can be left off when the patched compiler is at
+`~/toolchains/tad-sf/tad-compiler` or on `PATH`.)
 
-The songs, the effects and their export order are copied as they are, so the
-ids are the shipping ones — the build checks its `tad_audio_enums.inc` equals
-`export/tad_audio_enums.inc` byte for byte — and the ROM is `make forge_gt`'s
-own code object linked with the capture copy's audio data
-(`build/fgt_silent_tad_data.o`); `make forge_gt`'s output is unchanged by the
-target. The build also checks the compiler: it re-exports the committed
-project first and stops unless that reproduces `export/` byte for byte.
-
-The music voices still key on, run their envelopes and follow the song (the
-game's music commands, its fades and the effects' ducking of G and H all
-behave as shipped); they output zeros. The audio data is 33,735 B instead of
-51,138 (one ROM bank; measured on the int3 integration), so a song loads a few frames sooner: footage does not
-line up frame for frame with the shipping ROM. `tests/test_fgt_capture_silent.py`
-checks the mapping on the copy and, with the compiler available, builds the
-ROM and reads the S-DSP on the title (music voices live, every output 0) and
-in the menu (the blips sound).
+- **What it builds.** `audio_banks.py export --silent` builds every bank of
+  `banks.json` under `build/fgt_banks/silent/`. The committed files are never
+  touched.
+  - Every instrument the songs name (parsed from their `@` definition lines)
+    points at ONE silent sample: 16 zero samples, looped at 0, with every
+    pitch range and rate kept.
+  - Every instrument an effect names (parsed from `sound-effects.txt`'s
+    `set_instrument*` lines) stays on its real sample. Where an effect
+    shares a name with a song instrument, the effect's copy is `<name>_sfx`.
+- **The ids and the code are the shipping ones.** The banks, the songs, the
+  effects and their export order are the shipping ones, so the ids match.
+  The ROM is `make forge_gt`'s own code object linked with the capture
+  banks' audio data (`build/fgt_silent_tad_data.o`), and `make forge_gt`'s
+  output is unchanged by the target.
+- **The compiler is checked first.** The build re-exports the committed
+  banks and stops unless that reproduces `banks_export/` byte for byte.
+- **What you hear.** The music voices still key on, run their envelopes and
+  follow the song: the game's music commands, its fades and the effects'
+  ducking of G and H all behave as shipped. They output zeros.
+- **Timing differs.** The capture banks are smaller (37 KB of ROM against
+  96 KB), so a bank loads sooner and footage does not line up frame for
+  frame with the shipping ROM.
+- **The test.** `tests/test_fgt_capture_silent.py` checks the mapping on
+  every bank. With the compiler available, it builds the ROM and reads the
+  S-DSP on the title (music voices live, every output 0) and in the menu
+  (the blips sound).
 
 ## Numbers
+
+The figures below are this project's own (`export/`: the old voices, which
+are the `old` bank of the banks today). The banks' audio RAM, per song
+(`python3 tools/fgt/audio_banks.py report`; free = 65,536 - 4,328 - common -
+song - echo):
+
+| bank | effects | song | common | song data | echo | free |
+|---|---|---|---|---|---|---|
+| `title` | front | `title` (library) | 44,614 | 1,766 | 10,240 | 4,588 |
+| `menu` | front | `garage` (library) | 39,710 | 2,394 | 14,336 | 4,768 |
+| `menu` | front | `results` (library) | 39,710 | 640 | 12,288 | 8,570 |
+| `old` | race | `race_a`..`race_f`, `win`, `lose` | 34,589 | (below) | | 9,049 (`race_b`) .. 15,357 |
+
 
 | | |
 |---|---|

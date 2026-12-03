@@ -278,22 +278,20 @@ CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f",
 
 
 def export_songs() -> dict:
-    """name -> that song's data, cut out of the audio export by the export's
-    own table: N_DATA_ITEMS 24-bit ROM offsets from the start of the audio
-    segment (which begins with the 51-byte LoadAudioData routine), then a
-    16-bit end. Item 0 is the common data; item n is Song id n."""
-    import re
-    asm = (AUDIO / "tad_audio_data.asm").read_text()
-    blob = (AUDIO / "tad_audio_data.bin").read_bytes()
-    table = int(re.search(r"Tad_DataTable := __Tad_AudioData_0 \+ (\d+)", asm).group(1))
-    n = int(re.search(r"N_DATA_ITEMS = (\d+)", asm).group(1))
-    routine = int(re.search(r"\.sizeof\(LoadAudioData\) = (\d+)", asm).group(1))
-    off = [int.from_bytes(blob[table + i * 3:table + i * 3 + 3], "little") - routine for i in range(n)]
-    off.append(len(blob))
-    ids = dict(re.findall(r"^\s+(\w+) = (\d+)$",
-                          re.search(r"\.enum Song(.*?)\.endenum", (AUDIO / "tad_audio_enums.inc").read_text(),
-                                    re.S).group(1), re.M))
-    out = {name: blob[off[int(i)]:off[int(i) + 1]] for name, i in ids.items() if 0 < int(i) < n}
+    """name -> that song's data as its HOME bank holds it, read back out of
+    the audio banks' committed export (assets/fgt_audio/banks_export: the
+    tables and region images the ROM links; tools/fgt/audio_banks_export.py
+    load_committed). Since the library swap a song is compiled per bank;
+    every song here is in one bank."""
+    sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+    import audio_banks_export as X
+    c = X.load_committed()
+    ids = {name: int(i) for name, i in song_ids().items()}
+    home = {}
+    for bi, b in enumerate(c["banks"]):
+        for name in b["songs"]:
+            home.setdefault(name, bi)
+    out = {name: c["songs"][(ids[name], bi)] for name, bi in home.items()}
     assert all(len(b) > 64 for b in out.values()) and len(set(out.values())) == len(out)
     return out
 
