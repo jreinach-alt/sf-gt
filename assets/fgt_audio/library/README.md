@@ -23,8 +23,11 @@ stored sample was edited). Sample banks: `../banks.json`,
   data.
 - **The novelty gate.** Every library sample passed it: it is compared, by
   numbers only, with every sample of the survey those measurements came from,
-  and must not resemble any of them. All 22 library instruments behind the
-  files here pass (`pass` for each, at the library's thresholds).
+  and must not resemble any of them. All 23 library instruments behind the
+  files here pass (`pass` for each, at the library's thresholds). `clap`,
+  the last added (libswap round 2), reads `pass` in the library's gate
+  record (`novelty.json`): a head similarity of 0.212 against the 0.45
+  threshold, and no cycle or long measure (a one-shot).
 - **The swap.** `swap.py`, the swap's own script in the sibling project,
   turned library instruments into these files in one of three ways:
   - **copy**: byte for byte the library's file;
