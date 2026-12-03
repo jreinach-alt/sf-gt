@@ -65,3 +65,17 @@ therefore needs 42 or more frames of the audio CPU even with the CPU doing
 nothing else. The usable lever is the slice per context: 656 at boot (the
 intro's frames have the room), 512 in menus, 384 on the grid, 64 after the
 flag. Measure with `US_LOAD_V` before raising one. About 20 minutes.
+
+### A reload under the grid ate the first countdown beep, and no test caught it (surprise, MEDIUM)
+
+The menu-to-race bank reload ran on over the race scene's first 94 frames.
+The driver accepts no effect while it is loading, so the countdown's first
+beep (frame 41) was never played and the engine started at frame 111
+instead of 19. The race itself was unchanged tick for tick (the lockstep
+traces compare game state, not sound), and `test_forge_gt_engine_audio`'s
+failures were the first sign; they look like timing flakes until you read
+the window the test measures. A per-frame listing (music, engine, beeps,
+green; `grid_engine.py` with the resume notes) showed it in one run. The fix
+is to finish the load in the menu's exit, behind the blank screen. Any
+change to load timing should get that listing, int23 against the new ROM,
+before the suites. About 40 minutes.
