@@ -124,6 +124,34 @@ exit:
     .a16
     .i16
     jsr fgsh_disarm
+    ; (libswap) the song the menu asked for as it left (the race's) is loaded
+    ; HERE, the screen blank and NMI masked, as fast as the audio CPU takes
+    ; it: a sample-bank reload run over the race's first frames lost the
+    ; countdown's first beep and held the engine back. The race scene starts
+    ; later by the upload; nothing in it moves. Nothing waiting and nothing
+    ; loading: no time at all.
+    sep #$20
+    .a8
+    lda f:US_SONG_NEXT_LONG             ; (its id + 1)
+    beq :+
+    dec a
+    jsr ::Tad_LoadSongIfChanged
+    lda #0
+    sta f:US_SONG_NEXT_LONG
+:   .a8
+    .i16
+    ldx #FGT_BLOCK_SLICE
+    jsr ::Tad_SetTransferSize
+@finish:
+    .a8
+    .i16
+    jsl ::Tad_Process
+    jsr ::Tad_IsSongLoaded
+    bcc @finish
+    ldx #FGT_SONG_SLICE
+    jsr ::Tad_SetTransferSize
+    rep #$20
+    .a16
     rts
 
 ; menu_load: everything a (re)load of the screen needs. Forced blank, NMI

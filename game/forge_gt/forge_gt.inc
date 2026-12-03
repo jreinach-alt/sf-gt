@@ -439,12 +439,15 @@ FGT_BOOT_SLICE  = 656           ; ...from power-on to the title's song: the samp
                                 ; (95 after power-on: the hook stays on the
                                 ; intro's choreography); the intro's frames have
                                 ; the room (tests/test_fgt_audio_banks.py)
+; TICK: ok — bytes a call, a load's pace, not a game rate
+FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a bank's reload
+                                ; in one go behind the blank screen (TAD's most)
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
-FGT_RACE_SLICE  = 384           ; ...in the race scene before the green: a bank's
-                                ; common audio data (34-48 KB) loads over the
-                                ; grid's frames, and the audio CPU takes ~0.32
-                                ; line a byte; 512 bytes ran the grid's frames
-                                ; past their end (a skipped frame each)
+FGT_RACE_SLICE  = 384           ; ...in the race scene before the green (a load
+                                ; the menu's exit did not finish: the audio CPU
+                                ; takes ~0.32 line a byte, and 512 bytes ran the
+                                ; grid's frames past their end, a skipped frame
+                                ; each)
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_STING_SLICE = 1 << 6        ; ...while the race runs on after the flag: the
                                 ; sting loads under a running race, and the
