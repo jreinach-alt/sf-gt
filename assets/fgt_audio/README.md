@@ -10,12 +10,22 @@ driver patches applied** — GT's driver is a marked fork of TAD, see
 `vendor/tad/README.md`.
 
 **Since the library swap (branch `claude/fgt-libswap`) the ROM plays its songs
-from SAMPLE BANKS** ("Sample banks" below): `songs/<song>/` holds the songs
-the owner re-voiced on the instrument library (`library/`), `banks.json` says
-which songs share a set of samples, and `banks_export/` is what the ROM
-links. `export/` is still this project's export: the old voices' bank is this
-project as it is, and `export/tad_audio_enums.inc` is the game's song and
-effect ids.
+from SAMPLE BANKS** ("Sample banks" below), every song on the instrument
+library (`library/`):
+
+- `songs/<song>/` holds the songs: `title`, `garage` and `results` as the
+  owner's swap left them, and the six race songs as the composer recomposed
+  them to fit, each with its own `win` and `lose`.
+- `banks.json` says which songs share a set of samples.
+- `banks_export/` is what the ROM links.
+
+**What stays here, and what does not.**
+
+- This project (`fgt.terrificaudio`, `sound-effects.txt`, `samples/`) is still
+  the source of the 44 effects and their samples.
+- `export/tad_audio_enums.inc` is the game's song and effect ids.
+- The old voices' songs (`mml/`) and `export/tad_audio_data.*` are no longer
+  in the ROM.
 
 ## Provenance — everything is synthesised here
 
@@ -119,9 +129,14 @@ driver reloads the common audio data when a song needs another bank.
   *home* bank, the first one that lists it.
 - **`song_dirs`** maps a song to its directory under `songs/`: its MML and
   a TAD project naming its instruments (sources relative to the directory;
-  the library files under `library/`). A song with no entry plays its old
-  voices from this project. The `old` bank is this project as it is
-  (`base_all`), so its common data is `export/`'s byte for byte.
+  the library files under `library/`). A song with no entry would play its
+  old voices from this project (`base_all` puts this whole project in a bank;
+  no bank does today).
+- **A bank's own version of a song:** a bank's song entry can be
+  `{"name": "win", "dir": "songs/race_a", "mml": "win_race_a"}`. That bank
+  plays its own `win`, written on its own voices, under the id the game
+  queues. Every race bank holds its own `win` and `lose` this way, so the
+  flag's sting never reloads.
 - **Building a bank.** `tools/fgt/audio_banks.py` writes each bank's TAD
   project under `build/fgt_banks/`. The project holds the songs'
   instruments plus all 44 effects from `sound-effects.txt` with their own
@@ -152,7 +167,7 @@ driver reloads the common audio data when a song needs another bank.
   plays. It then waits for the driver's first status report and for a
   vertical blank, so the race is entered on the same frame whatever
   sub-frame the loader's last handshake fell on. The screen is blank and
-  NMI masked, and the whole wait is about 56 frames for the `old` bank. So
+  NMI masked, and the whole wait is about 67 frames for a race bank. So
   the race scene starts with the driver running, as before. A reload run over the grid's frames instead lost the countdown's
   first beep and held the engine back 90 frames.
 - **A load in the race scene before the green** (a race the menu's exit did
@@ -160,8 +175,13 @@ driver reloads the common audio data when a song needs another bank.
   can afford.
 - **The flag's sting has to be in the race's own bank.** It loads at 64
   bytes a frame while the race runs on. A bank reload there would take
-  about ten seconds, longer than the run home. So `win` and `lose` are
-  listed in every bank that holds a race song.
+  about ten seconds, longer than the run home. So every race bank holds its
+  own `win` and `lose`, and `tests/test_fgt_audio_banks.py` asserts that a
+  sting asked for in its race's bank never reloads.
+- **`FGT_FRONT_BLOCK`** (`game/forge_gt/forge_gt.inc`, 0 as shipped) is one
+  switch for the front end's reloads. At 0 the menu comes up at once and
+  its music when the reload is done. At 1 the menu's enter finishes the
+  reload behind the blank screen first.
 
 ```bash
 python3 tools/fgt/audio_banks.py check DIR [DIR ...]   # song directories as one bank
@@ -214,17 +234,24 @@ make forge_gt_silent FGT_TAD_COMPILER=<the patched tad-compiler>
 
 ## Numbers
 
-The figures below are this project's own (`export/`: the old voices, which
-are the `old` bank of the banks today). The banks' audio RAM, per song
-(`python3 tools/fgt/audio_banks.py report`; free = 65,536 - 4,328 - common -
-song - echo):
+The banks' audio RAM, per song (`python3 tools/fgt/audio_banks.py report`;
+free = 65,536 - 4,328 - common - song - echo). The figures after this table
+are this project's own export (`export/`: the old voices), no longer in the
+ROM.
 
 | bank | effects | song | common | song data | echo | free |
 |---|---|---|---|---|---|---|
-| `title` | front | `title` (library) | 44,614 | 1,766 | 10,240 | 4,588 |
-| `menu` | front | `garage` (library) | 39,710 | 2,394 | 14,336 | 4,768 |
-| `menu` | front | `results` (library) | 39,710 | 640 | 12,288 | 8,570 |
-| `old` | race | `race_a`..`race_f`, `win`, `lose` | 34,589 | (below) | | 9,049 (`race_b`) .. 15,357 |
+| `title` | front | `title` | 44,614 | 1,766 | 10,240 | 4,588 |
+| `menu` | front | `garage` | 39,710 | 2,394 | 14,336 | 4,768 |
+| `menu` | front | `results` | 39,710 | 640 | 12,288 | 8,570 |
+| `race_a` | race | `race_a` / `win` / `lose` | 43,838 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,516 / 4,806 / 822 |
+| `race_b` | race | `race_b` / `win` / `lose` | 42,865 | 1,208 / 276 / 150 | 16,384 / 12,288 / 16,384 | 751 / 5,779 / 1,809 |
+| `race_c` | race | `race_c` / `win` / `lose` | 43,095 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,489 / 5,549 / 1,599 |
+| `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
+| `race_e` | race | `race_e` / `win` / `lose` | 44,012 | 1,606 / 276 / 166 | 12,288 / 12,288 / 16,384 | 3,302 / 4,632 / 646 |
+| `race_f` | race | `race_f` / `win` / `lose` | 43,566 | 1,520 / 276 / 150 | 10,240 / 12,288 / 16,384 | 5,882 / 5,078 / 1,108 |
+
+The export: 364,671 B compiled, 100,044 B in ROM.
 
 
 | | |
