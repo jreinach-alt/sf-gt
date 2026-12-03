@@ -167,3 +167,58 @@ numbers a bank's entries as tad-compiler does: one number per entry, and two
 entries on one file get two numbers. It was checked against the DSP (SAKURA
 RING's `engine_four`: 17). The module now takes event 2's bank as the
 effects name it. About 20 minutes.
+
+## Round 3: the audit-1 remediation (2026-12-03)
+
+### The front-end switch covered three of the five bank reloads it was named for (surprise, MEDIUM)
+
+`FGT_FRONT_BLOCK` was described as "one switch for the front end's
+reloads", and its comment listed title -> menu, race -> RESULTS and "a quit
+to HOME". At 1 it blocked only in the menu scene's `enter`. The ending's
+two reloads (RESULTS -> the ending, to the title's bank, and the ending ->
+HOME, back to the menu's) are page changes inside the menu scene: a blanked
+page reload, never `enter`. They would have kept the silent first second.
+Nobody had run the switch, so nobody saw it. The blanked page reload now
+finishes a reload too, and only a bank reload: the fork's new
+`Tad_IsLoadingCommonAudioData` tells it from a song-only load, so
+RESULTS -> EVENTS keeps int23's timing. Lesson: a one-place switch needs a
+test that walks every case it claims, before anyone offers it to the
+owner. About 20 minutes.
+
+### Blocking inside a scene's enter fooled the test harness's scene wait (surprise, MEDIUM)
+
+The scene manager writes the new scene's id before it calls that scene's
+`enter`. A ~50-frame block inside the menu's `enter` therefore shows the
+menu's scene byte for 50 frames while the screen is still black and no
+input is read. `play.Career.wait_scene` returned on the scene byte and
+settled 40 frames, so `boot_to_home` pressed A into the hold and failed
+("the career did not open on HOME"). Every suite that boots to HOME would
+have failed the same way. `wait_scene` now also waits for the phase byte to
+leave the switch (2). The race's existing block sits in the menu's `exit`,
+before the scene byte changes, which is why it never showed this. About 10
+minutes.
+
+### A sampled envelope peak is not a measure of a two-frame blip (clunky, LOW)
+
+The menu's cursor blip lives about two frames in the S-DSP. Its envelope
+(ENVX), read once a frame, peaks anywhere from 57 to 125 depending on where
+the key-on falls in the frame. int23 itself read 121 and 91 on the probe
+this round, against the audit's 121 and 58. Compare the KEY-ON (an effect
+voice's envelope up from rest within a window of the press), not the peak.
+The committed test does that.
+
+### Machine.screenshot spends a frame through advance() (clunky, LOW)
+
+A probe that subclasses `Machine.advance` to log every frame recursed into
+itself on the first `take_screenshot`, because the capture spends its frame
+through `self.advance(1)`. Its docstring says so; it is still easy to miss
+when hooking `advance`. Guard the hook with a re-entry flag, and let the
+capture be that frame's advance.
+
+### Compound shell commands are refused in an isolated worktree (clunky, LOW)
+
+The worktree guard refuses any command it cannot prove stays inside the
+worktree: heredoc-built scripts, `for` loops that start background jobs,
+python one-liners reading files outside it, and `git` with `-S` or
+`$(...)`. Write the script with the editor tool, then run it as one plain
+command. About 10 minutes over the round.
