@@ -170,18 +170,27 @@ driver reloads the common audio data when a song needs another bank.
   NMI masked, and the whole wait is about 67 frames for a race bank. So
   the race scene starts with the driver running, as before. A reload run over the grid's frames instead lost the countdown's
   first beep and held the engine back 90 frames.
-- **A load in the race scene before the green** (a race the menu's exit did
-  not hand a load to) runs at `FGT_RACE_SLICE` 384, what the grid's frames
-  can afford.
+- **A load in the race scene before the green.** RESTART RACE's song (the
+  same song, in the loaded bank) loads at `FGT_SONG_SLICE` 512, as in
+  int23. Only a bank reload there (a race the menu's exit did not hand a
+  load to) runs at `FGT_RACE_SLICE` 384, what the grid's frames can afford.
 - **The flag's sting has to be in the race's own bank.** It loads at 64
   bytes a frame while the race runs on. A bank reload there would take
   about ten seconds, longer than the run home. So every race bank holds its
   own `win` and `lose`, and `tests/test_fgt_audio_banks.py` asserts that a
   sting asked for in its race's bank never reloads.
-- **`FGT_FRONT_BLOCK`** (`game/forge_gt/forge_gt.inc`, 0 as shipped) is one
-  switch for the front end's reloads. At 0 the menu comes up at once and
-  its music when the reload is done. At 1 the menu's enter finishes the
-  reload behind the blank screen first.
+- **`FGT_FRONT_BLOCK`** (`game/forge_gt/forge_gt.inc`, **1** since round 3)
+  is one switch for the front end's five bank reloads: title -> menu,
+  race -> RESULTS, EXIT TO MENU, RESULTS -> the ending and the ending ->
+  HOME. At 1 each finishes behind the black: the menu's enter for the
+  first three, the blanked page reload for the ending's two (only when the
+  loader is reloading common data: `Tad_IsLoadingCommonAudioData`, a
+  SUPERFORGE FORK call). The new screen comes up about 47-52 frames later
+  and its menu sounds play from its first frame; the music keeps int23's
+  timing against the fade-in (within 2 frames). At 0 the menu comes up at
+  once, its music about 80 frames late, and its effects silent until the
+  reload is done: the driver plays no effect while its loader runs
+  (audit-1 A1-1). `tests/test_fgt_audio_banks.py` holds 1.
 
 ```bash
 python3 tools/fgt/audio_banks.py check DIR [DIR ...]   # song directories as one bank
