@@ -155,8 +155,21 @@ def race_to_results(s: Session, event=GF, ahead=0, clock=(3, 41, 27)):
 
 
 def continue_(s: Session):
-    """RESULTS' CONTINUE (A), then the blanked reload settled."""
-    s.g.tap("a", settle=80)
+    """RESULTS' CONTINUE (A), then the blanked reload settled: its fade-in
+    over, and as many frames after that as int23's 80-frame settle left
+    (48: its fade-out, blank and fade-in took 32). (libswap round 3) The
+    ending's page change finishes the title bank's reload behind the black
+    (FGT_FRONT_BLOCK), ~52 frames that a fixed 80 would now end inside the
+    fade-in."""
+    s.m.advance(2, pad1={"a": True})
+    fade = s.at("ES_FADE_CTL") + 1
+    for _ in range(600):
+        s.m.advance(1)
+        if s.u16("US_MRELOAD", "menu") == 0 and s.m.read_bytes(W, fade, 1)[0] == 0:
+            break
+    else:
+        raise AssertionError("the blanked reload never settled")
+    s.m.advance(48)
 
 
 def wait_section(s: Session, sec: int, max_frames=2000):

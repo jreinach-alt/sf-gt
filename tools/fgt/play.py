@@ -155,15 +155,24 @@ class Career:
         self.m.advance(settle)
 
     def wait_scene(self, sid, max_frames=600, settle=40):
-        """Until scene `sid` is current AND its enter has returned (the scene
-        manager's phase is past the switch, 2): a menu entered while an audio
-        bank reloads holds its enter behind the blank screen for ~50 frames
-        (FGT_FRONT_BLOCK), with the scene byte already the menu's. Then
-        `settle` frames (the fade in)."""
+        """Until scene `sid` is current, then `settle` frames (the fade in).
+        The scene byte is the new scene's from the frame its enter starts.
+        A menu entered while an audio bank reloads holds its enter behind
+        the blank screen for ~50 frames (FGT_FRONT_BLOCK): if the switch
+        (phase 2) is still running after `settle`, wait for it to end and
+        settle again. Only the menu (scene 1) is held so; every other wait
+        (the race's enter takes ~6 frames, past a short `settle`) keeps the
+        timing it always had."""
         ph = self.sym("ES_SM_CTL")["start"] + 2
         for _ in range(max_frames):
-            if self.scene() == sid and self.m.read_bytes(W, ph, 1)[0] != 2:
+            if self.scene() == sid:
                 self.m.advance(settle)      # the fade in
+                if sid == 1 and self.m.read_bytes(W, ph, 1)[0] == 2:
+                    for _ in range(max_frames):
+                        self.m.advance(1)
+                        if self.m.read_bytes(W, ph, 1)[0] != 2:
+                            break
+                    self.m.advance(settle)
                 return
             self.m.advance(1)
         raise AssertionError(f"scene {sid} never arrived")
