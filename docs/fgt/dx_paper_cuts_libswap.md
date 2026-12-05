@@ -333,3 +333,37 @@ As well as compound commands that name git (round 3), the guard refused a
 command that wrote a script with `cat > f <<EOF` and then ran it, with no
 git in it at all ("too complex to verify"). Write the script with the editor tool into the scratch folder
 and run it as a plain command. About 5 minutes.
+
+## musictest: the DEBUG session's MUSIC TEST page (2026-12-05)
+
+### A far-code file in `scenes/` is read as a scene (surprise, LOW)
+
+The page's code went first into `game/forge_gt/scenes/menu_music.asm`. The
+no-literals gate treats every file under `scenes/` as a scene and failed:
+"scene file 'menu_music' is not a scene in the symbol map". The file now
+sits in `game/forge_gt/` and the menu scene includes it. The Makefile's
+`FGT_ASM` lists only `main.asm` and `scenes/*.asm`, so the new file also had
+to be added there by hand; until it was, `make forge_gt` did not rebuild
+when the file changed (the md5 stayed the same after an edit). Nothing
+says either rule near the scene files. About 10 minutes.
+
+### Reusing another page's far thunks trips the width contract (clunky, LOW)
+
+The ending page's ROM0 thunks (`fgsh_set_l`, `menu_goto_l`, `fgen_sfx_l`)
+are exported without a CONTRACT block. Calling them from a second file made
+`make width-check` report contract-missing. The page has its own six short
+thunks. A shared, documented set of menu thunks for far pages would save the
+next page that. About 10 minutes.
+
+### rom0-check reads a `.word` of two far labels' difference as a far address (clunky, LOW)
+
+A `.word mt_s_x - mt_strs` string-offset table (both labels in FARCODE)
+was flagged as a 16-bit pointer to a far label. The value is an offset, not
+an address. The tables are now `.byte` tables of equates. About 10 minutes.
+
+### A short song loads within the A press (surprise, LOW)
+
+The test's first frame-by-frame watch started after the two-frame press. A
+song already in the loaded bank (LOSE pressed again) loads in a frame or two,
+so the loader's states were gone before the first read. The test now reads
+from the press's first frame on. About 5 minutes.
