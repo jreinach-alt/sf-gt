@@ -35,6 +35,11 @@ MP_END     = 9                          ; the ending (engine/features/fgt_end):
                                         ; a page of its own, past the tables but
                                         ; mp_bg's — every other hook hands it to
                                         ; the far code (fgen_*_far)
+MP_MUSIC   = 10                         ; the music test (a DEBUG session's,
+                                        ; from HOME: game/forge_gt/menu_music.asm):
+                                        ; a page of its own like the ending, its
+                                        ; hooks the far code's (mt_*_far)
+.assert MP_MUSIC = MP_END + 1, error, "menu: the music test is the page after the ending"
 .assert MP_RESULTS = ::FGT_PAGE_RESULTS && MP_FILE = ::FGT_PAGE_FILE && MP_EVENTS = ::FGT_PAGE_EVENTS, error, "menu: forge_gt.inc's page ids are stale"
 
 ; --- the list's geometry, in text cells --------------------------------------
@@ -230,7 +235,7 @@ menu_load:
     cmp #MP_END
     rep #$20
     .a16
-    bcc :+
+    bne :+                                          ; (the music test: HOME's)
     jmp @arm                                        ; (the ending: its own panels)
 :   .a16
     .i16
@@ -303,7 +308,12 @@ menu_page_enter:
     jmp menu_draw
 :   .a16
     .i16
+    bne :+                              ; (Z: the cmp's, MP_MUSIC past MP_END)
     jsl fgen_enter_far                  ; the ending draws its own
+    rts
+:   .a16
+    .i16
+    jsl mt_enter_far                    ; ...and so does the music test
     rts
 
 ; mn_debug_enter: the menu is entered from the title in a DEBUG session (the
@@ -474,7 +484,13 @@ tick:
     rep #$20
     .a16
     bcc :+
+    bne @music                          ; (Z: the cmp's, MP_MUSIC past MP_END)
     jsl fgen_tick_far                   ; the ending has its own keys
+    rts
+@music:
+    .a16
+    .i16
+    jsl mt_tick_far                     ; ...and so does the music test
     rts
 :   .a16
     .i16
@@ -1405,8 +1421,10 @@ home_count:
     rep #$20                            ; (keeps Z: US_CODE is one byte)
     .a16
     beq :+
-    lda #HOME_SAVE                      ; DEBUG: SAVE is out of the cursor's
-    rts                                 ; reach (home_page drew it grey)
+    lda #(HOME_SAVE + 1)                ; DEBUG: SAVE's row is out of the
+    rts                                 ; cursor's reach (home_page drew it
+                                        ; grey); item HOME_SAVE is MUSIC TEST,
+                                        ; drawn a row lower (mt_home_item_far)
 :   .a16
     .i16
     lda #(HOME_SAVE + 1)
@@ -1415,15 +1433,22 @@ home_count:
 home_item:
     .a16
     .i16
+    jsl mt_home_item_far                ; (a DEBUG session's MUSIC TEST: carry
+    bcs :+                              ; set, drawn)
     lda z:US_MI
     ldy #.loword(::fgt_home_names)
     ldx z:US_MCELL
     jmp mn_name
+:   .a16
+    .i16
+    rts
 
 ; home_page: HOME's detail — and, in a DEBUG session (the title's code: the
 ; battery is not written, fgt_save), its SAVE row greyed out, reading DEBUG
-; MODE (the list stops short of it). Nothing else on the menus announces
-; it (the owner); the session's initials, DBG, stay in work RAM only.
+; MODE (the cursor steps over it, to MUSIC TEST in the row below: the
+; DEBUG session's one extra item, mt_home_item_far). Nothing else on the
+; menus announces it (the owner); the session's initials, DBG, stay in work
+; RAM only.
 ; DRIVERS shares home_detail, not this.
 home_page:
     .a16
@@ -1503,12 +1528,12 @@ home_ok:
     .i16
     sep #$20
     .a8
-    lda f:US_CODE_LONG                  ; (DEBUG: out of reach; refused if
-    rep #$20                            ; ever reached)
-    .a16
+    lda f:US_CODE_LONG                  ; (DEBUG: SAVE is out of reach, and
+    rep #$20                            ; the cursor's last row is MUSIC TEST:
+    .a16                                ; home_pages' last entry)
     beq :+
-    lda #SFX::menu_deny
-    jmp menu_sfx
+    lda #HOME_SAVE
+    bra @go
 :   .a16
     .i16
     jsr ::fgsv_save
@@ -1519,7 +1544,7 @@ home_ok:
     MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_saved
     rts
 
-home_pages: .byte MP_EVENTS, MP_GARAGE, MP_DEALER, MP_SHOP, MP_OPTIONS, MP_HOME
+home_pages: .byte MP_EVENTS, MP_GARAGE, MP_DEALER, MP_SHOP, MP_OPTIONS, MP_MUSIC
 
 ; =============================================================================
 ; GARAGE
@@ -4117,7 +4142,8 @@ mn_part_tab:
 mp_bg:    .byte FGSC_HOME, FGSC_HOME, FGSC_HOME, FGSC_SHOP, FGSC_EVENT, FGSC_EVENT
           .byte FGSC_HOME, FGSC_HOME, FGSC_HOME
           .byte FGSC_EVENT                      ; MP_END: the ending
-.assert * - mp_bg = MP_END + 1, error, "menu: mp_bg does not reach the ending's page"
+          .byte FGSC_HOME                       ; MP_MUSIC: HOME's (a text repaint)
+.assert * - mp_bg = MP_MUSIC + 1, error, "menu: mp_bg does not reach the music test's page"
 mp_back:  .byte MP_FILE, MP_HOME, MP_HOME, MP_HOME, MP_HOME, 255
           .byte 255, MP_FILE, MP_HOME
 mp_alt:
@@ -4151,4 +4177,5 @@ mp_ok:
 .assert * - mp_ok = MP_COUNT * 2, error, "menu: a page table is short"
 
     .include "fgt_end.asm"              ; the ending (MP_END): far code, its thunks
+    .include "menu_music.asm"           ; the music test (MP_MUSIC): far code, its thunks
 .endscope

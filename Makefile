@@ -2037,7 +2037,7 @@ FGT_KIT    := scene_mgr input fade oam_sprites split_band region
 FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
               fgt_text_bg fgt_text_pal fgt_cars fgt_hud fgt_fx fgt_screen \
               fgt_save fgt_show fgt_title fgt_end
-FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
+FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) $(FGT)/menu_music.asm \
               $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
 FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc $(FGT_MAP)/fgt_orbit.inc
 FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
