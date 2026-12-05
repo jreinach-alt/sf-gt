@@ -9,10 +9,10 @@
    "rows": [
     {
      "song": "title",
-     "common": 44614,
-     "song_data": 1766,
+     "common": 19299,
+     "song_data": 2398,
      "echo": 10240,
-     "free": 4588
+     "free": 29271
     }
    ]
   },
@@ -233,42 +233,42 @@
    ]
   }
  ],
- "rom_bytes": 102360,
+ "rom_bytes": 115552,
  "items": [
   {
    "item": "bank title common",
-   "bytes": 44614,
+   "bytes": 19299,
    "chunks": 1
   },
   {
    "item": "bank menu common",
    "bytes": 39710,
-   "chunks": 16
+   "chunks": 15
   },
   {
    "item": "bank race_a common",
    "bytes": 43838,
-   "chunks": 20
+   "chunks": 23
   },
   {
    "item": "bank race_b common",
    "bytes": 42865,
-   "chunks": 31
+   "chunks": 27
   },
   {
    "item": "bank race_c common",
    "bytes": 43095,
-   "chunks": 29
+   "chunks": 36
   },
   {
    "item": "bank race_d common",
    "bytes": 43744,
-   "chunks": 19
+   "chunks": 25
   },
   {
    "item": "bank race_e common",
    "bytes": 44012,
-   "chunks": 27
+   "chunks": 28
   },
   {
    "item": "bank race_f common",
@@ -277,7 +277,7 @@
   },
   {
    "item": "song title in bank title",
-   "bytes": 1766,
+   "bytes": 2398,
    "chunks": 1
   },
   {
@@ -384,12 +384,12 @@
  "regions": [
   {
    "region": "a",
-   "bytes": 65272,
+   "bytes": 65273,
    "size": 65280
   },
   {
    "region": "b",
-   "bytes": 37088,
+   "bytes": 50279,
    "size": 131072
   },
   {

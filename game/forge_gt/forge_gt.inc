@@ -432,13 +432,16 @@ FGT_MUSIC_HOLD  = 2              ; frames the music is held silent before a wait
 FGT_MUSIC_STEP  = 2              ; levels a frame the music falls while a song waits
 FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
-FGT_BOOT_SLICE  = 656           ; ...from power-on to the title's song: the sample
-                                ; banks (libswap) made the title's common audio
-                                ; data 10 KB larger, and at this pace the title's
-                                ; first note is on the frame it was on at 512
-                                ; (95 after power-on: the hook stays on the
-                                ; intro's choreography); the intro's frames have
-                                ; the room (tests/test_fgt_audio_banks.py)
+FGT_BOOT_SLICE  = 304           ; ...from power-on to the title's song. The
+                                ; title's bank (common data, then the song) must
+                                ; take 72 frames at this pace, so that its first
+                                ; note is on frame 95 (91 on PAL) and the hook
+                                ; on the intro's choreography
+                                ; (tests/test_fgt_audio_banks.py). int24's title
+                                ; bank is 19 KB, so the pace is 304 (656 for
+                                ; libswap's 44.6 KB bank) and banks.json pads it
+                                ; to 64 + 8 frames ("boot_pad"; `audio_banks.py
+                                ; report` prints the frames)
 ; TICK: ok — bytes a call, a load's pace, not a game rate
 FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a bank's reload
                                 ; in one go behind the blank screen (TAD's most)

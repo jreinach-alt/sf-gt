@@ -5,134 +5,115 @@
  },
  "instruments": [
   {
-   "name": "bass_slap",
-   "source": "../../library/slap_bass.brr",
-   "freq": 260.87,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 1,
-   "last_octave": 3,
-   "envelope": "adsr 15 4 4 17",
-   "comment": "slap_bass (library) replacing bass_slap"
-  },
-  {
    "name": "guitar_mute",
-   "source": "../../library/electric_guitar.brr",
+   "source": "../../samples/guitar_mute.wav",
    "freq": 250.0,
-   "loop": "none",
+   "loop": "loop_reset_filter",
+   "loop_setting": 1024,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
    "last_octave": 5,
    "envelope": "adsr 15 6 1 24",
-   "comment": "electric_guitar (library) replacing guitar_mute"
-  },
-  {
-   "name": "gtr_power",
-   "source": "../../library/distortion_guitar.brr",
-   "freq": 250.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 1,
-   "last_octave": 4,
-   "envelope": "adsr 14 2 5 12",
-   "comment": "distortion_guitar (library) replacing gtr_power"
+   "comment": "palm-muted guitar note, pick attack + 1-period loop"
   },
   {
    "name": "strings",
-   "source": "../../library/violin.brr",
-   "freq": 1032.258,
-   "loop": "none",
+   "source": "../../samples/strings.wav",
+   "freq": 1007.8125,
+   "loop": "loop_reset_filter",
+   "loop_setting": 0,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
    "last_octave": 5,
    "envelope": "adsr 8 1 6 4",
-   "comment": "violin (library) replacing strings"
+   "comment": "two saws 64 and 65 cycles in a 2048-sample loop (27 cents apart): freq = 32000 * 64.5 / 2048"
   },
   {
-   "name": "lead_saw_round",
-   "source": "../../library/saxophone.brr",
-   "freq": 500.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 12 2 6 8",
-   "comment": "saxophone (library) replacing lead_saw_round"
-  },
-  {
-   "name": "brass_round",
-   "source": "../../library/brass_section.brr",
-   "freq": 311.891,
-   "loop": "none",
+   "name": "lib_organ",
+   "source": "../../library/lib_organ.wav",
+   "freq": 250.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1344,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
    "last_octave": 5,
-   "envelope": "adsr 12 2 6 6",
-   "comment": "brass_section (library) replacing brass_round"
+   "envelope": "adsr 15 7 7 0",
+   "comment": "library rock organ (drawbars at 0.5, 1, 1.5, 2, 3, 4 x f0, a key click), re-pitched to a 128-sample cycle and overdriven (tools/fgt/library_voices.py)"
   },
   {
-   "name": "lead_saw_quick",
-   "source": "../../library/saxophone.brr",
+   "name": "lib_sax",
+   "source": "../../library/lib_sax.wav",
    "freq": 500.0,
-   "loop": "none",
+   "loop": "loop_reset_filter",
+   "loop_setting": 1568,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 6,
+   "envelope": "adsr 14 7 7 0",
+   "comment": "library saxophone, re-pitched to a 64-sample cycle, its formant kept (tools/fgt/library_voices.py)"
+  },
+  {
+   "name": "lib_slap",
+   "source": "../../library/lib_slap.wav",
+   "freq": 125.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 2960,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 3,
+   "envelope": "adsr 15 7 7 16",
+   "comment": "library slap bass, re-pitched to a 256-sample cycle (tools/fgt/library_voices.py)"
+  },
+  {
+   "name": "lib_gtr",
+   "source": "../../library/lib_gtr.wav",
+   "freq": 250.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 2768,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 12 2 6 8",
-   "comment": "saxophone (library) replacing lead_saw_quick"
+   "last_octave": 4,
+   "envelope": "adsr 15 7 7 16",
+   "comment": "library distortion guitar, re-pitched to a 128-sample cycle (tools/fgt/library_voices.py)"
   }
  ],
  "samples": [
   {
-   "name": "kick",
-   "source": "../../library/kick.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    32000
-   ],
-   "envelope": "gain F127",
-   "comment": "kick (library) replacing kick"
-  },
-  {
-   "name": "snare",
-   "source": "../../library/snare.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    32000,
-    26000
-   ],
-   "envelope": "gain F127",
-   "comment": "snare (library) replacing snare"
-  },
-  {
    "name": "tom",
-   "source": "../../library/tom.brr",
+   "source": "../../samples/tom.wav",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
-    41600,
-    32000,
-    25000,
-    15000
+    23000,
+    18000,
+    14000,
+    9000
    ],
    "envelope": "gain F127",
-   "comment": "tom (library) replacing tom"
+   "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+  },
+  {
+   "name": "clap",
+   "source": "../../samples/clap.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised hand clap, native 16 kHz"
   },
   {
    "name": "hat_closed",
-   "source": "../../library/closed_hat.brr",
+   "source": "../../samples/hat_closed.wav",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
@@ -141,12 +122,13 @@
     25000
    ],
    "envelope": "gain F127",
-   "comment": "closed_hat (library) replacing hat_closed"
+   "comment": "synthesised closed hi-hat, native 32 kHz"
   },
   {
    "name": "cymbal",
-   "source": "../../library/crash_cymbal.brr",
-   "loop": "none",
+   "source": "../../samples/cymbal.wav",
+   "loop": "loop_reset_filter",
+   "loop_setting": 0,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
@@ -155,34 +137,32 @@
     12000
    ],
    "envelope": "adsr 15 0 7 21",
-   "comment": "crash_cymbal (library) replacing cymbal"
+   "comment": "4096-sample noise loop: the envelope makes it an open hat (default), a crash or a ride"
   },
   {
-   "name": "hat_open",
-   "source": "../../library/open_hat.brr",
+   "name": "lib_kick",
+   "source": "../../library/lib_kick.wav",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
-    32000,
-    24000,
     12000
    ],
    "envelope": "gain F127",
-   "comment": "open_hat (library)"
+   "comment": "library kick, stored at 12 kHz (tools/fgt/library_voices.py)"
   },
   {
-   "name": "shaker",
-   "source": "../../library/shaker.brr",
+   "name": "lib_snare",
+   "source": "../../library/lib_snare.wav",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
-    32000,
-    25000
+    24000,
+    20000
    ],
    "envelope": "gain F127",
-   "comment": "shaker (library)"
+   "comment": "library snare, stored at 24 kHz and closed at 112 ms (s1 = a deeper one for fills) (tools/fgt/library_voices.py)"
   }
  ],
  "default_sfx_flags": {

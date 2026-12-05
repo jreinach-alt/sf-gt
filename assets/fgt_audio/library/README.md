@@ -3,8 +3,9 @@
 These BRR samples are the instruments of the owner's instrument swap: every
 GT song was re-voiced from this project's synthesised samples onto the
 instrument library of the sibling dungeon-crawler project. Each one is a
-per-song TAD project in `../songs/<song>/`. `title`, `garage` and `results`
-play the swap's projects as they were; the six race songs play the
+per-song TAD project in `../songs/<song>/`. `garage` and `results` play the
+swap's projects as they were; `title` plays the recomposed title (int24,
+"The title's voices" below); the six race songs play the
 composer's recomposition of the swap, each in a bank of its own with its own
 `win` and `lose` (each folder's `CHANGES.md` says what changed and why: no
 stored sample was edited). Sample banks: `../banks.json`,
@@ -76,4 +77,49 @@ stored sample was edited). Sample banks: `../banks.json`,
 pins down the instrument's defining character. `low` means that character is
 itself estimated, or rests on few measurements. It is not a provenance grade.
 
-`tests/test_fgt_audio_banks.py` holds these files to the checksums above.
+## The title's voices (int24): `src/` and `lib_*.wav`
+
+The title (`../songs/title/`, "Lights Out" recomposed: the hook on a
+saxophone, a rock organ's lift and vamp) plays six voices derived from six
+library samples, and six of the game's own older samples (`../samples/`:
+`hat_closed`, `cymbal`, `tom`, `clap`, `guitar_mute`, `strings`). The owner
+chose this version by ear; the derived voices ship exactly as they were made
+(branch `claude/fgt-title-theme`, `228b06e4`).
+
+- **`src/*.brr`** are byte copies of six library samples as the library
+  stores them (the same provenance as above: computed from numbers, nothing
+  sampled). Three are also the swap's copies above (`kick`, `rock_organ`,
+  `snare`: the same bytes); the other three are the library's own files, which
+  the swap rebuilt for its songs (`saxophone`, `slap_bass`,
+  `distortion_guitar`).
+- **`lib_*.wav`** are what the title's project plays. `tools/fgt/library_voices.py`
+  decodes `src/` and writes them (numpy and the standard library, no random
+  source; re-running it reproduces them byte for byte):
+
+  ```bash
+  python3 tools/fgt/library_voices.py assets/fgt_audio/library
+  ```
+
+  It re-pitches each pitched voice onto the game's 250 Hz grid with a
+  one-cycle loop (the organ's: two), keeps the saxophone's formant where the
+  library's sample has it, overdrives the organ (`tanh`), and stores the kick
+  at 12 kHz and the snare at 24 kHz (closed at 112 ms). The script's header
+  says why each step.
+
+| file | bytes | md5 | from | what was done | library confidence |
+|---|---|---|---|---|---|
+| `src/distortion_guitar.brr` | 3,449 | `863e48f9d12c06edaf9e9836830267c1` | distortion_guitar | copy | medium |
+| `src/kick.brr` | 2,880 | `e865e43fe5630541e7b492f6c558ce05` | kick | copy | medium |
+| `src/rock_organ.brr` | 1,271 | `46fa6e414fc4538c4a5926a9bf84837e` | rock_organ | copy | high |
+| `src/saxophone.brr` | 3,287 | `50894961af5fbaf5f6e0b14e6afebcfa` | saxophone | copy | low |
+| `src/slap_bass.brr` | 3,179 | `f2e9af9c5a8bf5501266f7b681702160` | slap_bass | copy | low |
+| `src/snare.brr` | 3,600 | `a7ca16fb67d9924d1a06387115884e65` | snare | copy | medium |
+| `lib_gtr.wav` | 5,836 | `f7e75e5cf66d7059a8f732b92e65c1ff` | `src/distortion_guitar.brr` | re-pitched 196.319 to 250 Hz, one-cycle loop (1,629 B of BRR) | |
+| `lib_kick.wav` | 3,884 | `15bf3fa2843877e233e5a6d9dad9a6fe` | `src/kick.brr` | stored at 12 kHz (1,080 B of BRR) | |
+| `lib_organ.wav` | 3,244 | `8147b7c79ea966de2e7c5f6807a2c17c` | `src/rock_organ.brr` | re-pitched 262.295 to 250 Hz, two-cycle loop, overdriven (900 B of BRR) | |
+| `lib_sax.wav` | 3,308 | `ccb177708172322c237c7a6a1b94bde1` | `src/saxophone.brr` | re-pitched 220.690 to 500 Hz, formant kept, one-cycle loop (918 B of BRR) | |
+| `lib_slap.wav` | 6,476 | `9c8d09294f971c56ba17742e1c6db43d` | `src/slap_bass.brr` | re-pitched 82.192 to 125 Hz, one-cycle loop (1,809 B of BRR) | |
+| `lib_snare.wav` | 5,420 | `3aa370b47e5ecf1e88a3bf5170280177` | `src/snare.brr` | stored at 24 kHz, closed at 112 ms (1,512 B of BRR) | |
+
+`tests/test_fgt_audio_banks.py` holds every file in both tables to its
+checksum.

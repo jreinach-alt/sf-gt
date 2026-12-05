@@ -104,7 +104,7 @@ TADSF_LAST_SONG = 11
 
 .segment "AUDIO_DATA1"
   .assert * = $028000, lderror, "AUDIO_DATA1 is not at $02:8000"
-  .incbin "tad_audio_banks_a.bin", 32512, 32760
+  .incbin "tad_audio_banks_a.bin", 32512, 32761
 
 .segment "BANK121"
   .assert * = $BA8000, lderror, "BANK121 is not at $BA:8000"
@@ -112,5 +112,5 @@ TADSF_LAST_SONG = 11
 
 .segment "BANK122"
   .assert * = $BB8000, lderror, "BANK122 is not at $BB:8000"
-  .incbin "tad_audio_banks_b.bin", 32768, 4320
+  .incbin "tad_audio_banks_b.bin", 32768, 17511
 

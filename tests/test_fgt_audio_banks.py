@@ -74,13 +74,26 @@ def home_bank(song: str) -> dict:
 
 
 def library_brrs(song: str) -> list[Path]:
-    """The library files a song's project names for the instruments its MML uses."""
+    """The library BRR files a song's project names for the instruments its
+    MML uses (its .wav voices are encoded by the compiler: wav_voices)."""
     lay = AB.layout()
     d = lay.get("song_dirs", {}).get(song)
     if d is None:
         return []
     mml, used = AB.song_source(song, str(AUDIO / d))
-    return sorted({Path(e["_abs"]).resolve() for _k, e in used.values()})
+    return sorted({Path(e["_abs"]).resolve() for _k, e in used.values() if e["_abs"].endswith(".brr")})
+
+
+def wav_voices(song: str) -> dict:
+    """{instrument name: its .wav source} for the instruments a song's MML
+    uses whose source is a wav (the title's derived library voices, int24,
+    and the game's own samples it plays)."""
+    lay = AB.layout()
+    d = lay.get("song_dirs", {}).get(song)
+    if d is None:
+        return {}
+    mml, used = AB.song_source(song, str(AUDIO / d))
+    return {n: Path(e["_abs"]).resolve() for n, (_k, e) in used.items() if e["_abs"].endswith(".wav")}
 
 
 def brr_body(p: Path) -> bytes:
@@ -89,16 +102,84 @@ def brr_body(p: Path) -> bytes:
     return b[2:] if len(b) % 9 == 2 else b
 
 
+def brr_decode(ram: bytes, at: int, limit: int = 20000) -> list[int]:
+    """The samples of the BRR at audio-RAM address `at`, to its end block
+    (fullsnes "SNES APU DSP BRR Samples": shift, filters 0-3, 15-bit)."""
+    out, p1, p2 = [], 0, 0
+    for _ in range(limit):
+        h = ram[at]
+        shift, filt = h >> 4, (h >> 2) & 3
+        for byte in ram[at + 1:at + 9]:
+            for nib in (byte >> 4, byte & 15):
+                n = nib - 16 if nib & 8 else nib
+                v = (n << shift) >> 1 if shift <= 12 else (-2048 if n < 0 else 0)
+                if filt == 1:
+                    v += p1 + (-p1 >> 4)
+                elif filt == 2:
+                    v += (p1 << 1) + ((-(p1 * 3)) >> 5) - p2 + (p2 >> 4)
+                elif filt == 3:
+                    v += (p1 << 1) + ((-(p1 * 13)) >> 6) - p2 + ((p2 * 3) >> 4)
+                v = max(-32768, min(32767, v))
+                v = ((v & 0x7FFF) ^ 0x4000) - 0x4000        # (15-bit, as the DSP keeps it)
+                out.append(v)
+                p2, p1 = p1, v
+        at += 9
+        if h & 1:
+            return out
+    raise AssertionError("no end block")
+
+
+def wav_pcm(p: Path) -> list[int]:
+    import struct
+    import wave
+    with wave.open(str(p)) as w:
+        assert w.getnchannels() == 1 and w.getsampwidth() == 2, p
+        raw = w.readframes(w.getnframes())
+    return list(struct.unpack("<%dh" % (len(raw) // 2), raw))
+
+
+def wav_voice_in_ram(ram_from_0: bytes, dsp: bytes, srcn: int, wav: Path) -> float:
+    """The correlation of the BRR the S-DSP's source directory names for
+    `srcn` (DIR = DSP $5D) with the wav it was encoded from, best over a few
+    samples' offset. An encoding of that wav reads ~1.0; another sample, or
+    another sample's bytes, far lower."""
+    d = dsp[0x5D] << 8
+    start = ram_from_0[d + srcn * 4] | ram_from_0[d + srcn * 4 + 1] << 8
+    got = brr_decode(ram_from_0, start)
+    want = wav_pcm(wav)
+    best = 0.0
+    for off in range(0, 33):
+        a, b = got[off:], want
+        n = min(len(a), len(b))
+        if n < 64:
+            continue
+        a, b = a[:n], b[:n]
+        ma, mb = sum(a) / n, sum(b) / n
+        sab = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+        saa = sum((x - ma) ** 2 for x in a)
+        sbb = sum((y - mb) ** 2 for y in b)
+        if saa and sbb:
+            best = max(best, sab / (saa * sbb) ** 0.5)
+    return best
+
+
+WAV_CORR = 0.98                    # an encoded wav against its source (BRR is lossy)
+
+
 # --------------------------------------------------------------------------
 # static
 # --------------------------------------------------------------------------
 def test_the_library_files_are_the_readmes():
-    readme = (AUDIO / "library" / "README.md").read_text()
-    rows = dict(re.findall(r"^\| `([a-z_0-9]+\.brr)` \| [\d,]+ \| `([0-9a-f]{32})` \|", readme, re.M))
-    files = sorted(p.name for p in (AUDIO / "library").glob("*.brr"))
+    """Every file under assets/fgt_audio/library -- the swap's BRRs, the
+    title's library copies (src/) and the voices derived from them (lib_*.wav,
+    int24) -- has its README row, and is held to its checksum."""
+    lib = AUDIO / "library"
+    readme = (lib / "README.md").read_text()
+    rows = dict(re.findall(r"^\| `([a-z_0-9/]+\.(?:brr|wav))` \| [\d,]+ \| `([0-9a-f]{32})` \|", readme, re.M))
+    files = sorted(str(p.relative_to(lib)) for p in lib.rglob("*") if p.suffix in (".brr", ".wav"))
     assert files and sorted(rows) == files
     for f in files:
-        assert hashlib.md5((AUDIO / "library" / f).read_bytes()).hexdigest() == rows[f], f
+        assert hashlib.md5((lib / f).read_bytes()).hexdigest() == rows[f], f
 
 
 def _scene_files():
@@ -206,11 +287,21 @@ def test_the_titles_first_note_is_on_frame_95_and_the_hook_on_the_choreography(b
             if any(r[v * 16 + 8] > 0 for v in range(6)):
                 first = f
                 break
-        ram = bytes(s.m.read_bytes(MemoryType.SpcRam, COMMON_AT, 65536 - COMMON_AT))
+        ram0 = bytes(s.m.read_bytes(MemoryType.SpcRam, 0, 65536))
+        dsp = bytes(s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128))
+    ram = ram0[COMMON_AT:]
     assert first == TITLE_FIRST_NOTE, f"the title's first note on frame {first}"
     assert 257 <= first + HOOK_AFTER <= 263
     for p in library_brrs("title"):
         assert brr_body(p) in ram, f"{p.name} is not in audio RAM under the title"
+    # (int24) the title's voices are wavs: each read back through the S-DSP's
+    # source directory and held to its file
+    srcn = AB.bank_srcn("title")
+    voices = wav_voices("title")
+    assert voices
+    for name, p in voices.items():
+        c = wav_voice_in_ram(ram0, dsp, srcn[name], p)
+        assert c >= WAV_CORR, f"{name} ({p.name}): source {srcn[name]} reads {c:.3f} against its wav"
 
 
 def bank_library_brrs(bank: dict, song: str) -> list[Path]:
@@ -221,8 +312,21 @@ def bank_library_brrs(bank: dict, song: str) -> list[Path]:
         if name == song and d is not None:
             _mml, used = AB.song_source(name, d, m)
             return sorted({Path(e2["_abs"]).resolve() for _k, e2 in used.values()
-                           if "/library/" in e2["_abs"]})
+                           if "/library/" in e2["_abs"] and e2["_abs"].endswith(".brr")})
     return []
+
+
+def bank_library_wavs(bank: dict, song: str) -> dict:
+    """{instrument: wav} for the library voices a bank's version of `song`
+    names that are wavs (the title's derived voices, int24)."""
+    lay = AB.layout()
+    for e in bank["songs"]:
+        name, d, m = AB.layout_song(lay, e)
+        if name == song and d is not None:
+            _mml, used = AB.song_source(name, d, m)
+            return {n: Path(e2["_abs"]).resolve() for n, (_k, e2) in used.items()
+                    if "/library/" in e2["_abs"] and e2["_abs"].endswith(".wav")}
+    return {}
 
 
 def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
@@ -274,11 +378,14 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
                     break
             else:
                 raise AssertionError(f"{song} in bank {bank} never played")
-            ram = bytes(s.m.read_bytes(A, COMMON_AT, 65536 - COMMON_AT))
+            ram0 = bytes(s.m.read_bytes(A, 0, 65536))
+            ram = ram0[COMMON_AT:]
+            dsp = bytes(s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128))
             bank1 = s.m.read_bytes(W, s.at("ES_TAD_BANKS"), 1)[0]
-            seen.append((song, bank, sting, ram, before, bank0, bank1, states))
+            seen.append((song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp))
     assert len(seen) == 9 + 12                  # nine songs (the stings counted below) + twelve stings
-    for song, bank, sting, ram, before, bank0, bank1, states in seen:
+    srcns = {}
+    for song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp in seen:
         bi = names.index(bank)
         assert bank1 == bi, f"{song}: bank {bank1} loaded, not {bank} ({bi})"
         common = committed["commons"][bi]
@@ -289,9 +396,15 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
         at = (COMMON_AT + len(common) + 1 & ~1) - COMMON_AT    # (the loader word-aligns it)
         assert ram[at:at + len(data)] == data, f"{song} in {bank}: its data is not where the driver loads it"
         brrs = bank_library_brrs(banks[bi], song)
-        assert brrs, f"{song} in {bank}: no library voice found"
+        wavs = bank_library_wavs(banks[bi], song)
+        assert brrs or wavs, f"{song} in {bank}: no library voice found"
         for p in brrs:
             assert brr_body(p) in ram, f"{song} in {bank}: {p.name} is not in audio RAM"
+        if wavs:
+            srcn = srcns.setdefault(bank, AB.bank_srcn(bank))
+            for name, p in wavs.items():
+                c = wav_voice_in_ram(ram0, dsp, srcn[name], p)
+                assert c >= WAV_CORR, f"{song} in {bank}: {name} ({p.name}) reads {c:.3f} against its wav"
         if sting:
             # the race bank was loaded by the race song just before: no reload
             assert bank0 == bi, f"{song}: asked for from bank {bank0}, not {bank}"

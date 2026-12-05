@@ -11,7 +11,7 @@
   "race_f": "songs/race_f"
  },
  "banks": [
-  {"name": "title", "effects": "front", "songs": ["title"]},
+  {"name": "title", "effects": "front", "boot_pad": 51, "songs": ["title"]},
   {"name": "menu", "effects": "front", "songs": ["garage", "results"]},
   {"name": "race_a", "effects": "race", "songs": ["race_a",
    {"name": "win", "dir": "songs/race_a", "mml": "win_race_a"},

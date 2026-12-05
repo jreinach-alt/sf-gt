@@ -69,6 +69,8 @@ RACE_ONLY_EFFECTS = tuple(
 ABSENT = "fx_absent"
 SILENT = "silent"
 SFX_SUFFIX = "_sfx"
+BOOT_PAD = "boot_pad"
+INC = os.path.join(ROOT, "game", "forge_gt", "forge_gt.inc")
 
 _MML_INST = re.compile(r"^@(\S+)\s+(\S+)")
 _SFX_HEAD = re.compile(r"^===\s*(\S+)\s*===")
@@ -248,13 +250,18 @@ def song_source(song, song_dir, mml_name=None):
     return mml, used
 
 
-def make_bank(out, songs, effects, silent=False, base_all=False):
+def make_bank(out, songs, effects, silent=False, base_all=False, boot_pad=0):
     """Write a TAD project for `songs` [(name, song_dir or None)] at `out`.
 
     effects: "race" (all effect samples) or "front" (race-only ones absent).
     silent: every song instrument on one silent block (the capture build).
     base_all: every instrument of the committed project, used or not, in its
     order (the old-voice bank: its common data is then the committed export's).
+    boot_pad: BRR blocks of silence appended as the bank's LAST sample, which
+    nothing plays (no other source number moves). The title's bank loads from
+    power-on at FGT_BOOT_SLICE a frame, so its size sets the frame of the
+    title's first note; the pad makes that load the frames it must take
+    (banks.json "boot_pad"; `report` prints the frames).
     Returns {"songs": [...], "echo": {song: bytes}}.
     """
     base = base_project()
@@ -367,6 +374,13 @@ def make_bank(out, songs, effects, silent=False, base_all=False):
         else:
             e2["source"] = place(e["_abs"])
         emit(kind, e2)
+    if boot_pad:
+        _write_silent_wav(os.path.join(out, "src", BOOT_PAD + ".wav"), 16 * boot_pad)
+        emit("samples", {"name": BOOT_PAD, "source": "src/%s.wav" % BOOT_PAD, "loop": "none",
+                         "evaluator": "default", "ignore_gaussian_overflow": False,
+                         "sample_rates": [32000], "envelope": "gain F0",
+                         "comment": "silence nothing plays: the bank's load from power-on takes "
+                                    "the frames banks.json asks (boot_pad)"})
 
     text = sfx_text
     for old, new in renamed.items():
@@ -506,7 +520,8 @@ def build_layout(silent=False, root=None):
     for b in lay["banks"]:
         songs = [layout_song(lay, e) for e in b["songs"]]
         out = os.path.join(root, b["name"])
-        info = make_bank(out, songs, b["effects"], silent=silent, base_all=b.get("base_all", False))
+        info = make_bank(out, songs, b["effects"], silent=silent, base_all=b.get("base_all", False),
+                         boot_pad=b.get("boot_pad", 0))
         rows = compile_bank(out, info)
         rc, text = check_bank(out)
         if rc:
@@ -515,11 +530,32 @@ def build_layout(silent=False, root=None):
     return res
 
 
+def boot_slice():
+    """FGT_BOOT_SLICE, the bytes a frame the title's bank loads at from power-on."""
+    with open(INC) as f:
+        m = re.search(r"^FGT_BOOT_SLICE\s*=\s*(\d+)", f.read(), re.M)
+    return int(m.group(1))
+
+
+def boot_frames(row, slice_=None):
+    """Frames the loader takes for a row's common data, then its song (each
+    part rounded up to whole frames: tests/test_fgt_audio_banks.py pins the
+    title's first note, which follows them)."""
+    sl = slice_ or boot_slice()
+    return -(-row["common"] // sl) + -(-row["song_data"] // sl)
+
+
 def cmd_report(a):
     worst = None
     for b, rows, out in build_layout(silent=a.silent):
         print("== bank %s (effects: %s)  %s" % (b["name"], b["effects"], out))
         print_rows(rows)
+        if "boot_pad" in b:
+            sl = boot_slice()
+            for r in rows:
+                print("boot load of %s at FGT_BOOT_SLICE %d: %d + %d = %d frames (%d B of pad)"
+                      % (r["song"], sl, -(-r["common"] // sl), -(-r["song_data"] // sl),
+                         boot_frames(r, sl), 9 * b["boot_pad"]))
         for r in rows:
             worst = r["free"] if worst is None else min(worst, r["free"])
     return 0 if worst is not None and worst >= MARGIN else 1
@@ -563,6 +599,6 @@ def bank_srcn(bank_name, silent=False):
     b = next(x for x in lay["banks"] if x["name"] == bank_name)
     out = os.path.join(BUILD, "srcn", bank_name)
     make_bank(out, [layout_song(lay, e) for e in b["songs"]], b["effects"], silent=silent,
-              base_all=b.get("base_all", False))
+              base_all=b.get("base_all", False), boot_pad=b.get("boot_pad", 0))
     proj = _load(os.path.join(out, "fgt.terrificaudio"))
     return {e["name"]: i for i, e in enumerate(proj["instruments"] + proj["samples"])}
