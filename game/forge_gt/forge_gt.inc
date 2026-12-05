@@ -438,11 +438,14 @@ FGT_MUSIC_STEP  = 2              ; levels a frame the flag's sting path falls (i
 ; TICK: ok — frames of a fade, like the screen's own: a look, not a game rate
 FGT_MPOS        = 45            ; the curve's steps: 45 frames (0.75 s) down
 FGT_MUP         = 3             ; steps a frame up: 15 frames (0.25 s)
+                                ; TICK: ok — frames of a fade or a card, like the screen's own: a look, not a game rate
 FGT_SCREEN_OUT  = 15            ; the screen's fade-out, frames (fade.asm: a level a frame)
+                                ; TICK: ok — frames of a fade or a card, like the screen's own: a look, not a game rate
 FGT_CONFIRM     = 12            ; frames the title's START effect (menu_select:
                                 ; a5 for 5 ticks, e6 for 16) sounds, measured on
                                 ; the S-DSP from its key-on: the music's fade
                                 ; starts after it
+                                ; TICK: ok — an effect's length in frames of picture (the effect itself is driver-timed): a look, not a game rate
 FGT_SILENT_DLY  = 8             ; no song sounding at a transition's start (the
                                 ; pause's way out): frames before the nought is
                                 ; sent — int24's linear fall from full, so the

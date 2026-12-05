@@ -96,6 +96,7 @@ fgcd_arm_far:
 ; --- fgcd_step: the lines a step down-left (in the next VBlank) ---------------
 ; One pixel left and one down a frame, along the lines' own 45 degrees, as the
 ; intro's fgsc_card_scroll: the step wraps at FGIN_LINE_PERIOD.
+; TICK: ok — frames of the card's scroll, like the screen's own: a look, not a game rate
 ; CONTRACT fgcd_step
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16

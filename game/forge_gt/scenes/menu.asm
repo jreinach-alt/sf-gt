@@ -181,6 +181,7 @@ mn_card_arm:
 ; effects then play from the page's first lit frame) — then fades out in
 ; eight frames; 4, dark: forced blank, and the blanked reload's black state
 ; (2) goes on to the page, or the race. In/out A16 I16.
+; TICK: ok — a hold until the audio driver's load is done, and a fade: no game rate
 mn_card_tick:
     .a16
     .i16
