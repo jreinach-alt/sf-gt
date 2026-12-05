@@ -142,6 +142,20 @@ enter:
     .a16
     rts
 
+; mn_card_poll: the loader was asked for last frame (fgt_music_tick); poll it
+; once before the card's long upload, so its answer is seen this frame, not a
+; frame or two later behind the upload (where it fell then hung on the
+; sub-frame the driver answered in: test_forge_gt_engine_audio's A/B builds
+; saw it 2 frames apart). A slice at the card's size if it answered. In/out
+; A8 I16. Clobbers A, X, Y.
+mn_card_poll:
+    .a8
+    .i16
+    ldx #FGT_CARD_SLICE
+    jsr ::Tad_SetTransferSize
+    jsl ::Tad_Process
+    rts
+
 ; mn_card_arm: the LOADING card up, in place of the page, while a sample bank
 ; reloads — the intro's lines (fgt_screen_card.asm) and LOADING on the text
 ; layer, faded in in eight frames (US_FFAST); the tick's US_MRELOAD 3 takes
@@ -523,6 +537,7 @@ tick:
 @card:
     .a8
     .i16
+    jsr mn_card_poll
     stz a:$4200                         ; mask the NMI: long uploads follow
     lda a:$4210
     rep #$20
