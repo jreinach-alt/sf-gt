@@ -38,7 +38,18 @@ kind = "tilemap"
 words = 0x400            # the title's intro card's words, on BG1 (BG1SC and
                          # BG1's tiles point at the card until it has faded
                          # out, then back at the picture); its scrolling
-                         # lines are on BG2, fgt_title's fgt_ti_lines_map
+                         # lines are on BG2, fgt_lines_map
+
+[[claims.vram]]
+name = "fgt_lines_map"
+kind = "tilemap"
+shape = "64x32"
+words = 0x800            # the intro card's lines on BG2: the title's power-on
+                         # intro (fgt_screen_fade.asm) and the menu's LOADING
+                         # card (fgt_screen_card.asm). 64 x 32 so the scroll,
+                         # kept to 0..23 along the diagonal, never reaches the
+                         # map's edge — the lines' 24-px pattern does not
+                         # divide 256
 
 [[claims.vram]]
 name = "fgt_pan_map"

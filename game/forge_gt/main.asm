@@ -269,6 +269,18 @@ fgt_world_bank:
 .repeat FGT_N_TRACKS - FGT_N_BASE_WORLDS, LI
     .word .ident(.sprintf("ES_R_FGT_WORLD%d_T0_BANK", LI + FGT_N_BASE_WORLDS))
 .endrepeat
+; the music's fade curve (main.asm fgt_music_tick): the driver's global music
+; volume (TAD: (p + 1) / 256 of the song's own) at each of FGT_MPOS + 1 steps,
+; 0 silent .. FGT_MPOS full. Equal ratios a step, offset to reach silence:
+; g = (10^(-1.7 (1 - n / 45)) - 10^-1.7) / (1 - 10^-1.7), p = round(256 g) - 1
+; — 0.76 dB a step at the top, so the fall's first half second is a smooth
+; slope and its last quarter the quiet tail; every third step (the rise's,
+; FGT_MUP) is a different volume, so a rise sends a command every frame
+fgt_mcurve:
+    .byte 0, 0, 0, 1, 1, 2, 3, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 17, 19, 21, 23, 26, 29
+    .byte 32, 36, 40, 44, 48, 53, 59, 65, 71, 78, 86, 94, 103, 113, 124, 136, 149, 163, 178, 195, 213, 233, 255
+.assert * - fgt_mcurve = FGT_MPOS + 1, error, "fgt_mcurve: one volume a step"
+
 fgt_world_addr:
 .repeat FGT_N_BASE_WORLDS, TI
     .word ES_R_FGT_WORLD_T0_ADDR
@@ -326,6 +338,12 @@ sm_nmi_hook:
     .i16
     cmp #FGT_SCENE_MENU
     bne :+
+    lda a:US_MCARD                      ; the LOADING card: its scroll only
+    beq @menu
+    jmp menu::fgcd_nmi
+@menu:
+    .a8
+    .i16
     jsr menu::fgsh_nmi
     jsr menu::fgtb_vofs_nmi             ; (the ending's credits roll)
     jmp menu::fgsc_bars_nmi
@@ -359,6 +377,7 @@ sm_nmi_hook:
     .i16
     rts
 
+str_loading:     .asciiz "LOADING"     ; the LOADING card (scenes/menu.asm)
 fgth_s_of6:      .asciiz "/6"
 fgth_s_lap:      .asciiz "LAP  /"
 fgth_s_kmh:      .asciiz "KM/H"
@@ -457,27 +476,54 @@ sm_enter_tab: .word .loword(title::enter), .loword(menu::enter), .loword(race::e
 sm_tick_tab:  .word .loword(title::tick),  .loword(menu::tick),  .loword(race::tick)
 sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::exit)
 
+.assert US_MSTING < $2000 && US_MST < $2000 && US_MDLY < $2000 && US_MLIN < $2000 && US_MGO < $2000 && US_MCARD < $2000, error, "fgt_music_tick: its state is not in the low work RAM DB 0 reaches"
+.assert US_MLEV < $2000 && US_MVOL < $2000 && US_MWAIT < $2000 && US_SONG_NEXT < $2000 && US_FFAST < $2000, error, "fgt_music_tick: its state is not in the low work RAM DB 0 reaches"
 ; --- fgt_music_tick: no song is cut ----------------------------------------------
-; The music has a level of its own (US_MLEV, 0..15; the driver's global music
-; volume is seventeen times it), and three rules move it:
+; The music has a level of its own, US_MLEV: a step on the fade curve,
+; 0..FGT_MPOS (fgt_mcurve: the driver's global music volume at each step, a
+; perceptual curve — equal ratios a step, offset so that it reaches silence).
+; The rules:
 ;
-;   a song is WAITING (US_SONG_NEXT)   the level falls two a frame; at nought
-;                                      the waiting song is loaded. Every change
-;                                      of song goes this way — the race's
-;                                      (asked for by the menu as it leaves), the
-;                                      flag's sting, the menu's after RESULTS —
-;                                      except the one a new scene asks for as it
-;                                      starts, which the next rule has silenced;
-;   a scene change is in progress      the level IS the screen's brightness:
-;                                      down with the fade-out, and silent
-;                                      behind the blank frame;
-;   otherwise                          the level rises one a frame to full.
+;   a transition starts                the scene manager's fade-out (a scene
+;     (US_MST)                         change), or a song asked for with a
+;                                      page (US_SONG_NEXT: RESULTS -> EVENTS,
+;                                      RESULTS -> the ending, the ending ->
+;                                      HOME; the pause's RESTART / EXIT, the
+;                                      menu's race start): the level falls a
+;                                      step a frame, 45 frames from full, while
+;                                      the screen stays up (fgt_fade holds it
+;                                      until the last FGT_SCREEN_OUT steps). A
+;                                      waiting song loads once the music is
+;                                      silent; then nothing rises until the
+;                                      next scene is in (the switch has run)
+;                                      and the driver has a song loaded — the
+;                                      new one, or the old one if nothing
+;                                      changed. US_MDLY frames first: the
+;                                      title's START effect plays out. With
+;                                      no song sounding (the pause's way out:
+;                                      the driver holds the music) the level
+;                                      is nought at once;
+;   otherwise                          the level rises FGT_MUP steps a frame to
+;                                      full (15 frames), a step only once the
+;                                      last one's volume went to the driver: a
+;                                      song loaded under silence starts at the
+;                                      first step queued after its load and
+;                                      climbs from its first note;
+;   the flag's sting (US_MSTING)       int24's linear path, unchanged, on its
+;                                      own level US_MLIN (0..15, volume 17
+;                                      times it): two levels a frame down, the
+;                                      sting loaded, one a frame up.
 ;
-; A menu page that reloads its backdrop fades the SCREEN without a scene
-; change: the music is not touched (audit-2 N4).
+; A menu page that reloads its backdrop and keeps its song fades the SCREEN
+; only: the music is not touched (audit-2 N4).
 ; The driver takes ONE command a frame and may be busy (a load in progress):
 ; US_MVOL is the volume it was last given, and the send is retried until it
-; takes.
+; takes. On the way down, a volume waits for an effect queued the same frame
+; (the effect goes first: Tad_Process sends a waiting command before an
+; effect — the title's START sound), and so on the way up once the scene is
+; running (a menu's sounds; the engine of a restarted race, whose song came
+; in late); in a fade-in it does not (a command a frame, as int24's rise: the
+; race's engine starts when the fade-in is done).
 ; TICK: ok — a fade counted in frames of picture, like the screen's own: a look, not a game rate
 ; CONTRACT fgt_music_tick
 ;   entry:    A16 I16 DB=0
@@ -485,79 +531,288 @@ sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::e
 ;   out:      the level stepped; at most one volume command queued; a waiting
 ;             song started once the old one is silent
 ;   clobbers: A, X, Y, N, Z, C
-;   assumes:  once a frame from the main loop, after sm_tick and fade_tick
-;   tail:     rts
+;   assumes:  once a frame from the main loop, after sm_tick, before fgt_fade
+;   tail:     rts (the work is far code, fgt_music_far: jsl, rtl)
 fgt_music_tick:
+    .a16
+    .i16
+    jsl fgt_music_far
+    rts
+; thunks for the far code: the driver's API is in this bank, behind jsr — the
+; same registers, widths and flags in and out
+fgt_load_song_l:
+    jsr Tad_LoadSong
+    rtl
+fgt_song_loaded_l:
+    jsr Tad_IsSongLoaded
+    rtl
+fgt_queue_cmd_l:
+    jsr Tad_QueueCommand
+    rtl
+fgt_song_playing_l:
+    jsr Tad_IsSongPlaying
+    rtl
+fade_tick_l:
+    jsr fade_tick
+    rtl
+.pushseg
+.segment "FARCODE"
+fgt_music_far:
     .a16
     .i16
     sep #$20
     .a8
-    lda f:US_SONG_NEXT_LONG
+    lda a:US_MSTING
+    beq @curve
+    lda z:ES_SM_CTL + 2                 ; a scene change: the curve takes over
+    cmp #1                              ; from the sting's level, and a sting
+    bne @lin                            ; not yet loaded is dropped
+    lda a:US_MLIN
+    sta a:US_MLEV
+    asl
+    adc a:US_MLEV                       ; (C clear: MLIN <= 15)
+    sta a:US_MLEV                       ; MLIN * 3: 0..45
+    lda #0
+    sta a:US_MSTING
+    sta a:US_SONG_NEXT
+    bra @curve
+@lin:
+    .a8
+    .i16
+    jmp fgt_music_lin
+@curve:
+    .a8
+    .i16
+    ; ---- a transition starts -------------------------------------------------
+    lda z:ES_SM_CTL + 2
+    cmp #1
+    beq :+
+    lda a:US_SONG_NEXT
+    beq @going
+:   .a8
+    .i16
+    lda a:US_MST
+    bne @going
+    lda #1
+    sta a:US_MST
+    jsl fgt_song_playing_l              ; no song sounding (the pause holds
+    bcs @going                          ; the music; or none yet): nothing to
+    lda #0                              ; fall — silent at once, the screen's
+    sta a:US_MLEV                       ; fade not held, and the song loads
+    lda #FGT_SILENT_DLY                 ; where int24's did (its eight-frame
+    sta a:US_MDLY                       ; fall, then the hold): RESTART RACE's
+    lda #FGT_MUSIC_HOLD                 ; race starts as int24's
+    sta a:US_MWAIT
+@going:
+    .a8
+    .i16
+    lda a:US_MST
+    beq @rise
+    lda a:US_MDLY                       ; the title's START effect first
+    beq :+
+    dec a
+    sta a:US_MDLY
+    jmp @done
+:   .a8
+    .i16
+    lda a:US_MLEV
+    beq @silent
+    dec a
+    sta a:US_MLEV
+    lda #FGT_MUSIC_HOLD
+    sta a:US_MWAIT
+    bra @send
+@silent:
+    .a8
+    .i16
+    ; Silent. The driver applies a volume at its next song tick, which for
+    ; some songs is longer than a frame: loading the moment nought was ASKED
+    ; for cut those songs at a third of their level. So a waiting song loads
+    ; once the driver has been given the nought, and FGT_MUSIC_HOLD frames more.
+    lda a:US_MVOL
+    bne @send                           ; (not accepted yet: it is sent below)
+    lda a:US_SONG_NEXT
+    beq @arrive
+    lda a:US_MWAIT
+    beq :+
+    dec a
+    sta a:US_MWAIT
+    bra @done
+:   .a8
+    .i16
+    lda a:US_SONG_NEXT
+    dec a
+    pha
+    lda #0
+    sta a:US_SONG_NEXT
+    pla
+    jsl fgt_load_song_l
+    bra @done
+@arrive:
+    .a8
+    .i16
+    ; ...and the music comes back once the transition has arrived: not while
+    ; the screen is going (phase 1) or the switch is to run (phase 2: the next
+    ; scene's enter, which asks for its song, has not), and with a song loaded
+    lda z:ES_SM_CTL + 2
+    dec a
+    cmp #2
+    bcc @done
+    lda a:US_MGO                        ; (the menu, for the race: the race's
+    bne @done                           ; song waits for the race)
+    jsl fgt_song_loaded_l
+    bcc @done
+    lda #0
+    sta a:US_MST
+@rise:
+    .a8
+    .i16
+    ; ---- up FGT_MUP steps, once the step before went to the driver -------
+    lda a:US_MLEV
+    cmp #FGT_MPOS
+    bcs @full
+    rep #$20
+    .a16
+    and #255
+    tax
+    sep #$20
+    .a8
+    lda f:fgt_mcurve, x
+    cmp a:US_MVOL
+    bne @send
+    txa
+    clc
+    adc #FGT_MUP
+    cmp #FGT_MPOS
+    bcc :+
+    lda #FGT_MPOS
+:   .a8
+    .i16
+    sta a:US_MLEV
+    bra @send
+@full:
+    .a8
+    .i16
+    lda a:US_MVOL                       ; full and sent (the race's frames:
+    inc a                               ; nothing more)
+    beq @done
+    bra @send
+@send:
+    .a8
+    .i16
+    lda a:US_MST                        ; falling, or the scene running: an
+    bne :+                              ; effect waiting goes first (rising in
+    lda z:ES_SM_CTL + 2                 ; a fade-in, the volume does, as
+    bne :++                             ; int24's: the race's engine waits for
+:   .a8                                 ; the fade-in's last command)
+    .i16
+    lda z:Tad_sfxQueue_sfx
+    cmp #$FF
+    bne @done
+:   .a8
+    .i16
+    rep #$20
+    .a16
+    lda a:US_MLEV
+    and #255
+    tax
+    sep #$20
+    .a8
+    lda f:fgt_mcurve, x
+    jmp fgt_music_send
+@done:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rtl
+
+; fgt_music_lin: the flag's sting, int24's path on its own level (US_MLIN,
+; 0..15). Entered A8 I16, left A16 I16 by rtl (fgt_music_send's tail).
+fgt_music_lin:
+    .a8
+    .i16
+    lda a:US_MSTING                     ; the sting's first frame: from full
+    cmp #2
+    beq :+
+    lda #2
+    sta a:US_MSTING
+    lda #15
+    sta a:US_MLIN
+:   .a8
+    .i16
+    lda a:US_SONG_NEXT
     beq @nowait
-    lda f:US_MLEV_LONG
+    lda a:US_MLIN
     sec
     sbc #FGT_MUSIC_STEP
     bcs :+
     lda #0
 :   .a8
     .i16
-    sta f:US_MLEV_LONG
+    sta a:US_MLIN
     beq :+
     lda #FGT_MUSIC_HOLD
-    sta f:US_MWAIT_LONG
+    sta a:US_MWAIT
     bra @send
 :   .a8
     .i16
-    ; level nought. The driver applies a volume at its next song tick, which
-    ; for some songs is longer than a frame: loading the moment nought was
-    ; ASKED for cut those songs at a third of their level. So the load waits
-    ; until the driver has been given the nought, and FGT_MUSIC_HOLD frames
-    ; more.
-    lda f:US_MVOL_LONG
-    bne @send                           ; (not accepted yet: it is sent below)
-    lda f:US_MWAIT_LONG
+    lda a:US_MVOL                       ; (as the curve's: nought accepted,
+    bne @send                           ; and FGT_MUSIC_HOLD frames more)
+    lda a:US_MWAIT
     beq :+
     dec a
-    sta f:US_MWAIT_LONG
+    sta a:US_MWAIT
     bra @out
 :   .a8
     .i16
-    lda f:US_SONG_NEXT_LONG             ; silent: the waiting song
+    lda a:US_SONG_NEXT                  ; silent: the sting
     dec a
     pha
     lda #0
-    sta f:US_SONG_NEXT_LONG
+    sta a:US_SONG_NEXT
     pla
-    jsr Tad_LoadSong
+    jsl fgt_load_song_l
     bra @out
 @nowait:
     .a8
     .i16
-    lda z:ES_SM_CTL + 2                 ; the scene manager's phase
-    beq @rise
-    lda z:ES_FADE_CTL                   ; a scene change: the screen's level
-    and #15
-    sta f:US_MLEV_LONG
-    bra @send
-@rise:
-    .a8
-    .i16
-    lda f:US_MLEV_LONG
+    lda a:US_MLIN
     cmp #15
-    bcs @send
+    bcc :+
+    lda #0                              ; full again: the sting is in, and
+    sta a:US_MSTING                     ; the curve has the music from here
+    lda #FGT_MPOS
+    sta a:US_MLEV
+    bra @send
+:   .a8
+    .i16
     inc a
-    sta f:US_MLEV_LONG
+    sta a:US_MLIN
 @send:
     .a8
     .i16
-    lda f:US_MLEV_LONG
+    lda a:US_MLIN
     asl
     asl
     asl
     asl
     clc
-    adc f:US_MLEV_LONG                  ; level * 17: 0..255
-    cmp f:US_MVOL_LONG
+    adc a:US_MLIN                       ; level * 17: 0..255
+    bra fgt_music_send
+@out:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rtl
+
+; fgt_music_send: A (A8) to the driver as its global music volume, unless it
+; already has it. Entered A8 I16, left A16 I16 by rtl.
+fgt_music_send:
+    .a8
+    .i16
+    cmp a:US_MVOL
     beq @out
     rep #$20
     .a16
@@ -568,17 +823,116 @@ fgt_music_tick:
     .a8
     lda #TadCommand::SET_GLOBAL_MUSIC_VOLUME
     phy
-    jsr Tad_QueueCommand
+    jsl fgt_queue_cmd_l
     ply
     bcc @out                            ; the driver is busy: again next frame
     tya
-    sta f:US_MVOL_LONG
+    sta a:US_MVOL
 @out:
     .a8
     .i16
     rep #$20
     .a16
-    rts
+    rtl
+
+; fgt_card_frame: the LOADING card's frame (scenes/menu.asm mn_card_arm): its
+; lines a step on, and the bank's reload a FGT_CARD_SLICE call at a time for
+; as long as the frame has the lines for it — until the beam reaches
+; FGT_CARD_LINE (or the load is done), so the frame's work (with the loop's
+; own Tad_Process after it) ends inside the picture and the next VBlank's
+; scroll is never missed. A call that starts in the VBlank (lines 225 on,
+; where the frame's work begins after the NMI) belongs to this frame.
+; CONTRACT fgt_card_frame_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      the card's scroll staged; the load advanced
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  the menu scene, the card up (US_MCARD); once a frame, before
+;             the loop's Tad_Process
+; (far code: the main loop's jsl; the driver's API through the thunks)
+;   tail:     rtl
+fgt_card_frame_far:
+    .a16
+    .i16
+    jsl menu::fgcd_step
+    sep #$20
+    .a8
+@pump:
+    .a8
+    .i16
+    jsl fgt_song_loaded_l
+    bcs @out
+    lda a:$2137                         ; SLHV: latch the H/V counters
+    lda a:$213F                         ; STAT78: reset the read flip-flops
+    lda a:$213D                         ; OPVCT low
+    xba
+    lda a:$213D                         ; OPVCT high (bit 0 is line bit 8)
+    and #1
+    xba
+    rep #$20
+    .a16
+    cmp #FGT_CARD_LINE
+    bcc :+
+    cmp #FGT_VBLANK_LINE
+    bcc @out16
+:   .a16
+    .i16
+    sep #$20
+    .a8
+    jsl Tad_Process
+    bra @pump
+@out:
+    .a8
+    .i16
+    rep #$20
+@out16:
+    .a16
+    .i16
+    rtl
+
+; fgt_fade: the screen's fade a frame, as the music's transition allows — held
+; at its level while the music has more than FGT_SCREEN_OUT steps to fall (the
+; screen goes dark with the music's last quarter second), two levels a frame
+; for the LOADING card (US_FFAST: an eight-frame fade).
+; CONTRACT fgt_fade_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      fade_tick run none, once or twice
+;   clobbers: A, N, Z, C
+;   assumes:  once a frame from the main loop, after fgt_music_tick
+;   tail:     rtl (far code: the main loop's jsl; fade_tick through fade_tick_l)
+fgt_fade_far:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda a:US_MST
+    beq @tick
+    lda z:ES_FADE_CTL + 1
+    cmp #2                              ; going out
+    bne @tick
+    lda a:US_MLEV
+    cmp #(FGT_SCREEN_OUT + 1)
+    bcs @hold
+@tick:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    jsl fade_tick_l
+    sep #$20
+    .a8
+    lda a:US_FFAST
+    beq @hold
+    rep #$20
+    .a16
+    jsl fade_tick_l
+@hold:
+    rep #$20
+    .a16
+    rtl
+
+.popseg
 
 ; --- fgt_engine_send: the engine voice takes what the music leaves ---------------
 ; The race's engine is ONE sound effect, a sustained note on a looped sample,
@@ -1393,6 +1747,12 @@ MAIN:
     sta f:US_SONG_NEXT_LONG
     sta f:US_MLEV_LONG
     sta f:US_MWAIT_LONG
+    sta f:US_MST_LONG                   ; no transition, no sting, no card
+    sta f:US_MDLY_LONG
+    sta f:US_MSTING_LONG
+    sta f:US_FFAST_LONG
+    sta f:US_MCARD_LONG
+    sta f:US_MGO_LONG
     sta f:US_MVOL_LONG                  ; (the screen is dark: so is the music)
     sta f:US_ENG_MODE_LONG              ; no engine voice until a race arms one
     sta f:US_RIV_MODE_LONG              ; ...nor the rivals' voice
@@ -1434,13 +1794,22 @@ MAIN:
     .i16
     jsr input_read
     jsr sm_tick
-    jsr fade_tick
-    jsr fgt_music_tick
+    jsr fgt_music_tick                  ; (first: a transition's music holds
+    jsl fgt_fade_far                    ; the screen up)
     jsr fgt_engine_send                 ; last: the engine has what is left
     ; audio pump: once per frame, MAIN THREAD ONLY (the TAD ABI forbids calls
-    ; from an interrupt)
+    ; from an interrupt) — as many as the frame affords under the LOADING card
     sep #$20
     .a8
+    lda a:US_MCARD
+    beq :+
+    rep #$20
+    .a16
+    jsl fgt_card_frame_far
+    sep #$20
+    .a8
+:   .a8
+    .i16
     jsl Tad_Process
     rep #$20
     .a16

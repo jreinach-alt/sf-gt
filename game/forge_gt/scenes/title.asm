@@ -135,6 +135,8 @@ tick_far:
     .a8
     .i16
     sta f:US_PAGE_LONG
+    lda #FGT_CONFIRM                    ; the confirm plays out before the
+    sta f:US_MDLY_LONG                  ; music's fade starts (main.asm)
     jsl title_switch_l                  ; SM_SWITCH "TITLE", "MENU"
     rep #$20
     .a16

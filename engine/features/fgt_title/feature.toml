@@ -33,15 +33,6 @@ tiles = 512              # two OBJ name tables: the effects' 16-tile-wide
                          # emblem frames, streamed (tools/fgt/intro_fx.py)
 tile_bytes = 32
 
-[[claims.vram]]
-name = "fgt_ti_lines_map"
-kind = "tilemap"
-shape = "64x32"
-words = 0x800            # the intro card's lines on BG2 (fgt_screen_fade.asm):
-                         # 64 x 32 so the scroll, kept to 0..23 along the
-                         # diagonal, never reaches the map's edge — the
-                         # lines' 24-px pattern does not divide 256
-
 [[claims.cgram]]
 name = "fgt_ti_pal"
 words = 48

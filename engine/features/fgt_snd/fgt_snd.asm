@@ -276,6 +276,8 @@ fgsn_tick:
     .i16
     inc a                               ; the race song fades out first: the
     sta f:US_SONG_NEXT_LONG             ; game's music tick loads the sting
+    lda #1                              ; ...on int24's linear fade, not the
+    sta f:US_MSTING_LONG                ; transitions' curve (main.asm)
     ldx #FGT_STING_SLICE                ; ...a slice a frame the running race
     jsr ::Tad_SetTransferSize           ; can afford (race exit restores the
                                         ; menu's FGT_SONG_SLICE: audit-7 A7-1)

@@ -8,8 +8,8 @@
 ;
 ;   the card     the SuperForge logo's card (tools/fgt/intro_fx.py) on two
 ;                layers, so that only its lines move: the lines (the panel and
-;                the dashed diagonals) on BG2, a 64x32 map (fgt_title's
-;                fgt_ti_lines_map) scrolled one pixel left and one down a
+;                the dashed diagonals) on BG2, a 64x32 map (fgt_screen's
+;                fgt_lines_map) scrolled one pixel left and one down a
 ;                frame; the words on BG1, over transparent, in the card map.
 ;                Both layers' tiles are the card's, after the panel tiles
 ;                (BG12NBA points BG1 at them too). At enter BG1SC / BG2SC /
@@ -36,9 +36,9 @@ FS_O     = SC_H                         ; scratch: the scaled colour
 .assert ES_R_FGT_UI_PANELS_SIZE <= FGIN_PANEL_TILES * 32, error, "fgt_screen_fade: the panel tiles run into the card's"
 .assert ES_FGT_SCR_PBUF_SIZE = ES_C_FGT_SCR_PAL_WORDS * 2, error, "fgt_screen_fade: the buffer is not the BG palettes"
 .assert FS_S + 2 - ES_FGT_SCRV = ES_FGT_SCRV_SIZE, error, "fgt_screen_fade: the state layout does not fill its DP claim"
-.assert FGIN_WORDS_MAP_BYTES + FGIN_LINES_MAP_BYTES <= ES_R_FGT_INTRO_CARD_MAP_SIZE && FGIN_LINES_MAP_BYTES = ES_V_FGT_TI_LINES_MAP_WORDS * 2, error, "fgt_screen_fade: the card's two maps are not the blob and the lines' claim"
+.assert FGIN_WORDS_MAP_BYTES + FGIN_LINES_MAP_BYTES <= ES_R_FGT_INTRO_CARD_MAP_SIZE && FGIN_LINES_MAP_BYTES = ES_V_FGT_LINES_MAP_WORDS * 2, error, "fgt_screen_fade: the card's two maps are not the blob and the lines' claim"
 .assert .loword(fgt_intro_card_map_bin) + FGIN_WORDS_MAP_BYTES + FGIN_LINES_MAP_BYTES <= $10000, error, "fgt_screen_fade: the card's maps cross a bank"
-.assert ES_V_FGT_TI_LINES_MAP_SC_BASE & 3 = 1, error, "fgt_screen_fade: the lines' map is not 64x32"
+.assert ES_V_FGT_LINES_MAP_SC_BASE & 3 = 1, error, "fgt_screen_fade: the lines' map is not 64x32"
 .assert FGIN_LINE_PERIOD <= 32, error, "fgt_screen_fade: the lines' scroll would show a row past the map's 256"
 
 ; level * 32 + v -> round(v * level / 16), v a 5-bit channel, level 0..16
@@ -74,7 +74,7 @@ fgsc_card_arm:
     lda #FGIN_WORDS_MAP_BYTES
     FGSC_DMA #^fgt_intro_card_map_bin
     ldx #.loword(fgt_intro_card_map_bin + FGIN_WORDS_MAP_BYTES)
-    ldy #ES_V_FGT_TI_LINES_MAP
+    ldy #ES_V_FGT_LINES_MAP
     lda #FGIN_LINES_MAP_BYTES
     FGSC_DMA #^fgt_intro_card_map_bin
     ldx #0
@@ -91,7 +91,7 @@ fgsc_card_arm:
     .a8
     lda #ES_V_FGT_CARD_MAP_SC_BASE
     sta a:$2107                         ; BG1SC: the card's words
-    lda #ES_V_FGT_TI_LINES_MAP_SC_BASE
+    lda #ES_V_FGT_LINES_MAP_SC_BASE
     sta a:$2108                         ; BG2SC: its lines, 64x32
     lda #(ES_V_FGT_PAN_CHR_NBA | (ES_V_FGT_PAN_CHR_NBA << 4))
     sta a:$210B                         ; BG12NBA: both on the card's tiles

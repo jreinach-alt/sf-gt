@@ -157,22 +157,29 @@ class Career:
     def wait_scene(self, sid, max_frames=600, settle=40):
         """Until scene `sid` is current, then `settle` frames (the fade in).
         The scene byte is the new scene's from the frame its enter starts.
-        A menu entered while an audio bank reloads holds its enter behind
-        the blank screen for ~45-50 frames (FGT_FRONT_BLOCK): if the
-        transition (the switch, phase 2, or its fade-in, 3) is still running
-        after `settle`, wait for the scene to run (phase 0) and settle
-        again. (A PAL hold is shorter in frames, so a `settle` of 40 can end
+        A menu entered while an audio bank reloads shows the LOADING card
+        for ~60-90 frames (scenes/menu.asm mn_card_arm; the menu scene is
+        running, phase 0, under it): if the transition (the switch, phase 2,
+        or its fade-in, 3) or the card (US_MCARD, then the page's blanked
+        load, US_MRELOAD) is still running after `settle`, wait for the
+        page to be up and settle again. (A PAL hold is shorter in frames, so a `settle` of 40 can end
         inside the fade-in, where the menu reads no keys.) Only the menu
         (scene 1) is held so; every other wait (the race's enter takes ~6
         frames, past a short `settle`) keeps the timing it always had."""
         ph = self.sym("ES_SM_CTL")["start"] + 2
+
+        def held():
+            if self.m.read_bytes(W, ph, 1)[0] != 0:
+                return True
+            return sid == 1 and (self.m.read_bytes(W, self.sym("US_MCARD")["start"], 1)[0] != 0
+                                 or self.m.read_bytes(W, self.sym("US_MRELOAD", "menu")["start"], 1)[0] != 0)
         for _ in range(max_frames):
             if self.scene() == sid:
                 self.m.advance(settle)      # the fade in
-                if sid == 1 and self.m.read_bytes(W, ph, 1)[0] != 0:
+                if sid == 1 and held():
                     for _ in range(max_frames):
                         self.m.advance(1)
-                        if self.m.read_bytes(W, ph, 1)[0] == 0:
+                        if not held():
                             break
                     self.m.advance(settle)
                 return

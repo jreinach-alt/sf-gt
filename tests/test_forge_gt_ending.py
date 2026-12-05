@@ -159,8 +159,8 @@ def continue_(s: Session):
     over, and as many frames after that as int23's 80-frame settle left
     (48: its fade-out, blank and fade-in took 32). (libswap round 3) The
     ending's page change finishes the title bank's reload behind the black
-    (FGT_FRONT_BLOCK), ~52 frames that a fixed 80 would now end inside the
-    fade-in."""
+    (now the LOADING card, after the music's 45-frame fall), frames that a
+    fixed 80 would end inside."""
     s.m.advance(2, pad1={"a": True})
     fade = s.at("ES_FADE_CTL") + 1
     for _ in range(600):

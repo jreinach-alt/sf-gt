@@ -17,6 +17,7 @@
 .scope menu
     .include "engine_state_menu.inc"
     .include "fgt_screen.asm"
+    .include "fgt_screen_card.asm"      ; the LOADING card (a bank's reload)
 FGTB_ROLL = 1                           ; (fgt_text_bg: the ending's roll in VBlank)
     .include "fgt_text_bg.asm"
     .include "fgt_show.asm"
@@ -94,13 +95,8 @@ enter:
     .a16
     .i16
     jsr mn_debug_enter                  ; (a DEBUG session: HOME, not DRIVERS)
-    jsr menu_load                       ; backdrop, panels, text layer, sprites
-    jsr menu_page_enter
     sep #$20
     .a8
-    .repeat 4                           ; the whole text surface, now, while
-        jsr ::fgtt_nmi                  ; the screen is blank (eight rows a call)
-    .endrepeat
     lda f:US_PAGE_LONG                  ; back from a race: the tally tune
     cmp #MP_RESULTS
     bne :+
@@ -112,52 +108,123 @@ enter:
 @song:
     .a8
     .i16
-    ldx #FGT_SONG_SLICE                 ; (the title's boot pace ends here)
-    jsr ::Tad_SetTransferSize
-    jsr ::Tad_LoadSongIfChanged
-.if ::FGT_FRONT_BLOCK
-    ; (libswap, on: the owner's choice, int24) a bank reload is finished HERE,
-    ; behind the blank screen: the driver plays no effect while its loader
-    ; runs, so a reload left to run on under a live menu silenced its first
-    ; ~80 frames of cursor sounds (audit-1 A1-1). The screen comes up later
-    ; by the reload, and from there the song keeps int23's timing:
-    ;   asked for here (title -> menu, race -> RESULTS): int23 loaded the
-    ;     song from this point, behind the fade-in, so only the bank's common
-    ;     data is waited for; the song's own data follows at FGT_SONG_SLICE;
-    ;   already on its way (EXIT TO MENU: asked for in the race's fade-out,
-    ;     and in int23 loaded by now): all of it.
-    ; (lda / sta keep the carry.) A song the race left waiting is this one:
-    ; the music tick must not start it a second time.
+    ; (a song the race left waiting — EXIT TO MENU's — is this one: the
+    ; music tick must not start it a second time)
+    pha
     lda #0
     sta f:US_SONG_NEXT_LONG
-    bcs @front_common
-    ldx #FGT_BLOCK_SLICE
+    ldx #FGT_SONG_SLICE                 ; (the title's boot pace ends here)
     jsr ::Tad_SetTransferSize
-@front_load:
-    .a8
-    .i16
-    jsl ::Tad_Process
-    jsr ::Tad_IsSongLoaded
-    bcc @front_load
-    bra @front_done
-@front_common:
-    .a8
-    .i16
-    ldx #FGT_BLOCK_SLICE
-    jsr ::Tad_SetTransferSize
-@front_common_load:
-    .a8
-    .i16
-    jsl ::Tad_Process
+    pla
+    jsr ::Tad_LoadSongIfChanged
+    ; A sample bank's reload (title -> menu, race -> RESULTS, EXIT TO MENU)
+    ; runs under the LOADING card, a slice a frame (main.asm fgt_card_frame):
+    ; the driver plays no effect while its loader runs, so the menu comes up
+    ; once the new song is in and the driver is answering, and its effects
+    ; play from its first lit frame (audit-1 A1-1). A song-only load runs on
+    ; behind the fade-in, as it always did.
     jsr ::Tad_IsLoadingCommonAudioData
-    bcs @front_common_load
-@front_done:
+    rep #$20
+    .a16
+    bcc :+
+    jmp mn_card_arm
+:   .a16
+    .i16
+    jsr menu_load                       ; backdrop, panels, text layer, sprites
+    jsr menu_page_enter
+    sep #$20
+    .a8
+    .repeat 4                           ; the whole text surface, now, while
+        jsr ::fgtt_nmi                  ; the screen is blank (eight rows a call)
+    .endrepeat
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+    rts
+
+; mn_card_arm: the LOADING card up, in place of the page, while a sample bank
+; reloads — the intro's lines (fgt_screen_card.asm) and LOADING on the text
+; layer, faded in in eight frames (US_FFAST); the tick's US_MRELOAD 3 takes
+; it down again. Forced blank, the NMI masked (the enter's, or a blanked
+; reload's, which this unmasks). In/out A16 I16.
+mn_card_arm:
+    .a16
+    .i16
+    jsr fgsh_arm                        ; the show empty: nothing for its VBlank
+    jsl fgcd_arm_far
+    jsr fgtb_arm
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    jsr ::fgtt_clear
+    MENU_STR (FGT_CARD_ROW * 32 + FGT_CARD_COL), ::str_loading
+    sep #$20
+    .a8
+    .repeat 4
+        jsr ::fgtt_nmi
+    .endrepeat
+    lda #1
+    sta a:US_MCARD
+    sta a:US_FFAST
+    ldx #FGT_CARD_SLICE                 ; a slice a call: main.asm fgt_card_frame
+    jsr ::Tad_SetTransferSize           ; calls as many as a frame affords
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+    lda #3
+    sta z:US_MRELOAD                    ; 3: the card is up
+    rts
+
+; mn_card_tick: the card's two states (US_MRELOAD). 3, up: it stays until the
+; reload is done — for the race (US_MGO), the bank's common data (the menu's
+; exit loads the song's own data, as it always has, so the race starts with
+; its song); for a menu page, the song too and the driver answering (its
+; effects then play from the page's first lit frame) — then fades out in
+; eight frames; 4, dark: forced blank, and the blanked reload's black state
+; (2) goes on to the page, or the race. In/out A16 I16.
+mn_card_tick:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda z:ES_FADE_CTL + 1               ; a fade in progress
+    bne @cwait
+    lda z:US_MRELOAD
+    cmp #4
+    beq @cdark
+    lda a:US_MGO
+    beq @cpage
+    jsr ::Tad_IsLoadingCommonAudioData
+    bcs @cwait
+    bra @cout
+@cpage:
     .a8
     .i16
+    jsr ::Tad_IsSongLoaded
+    bcc @cwait
+    jsr ::Tad_GetSfxIds                 ; (the driver answering)
+    bcc @cwait
+@cout:
+    .a8
+    .i16
+    jsr ::fade_start_out
+    lda #4
+    sta z:US_MRELOAD
+    bra @cwait
+@cdark:
+    .a8
+    .i16
+    lda #0
+    sta a:US_MCARD
+    sta a:US_FFAST
+    lda #$80
+    sta z:ES_SM_NMI + 1                 ; INIDISP shadow: forced blank
+    lda #2
+    sta z:US_MRELOAD
     ldx #FGT_SONG_SLICE
     jsr ::Tad_SetTransferSize
-.endif
-    jsr ::fade_start_in
+@cwait:
+    .a8
+    .i16
     rep #$20
     .a16
     rts
@@ -393,12 +460,21 @@ tick:
     .a16
     .i16
     inc z:US_MTICK
-    jsr fgsh_tick
     ; ---- a blanked reload in progress? -------------------------------------
     lda z:US_MRELOAD
+    cmp #2
+    bcs :+                              ; (black, or the card: no show)
+    jsr fgsh_tick
+:   .a16
+    .i16
+    lda z:US_MRELOAD
     beq @input
-    cmp #1
-    bne @blank
+    cmp #2
+    beq @blank
+    bcc :+
+    jmp mn_card_tick                    ; 3, 4: the LOADING card
+:   .a16
+    .i16
     sep #$20
     .a8
     lda z:ES_FADE_CTL + 1               ; still ramping out?
@@ -422,33 +498,41 @@ tick:
     .i16
     sep #$20
     .a8
+    ; A song asked for with the page (RESULTS -> EVENTS, RESULTS -> the
+    ; ending, the ending -> HOME, the race's) loads once the music's fade has
+    ; silenced the one playing (main.asm fgt_music_tick): the screen waits,
+    ; black, until it has been asked for. A sample bank's reload then runs
+    ; under the LOADING card (mn_card_arm); a song-only load runs on behind
+    ; the fade-in, as before.
+    lda a:US_SONG_NEXT
+    bne @hold
+    jsr ::Tad_IsLoadingCommonAudioData
+    bcs @card
+    lda a:US_MGO                        ; the race's bank is in: the race
+    beq @page
+    lda #0
+    sta a:US_MGO
+    SM_SWITCH "MENU", "RACE"
+@hold:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    rts
+@card:
+    .a8
+    .i16
     stz a:$4200                         ; mask the NMI: long uploads follow
     lda a:$4210
-.if ::FGT_FRONT_BLOCK
-    ; (libswap, int24) a page change that reloads a sample bank (RESULTS ->
-    ; the ending: the title's bank; the ending -> HOME: the menu's) finishes
-    ; the reload HERE, behind the blank screen, as the menu's enter does. Its
-    ; song was asked for with the page (US_SONG_NEXT), and the music's fade
-    ; (two levels a frame) has started the load before the screen's (one a
-    ; frame) went black. A song-only load (RESULTS -> EVENTS) is left to run
-    ; behind the fade-in, as before. First, so the reload is still in
-    ; progress (US_MRELOAD) for as long as the screen is held black.
-    jsr ::Tad_IsLoadingCommonAudioData
-    bcc @front_done
-    ldx #FGT_BLOCK_SLICE
-    jsr ::Tad_SetTransferSize
-@front_load:
+    rep #$20
+    .a16
+    jsr mn_card_arm
+    bra @nmi
+@page:
     .a8
     .i16
-    jsl ::Tad_Process
-    jsr ::Tad_IsSongLoaded
-    bcc @front_load
-    ldx #FGT_SONG_SLICE
-    jsr ::Tad_SetTransferSize
-@front_done:
-    .a8
-    .i16
-.endif
+    stz a:$4200                         ; mask the NMI: long uploads follow
+    lda a:$4210
     rep #$20
     .a16
     jsr menu_load
@@ -458,9 +542,16 @@ tick:
     .repeat 4
         jsr ::fgtt_nmi
     .endrepeat
+    jsr ::fade_start_in
+    rep #$20
+    .a16
+@nmi:
+    .a16
+    .i16
+    sep #$20
+    .a8
     lda #$81
     sta a:$4200
-    jsr ::fade_start_in
     rep #$20
     .a16
     rts
@@ -2701,7 +2792,17 @@ events_ok:
     lda a:::fgt_track_song, x
     inc a                               ; US_SONG_NEXT holds the id + 1
     sta f:US_SONG_NEXT_LONG
-    SM_SWITCH "MENU", "RACE"
+    ; ...and the screen goes to black as the menu's song fades (main.asm
+    ; fgt_music_tick holds it up), the race's bank loads under the LOADING
+    ; card, and the race follows from the black (tick: US_MGO)
+    lda #1
+    sta a:US_MGO
+    rep #$20
+    .a16
+    sta z:US_MRELOAD                    ; 1: fading out
+    sep #$20
+    .a8
+    jsr ::fade_start_out
     rep #$20
     .a16
     rts

@@ -22,12 +22,13 @@ What is read, and from where:
                  choreography (the fade-up at frame 260).
   front end      no title or menu code path can queue an effect whose sample
                  a front-end bank leaves out: read from the source (below).
-  front-end      (FGT_FRONT_BLOCK = 1, audit-1 A1-1) every front-end bank
-  reloads        change (title -> DRIVERS, EXIT TO MENU, race -> RESULTS,
-                 RESULTS -> the ending, the ending -> HOME), one session:
-                 the loader's common-data states and the bank byte (a bank
-                 reload, not a song's), a SCREENSHOT of the hold (every
-                 pixel black), and the effect voices' envelopes in the
+  front-end      (audit-1 A1-1; transitions: the LOADING card) every
+  reloads        front-end bank change (title -> DRIVERS, EXIT TO MENU,
+                 race -> RESULTS, RESULTS -> the ending, the ending ->
+                 HOME), one session: the loader's common-data states and
+                 the bank byte (a bank reload, not a song's), SCREENSHOTS of
+                 the hold (the card: its word, its lines, moving), and the
+                 effect voices' envelopes in the
                  S-DSP (ENVX) after a menu key 5 and 25 frames past the
                  fade-in: they must key on (round 2 was silent ~80 frames).
   export         the committed banks_export is what the tool makes (with the
@@ -471,30 +472,50 @@ def screen_settled(s) -> bool:
             and s.u8("ES_FADE_CTL", None, 0) == 15 and s.u16("US_MRELOAD", "menu") == 0)
 
 
+CARD_TEXT = (80, 100, 180, 115)     # the picture's box round the word LOADING (text row 13, columns 12..18)
+
+
+def card_shot(s, what: str, shots: Path):
+    """Two screenshots of the hold, a frame apart: the LOADING card (scenes/
+    menu.asm mn_card_arm). The word drawn (white pixels in CARD_TEXT); the
+    lines there (outside the word's box, at least two colours, none of them
+    the word's white: the panel and its dashes); and moving (the two frames
+    differ outside the word's box, the word's own box the same)."""
+    a = s.screenshot(shots / f"hold_{what}_a.png")
+    b = s.screenshot(shots / f"hold_{what}_b.png")
+    word = sum(1 for p in a.convert("L").crop(CARD_TEXT).getdata() if p > 200)
+    assert word >= 100, f"{what}: no LOADING on the hold ({word} white pixels in its box)"
+    top = (0, 0, 256, CARD_TEXT[1] - 4)
+    cols = {c for _, c in a.crop(top).getcolors(65536)}
+    assert len(cols) >= 2 and max(sum(c) for c in cols) < 600, \
+        f"{what}: the hold's lines are not there (colours above the word: {sorted(cols)[:8]})"
+    assert a.crop(top).tobytes() != b.crop(top).tobytes(), f"{what}: the hold's lines did not move"
+    assert a.crop(CARD_TEXT).tobytes() == b.crop(CARD_TEXT).tobytes(), f"{what}: the word moved"
+
+
 def through_bank_reload(s, what: str, shots: Path):
     """From the frame a front-end transition was set off, frame by frame
     until its new screen's fade-in has ended. It must be a BANK reload (the
-    loader in its common-data states, the bank byte changed); the screen
-    must be black while the common data loads (a screenshot HOLD_SHOT frames
-    into it: every pixel 0); and the song must be playing once the screen is
-    up."""
+    loader in its common-data states, the bank byte changed); the LOADING
+    card must be up while the common data loads (screenshots HOLD_SHOT
+    frames into it: card_shot); and the song must be playing once the
+    screen is up."""
     bank0 = s.u8("ES_TAD_BANKS")
-    common, black = 0, None
+    common, shot = 0, False
     for _ in range(1500):
         s.m.advance(1)
         st = tad_state(s)
         if st in TAD_COMMON:
             common += 1
             if common == HOLD_SHOT:
-                img = s.screenshot(shots / f"hold_{what}.png")
-                black = img.convert("L").getextrema()[1]
+                card_shot(s, what, shots)
+                shot = True
         if common and st in TAD_PLAYING and screen_settled(s):
             break
     else:
         raise AssertionError(f"{what}: the new screen never settled")
-    assert common >= HOLD_SHOT, f"{what}: no bank reload ({common} frames in the loader's common-data states)"
+    assert common >= HOLD_SHOT and shot, f"{what}: no bank reload ({common} frames in the loader's common-data states)"
     assert s.u8("ES_TAD_BANKS") != bank0, f"{what}: the bank did not change"
-    assert black == 0, f"{what}: the screen was not black while the bank reloaded (brightest pixel {black})"
 
 
 def fx_state(s) -> list:
@@ -523,12 +544,12 @@ def effects_play_at_once(s, what: str, key: str):
 
 
 def test_every_front_end_bank_reload_finishes_behind_the_black_and_the_menus_effects_play(built, tmp_path):
-    """FGT_FRONT_BLOCK = 1 (audit-1 A1-1). Every front-end transition that
-    changes the audio bank: title -> DRIVERS, the pause's EXIT TO MENU ->
-    EVENTS, race -> RESULTS, RESULTS -> the ending (the title's bank) and
-    the ending -> HOME (the menu's). Each reload runs behind the black (a
-    screenshot of the hold is black, the bank changes, the song plays when
-    the screen is up), and the new screen's menu sounds play from its first
+    """(audit-1 A1-1; transitions: the black is now the LOADING card) Every
+    front-end transition that changes the audio bank: title -> DRIVERS, the
+    pause's EXIT TO MENU -> EVENTS, race -> RESULTS, RESULTS -> the ending
+    (the title's bank) and the ending -> HOME (the menu's). Each reload runs
+    behind the card (screenshots of the hold show it, the bank changes, the
+    song plays when the screen is up), and the new screen's menu sounds play from its first
     second: the effect voices key on in the S-DSP 5 and 25 frames after the
     fade-in (in round 2 a live menu was silent for ~80 frames there). The
     GRAND FINAL is forced home by its lap count (test_forge_gt_ending's

@@ -163,7 +163,7 @@ def intro(tmp_path_factory):
         nchr = len((D.ASSETS / "fgt_intro_card_chr.bin").read_bytes())
         shots["card_chr"] = s.vram(s.at("ES_V_FGT_PAN_CHR", "title") + I.PANEL_TILES * 16, nchr)
         shots["words_map"] = s.vram(s.at("ES_V_FGT_CARD_MAP", "title"), I.WORDS_MAP_BYTES)
-        shots["lines_map"] = s.vram(s.at("ES_V_FGT_TI_LINES_MAP", "title"), I.LINES_MAP_BYTES)
+        shots["lines_map"] = s.vram(s.at("ES_V_FGT_LINES_MAP", "title"), I.LINES_MAP_BYTES)
         while True:
             f = s.g.intro_frame()
             e = emblem(s)

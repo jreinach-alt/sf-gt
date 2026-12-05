@@ -200,14 +200,16 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
     A scene change now takes the music down with the picture. Asserted on the
     DSP's voice-volume registers, frame by frame, across both kinds of change:
 
-    title -> menu   nothing is waiting to load, so the music follows the whole
-                    sixteen-frame fade: the level never rises on the way down,
-                    it is silent before the scene changes, and it takes at
-                    least twelve frames to get there (a fade, not a cut);
-    menu -> race    the circuit's song has to load during the fade, so the
-                    music is down in half the time — but still stepwise, and
-                    the load begins only after the level has fallen to a
-                    quarter. In both, the next scene's music then comes up."""
+    title -> menu   the music falls over its 45-frame curve (after the START
+                    effect's FGT_CONFIRM frames): the level never rises on
+                    the way down, it is silent before the scene changes, and
+                    it takes at least twelve frames to get there (a fade, not
+                    a cut; test_fgt_transitions holds the curve's shape);
+    menu -> race    the circuit's song loads once the music is down — still
+                    stepwise, and the load begins only after the level has
+                    fallen to a quarter. In both, the next scene's music then
+                    comes up. (transitions: the menu shows the LOADING card
+                    while the race's bank reloads, so the menu lasts longer.)"""
     with Session() as s:
         s.g.pass_intro()
         s.m.advance(240)                         # the title song is playing
@@ -218,7 +220,7 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
         while s.g.scene() == D.SCENE_TITLE:
             s.m.advance(1)
             down.append(music_level(s))
-            assert len(down) < 60
+            assert len(down) < 90
         assert all(b <= a for a, b in zip(down, down[1:])), f"the level rose during the fade: {down}"
         assert down[-1] == 0, f"the scene changed with the music at {down[-1]} of {full}"
         steps = len({v for v in down if 0 < v < full})
@@ -259,9 +261,10 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
             envs.append(sum(1 for v in voices(s)[:6] if v["env"] > 0))
             # (libswap) the menu's exit finishes a sample-bank reload before
             # the race begins (about 51 frames for a 43-44 KB race bank, then
-            # the driver's first report; the scene still the menu's): the
-            # bound is the fade plus that
-            assert len(down) < 60 + 90
+            # the driver's first report; the scene still the menu's) —
+            # (transitions) under the LOADING card, after the music's 45-frame
+            # fall, with the card's own fades: the bound is all of that
+            assert len(down) < 60 + 200
         assert all(b <= a for a, b in zip(down, down[1:])), f"the level rose during the fade: {down}"
         # the driver goes quiet (every envelope at rest) when the load begins:
         # by then the level must be well down, in several steps

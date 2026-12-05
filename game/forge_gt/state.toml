@@ -58,7 +58,24 @@ grid = "u16[48]"         # the race's orders: per car, model, paint and five
                          # stat levels (forge_gt.inc GR_*)
 mwait = "u8"             # frames of silence still owed before a waiting song loads
                          # TICK: ok — frames of a fade, like the screen's own
-mlev = "u8"              # the music's level, 0..15 (main.asm fgt_music_tick)
+mlev = "u8"              # the music's level: a step on the fade curve,
+                         # 0..FGT_MPOS (main.asm fgt_music_tick, fgt_mcurve)
+mst = "u8"               # the music's transition (main.asm fgt_music_tick):
+                         # bit 0 a transition's fade-out (down the curve, then
+                         # silent until the next song runs), bit 1 the next
+                         # song's load seen, bit 2 its first command sent
+mdly = "u8"              # frames before a transition's music fade starts:
+                         # the title's confirm effect plays first
+                         # TICK: ok — frames of a fade, like the screen's own
+msting = "u8"            # non-zero: the flag's sting is changing the song
+                         # (fgt_snd.asm), on int24's linear path (mlin)
+mlin = "u8"              # ...that path's level, 0..15 (volume = 17 x level)
+ffast = "u8"             # non-zero: the screen's fade runs two levels a frame
+                         # (the loading card's eight-frame fades)
+mcard = "u8"             # non-zero: the loading card is up (the menu, while a
+                         # sample bank reloads: fgt_screen_card.asm)
+mgo = "u8"               # non-zero: the menu leaves for the race once the
+                         # card has gone (scenes/menu.asm)
 mvol = "u8"              # the music volume the audio driver was last sent
                          # (main.asm fgt_music_tick)
 song_next = "u8"         # a song to load once the fade-out has silenced the

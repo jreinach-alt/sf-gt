@@ -429,7 +429,24 @@ FGT_SUB_FIRST   = 1 << 1        ; US_SUB: a second tick follows this one in the
                                 ; same frame — the picture's work can wait for it
 ; TICK: ok — frames of a fade, like the screen's own: a look, not a game rate
 FGT_MUSIC_HOLD  = 2              ; frames the music is held silent before a waiting song loads
-FGT_MUSIC_STEP  = 2              ; levels a frame the music falls while a song waits
+FGT_MUSIC_STEP  = 2              ; levels a frame the flag's sting path falls (int24's, linear)
+; The transitions (main.asm fgt_music_tick, fgt_frame): the music falls one
+; step of the curve a frame, FGT_MPOS steps from full to silent, while the
+; screen stays up; the screen's own fade-out (15 frames) starts when the music
+; is FGT_SCREEN_OUT steps from silence, so both reach black together. A new
+; song comes in FGT_MUP steps a frame, on the same curve, once it is running.
+; TICK: ok — frames of a fade, like the screen's own: a look, not a game rate
+FGT_MPOS        = 45            ; the curve's steps: 45 frames (0.75 s) down
+FGT_MUP         = 3             ; steps a frame up: 15 frames (0.25 s)
+FGT_SCREEN_OUT  = 15            ; the screen's fade-out, frames (fade.asm: a level a frame)
+FGT_CONFIRM     = 12            ; frames the title's START effect (menu_select:
+                                ; a5 for 5 ticks, e6 for 16) sounds, measured on
+                                ; the S-DSP from its key-on: the music's fade
+                                ; starts after it
+FGT_SILENT_DLY  = 8             ; no song sounding at a transition's start (the
+                                ; pause's way out): frames before the nought is
+                                ; sent — int24's linear fall from full, so the
+                                ; song loads on the frame it did
 FGT_SONG_SLICE  = 1 << 9        ; bytes of a song sent to the audio CPU a frame
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_BOOT_SLICE  = 304           ; ...from power-on to the title's song. The
@@ -443,17 +460,25 @@ FGT_BOOT_SLICE  = 304           ; ...from power-on to the title's song. The
                                 ; to 64 + 8 frames ("boot_pad"; `audio_banks.py
                                 ; report` prints the frames)
 ; TICK: ok — bytes a call, a load's pace, not a game rate
-FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a bank's reload
-                                ; in one go behind the blank screen (TAD's most)
-; The front end's bank reloads (title -> menu, race -> RESULTS, EXIT TO MENU,
-; RESULTS -> the ending, the ending -> HOME): 1 = each finishes behind the
-; blank screen (the menu's enter, or a blanked page reload), so the screen
-; comes up later by the upload, with its music, and its effects play from its
-; first frame; 0 = the menu comes up at once and its music when the reload is
-; done (about 80 frames late), its effects silent until then (the driver
-; plays none while its loader runs: audit-1 A1-1). The owner's call: 1 since
-; int24 (libswap round 3); 0 is libswap round 2.
-FGT_FRONT_BLOCK = 1
+FGT_BLOCK_SLICE = 800           ; ...the menu's exit finishing a song's load in
+                                ; one go behind the blank screen (TAD's most)
+; TICK: ok — bytes a call, a load's pace, not a game rate
+FGT_CARD_SLICE  = 64            ; ...a bank's reload under the LOADING card: a
+                                ; slice a call (~21 lines), as many calls a
+                                ; frame as fit before FGT_CARD_LINE (main.asm
+                                ; fgt_card_frame), so the card animates and
+                                ; the frame keeps inside its budget
+FGT_CARD_LINE   = 176           ; the beam line the card's loading stops at
+FGT_VBLANK_LINE = 225           ; the first line of the VBlank (224-line mode)
+FGT_CARD_ROW    = 13            ; LOADING's cell on the text layer: row 13,
+FGT_CARD_COL    = 12            ; columns 12..18 (the middle of the screen)
+; The front end's bank reloads (title -> menu, menu -> race, race -> RESULTS,
+; EXIT TO MENU, RESULTS -> the ending, the ending -> HOME) each run under the
+; LOADING card (fgt_screen_card.asm, shown by the menu), a slice a frame, and
+; the new screen comes up once the bank's common data is in: its effects play
+; from its first frame (the driver plays none while its loader runs: audit-1
+; A1-1). int24's FGT_FRONT_BLOCK (the reload finished in one go behind a black
+; screen) is gone with it.
 ; TICK: ok — bytes a frame, a load's pace, not a game rate
 FGT_RACE_SLICE  = 384           ; ...a bank's reload in the race scene before
                                 ; the green (one the menu's exit did not finish:
