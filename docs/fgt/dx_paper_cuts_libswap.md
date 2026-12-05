@@ -365,3 +365,20 @@ applies only while the music falls or the scene is running. The lesson
 from this sprint: an audio-ordering change needs an S-DSP key-on diff
 against the previous build on every transition, not just the one it was
 written for. About 40 minutes.
+
+### The card's upload split the engine-audio A/B loader handshake (surprise, MEDIUM)
+
+`test_forge_gt_engine_audio` compares the shipping ROM with its
+FGT_ENGINE_NOPITCH control build, aligned at each song load's loader-ready
+frame. It requires the two readies to be at most a frame apart. On the race's
+bank reload the request comes at the end of the music's fall, and the card's
+forced-blank upload starts on the next frame. Whenever the driver's answer
+missed the asking frame's poll, it was seen only after the upload, 2 frames
+late: NTSC ROOKIE CUP readied at 45 / 47. So two A/B comparisons stopped at
+the precondition. The A/B pair has identical menu code; only the build's
+layout moves the sub-frame the request lands on. One `Tad_Process` before
+the upload (`menu.asm mn_card_poll`) brought it back to 45 / 46, and the load
+still ends on the same frame. The lesson: any long main-thread stall placed
+right after an audio request widens the request-to-ready window, and the A/B
+tests see that as a frame straddle. Poll before stalling. This took about
+40 minutes; it showed up only after the 42-minute A/B subset had run once.
