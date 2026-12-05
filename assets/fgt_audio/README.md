@@ -13,9 +13,11 @@ driver patches applied** — GT's driver is a marked fork of TAD, see
 from SAMPLE BANKS** ("Sample banks" below), every song on the instrument
 library (`library/`):
 
-- `songs/<song>/` holds the songs: `title`, `garage` and `results` as the
-  owner's swap left them, and the six race songs as the composer recomposed
-  them to fit, each with its own `win` and `lose`.
+- `songs/<song>/` holds the songs: `garage` and `results` as the owner's
+  swap left them; `title` as the recomposed title the owner chose (int24:
+  six voices derived from the library, `library/README.md`); and the six
+  race songs as the composer recomposed them to fit, each with its own `win`
+  and `lose` (`race_f`: SAKURA RING's J-pop song, int24).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -159,8 +161,15 @@ driver reloads the common audio data when a song needs another bank.
   - **The ROM windows.** It fills windows 1-2 first, then 121-124, 190 + 126
     and 188-189 (claims of `engine/features/fgt_tad_rom`).
 - **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
-  bank loads at `FGT_BOOT_SLICE` 656 bytes a frame, so the title's first
-  note stays on frame 95. Menus load at `FGT_SONG_SLICE` 512, and the sting
+  bank loads at `FGT_BOOT_SLICE` 304 bytes a frame, and the title's first
+  note follows the load: `ceil(common / slice) + ceil(song / slice)` frames
+  of it, which must be 72 for frame 95 (91 on PAL; the hook then lands at
+  262 / 230, on the intro's choreography). int24's title bank is 19 KB, so
+  no single slice gives exactly 72; `banks.json` pads it with 51 BRR blocks
+  of silence nothing plays (`"boot_pad"`, appended as the bank's last
+  sample, so no other source number moves): 64 + 8 frames. `report` prints
+  the line. A title change that moves either part needs the slice or the
+  pad re-tuned; `test_fgt_audio_banks.py` pins frame 95. Menus load at `FGT_SONG_SLICE` 512, and the sting
   at the flag at `FGT_STING_SLICE` 64.
 - **Menu to race: the reload finishes before the race starts.** The menu's
   exit runs the loader flat out (`FGT_BLOCK_SLICE`) until the race's song
@@ -250,7 +259,7 @@ ROM.
 
 | bank | effects | song | common | song data | echo | free |
 |---|---|---|---|---|---|---|
-| `title` | front | `title` | 44,614 | 1,766 | 10,240 | 4,588 |
+| `title` | front | `title` | 19,299 (459 B of it `boot_pad`) | 2,398 | 10,240 | 29,271 |
 | `menu` | front | `garage` | 39,710 | 2,394 | 14,336 | 4,768 |
 | `menu` | front | `results` | 39,710 | 640 | 12,288 | 8,570 |
 | `race_a` | race | `race_a` / `win` / `lose` | 43,838 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,516 / 4,806 / 822 |
@@ -260,7 +269,9 @@ ROM.
 | `race_e` | race | `race_e` / `win` / `lose` | 44,012 | 1,606 / 276 / 166 | 12,288 / 12,288 / 16,384 | 3,302 / 4,632 / 646 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 
-The export: 366,676 B compiled, 102,360 B in ROM.
+The export: 341,993 B compiled, 115,552 B in ROM (int24: the title's
+derived voices are its own, shared with no other bank, so the ROM holds
+13 KB more although the compiled total is smaller).
 
 
 | | |
@@ -398,7 +409,7 @@ All original. Tempo is in quarter-note beats per minute.
 
 | song | tempo, key | length | what it is |
 |---|---|---|---|
-| `title` | 172, C minor → C major | 2-bar intro + 44.5 s loop | rock-fusion statement |
+| `title` | 172, C minor → C major | 8-beat intro + 61.2 s loop | rock-fusion statement, a rock organ's lift and vamp |
 | `garage` | 132, G minor | 4-bar intro + 73.0 s loop | front-end dance-rock loop |
 | `race_a` | 148, A major | 4-bar intro + 51.8 s loop | coast / alpine |
 | `race_b` | 116, E dorian | 4-bar intro + 66.0 s loop | night city |
@@ -410,8 +421,12 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_e` | 141 in 12/8, D mixolydian | 2-bar intro + 54.5 s loop | mountain road |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 
-**`title`** — The statement of the game, in the race songs' language and
-faster than any of them. Two bars of a sixteenth-note riff in unison (pick
+**`title`** (int24: the recomposed title the owner chose, "title_new"; its
+form is in the head of `songs/title/mml/title.mml`: the hook on a
+saxophone, an organ's lift onto C major, a blues vamp, a breakdown on the
+slap bass, the climb; a 44-bar loop of 61.2 s after an eight-beat intro.
+The rest of this paragraph is the title it replaced.) The statement of the
+game, in the race songs' language and faster than any of them. Two bars of a sixteenth-note riff in unison (pick
 bass, root-and-fifth guitar, the round saw lead two octaves up), then the hook at
 2.8 s: three rising eighths to a held note, the same again a third higher,
 and a falling answer, over Cm – E♭ – B♭ – F with a galloping bass, 3+3+2

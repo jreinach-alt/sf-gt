@@ -423,11 +423,35 @@ PROBE_WINDOW = 12                   # frames from the press in which the effect 
 HOLD_SHOT = 20                      # the screenshot of the hold: this many frames into the common data
 
 
+_FX_SRCN = {}
+
+
+def fx_srcns(bank_name: str) -> set:
+    """The S-DSP source numbers of a bank's effect samples (an effect's
+    renamed copy, `<name>_sfx`, under its bank name)."""
+    if bank_name not in _FX_SRCN:
+        srcn = AB.bank_srcn(bank_name)
+        used = AB.effect_uses((AUDIO / "sound-effects.txt").read_text())
+        out = set()
+        for name in used:
+            for n in (name + AB.SFX_SUFFIX, name):
+                if n in srcn:
+                    out.add(srcn[n])
+                    break
+        _FX_SRCN[bank_name] = out
+    return _FX_SRCN[bank_name]
+
+
 def fx_env(s) -> int:
-    """The effect voices' envelopes (ENVX) in the S-DSP, the larger."""
+    """The larger envelope (ENVX) of the effect voices that are playing an
+    EFFECT's sample (their source number one of the loaded bank's effect
+    samples). The song may sound on the same voices (channels G and H, which
+    an effect ducks: int24's title writes on both), so a live envelope alone
+    is not an effect."""
     from machine import MemoryType
     r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
-    return max(r[v * 16 + 8] for v in FX_VOICES)
+    fx = fx_srcns(AB.layout()["banks"][s.u8("ES_TAD_BANKS")]["name"])
+    return max((r[v * 16 + 8] for v in FX_VOICES if r[v * 16 + 4] in fx), default=0)
 
 
 def tad_state(s) -> int:
@@ -435,10 +459,16 @@ def tad_state(s) -> int:
 
 
 def screen_settled(s) -> bool:
-    """The scene manager running the scene (phase 0), no fade ramping and no
-    page reload pending: the new screen's fade-in is over."""
+    """The scene manager running the scene (phase 0), no page reload pending,
+    and the fade idle AT FULL BRIGHTNESS (level 15): the new screen's fade-in
+    is over. (int24) The level matters: menu_load clears US_MRELOAD before
+    its uploads and before the menu arms the fade-in, so on a frame that
+    lands inside them the fade is idle at level 0, the screen still black.
+    The title's smaller bank finishes its reload on such a frame, and the
+    probe then ran during the fade-in, while the driver was still starting
+    the song and held the effects back."""
     return (s.u8("ES_SM_CTL", None, 2) == 0 and s.u8("ES_FADE_CTL", None, 1) == 0
-            and s.u16("US_MRELOAD", "menu") == 0)
+            and s.u8("ES_FADE_CTL", None, 0) == 15 and s.u16("US_MRELOAD", "menu") == 0)
 
 
 def through_bank_reload(s, what: str, shots: Path):
@@ -467,14 +497,22 @@ def through_bank_reload(s, what: str, shots: Path):
     assert black == 0, f"{what}: the screen was not black while the bank reloaded (brightest pixel {black})"
 
 
+def fx_state(s) -> list:
+    """(voice, source number, ENVX) of the effect voices, for messages."""
+    from machine import MemoryType
+    r = s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128)
+    return [(v, r[v * 16 + 4], r[v * 16 + 8]) for v in FX_VOICES]
+
+
 def effects_play_at_once(s, what: str, key: str):
     """The probe: `key` (a menu sound) pressed PROBE_AFTER frames after the
-    fade-in ended; an effect voice must key on (its envelope up from rest in
-    the S-DSP) within PROBE_WINDOW frames of each press."""
+    fade-in ended; an effect must key on (an effect voice's envelope up from
+    rest in the S-DSP on one of the bank's effect samples: fx_env) within
+    PROBE_WINDOW frames of each press."""
     t = 0
     for after in PROBE_AFTER:
         s.m.advance(after - t)
-        assert fx_env(s) == 0, f"{what} +{after}: an effect was already sounding"
+        assert fx_env(s) == 0, f"{what} +{after}: an effect was already sounding ({fx_state(s)})"
         s.m.advance(2, pad1={key: True})
         env = [fx_env(s)]
         for _ in range(PROBE_WINDOW - 2):

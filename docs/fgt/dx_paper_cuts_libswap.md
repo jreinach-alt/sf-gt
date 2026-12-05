@@ -278,3 +278,58 @@ emulators at once". On a shared machine with two other emulator processes
 it took 26 min 17 s, and its three internal emulators count against the
 machine's process cap. Budget it as a long module, and do not run it beside
 two other emulator jobs.
+
+## int24: SAKURA RING's race_f and the recomposed title (2026-12-05)
+
+Branch `claude/fgt-int24`. Notes: `int24/NOTES.md` in the resume folder.
+
+### The first note's 72 frames are a size rule, not a constant (surprise, MEDIUM)
+
+The title's first note on frame 95 (91 PAL) holds only while the title
+bank's boot load takes 72 frames: `ceil(common / FGT_BOOT_SLICE) +
+ceil(song / FGT_BOOT_SLICE)`. The comment in `forge_gt.inc` presented 656
+as tuned for the swap's 44.6 KB bank; a 19 KB bank at 656 started the
+song 39 frames early (first note 56, hook 202). Re-tuning by the slice
+alone does not reach 72 for every size: TAD's loader moves whole words, so
+an odd slice acts as the next even one, and no even slice gave exactly 72
+here. The fix pads the bank with silent BRR blocks nothing plays
+(`"boot_pad"` in `banks.json`, the bank's last sample, so no source number
+moves); `audio_banks.py report` now prints the boot-load line. Any change
+to the title's size must re-tune the slice or the pad. About 45 minutes.
+
+### `screen_settled` read a black screen as settled (surprise, MEDIUM)
+
+`test_every_front_end_bank_reload_...` failed on int24 with "the ending
++25: an effect was already sounding". It looked like an effect key-on
+delayed by ~11 frames. Per-frame traces of the TAD queue on both ROMs
+showed the cause. `menu_load` clears `US_MRELOAD` before its uploads and
+before the menu arms the fade-in, so for a frame the fade reads idle at
+level 0. The title's smaller bank made the reload end on that frame, so
+the probe ran during the fade-in, while the driver was still starting the
+song (it holds commands and effects ~14 frames from a song start on both
+ROMs). The base ROM passed by timing alone. Fixed in the test:
+`screen_settled` also needs the fade level at 15. About 40 minutes.
+
+### An effect voice's envelope is not an effect (clunky, LOW)
+
+`fx_env` took the larger ENVX of voices 6 and 7. A song that writes on
+channels G and H (int24's title does) sounds there whenever no effect
+ducks it, so a song note read as an effect. `fx_env` now counts a voice
+only while its source number is one of the loaded bank's effect samples
+(`audio_banks.bank_srcn` + `effect_uses`). About 10 minutes.
+
+### A title voice can be a .wav, and the bank tests assumed .brr (clunky, LOW)
+
+The README checksum test and the residency / first-note tests looked only
+at `library/*.brr`. The title's six derived voices are `.wav` files that
+the compiler encodes, so their bytes in audio RAM cannot be byte-compared
+with the files. The tests now decode the resident BRR through the DSP's
+source directory and correlate it with the wav (bar 0.98; a voice reads
+0.995 or more, a wrong source 0.88 or less). About 20 minutes.
+
+### The worktree guard refuses heredoc scripts too (clunky, LOW)
+
+As well as compound commands that name git (round 3), the guard refused a
+command that wrote a script with `cat > f <<EOF` and then ran it, with no
+git in it at all ("too complex to verify"). Write the script with the editor tool into the scratch folder
+and run it as a plain command. About 5 minutes.

@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-11-28, int23: the int22 audit-2 remediation)
+# SUPERFORGE GT — handoff (updated 2026-12-05, int24: SAKURA RING's race_f and the recomposed title)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,38 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int24: SAKURA RING's race_f and the recomposed title** (`claude/fgt-int24`,
+from the library swap's audit-2 `c3d3ba41`, local only; ROM
+`8bf6069dd95bc8851b462f2671663fb9`, silent `0a82ec1acb5429058c1fa68bf07eddc5`,
+`<resume>/builds/superforge_gt_int24_8bf6069d.sfc` / `..._silent_0a82ec1a.sfc`;
+notes and recordings `<resume>/int24/`). Audio only; the game code is
+unchanged but for one constant.
+
+1. **race_f** is SAKURA RING's J-pop song with its own win and lose
+   (`8a445891`, unchanged). Its bank's bytes are identical to the preview
+   ROM's (`superforge_gt_sakurajpop_1646a783`).
+2. **The title is the recomposed title the owner chose** (title_new,
+   `228b06e4`; `4b5db70e`), in its own `title` bank: six voices derived from
+   the library (`assets/fgt_audio/library/README.md`) and six of the game's
+   samples, with the eight-beat intro restored as option A did it
+   (`a09affc4`) so the hook keeps its frame.
+3. **The boot load is a size rule.** The title's first note is on frame 95
+   (91 PAL) only while `ceil(common / FGT_BOOT_SLICE) + ceil(song /
+   FGT_BOOT_SLICE)` is 72. The new bank is 19 KB, so `FGT_BOOT_SLICE` is
+   304 and the bank carries 51 silent BRR blocks (`"boot_pad"` in
+   `banks.json`): 64 + 8 frames. Re-tune both if the title changes size
+   (`audio_banks.py report` prints the line).
+4. **Measured:**
+   - First note and hook: 95 / 262 on NTSC, 91 / 230 on PAL. The shipping
+     ROM reads 95 / 262 and 91 / 231.
+   - Lockstep race identity against `c3d3ba41`: SAKURA RING NTSC and
+     PINE RIDGE PAL, 0 differing cells.
+   - The stings play at the flag with no bank reload (win and lose).
+   - The ROM recordings match their references in every octave band to
+     8 kHz within 0.5 dB.
+
+   Test lines and gates are in `<resume>/int24/NOTES.md`.
 
 **int23: the int22 audit-2 remediation** (`claude/fgt-int23`, from
 `claude/fgt-int22-audit2` `3ae0a8ed`, local only; ROM `2b3a59a039d8754f51e5ebf84b5bfb17`, silent `3d6a3edfb1d812c36322b5df2ffa15ea`,
