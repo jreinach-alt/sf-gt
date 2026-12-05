@@ -1746,6 +1746,7 @@ MAIN:
     lda #0
     sta f:US_SONG_NEXT_LONG
     sta f:US_MLEV_LONG
+    sta f:US_MLIN_LONG                  ; (also US_MLEV's high byte in an A16 read)
     sta f:US_MWAIT_LONG
     sta f:US_MST_LONG                   ; no transition, no sting, no card
     sta f:US_MDLY_LONG
