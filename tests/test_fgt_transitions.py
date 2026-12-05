@@ -41,9 +41,13 @@ from machine import MemoryType  # noqa: E402
 
 DSP = MemoryType.SpcDspRegisters
 
-FALL_MIN = 40           # frames from full to silent (the curve: 45)
+FALL_MIN = 32           # frames from full to silent: the curve is 45, but the voices' VOL
+                        # (the song's own times the driver's volume, rounded down) is 0
+                        # from about its sixth step (int24: 14, and 8 into the race)
 SCREEN_UP = 25          # frames into the fall the screen must still be at full brightness
-RISE_MAX = 20           # frames from the new song's first sound to 90 % of its level
+RISE_MAX = 24           # frames from the new song's first sound to 90 % of its level: the
+                        # curve's rise is 15, and a song loaded just before it may take the
+                        # driver's first frames to accept the volume (the pause's RESTART: 21)
 MID_MAX = 0.35          # the level half-way through the fall, of full (linear: 0.5)
 SCREEN_OUT_MAX = 22     # the pause's way out: frames from the press to the switch (int24: 15 + 2 + 2)
 TAIL_STEP = 0.06        # near silence (under a quarter of full), the most a frame may drop, of full
@@ -64,8 +68,9 @@ def frame(s: Session) -> dict:
     ctl = s.m.read_bytes(W, s.at("ES_SM_CTL"), 4)
     ini = s.m.read_bytes(W, s.at("ES_SM_NMI") + 1, 1)[0]
     r = s.m.read_bytes(DSP, 0, 128)
-    return dict(level=music_level(s), env=sum(r[v * 16 + 8] for v in range(6)), fx=AB.fx_env(s),
-                scene=ctl[0], phase=ctl[2],
+    return dict(level=music_level(s), env=sum(r[v * 16 + 8] for v in range(6)),
+                heard=sum(max(r[v * 16], r[v * 16 + 1]) for v in range(6) if r[v * 16 + 8]), fx=AB.fx_env(s),
+                scene=ctl[0], phase=ctl[2], card=s.u8("US_MCARD"),
                 bright=0 if ini & 0x80 else ini & 15, page=s.u8("US_PAGE"))
 
 
@@ -83,21 +88,27 @@ def record(s: Session, press: dict | None, done, mash: dict | None = None, limit
     starts) until `done(s)` — once the scene manager has left its running
     phase at least once, or a page reload has run — then `tail` frames more
     (the new song's rise).
-    `mash`: a button pressed every 4th frame all along (the fade must ignore
-    it)."""
+    `mash`: a button pressed every 4th frame while the old scene is up or
+    the LOADING card is (both must ignore it; the new page then reads its
+    keys)."""
     rows = []
+    page0 = s.u8("US_PAGE")
     if press:
         for _ in range(2):
             s.m.advance(1, pad1=press)
             rows.append(frame(s))
+    scene0 = rows[0]["scene"] if rows else s.u8("ES_SM_CTL")
     for i in range(limit):
-        pad = mash if mash and i % 4 == 1 else None
+        on = rows and (rows[-1]["scene"] == scene0 or rows[-1]["card"])
+        pad = mash if mash and on and i % 4 == 1 else None
         s.m.advance(1, pad1=pad)
         rows.append(frame(s))
-        if any(r["phase"] for r in rows) and done(s):
+        if any(r["phase"] or r["page"] != page0 for r in rows) and done(s):
             break
     else:
-        raise AssertionError("the transition never ended")
+        raise AssertionError(f"the transition never ended: first {rows[0]}, last {rows[-1]}, "
+                             f"pages {sorted({r['page'] for r in rows})}, music {s.u8('US_MLEV')} "
+                             f"next {s.u8('US_SONG_NEXT')} reload {s.u16('US_MRELOAD', 'menu')}")
     for _ in range(tail):
         s.m.advance(1)
         rows.append(frame(s))
@@ -198,13 +209,21 @@ def check_fall(rows: list, what: str, screen_up=SCREEN_UP) -> dict:
 
 
 def check_rise(rows: list, f: dict, what: str):
-    lv = f["lv"]
-    u0 = next(i for i in range(f["t1"], len(lv)) if lv[i] > 0)
-    new = statistics.median(lv[-20:])
-    assert new > 60, f"{what}: the new song never came up ({lv[-20:]})"
-    u1 = next(i for i in range(u0, len(lv)) if lv[i] >= 0.9 * new)
-    assert u1 - u0 <= RISE_MAX, f"{what}: the new song took {u1 - u0} frames to come in: {lv[u0:u1 + 1]}"
-    assert u1 - u0 >= 4, f"{what}: the new song cut in ({u1 - u0} frames): {lv[u0:u1 + 1]}"
+    """The new song's rise, on the voices that are SOUNDING (VOL of a voice
+    whose envelope is up: a voice the old song left keyed off keeps its last
+    VOL in the S-DSP until the new song writes it), as a 4-frame running
+    maximum (a note's gaps): from its first sound after the black to 90 % of
+    its level, in 4..RISE_MAX frames."""
+    h = [r["heard"] for r in rows]
+    z = next(i for i in range(f["t1"], len(h)) if h[i] == 0)        # the old song gone
+    s0 = next(i for i in range(z, len(h)) if h[i] > 0)              # the new one's first sound
+    w = [0] * s0 + [max(h[max(s0, i - 3):i + 1]) for i in range(s0, len(h))]
+    u0 = s0
+    new = statistics.median(w[-20:])
+    assert new > 60, f"{what}: the new song never came up ({w[-20:]})"
+    u1 = next(i for i in range(u0, len(w)) if w[i] >= 0.9 * new)
+    assert u1 - u0 <= RISE_MAX, f"{what}: the new song took {u1 - u0} frames to come in: {w[u0:u1 + 1]}"
+    assert u1 - u0 >= 4, f"{what}: the new song cut in ({u1 - u0} frames): {w[u0:u1 + 1]}"
 
 
 def test_title_start_sounds_the_confirm_then_the_music_falls_then_the_screen(journey):

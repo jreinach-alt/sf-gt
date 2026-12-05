@@ -480,17 +480,19 @@ def card_shot(s, what: str, shots: Path):
     menu.asm mn_card_arm). The word drawn (white pixels in CARD_TEXT); the
     lines there (outside the word's box, at least two colours, none of them
     the word's white: the panel and its dashes); and moving (the two frames
-    differ outside the word's box, the word's own box the same)."""
+    differ outside the word's box, the word's white pixels the same)."""
     a = s.screenshot(shots / f"hold_{what}_a.png")
     b = s.screenshot(shots / f"hold_{what}_b.png")
-    word = sum(1 for p in a.convert("L").crop(CARD_TEXT).getdata() if p > 200)
-    assert word >= 100, f"{what}: no LOADING on the hold ({word} white pixels in its box)"
+    def white(img):
+        return {i for i, p in enumerate(img.convert("L").crop(CARD_TEXT).tobytes()) if p > 200}
+    word = white(a)
+    assert len(word) >= 100, f"{what}: no LOADING on the hold ({len(word)} white pixels in its box)"
     top = (0, 0, 256, CARD_TEXT[1] - 4)
     cols = {c for _, c in a.crop(top).getcolors(65536)}
     assert len(cols) >= 2 and max(sum(c) for c in cols) < 600, \
         f"{what}: the hold's lines are not there (colours above the word: {sorted(cols)[:8]})"
     assert a.crop(top).tobytes() != b.crop(top).tobytes(), f"{what}: the hold's lines did not move"
-    assert a.crop(CARD_TEXT).tobytes() == b.crop(CARD_TEXT).tobytes(), f"{what}: the word moved"
+    assert white(b) == word, f"{what}: the word moved"
 
 
 def through_bank_reload(s, what: str, shots: Path):

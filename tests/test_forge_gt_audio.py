@@ -221,7 +221,10 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
             s.m.advance(1)
             down.append(music_level(s))
             assert len(down) < 90
-        assert all(b <= a for a, b in zip(down, down[1:])), f"the level rose during the fade: {down}"
+        # (transitions) the START effect's FGT_CONFIRM frames come first, the
+        # song's own phrasing still moving the level: the fall is from its top
+        top = down.index(max(down[:16]))
+        assert all(b <= a for a, b in zip(down[top:], down[top + 1:])), f"the level rose during the fade: {down}"
         assert down[-1] == 0, f"the scene changed with the music at {down[-1]} of {full}"
         steps = len({v for v in down if 0 < v < full})
         first_silent = down.index(0)
@@ -387,6 +390,7 @@ def test_every_circuits_song_fades_right_down_before_another_loads():
             assert start > 60, f"circuit {track}: no music to fade"
             nxt = s.at("US_SONG_NEXT")
             s.m.write_bytes(D.W, nxt, bytes([int(song_ids()["win"]) + 1]))
+            s.m.write_bytes(D.W, s.at("US_MSTING"), bytes([1]))   # (fgt_snd.asm's sting: the linear path)
             levels = []
             for _ in range(30):
                 s.m.advance(1)

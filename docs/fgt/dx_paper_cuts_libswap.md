@@ -333,3 +333,35 @@ As well as compound commands that name git (round 3), the guard refused a
 command that wrote a script with `cat > f <<EOF` and then ran it, with no
 git in it at all ("too complex to verify"). Write the script with the editor tool into the scratch folder
 and run it as a plain command. About 5 minutes.
+
+## transitions: the music's curve and the LOADING card (2026-12-05)
+
+### rom0-check's profiling build was the one that failed (surprise, MEDIUM)
+
+`make rom0-check` checks two images: the game and the FGT_PROFILE build,
+which carries about 390 B more of ROM0. The game had 827 B free and passed;
+the profiling build had 433 B and failed. Only the summary line of the
+second image showed it. Moving the music tick, the screen fade and the
+card's frame to FARCODE (thunks for the driver's API, 4 B each) brought the
+profiling build to 534 B. A sprint that adds ROM0 code should budget
+against the profiling build's figure. About 20 minutes.
+
+### `wait_scene` returned under the LOADING card (clunky, LOW)
+
+`play.Career.wait_scene` waited for the scene manager's phase 0, but the
+card runs in the menu scene's phase 0, so a test's next key landed on the
+card, which reads no keys. It now also waits for `US_MCARD` and the page's
+`US_MRELOAD` to clear. A front-end hold that is not a scene-manager phase
+needs its own flag in the helpers. About 10 minutes.
+
+### An effect-first rule moved the race's engine start (surprise, MEDIUM)
+
+The curve's volume command waited for a queued effect so that the title's
+START sound would not be delayed. On the race's fade-in that let the engine
+effect in 14 frames early, and int24 had held it to the first race frame
+with 15 straight volume commands. It looked harmless until the restart
+probe compared effect key-ons frame by frame against int24. The rule now
+applies only while the music falls or the scene is running. The lesson
+from this sprint: an audio-ordering change needs an S-DSP key-on diff
+against the previous build on every transition, not just the one it was
+written for. About 40 minutes.
