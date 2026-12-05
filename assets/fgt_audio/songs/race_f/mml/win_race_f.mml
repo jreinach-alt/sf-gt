@@ -6,6 +6,12 @@
 ; Victory sting: 150 BPM, A major, three bars and a ringing last chord
 ; (about 5 s).  No loop point: it plays once and stops.
 ; Rising calls on the tonic and subdominant, then leading tone to tonic.
+;
+; SAKURA RING's bank (the J-pop race_f): the notes, rhythm, length, tempo,
+; echo and levels are the swap's `win`, channel for channel, and so are the
+; voices -- saxophone lead, trumpet harmony, slap bass, the electric-piano
+; chord samples, the library kick, snare and crash.  One voice differs: the
+; fill's toms are the game's own tom (resident with the effects).
 
 #EchoLength 96
 #EchoVolume 34
@@ -13,8 +19,8 @@
 #FirFilter 80 32 12 4 0 0 0 0
 
 @saw lead_saw_round adsr 15 7 7 0
-@brs lead_saw_round adsr 14 7 7 0
-@bass bass_synth adsr 15 7 7 14
+@brs brass adsr 14 7 7 0
+@bass bass_slap adsr 15 7 7 14
 @m chord_m7
 @o chord_m7b5
 @k kick
@@ -25,10 +31,10 @@
 A @saw V118 p58 E1 l16 MP18,2,6
 A o4 e8 e e a4 >c+8 <a8 >e4 | d8 d d f+4 e8 f+8 g+4 | a1 ^2 r2
 
-B @brs V89 p74 E1 l16
+B @brs V100 p74 E1 l16
 B o4 c+8 c+ c+ e4 a8 e8 >c+4 | <a8 a a >d4 <b8 >d8 e4 | e1 ^2 r2
 
-C @bass V81 p64 l8
+C @bass V150 p64 l8
 C o2 a4 a a a4 e4 | d4 d d e4 e g+ | a1 ^2 r2
 
 D V130 p64

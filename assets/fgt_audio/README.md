@@ -258,9 +258,9 @@ ROM.
 | `race_c` | race | `race_c` / `win` / `lose` | 43,095 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,489 / 5,549 / 1,599 |
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 44,012 | 1,606 / 276 / 166 | 12,288 / 12,288 / 16,384 | 3,302 / 4,632 / 646 |
-| `race_f` | race | `race_f` / `win` / `lose` | 43,566 | 1,520 / 276 / 150 | 10,240 / 12,288 / 16,384 | 5,882 / 5,078 / 1,108 |
+| `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 
-The export: 364,671 B compiled, 100,044 B in ROM.
+The export: 366,676 B compiled, 102,360 B in ROM.
 
 
 | | |
@@ -408,7 +408,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `lose` | 108, D minor → C major | 4 s, no loop | consolation sting |
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 141 in 12/8, D mixolydian | 2-bar intro + 54.5 s loop | mountain road |
-| `race_f` | 175, B♭ major | 2-bar intro + 54.7 s loop | short fast ring |
+| `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 
 **`title`** — The statement of the game, in the race songs' language and
 faster than any of them. Two bars of a sixteenth-note riff in unison (pick
@@ -480,15 +480,21 @@ phrase climbs to A. The lift is long notes on the round saw over G – A – Bm.
 Then B minor: a three-note rising call on the round pulse with half of every
 bar left empty, up the A chord into a tom fill.
 
-**`race_f`** — SAKURA RING. The fastest and lightest race song: 175, B♭
-major, sixteenth-note hats, a synth bass on root – fifth – octave, off-beat
-stabs from the stacked-fourths chord sample (its four notes are four of the
-five the tune uses), and a bell figure of three falling notes that turns
-against the bar. The hook, on the round pulse, is built on B♭ C D F G and
-leaves the second half of every other bar empty; the second time it turns
-through Gm – E♭ – Cm – F. The lift holds long round-saw notes over
-Gm – E♭ – B♭ – F; then bass, drums and bells alone for four bars, rising
-three-note calls over Cm and F, and the hook again.
+**`race_f`** — SAKURA RING, as a pop song in the Japanese manner (this
+replaced the first `race_f`, in B♭ at 175; `songs/race_f/CHANGES.md`). 176,
+G major, verse – pre-chorus – chorus with the last chorus a whole tone up, in
+A major. A trumpet riff in 3+3+2 over C – D – Bm – Em (IV – V – iii – vi)
+opens every loop over a four-on-the-floor kick, an octave slap bass and
+off-beat open hats. The verse is low and close to speech over a falling bass
+line, with the first song's bell figure (three falling notes against the bar).
+The pre-chorus climbs a ninth in long notes, through E9 (the dominant of the
+ii chord), to a snare build, a noise riser and a three-eighth gap for the
+pick-up. The chorus is sixteen bars over IV – V – iii – vi with G9 (the
+dominant of IV) in bar 8 and B9 (the dominant of vi) in bar 11; strings hold
+an inner line and the trumpet answers the singer's long notes with the riff.
+Then four bars of the hook on the horn with the band dropped out, a four-bar
+build to E9, the last chorus in A major, and one bar of G9 that turns the
+song back to the riff's C.
 
 ### What the project's earlier audio research changed
 
