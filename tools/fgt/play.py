@@ -168,11 +168,17 @@ class Career:
         frames, past a short `settle`) keeps the timing it always had."""
         ph = self.sym("ES_SM_CTL")["start"] + 2
 
+        try:
+            card = self.sym("US_MCARD")["start"]
+        except StopIteration:               # (a build before the card)
+            card = None
+
         def held():
             if self.m.read_bytes(W, ph, 1)[0] != 0:
                 return True
-            return sid == 1 and (self.m.read_bytes(W, self.sym("US_MCARD")["start"], 1)[0] != 0
-                                 or self.m.read_bytes(W, self.sym("US_MRELOAD", "menu")["start"], 1)[0] != 0)
+            return sid == 1 and card is not None and (
+                self.m.read_bytes(W, card, 1)[0] != 0
+                or self.m.read_bytes(W, self.sym("US_MRELOAD", "menu")["start"], 1)[0] != 0)
         for _ in range(max_frames):
             if self.scene() == sid:
                 self.m.advance(settle)      # the fade in
