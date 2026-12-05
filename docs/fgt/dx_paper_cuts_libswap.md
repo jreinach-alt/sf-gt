@@ -382,3 +382,19 @@ still ends on the same frame. The lesson: any long main-thread stall placed
 right after an audio request widens the request-to-ready window, and the A/B
 tests see that as a frame straddle. Poll before stalling. This took about
 40 minutes; it showed up only after the 42-minute A/B subset had run once.
+
+A second A/B run after the fix failed in a new place: `1 failed, 13 passed`.
+`same_notes[ntsc-rookie]` reported "the music differs: channel 6, note 39,
+frames 1924 / 1923". The test aligned each segment's notes by the loader's
+ready, assuming the load then takes the same frames in both builds. Under the
+card that is no longer true. The upload runs as far as each frame's beam
+allows, so the race song began on frame 111 in both builds although the
+readies were 45 / 46. Aligned by ready, the songs started a frame apart. One
+note's normal sub-frame straddle (1 frame apart in absolute frames) then
+read as 2. The note comparison now aligns each segment by its song's start
+(ready plus `load_length`). The test's own song-start rule already allowed
+starts nearer than the ready ("libswap … nearer where the menu's exit held
+the race"), and it still holds them. The lesson: a test whose alignment
+encodes a timing model ("the load takes the same frames") breaks silently
+when the loader's pacing changes; check such premises when you change how a
+load is pumped.

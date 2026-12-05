@@ -1185,7 +1185,8 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     """The same race with and without the engine's and the rivals' commands
     (the control build), note for note (audit-1 A1-2): for each of the eight
     music channels, the driver's own count of its notes, every frame from
-    each song load's ready (each build's own: load_segments), may be at most
+    each song's start after its load (each build's own: load_segments, then
+    the load), may be at most
     one frame ahead or behind the control's — so no note is added,
     dropped or moved by more than a frame — and the notes are the SAME notes
     in the same order: where both builds saw a note, the bytecode position it
@@ -1219,7 +1220,17 @@ def test_every_music_channel_plays_the_same_notes(frozen, region, race):
     # (int3 / int4: the race song, ready on 8 / 9, stopped by the sting's
     # load) — that note, past the last frame both builds ran, is the only
     # one not compared; every other is, from each build's own ready.
-    segs = load_segments(on, off, region, race)
+    # (transitions) each segment's notes from its SONG's start in each build
+    # (the loader's ready plus its load), not from the ready: under the
+    # LOADING card the bank's upload runs as far as each frame's beam allows
+    # (main.asm fgt_card_frame), so a load whose ready fell a frame later
+    # in one build still ends on the same frame in both (NTSC ROOKIE CUP's
+    # race song: ready 45 / 46, playing on 111 in both). Aligned by the
+    # ready, the songs were a frame apart before their first note, and a
+    # note's own sub-frame straddle then read as two. The starts themselves
+    # are held below: never further apart than the ready, the same way round.
+    segs = [(a0 + load_length(on, a0), a1, b0 + load_length(off, b0), b1)
+            for a0, a1, b0, b1 in load_segments(on, off, region, race)]
     la, lb = song_loads(on), song_loads(off)
     # each segment's load REQUEST frame (the same in both builds): a loader
     # ready in the very frame it was asked for still let the stopped song
