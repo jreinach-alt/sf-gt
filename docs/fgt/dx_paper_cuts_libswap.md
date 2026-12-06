@@ -506,3 +506,54 @@ until faulthandler wrote to a file. About 10 minutes.
 The brief asked for `make width-check cleanroom zp-check`. This tree's
 Makefile has no `zp-check` target, so only width-check and cleanroom ran.
 About 2 minutes.
+
+## int26 course records (2026-12-06)
+
+### The SRAM allocator packs the largest claim first: a bigger new block moves the careers (surprise, HIGH)
+
+`place_bytes` sorts unpinned claims by size, largest first, and the battery
+claims (`claims.sram`) go through it like work RAM. int25's three blocks
+happened to be declared largest first too (216, 76, 48 B), so their
+offsets looked like declaration order. Adding the 796-byte per-level
+record block after them put IT at $000 and moved the careers to $31C. The
+ROM still built. Every cartridge's careers would have read as empty — the
+owner's three on his FXPak among them. An assert I had added
+(`fgt_save.asm`: the new block after every older one) stopped the build.
+Every `fgt_save` claim is now pinned with `at` where int25 put it, and
+the assert checks the exact chain. Any game with a battery and a growing
+save should pin its claims from the first release. About 10 minutes here
+because of the assert; without it, a wiped cart.
+
+### `fgt_drive.equates()` reads `OPT_HARD = 1 << 2` as 1 (surprise, MEDIUM)
+
+The equate reader takes the first integer after `=`, so an expression reads
+as its first term. A migration test built an "old HARD career" with bit 0
+(OPT_MPH) set instead of bit 2 and failed for a reason that looked like a
+ROM bug. `play.OPT_HARD` holds the right value. Any `INC["X"]` of an
+expression in `forge_gt.inc` is wrong the same way (`RV_SIZE`, `LR_SIZE`,
+`OPT_*` are expressions). The reader should refuse a line whose value is
+not a lone literal. About 10 minutes.
+
+### Killing a pytest that spawned probes orphans them (clunky, LOW)
+
+The records module runs its races as `prlimit` subprocesses. Killing the
+pytest process by PID (to restart it under `prlimit` itself) left its
+three emulator probes running under init; they had to be found and killed
+by PID one by one. A probe could exit when its parent dies
+(`prctl(PR_SET_PDEATHSIG)`), or the pool could use a process group. About
+3 minutes.
+
+### The superforge MCP server did not connect (clunky, LOW)
+
+Its tools (build, OAM inspection, function docs) were unavailable for the
+whole sprint; `make` and the test harness did everything instead. No cost
+beyond reading the harness.
+
+### The brief's frontend `-k "results or record or lap"` selects no test (clunky, LOW)
+
+`tests/test_forge_gt_frontend.py` has no test with those words in its
+name; the RESULTS board and record tests live in
+`tests/test_forge_gt_laptimes.py`. pytest exits 5 ("no tests ran"), which
+is easy to misread as a pass. Ran laptimes in full and the frontend's
+battery / save / uninitialised-read tests instead. Briefs should name the
+module that holds a feature's tests. About 2 minutes.

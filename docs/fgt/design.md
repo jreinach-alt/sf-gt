@@ -2004,8 +2004,8 @@ record' it should display that."*).
   turntable to make room for), and `res_board_far` (FARCODE, `scenes/menu.asm`)
   writes into it: LAP TIMES, each lap `LAP n m'ss"cc` with the quickest in
   gold, TOTAL (the splits' sum: the race time), the career's PERSONAL BEST on
-  the circuit and the COURSE RECORD with its holder's initials, as they stand
-  after this race, and a gold banner a row — NEW PERSONAL BEST, NEW COURSE
+  the circuit and the course record AT THE RACE'S LEVEL with its holder's
+  initials (int26: labelled "HARD RECORD" etc.), as they stand after this race, and a gold banner a row — NEW PERSONAL BEST, NEW COURSE
   RECORD, both when both. The detail strip is as before (place, prize, TIME,
   an unlock). Because the list is not EVENTS', CONTINUE leaves through a
   blanked reload though the backdrop is the same. The total and each lap are
@@ -2019,43 +2019,85 @@ record' it should display that."*).
   (revisits) A revisit layout's best is its own, in the career's revisit
   block (`US_RVPB`, battery `fgt_rvpb_ram`: §3.2), so a revisit lap is
   never compared with the first visit's.
-- *The course records* (`CR_*`, a 76-byte block since the revisits — a
-  record a track layout, twelve; 40 bytes and six before —, claim
-  `fgt_rec_ram` beside the careers): for each circuit the record lap in ticks
-  and the three initials of the career that set it — the cartridge's, shared
-  by every career, like an arcade's high-score table. Its own magic word ('R'
-  and `FGT_SAVE_VERSION`) and checksum, by the careers' rule. Read into work
-  RAM (`US_REC`) once at power-on (`fgsv_rec_boot_far`, FARCODE); if it
-  fails either check — a new battery, or one from an earlier format — work
-  RAM gets the SEEDS, marked to be written, and they reach the battery with
-  the next save (nothing is written at power-on: a DEBUG session may
-  follow). A record beaten writes the lap and the career's initials into
-  `US_REC`; `fgsv_save` writes the block only when it changed (so a torn
-  write while buying a part cannot take the records with it). Erasing a
-  career clears every byte of its slot — its bests with it — and never
-  touches the records. There is no way to reset the records short of a
-  blank battery; one could be a held combination on DRIVERS asked twice like
-  an erase (not built: §8).
-- *The seeds* (`tools/fgt/rec_seeds.py`, a build step: `build/fgt/fgt_records.inc`).
-  Each circuit's first record is the quickest flying lap any rival on that
-  circuit is designed to run — every event held there, its NORMAL field and
-  its HARD field, each rival on its grid place's line, worked out by
-  `lines_model.py` from the build's own blobs as `field_design.py` does —
-  plus 1 %, rounded up to a tick. The holder is that rival's driver: the
-  first three letters of the driver's name (`gen_game_data.py DRIVERS`,
-  invented words). The Makefile makes it from `gen_game_data.py`, the lines
-  and the stat tables, so when the fields or the rivals' pace are
-  re-balanced the seeds follow. On int4 (phase 2's fields and rivals): SUNSET
-  BAY MAN 0'39"90, PINE RIDGE STA 0'52"33, NEON HARBOR DEM 0'58"90, RED MESA
-  VET 0'35"41, SAKURA RING DEM 0'38"21 (int8, the Lantern Step; DEM 0'33"80 on int5's floor, MAN 0'33"71 on int4's), GRAND CIRCUIT MAN 0'59"33
-  (`rec_seeds.py --show` says which rival each is: the leader of the last
-  event on the circuit, NORMAL's except on GRAND CIRCUIT, where the GRAND
-  FINAL's HARD field is quicker; on the laptimes branch's int3 fields they
-  were SHA 0'41"35, ACE 0'50"86, STO 0'55"70, ROL 0'35"23, CHA 0'35"55,
-  STA 0'58"48). Against the player's measured solo laps
-  (`tools/fgt/solo_laps.json`, the quickest build and driver measured on
-  each circuit) every seed is 1.2–3.7 s slower: something to beat with the
-  class's best cars at their ceilings, not something a stock car beats.
+- *The course records* — (int26) **a table for each difficulty level**
+  (NORMAL, HARD, MAX .. MAX 9X: eleven), each a record a track layout
+  (twelve): the record lap in ticks and the three initials of whoever holds
+  it — the cartridge's, shared by every career, like an arcade's high-score
+  table, but a HARD lap is held against HARD's table only. One block
+  (`LR_*`, 796 bytes: 4 + 11 × 12 × 6), claim `fgt_lrec_ram` after every
+  older block. Its own magic word ('L' and `FGT_LREC_VERSION`, *not*
+  `FGT_SAVE_VERSION`: the careers' magic word is that version, and bumping
+  it would wipe them) and checksum (the magic plus every word from
+  `LR_TAB`). Every battery claim is pinned (`at`) where int20..int25 put it
+  — careers $000, the old table $0D8, the revisit bests $124, the new block
+  $154; the allocator packs the largest claim first and would otherwise
+  have put the new block at $000. 1,136 of the 2 KB battery's bytes.
+  Read into work RAM (`US_REC`) once at power-on (`fgsv_rec_boot_far`,
+  FARCODE). If it fails either check — a new battery, or one an earlier
+  build wrote — work RAM gets every level's SEEDS and then the old table's
+  player records (the migration, below), marked to be written; they reach
+  the battery with the next save (nothing is written at power-on: a DEBUG
+  session may follow). On RESULTS the race's best lap is held against the
+  record of the race's level (`US_LEVEL`, set at the race's arm) on its
+  layout (`fgsv_cr_x`); an equal lap is not a record. A record beaten
+  writes the lap and the career's initials into that level's table only;
+  `fgsv_save` writes the block only when it changed (so a torn write while
+  buying a part cannot take the records with it). The board labels the
+  record with the level's name — "NORMAL RECORD", "HARD RECORD", "MAX 9X
+  RECORD" (the panel holds 13 cells there) — and the banner stays NEW
+  COURSE RECORD. Rivals never set a record; only the player's laps count.
+  Erasing a career clears every byte of its slot — its bests with it — and
+  never touches the records. There is no way to reset the records short of
+  a blank battery; one could be a held combination on DRIVERS asked twice
+  like an erase (not built: §8).
+- *The migration* (int26, `fgsv_rec_migrate`; the owner's cart holds three
+  careers and an int2x table). When the per-level block fails its check and
+  the int20..int25 single table (`CR_*`, 76 bytes, 'R' + `FGT_SAVE_VERSION`,
+  claim `fgt_rec_ram`, still at $0D8) passes its own, each of its twelve
+  records is read: a record that is one of the seeds a build shipped (exact
+  ticks and initials on its layout: `rec_seeds.py PAST_SEEDS`, every
+  12-record seed table in every build delivered, int20..int25) was never a
+  player's and is left (the new seed stands). Any other goes to the table of
+  the level of the career whose initials hold it — the battery's careers
+  that pass their check, each level as `fgt_level_far` reads it (`SV_LEVEL`
+  held to the career's top open level; an old HARD career's `OPT_HARD`) —
+  NORMAL when no career has those initials or several at different levels
+  do; it replaces that level's seed only if quicker (a slower one is
+  dropped: a rival there is faster). Read only: the careers and the old
+  table are never written (the old table never again). The 40-byte format
+  before int20 fails the 76-byte checksum and is simply reseeded.
+  `tests/test_fgt_records.py` holds every rule on hand-built batteries.
+- *The seeds* (`tools/fgt/rec_seeds.py`, a build step:
+  `build/fgt/fgt_records.inc`; int26). Each level's first record on a
+  layout is its **leading car**: the quickest flying lap any rival of that
+  level's field there runs — the event held on the layout, its NORMAL field
+  on NORMAL and its HARD field from HARD up — each rival's numbers as the
+  race's arm resolves them at that level (`rival_car`: on MAX nX the corner
+  paces and top speed × (1 + p), the top speed held at FGT_LV_SPD_MAX, the
+  pull × (1 + p)² on the stretched row, the followers' braking × (1 + p)²:
+  `fgt_maxlv.asm`), alone on its grid place's line (`lines_model.py`, as
+  `field_design.py`). Then **minus 3 ticks, no margin**: the course-records
+  measurement (2026-12-06, 72 races on int25) found the rivals lap at the
+  model's time (287 of 313 un-eased laps within 0.1 %), slower in traffic,
+  and never more than 3 ticks quicker than it; so no rival's real lap can
+  come in under its level's record, and a player sets one only by
+  out-lapping the fastest car. The model's laps are whole ticks, so nothing
+  is rounded up. (Until int25 there was one table for every level, seeded
+  at the quickest designed lap + 1 % (`MARGIN`): the leader lapped about
+  1 % under it, so a player keeping up with it set a record finishing 2nd —
+  the owner's report, SUNSET BAY, ROOKIE CUP 1 — and at the MAX levels every
+  rival was under it, by up to 48 % at MAX 9X.) The holder is that rival's
+  driver: the first three letters of the driver's name
+  (`gen_game_data.py DRIVERS`, invented words). The Makefile makes it from
+  `gen_game_data.py`, `gearing.py`, `fgt_maxlv.asm`, the lines and the stat
+  tables, so when the fields or the rivals' pace are re-balanced the seeds
+  follow. `rec_seeds.py --show` prints every seed and which rival set it;
+  the int26 table is in `<resume>/records/int26_NOTES.md`. `rival_car`
+  agrees with the stats a race's arm resolved, read on the console, for
+  every rival of the 72 measured races (NORMAL, HARD, MAX, MAX 9X: 1,800
+  numbers, 0 differ), and `tests/test_fgt_records.py` races every level on
+  three layouts (every layout covered) and finds no rival's best flying lap
+  under its level's record.
 - *DEBUG sessions.* The laps are timed and shown and held against the
   career's best and the stored records, and the banners show; nothing is
   saved (`fgsv_save` writes nothing). The session's career is a work-RAM
@@ -2764,7 +2806,8 @@ layout whose dirt stretch's centre line is dirt on the floor under less than
 dirt paint, drawn only on a layout with dirt.
 
 **Records.** Each layout has its own course record (`CR_*`: twelve, 76
-bytes) and personal best. A first visit's best is the career block's
+bytes; int26: twelve a difficulty level, `LR_*` — §3 "Lap times and
+records") and personal best. A first visit's best is the career block's
 `SV_PB` as before; a revisit's is in a battery block of its own,
 `fgt_rvpb_ram` (`RV_*`, 16 bytes a career, its own magic 'P' and checksum),
 read with the career (`fgsv_rv_read_far`), written with it, erased with it —
@@ -2903,6 +2946,7 @@ stands beside it; audit-1 showed why (a surface rule the mirror shared).
 | `test_forge_gt_lines.py` (33) | the rivals' baked lines: every line and lane on all six circuits on the floor's tarmac (patches counted as grass) as the kernel draws it from the ROM's bytes, and smooth; the INSIDE line slower through a fast bend than the centre line was (its own radius; 41 bends on four circuits); every rival placed every tick exactly where the blobs' bytes say (six circuits, 12 s each, the sweep's driver in the pack), and on the road while on its line; the start maneuver (off the grid on its lane, no move across the road before four stations past the line, onto its line in turn within 20 s, no contact — read from the kernel's own contact hold, CF_HIT; six circuits); a shoved rival eases back on an S-curve and keeps its speed (a straight and a bend); a rival put as far off its line as a push can leave it (up to 40 texels, four circuits, both sides) rejoins with no jump; passes on another line with no contact (the kernel's hold) and no wheel off the road, `US_PASSN` equal to the passes that got by (the slowed pole car of the GRAND FINAL); a rival held up never crawls and never gives way for more than 3 s; a race tick-for-tick the same on either console (two circuits); the baked-lines audit-2's constructions (`tests/fgt_lines_cases.py`): two rivals released level on meeting lines never grind (GRAND CIRCUIT, PINE RIDGE), a rival in a contact hold still follows the car ahead (its CF_FOL and speed through the hold), a reversed-pace grid sorts itself into its pace order in three laps (the quickest car by every car it started behind, lapping as it does alone; no contact, no wheel off the road, no long give-way or crawl), and a reversed grid with the sweep's driver in it has no contact, give-way or crawl; and (round 4's race remediation-2) the reversed-pace passing constructions — on RED MESA and GRAND CIRCUIT every rival 1.5 % quicker alone than a car it is stuck behind is by within two of that car's laps — and the let-by ones — on the GRAND FINAL and ROOKIE CUP 2 with the sweep's driver racing, only a quicker car asks, none gives up on one car twice, none lifts with the player's car just behind it; (int22) the GRAND FINAL's passing tests on GRAND CIRCUIT's first visit with the field a career raced there (`lines_watch.FIELD_ON`), the GRAND FINAL's own field raced on its own layout with the sweep's driver (no genuinely quicker rival stuck), and the designed passes made with the player's car racing in the field (WORLD GP 2 and PRO TROPHY 1, the stock and the ceiling car: each passer ahead at every crossing from the end of lap 3) |
 | `test_forge_gt_round4.py` (31) | round 4: every car on the grid on the converter's slot for the last place (six SV_LAST values) and the badge's tiles saying it; the place a race ends in kept in the career and the battery and the next grid starting there; pole and mid-grid starts on six circuits, some with a rocket start (no two cars on one slot; no rival-rival contact from the kernel's hold; every rival onto its line, on the tarmac by CF_SURF and the floor, never put back, not stuck, round its lap); the rocket start's speed every tick against the driving model, inside / on the beep / on the green / before / after / twice / let go, NTSC and PAL tick for tick, and its squeal on an effect voice of the S-DSP from the cue's frame; a nailed start past the car beside within a second and two grid rows up on a plain one at two seconds (two circuits); NEON HARBOR's two events not won by the quickest car a new career brings (whole races); HARD's first event not won by the starting purse's quickest buy (its own test since tuning phase 1's remediation, A1-4) but won by an upgraded car (`xfail(strict=True)` until phase 2); each setting's field as the race resolved it against the catalogue, the catch-up switch, the easing; HARD's rescue hold and grass cap; the Dog-Leg flat out against braked; the start test also PRO TROPHY 2 on HARD from mid-grid, and the rivals' contact with the player's car asserted (10 ticks in 30 s at most) |
 | `test_forge_gt_max_modes.py` (23) | (max modes) the next event opened by the level's rule — NORMAL a podium, HARD the top two, MAX and MAX 9X a win — read from SV_PROG / SV_BEST in work RAM and the battery after RESULTS, the race putting the player over the line in the place; prizes on MAX and MAX 9X (rounding up included) from the credits before and after, the EVENTS purse and the RESULTS line in VRAM; MAX 3X's car and part prices on screen and taken from the credits, the car's resale 60 % of what was paid, still so back on NORMAL, a car bought before the levels at the catalogue's 60 %; every rival's top speed, corner paces, AITOP and acceleration row and the followers' braking on MAX 5X and MAX 9X (the engine's limit holding every rival of PRO TROPHY 3) and on HARD against the arithmetic worked in Python; a whole race at MAX 9X: rival speeds under the limit, none stuck, (int17) every rival home under its own power (CF_PLACE read every frame), every floor check against the world map, no frame dropped; OPTIONS' left / right / A over all eleven levels and the battery across a power cycle; an old HARD career (the bit, the byte 0) read as HARD with HARD's field and NORMAL's braking; a DEBUG session at MAX writing nothing (int17: the write counters of every cartridge-RAM byte); OPTIONS at all eleven levels: the level's name on its row, the detail strip's text rows blank and no description anywhere on the page, the controls as on the other rows |
+| `test_fgt_records.py` (40) | (int26) the course records, a table a level: 34 whole races driven on the pad, three emulators at a time (`fgt_records_probe.py`) — every level on three layouts (every layout covered), the player held just behind the leading rival so it is never eased, every rival's best flying lap (its line crossings and the race tick, read every frame) at or above the level's record as work RAM holds it at the green, which is the generated seed; the owner's case (SUNSET BAY, ROOKIE CUP 1, NORMAL, 2nd right behind the leader: no NEW COURSE RECORD, the board's NORMAL RECORD row, the tables unchanged — BG3 text map in VRAM, US_RES_REC, US_REC); a real record at HARD (written to HARD's table only with the career's initials, every other record of every level unchanged, the block in cartridge RAM after RESULTS' save, magic and checksum good, the old table's bytes never written); the migration on hand-built int20 / int25 batteries — old seeds only (a career named like a seed holder), two players at different levels (quicker kept at its level only, slower dropped), initials no career holds and two careers at different levels hold (NORMAL), an old HARD career (HARD) — work RAM's tables, nothing written from power-on to DRIVERS (the write counters), the careers byte for byte, the next save's block, a power cycle believing it; a good per-level block kept over the old table, a broken one rebuilt from it; a virgin battery's every-level seeds |
 | `test_forge_gt_rubberband.py` (16) | (the rubber-band pass) the table's three rows (int22: HARD's on the all-out circuit) in the ROM's `fgt_stats` blob against the catalogue, and its rules (no easing in the first band, never less further ahead, HARD milder everywhere, the all-out row milder still and not none); with the player sat on the grid every rival's eased pace (CF_TGTE) at every station against its line's pace (CF_TGT) less the ROM row's easing for its gap, on NORMAL and HARD and HARD NEON HARBOR, every band met; on MAX no rival ever eased; whole races of the build meant to win (NORMAL ROOKIE CUP 2 and PRO TROPHY 1, HARD ROOKIE CUP 2) clean and with one scripted spin on lap 1 (3–5.5 s lost): won both ways; the target rows clean — the stock car 2nd with the leader ahead, the purse not winning HARD; the tail (rivals' crossings at the end of lap 1 and at the flag, the player far behind): every neighbour gap grows and ends at least 1 % of the race |
 | `test_forge_gt_stopped.py` (14) | (the stopped-player pass) the player's car stopped on the circuit — on the racing line half-way down the longest straight (NEON HARBOR: in the Warehouse split's branch, where no car changes across the island), on it at the tightest bend's apex, across the road there, and crawling at a tenth of the quickest rival's pace — on ROOKIE CUP 2 and STREET CUP 1; and (int22) DRIVEN there by the pad and stopped, its waypoint and station the game's (ROOKIE CUP 1 at 30 % and 70 % round, 30 % between MIDDLE and INSIDE, 60 % outside every line; ROOKIE CUP 3 40 % between INSIDE and MIDDLE) — a whole race each: every rival's station against the player's car every frame, each time it comes up behind it (within 8 stations) by and home (four stations ahead, CF_PASS and CF_LAT 0) within 12 s (16 s the NEON crawl's queue); never a tick of contact with it or between rivals (the kernel's hold), never a wheel off the road, every rival home (CF_PLACE); the way round's swerve tiers against the cars' boxes on every heading (Python) |
 | `test_fgt_tools.py` (19) | (tuning phase 1 and its remediation: the class lists; every part on a list raising a level from every subset of the rest; the lap table — `tuning_laps.json` — measured at the catalogue's levels and every maxed car inside the next class's stock band on four circuits; only the S car near 15) every blob in the ROM where the allocator put it; what the stat tables mean; pose and projection tables against the geometry; the catalogue; every field what `field_design.py --design --keep-leaders` gives (no hand edits, no correction tables), and every HARD one what `--hard` gives; NEON HARBOR's leaders a lap quicker than every car a new career brings there with two parts, and HARD's first three pole cars than everything the starting purse buys (the laps file); the packs |

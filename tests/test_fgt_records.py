@@ -1,6 +1,6 @@
 """forge_gt (SUPERFORGE GT) — (int26) course records, one table a difficulty level.
 
-runtime: ~25-30 min (34 whole races driven on the pad, three emulators at a
+runtime: ~35 min (34 whole races driven on the pad, three emulators at a
 time, then eight powered-on sessions with no race).
 
 The owner: "Are we able to just run the cars at each difficulty level and

@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-12-05, int24: SAKURA RING's race_f and the recomposed title)
+# SUPERFORGE GT — handoff (updated 2026-12-06, int26: a course-record table for each difficulty level)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,37 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int26: a course-record table for each difficulty level**
+(`claude/fgt-records`, from int25 `44b4957d`, local only; ROM
+`1dd7094bdd40daa5e4e8d864499098ec`, silent `d3598ba56e10732d81c8f939edd84fab`,
+`<resume>/builds/superforge_gt_int26_1dd7094b.sfc` / `..._silent_d3598ba5.sfc`;
+notes, the per-level table and screenshots `<resume>/records/int26_NOTES.md`).
+The owner's report: 2nd at SUNSET BAY (ROOKIE CUP 1, NORMAL), right behind the
+leader, and NEW COURSE RECORD came up.
+
+1. **Eleven tables, one a level** (NORMAL, HARD, MAX .. MAX 9X), twelve
+   layouts each: one 796-byte battery block of its own (`LR_*`, claim
+   `fgt_lrec_ram` at $154, magic 'L' + `FGT_LREC_VERSION`, its own
+   checksum). `FGT_SAVE_VERSION` is unchanged, so careers load as they were.
+   Every battery claim is now pinned with `at`: the allocator packs the
+   largest claim first and would have moved the careers. 1,136 of 2,048
+   bytes used.
+2. **The seeds are each level's leading car, minus 3 ticks, no margin**
+   (`tools/fgt/rec_seeds.py`, at build time, with the ROM's per-level
+   scaling). The rivals measured never lap more than 3 ticks under the
+   model.
+3. **RESULTS holds the race's best lap against the race's level**
+   (`US_LEVEL`) and labels it: "NORMAL RECORD", "HARD RECORD", "MAX 9X
+   RECORD". An equal lap is not a record; rivals never set one.
+4. **Migration at power-on** from the int20..int25 single table: shipped
+   seeds are left; each player record goes to its career's level (NORMAL if
+   no career or several at different levels hold the initials) only if
+   quicker than that level's seed. Nothing is written at power-on; the next
+   save writes the block. The careers are never touched.
+5. **Tests:** `tests/test_fgt_records.py` (34 pad-driven races: every level
+   on three layouts, the owner's case, a real HARD record; the migration
+   batteries). Test lines and gates are in `<resume>/records/int26_NOTES.md`.
 
 **int24: SAKURA RING's race_f and the recomposed title** (`claude/fgt-int24`,
 from the library swap's audit-2 `c3d3ba41`, local only; ROM
@@ -2481,9 +2512,8 @@ the rollout's.)
   68..70 are still spare, and each garage
   record's byte 5 is the level the car was bought at (`SVC_LEVEL`). The
   checksum covers bytes 4..71. The course records are
-  `CR_*`, a block of their own. The battery's claims are held to 256 bytes
-  (asserted in `fgt_save.asm`): past `$FF` the no-literals gate reads every
-  `#256` in the tree as a battery address (`docs/fgt/dx_paper_cuts_laptimes.md`).
+  `CR_*`, a block of their own (int26: `LR_*`, a table a level; every
+  battery claim pinned with `at`, design.md §3 "Lap times and records").
   Test code reads `SV_SIZE` from `forge_gt.inc`, never `64`.
 - A balance sweep is only as good as its driver: one that cannot overtake
   finishes last in a field it is 8 % quicker than; one that passes on the
