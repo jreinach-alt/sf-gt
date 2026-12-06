@@ -2983,7 +2983,7 @@ results_ok:
 ;   row  8   LAP 1  0'54"21            PERSONAL BEST
 ;   row  9   LAP 2  0'51"03 (gold:           0'51"03
 ;   ...             the quickest)
-;   row 11                             COURSE RECORD
+;   row 11                             HARD RECORD  (int26: the race's level's)
 ;   row 12                             ACE   0'41"35
 ;   row 15   TOTAL  1'45"24
 ;   row 17        NEW PERSONAL BEST    (gold, one row a banner)
@@ -3005,7 +3005,7 @@ rb_s_laps:  .asciiz "LAP TIMES"
 rb_s_lap:   .asciiz "LAP"
 rb_s_total: .asciiz "TOTAL"
 rb_s_pb:    .asciiz "PERSONAL BEST"
-rb_s_cr:    .asciiz "COURSE RECORD"
+rb_s_cr:    .asciiz "RECORD"            ; (int26) after the level's name: "HARD RECORD"
 rb_s_newpb: .asciiz "NEW PERSONAL BEST"
 rb_s_newcr: .asciiz "NEW COURSE RECORD"
 rb_s_t160:  .asciiz "0-160"             ; (the tune shop's acceleration line:
@@ -3132,11 +3132,12 @@ rb_time:
 ; CONTRACT res_board_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_LAPT / US_LAPN (the race's splits), US_TRACK, US_SAV (SV_PB),
-;             US_REC, US_RES_REC (what res_apply found)
+;   in:       US_LAPT / US_LAPN (the race's splits), US_TRACK, US_LEVEL,
+;             US_SAV (SV_PB), US_REC, US_RES_REC (what res_apply found)
 ;   out:      the board's text on the surface: every lap (the quickest in
 ;             gold), their total, the career's best lap here and the course
-;             record with its holder, and a gold banner a row for a new
+;             record at the race's level (int26: labelled with the level's
+;             name, "HARD RECORD") with its holder, and a gold banner a row for a new
 ;             personal best and a new course record
 ;   clobbers: A, X, Y, N, Z, C, FGTT_ATTR, US_MI, US_MCELL, US_MT0, US_MT2
 ;   assumes:  called with jsl from results_detail (the list is drawn)
@@ -3156,7 +3157,12 @@ res_board_far:
     ldy #RB_PB
     ldx #RBS_PB
     jsr rb_puts
-    ldy #RB_CR
+    ; (int26) the record's label names the race's level: "MAX 9X RECORD"
+    jsr ::fgsv_race_lv
+    ldx #RB_CR
+    jsl ::fgt_lvname_far                ; (X: the cell after the name)
+    inx                                 ; (a blank cell)
+    txy
     ldx #RBS_CR
     jsr rb_puts
     ; ---- the laps -----------------------------------------------------------
@@ -3235,16 +3241,9 @@ res_board_far:
     jsr rb_time
 :   .a16
     .i16
-    lda f:US_TRACK_LONG
-    and #255
-    asl
-    sta z:US_MT2
-    asl
-    clc
-    adc z:US_MT2
-    sta z:US_MT2                        ; layout * 6: its record
-    tax
-    lda f:US_REC_LONG + CR_TAB + CRR_TIME, x
+    jsr ::fgsv_cr_x                     ; (int26) the race's level's table, its layout
+    stx z:US_MT2                        ; the record, from LR_TAB
+    lda f:US_REC_LONG + LR_TAB + CRR_TIME, x
     ldx #(RB_CR + 32 + RB_RTIME)
     jsr rb_time
     stz z:US_MI
@@ -3255,7 +3254,7 @@ res_board_far:
     clc
     adc z:US_MI
     tax
-    lda f:US_REC_LONG + CR_TAB + CRR_NAME, x
+    lda f:US_REC_LONG + LR_TAB + CRR_NAME, x
     and #255
     pha
     lda #(RB_CR + 32)

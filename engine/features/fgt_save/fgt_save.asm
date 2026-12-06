@@ -11,7 +11,12 @@
 .assert ES_S_FGT_SAVE_RAM < ES_S_FGT_REC_RAM && ES_S_FGT_REC_RAM = ES_S_FGT_SAVE_RAM + ES_S_FGT_SAVE_RAM_SIZE && ES_S_FGT_RVPB_RAM >= ES_S_FGT_REC_RAM + ES_S_FGT_REC_RAM_SIZE, error, "fgt_save: the careers' block is not first, the records after it, the revisit bests last: an int19 battery's careers would not load"
 .assert US_RVPB_SIZE = RV_SIZE && ES_S_FGT_RVPB_RAM_SIZE = RV_SIZE * FGT_SLOTS, error, "fgt_save: the revisit bests, their RAM and their battery claim are not one size"
 .assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_CIRCUITS * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
-.assert US_REC_SIZE = CR_SIZE && ES_S_FGT_REC_RAM_SIZE = CR_SIZE, error, "fgt_save: the course records, their RAM and their battery claim are not one size"
+.assert ES_S_FGT_REC_RAM_SIZE = CR_SIZE, error, "fgt_save: the int20..int25 course-record block is not its old size"
+.assert US_REC_SIZE = LR_SIZE && ES_S_FGT_LREC_RAM_SIZE = LR_SIZE, error, "fgt_save: the per-level course records, their RAM and their battery claim are not one size"
+.assert ES_S_FGT_RVPB_RAM = ES_S_FGT_REC_RAM + CR_SIZE && ES_S_FGT_LREC_RAM = ES_S_FGT_RVPB_RAM + ES_S_FGT_RVPB_RAM_SIZE, error, "fgt_save: the per-level records are not after every older block: an int25 battery's blocks would move"
+.assert FGT_REC_LEVELS = FGT_LV_N && LR_LEVEL = 72, error, "fgt_save: the seeds are not a table a level, or fgsv_lv72 multiplies by the wrong size"
+.assert US_RECM_SIZE = RM_END + 2 && US_RECM + US_RECM_SIZE <= (1 << 13), error, "fgt_save: the migration scratch is not RM_*'s size, or left the low-RAM mirror (absolute addressing)"
+.assert FGT_LREC_VERSION < 256, error, "fgt_save: the per-level block's version is its magic word's high byte"
 .assert US_LAPT_SIZE = FGT_MAX_LAPS * 2 && FGT_REC_MAX_LAPS <= FGT_MAX_LAPS, error, "fgt_save: an event has more laps than US_LAPT holds"
 .assert FGT_REC_SEEDS = FGT_N_TRACKS, error, "fgt_save: the seeds are not one a track layout"
 ; The magic word is 'F' and the format's version (SV_VER): a slot written by
@@ -19,7 +24,8 @@
 ; read. FGT_SAVE_VERSION is bumped whenever the layout or meaning changes.
 .assert SV_VER = SV_MAGIC + 1 && FGT_SAVE_VERSION <> 'G' && FGT_SAVE_VERSION < 256, error, "fgt_save: the version is the magic word's high byte, and not the first format's 'G'"
 FGSV_MAGIC = 'F' | (FGT_SAVE_VERSION << 8)
-FGSV_RMAGIC = 'R' | (FGT_SAVE_VERSION << 8)   ; the course records' (same version)
+FGSV_RMAGIC = 'R' | (FGT_SAVE_VERSION << 8)   ; the int20..int25 course records' (same version)
+FGSV_LMAGIC = 'L' | (FGT_LREC_VERSION << 8)   ; (int26) the per-level course records' (their own)
 FGSV_PMAGIC = 'P' | (FGT_SAVE_VERSION << 8)   ; (revisits) a career's revisit bests'
 FGSV_WRAM   = US_SAV_LONG - US_SAV            ; the work-RAM bank's first byte, long
 
@@ -275,34 +281,113 @@ fgsv_new:
 ; is long (f:).
 .pushseg
 .segment "FARCODE"
-    FGT_REC_SEED_DATA                   ; fgt_rec_seed (GENERATED, tools/fgt/rec_seeds.py)
+    FGT_REC_SEED_DATA                   ; fgt_rec_seed, fgt_rec_past (GENERATED, tools/fgt/rec_seeds.py)
 
-; fgsv_rsum: A = the checksum of the course records at US_REC: the magic word
-; plus every word from CR_TAB on. In/out A16 I16. Clobbers X.
-fgsv_rsum:
+; fgsv_lsum: A = the checksum of the course records at US_REC: the magic word
+; plus every word from LR_TAB on. In/out A16 I16. Clobbers X.
+fgsv_lsum:
     .a16
     .i16
-    lda #FGSV_RMAGIC
-    ldx #CR_TAB
+    lda #FGSV_LMAGIC
+    ldx #LR_TAB
 :   clc
     adc f:US_REC_LONG, x
     inx
     inx
-    cpx #CR_SIZE
+    cpx #LR_SIZE
     bcc :-
+    rts
+
+; fgsv_lv72: A = A * LR_LEVEL (72): a level's table's offset from LR_TAB.
+; In/out A16 I16. Clobbers Y.
+; WIDTH-RISK: the pha / ply pair is A16 / I16 (two bytes each).
+fgsv_lv72:
+    .a16
+    .i16
+    .repeat 3
+        asl
+    .endrepeat
+    pha                                 ; level * 8
+    .repeat 3
+        asl
+    .endrepeat                          ; level * 64
+    clc
+    adc 1, s                            ; level * 72
+    ply
+    rts
+
+; --- fgsv_race_lv: A = the race's level, for its course records -------------
+; US_LEVEL (set at the race's arm: the race's level from the grid to
+; RESULTS), held under FGT_LV_N (a value past it reads as NORMAL).
+; CONTRACT fgsv_race_lv
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_LEVEL
+;   out:      A = the level, 0..FGT_LV_N-1
+;   clobbers: A, N, Z, C
+;   assumes:  called with jsr from FARCODE (fgsv_cr_x, menu.asm res_board_far)
+;   tail:     rts
+fgsv_race_lv:
+    .a16
+    .i16
+    lda f:US_LEVEL_LONG
+    and #255
+    cmp #FGT_LV_N
+    bcc :+
+    lda #FGT_LV_NORMAL
+:   .a16
+    .i16
+    rts
+
+; --- fgsv_cr_x: X = the race's course record, from LR_TAB ---------------------
+; The race's level's table (US_LEVEL: set at the race's arm, the race's level
+; from the grid to RESULTS; held under FGT_LV_N, a value past it read as
+; NORMAL), the race's layout's record in it (US_TRACK).
+; WIDTH-RISK: the pha / ply pairs are A16 / I16 (two bytes each).
+; CONTRACT fgsv_cr_x
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_LEVEL, US_TRACK
+;   out:      X = LR_LEVEL * level + CR_REC * layout
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsr from FARCODE (fgsv_laps_far, menu.asm
+;             res_board_far): it is a far routine
+;   tail:     rts
+fgsv_cr_x:
+    .a16
+    .i16
+    jsr fgsv_race_lv
+    jsr fgsv_lv72
+    pha                                 ; the level's table
+    lda f:US_TRACK_LONG
+    and #255
+    asl
+    pha                                 ; layout * 2
+    asl
+    clc
+    adc 1, s                            ; layout * 6
+    ply
+    clc
+    adc 1, s
+    ply
+    tax
     rts
 
 ; --- fgsv_rec_boot_far: the course records, at power-on ----------------------
 ; CONTRACT fgsv_rec_boot_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       the battery's course-record block (fgt_rec_ram)
-;   out:      US_REC holds it if its magic and checksum both hold; if not (a
-;             new battery, or one written by an earlier format) US_REC is
-;             the seeds (fgt_rec_seed), stamped, and US_REC_DIRTY is set so
-;             the next save writes them. Nothing is written to the battery
-;             here (a DEBUG session may follow, and it writes nothing)
-;   clobbers: A, X, N, Z, C
+;   in:       the battery's per-level course-record block (fgt_lrec_ram); if
+;             it fails, the int20..int25 single table (fgt_rec_ram) and the
+;             careers (fgt_save_ram), read only
+;   out:      US_REC holds the per-level block if its magic and checksum both
+;             hold. If not (a new battery, or one an older build wrote) US_REC
+;             is every level's seeds (fgt_rec_seed) with the old single
+;             table's player records moved in (fgsv_rec_migrate), stamped,
+;             and US_REC_DIRTY is set so the next save writes it. Nothing is
+;             written to the battery here (a DEBUG session may follow, and it
+;             writes nothing); the old table and the careers are only read
+;   clobbers: A, X, Y, N, Z, C, US_RECM
 ;   assumes:  called with jsl, once, from MAIN
 ;   tail:     rtl
 fgsv_rec_boot_far:
@@ -310,11 +395,11 @@ fgsv_rec_boot_far:
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgsv_rec_boot_far"
     ldx #0
-:   lda f:ES_S_FGT_REC_RAM_LONG, x
+:   lda f:ES_S_FGT_LREC_RAM_LONG, x
     sta f:US_REC_LONG, x
     inx
     inx
-    cpx #CR_SIZE
+    cpx #LR_SIZE
     bcc :-
     sep #$20
     .a8
@@ -322,26 +407,27 @@ fgsv_rec_boot_far:
     sta f:US_REC_DIRTY_LONG
     rep #$20
     .a16
-    lda f:US_REC_LONG + CR_MAGIC
-    cmp #FGSV_RMAGIC
+    lda f:US_REC_LONG + LR_MAGIC
+    cmp #FGSV_LMAGIC
     bne @seed
-    jsr fgsv_rsum
-    cmp f:US_REC_LONG + CR_SUM
+    jsr fgsv_lsum
+    cmp f:US_REC_LONG + LR_SUM
     beq @out
 @seed:
     .a16
     .i16
     ldx #0
 :   lda f:fgt_rec_seed, x
-    sta f:US_REC_LONG + CR_TAB, x
+    sta f:US_REC_LONG + LR_TAB, x
     inx
     inx
-    cpx #(FGT_N_TRACKS * CR_REC)
+    cpx #(FGT_LV_N * LR_LEVEL)
     bcc :-
-    lda #FGSV_RMAGIC
-    sta f:US_REC_LONG + CR_MAGIC
-    jsr fgsv_rsum
-    sta f:US_REC_LONG + CR_SUM
+    jsr fgsv_rec_migrate                ; (int26) a player's records from the old table
+    lda #FGSV_LMAGIC
+    sta f:US_REC_LONG + LR_MAGIC
+    jsr fgsv_lsum
+    sta f:US_REC_LONG + LR_SUM
     sep #$20
     .a8
     lda #1
@@ -353,13 +439,253 @@ fgsv_rec_boot_far:
     .i16
     rtl
 
+; --- fgsv_rec_migrate: the int20..int25 single table into the level tables ---
+; (int26) The old block held one record a layout for every level. A record in
+; it that is one of the seeds a build shipped (fgt_rec_past: exact time and
+; initials, on its layout) was never a player's and is left behind: the new
+; seeds stand. Any other is a player's: it goes to the table of the level of
+; the career whose initials hold it (fgsv_rm_level), if it is quicker than
+; that level's seed (else a rival there is faster: dropped).
+; CONTRACT fgsv_rec_migrate
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       fgt_rec_ram, fgt_save_ram (read only); US_REC = the seeds
+;   out:      US_REC's tables with the old player records moved in
+;   clobbers: A, X, Y, N, Z, C, US_RECM
+;   assumes:  called with jsr from fgsv_rec_boot_far (FARCODE)
+;   tail:     rts
+fgsv_rec_migrate:
+    .a16
+    .i16
+    lda f:ES_S_FGT_REC_RAM_LONG + CR_MAGIC
+    cmp #FGSV_RMAGIC
+    beq :+
+    rts                                 ; (no old table)
+:   .a16
+    .i16
+    lda #FGSV_RMAGIC                    ; ...and its checksum (int20's rule)
+    ldx #CR_TAB
+:   clc
+    adc f:ES_S_FGT_REC_RAM_LONG, x
+    inx
+    inx
+    cpx #CR_SIZE
+    bcc :-
+    cmp f:ES_S_FGT_REC_RAM_LONG + CR_SUM
+    bne @out
+    lda #0
+    sta a:US_RECM + RM_O
+    sta a:US_RECM + RM_TH
+@rec:
+    .a16
+    .i16
+    ldx a:US_RECM + RM_O
+    lda f:ES_S_FGT_REC_RAM_LONG + CR_TAB + CRR_TIME, x
+    beq @next                           ; (0 ticks: not a lap)
+    sta a:US_RECM + RM_W0
+    lda f:ES_S_FGT_REC_RAM_LONG + CR_TAB + CRR_NAME, x
+    sta a:US_RECM + RM_W1
+    lda f:ES_S_FGT_REC_RAM_LONG + CR_TAB + CRR_NAME + 2, x
+    and #255
+    ora a:US_RECM + RM_TH
+    sta a:US_RECM + RM_W2
+    jsr fgsv_rm_past
+    bcs @next                           ; a shipped seed: the new seed stands
+    jsr fgsv_rm_level                   ; A: the level of the career holding it
+    jsr fgsv_lv72
+    clc
+    adc a:US_RECM + RM_O
+    tax
+    lda a:US_RECM + RM_W0
+    cmp f:US_REC_LONG + LR_TAB + CRR_TIME, x
+    bcs @next                           ; not quicker: a rival there is faster
+    sta f:US_REC_LONG + LR_TAB + CRR_TIME, x
+    lda a:US_RECM + RM_W1
+    sta f:US_REC_LONG + LR_TAB + CRR_NAME, x
+    lda a:US_RECM + RM_W2
+    and #255                            ; (initial 2, and the record's zero byte)
+    sta f:US_REC_LONG + LR_TAB + CRR_NAME + 2, x
+@next:
+    .a16
+    .i16
+    lda a:US_RECM + RM_TH
+    clc
+    adc #$0100
+    sta a:US_RECM + RM_TH
+    lda a:US_RECM + RM_O
+    clc
+    adc #CR_REC
+    sta a:US_RECM + RM_O
+    cmp #(FGT_N_TRACKS * CR_REC)
+    bcc @rec
+@out:
+    .a16
+    .i16
+    rts
+
+; fgsv_rm_past: carry SET if the old record in US_RECM (RM_W0..RM_W2: its
+; time, initials and layout) is one of the seeds a build shipped
+; (fgt_rec_past), CLEAR if not. In/out A16 I16. Clobbers A, X.
+fgsv_rm_past:
+    .a16
+    .i16
+    ldx #0
+@past:
+    .a16
+    .i16
+    cpx #(FGT_REC_PAST_N * CR_REC)
+    bcs @no
+    lda f:fgt_rec_past + 0, x
+    cmp a:US_RECM + RM_W0
+    bne @pnext
+    lda f:fgt_rec_past + 2, x
+    cmp a:US_RECM + RM_W1
+    bne @pnext
+    lda f:fgt_rec_past + 4, x
+    cmp a:US_RECM + RM_W2
+    beq @yes                            ; (equal: carry set)
+@pnext:
+    .a16
+    .i16
+    txa
+    clc
+    adc #CR_REC
+    tax
+    bra @past
+@no:
+    .a16
+    .i16
+    clc
+    rts
+@yes:
+    .a16
+    .i16
+    sec
+    rts
+
+; fgsv_rm_level: A = the level an old record's holder (RM_W1, RM_W2's low
+; byte: its initials) races at: the level of the battery's career with those
+; initials — each slot that passes its magic and checksum (fgsv_sum's rule,
+; on the battery's copy), its level as fgt_level_far reads it (SV_LEVEL held
+; to its top open level, max(HARD, SV_CHAMP) up to MAX 9X; 0 with OPT_HARD:
+; an old HARD career). No career with those initials, or several at
+; different levels: NORMAL. In/out A16 I16. Clobbers A, X, Y, RM_LV, RM_END.
+; WIDTH-RISK: the one phx / plx pair is I16 (two bytes).
+fgsv_rm_level:
+    .a16
+    .i16
+    lda #$FFFF
+    sta a:US_RECM + RM_LV               ; (no career yet)
+    ldx #0                              ; slot * SV_SIZE
+@slot:
+    .a16
+    .i16
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_MAGIC, x
+    cmp #FGSV_MAGIC
+    bne @snext
+    txa
+    clc
+    adc #SV_SIZE
+    sta a:US_RECM + RM_END
+    phx
+    txa
+    clc
+    adc #SV_CREDITS
+    tax
+    lda #FGSV_MAGIC
+:   clc
+    adc f:ES_S_FGT_SAVE_RAM_LONG, x
+    inx
+    inx
+    cpx a:US_RECM + RM_END
+    bcc :-
+    plx
+    cmp f:ES_S_FGT_SAVE_RAM_LONG + SV_SUM, x
+    bne @snext                          ; (an empty slot)
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_NAME, x
+    cmp a:US_RECM + RM_W1
+    bne @snext
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_NAME + 2, x
+    eor a:US_RECM + RM_W2
+    and #255
+    bne @snext                          ; not these initials
+    jsr fgsv_rm_lvof                    ; A: this career's level
+    ldy a:US_RECM + RM_LV
+    cpy #$FFFF
+    beq @take                           ; the first career with these initials
+    cmp a:US_RECM + RM_LV
+    beq @snext                          ; another at the same level
+    lda #FGT_LV_NORMAL                  ; careers at different levels: NORMAL
+@take:
+    .a16
+    .i16
+    sta a:US_RECM + RM_LV
+@snext:
+    .a16
+    .i16
+    txa
+    clc
+    adc #SV_SIZE
+    tax
+    cpx #(FGT_SLOTS * SV_SIZE)
+    bcc @slot
+    lda a:US_RECM + RM_LV
+    cmp #FGT_LV_N
+    bcc :+
+    lda #FGT_LV_NORMAL                  ; no career has these initials
+:   .a16
+    .i16
+    rts
+
+; fgsv_rm_lvof: A = the level of the battery's career at X (slot * SV_SIZE),
+; fgt_level_far's rule at power-on (no DEBUG session yet). In/out A16 I16.
+; Clobbers A, RM_END.
+fgsv_rm_lvof:
+    .a16
+    .i16
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_LEVEL, x
+    and #255
+    bne @byte
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_OPT, x
+    and #OPT_HARD
+    beq @out                            ; (A = 0: NORMAL)
+    lda #FGT_LV_HARD
+    rts
+@byte:
+    .a16
+    .i16
+    sta a:US_RECM + RM_END              ; the level byte
+    ; (SV_CHAMP is the block's last byte: read the word ending at it)
+    lda f:ES_S_FGT_SAVE_RAM_LONG + SV_CHAMP - 1, x
+    xba
+    and #255
+    cmp #FGT_LV_HARD
+    bcs :+
+    lda #FGT_LV_HARD                    ; the top open level: max(HARD, SV_CHAMP)...
+:   .a16
+    .i16
+    cmp #FGT_LV_N
+    bcc :+
+    lda #(FGT_LV_N - 1)                 ; ...held at MAX 9X
+:   .a16
+    .i16
+    cmp a:US_RECM + RM_END
+    bcc @out                            ; the top is under the byte: the top
+    lda a:US_RECM + RM_END
+@out:
+    .a16
+    .i16
+    rts
+
 ; --- fgsv_rec_save_far: the course records -> their battery block ------------
 ; CONTRACT fgsv_rec_save_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       US_REC, US_REC_DIRTY
-;   out:      if US_REC_DIRTY: the block stamped (magic, checksum), copied to
-;             the battery, and US_REC_DIRTY cleared; else nothing
+;   out:      if US_REC_DIRTY: the per-level block stamped (magic, checksum),
+;             copied to the battery (fgt_lrec_ram), and US_REC_DIRTY cleared;
+;             else nothing. The int20..int25 table (fgt_rec_ram) is never
+;             written
 ;   clobbers: A, X, N, Z, C
 ;   assumes:  called with jsl from fgsv_save, past its DEBUG gate (a DEBUG
 ;             session never reaches here)
@@ -373,16 +699,16 @@ fgsv_rec_save_far:
     rep #$20                            ; (keeps Z: the flag is one byte)
     .a16
     beq @out
-    lda #FGSV_RMAGIC
-    sta f:US_REC_LONG + CR_MAGIC
-    jsr fgsv_rsum
-    sta f:US_REC_LONG + CR_SUM
+    lda #FGSV_LMAGIC
+    sta f:US_REC_LONG + LR_MAGIC
+    jsr fgsv_lsum
+    sta f:US_REC_LONG + LR_SUM
     ldx #0
 :   lda f:US_REC_LONG, x
-    sta f:ES_S_FGT_REC_RAM_LONG, x
+    sta f:ES_S_FGT_LREC_RAM_LONG, x
     inx
     inx
-    cpx #CR_SIZE
+    cpx #LR_SIZE
     bcc :-
     sep #$20
     .a8
@@ -611,15 +937,17 @@ fgsv_best:
 ; CONTRACT fgsv_laps_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
-;   in:       US_LAPT / US_LAPN (the race's splits), US_TRACK, US_SAV (the
-;             career: SV_PB, SV_NAME), US_REC, US_CODE
+;   in:       US_LAPT / US_LAPN (the race's splits), US_TRACK, US_LEVEL,
+;             US_SAV (the career: SV_PB, SV_NAME), US_REC, US_CODE
 ;   out:      US_RES_REC = RES_NEW_PB if the race's best lap beats the career's
 ;             best on this circuit (or it had none), + RES_NEW_CR if it beats
-;             the course record. A new best lap is written to the career's
+;             the course record AT THE RACE'S LEVEL (int26: US_LEVEL's table,
+;             fgsv_cr_x; an equal lap is not a record). A new best lap is
+;             written to the career's
 ;             block (SV_PB, or a revisit's in US_RVPB: saved with it — so in a DEBUG session it lives only
 ;             in that session's career, as everything else does). A new course
-;             record is written to US_REC with the career's initials and
-;             marked dirty — except in a DEBUG session, when the records are
+;             record is written to that level's table in US_REC (no other
+;             level's) with the career's initials and marked dirty — except in a DEBUG session, when the records are
 ;             only compared against, never changed (they are the cartridge's)
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  called with jsl from the RESULTS page's res_apply, once a race,
@@ -663,18 +991,10 @@ fgsv_laps_far:
 @course:
     .a16
     .i16
-    ; ---- the course record: layout * 6 = (layout * 2) * 3 ---------------------
-    lda f:US_TRACK_LONG
-    and #255
-    asl
-    pha                                 ; layout * 2 (the best lap at 3, s)
-    asl
-    clc
-    adc 1, s
-    tax                                 ; this layout's record, from CR_TAB
-    pla                                 ; (the best lap back at 1, s)
+    ; ---- the course record: (int26) the race's level's table, its layout ------
+    jsr fgsv_cr_x                       ; X: the record, from LR_TAB (the best lap at 1, s)
     lda 1, s
-    cmp f:US_REC_LONG + CR_TAB + CRR_TIME, x
+    cmp f:US_REC_LONG + LR_TAB + CRR_TIME, x
     bcs @done                           ; not quicker
     sep #$20
     .a8
@@ -686,15 +1006,15 @@ fgsv_laps_far:
     .a16
     bne @done                           ; DEBUG: compared, never changed
     lda 1, s
-    sta f:US_REC_LONG + CR_TAB + CRR_TIME, x
+    sta f:US_REC_LONG + LR_TAB + CRR_TIME, x
     sep #$20
     .a8
     lda f:US_SAV_LONG + SV_NAME + 0
-    sta f:US_REC_LONG + CR_TAB + CRR_NAME + 0, x
+    sta f:US_REC_LONG + LR_TAB + CRR_NAME + 0, x
     lda f:US_SAV_LONG + SV_NAME + 1
-    sta f:US_REC_LONG + CR_TAB + CRR_NAME + 1, x
+    sta f:US_REC_LONG + LR_TAB + CRR_NAME + 1, x
     lda f:US_SAV_LONG + SV_NAME + 2
-    sta f:US_REC_LONG + CR_TAB + CRR_NAME + 2, x
+    sta f:US_REC_LONG + LR_TAB + CRR_NAME + 2, x
     lda #1
     sta f:US_REC_DIRTY_LONG
     rep #$20

@@ -21,10 +21,13 @@ event = "u8"             # the event being raced, 0..11
 slot = "u8"              # which of the battery's three careers is being played
 sav = "u8[72]"           # THE CAREER: the save block (forge_gt.inc SV_*),
                          # mirrored to battery RAM by fgt_save
-rec = "u8[76]"           # THE COURSE RECORDS: every track layout's quickest lap and
-                         # its holder, for the whole cartridge (forge_gt.inc
-                         # CR_*), read from battery RAM at power-on (seeded if
-                         # it fails its check) and written back by fgt_save
+rec = "u8[796]"          # THE COURSE RECORDS: (int26) a table for each difficulty
+                         # level, each every track layout's quickest lap at that
+                         # level and its holder, for the whole cartridge
+                         # (forge_gt.inc LR_*), read from battery RAM at
+                         # power-on (if it fails its check: the seeds, with
+                         # the int20..int25 single table's player records
+                         # moved in) and written back by fgt_save
                          # TICK: ok — lap times in race ticks, 1/60 s on either console (scenes/race.asm)
 rvpb = "u8[16]"          # (revisits) THE CAREER'S REVISIT BEST LAPS: the
                          # personal best on each revisit layout (6..11), in
@@ -35,6 +38,9 @@ rvpb = "u8[16]"          # (revisits) THE CAREER'S REVISIT BEST LAPS: the
                          # TICK: ok — lap times in race ticks, 1/60 s on either console (scenes/race.asm)
 rec_dirty = "u8"         # non-zero: `rec` differs from the battery's copy (a
                          # seeding, a record set) — the next save writes it
+recm = "u16[7]"          # (int26) fgsv_rec_boot_far's scratch at power-on, moving
+                         # the old single table's records into `rec`
+                         # (forge_gt.inc RM_*); free after it
 level = "u8"             # (max modes) THE DIFFICULTY of the career being
                          # played, 0..10: 0 NORMAL, 1 HARD, 2..10 MAX 1X..9X
                          # (forge_gt.inc FGT_LV_*), decoded from the save

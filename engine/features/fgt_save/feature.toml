@@ -1,7 +1,7 @@
 # fgt_save — SUPERFORGE GT's battery save (global feature): the 72-byte career
 # block, and three slots of cartridge RAM that each hold one with a magic word
 # and a checksum; and one block of course records shared by every career, with
-# its own magic word and checksum.
+# its own magic word and checksum (int26: a table a difficulty level).
 #
 # The kit's `save` feature is two 32-byte slots with a 24-byte payload — the
 # right shape for a counter, too small for a garage. This is the same contract
@@ -14,12 +14,30 @@ role = "feature"
 [[claims.sram]]
 name = "fgt_save_ram"
 bytes = 216
+at = 0x000               # (int26) every block PINNED where int20..int25 put it:
+                         # the allocator packs the largest claim first, and
+                         # the per-level block (796 B) would otherwise take
+                         # $0000 and move the careers — wiping every battery
 
 [[claims.sram]]
 name = "fgt_rec_ram"
-bytes = 76               # (revisits) twelve records, a track layout each
+at = 0x0D8
+bytes = 76               # (revisits) twelve records, a track layout each: the
+                         # int20..int25 single table. (int26) Read at power-on
+                         # to move a player's records into the per-level block
+                         # (fgt_lrec_ram); never written again. Kept in place
+                         # so nothing after it moves
 
 [[claims.sram]]
 name = "fgt_rvpb_ram"
+at = 0x124
 bytes = 48               # (revisits) a career's revisit best laps: three
                          # careers x RV_SIZE (forge_gt.inc RV_*)
+
+[[claims.sram]]
+name = "fgt_lrec_ram"
+at = 0x154
+bytes = 796              # (int26) the course records, a table a difficulty
+                         # level: forge_gt.inc LR_* (4 + 11 levels x 12
+                         # layouts x 6). Last, so every older block keeps its
+                         # place

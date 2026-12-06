@@ -2110,7 +2110,8 @@ $(FGT_ENDFX): tools/fgt/end_fx.py | $(BUILD)
 	$(PY) tools/fgt/end_fx.py $@
 
 $(FGT_RECS): tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_model.py \
-		tools/fgt/gen_game_data.py $(FGT_LINES) $(FGT_GAME) | $(BUILD)
+		tools/fgt/gen_game_data.py tools/fgt/gearing.py engine/features/fgt_race/fgt_maxlv.asm \
+		$(FGT_LINES) $(FGT_GAME) | $(BUILD)
 	$(PY) tools/fgt/rec_seeds.py $(FGT_A) $(FGT_MAP)
 
 $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
