@@ -166,9 +166,17 @@ mn_card_poll:
 ; layer, faded in in eight frames (US_FFAST); the tick's US_MRELOAD 3 takes
 ; it down again. Forced blank, the NMI masked (the enter's, or a blanked
 ; reload's, which this unmasks). In/out A16 I16.
+; The card can be the menu's first screen (title -> DRIVERS at power-on), so it
+; establishes what runs before the page is entered (int25 audit-1 F2): the
+; tick's US_MTICK (counted from here; menu_page_enter zeroes it again), and
+; the bars' dirty flag — once the card is down the NMI runs fgsc_bars_nmi,
+; which reads it (and, when set, the buffer) before menu_load / the page draw
+; the bars. Clear: nothing is copied, menu_load clears the panel map.
 mn_card_arm:
     .a16
     .i16
+    stz z:US_MTICK
+    stz a:FGSC_BAR_DIRTY
     jsr fgsh_arm                        ; the show empty: nothing for its VBlank
     jsl fgcd_arm_far
     jsr fgtb_arm
@@ -618,7 +626,8 @@ tick:
     rep #$20
     .a16
     bne :+
-    jmp name_input                       ; the initials: a page of its own keys
+    jsl name_input_far                  ; the initials: a page of its own keys
+    rts
 :   .a16
     .i16
     lda z:ES_INP_PRESS
@@ -3764,7 +3773,7 @@ file_erase:
 ; the next one (and on the last, finishes), START finishes from anywhere, B
 ; abandons the driver. US_MCUR is the letter being set (0..2); the page has
 ; no list, so the menu's own cursor and list keys never see it (tick hands
-; every press to name_input first).
+; every press to name_input_far first).
 NM_ROW  = ML_ROW0 + 3                   ; the letters' row
 NM_COL  = 18                            ; the first letter's column
 NM_STEP = 4                             ; columns from one letter to the next
@@ -3780,10 +3789,36 @@ name_item:
     .i16
     rts
 
+; name_detail: the page table's entry (a bank-$80 address) for the far body.
+; In/out A16 I16.
 name_detail:
     .a16
     .i16
-    jsr fgsc_bars_hide
+    jsl name_detail_far
+    rts
+
+; The page's draw and its keys run on the menu's frames only, never in a race
+; or the NMI, so they are in the far code bank (FARCODE, $FE; int25
+; remediation F1: ROM0's headroom): jsl in, rtl out, DB 0 (US_SAV is low work
+; RAM, read absolute), the bank-$80 routines through their long entries —
+; fgtt_putc_l / fgtt_puts_l (fgt_text), the music test's mt_sfx_l / mt_goto_l /
+; mt_bars_l / mt_show_l (menu_music.asm) and the three below. The strings stay
+; in bank 0 (fgtt_puts reads bank 0).
+.pushseg
+.segment "FARCODE"
+; NAME_STR cell, string: MENU_STR through the long entry. In/out A16 I16.
+.macro NAME_STR cell, str
+    ldx #(cell)
+    ldy #.loword(str)
+    jsl ::fgtt_puts_l
+.endmacro
+
+; name_detail_far: the three letters, the strip, no car. In/out A16 I16 (jsl).
+name_detail_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "name_detail_far"
+    jsl mt_bars_l
     ; ---- the three letters, the one being set in gold between chevrons -----
     ldy #0
 @letter:
@@ -3805,7 +3840,7 @@ name_detail:
     lda a:US_SAV + SV_NAME, y
     and #255
     phx
-    jsr ::fgtt_putc
+    jsl ::fgtt_putc_l
     plx
     cpy z:US_MCUR
     bne @next
@@ -3815,46 +3850,50 @@ name_detail:
     sbc #32                             ; the row above
     tax
     lda #'^'
-    jsr ::fgtt_putc
+    jsl ::fgtt_putc_l
     pla
     clc
     adc #32                             ; the row below
     tax
     lda #'v'
-    jsr ::fgtt_putc
+    jsl ::fgtt_putc_l
 @next:
     .a16
     .i16
     iny
     cpy #3
     bcc @letter
-    .assert NM_STEP = 4, error, "menu: name_detail multiplies by NM_STEP with two shifts"
+    .assert NM_STEP = 4, error, "menu: name_detail_far multiplies by NM_STEP with two shifts"
     ; ---- the strip: the initials, and the keys ------------------------------
     lda #MT_WHITE
     sta z:FGTT_ATTR
-    MENU_STR (MD_ROW * 32 + MD_COL), ::str_initials
+    NAME_STR (MD_ROW * 32 + MD_COL), ::str_initials
     lda #MT_GOLD
     sta z:FGTT_ATTR
     ldx #(MD_ROW * 32 + MD_COL + 15)
     ldy #0
 :   lda a:US_SAV + SV_NAME, y
     and #255
-    jsr ::fgtt_putc
+    jsl ::fgtt_putc_l
     iny
     cpy #3
     bcc :-
     lda #MT_WHITE
     sta z:FGTT_ATTR
-    MENU_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_name_h1
-    MENU_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_name_h2
-    MENU_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_name_h3
-    lda #FGSH_NONE
-    jmp mn_show
+    NAME_STR ((MD_ROW + 2) * 32 + MD_COL), ::str_name_h1
+    NAME_STR ((MD_ROW + 3) * 32 + MD_COL), ::str_name_h2
+    NAME_STR ((MD_ROW + 4) * 32 + MD_COL), ::str_name_h3
+    lda #FGSH_NONE                      ; mn_show of FGSH_NONE: no car, no badge
+    ldx #FGSH_NONE
+    jsl mt_show_l
+    rtl
 
-; name_input: every press on this page. In/out A16 I16.
-name_input:
+; name_input_far: every press on this page (tick: jsl, then rts). In/out A16
+; I16 (jsl).
+name_input_far:
     .a16
     .i16
+    SF_ASSERT_WIDTH 16, 16, "name_input_far"
     ; ---- up / down: the letter, round the alphabet; held, it repeats ---------
     lda z:ES_INP_CUR
     and #(JOY_UP | JOY_DOWN)
@@ -3910,8 +3949,8 @@ name_input:
     rep #$20
     .a16
     lda #SFX::menu_move
-    jsr menu_sfx
-    jsr menu_draw                       ; ...and on: a press this same frame
+    jsl mt_sfx_l
+    jsl menu_draw_l                     ; ...and on: a press this same frame
     ; ---- left / right: the letter being set --------------------------------
 @lr:
     .a16
@@ -3936,13 +3975,15 @@ name_input:
     .a16
     .i16
     lda #SFX::menu_move
-    jsr menu_sfx
-    jmp menu_draw
+    jsl mt_sfx_l
+    jsl menu_draw_l
+    rtl
 @deny:
     .a16
     .i16
     lda #SFX::menu_deny
-    jmp menu_sfx
+    jsl mt_sfx_l
+    rtl
     ; ---- A: the next letter (from the last: done); START: done --------------
 @ok:
     .a16
@@ -3959,13 +4000,14 @@ name_input:
 @done:
     .a16
     .i16
-    jsr ::fgsv_save                     ; the career begins: saved to its slot
-    jsr mn_open                         ; (a no-op: NEW DRIVER is never shown
+    jsl fgsv_save_l                     ; the career begins: saved to its slot
+    jsl mn_open_l                       ; (a no-op: NEW DRIVER is never shown
                                         ; in a DEBUG session, mn_debug_enter)
     lda #SFX::menu_select
-    jsr menu_sfx
+    jsl mt_sfx_l
     lda #MP_HOME
-    jmp menu_goto
+    jsl mt_goto_l
+    rtl
 :   .a16
     .i16
     inc z:US_MCUR
@@ -3979,15 +4021,35 @@ name_input:
     lda z:ES_INP_PRESS
     and #JOY_B
     bne :+
-    rts
+    rtl
 :   .a16
     .i16
     lda #SFX::menu_back
-    jsr menu_sfx
+    jsl mt_sfx_l
     lda #MP_FILE
-    jmp menu_goto
+    jsl mt_goto_l
+    rtl
+.popseg
 
-; name_ok: (the page table's A action; name_input takes every press first, so
+; --- thunks for the page's far code: bank $80 routines behind a jsr, the same
+; registers, widths and flags in and out; the contracts are the routines'.
+menu_draw_l:
+    .a16
+    .i16
+    jsr menu_draw
+    rtl
+fgsv_save_l:
+    .a16
+    .i16
+    jsr ::fgsv_save
+    rtl
+mn_open_l:
+    .a16
+    .i16
+    jsr mn_open
+    rtl
+
+; name_ok: (the page table's A action; name_input_far takes every press first, so
 ; this is never reached — it is here so the table has no hole)
 name_ok:
     .a16

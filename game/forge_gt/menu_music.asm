@@ -32,8 +32,9 @@
 ; (again: restarts it). B stops the music; with nothing playing, B goes back
 ; to HOME and HOME's music (garage, in the menu's bank) is asked for as the
 ; game asks for it on the way home from a race: US_SONG_NEXT, and a blanked
-; reload when the bank differs, so the bank reloads behind the black
-; (scenes/menu.asm tick, FGT_FRONT_BLOCK). Nothing is written to the battery.
+; reload when the bank differs, so the bank reloads under the LOADING card
+; (scenes/menu.asm tick, mn_card_arm / mn_card_tick). Nothing is written to the
+; battery.
 ;
 ; PLAYING. The music is loaded by the game's own calls: the bank byte the
 ; loader reads (ES_TAD_BANKS, as the power-on sets it) and
@@ -785,8 +786,8 @@ mt_tick_far:
     ; nothing playing and nothing asked for: HOME, and HOME's music — the
     ; menu's song asked for as RESULTS' CONTINUE asks for it, through the
     ; music's fade (main.asm fgt_music_tick), and, when another bank is in
-    ; the audio CPU, a blanked reload: the menu's tick finishes the bank's
-    ; reload behind the black screen (FGT_FRONT_BLOCK)
+    ; the audio CPU, a blanked reload: the menu's tick runs the bank's
+    ; reload under the LOADING card (scenes/menu.asm mn_card_arm)
     lda #SFX::menu_back
     jsr mt_blip
     stz a:US_MTPLAY
@@ -879,6 +880,8 @@ mt_tick_far:
 
 ; --- thunks: bank $80 routines for the far code above, each behind a jsr — the
 ; same registers, widths and flags in and out; the contracts are the routines'.
+; (NEW DRIVER's far code, scenes/menu.asm name_*_far, uses mt_show_l,
+; mt_goto_l, mt_sfx_l and mt_bars_l too.)
 mt_show_l:
     .a16
     .i16
