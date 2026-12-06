@@ -350,3 +350,9 @@ mtpend  = "u16"          # a request waiting for the audio loader: the piece
                          # + 1, MT_STOP (stop the music) or 0 (none)
 mtplay  = "u16"          # the piece + 1 last asked for (0: none, or stopped)
 mtstat  = "u16"          # the status line as last drawn ($FFFF: draw it)
+mtarm   = "u16"          # a sting asked for: its replay count, started when
+                         # the driver plays it (0: not a sting)
+                         # TICK: ok — frames of picture, a table per console (fgt_sting_frames.inc)
+mtwait  = "u16"          # the sting sounding: frames to its replay (0: none)
+                         # TICK: ok — frames of picture, a table per console (fgt_sting_frames.inc)
+mtloop  = "u16"          # 1: the replay is loading (the status stays PLAYING)

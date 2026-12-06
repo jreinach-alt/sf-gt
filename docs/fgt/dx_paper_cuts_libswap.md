@@ -367,3 +367,15 @@ The test's first frame-by-frame watch started after the two-frame press. A
 song already in the loaded bank (LOSE pressed again) loads in a frame or two,
 so the loader's states were gone before the first read. The test now reads
 from the press's first frame on. About 5 minutes.
+
+### The driver tells the S-CPU nothing about a song's end (clunky, LOW)
+
+The owner asked that every piece loop in the music test, including the
+one-shot WIN and LOSE stings. The patched driver's APU ports carry only the
+command acknowledgement and the effect ids, so the 65816 cannot see that a
+song has ended. The page replays a sting after a frame count. The bank tool
+works the count out from the compiled song (`tad-compiler song -t` ticks
+times the song header's timer byte) and writes it beside the export
+(`banks_export/fgt_sting_frames.inc`). The tick table needs the compiler,
+and the compiler's duration line is rounded up to whole seconds, so reading
+an exact length takes two sources and a cross-check. About 20 minutes.

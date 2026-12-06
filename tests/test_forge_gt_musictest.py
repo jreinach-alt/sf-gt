@@ -44,6 +44,18 @@ What is read, and from where:
                   the menu's own bank, home with no reload.
   the battery     not one byte of cartridge RAM written (the memory
                   system's write counters) from HOME to the end.
+  looping         a WIN and a LOSE sting, each in its own bank: the six
+                  music voices' envelopes (ENVX) die away and key on again,
+                  three times, each start the bank tool's count (and the
+                  replay's few frames of loading) after the last (assets/fgt_audio/banks_export/fgt_sting_frames.inc,
+                  whose clocks are checked against the song data's headers
+                  in the committed export), the last sound of each pass
+                  before the next; the status row PLAYING on every frame;
+                  one Tad_LoadSong a replay (the memory system's write
+                  counter on the loader's next-song byte). With the region
+                  byte set to PAL, the PAL count. A full song (RESULTS, 20 s)
+                  played for 25 s: no Tad_LoadSong after the press, its
+                  voices sounding past its end (it went round by itself).
 """
 import hashlib
 import os
@@ -457,3 +469,119 @@ def test_every_bank_holds_the_effects_the_page_plays():
         srcn = AB.bank_srcn(b["name"])
         for n in samples:
             assert n + AB.SFX_SUFFIX in srcn or n in srcn, f"bank {b['name']} has no {n} for the page's sounds"
+
+
+# =============================================================================
+# every piece loops: the stings replayed, the songs on their own
+# =============================================================================
+STING_INC = SUPERFORGE / "assets" / "fgt_audio" / "banks_export" / "fgt_sting_frames.inc"
+
+
+def sting_table() -> dict:
+    """{(console, sting, bank name): frames} from the bank tool's table, its
+    comment lines checked against the committed export: each line's tick
+    clock is the timer byte of that bank's song data header (byte 14), and
+    the frames are ceil((ticks x clock x 125 us + gap) x the console's rate)."""
+    import audio_banks_export as X
+    committed = X.load_committed()
+    names = [b["name"] for b in committed["banks"]]
+    ids = song_ids()
+    txt = STING_INC.read_text()
+    words = [[int(w) for w in m.split(",")] for m in re.findall(r"^\s*\.word ([\d, ]+)", txt, re.M)]
+    assert len(words) == 4 and all(len(w) == len(names) for w in words)
+    gap = int(re.search(r"\+ (\d+) ms\)", txt).group(1))
+    assert 200 <= gap <= 1000
+    hz = dict(X.FRAME_HZ)
+    out = {}
+    for k, (console, sting) in enumerate((("NTSC", "win"), ("NTSC", "lose"), ("PAL", "win"), ("PAL", "lose"))):
+        for bi, bank in enumerate(names):
+            out[(console, sting, bank)] = words[k][bi]
+    seen = set()
+    for m in re.finditer(r"^;; (NTSC|PAL)\s+(win|lose)\s+(\w+) (\d+) ticks x (\d+) x 125 us = \d+ ms, \+ \d+ ms: (\d+) frames$",
+                         txt, re.M):
+        console, sting, bank, ticks, clock, frames = m.groups()
+        data = committed["songs"][(ids[sting], names.index(bank))]
+        assert (data[14] or 256) == int(clock), f"{bank} {sting}: the table's clock {clock}, the song data's {data[14]}"
+        want = -(-((int(ticks) * int(clock) * 125 + gap * 1000) * hz[console]) // 1_000_000)
+        assert int(frames) == want == out[(console, sting, bank)], (console, sting, bank)
+        seen.add((console, sting, bank))
+    holders = {b["name"] for b in committed["banks"] if "win" in AB.bank_song_names(b)}
+    assert {(c, st, b) for c in ("NTSC", "PAL") for st in ("win", "lose") for b in holders} == seen
+    assert all(v == 0 for k, v in out.items() if k[2] not in holders)
+    return out
+
+
+def onsets(s, frames: int, quiet=10, stat_from=0) -> tuple:
+    """Run `frames` frames: (the frames the music voices key on after at
+    least `quiet` frames of none, the last frame each pass sounded, the
+    status rows read from frame `stat_from` on)."""
+    starts, last_sound, stats = [], [], set()
+    silent, prev_last = quiet, None
+    for f in range(frames):
+        s.m.advance(1)
+        v = D.music_voices(s)
+        if v:
+            if silent >= quiet:
+                starts.append(f)
+                last_sound.append(prev_last)
+            silent, prev_last = 0, f
+        else:
+            silent += 1
+        if f >= stat_from:
+            stats.add(stat(s))
+    return starts, last_sound[1:], stats
+
+
+def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
+    """The owner: "songs should just loop normally." WIN SAKURA RING and
+    LOSE NEON HARBOR: over three passes the voices key on again a pass's
+    count (the bank tool's, from the compiled song) after the last start,
+    each pass's sound over first, PLAYING throughout, one Tad_LoadSong a
+    replay. The PAL count with the region byte at PAL. RESULTS: 25 s with
+    no Tad_LoadSong and its voices sounding after its 20 s."""
+    table = sting_table()
+    ps = pieces()
+    idx = {(k, c): i for i, (k, c, _s, _b) in enumerate(ps)}
+    with Session() as s:
+        open_music_test(s)
+        nxt = s.at("ES_TAD_BSS") + 12              # TadPrivate_nextSong
+        pal = s.at("ES_RGN_PAL")
+        for kind, circ, console in (("WIN", "SAKURA RING", "NTSC"), ("LOSE", "NEON HARBOR", "NTSC"),
+                                    ("LOSE", "NEON HARBOR", "PAL")):
+            what = f"{kind} {circ} ({console})"
+            i = idx[(kind, circ)]
+            bank = ps[i][3]
+            period = table[(console, kind.lower(), bank)]
+            s.m.write_bytes(W, pal, bytes([1 if console == "PAL" else 0]))
+            go_to(s, i)
+            press_and_watch(s, what)
+            w0 = s.m.writes(W, nxt)
+            starts, ends, stats = onsets(s, 3 * period + 60)
+            assert stats == {"PLAYING"}, f"{what}: the status read {stats}"
+            assert len(starts) >= 3, f"{what}: the voices keyed on at {starts} (a pass is {period} frames)"
+            for a, b in zip(starts, starts[1:3]):
+                # (the count runs from the frame the driver plays the pass;
+                # the replay's song data then loads in a few frames)
+                assert period <= b - a <= period + 10, f"{what}: passes {b - a} frames apart, the count {period}"
+            for e, b in zip(ends, starts[1:]):
+                assert e is not None and 10 <= b - e <= 120, f"{what}: last sound at {e}, the replay at {b}"
+            print(f"\n{what}: voices on at {starts}, each pass's last sound {ends}, count {period}")
+            replays = s.m.writes(W, nxt) - w0
+            assert replays == len(starts) - 1, f"{what}: {replays} Tad_LoadSong for {len(starts)} passes"
+            assert tad(s)[1:] == (song_ids()[kind.lower()], [b["name"] for b in AB.layout()["banks"]].index(bank))
+        s.m.write_bytes(W, pal, bytes([0]))
+        # ---- a full song loops by itself -------------------------------------
+        go_to(s, idx[("RESULTS", "")])
+        press_and_watch(s, "RESULTS")
+        w0 = s.m.writes(W, nxt)
+        late, stats = [], set()
+        for f in range(25 * 60):
+            s.m.advance(1)
+            stats.add(stat(s))
+            if f >= 21 * 60:
+                late.append(D.music_voices(s))
+        assert stats == {"PLAYING"}
+        assert s.m.writes(W, nxt) == w0, "the music test asked for RESULTS again"
+        assert sum(1 for v in late if v) > len(late) // 2, f"RESULTS is quiet past its 20 s: {late[::30]}"
+        assert tad(s)[:2] == (TAD_PLAYING, song_ids()["results"])
+        assert s.u16("US_MTWAIT", "menu") == 0 and s.u16("US_MTARM", "menu") == 0

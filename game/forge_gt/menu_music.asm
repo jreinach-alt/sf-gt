@@ -42,8 +42,19 @@
 ; load is never cut into. The status line is the driver's state, read each
 ; frame: LOADING while the loader runs (or a request waits), PLAYING while
 ; TAD says a song plays (Tad_IsSongPlaying, the song not the blank one),
-; STOPPED otherwise. TAD reports no more than that: a sting that has played
-; to its end still reads PLAYING (the driver is running its song), until B.
+; STOPPED otherwise.
+;
+; Every piece loops. The songs have their own loop points. The WIN and LOSE
+; stings have none (at the race flag they play once, and their bank data is
+; the race's), so the page plays a sting again once it is over: from the
+; frame the driver plays it, its length plus half a second (the closing rest
+; and echo die away), in frames of picture from the table the bank tool
+; writes from the compiled songs (assets/fgt_audio/banks_export/
+; fgt_sting_frames.inc: one count per console, sting and bank), then
+; Tad_LoadSong again (US_MTARM, US_MTWAIT). TAD tells the S-CPU nothing of
+; a song's end (the APU ports carry the command acknowledgement and the
+; effect ids), so the count is the way. The replay's load reads PLAYING
+; (US_MTLOOP): to the ear the piece never stopped. B stops it as any other.
 ;
 ; Effects: the menu's move and back sounds only (menu_move, menu_back: every
 ; bank holds them, front and race alike); none is queued while the loader
@@ -78,6 +89,8 @@ MT_STAT_W     = ML_RIGHT - ML_COL + 1   ; the status row's cells (cleared)
 MT_HINT_CELL  = (MD_ROW + 1) * 32 + MD_COL
 .assert MT_N <= 99, error, "menu_music: the number is two digits"
 .assert US_MTPEND < (1 << 13) && US_MTPLAY < (1 << 13) && US_MTSTAT < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
+.assert US_MTARM < (1 << 13) && US_MTWAIT < (1 << 13) && US_MTLOOP < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
+
 .assert ::FGT_N_CIRCUITS = 6 && MT_N = 3 + 3 * ::FGT_N_CIRCUITS, error, "menu_music: one race song, WIN and LOSE a circuit"
 
 .pushseg
@@ -95,6 +108,15 @@ mt_circ:  .byte 0, 0, 0
           .byte 0, 1, 2, 3, 4, 5
 .assert * - mt_circ = MT_N, error, "menu_music: mt_circ is not one a piece"
 mt_fsong: .byte Song::title, Song::garage, Song::results   ; MTK_TITLE..RESULTS
+
+; --- the stings' replay counts (the bank tool's, from the compiled songs) --
+; TICK: ok — frames of picture, one table per console
+mt_sting_frames:
+    .include "fgt_sting_frames.inc"
+.assert * - mt_sting_frames = 8 * FGT_STING_BANKS, error, "menu_music: fgt_sting_frames.inc is not a word a console, sting and bank"
+MT_STING_LOSE = 2 * FGT_STING_BANKS     ; a byte offset: LOSE's words
+MT_STING_PAL  = 4 * FGT_STING_BANKS     ; ...and the PAL console's
+.assert FGT_STING_BANKS = 8, error, "menu_music: mt_arm's index takes 8 banks (ora of the bank's word)"
 
 ; --- strings (this bank; written a character at a time by mt_puts) --------
 mt_strs:
@@ -232,6 +254,8 @@ mt_ids:
 mt_status:
     .a16
     .i16
+    lda a:US_MTLOOP
+    bne @playing                        ; a sting's replay loading
     lda a:US_MTPEND
     beq @drv
     cmp #MT_STOP
@@ -249,6 +273,9 @@ mt_status:
     bcc @stopped
     rep #$20
     .a16
+@playing:
+    .a16
+    .i16
     lda #MTS_PLAYING
     rts
 @stopped:
@@ -282,6 +309,9 @@ mt_issue:
     cmp #MT_STOP
     bne @piece
     stz a:US_MTPLAY
+    stz a:US_MTARM
+    stz a:US_MTWAIT
+    stz a:US_MTLOOP
     sep #$20
     .a8
     lda #Song::BLANK
@@ -316,6 +346,50 @@ mt_issue:
     jsl mt_load_l
     rep #$20
     .a16
+    jsr mt_arm
+    sta a:US_MTARM
+    stz a:US_MTWAIT
+    rts
+
+; mt_arm: A = the replay count of the piece asked for (US_MTPLAY, its bank
+; the one ES_TAD_BANKS names): a sting's frames from fgt_sting_frames.inc
+; for this console, else 0. In/out A16 I16. Clobbers A, X.
+mt_arm:
+    .a16
+    .i16
+    ldx a:US_MTPLAY
+    lda f:mt_kind - 1, x                ; (the piece + 1)
+    and #255
+    cmp #MTK_WIN
+    bcc @none
+    beq :+
+    lda #MT_STING_LOSE
+    bra :++
+:   .a16
+    .i16
+    lda #0
+:   .a16
+    .i16
+    sta a:US_MT0
+    lda z:ES_RGN_PAL
+    and #255
+    beq :+
+    lda #MT_STING_PAL
+    ora a:US_MT0
+    sta a:US_MT0
+:   .a16
+    .i16
+    lda f:ES_TAD_BANKS_LONG
+    and #255
+    asl a
+    ora a:US_MT0                        ; (the bank's word: the bases are
+    tax                                 ; multiples of 16 bytes, 2 x 7 < 16)
+    lda f:mt_sting_frames, x
+    rts
+@none:
+    .a16
+    .i16
+    lda #0
     rts
 
 ; mt_find: the piece the driver was last asked for, in the bank loaded.
@@ -626,6 +700,9 @@ mt_enter_far:
     SF_ASSERT_WIDTH 16, 16, "mt_enter_far"
     stz a:US_MTPEND
     stz a:US_MTPLAY
+    stz a:US_MTARM
+    stz a:US_MTWAIT
+    stz a:US_MTLOOP
     jsr mt_find
     bcc :+
     sta z:US_MCUR
@@ -692,6 +769,7 @@ mt_tick_far:
 @play:
     .a16
     .i16
+    stz a:US_MTLOOP                     ; (a press is no replay: LOADING)
     lda z:US_MCUR
     inc a
     sta a:US_MTPEND
@@ -731,6 +809,7 @@ mt_tick_far:
 @stop:
     .a16
     .i16
+    stz a:US_MTLOOP
     lda #MT_STOP
     sta a:US_MTPEND
 @run:
@@ -749,6 +828,48 @@ mt_tick_far:
     stz a:US_MTPEND
     jsr mt_issue
 @shown:
+    .a16
+    .i16
+    ; ---- a sting: its count from the frame the driver plays it, then the
+    ; replay asked for (a request the player made first wins) ---------------
+    ; TICK: ok — frames of picture, the count's table is per console
+    lda a:US_MTARM
+    beq @count
+    sep #$20
+    .a8
+    jsl mt_loaded_l
+    bcc @armed8
+    jsl mt_playing_l
+    bcc @armed8
+    rep #$20
+    .a16
+    lda a:US_MTARM
+    sta a:US_MTWAIT
+    stz a:US_MTARM
+    stz a:US_MTLOOP                     ; (the replay plays: the driver's word again)
+    bra @drawn
+@armed8:
+    .a8
+    .i16
+    rep #$20
+    .a16
+    bra @drawn
+@count:
+    .a16
+    .i16
+    lda a:US_MTWAIT
+    beq @drawn
+    dec a
+    sta a:US_MTWAIT
+    bne @drawn
+    lda a:US_MTPEND
+    bne @drawn
+    lda a:US_MTPLAY
+    beq @drawn
+    sta a:US_MTPEND                     ; issued next frame: the loader is free
+    lda #1
+    sta a:US_MTLOOP
+@drawn:
     .a16
     .i16
     jsr mt_stat_draw

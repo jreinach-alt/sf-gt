@@ -2122,7 +2122,8 @@ $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
 
 FGT_INC := -I $(FGT_MAP) -I $(VROM) -I $(FGT) \
            $(foreach f,$(FGT_KIT) $(FGT_FEATS),-I engine/features/$(f)) \
-           -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A)
+           -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A) \
+           -I $(FGT_BANKX)
 # -g: line info in the object, for the debug file ld65 writes beside the ROM
 # (make rom0-check reads it); the image's bytes are the same without it
 FGT_INC += -g
@@ -2153,6 +2154,7 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) $(FGT_RECS) $(FGT_ENDFX) \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
+		$(FGT_BANKX)/fgt_sting_frames.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
 		$(VROM)/sf_asm.inc $(FGT_CFG) tools/fgt/exhirom_post.py | $(BUILD)
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
