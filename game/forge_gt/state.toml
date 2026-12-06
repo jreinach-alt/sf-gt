@@ -361,3 +361,15 @@ mcap    = "u16[5]"       # the car's ceilings (fgt_car_ceil): the most its
                          # parts can make of each level; the bars' cap mark
 mfit    = "u16"          # the car's class as a bit (1 << class index): a
                          # part fits it when its fgt_part_tab byte 6 has it
+# the music test (a DEBUG session's page, game/forge_gt/menu_music.asm); its cursor
+# is mcur (the piece, 0..20)
+mtpend  = "u16"          # a request waiting for the audio loader: the piece
+                         # + 1, MT_STOP (stop the music) or 0 (none)
+mtplay  = "u16"          # the piece + 1 last asked for (0: none, or stopped)
+mtstat  = "u16"          # the status line as last drawn ($FFFF: draw it)
+mtarm   = "u16"          # a sting asked for: its replay count, started when
+                         # the driver plays it (0: not a sting)
+                         # TICK: ok — frames of picture, a table per console (fgt_sting_frames.inc)
+mtwait  = "u16"          # the sting sounding: frames to its replay (0: none)
+                         # TICK: ok — frames of picture, a table per console (fgt_sting_frames.inc)
+mtloop  = "u16"          # 1: the replay is loading (the status stays PLAYING)

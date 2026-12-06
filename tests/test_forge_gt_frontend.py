@@ -1599,7 +1599,8 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
     cell's palette field): in an ordinary session SAVE in white, reachable by
     the cursor, and A saves; in a DEBUG session DEBUG MODE in the dim set
     (the one locked events use), the cursor never lands on it, and nothing
-    else on the menus says so."""
+    else on the menus says so (the row under it, MUSIC TEST, is the DEBUG
+    session's own item: test_forge_gt_musictest.py)."""
     dim = D.equates(D.ASSETS / "fgt_ui_pal.inc")["FGT_TEXT_DIM"]
     for debug in (False, True):
         with Session() as s:
@@ -1624,7 +1625,11 @@ def test_save_reads_debug_mode_greyed_and_out_of_reach_in_a_debug_session():
             if debug:
                 assert row[15:].rstrip() == " DEBUG MODE", row
                 assert attrs == [dim] * 10, f"DEBUG MODE is not greyed: {attrs}"
-                assert reached == {0, 1, 2, 3, 4}, f"the cursor reached {sorted(reached)}"
+                # (musictest) item 5 is MUSIC TEST, in the row under DEBUG
+                # MODE (tests/test_forge_gt_musictest.py): the cursor goes
+                # there, never to row 16
+                assert reached == {0, 1, 2, 3, 4, 5}, f"the cursor reached {sorted(reached)}"
+                assert s.text_rows()[18][15:].rstrip() in (" MUSIC TEST", ">MUSIC TEST")
                 assert "SAVE" not in s.text()
                 text = s.text()
                 assert text.count("DEBUG") == 1, "a second notice"

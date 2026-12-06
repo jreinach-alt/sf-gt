@@ -398,3 +398,49 @@ the race"), and it still holds them. The lesson: a test whose alignment
 encodes a timing model ("the load takes the same frames") breaks silently
 when the loader's pacing changes; check such premises when you change how a
 load is pumped.
+
+## musictest: the DEBUG session's MUSIC TEST page (2026-12-05)
+
+### A far-code file in `scenes/` is read as a scene (surprise, LOW)
+
+The page's code went first into `game/forge_gt/scenes/menu_music.asm`. The
+no-literals gate treats every file under `scenes/` as a scene and failed:
+"scene file 'menu_music' is not a scene in the symbol map". The file now
+sits in `game/forge_gt/` and the menu scene includes it. The Makefile's
+`FGT_ASM` lists only `main.asm` and `scenes/*.asm`, so the new file also had
+to be added there by hand; until it was, `make forge_gt` did not rebuild
+when the file changed (the md5 stayed the same after an edit). Nothing
+says either rule near the scene files. About 10 minutes.
+
+### Reusing another page's far thunks trips the width contract (clunky, LOW)
+
+The ending page's ROM0 thunks (`fgsh_set_l`, `menu_goto_l`, `fgen_sfx_l`)
+are exported without a CONTRACT block. Calling them from a second file made
+`make width-check` report contract-missing. The page has its own six short
+thunks. A shared, documented set of menu thunks for far pages would save the
+next page that. About 10 minutes.
+
+### rom0-check reads a `.word` of two far labels' difference as a far address (clunky, LOW)
+
+A `.word mt_s_x - mt_strs` string-offset table (both labels in FARCODE)
+was flagged as a 16-bit pointer to a far label. The value is an offset, not
+an address. The tables are now `.byte` tables of equates. About 10 minutes.
+
+### A short song loads within the A press (surprise, LOW)
+
+The test's first frame-by-frame watch started after the two-frame press. A
+song already in the loaded bank (LOSE pressed again) loads in a frame or two,
+so the loader's states were gone before the first read. The test now reads
+from the press's first frame on. About 5 minutes.
+
+### The driver tells the S-CPU nothing about a song's end (clunky, LOW)
+
+The owner asked that every piece loop in the music test, including the
+one-shot WIN and LOSE stings. The patched driver's APU ports carry only the
+command acknowledgement and the effect ids, so the 65816 cannot see that a
+song has ended. The page replays a sting after a frame count. The bank tool
+works the count out from the compiled song (`tad-compiler song -t` ticks
+times the song header's timer byte) and writes it beside the export
+(`banks_export/fgt_sting_frames.inc`). The tick table needs the compiler,
+and the compiler's duration line is rounded up to whole seconds, so reading
+an exact length takes two sources and a cross-check. About 20 minutes.

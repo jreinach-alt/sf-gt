@@ -306,6 +306,8 @@ def build(silent=False, out=None, quiet=False):
     with open(os.path.join(out, "report.json"), "w") as f:
         json.dump(report, f, indent=1)
         f.write("\n")
+    with open(os.path.join(out, STING_INC), "w") as f:
+        f.write(sting_frames_inc(banks, tc))
     if not quiet:
         total = sum(len(d) for _, d, _ in items) + len(loader) + len(driver)
         print("audio banks export -> %s" % out)
@@ -313,6 +315,105 @@ def build(silent=False, out=None, quiet=False):
               % (nb, len(items), total, used,
                  ", ".join("%s %d/%d" % (r.name, len(r.data), r.size) for r in regs)))
     return report
+
+
+# ---- the stings' lengths, for the music test's loop ------------------------
+# The win and lose stings play once (no loop point) and stop: at the race
+# flag that is what they are for. The music test (game/forge_gt/menu_music.asm)
+# plays every piece round and round, so it asks for a sting again once it is
+# over: after the sting's own length, read here from what the compiler made,
+# and STING_GAP_MS more, in frames of picture on each console.
+#
+# A song's length is its ticks times its tick clock. The ticks: the compiler's
+# tick-count table (`tad-compiler song -t`, the longest channel). The clock:
+# the timer value in the song data's header (byte 14, 0 meaning 256), the
+# value the driver runs; one tick is clock x 125 us (the S-SMP's 8 kHz timer).
+# A tempo change inside a song would make that product wrong; the compiler's
+# own duration line (whole seconds, rounded up) must agree with it, and the
+# export stops if it does not.
+STING_INC = "fgt_sting_frames.inc"
+STING_SONGS = ("win", "lose")
+STING_GAP_MS = 500         # after the last tick: the stings end on a rest of
+                           # a beat or two, so with this the echo (feedback
+                           # 48-52 of 128 on a 96-128 ms delay) and the
+                           # release are long gone before the sting starts again
+FRAME_HZ = (("NTSC", 21477272.727272 / 4 / (341 * 262 - 0.5)),
+            ("PAL", 21281370.0 / 4 / (341 * 312)))
+SONG_HEADER_TICK_TIMER = 14
+
+
+def sting_length_us(bdir, song, tc):
+    """(ticks, tick clock, microseconds) of a song of the bank compiled in
+    `bdir` (its <song>.bin, compile_bank's)."""
+    proj = os.path.join(os.path.abspath(bdir), "fgt.terrificaudio")
+    tmp = tempfile.mkdtemp(prefix="fgt_sting_")
+    try:
+        r = subprocess.run([tc, "song", "-t", "-o", os.path.join(tmp, "s.bin"), proj, song],
+                           capture_output=True, text=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if r.returncode:
+        raise SystemExit("audio_banks: tad-compiler song -t %s failed:\n%s%s" % (song, r.stdout, r.stderr))
+    row = re.search(r"^MML\s*\|(.*)$", r.stdout, re.M)
+    dur = re.search(r"^Duration: (\d+):(\d\d)$", r.stdout, re.M)
+    if not row or not dur:
+        raise SystemExit("audio_banks: no tick table for %s in %s:\n%s" % (song, bdir, r.stdout))
+    ticks = max(int(x) for x in re.findall(r"\d+", row.group(1)))
+    with open(os.path.join(bdir, song + ".bin"), "rb") as f:
+        clock = f.read()[SONG_HEADER_TICK_TIMER] or 256
+    us = ticks * clock * 125
+    shown = int(dur.group(1)) * 60 + int(dur.group(2))
+    if (us // 1000 + 999) // 1000 != shown:
+        raise SystemExit("audio_banks: %s in %s: %d ticks x %d x 125 us = %d us, but the compiler "
+                         "says %s:%s (a tempo change?)" % (song, bdir, ticks, clock, us,
+                                                           dur.group(1), dur.group(2)))
+    return ticks, clock, us
+
+
+def sting_frames(banks, tc):
+    """{(console, sting): [frames from the sting's first tick to its replay,
+    per bank in banks.json's order (0: no such sting in the bank)]}, and the
+    comment lines that say where each number comes from."""
+    lengths = {}
+    for b, rows, bdir in banks:
+        for song in STING_SONGS:
+            if song in AB.bank_song_names(b):
+                lengths[(b["name"], song)] = sting_length_us(bdir, song, tc)
+    out, notes = {}, []
+    for region, hz in FRAME_HZ:
+        for song in STING_SONGS:
+            words = []
+            for b, rows, bdir in banks:
+                if (b["name"], song) not in lengths:
+                    words.append(0)
+                    continue
+                ticks, clock, us = lengths[(b["name"], song)]
+                n = int(-(-((us + STING_GAP_MS * 1000) * hz) // 1_000_000))
+                words.append(n)
+                notes.append(";; %-4s %-4s %-6s %d ticks x %d x 125 us = %d ms, + %d ms: %d frames"
+                             % (region, song, b["name"], ticks, clock, us // 1000, STING_GAP_MS, n))
+            out[(region, song)] = words
+    return out, notes
+
+
+def sting_frames_inc(banks, tc):
+    """The music test's table: for each console (NTSC, PAL), each sting (win,
+    lose) and each bank in banks.json's order, the frames from the sting's
+    first tick to its replay (0: the bank has no such sting). 32 words."""
+    table, notes = sting_frames(banks, tc)
+    L = [";; GENERATED by tools/fgt/audio_banks.py export (audio_banks_export.py,",
+         ";; sting_frames_inc) -- do not edit. The music test's sting loop",
+         ";; (game/forge_gt/menu_music.asm): frames of picture from a sting's",
+         ";; first tick to its replay = ceil((its length + %d ms) x frame rate)." % STING_GAP_MS,
+         ";; TICK: ok -- frames of picture, one table per console",
+         ";; Words: [NTSC, PAL] x [win, lose] x [bank 0..%d]." % (len(banks) - 1),
+         "",
+         "FGT_STING_BANKS = %d" % len(banks),
+         ""] + notes + [""]
+    for region, _hz in FRAME_HZ:
+        for song in STING_SONGS:
+            L.append("  .word " + ", ".join(str(w) for w in table[(region, song)]) + "  ; %s %s" % (region, song))
+    return "\n".join(L) + "\n"
 
 
 def _pack_all(banks, ids, last, song_bank, song_mask, loader, driver, head):

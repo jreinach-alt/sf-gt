@@ -2037,7 +2037,7 @@ FGT_KIT    := scene_mgr input fade oam_sprites split_band region
 FGT_FEATS  := fgt_floor fgt_persp fgt_stream fgt_race fgt_snd fgt_sky fgt_text \
               fgt_text_bg fgt_text_pal fgt_cars fgt_hud fgt_fx fgt_screen \
               fgt_save fgt_show fgt_title fgt_end
-FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) \
+FGT_ASM    := $(FGT)/main.asm $(wildcard $(FGT)/scenes/*.asm) $(FGT)/menu_music.asm \
               $(foreach f,$(FGT_KIT) $(FGT_FEATS),$(wildcard engine/features/$(f)/*.asm))
 FGT_TABLES := $(FGT_A)/fgt_poses.bin $(FGT_MAP)/fgt_camera.inc $(FGT_MAP)/fgt_orbit.inc
 FGT_GAME   := $(FGT_A)/fgt_stats.bin $(FGT_MAP)/fgt_game.inc
@@ -2122,7 +2122,8 @@ $(FGT_MAP)/engine_state_globals.inc $(FGT_MAP)/symbol_map.json &: \
 
 FGT_INC := -I $(FGT_MAP) -I $(VROM) -I $(FGT) \
            $(foreach f,$(FGT_KIT) $(FGT_FEATS),-I engine/features/$(f)) \
-           -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A)
+           -I vendor/tad -I assets/fgt_audio/export -I $(FGT_A) \
+           -I $(FGT_BANKX)
 # -g: line info in the object, for the debug file ld65 writes beside the ROM
 # (make rom0-check reads it); the image's bytes are the same without it
 FGT_INC += -g
@@ -2153,6 +2154,7 @@ $(BUILD)/forge_gt.sfc: $(FGT_ASM) $(FGT)/forge_gt.inc \
 		$(FGT_LINES) $(FGT_GAME) $(FGT_ENGINE) $(FGT_RECS) $(FGT_ENDFX) \
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o \
 		vendor/tad/tad-audio.inc assets/fgt_audio/export/tad_audio_enums.inc \
+		$(FGT_BANKX)/fgt_sting_frames.inc \
 		$(VROM)/header.inc $(VROM)/init.inc $(VROM)/ppu_reset.inc \
 		$(VROM)/sf_asm.inc $(FGT_CFG) tools/fgt/exhirom_post.py | $(BUILD)
 	$(PY) allocator/no_literals.py --map $(FGT_MAP)/symbol_map.json $(FGT_ASM)
