@@ -444,3 +444,37 @@ times the song header's timer byte) and writes it beside the export
 (`banks_export/fgt_sting_frames.inc`). The tick table needs the compiler,
 and the compiler's duration line is rounded up to whole seconds, so reading
 an exact length takes two sources and a cross-check. About 20 minutes.
+
+## int25 audit-1 (2026-12-05)
+
+### A screenshot spends a frame with the pads released (surprise, MEDIUM)
+
+`Machine.take_screenshot` advances one emulated frame with both pads
+released, and the PNG holds the frame before that advance. A capture loop
+that held B across "advance, screenshot" sent B, release, B: the music
+test's STOP and then BACK, which read at first as the page leaving on one
+press — a game bug that was not there. Frame-by-frame captures also sampled
+only every other frame until the loop counted the screenshot's frame as its
+advance. Nothing in `fgt_drive.Session.screenshot` says so. About 30 minutes.
+
+### The uninitialised-read check only sees reads still unwritten at the end (surprise, MEDIUM)
+
+`get_uninitialized_reads` lists addresses read before any write *and still
+never written when it is asked*. A byte read uninitialised and written a
+frame later drops out of the list, so the frontend module's check passed
+while Mesen's log showed 83 such reads on the card path (audit-1 F2).
+Sampling the list during a transition, or reading Mesen's
+"Uninitialized memory read" log lines, catches them. About 20 minutes.
+
+### A whole-VRAM comparison breaks on any VRAM re-placement (clunky, LOW)
+
+`test_home_outside_a_debug_session_is_int24s` compares all of VRAM with
+int24's. The transitions branch moved the menu's maps, so the merge fails
+it although HOME is unchanged; proving that took a region-by-region compare
+through two symbol maps. About 15 minutes.
+
+### The superforge MCP server did not connect (clunky, LOW)
+
+The session's `superforge` MCP server closed its connection at start, so
+every check went through hand-written MesenRunner / `fgt_drive` scripts.
+About 5 minutes.
