@@ -123,29 +123,138 @@ def wait_racing(s: Session, extra: int):
     s.m.advance(extra)
 
 
+class Watch:
+    """The power-on rule, watched through the whole session (int25 audit-1
+    F2), with the stage then running named for every find. Two of Mesen's
+    own detectors, read after EVERY frame:
+
+      * its debugger log, which names a CPU read of a byte nothing has
+        written yet at the moment of the read ("[CPU] Uninitialized memory
+        read: $00006D") — exact even when the same instruction or frame then
+        writes it (`inc` of an unset counter, a flag read then cleared);
+      * its per-address access counters (armed from power-on): work RAM,
+        VRAM, OAM or CGRAM read while its WriteCounter is 0 — the PPU's and
+        DMA's side too, which the CPU log does not see.
+
+    A find stays recorded when the byte is written later. The end-of-walk
+    list (get_uninitialized_reads) is "as of now": a byte read before its
+    first write and written afterwards drops out of it, which is how the
+    card path's reads went unseen. Installed by wrapping the session's
+    Machine.advance in one-frame steps (the same emulation: the pads are
+    latched per frame either way)."""
+
+    LOG_LINE = "Uninitialized memory read: $"
+
+    def __init__(self, s: Session, stage: str):
+        import ctypes
+        import numpy as np                     # (after the core is loaded: fgt_drive)
+        import machine
+        self.np, self.mr, self.s, self.stage = np, machine._mr, s, stage
+        self.frame = 0
+        self.found = []                        # (stage, frame, memory, address)
+        self.types = list(self.mr.UNINIT_DETECT_MEMORY_TYPES)
+        m = s.m
+        self.bufs = {mt: (self.mr._AddressCounters * m.get_memory_size(mt))() for mt in self.types}
+        self.seen = {mt: np.zeros(m.get_memory_size(mt), bool) for mt in self.types}
+        self.dt = np.dtype([("rs", "<u8"), ("ws", "<u8"), ("es", "<u8"),
+                            ("r", "<u4"), ("w", "<u4"), ("e", "<u4")], align=True)
+        assert self.dt.itemsize == ctypes.sizeof(self.mr._AddressCounters)
+        m._lib.GetDebuggerLog.restype = None
+        m._lib.GetDebuggerLog.argtypes = [ctypes.c_char_p, ctypes.c_uint32]
+        self.logbuf = ctypes.create_string_buffer(1 << 20)
+        self.log = self.log_lines()           # (an earlier session's lines: not this one's)
+        step = m.advance
+
+        def advance(frames: int = 1, pad1=None, pad2=None):
+            for _ in range(frames):
+                step(1, pad1=pad1, pad2=pad2)
+                self.sample()
+            return m
+        m.advance = advance
+        self.sample()
+
+    def log_lines(self) -> list:
+        self.s.m._lib.GetDebuggerLog(self.logbuf, len(self.logbuf))
+        return [ln for ln in self.logbuf.value.decode(errors="replace").split("\n") if self.LOG_LINE in ln]
+
+    def sample(self):
+        np = self.np
+        self.frame += 1
+        cur = self.log_lines()
+        if cur[:len(self.log)] == self.log:
+            new = cur[len(self.log):]
+        else:                                  # (the log was reset, or rolled over)
+            new = [ln for ln in cur if ln not in set(self.log)]
+        self.log = cur
+        self.found += [(self.stage, self.frame, "CPU", int(ln.split("$")[-1], 16)) for ln in new]
+        for mt in self.types:
+            buf = self.bufs[mt]
+            self.s.m._lib.GetMemoryAccessCounts(0, len(buf), int(mt), buf)
+            a = np.frombuffer(buf, dtype=self.dt)
+            new = (a["w"] == 0) & (a["r"] > 0) & ~self.seen[mt]
+            if new.any():
+                self.seen[mt] |= new
+                self.found += [(self.stage, self.frame, mt.name, int(x)) for x in np.flatnonzero(new)]
+
+    def report(self) -> list:
+        """The finds, an entry per stage and detector, work-RAM addresses
+        named through the build's symbol map."""
+        import play
+        sm = play.load_map()
+        spans = [(e["start"], e["size"], e["sym"]) for e in sm["globals"] if e.get("class") in ("wram", "dp")]
+        spans += [(e["start"], e["size"], e["sym"]) for sc in sm["scenes"].values()
+                  for e in sc["placements"] if e.get("class") in ("wram", "dp")]
+
+        def wram(a):
+            hit = sorted({f"{sym}+{a - st}" for st, n, sym in spans if st <= a < st + n})
+            return f"{a:#07x}" + (f" ({'/'.join(hit)})" if hit else "")
+
+        def name(mem, a):
+            if mem == "SnesWorkRam":
+                return wram(a)
+            bank, off = a >> 16, a & 0xFFFF
+            if mem == "CPU" and bank in (0x7E, 0x7F):
+                return f"${a:06X} " + wram(((bank - 0x7E) << 16) | off)
+            if mem == "CPU" and not bank & 0x40 and off < 0x2000:
+                return f"${a:06X} " + wram(off)
+            return f"${a:06X}"
+        out = {}
+        for stage, fr, mem, a in self.found:
+            out.setdefault((stage, mem), []).append((fr, a))
+        return [f"{stage}: {mem} {len(v)} address(es) from frame {v[0][0]}: "
+                f"{', '.join(name(mem, a) for _f, a in v[:8])}"
+                for (stage, mem), v in out.items()]
+
+
 @pytest.fixture(scope="module")
 def journey():
     import test_forge_gt_ending as E
     out = {}
-    with Session() as s:
+    with Session(uninit=True) as s:
         g = s.g
+        w = Watch(s, "power-on, the intro, the title")
+        out["watch"] = w
         g.pass_intro(at=60)
         s.m.advance(300)                             # the title's song well in
+        w.stage = "title -> DRIVERS (the card)"
         out["title"] = record(s, {"start": True},
                               lambda s: s.g.scene() == D.SCENE_MENU and settled(s),
                               mash={"start": True, "a": True})
         out["title_page"] = s.u8("US_PAGE")
+        w.stage = "DRIVERS -> NEW DRIVER -> HOME"
         g.pick_driver(0, "JRX")
         g.poke_career(credits=500000, model=7, parts=0, prog=E.GF)
         s.m.advance(120)
         g.home_pick(0)                               # EVENTS
         s.m.advance(60)
+        w.stage = "EVENTS -> race"
         out["race"] = record(s, {"a": True},
                              lambda s: s.g.scene() == D.SCENE_RACE and settled(s),
                              mash={"a": True})
         wait_racing(s, 120)
         g.tap("start", settle=8)                      # the pause: RESTART RACE
         g.tap("down", settle=8)
+        w.stage = "pause: RESTART RACE"
         out["restart"] = record(s, {"a": True},
                                 lambda s: s.g.scene() == D.SCENE_RACE and s.u8("ES_SM_CTL", None, 2) == 0
                                 and settled(s))
@@ -153,9 +262,11 @@ def journey():
         g.tap("start", settle=8)                      # the pause: EXIT TO MENU
         for _ in range(2):
             g.tap("down", settle=8)
+        w.stage = "pause: EXIT TO MENU (the card)"
         out["exit"] = record(s, {"a": True},
                              lambda s: s.g.scene() == D.SCENE_MENU and settled(s))
         out["exit_page"] = s.u8("US_PAGE")
+        w.stage = "EVENTS -> race, to the flag"
         g.tap("a", settle=2)                           # event 0 again, home on its laps
         g.wait_scene(D.SCENE_RACE, settle=2)
         wait_racing(s, 30)
@@ -169,9 +280,11 @@ def journey():
             s.m.advance(1)
             out["sting"].append(frame(s))
             assert len(out["sting"]) < 3000
+        w.stage = "race -> RESULTS (the card)"
         out["results"] = record(s, None, lambda s: s.g.scene() == D.SCENE_MENU and settled(s))
         out["results_page"] = s.u8("US_PAGE")
         s.m.advance(60)
+        w.stage = "RESULTS -> EVENTS"
         out["events"] = record(s, {"a": True},                 # RESULTS -> EVENTS: a song only
                                lambda s: s.u8("US_PAGE") != E.MP_RESULTS and settled(s))
         out["events_page"] = s.u8("US_PAGE")
@@ -296,3 +409,42 @@ def test_presses_during_a_fade_start_nothing_more(journey):
     assert changes == 1, f"menu -> race changed scene {changes} times"
     pages = {r["page"] for r in journey["title"] if r["scene"] == D.SCENE_MENU}
     assert pages == {play.MP_FILE}, f"pages shown after the title: {pages}"
+
+
+def test_no_byte_is_read_before_it_is_written_through_the_transitions(journey):
+    """The power-on rule across every transition, checked on EVERY frame
+    (Watch), not only at the end: title -> DRIVERS through the LOADING card,
+    NEW DRIVER -> HOME, EVENTS -> race, the pause's RESTART RACE and EXIT TO
+    MENU (the card), race -> RESULTS (the card), RESULTS -> EVENTS (the
+    journey); and, in a DEBUG session of its own, HOME -> MUSIC TEST, a piece
+    in the title's bank played and stopped, and B back to HOME through the
+    card. int25's card path read US_MTICK and the bars' buffer before the
+    menu first wrote them (audit-1 F2), which the end-of-walk list cannot
+    see: both were written later."""
+    import play
+    import test_forge_gt_musictest as MT
+    import test_fgt_audio_banks as AB
+    finds = journey["watch"].report()
+    with Session(uninit=True) as s:
+        w = Watch(s, "DEBUG: power-on, the title, HOME, MUSIC TEST")
+        MT.open_music_test(s)
+        w.stage = "MUSIC TEST: NO. 01 TITLE (the title's bank), played and stopped"
+        MT.go_to(s, 0)
+        MT.press_and_watch(s, "TITLE")
+        s.m.advance(2, pad1={"b": True})
+        for _ in range(120):
+            s.m.advance(1)
+            if MT.stat(s) == "STOPPED":
+                break
+        assert MT.stat(s) == "STOPPED"
+        w.stage = "MUSIC TEST -> HOME (B: the card)"
+        s.m.advance(2, pad1={"b": True})
+        for _ in range(1500):
+            s.m.advance(1)
+            if s.u8("US_PAGE") == play.MP_HOME and AB.screen_settled(s):
+                break
+        else:
+            raise AssertionError("B from the music test never came home")
+        s.m.advance(60)
+        finds += w.report()
+    assert not finds, "read before written:\n  " + "\n  ".join(finds)

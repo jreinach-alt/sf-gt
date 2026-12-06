@@ -478,3 +478,31 @@ through two symbol maps. About 15 minutes.
 The session's `superforge` MCP server closed its connection at start, so
 every check went through hand-written MesenRunner / `fgt_drive` scripts.
 About 5 minutes.
+
+## int25 remediation (2026-12-05)
+
+### Sampling the access counters every frame still misses an `inc` of an unset byte (surprise, MEDIUM)
+
+audit-1's advice was to sample `get_uninitialized_reads` during a transition.
+A first `Watch` in `tests/test_fgt_transitions.py` read Mesen's access
+counters after every frame and found 80 of the card path's 83 reads: it
+missed `US_MTICK` and the bars' dirty flag. `inc z:US_MTICK` reads and writes
+in one instruction, and the NMI reads the flag and then clears it in the
+same VBlank, so the WriteCounter is already non-zero at the next sample.
+Mesen's debugger log (`GetDebuggerLog`, the "[CPU] Uninitialized memory
+read" lines) names every read at the moment it happens. `Machine` does not
+wrap it, so the test calls the core directly. About 25 minutes.
+
+### Importing numpy before MesenCore segfaults (surprise, LOW)
+
+A probe script that imported numpy before `fgt_drive` crashed in
+`mesen_runner`'s import-time `CDLL` of MesenCore.so. Import `fgt_drive`
+(or `machine`) first, as `test_forge_gt_frontend` already does. MesenCore
+also takes the process's stdout and stderr, so the crash printed nothing
+until faulthandler wrote to a file. About 10 minutes.
+
+### There is no `make zp-check` for the GT build (clunky, LOW)
+
+The brief asked for `make width-check cleanroom zp-check`. This tree's
+Makefile has no `zp-check` target, so only width-check and cleanroom ran.
+About 2 minutes.

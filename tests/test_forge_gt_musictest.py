@@ -194,12 +194,55 @@ def _pad_home(rom: Path, shot: Path) -> dict:
     return out
 
 
+# What HOME shows, by the menu's VRAM placements (each build's symbol map, so a
+# build that re-places a region is compared where it put it): the image (BG1),
+# the panels (BG2) and the text (BG3) — their characters whole and their maps'
+# first 28 rows, the 224 lines on screen — and the turntable's sprite
+# characters. The LOADING card's maps (card, lines) are not on HOME's layers
+# (TM), nor are the maps' last four rows: leftovers there are no change to HOME.
+HOME_REGIONS = {"ES_V_FGT_SCR_CHR": None, "ES_V_FGT_PAN_CHR": None, "ES_V_FGT_TXT_CHR": None,
+                "ES_V_FGT_SH_CHR": None, "ES_V_FGT_SCR_MAP": 32 * 28, "ES_V_FGT_PAN_MAP": 32 * 28,
+                "ES_V_FGT_TXT_MAP": 32 * 28}
+
+
+def menu_vram(symmap: dict) -> dict:
+    """{symbol: (first word, words)} of the menu scene's VRAM placements."""
+    return {e["sym"]: (e["start"], e["size"]) for e in symmap["scenes"]["menu"]["placements"]
+            if e.get("class") == "vram"}
+
+
+def base_symbol_map(rom: Path) -> dict:
+    """The base image's symbol map: FGT_BASE_MAP, else `<rom stem>.symbol_map.json`
+    or `symbol_map.json` beside the image."""
+    import json
+    cands = [os.environ.get("FGT_BASE_MAP"), rom.with_suffix(".symbol_map.json"), rom.parent / "symbol_map.json"]
+    for c in cands:
+        if c and Path(c).is_file():
+            return json.loads(Path(c).read_text())
+    pytest.fail(f"no symbol map for {rom.name}: set FGT_BASE_MAP, or put it beside the image as "
+                f"{rom.with_suffix('.symbol_map.json').name} (HOME's VRAM is compared region by region)")
+
+
+def home_shows(pad: dict, symmap: dict) -> dict:
+    """What HOME displays, from one _pad_home run: the picture, CGRAM, OAM, and
+    each HOME_REGIONS region's displayed words, found through `symmap`."""
+    out = {k: pad[k] for k in ("shot", "cgram", "oam")}
+    where = menu_vram(symmap)
+    for sym, words in HOME_REGIONS.items():
+        start, size = where[sym]
+        n = size if words is None else words
+        out[sym] = pad["vram"][start * 2:(start + n) * 2]
+    return out
+
+
 def test_home_outside_a_debug_session_is_int24s(built, tmp_path):
     """The owner: nothing announces debug mode outside it. HOME of an
     ordinary session, the cursor on SAVE: the same pad script on this ROM
-    and on int24's gives the same VRAM, CGRAM, OAM and picture (with
-    FGT_BASE_ROM); always, the picture and the text map are int24's
-    (HOME_MD5, recorded from that image)."""
+    and on int24's (FGT_BASE_ROM, its symbol map beside it or FGT_BASE_MAP)
+    gives the same picture, CGRAM, OAM, and the same contents in every VRAM
+    region HOME displays, each located through its own build's symbol map
+    (int25 moved the menu's maps; HOME_REGIONS); always, the picture and the
+    text map are int24's (HOME_MD5, recorded from that image)."""
     new = _pad_home(D.ROM, tmp_path / "home_new.png")
     with Session() as s:                     # (the same script, read through the symbol map)
         for n, b in PAD_HOME:
@@ -211,11 +254,15 @@ def test_home_outside_a_debug_session_is_int24s(built, tmp_path):
         tmd5 = text_md5(s)
     base = os.environ.get("FGT_BASE_ROM")
     if base:
-        old = _pad_home(Path(base), tmp_path / "home_base.png")
-        for k in ("vram", "cgram", "oam", "shot"):
-            diff = [i for i, (x, y) in enumerate(zip(old[k], new[k])) if x != y]
+        import json
+        old = home_shows(_pad_home(Path(base), tmp_path / "home_base.png"), base_symbol_map(Path(base)))
+        cur = home_shows(new, json.loads((D.GEN / "symbol_map.json").read_text()))
+        for k in old:
+            assert len(old[k]) == len(cur[k]), f"HOME's {k}: {len(old[k])} bytes on the base, {len(cur[k])} here"
+            diff = [i for i, (x, y) in enumerate(zip(old[k], cur[k])) if x != y]
             assert not diff, f"HOME's {k} differs from {Path(base).name} at {len(diff)} byte(s), first {diff[:8]}"
-        print(f"\nHOME compared byte for byte with {Path(base).name}: VRAM, CGRAM, OAM, picture equal")
+        print(f"\nHOME compared byte for byte with {Path(base).name}: picture, CGRAM, OAM and "
+              f"{', '.join(HOME_REGIONS)} equal")
     smd5 = hashlib.md5(new["shot"]).hexdigest()[:8]
     print(f"\nHOME: picture md5 {smd5}, text map md5 {tmd5}")
     assert smd5 == HOME_MD5["shot"], f"HOME's picture is not int24's ({smd5})"
