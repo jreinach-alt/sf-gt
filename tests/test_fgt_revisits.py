@@ -442,6 +442,14 @@ RV_SUM, RV_PB = INC["RV_SUM"], INC["RV_PB"]
 RV_SIZE = RV_PB + 6 * 2                               # forge_gt.inc RV_SIZE (an expression)
 CR_SIZE = CR_TAB + 12 * CR_REC
 OLD_CR_SIZE = CR_TAB + 6 * CR_REC                    # int19's: a record a circuit
+LR_TAB = INC["LR_TAB"]                               # (int26) the per-level tables
+LR_SIZE = LR_TAB + len(C.LEVEL_NAMES) * 12 * CR_REC
+
+
+def normal_records(rec: bytes) -> list:
+    """(int26) NORMAL's table of the per-level block: (ticks, initials) a layout."""
+    return [(struct.unpack_from("<H", rec, LR_TAB + t * CR_REC)[0],
+             rec[LR_TAB + t * CR_REC + 2:LR_TAB + t * CR_REC + 5].decode()) for t in range(12)]
 
 
 def words(b: bytes) -> tuple:
@@ -464,16 +472,19 @@ def believed(block: bytes, magic: str, sum_at: int, first: int) -> bool:
 
 
 def test_twelve_course_record_seeds_one_a_layout():
-    """rec_seeds.py seeds a record for every layout, each from the rivals
-    designed for ITS events — a revisit's from its own event's fields on its
-    own lines — and the ROM includes exactly the tool's output."""
+    """rec_seeds.py seeds a record for every layout at every level (int26),
+    each from the rivals designed for ITS events — a revisit's from its own
+    event's fields on its own lines — and the ROM includes exactly the tool's
+    output."""
     import rec_seeds
-    seeds = rec_seeds.seeds()
-    assert len(seeds) == 12
+    tabs = rec_seeds.seeds()
+    assert len(tabs) == len(C.LEVEL_NAMES)
     assert (D.GEN / "fgt_records.inc").read_text() == rec_seeds.inc_text()
-    for t, (_ticks, _who, how) in enumerate(seeds):
-        ev = how.split(": ")[1].split(" NORMAL")[0].split(" HARD")[0]
-        assert [e[1] for e in C.EVENTS if e[0] == ev] == [t], (t, how)
+    for seeds in tabs:
+        assert len(seeds) == 12
+        for t, (_ticks, _who, how) in enumerate(seeds):
+            ev = how.split(": ")[1].split(" rival")[0]
+            assert [e[1] for e in C.EVENTS if e[0] == ev] == [t], (t, how)
 
 
 def test_an_int19_career_loads_unchanged_and_a_revisit_keeps_its_own_best():
@@ -481,7 +492,8 @@ def test_an_int19_career_loads_unchanged_and_a_revisit_keeps_its_own_best():
     the 40-byte course-record block (six records) after them, and nothing
     past it. Powered on, the career loads byte for byte (its battery copy
     unchanged, its first-visit bests kept) with no revisit best; the course
-    records are re-seeded, twelve (the old block fails the new size's sum).
+    records are re-seeded, every level's twelve (the old block fails the
+    76-byte table's sum, so nothing of it is moved in: int26).
     A race on a revisit (PRO TROPHY 1, cut to one lap) sets THAT layout's best
     in the career's revisit block (US_RVPB, then the battery's fgt_rvpb_ram,
     stamped), leaves the career's first-visit bests as they were, and the
@@ -516,10 +528,9 @@ def test_an_int19_career_loads_unchanged_and_a_revisit_keeps_its_own_best():
         assert bytes(s.g.sav()) == bytes(career), "the career did not load as it was"
         rv = s.m.read_bytes(W, s.at("US_RVPB"), RV_SIZE)
         assert words(rv)[RV_PB // 2:] == (0,) * 6, f"an int19 career has revisit bests: {rv.hex()}"
-        rec = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
-        got = [(struct.unpack_from("<H", rec, CR_TAB + t * CR_REC)[0],
-                rec[CR_TAB + t * CR_REC + 2:CR_TAB + t * CR_REC + 5].decode()) for t in range(12)]
-        assert got == [(t, w) for t, w, _h in rec_seeds.seeds()], "the records were not re-seeded"
+        rec = s.m.read_bytes(W, s.at("US_REC"), LR_SIZE)
+        assert normal_records(rec) == [(t, w) for t, w, _h in rec_seeds.seeds()[0]], \
+            "the records were not re-seeded"
         # ---- a revisit race, one lap -----------------------------------------
         s.g.enter_event(ev, settle=2)
         s.m.write_bytes(W, s.at("US_LAPS"), bytes([1]))
@@ -538,12 +549,11 @@ def test_an_int19_career_loads_unchanged_and_a_revisit_keeps_its_own_best():
         assert struct.unpack_from("<6H", raw, base + SV_PB) == (3003, 0, 2500, 0, 0, 4100)
         assert raw[base + SV_SIZE:rec_at] == bytes(noise[base + SV_SIZE:rec_at]), \
             "the other two slots were written"
-        rec = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
-        seed6 = rec_seeds.seeds()[6][0]
+        rec = normal_records(s.m.read_bytes(W, s.at("US_REC"), LR_SIZE))     # (a NORMAL career)
+        seed6 = rec_seeds.seeds()[0][6][0]
         want6 = min(seed6, lap)
-        assert struct.unpack_from("<H", rec, CR_TAB + 6 * CR_REC)[0] == want6
-        assert struct.unpack_from("<H", rec, CR_TAB + 0 * CR_REC)[0] == rec_seeds.seeds()[0][0], \
-            "the first visit's record moved"
+        assert rec[6][0] == want6
+        assert rec[0][0] == rec_seeds.seeds()[0][0][0], "the first visit's record moved"
         shot = Path.home() / "gt_resume" / "revisits_shots"
         s.screenshot(shot / "pro_trophy_1_results_revisit_best.png")
     with Session(battery="keep") as s:

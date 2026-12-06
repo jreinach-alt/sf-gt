@@ -52,12 +52,16 @@ INC = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 SAVE_VERSION = INC["FGT_SAVE_VERSION"]
 SV_SIZE, SV_PB, SV_NAME, SV_CARS, SV_CAR = INC["SV_SIZE"], INC["SV_PB"], INC["SV_NAME"], 12, 8
 SV_OPT = INC["SV_OPT"]
-CR_SUM, CR_TAB, CR_REC = INC["CR_SUM"], INC["CR_TAB"], INC["CR_REC"]
-CR_SIZE = CR_TAB + len(CAT.TRACK_NAMES) * CR_REC
+CR_REC = INC["CR_REC"]
+# (int26) the course records: a table a difficulty level (forge_gt.inc LR_*)
+LR_SUM, LR_TAB = INC["LR_SUM"], INC["LR_TAB"]
+LR_LEVEL = len(CAT.TRACK_NAMES) * CR_REC
+LR_SIZE = LR_TAB + len(CAT.LEVEL_NAMES) * LR_LEVEL
+LREC_VERSION = INC["FGT_LREC_VERSION"]
 RES_NEW_PB, RES_NEW_CR = INC["RES_NEW_PB"], INC["RES_NEW_CR"]
 assert (RES_NEW_PB, RES_NEW_CR) == (1, 2), "forge_gt.inc: the banner bits (read as plain numbers)"
 MAGIC_WORD = ord("F") | SAVE_VERSION << 8
-REC_MAGIC_WORD = ord("R") | SAVE_VERSION << 8
+REC_MAGIC_WORD = ord("L") | LREC_VERSION << 8      # (int26) the per-level block's own
 CODE = ["left", "up", "down", "right", "up", "down", "right", "up", "l", "r"]
 LAPS_EVENT = 4                      # STREET CUP 2: RED MESA, three laps
 SHOTS = SUPERFORGE / "build" / "fgt" / "laptimes_shots"
@@ -90,16 +94,16 @@ def believed(block: bytes) -> bool:
 
 
 def rec_believed(block: bytes) -> bool:
-    """The course-record block's rule: magic 'R' + the version, a checksum =
-    the magic plus every word from CR_TAB on."""
+    """The course-record block's rule (int26: the per-level block): magic 'L'
+    + FGT_LREC_VERSION, a checksum = the magic plus every word from LR_TAB on."""
     w = words(block)
-    return block[:2] == bytes([ord("R"), SAVE_VERSION]) and \
-        (REC_MAGIC_WORD + sum(w[CR_TAB // 2:])) & 0xFFFF == w[CR_SUM // 2]
+    return block[:2] == bytes([ord("L"), LREC_VERSION]) and \
+        (REC_MAGIC_WORD + sum(w[LR_TAB // 2:])) & 0xFFFF == w[LR_SUM // 2]
 
 
 def stamp_rec(block: bytearray) -> bytes:
-    block[0:2] = bytes([ord("R"), SAVE_VERSION])
-    struct.pack_into("<H", block, CR_SUM, (REC_MAGIC_WORD + sum(words(bytes(block))[CR_TAB // 2:])) & 0xFFFF)
+    block[0:2] = bytes([ord("L"), LREC_VERSION])
+    struct.pack_into("<H", block, LR_SUM, (REC_MAGIC_WORD + sum(words(bytes(block))[LR_TAB // 2:])) & 0xFFFF)
     return bytes(block)
 
 
@@ -109,9 +113,14 @@ def stamp_career(block: bytearray) -> bytes:
     return bytes(block)
 
 
-def record(block: bytes, track: int) -> tuple:
-    """(ticks, initials) of one circuit in a course-record block."""
-    at = CR_TAB + track * CR_REC
+def rec_at(track: int, level: int = 0) -> int:
+    return LR_TAB + level * LR_LEVEL + track * CR_REC
+
+
+def record(block: bytes, track: int, level: int = 0) -> tuple:
+    """(ticks, initials) of one layout at one level (NORMAL by default: these
+    tests' careers are NORMAL's) in a course-record block."""
+    at = rec_at(track, level)
     return struct.unpack_from("<H", block, at)[0], block[at + 2:at + 5].decode()
 
 
@@ -128,8 +137,8 @@ def slot(s: Session, n: int) -> bytes:
 
 
 def recs(s: Session) -> bytes:
-    at = s.at("ES_S_FGT_REC_RAM")
-    return s.battery_bytes()[at:at + CR_SIZE]
+    at = s.at("ES_S_FGT_LREC_RAM")
+    return s.battery_bytes()[at:at + LR_SIZE]
 
 
 def board(s: Session) -> dict:
@@ -232,7 +241,7 @@ def test_the_board_shows_every_lap_the_quickest_in_gold_and_the_total(probes):
     assert pb(sav, track) == min(split), "a first race here is the career's best"
     assert rows[8][16:29] == "PERSONAL BEST" and rows[9][22:29] == fmt(pb(sav, track))
     t, who = record(rec, track)
-    assert rows[11][16:29] == "COURSE RECORD" and rows[12][16:29] == f"{who}   {fmt(t)}"
+    assert rows[11][16:29] == "NORMAL RECORD" and rows[12][16:29] == f"{who}   {fmt(t)}"
     want = ["NEW PERSONAL BEST"] + (["NEW COURSE RECORD"] if p["res_rec"] & RES_NEW_CR else [])
     assert [rows[r].strip() for r in (17, 18) if rows[r].strip()] == want
     assert all(a == colours["FGT_TEXT_GOLD"] for a, ch in zip(attrs[17][7:24], rows[17][7:24]) if ch != " ")
@@ -297,15 +306,16 @@ def test_a_personal_best_is_saved_survives_a_power_cycle_and_a_slower_race_keeps
 
 
 def slow_records(s: Session, track: int, ticks: int, who: bytes) -> bytes:
-    """The battery as it stands with one circuit's course record replaced (a
-    test aid, stamped by the block's own rule): something a stock car beats."""
+    """The battery as it stands with one circuit's NORMAL course record
+    replaced (a test aid, stamped by the block's own rule): something a stock
+    car beats."""
     raw = bytearray(s.battery_bytes())
-    at = s.at("ES_S_FGT_REC_RAM")
-    block = bytearray(raw[at:at + CR_SIZE])
+    at = s.at("ES_S_FGT_LREC_RAM")
+    block = bytearray(raw[at:at + LR_SIZE])
     assert rec_believed(bytes(block)), "the course records were not on the battery"
-    struct.pack_into("<H", block, CR_TAB + track * CR_REC, ticks)
-    block[CR_TAB + track * CR_REC + 2:CR_TAB + track * CR_REC + 5] = who
-    raw[at:at + CR_SIZE] = stamp_rec(block)
+    struct.pack_into("<H", block, rec_at(track), ticks)
+    block[rec_at(track) + 2:rec_at(track) + 5] = who
+    raw[at:at + LR_SIZE] = stamp_rec(block)
     return bytes(raw)
 
 
@@ -329,7 +339,8 @@ def test_a_course_record_set_by_one_career_shows_for_another_and_survives_a_powe
         assert record(recs(s), track) == (min(split), "ONE") and rec_believed(recs(s))
         assert b["cr"] == f"ONE   {fmt(min(split))}"
         shot(s, "board_both_banners.png")
-        others = [record(recs(s), t) for t in range(len(CAT.TRACK_NAMES)) if t != track]
+        others = [record(recs(s), t, lv) for lv in range(len(CAT.LEVEL_NAMES))
+                  for t in range(len(CAT.TRACK_NAMES)) if (t, lv) != (track, 0)]
         kept = recs(s)
     with Session(battery="keep") as s:            # power off and on
         g = s.g
@@ -343,26 +354,29 @@ def test_a_course_record_set_by_one_career_shows_for_another_and_survives_a_powe
         assert b["cr"] == f"ONE   {fmt(min(split))}", f"TWO's board shows {b['cr']!r}"
         assert [t for t, _a in b["banners"]] == ["NEW PERSONAL BEST"], b["banners"]
         assert recs(s) == kept, "a slower lap moved the record"
-        assert [record(recs(s), t) for t in range(len(CAT.TRACK_NAMES)) if t != track] == others
+        assert [record(recs(s), t, lv) for lv in range(len(CAT.LEVEL_NAMES))
+                for t in range(len(CAT.TRACK_NAMES)) if (t, lv) != (track, 0)] == others
         shot(s, "board_record_on_another_career.png")
 
 
 def test_a_new_cartridge_holds_the_seeded_course_records():
     """A battery that has never held this format (noise) gets its course
     records from the seeds — worked out here, now, from the design data by
-    the seed tool (each circuit's quickest designed rival lap + the margin,
-    that rival's driver's initials) — written once the first career is saved,
-    stamped by the block's rule."""
+    the seed tool (int26: at each level, each layout's quickest rival lap in
+    that level's field - 3 ticks, that rival's driver's initials) — written
+    once the first career is saved, stamped by the block's rule."""
     want = rec_seeds.seeds()
     with Session() as s:
-        at = s.at("ES_S_FGT_REC_RAM")
+        at = s.at("ES_S_FGT_LREC_RAM")
         s.g.boot_to_home(name="NEW")
         block = recs(s)
         assert rec_believed(block), f"the record block was not written: {block.hex()}"
-        for t, (ticks, who, how) in enumerate(want):
-            assert record(block, t) == (ticks, who), f"{CAT.TRACK_NAMES[t]}: {record(block, t)}, seed {how}"
-            assert block[CR_TAB + t * CR_REC + 5] == 0
-        assert s.m.read_bytes(W, s.at("US_REC"), CR_SIZE) == block
+        for lv, row in enumerate(want):
+            for t, (ticks, who, how) in enumerate(row):
+                assert record(block, t, lv) == (ticks, who), \
+                    f"{CAT.TRACK_NAMES[t]}: {record(block, t, lv)}, seed {how}"
+                assert block[rec_at(t, lv) + 5] == 0
+        assert s.m.read_bytes(W, s.at("US_REC"), LR_SIZE) == block
         assert at >= 0
 
 
@@ -417,12 +431,12 @@ def test_a_debug_session_shows_the_banners_and_writes_nothing():
         assert s.battery_bytes() == before, "opening the DEBUG career wrote to the battery"
         g.buy_car(2)                              # (a DEBUG career buys its car each time)
         assert s.battery_bytes() == before, "a DEBUG purchase wrote to the battery"
-        rec_ram = s.m.read_bytes(W, s.at("US_REC"), CR_SIZE)
+        rec_ram = s.m.read_bytes(W, s.at("US_REC"), LR_SIZE)
         split = race(s, 0)
         b = board(s)
         assert [t for t, _a in b["banners"]] == ["NEW PERSONAL BEST", "NEW COURSE RECORD"], b["banners"]
         assert b["cr"] == f"XQZ   {fmt(59 * 60)}", "the board's record is not the stored one"
-        assert s.m.read_bytes(W, s.at("US_REC"), CR_SIZE) == rec_ram, "a DEBUG race changed the records"
+        assert s.m.read_bytes(W, s.at("US_REC"), LR_SIZE) == rec_ram, "a DEBUG race changed the records"
         assert pb(g.sav(), track) == min(split), "the session's career (work RAM) keeps its best"
         assert s.battery_bytes() == before, "a DEBUG session wrote to the battery"
         g.tap("a", settle=70)                     # RESULTS -> EVENTS
@@ -455,11 +469,11 @@ def test_erasing_a_career_clears_its_best_laps_but_not_the_course_records():
         for t in range(CAT.N_CIRCUITS):            # (the first visits': SV_PB)
             struct.pack_into("<H", block, SV_PB + t * 2, 3000 + t)
         raw[at:at + SV_SIZE] = stamp_career(block)
-        ra = s.at("ES_S_FGT_REC_RAM")
-        rblock = bytearray(raw[ra:ra + CR_SIZE])
-        struct.pack_into("<H", rblock, CR_TAB, 2400)
-        rblock[CR_TAB + 2:CR_TAB + 5] = b"ERA"
-        raw[ra:ra + CR_SIZE] = stamp_rec(rblock)
+        ra = s.at("ES_S_FGT_LREC_RAM")
+        rblock = bytearray(raw[ra:ra + LR_SIZE])
+        struct.pack_into("<H", rblock, rec_at(0), 2400)
+        rblock[rec_at(0) + 2:rec_at(0) + 5] = b"ERA"
+        raw[ra:ra + LR_SIZE] = stamp_rec(rblock)
     with Session(battery=bytes(raw)) as s:
         g = s.g
         g.pass_intro()
@@ -516,10 +530,12 @@ def test_a_version_3_battery_reads_as_three_empty_slots():
 
 def test_the_seeds_follow_the_design_data():
     """No emulator: the seed tool reads the fields as they stand. Make one
-    rival on SUNSET BAY far quicker (a re-balance, as phase 2 will) and the
-    seed there moves to that rival's lap and driver; put it back and the seed
-    is the tree's again — and the generated include the ROM was built with is
-    exactly the tool's output for the tree."""
+    rival of SUNSET BAY's NORMAL field far quicker (a re-balance, as phase 2
+    will) and NORMAL's seed there moves to that rival's lap and driver — no
+    other seed of any level moves (HARD and the MAX levels race HARD's
+    field); put it back and the seeds are the tree's again — and the
+    generated include the ROM was built with is exactly the tool's output
+    for the tree."""
     assert (D.GEN / "fgt_records.inc").read_text() == rec_seeds.inc_text(), \
         "the ROM's seeds are not the design data's"
     before = rec_seeds.seeds()
@@ -532,6 +548,7 @@ def test_the_seeds_follow_the_design_data():
         after = rec_seeds.seeds()
     finally:
         CAT.EVENTS[ev] = saved
-    assert after[0][0] < before[0][0] and after[0][1] == CAT.DRIVERS[30][0][:3], (before[0], after[0])
-    assert after[1:] == before[1:]
+    assert after[0][0][0] < before[0][0][0] and after[0][0][1] == CAT.DRIVERS[30][0][:3], \
+        (before[0][0], after[0][0])
+    assert after[0][1:] == before[0][1:] and after[1:] == before[1:]
     assert rec_seeds.seeds() == before
