@@ -2645,7 +2645,7 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
   all race — phase 2's balance pass). Parked (`--parked 5`), all five rivals
   run the five laps at their designed laps, NTSC and PAL (below).
 
-**Tests.** `tests/test_fgt_newtracks.py` (28 tests, ~25 min, one emulator):
+**Tests.** `tests/test_fgt_newtracks.py` (29 tests, ~11 min, one emulator):
 what each reads is in its docstring. Changed to tell the new truth about
 layout 6: `test_fgt_revisits.py` (SUNSET BAY's revisit's four tests gone;
 the layouts' and battery tests rewritten), `test_fgt_tracks.py`,

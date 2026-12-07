@@ -67,6 +67,9 @@ import gen_game_data as CAT  # noqa: E402
 import cone_check as CC  # noqa: E402
 import rec_seeds  # noqa: E402
 import track_defs  # noqa: E402
+import tracks_convert as TC  # noqa: E402
+
+CC_ROAD, CC_START = TC.SURFACES.index("road"), TC.SURFACES.index("start")
 
 LAYOUT = 6                                     # RUNWAY 27
 EVENT = 6                                      # PRO TROPHY 1
@@ -1031,6 +1034,42 @@ def test_a_wide_line_inside_the_cones_is_never_off_course(course, side):
 # =============================================================================
 # The floor under the car, and a lap's streaming
 # =============================================================================
+def test_runway_27s_rival_lines_keep_to_the_slab_and_clear_of_the_cones():
+    """The rivals' baked lines on layout 6, as the ROM's blobs hold them
+    (tools/fgt/lines_model.py reads the packed station and cell blobs and
+    interpolates as the kernel does: sixteen points a station): all three
+    lines and both grid lanes, the line itself and nine texels either side
+    (a car's half width), lie on road or the start line of the converted
+    floor — never on a cone's cell, a cell beside one (surface 10), the
+    painted run-off or the grass. READS: build/assets' line blobs and the
+    floor's map and surface table (no emulator: where the rivals DRIVE
+    against these lines is test_forge_gt_lines.py's, on the first circuits).
+    And the three lines are three: somewhere each is 8 texels or more from
+    each other."""
+    import lines_model as LM
+    d = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc")
+    nl = d.eq["FGT_LN_NL"]
+    tr = d.track(6)
+    f = N.Floor(6)
+    assert tr.S > 600
+    ok = {CC_ROAD, CC_START}
+    for line in range(nl + 2):
+        tot, bad = 0, []
+        for i in range(tr.S):
+            for sf in range(0, 4096, 256):
+                for lat in (-9 * 256, 0, 9 * 256):
+                    x, _fx, y, _fy = tr.point(line, i, sf, lat)
+                    tot += 1
+                    if f.code(x, y) not in ok:
+                        bad.append((i, f.code(x, y)))
+        assert tot > 30000 and not bad, f"line {line}: {len(bad)} of {tot} samples off the slab, {bad[:6]}"
+    for a in range(nl):
+        for b in range(a + 1, nl):
+            apart = max(abs(tr.point(a, i, 0, 0)[0] - tr.point(b, i, 0, 0)[0])
+                        + abs(tr.point(a, i, 0, 0)[2] - tr.point(b, i, 0, 0)[2]) for i in range(tr.S))
+            assert apart >= 8, f"lines {a} and {b} are never 8 texels apart ({apart})"
+
+
 def test_a_cone_and_the_cells_round_it_are_road_under_the_car(course):
     """The surface the race reads under the player's car (CF_SURF, what its
     grip, pull, sound and dust go by): road on a standing cone's cell, on a
