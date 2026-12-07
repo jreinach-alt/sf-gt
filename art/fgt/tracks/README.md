@@ -97,3 +97,56 @@ What reads is paint under the wheels and things DEAD AHEAD at the end of a
 leg (the red-and-white hut at the runway's end, the airliner nose-on beyond
 the Apron Sweep, the tower beyond Tower Corner, the hangar doors before the
 jog). Place landmarks where a straight points, just behind the cone line.
+
+## Circuit 7, ICE MIRROR (new tracks, phase 2)
+
+A lane ploughed on a frozen lake at twilight. The whole lane is ROAD painted
+as ice (the engine's ice profile does the rest: `physics="ice"` in the
+definition); outside it a shoulder of churned snow (SAND, 40-60 texels) and
+then the snowbank (WALL). No kerbs: the lane's edge is deep blue ice against
+white snow, the strongest value step in the frame.
+
+    theme_glacier.py     the plan: lane, paint, slide marks, shoulder, bank, lake, shore
+    glacier_art.py       the materials and the pixel work (tiles, 16 x 16 objects)
+    glacier_moments.py   24 driver's-seat frames at the lap's named moments
+                         (`--sky`: over the converted sky) -> track7_moments_{a,b}.png
+
+The ice pays steering out late, so every corner is signed before it, in one
+language painted on the ice in red and white:
+
+* white bars across the lane count down to a corner that ends a straight
+  (2, then 1; the Hook, the lap's one heavy stop, counts 3 - 2 - 1);
+* THE BAR, striped red and white across the whole lane: turn in here;
+* nested red-and-white chevrons through the arc, pointing the way round;
+* a red-and-white block against the inside at the apex — through the Slalom
+  they alternate left, right, left: the gates;
+* red boards on the outside bank of every arc: a dashed line at the top of
+  the frame that bends the way the lane does.
+
+How this floor stays inside 256 tiles with nothing approximated:
+
+* the lane's edge is the only free curve, cut on the coarse lattice
+  (`q_plain=4.0`, 3 points a tile side: an ice-and-snow edge forgives it; the
+  fine lattice costs 52 more tiles here);
+* the SLIDE MARKS — the scratches a good driver's tyres leave through every
+  corner — are free curves too, snapped to the same lattice: inside a tile a
+  mark is one straight cut with a 2-texel line beside it, so a tile is a
+  function of its cut and any number of marks share ~30 tiles. One cut a
+  tile; a mark breaks where paint lies or another mark runs;
+* the base ice tile is FLAT, so every polygon of paint (corners on the
+  8-grid, edges along it or at 45 degrees) costs a full tile and four halves
+  per colour; reflections, cracks, wisps of snow dust and skate scratches are
+  whole-tile variants placed singly or in runs, never under paint (cracks are
+  walks on the tile grid through six tiles that join at the middles of their
+  sides);
+* shoulder, bank and the bank's long shadow are masks on the 16-texel grid
+  with 45-degree corners; pines, rocks and the fire are 16 x 16 objects on
+  that grid; huts are roofs of whole flat tiles.
+
+What the low camera shows is the lane and its shoulders; beyond the bank
+only a strip at the horizon. Scenery is therefore spent where a leg points
+(the orange hut dead ahead of the Hook's straight, the bonfire beyond the
+Carousel's entry, the jetty and the frozen-in boat ahead of the west
+straight) and on the INSIDE of the Carousel, whose island is pines to within
+two tiles of the bank all the way round, with a lit cabin and a fire in a
+clearing half way round.
