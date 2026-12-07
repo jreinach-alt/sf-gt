@@ -2609,9 +2609,9 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
 |---|---|---|
 | ROM0 free (normal / FGT_PROFILE; margin 512) | 1,176 / 786 | 1,177 / 787 (157 B of new code; the 158 B of two unused name tables given back) |
 | FARCODE free | 11,688 | 10,249 |
-| ROM data free (window 120's tail) | 27,520 | 15,310 (the skies' small claims grew by 11,370; the HUD sheet's ninth row 1,024) |
+| ROM free: the allocator's total / the largest one claim that still fits | 60,472 / 27.6 KB | 48,078 / 15.3 KB (12,394 gone: the skies' small claims for eleven themes 11,370, the HUD sheet's ninth row 1,024; the third sky window is the audio export's unused one, net nothing) |
 | Rival lines: cell blob / station blob | 29,113 / 34,249 | 31,937 of 32,768 / 37,732 of 65,536 |
-| Low work RAM the new state takes | — | 168 B (reach and gates 16, cones 152) |
+| Race scene's work RAM (allocator) | 6,537 | 6,705 (168 B: reach and gates 16, cones 152); direct page 255 of 256, as before |
 
 - **The cell blob in phase 2:** four bytes a station. Layouts 0..5 take
   17,072, RUNWAY 27 2,824 (706 stations), layout 11 2,940; the four phase-2
@@ -2629,7 +2629,15 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
   (a PAL two-tick frame: one of the two ticks reads the side points when the
   car is under 3.25 texels a tick).
 - **Frames** (`frame_scan.py 6`, the whole race and the run home):
-  @@FRAMES@@
+  the pack driver (`--noline`), 0 dropped in each. NTSC, NORMAL: worst 237
+  of 262 lines (90.5 %) to the flag, 177 after it. PAL (`SF_REGION=pal`),
+  NORMAL: 270 of 312 (86.5 %), 245 after. PAL, HARD: 288 of 312 (92.3 %),
+  266 after. The dearest frames are the start's, the pack together on the
+  runway (PAL's all two-tick frames). The pack driver keeps to the centre
+  line and knocks few cones: a knock is 5.7 to 7.1 lines more in its tick
+  (above), so a PAL two-tick frame with a knock in each tick is bounded by
+  288 + 14.3 = 302.3 of 312 — a sum of two measurements, not a frame that
+  was seen.
 - **Races** (`field_sweep.py 6`): NORMAL, the stock MERIDIAN GT (sweep): 2nd in
   271.1 s, 2.25 s behind the leader; at its ceiling (late): 1st in 238.8 s,
   by 3.68 s. HARD: the plausible build (late) 1st in 252.8 s; the stock car
@@ -2658,6 +2666,14 @@ are marked `old revisit`.
    the play pass, or a line-optimising scripted driver.
 3. **RUNWAY 27's balance was designed against centre-line drivers.** A human
    uses the corridor: expect quicker laps than `solo_laps.json` holds.
-4. **`test_forge_gt_lines.py`'s three shards, `test_forge_gt_round4.py`, the
+4. **Red on the base and still red** (none caused here): `test_fgt_tools`
+   `the_lap_table…` (§4's known one); `test_fgt_exhirom`
+   `a_bank_tiled_run_stays_in_one_lane` and `test_forge_gt_rom0`
+   `the_asset_windows_keep_out_of_the_linkers…` — both add 256 KB to the
+   game's claims and expect it to fit; on `8cf228b8` the largest claim that
+   fits is 27.6 KB (the allocator asked directly, the base tree unpacked
+   beside this one), so both were red before this branch. They want
+   rewriting against a small fixture game, not this one's full map.
+5. **`test_forge_gt_lines.py`'s three shards, `test_forge_gt_round4.py`, the
    rubber-band, stopped, split and race-rules modules were not run** on this
    branch (hours; phase 3's technical pass).

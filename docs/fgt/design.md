@@ -2931,6 +2931,16 @@ bytes); the file's head is the long form.
   48 headings, 11 places, 8 phases of the step and speeds to 6.5 texels a
   tick (the top speed is 6.225): 0 missed of 41 million on the airport.
   (Diagonal neighbours leak; the art lane's lattice has none.)
+- **What a tick pays** (`make forge_gt_coneprof`, `tools/fgt/cone_cost.py`:
+  line-and-dot stamps either side of the one far call, a stamp's own cost
+  taken off; master clocks, 1,364 a line; 3,000 driven ticks of event 6, 600
+  of event 0). A layout with no cones: 160 at the median (the call and one
+  flag test). RUNWAY 27 with nothing on the list, nothing queued and no cone
+  under the car: 348 (0.26 line, some 54 cycles). The list in use: 940
+  (0.69 line). On or beside a cone: 3,612 at the median, 5,824 at the most
+  (2.6 / 4.3 lines). A knock: 7,728 / 9,740 (5.7 / 7.1 lines). Rivals pay
+  nothing. The whole-race frame scans with these in (NTSC 237 of 262
+  lines, PAL 270 and HARD 288 of 312, none dropped): `docs/fgt/HANDOFF.md` §6.
 - **After a rescue** the list is not cleared: the window slides to the car
   slice by slice and the entries leave it by the rule above. (During that
   slide the streamer stages slices for the camera's span, not the window's:

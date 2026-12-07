@@ -139,6 +139,32 @@
   keys, so after the art lane moved five control points it said "0 laps
   missing" for laps measured on the old floor. Deleted and re-measured by
   hand (20 laps, 25 minutes on two emulators).
+- **surprise / MEDIUM — two tests were red on the base and nobody had seen
+  one of them.** `test_fgt_tools`'s first test (every generated blob is in
+  the ROM where the allocator put it) had failed on `ES_R_FGT_TAD_BANK121`
+  since the audio sample banks' claims landed: those windows are filled by
+  the export's own ca65 unit, there is no `build/assets` file. Its
+  `the_lap_table…` red is the documented one (HANDOFF §4); a module with a
+  known red is run with `-k` or read past, and a second red hides behind it.
+  Fixed here (the test skips `ES_R_FGT_TAD_*`). A module that is "known red"
+  should carry an `xfail(strict=True)` with the reason, so a new failure
+  shows. Two more of the kind, found the same way and left red: the
+  allocator tests that add 256 KB to the game's own claims
+  (`test_fgt_exhirom` `a_bank_tiled_run…`, `test_forge_gt_rom0`
+  `the_asset_windows…`) — the map has had under 28 KB of room for one claim
+  since before this branch.
+- **clunky / LOW — the committed audio export has a `report.json` that lists
+  the regions.** Removing the unused region `e` (window 189, for the third
+  sky window) left `verify_committed()` red until `audio_banks.py export`
+  was run again (it changes that file only: no bank bytes). The test that
+  holds it is in `test_fgt_audio_banks.py`, 5 minutes away from the edit.
+- **surprise / LOW — the old track tests held three properties of the six
+  first circuits as laws.** Start straight 64 wide and the lap 48; every
+  cell's surface the majority of its texels' (but for the listed patches);
+  one ground tile either side of the world's seam. RUNWAY 27 breaks all
+  three honestly (a constant corridor; cone-near twins; a two-tile mown
+  pattern). Rewritten as the property meant (`test_fgt_tracks.py`); the
+  phase-2 layouts will meet the same three.
 - **easy — the far-code pattern.** New per-tick logic behind one `jsl`,
   per-layout parameters read at the arm into low-RAM words that replace
   immediates: 157 B of ROM0 for the whole slice, and `rom0-check` named the
