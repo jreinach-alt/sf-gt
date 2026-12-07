@@ -163,7 +163,9 @@ driver reloads the common audio data when a song needs another bank.
     rules: every chunk except an item's last is even-sized, and two
     consecutive words never carry the same spinlock value.
   - **The ROM windows.** It fills windows 1-2 first, then 121-124, 190 + 126
-    and 188-189 (claims of `engine/features/fgt_tad_rom`).
+    and 188 (claims of `engine/features/fgt_tad_rom`). (Window 189 was
+    claimed too and never filled; the new tracks' third sky window took its
+    room.)
 - **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
   bank loads at `FGT_BOOT_SLICE` 304 bytes a frame, and the title's first
   note follows the load: `ceil(common / slice) + ceil(song / slice)` frames

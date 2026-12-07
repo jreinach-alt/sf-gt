@@ -401,11 +401,6 @@
    "region": "d",
    "bytes": 0,
    "size": 32768
-  },
-  {
-   "region": "e",
-   "bytes": 0,
-   "size": 32768
   }
  ]
 }

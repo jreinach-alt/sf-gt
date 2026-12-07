@@ -660,13 +660,22 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
 #          GRAND FINAL that is the best car at its ceiling
 #   hstock HARD: the stock class car (sweep) is off the podium
 # One whole race each (tools/fgt/field_sweep.py --laps, its own process).
+# (new tracks: event 6 is RUNWAY 27's now — a new circuit's event, not a
+# revisit's; its rows are held here with the others' until phase 2 gives the
+# five new events a module of their own)
 REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")] \
     + [(8, "reach")]
 # Rows the fields cannot all hold, decided from the races (the record says why)
 REVISIT_ROW_EXCEPTIONS: dict = {
-    (6, "hstock"): "HARD PRO TROPHY 1: the stock MERIDIAN GT 3rd (the owner's accepted HARD "
-                   "stock-car exception since int11, HANDOFF §4; the revisit's laps are the first "
-                   "visit's to the hundredth and its HARD field is int7's, KEPT)",
+    # (new tracks) PRO TROPHY 1 is RUNWAY 27's: its four rows were raced on the
+    # designer's fields (the engine lane's record, docs/fgt/HANDOFF.md §6):
+    # nceil 1st by 3.68 s, nstock 2nd (+2.25 s), hplaus 1st — and hstock 3rd
+    (6, "hstock"): "HARD PRO TROPHY 1 on RUNWAY 27: the stock MERIDIAN GT (sweep) 3rd, 1.57 s behind the "
+                   "winner — rival 4 (2.2 % a lap quicker than rival 1) sat behind rival 1 the whole race "
+                   "(it out-drags it off the line and is quicker down every straight), so only two rivals "
+                   "finished ahead of the stock car. The same place the event's HARD field gave on SUNSET "
+                   "BAY's revisit (the owner's accepted HARD stock-car exception since int11, HANDOFF §4); "
+                   "phase 2's balance pass re-designs events 6..10",
     # (int21: HARD WORLD GP 1's stock car, 2nd on the revisits' field, is 4th
     # since the pole car went quicker inside the plausible build's margin —
     # field_design START_COST (9, True); the record §7 "int21")

@@ -61,7 +61,11 @@ def test_every_generated_blob_is_in_the_rom_where_the_allocator_put_it(image):
     rom, syms = image
     checked = 0
     for sym, p in sorted(syms.items()):
-        if not sym.startswith("ES_R_FGT_") or sym == "ES_R_FGT_TAD_SPILL":
+        # (the audio export's windows — the spill and, since the sample banks,
+        # fgt_tad_bank<w> — are filled by its own ca65 unit: no build/assets
+        # file. This test had failed on ES_R_FGT_TAD_BANK121 since those
+        # claims landed; found when the new tracks ran the module)
+        if not sym.startswith("ES_R_FGT_") or sym.startswith("ES_R_FGT_TAD_"):
             continue
         name = sym[len("ES_R_"):].lower()
         chunk = None

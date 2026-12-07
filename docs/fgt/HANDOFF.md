@@ -2607,11 +2607,11 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
 
 | | int29 | now |
 |---|---|---|
-| ROM0 free (normal / FGT_PROFILE; margin 512) | 1,176 / 786 | @@ROM0@@ |
-| FARCODE free | 11,688 | @@FAR@@ |
-| ROM data free (window 120's tail) | 27,520 | @@ROMFREE@@ |
+| ROM0 free (normal / FGT_PROFILE; margin 512) | 1,176 / 786 | 1,177 / 787 (157 B of new code; the 158 B of two unused name tables given back) |
+| FARCODE free | 11,688 | 10,249 |
+| ROM data free (window 120's tail) | 27,520 | 15,310 (the skies' small claims grew by 11,370; the HUD sheet's ninth row 1,024) |
 | Rival lines: cell blob / station blob | 29,113 / 34,249 | 31,937 of 32,768 / 37,732 of 65,536 |
-| Low work RAM the new state takes | — | 172 B (reach and gates 16, cones 156) |
+| Low work RAM the new state takes | — | 168 B (reach and gates 16, cones 152) |
 
 - **The cell blob in phase 2:** four bytes a station. Layouts 0..5 take
   17,072, RUNWAY 27 2,824 (706 stations), layout 11 2,940; the four phase-2
@@ -2619,10 +2619,23 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
   stations) take 9,648: **32,484 of 32,768, 284 B to spare** — about 1,100
   texels of lap between the four. The bake fails loudly past it.
 - **The cones' tick** (`cone_cost.py`, master clocks; a line is 1,364):
-  @@CONECOST@@
+  a layout with no cones 160 (0.12 line: the call and one test); RUNWAY 27
+  with nothing listed, queued or near 348 (0.26 line, about 54 cycles); with
+  the list in use 940 (0.69 line: one entry looked at, the queue staged); on
+  or beside a cone 3,612 at the median and 5,824 at the most (2.6 / 4.3
+  lines: the two side cells read); a knock 7,728 / 9,740 (5.7 / 7.1 lines).
+  Medians of 3,000 driven ticks; the "few dozen cycles" holds for the common
+  tick only — a car running along a cone wall pays the last two every tick
+  (a PAL two-tick frame: one of the two ticks reads the side points when the
+  car is under 3.25 texels a tick).
 - **Frames** (`frame_scan.py 6`, the whole race and the run home):
   @@FRAMES@@
-- **Races** (`field_sweep.py 6`): @@RACES@@
+- **Races** (`field_sweep.py 6`): NORMAL, the stock MERIDIAN GT (sweep): 2nd in
+  271.1 s, 2.25 s behind the leader; at its ceiling (late): 1st in 238.8 s,
+  by 3.68 s. HARD: the plausible build (late) 1st in 252.8 s; the stock car
+  (sweep) 3rd (the rule wants it off the podium: rival 4 sat behind rival 1
+  all race — phase 2's balance pass). Parked (`--parked 5`), all five rivals
+  run the five laps at their designed laps, NTSC and PAL (below).
 
 **Tests.** `tests/test_fgt_newtracks.py` (28 tests, ~25 min, one emulator):
 what each reads is in its docstring. Changed to tell the new truth about
