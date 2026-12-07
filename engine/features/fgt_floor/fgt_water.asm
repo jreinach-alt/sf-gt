@@ -19,8 +19,8 @@
 ;                 is armed on it; the cones' list is emptied (the world's own
 ;                 tiles are back in the picture)
 ;   ticks 9..16   the picture comes back
-;   ...to tick 60 the car is held at rest (US_RHOLD: no throttle), then
-;                 released
+;   ...to tick 120 the car is held at rest (US_RHOLD: no throttle), then
+;                 released (FGTW_TICKS)
 ;
 ; The same sequence serves EVERY rescue of the player's car on a layout whose
 ; flags say strict or water (fgtw_gate_far, called at the head of
@@ -42,7 +42,11 @@
 
 FGTW_BLACK = 8                          ; the tick the picture is black on
 FGTW_END   = 16                         ; the last tick of the fade back
-FGTW_TICKS = 60                         ; the whole recovery: TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
+FGTW_TICKS = 120                        ; the whole recovery: TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
+                                        ; (the spec's draft: 60. Measured against a clean
+                                        ; pass at six places on GREYWALL DAM that cost
+                                        ; 2.05 to 2.8 s; the owner's rule is 3 to 4:
+                                        ; tools/fgt/fish_cost.py)
 .assert FGTW_END = FGTW_BLACK * 2, error, "fgt_water: the two fades are not the same length"
 
 .pushseg
