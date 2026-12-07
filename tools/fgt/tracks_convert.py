@@ -335,8 +335,9 @@ def build_path(t, cl, map_ids, flags):
     # (int9) on a dirt stretch the reference car's dirt grip and brakes
     # (gen_game_data: the same reference the rivals' lines are baked for)
     import gen_game_data as GD
-    v = TG.speed_profile(cl, np.where(cl.dirt, A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT, A_LAT),
-                         np.where(cl.dirt, A_BRAKE * GD.DIRT_BRAKE, A_BRAKE))
+    kg, kb = TG.ref_scale(cl)                    # (new tracks: the road's profile)
+    v = TG.speed_profile(cl, np.where(cl.dirt, A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT, A_LAT * kg),
+                         np.where(cl.dirt, A_BRAKE * GD.DIRT_BRAKE, A_BRAKE * kb))
     pts = cl.path_points()
     n = len(pts)
     rec = bytearray()

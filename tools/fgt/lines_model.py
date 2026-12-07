@@ -241,6 +241,15 @@ def pull(a: int, dirt: bool) -> int:
     return a - (a >> 2) if dirt else a
 
 
+def decel(track) -> int:
+    """US_LNDEC on this layout: DECEL (the level's: rec_seeds scales it) at
+    the eighths of the brakes its road's profile leaves (fgt_race.asm
+    fgtr_prof; tarmac: DECEL itself)."""
+    import gen_game_data as C
+    b8 = C.profile_words(C.track_profile(track))["BRAKE"]
+    return DECEL if b8 == 8 else (DECEL * b8) >> 3
+
+
 def predict(tr: Track, aispd: int, aitop: int, accrow, line: int,
             laps: int = 3, st: int = 0, sf: int = 0, spd: int = 0, standing: bool = False,
             aispdd: int | None = None) -> list:
@@ -257,6 +266,7 @@ def predict(tr: Track, aispd: int, aitop: int, accrow, line: int,
     out = []
     t = 0
     start = None
+    dec = decel(tr.t)
     while len(out) < laps and t < 60 * 60 * 20:
         tgt = tr.target(line, st, aispd, aitop, aispdd)
         if spd < tgt:
@@ -264,7 +274,7 @@ def predict(tr: Track, aispd: int, aitop: int, accrow, line: int,
             spf = a & 255
             spd = min(spd + (a >> 8), tgt)
         else:
-            spd = max(spd - DECEL, tgt)
+            spd = max(spd - dec, tgt)
         sf += spd
         if sf >= SF_ONE:
             sf -= SF_ONE
@@ -291,7 +301,7 @@ def main() -> int:
     import field_design as FD
     tr = Data().track(a.track)
     for model, tune, driver, line in a.car:
-        p = FD.tables().car(model, tune, driver)
+        p = FD.tables().car(model, tune, driver, a.track)
         laps = predict(tr, p["AISPD"], p["AITOP"], p["ACCROW"], line, a.laps, aispdd=p.get("AISPDD"))
         print(f"model {model} tune {tune} driver {driver} line {line}: "
               + " ".join(f"{n / 60:.2f}" for n in laps) + " s")

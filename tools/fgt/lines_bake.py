@@ -317,8 +317,9 @@ def line_speed(cl, g):
     dh = (np.roll(h, -1) - np.roll(h, 1) + math.pi) % (2 * math.pi) - math.pi
     dh = gauss_smooth(dh / 2.0, 4.0)
     kap = np.abs(dh) / np.maximum(seg, 1e-6)
-    a_lat = np.where(cl.dirt, A_LAT_DIRT, A_LAT)           # (int9: the dirt's grip)
-    a_brk = np.where(cl.dirt, A_BRAKE_DIRT, A_BRAKE)
+    kg, kb = TG.ref_scale(cl)                              # (new tracks: the road's profile)
+    a_lat = np.where(cl.dirt, A_LAT_DIRT, A_LAT * kg)      # (int9: the dirt's grip)
+    a_brk = np.where(cl.dirt, A_BRAKE_DIRT, A_BRAKE * kb)
     v = np.where(kap > 1e-9, np.sqrt(a_lat / np.maximum(kap, 1e-9)), V_TOP)
     v = np.minimum(v, V_TOP)
     n = cl.n

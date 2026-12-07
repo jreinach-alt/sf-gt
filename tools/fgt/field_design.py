@@ -420,15 +420,19 @@ class Tables:
     def u16(self, at: int) -> int:
         return struct.unpack_from("<H", self.stats, at)[0]
 
-    def car(self, model: int, tune: int, driver: int | None) -> dict:
+    def car(self, model: int, tune: int, driver: int | None, track: int | None = None) -> dict:
         """a rival's pace: its acceleration row (the 32 words fgtr_stats
         builds from its engine and its own gearbox — a rival has no gearbox
         part — at its tuned levels: gen_game_data.accel_row), its top speed,
         its AISPD and its driver's AITOP."""
+        # (new tracks) `track`: the layout it races on — its road's physics
+        # profile picks the pace row and scales the pull (None: tarmac; the
+        # top speed is no profile's)
+        prof = C.track_profile(track)
         acc, top, grip, _brk, _hnd = rival_levels(model, tune)
-        accrow, vmax = C.accel_row(model, acc, top)
+        accrow, vmax = C.accel_row(model, acc, top, profile=prof)
         accrow = tuple(accrow)
-        aispd = min(255, self.u16(self.off["AISPD"] + 2 * grip) >> 1)
+        aispd = min(255, self.u16(self.off["AISPD" + C.profile_key(prof)] + 2 * grip) >> 1)
         aispdd = min(255, self.u16(self.off["AISPDD"] + 2 * grip) >> 1)     # (int9: dirt)
         if driver is None:
             return {"VMAX": vmax, "ACCROW": accrow, "AISPD": aispd, "AISPDD": aispdd, "AITOP": vmax}
@@ -461,7 +465,7 @@ def tables() -> Tables:
 @lru_cache(maxsize=None)
 def flying(track: int, model: int, tune: int, driver: int, line: int) -> float:
     """seconds: a rival's flying lap alone on `line` (lines_model)."""
-    r = tables().car(model, tune, driver)
+    r = tables().car(model, tune, driver, track)
     laps = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line, laps=2,
                       aispdd=r["AISPDD"])
     return laps[1] / 60.0
@@ -472,7 +476,7 @@ def flat_share(track: int, model: int, tune: int, driver: int, line: int) -> flo
     """the share of the lap's stations where a rival alone on `line` is held
     by its top speed (AITOP), not by the line's corner pace (lines_model's
     target)."""
-    r = tables().car(model, tune, driver)
+    r = tables().car(model, tune, driver, track)
     tr = data().track(track)
     return sum(tr.target(line, st, r["AISPD"], r["AITOP"], r["AISPDD"]) >= r["AITOP"]
                for st in range(tr.S)) / tr.S
@@ -741,7 +745,7 @@ def pace(track: int, field) -> list:
 def race_time(track: int, model: int, tune: int, driver: int, line: int, nlaps: int) -> float:
     """s: a rival's whole race alone on `line` from rest at the line
     (lines_model: the standing lap and nlaps - 1 flying ones)."""
-    r = tables().car(model, tune, driver)
+    r = tables().car(model, tune, driver, track)
     t = LM.predict(data().track(track), r["AISPD"], r["AITOP"], r["ACCROW"], line,
                    laps=nlaps - 1, standing=True, aispdd=r["AISPDD"])
     return sum(t) / 60.0

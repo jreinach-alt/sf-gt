@@ -174,10 +174,24 @@ def from_def(tdef):
     `splits` (int9, optional) fork the road round an island, its `widths`
     (int9, optional) widen its long straights, its `dirt` (int9, optional)
     marks the stretches surfaced as dirt."""
-    return CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"],
-                      splits=tdef.get("splits", ()), widths=tdef.get("widths"),
-                      dirt=tdef.get("dirt", ()), half=tdef.get("half"),
-                      min_len=tdef.get("min_len"))
+    cl = CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"],
+                    splits=tdef.get("splits", ()), widths=tdef.get("widths"),
+                    dirt=tdef.get("dirt", ()), half=tdef.get("half"),
+                    min_len=tdef.get("min_len"))
+    # (new tracks) the road's physics profile: what the reference car of the
+    # advised speeds holds and how it brakes there (ref_scale below)
+    cl.physics = tdef.get("physics", "tarmac")
+    return cl
+
+
+def ref_scale(cl) -> tuple:
+    """(grip, brakes): the shares of the reference car's lateral grip and of
+    its braking that the layout's road profile leaves it (gen_game_data
+    PROFILE: tarmac 1, 1) — the converter's path speeds and the rivals'
+    baked lines are for THIS car on THIS road, the whole lap."""
+    import gen_game_data as GD
+    name = getattr(cl, "physics", "tarmac")
+    return GD.ref_a_lat_p(name) / GD.REF_A_LAT, GD.PROFILE[name]["brake8"] / 8.0
 
 
 # --- Y splits (int9): a symmetric fork round an island ------------------------

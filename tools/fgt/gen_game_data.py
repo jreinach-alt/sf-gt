@@ -179,6 +179,19 @@ def ref_a_lat_p(profile) -> float:
     return a_lat_p(profile, REF_GRIP)
 
 
+def track_profile(t) -> int:
+    """The physics profile (an index into PROFILES) of layout `t` — None: 0."""
+    if t is None:
+        return 0
+    return PROFILES.index(_TD.TRACKS[t].get("physics", "tarmac"))
+
+
+def profile_key(profile) -> str:
+    """The profile's suffix on its tables' names: GRIP / GRIPC / GRIPI."""
+    i = profile if isinstance(profile, int) else PROFILES.index(profile)
+    return "" if i == 0 else PROFILES[i][0].upper()
+
+
 def deg16(deg: float) -> int:
     return int(round(deg / 360.0 * 65536))
 

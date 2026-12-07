@@ -107,7 +107,7 @@ def lv_mul(x: int, level: int) -> int:
     return x + x * C.level_n(level) // 10
 
 
-def rival_car(model: int, tune: int, driver: int, level: int) -> dict:
+def rival_car(model: int, tune: int, driver: int, level: int, track: int | None = None) -> dict:
     """A rival's pace numbers as the race's arm resolves them on `level`:
     VMAX, ACCROW (32 words), AISPD, AISPDD, AITOP (field_design.Tables.car
     on NORMAL / HARD; fgt_maxlv.asm's scaling on MAX nX)."""
@@ -115,11 +115,18 @@ def rival_car(model: int, tune: int, driver: int, level: int) -> dict:
     acc, top, grip, _brk, _hnd = FD.rival_levels(model, tune)
     cb = C.gear_combo(model, 0, 0, top)
     vmax = min(SPD_MAX, lv_mul(cb.vmax88, level))
-    row = gearing.row(cb.G, lv_mul(lv_mul(C.a0_u16(acc), level), level))
+    # (new tracks) the layout's road profile, after the level's scaling as
+    # the arm applies them (fgtr_lv_car twice, then fgtr_stats' eighths)
+    prof = C.track_profile(track)
+    pw = C.profile_words(prof)
+    a0 = lv_mul(lv_mul(C.a0_u16(acc), level), level)
+    if pw["PULL"] != 8:
+        a0 = (a0 >> 3) * pw["PULL"]
+    row = gearing.row(cb.G, a0, cap=pw["CAP"])
     if level >= C.LEVEL_MAX:
         k = 10 + C.level_n(level)
         row = [row[(20 * b + 10) // (2 * k)] for b in range(32)]
-    aispd = min(255, lv_mul(T.u16(T.off["AISPD"] + 2 * grip) >> 1, level))
+    aispd = min(255, lv_mul(T.u16(T.off["AISPD" + C.profile_key(prof)] + 2 * grip) >> 1, level))
     aispdd = min(255, lv_mul(T.u16(T.off["AISPDD"] + 2 * grip) >> 1, level))
     _n, corner, share = C.DRIVERS[driver]
     cbyte, tb = int(round(corner * 128)), min(255, int(round(share * 256)))
@@ -127,7 +134,7 @@ def rival_car(model: int, tune: int, driver: int, level: int) -> dict:
            "AISPD": min(255, (cbyte * aispd) >> 7), "AISPDD": min(255, (cbyte * aispdd) >> 7),
            "AITOP": ((tb * (vmax & 255)) >> 8) + tb * (vmax >> 8)}
     if level < C.LEVEL_MAX:                 # the same as the catalogue's own on NORMAL / HARD
-        assert out == T.car(model, tune, driver), (model, tune, driver, level)
+        assert out == T.car(model, tune, driver, track), (model, tune, driver, level)
     return out
 
 
@@ -148,7 +155,7 @@ def level_laps(track: int, level: int):
                 continue
             for k, r in enumerate(field_of(e, level)):
                 m, tune, _paint, drv = r
-                car = rival_car(m, tune, drv, level)
+                car = rival_car(m, tune, drv, level, track)
                 laps = LM.predict(FD.data().track(track), car["AISPD"], car["AITOP"],
                                   car["ACCROW"], FD.LINE_BY_CAR[k + 1], laps=2,
                                   aispdd=car["AISPDD"])
