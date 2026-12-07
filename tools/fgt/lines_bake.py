@@ -265,7 +265,9 @@ def floor_room(cl, t):
             x = cl.x + np.cos(cl.h) * d * sgn
             y = cl.y + np.sin(cl.h) * d * sgn
             s = surf[(np.floor(y).astype(int) % 4096) >> 3, (np.floor(x).astype(int) % 4096) >> 3]
-            r = np.where((s >= 2) & (s <= 4), d, r)
+            # (new tracks) ...or a cone: a rival drives through one, so its
+            # line is kept off them (code 9; 10, the cells round one, is road)
+            r = np.where(((s >= 2) & (s <= 4)) | (s == 9), d, r)
         r = np.minimum(r - CHECK_OFF - FLOOR_PAD, cl.hw - MARGIN)
         # (int9) through a split a line is an offset from its BRANCH's centre,
         # and the floor read from the centre line meets the island: the
@@ -446,7 +448,7 @@ def check_surface(b, step=16):
                     x, y = kernel_point(b, li, i, f, int(round(off * 4)))
                     s = surf[(y >> 7) & 511, (x >> 7) & 511]
                     tot += 1
-                    if 2 <= s <= 4:
+                    if 2 <= s <= 4 or s == 9:       # (new tracks: or on a cone)
                         bad += 1
                         if len(where) < 5 and (not where or where[-1] != i):
                             where.append(i)
