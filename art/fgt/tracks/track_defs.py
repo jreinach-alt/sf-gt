@@ -448,23 +448,47 @@ NEW_CIRCUITS = {
         id=7, name="ICE MIRROR", theme="glacier", circuit=7,
         blurb="frozen lake — the car goes where it was going: turn in early, slide wide",
         half=44.0, physics="ice", min_len=8000.0,
+        # (glacier art) the draft, seen from the driver's seat and re-cut:
+        # * every axis-aligned leg on a tile's middle (4 mod 8): the start
+        #   straight y 1000 -> 1004, the back straight x 3000 -> 3004, the
+        #   Carousel's exit x 2240 -> 2244, the Slalom's middle leg x 2010 ->
+        #   2012; the 88-texel lane's edges then run along tile sides on
+        #   every axis-aligned leg (no cut tiles) and transverse paint is
+        #   whole tiles;
+        # * the Slalom made even: its two diagonals 232 x 232 (exact 45
+        #   degrees) and its middle leg 328, so the three links between its
+        #   four bends are all 113 texels (they were 110, 65, 96: the 65 was
+        #   a lock-to-lock flick on a surface that pays steering out late);
+        # * the Carousel and the Slalom moved 104 north as one block (the
+        #   back straight 1060 -> 952, still the second longest) and the
+        #   left that ends the Slalom opened from R 180 to R 300: the lap
+        #   had three slow corners in a row (R 180, R 180, R 200) and no
+        #   braking zone; now the long left carries speed onto a 384-texel
+        #   straight (it was 340, entered slow) and the Hook is the one
+        #   place a driver must be properly slow, braked for in a straight
+        #   line;
+        # * the last corner opened from R 240 to R 340: after the Hook the
+        #   lap builds again — a long slide onto the start straight (1304,
+        #   was 1400), not a second heavy stop 860 texels after the first.
+        # 8,242 texels (the draft 8,225; the ceiling 8,300)
+        fields=dict(runoff_in=48.0, runoff_out=(48.0, 48.0)),
         pts=[
-            (900, 1000, 240),     # 0 the last corner, onto the start straight
-            (3000, 1000, 460),    # 1 Glacier Bend
-            (3000, 2900, 380),    # 2 the Carousel
-            (2240, 2900, 380),    # 3
-            (2240, 2330, 260),    # 4 the Slalom
-            (2010, 2100, 260),    # 5
-            (2010, 1820, 260),    # 6
-            (1790, 1600, 260),    # 7
-            (1300, 1600, 180),    # 8 the Hook
-            (1300, 2300, 180),    # 9
+            (900, 1004, 340),     # 0 Jetty Corner: the long slide onto the start straight
+            (3004, 1004, 460),    # 1 Glacier Bend: the first slide, entered fast
+            (3004, 2796, 380),    # 2 the Carousel: 180 degrees round the island
+            (2244, 2796, 380),    # 3
+            (2244, 2228, 260),    # 4 the Slalom: left ...
+            (2012, 1996, 260),    # 5 ... right ...
+            (2012, 1668, 260),    # 6 ... left ...
+            (1780, 1436, 260),    # 7 ... and left again, into
+            (1300, 1436, 300),    # 8 the Long Left, onto the Hook's straight
+            (1300, 2300, 180),    # 9 the Hook: brake early, in a straight line
             (900, 2300, 200),     # 10
         ],
         start=(0, 450),
     ),
 }
-WIRED = (6,)
+WIRED = (6, 7)
 for _i in WIRED:
     _d = dict(NEW_CIRCUITS[_i])
     _d["revisit"] = False
