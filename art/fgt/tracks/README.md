@@ -142,3 +142,60 @@ How this floor stays inside 256 tiles (179 used) with nothing approximated:
   lines are 4 mod 8), so they share them;
 * cobble variants, crossings and the Scalinata's risers are whole road tiles
   and never touch an edge tile.
+
+## Circuit 9, GREYWALL DAM (new tracks, phase 2)
+
+A ribbon of concrete between deep water and a wall: no run-off anywhere on
+the lap. The reservoir is inside the loop, on the driver's left all the way
+round; on his right a parapet (the dam's crest, the void behind it) or a rock
+face — and on the spillway bridge and the causeway, water on both sides.
+Water is surface 8 (`WATER`): a car whose centre is on it is fished out.
+
+    theme_dam.py     the dam, the reservoir, the valley: the road, its two kinds
+                     of edge, the paint on the slabs, everything that stands by it
+    dam_check.py     proves on the CONVERTED floor that nothing but WATER or WALL
+                     borders the road, both sides, every texel of the lap; that the
+                     drivable width is the whole road; where the water is on both
+                     sides; that no puddle is reachable on the wall side
+    dam_moments.py   36 driver's-seat frames at the lap's named moments
+                     (`--sky`: over the converted sky) -> track9_moments_{a,b}.png
+
+How this floor is built (180 tiles, 59 colours, nothing approximated; minimap 13 tiles):
+
+* THE EDGE LATTICE IS THE COARSE ONE (4 texels, `scene_core.Q_COARSE`) for the
+  whole lap — a third of the fine lattice's edge tiles. It holds a straight
+  edge exactly only on an axis-aligned leg through a tile's middle (4 mod 8)
+  and on a 45-degree leg whose x+y or x-y is 2 mod 4, so the layout is
+  octilinear with those coordinates (`track_defs.py` `NEW_CIRCUITS[9]`).
+* THE EDGE IS TILE-LOCAL, like the older circuits' kerbs, but there is one on
+  every edge tile of the lap: `paint_edges` fills the off-road part of each
+  (about 4 texels, 0 to 8) with hazard yellow where water lies beyond — yellow
+  and black blocks 16 texels long on the straights, plain yellow round the
+  bends — or with a grey gutter where the wall does. Both are KERB (road in
+  physics, a rumble), so an edge tile is drivable whichever way its majority
+  falls and the first WHOLE tile past it is water or wall.
+* WATER: whole tiles of four 8 x 8 textures (three deep ones laid in broad
+  wind lanes, a paler one along the dam's wet face and the north arm's shores)
+  plus the spillway's two. Their highlight texels are the materials
+  `water_hi1` and `water_hi2`, two colours no other material has — the engine
+  shimmers the reservoir by cycling those two palette entries. The river below
+  the dam is WALL (nothing reaches it).
+* THE SLABS: expansion joints every 64 texels, world-locked in whichever of
+  four directions (a row, a column, either diagonal of whole road tiles) is
+  nearest square to the lap there, every other slab a shade darker; countdown
+  bars (3 - 2 - 1, 8 texels deep) across the road before the six heavy stops
+  (2 - 1 before the two medium ones), a board on the parapet or a post in the
+  water beside each; a steel finger joint over every pier of the spillway
+  bridge and every 192 texels of the causeway.
+* THE PARAPET'S CHEVRONS at the outside of each corner are whole tiles, two
+  yellow then two black along the lap: a stripe drawn inside the tile has a
+  6-texel period and shimmers.
+* THE VOID: beyond the crest's parapet the dam's face falls away in three
+  darkening tones to the valley floor, the river and the powerhouse — WALL
+  scenery whose only job in the frame is a dark band beside the crest.
+
+Landmarks stand dead ahead at the end of each leg, just behind the parapet
+(the valve house beyond the bridge, the works shed beyond the east wing, the
+crusher shed at Quarry Corner, the silos at Silo Corner, the intake tower in
+the chicane's elbow, the gatehouse at the kink, the keeper's house at the
+last corner): the low camera shows nothing else of the scenery but a streak.
