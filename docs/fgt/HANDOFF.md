@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-12-06, int26: a course-record table for each difficulty level)
+# SUPERFORGE GT — handoff (updated 2026-12-06, int27: PINE RIDGE's guitar-pop race song)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,20 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int27: PINE RIDGE's guitar-pop race song**
+(`claude/fgt-int27`, the preview `f4f6d2ab` on int26 `753016a4` plus this note, local only; ROM
+`7d6a4dff4171ef3ceec9475bc023f553`, the preview's, because this commit changes docs only).
+The owner chose the preview: "that came out really well. Fold it in."
+- `race_e` is new: D major, 156 BPM, straight eighths, a 4-bar intro and a 52-bar loop of 79.9 s,
+  in the manner of 1960s British guitar pop. Its `win` and `lose` stings are new too. Every voice
+  is a library file used byte for byte. Details are in `assets/fgt_audio/songs/race_e/CHANGES.md`.
+- Clean room: the composer wrote from a genre-level style guide only. A melody similarity check
+  of its 21 phrases against the survey's readable vocal openings flagged nothing.
+- Checked on the preview ROM: one PINE RIDGE race, NTSC, lockstep, identical to int26 frame for
+  frame (the green comes 3 frames sooner because the bank is smaller);
+  `test_fgt_audio_banks.py` 6 passed; the per-circuit song and fade tests 2 passed; the music
+  test's sting loop 1 passed; cleanroom and width-check clean. Not run: PAL, and the long suites.
 
 **int26: a course-record table for each difficulty level**
 (`claude/fgt-records`, from int25 `44b4957d`, local only; ROM

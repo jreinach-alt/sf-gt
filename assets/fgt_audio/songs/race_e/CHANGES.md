@@ -10,8 +10,10 @@ riff, bass line or progression-with-melody of any existing piece is used. The le
 and counter-line phrases are exported as scale degrees and durations in `mml/*.melody.json`, for
 a melody similarity check.
 
-A PREVIEW for the owner's ear: nobody has listened to it. Everything said about it here is a
-measurement, or what the writing is meant to do.
+The owner listened to the preview (ROM `7d6a4dff`) and chose it for the game on 2026-12-06: "that came
+out really well. Fold it in." It is in the game from int27, unchanged from the preview. A melody
+similarity check against the style survey's readable vocal openings flagged nothing; the longest
+shared run was three intervals.
 
 ## The song
 

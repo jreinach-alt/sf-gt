@@ -18,8 +18,8 @@ library (`library/`):
   six voices derived from the library, `library/README.md`); and the six
   race songs as the composer recomposed them to fit, each with its own `win`
   and `lose` (`race_f`: SAKURA RING's J-pop song, int24; `race_e`: PINE
-  RIDGE's guitar-pop song with its own two stings, a preview for the owner's
-  ear, `songs/race_e/CHANGES.md`).
+  RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
+  `songs/race_e/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -273,7 +273,7 @@ ROM.
 
 The export: 340,359 B compiled, 116,788 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
-13 KB more although the compiled total is smaller; the PINE RIDGE preview's
+13 KB more although the compiled total is smaller; PINE RIDGE's int27
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks).
 
