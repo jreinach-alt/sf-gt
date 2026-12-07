@@ -1,0 +1,211 @@
+{
+ "song": "lose_race_g",
+ "key": "A minor",
+ "tonic": "A",
+ "tempo_bpm": 147.1,
+ "meter": "4/4",
+ "feel": "straight sixteenths",
+ "degree_names": "chromatic degrees of the major scale on the tonic: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7",
+ "durations": "quarter-note beats; start_beats counts from the phrase's first bar line",
+ "phrases": [
+  {
+   "name": "lose lead",
+   "part": "lead",
+   "voice": "lead guitar",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "4",
+    "2"
+   ],
+   "durations_beats": [
+    4.0,
+    4.0,
+    3.0
+   ],
+   "intervals_semitones": [
+    -2,
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 1.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 5.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 9.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "lose bass",
+   "part": "bass-ostinato",
+   "voice": "slap bass",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "7",
+    "b7",
+    "6",
+    "b6",
+    "5",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0,
+    2.25,
+    0.75,
+    3.25,
+    0.75,
+    3.0
+   ],
+   "intervals_semitones": [
+    -1,
+    -1,
+    -1,
+    -1,
+    -1,
+    -7
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 0.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "7",
+     "semitones_above_tonic": 11,
+     "octave": 2,
+     "midi_c4_60": 44,
+     "start_beats": 1.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 43,
+     "start_beats": 2.0,
+     "duration_beats": 2.25
+    },
+    {
+     "degree": "6",
+     "semitones_above_tonic": 9,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.25,
+     "duration_beats": 0.75
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 41,
+     "start_beats": 5.0,
+     "duration_beats": 3.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 8.25,
+     "duration_beats": 0.75
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 9.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "lose chords (the written, lowest note of a four-note chord)",
+   "part": "riff",
+   "voice": "electric-piano chords",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "5",
+    "1",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    2.25,
+    3.25,
+    3.0
+   ],
+   "intervals_semitones": [
+    -5,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 0.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 2.0,
+     "duration_beats": 2.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 5.0,
+     "duration_beats": 3.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 9.0,
+     "duration_beats": 3.0
+    }
+   ]
+  }
+ ]
+}

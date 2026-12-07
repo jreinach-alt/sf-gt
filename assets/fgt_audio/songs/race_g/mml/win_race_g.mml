@@ -1,0 +1,79 @@
+#Title Win - Taxiway Slalom
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 68
+
+; AIRPORT TARMAC CIRCUIT's victory sting, in the race song's key and tempo (A minor, 147 BPM):
+; the hook's opening cell over the runway groove, a walk up, and one big hit on A MAJOR with
+; its ninth (the one place the tonic turns major): the lead on the fifth, the second guitar
+; on the major third, a crash, the chord left to ring in the echo.  3 bars and a tail, 5.7 s.
+; No loop point.
+;
+; A lead guitar   B slap bass   C kick, snare, toms   D hats, crash   E rhythm guitar
+; F electric-piano chord   G a second guitar under the lead (ducked by effects)   H organ pad
+
+#EchoLength 96
+#EchoVolume 34
+#EchoFeedback 52
+#FirFilter 62 36 18 8 4 0 0 0
+
+@ld distortion_guitar adsr 13 7 7 6
+@ch distortion_guitar adsr 15 7 4 24
+@pw distortion_guitar adsr 15 7 6 15
+@bs slap_bass adsr 15 7 6 15
+@m7 chord_m7 adsr 15 7 6 15
+@pd rock_organ adsr 8 7 7 0
+@k kick
+@s snare gain F118
+@t tom
+@h hat_closed gain F127
+@cr cymbal adsr 15 7 7 16
+
+; ---- one subroutine a distinct bar (a length written %n is in ticks: a sixteenth is %12)
+!a1 r8 @ld MP16,8,27 V62 o4 a8 o4 b8 {o5 c o5 d}16 ^%108
+!a2 @ld MP16,8,27 V62 o5 e8 o5 d8 o4 b4 r8 o4 b8 o5 c+8 o5 d8
+!a3 @ld MP16,8,27 V62 o5 e1 & Vs-58,92 w%96
+!b1 @bs V202 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o2 a%17 r%7 o1 a%19 r%5
+!b2 @bs V202 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o2 e%19 r%5 o2 e%19 r%5 o2 f+%19 r%5 o2 g+%19 r%5
+!b3 @bs V202 o1 a1 & Vs-198,92 w%96
+!c1 @k V119 s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 @k s0,8
+!c2 @k V119 s0,4 @s s0,8 @k s0,8 @s s0,16 s0,16 @t s0,16 s0,16 s1,16 s1,16 @s s0,16 s0,16
+!c3 @k V119 s0,1 r2
+!d1 @cr V141 s1,4 @h V169 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8
+!d2 @h V169 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8
+!d3 @cr V141 s1,%288
+!e1 @ch V85 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16
+!e2 @ch V85 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 @pw V79 o2 e%19 r%5 o2 e%19 r%5 o2 f+%19 r%5 o2 g+%19 r%5
+!e3 @pw V79 o2 a1 & Vs-75,92 w%96
+!f1 r4. @m7 V141 o3 e16 r%108
+!f2 r1
+!f3 @m7 V122 o4 c+1 & Vs-118,92 w%96
+!g1 r8 @ld MP16,8,27 V38 o4 e8 o4 g8 {o4 a o4 b}16 ^%108
+!g2 @ld MP16,8,27 V38 o5 c8 o4 b8 o4 g4 r8 o4 g+8 o4 a8 o4 b8
+!g3 @ld MP16,8,27 V38 o5 c+1 & Vs-34,92 w%96
+!h1 @pd V43 o4 e1 & Vs-39,92 w%96
+
+A p58 E1
+A !a1 !a2 !a3
+
+B p64 E0
+B !b1 !b2 !b3
+
+C p64 E0
+C !c1 !c2 !c3
+
+D p76 E0
+D !d1 !d2 !d3
+
+E p40 E0
+E !e1 !e2 !e3
+
+F p88 E1
+F !f1 !f2 !f3
+
+G p74 E1
+G !g1 !g2 !g3
+
+H p30 E1
+H [!f2 ]2 !h1

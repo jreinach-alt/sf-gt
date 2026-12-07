@@ -117,7 +117,7 @@ mt_sting_frames:
 .assert * - mt_sting_frames = 8 * FGT_STING_BANKS, error, "menu_music: fgt_sting_frames.inc is not a word a console, sting and bank"
 MT_STING_LOSE = 2 * FGT_STING_BANKS     ; a byte offset: LOSE's words
 MT_STING_PAL  = 4 * FGT_STING_BANKS     ; ...and the PAL console's
-.assert FGT_STING_BANKS = 8, error, "menu_music: mt_arm's index takes 8 banks (ora of the bank's word)"
+.assert FGT_STING_BANKS <= 16, error, "menu_music: one word a bank, as the loader's tables (16 banks at most)"
 
 ; --- strings (this bank; written a character at a time by mt_puts) --------
 mt_strs:
@@ -376,15 +376,17 @@ mt_arm:
     and #255
     beq :+
     lda #MT_STING_PAL
-    ora a:US_MT0
+    clc
+    adc a:US_MT0
     sta a:US_MT0
 :   .a16
     .i16
     lda f:ES_TAD_BANKS_LONG
     and #255
     asl a
-    ora a:US_MT0                        ; (the bank's word: the bases are
-    tax                                 ; multiples of 16 bytes, 2 x 7 < 16)
+    clc
+    adc a:US_MT0                        ; (the bank's word: added, the bases
+    tax                                 ; being 2 x FGT_STING_BANKS apart)
     lda f:mt_sting_frames, x
     rts
 @none:

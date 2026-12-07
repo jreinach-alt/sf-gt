@@ -284,7 +284,9 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
 AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
 # the design's assignment (assets/fgt_audio/README.md, docs/fgt/art_bible.md):
 # every circuit has its own song
-CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+# (PREVIEW ONLY) RED MESA, circuit 3, plays race_g, the AIRPORT TARMAC CIRCUIT's song, until
+# that circuit is in the game; race_c stays in the ROM, in its own bank, unplayed meanwhile
+CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_g", 4: "race_f", 5: "race_d"}
 
 
 def export_songs() -> dict:

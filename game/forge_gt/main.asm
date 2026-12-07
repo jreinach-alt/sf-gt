@@ -1696,12 +1696,16 @@ fgt_riv_other:
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).
+; (PREVIEW ONLY) circuit 3, RED MESA, plays race_g: the song written for the
+; AIRPORT TARMAC CIRCUIT, which is not in the game yet. It moves to its own
+; circuit when that lands, and RED MESA goes back to race_c (still in the ROM,
+; in its own bank, unplayed meanwhile).
 fgt_track_song:
     .byte Song::race_a, Song::race_e, Song::race_b
-    .byte Song::race_c, Song::race_f, Song::race_d
+    .byte Song::race_g, Song::race_f, Song::race_d
     ; (revisits) a revisit layout races to its circuit's song
     .byte Song::race_a, Song::race_e, Song::race_b
-    .byte Song::race_c, Song::race_f, Song::race_d
+    .byte Song::race_g, Song::race_f, Song::race_d
 .assert FGT_N_TRACKS = 12 && FGT_N_CIRCUITS = 6, error, "fgt_track_song: one song a circuit, indexed by layout"
 ; =============================================================================
 ; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced

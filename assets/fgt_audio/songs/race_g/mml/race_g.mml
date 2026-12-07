@@ -1,0 +1,251 @@
+#Title Race G - Taxiway Slalom
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 68
+
+; AIRPORT TARMAC CIRCUIT, broad runway straights and tight weaving between cones: a race song
+; in the manner of late-1980s-90s instrumental guitar rock over a 1970s-90s funk rhythm
+; section.  147 BPM, straight sixteenths, A minor (dorian in the cones, the flat VI and
+; flat VII in the lift).
+;
+; 4-bar intro (the pedal bass and the chug, then the beat; a one-bar stop, the hit left to
+; ring), then a 42-bar loop (68.5 s):
+;   A1  runway   8 bars  the hook on the lead guitar, long bent notes, over an A pedal in
+;                        eighths under Am - G - F - G; a gallop chug and a clean arpeggio
+;   B   cones    8 bars  the riff: bass and muted guitar an octave apart, syncopated, over
+;                        Am7 - D9 | Am7 - G; the lead in short cells, electric-piano stabs in
+;                        its gaps; the eighth bar is a stop (one hit, left to ring)
+;   A2  runway   8 bars  the hook again with a second guitar under it; the arpeggio in
+;                        sixteenths, the bass in a gallop
+;   C   lift     6 bars  F - G - Am - F(#11) - G - E7(altered): long lead notes, open chords,
+;                        open hats off the beat; a six-bar section
+;   D   break    4 bars  the riff again, thinned: bass, drums and a few lead phrases
+;   A3  runway   8 bars  the hook, everything; the last bar walks up to the top of the loop
+;                        under a one-bar fill
+;
+; A lead guitar   B slap bass   C kick, snare, toms   D hats, cymbals
+; E rhythm guitar: the chug, the riff, the open roots of the lift
+; F clean-guitar arpeggio (runway); electric-piano chords (cones, lift)
+; G a second guitar under the lead (A2, lift, A3)   H organ pad (runway, lift); claps (cones)
+; (G and H are ducked by sound effects -- the engine note holds one of them for the whole
+; race -- so nothing structural is on them.)
+;
+; Tick 8.5 ms, under one video frame (the game's music fades are applied on song ticks).
+; Echo: 96 ms, about a sixteenth, darkened, on the lead, the second guitar, the arpeggio,
+; the chords and the pad; bass, drums and rhythm guitar are dry.
+
+#EchoLength 96
+#EchoVolume 30
+#EchoFeedback 44
+#FirFilter 62 36 18 8 4 0 0 0
+
+@ld distortion_guitar adsr 13 7 7 6
+@ch distortion_guitar adsr 15 7 4 24
+@rf distortion_guitar adsr 15 7 6 19
+@pw distortion_guitar adsr 15 7 6 15
+@ar electric_guitar adsr 15 7 6 13
+@bs slap_bass adsr 15 7 6 15
+@m7 chord_m7 adsr 15 7 6 15
+@hd chord_m7b5 adsr 15 7 6 15
+@pd rock_organ adsr 8 7 7 0
+@k kick
+@s snare gain F118
+@t tom
+@c clap gain F100
+@h hat_closed gain F127
+@g hat_closed gain F64
+@oh cymbal adsr 15 7 7 27
+@cr cymbal adsr 15 7 7 16
+
+; ---- one subroutine a distinct bar (a length written %n is in ticks: a sixteenth is %12)
+!a1 r1
+!a2 r8 @ld MP16,8,27 V47 o4 a8 o4 b8 {o5 c o5 d}16 ^%108
+!a3 @ld MP16,8,27 V47 o5 e8 o5 d8 o4 b2 r4
+!a4 r8 @ld MP16,8,27 V47 o4 a8 o5 c8 {o5 d o5 e}16 ^%108
+!a5 @ld MP16,8,27 V47 o5 g8 o5 e8 o5 d2 r4
+!a6 r8 @ld MP16,8,27 V47 o5 c8 o5 d8 {o5 d o5 e}16 ^%60 o5 g4
+!a7 @ld MP16,8,27 V47 o5 e8 o5 d8 o4 b8 o4 a4. r4
+!a8 r%108 @ld MP16,8,27 V47 o4 a16 o5 c16 o5 d8 r8.
+!a9 r8 @ld MP16,8,27 V47 o5 e16 o5 d16 o5 c16 r16 o4 a%18 r%102
+!a10 r8 @ld MP16,8,27 V47 o5 e16 o5 d16 o5 e16 r16 o5 g%18 r%102
+!a11 r%108 @ld MP16,8,27 V47 o5 d16 o5 e16 o5 f+8 r8.
+!a12 r8 @ld MP16,8,27 V47 o5 g16 o5 f+16 o5 e16 r16 o5 d%18 r%102
+!a13 r%108 @ld MP16,8,27 V47 o4 a16 o5 c16 o5 d16 {o5 d o5 e}16 ^8.
+!a14 @ld MP16,8,27 V47 o4 a%18 r%174
+!a15 @ld MP16,8,27 V47 o4 a4 o5 c2.
+!a16 @ld MP16,8,27 V47 o4 b4 o5 d2.
+!a17 @ld MP16,8,27 V47 o5 c4 {o5 d o5 e}16 ^%132
+!a18 @ld MP16,8,27 V47 o5 g2 o5 e2
+!a19 @ld MP16,8,27 V47 o5 d2 o4 b4 o5 d4
+!a20 @ld MP16,8,27 V47 {o5 d o5 e}16 ^%84 r2
+!a21 r4 @ld MP16,8,27 V41 {o5 d o5 e}16 ^%60 o5 d8 o5 c8 o4 a16 r16
+!a22 r8 @ld MP16,8,27 V41 o4 g8 o4 a8 o5 c%18 r%6 o4 a4. r8
+!a23 r4 @ld MP16,8,27 V41 {o5 d o5 e}16 ^%60 o5 d8 o5 c8 o5 d8
+!a24 @ld MP16,8,27 V41 o5 e8 o5 g2 r4.
+!a25 @ld MP16,8,27 V47 o5 e8 o5 d8 o4 b8 o4 a4 r4.
+!b1 @bs V174 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o2 a%17 r%7 o1 a%19 r%5
+!b2 @bs V174 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o2 a%17 r%7 o1 e16 o1 g16
+!b3 @bs V174 o1 a2. r8 o1 g16 o1 g+16
+!b4 @bs V174 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o1 a%19 r%5 o2 e%19 r%5 o2 f+%19 r%5 o2 g%19 r%5
+!b5 @bs V193 o1 a%19 r%17 o2 a16 r16 o1 a16 o2 g16 o2 a16 r16 o2 d16 o2 d%19 r%17 o1 f+16 o1 g16 o1 g+16
+!b6 @bs V193 o1 a%19 r%17 o2 a16 r16 o1 a16 o3 c16 o2 a16 o2 g%19 r%17 o2 e16 r16 o2 f+16 o2 g16 o2 g+16
+!b7 @bs V193 o1 a2. r8 o1 g16 o1 g+16
+!b8 @bs V174 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o2 a%17 r%7 o1 a%19 r%5
+!b9 @bs V174 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o2 a%17 r%7 o1 e16 o1 g16
+!b10 @bs V174 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o2 a%19 r%5 o2 g%19 r%5 o2 g%19 r%5
+!b11 @bs V174 o2 f%19 r%5 o2 f%19 r%5 o2 f%19 r%5 o2 f%19 r%5 o2 f%19 r%5 o2 f%19 r%5 o3 f%17 r%7 o2 f%19 r%5
+!b12 @bs V174 o2 g%19 r%5 o2 g%19 r%5 o2 g%19 r%5 o2 g%19 r%5 o2 g%19 r%5 o2 g%19 r%5 o3 g%17 r%7 o2 g%19 r%5
+!b13 @bs V174 o2 e8 r16 o2 e8 r16 o2 e%19 r%5 o2 e%19 r%5 o2 f+%19 r%5 o2 g%19 r%5 o2 g+%19 r%5
+!b14 @bs V174 o1 a%19 r%5 o1 a16 o1 a16 o1 a%19 r%5 o1 a16 o1 a16 o2 e%19 r%5 o2 f+%19 r%5 o2 g%19 r%5 o2 g+%19 r%5
+!c1 @k V115 s0,2 s0,2
+!c2 @k V115 s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 @k s0,8
+!c3 @k V115 s0,8 r%120 @s s0,16 s0,16 @t s0,16 s1,16
+!c4 @k V115 s0,4 @s s0,8 @k s0,8 @s s0,16 s0,16 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16
+!c5 @k V115 s0,8. s0,16 @s s0,4 r16 @k s0,16 s0,8 @s s0,4
+!c6 @k V115 s0,8. s0,16 @s s0,4 @k s0,8 r16 s0,16 @s s0,4
+!c7 @k V115 s0,8. s0,8. s0,8 @s s0,16 s0,16 s0,16 s0,16 @t s0,16 s0,16 s1,16 s2,16
+!c8 @k V115 s0,8. s0,16 @s s0,4 s0,16 s0,16 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16
+!c9 @k V115 s0,8 @s s0,16 s0,16 @k s0,8 @s s0,16 s0,16 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16 @s s0,16 s0,16
+!d1 @h V171 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8
+!d2 @h V171 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8 @oh V32 N30,8
+!d3 @cr V118 s1,2. r4
+!d4 @cr V118 s1,4 @h V171 s0,8 s0,8 s0,8 s0,8 s0,8 s0,8
+!d5 @cr V118 s1,4 @h V171 s0,16 @g s0,16 @oh V32 N30,8 @h V171 s0,16 @g s0,16 s0,16 s0,16 @h s0,16 @g s0,16 s0,16 s0,16
+!d6 @h V171 s0,16 @g s0,16 s0,16 s0,16 @h s0,16 @g s0,16 @oh V32 N30,8 @h V171 s0,16 @g s0,16 s0,16 s0,16 @h s0,16 @g s0,16 s0,16 s0,16
+!d7 @cr V118 s1,4 @h V171 s0,8 @oh V32 N30,8 @h V171 s0,8 @oh V32 N30,8 @h V171 s0,8 @oh V32 N30,8
+!d8 @h V171 s0,8 @oh V32 N30,8 @h V171 s0,8 @oh V32 N30,8 @h V171 s0,8 @oh V32 N30,8 @h V171 s0,8 @oh V32 N30,8
+!d9 @cr V118 s1,4. @h V171 s0,8 r2
+!d10 @h V171 s0,8 s0,8 s0,8 s0,8 r2
+!e1 @ch V70 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16
+!e2 @rf V94 o2 a%19 r%173
+!e3 @ch V70 o2 g%18 r%6 o2 g16 o2 g16 o2 g%18 r%6 o2 g16 o2 g16 o2 g%18 r%6 o2 g16 o2 g16 o2 g%18 r%6 o2 g16 o2 g16
+!e4 @ch V70 o2 f%18 r%6 o2 f16 o2 f16 o2 f%18 r%6 o2 f16 o2 f16 o2 f%18 r%6 o2 f16 o2 f16 o2 f%18 r%6 o2 f16 o2 f16
+!e5 @ch V70 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16
+!e6 @rf V94 o2 a%19 r%17 o3 a16 r16 o2 a16 o3 g16 o3 a16 r16 o3 d16 o3 d%19 r%17 o2 f+16 o2 g16 o2 g+16
+!e7 @rf V94 o2 a%19 r%17 o3 a16 r16 o2 a16 o4 c16 o3 a16 o3 g%19 r%17 o3 e16 r16 o3 f+16 o3 g16 o3 g+16
+!e8 @ch V70 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o2 a%18 r%6 o2 a16 o2 a16 o3 a%18 r%6 o2 a16 o2 a16
+!e9 @ch V70 o2 g%18 r%6 o2 g16 o2 g16 o2 g%18 r%6 o2 g16 o2 g16 o2 g%18 r%6 o2 g16 o2 g16 o3 g%18 r%6 o2 g16 o2 g16
+!e10 @ch V70 o2 f%18 r%6 o2 f16 o2 f16 o2 f%18 r%6 o2 f16 o2 f16 o2 f%18 r%6 o2 f16 o2 f16 o3 f%18 r%6 o2 f16 o2 f16
+!e11 @ch V70 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16 o3 e%18 r%6 o2 e16 o2 e16
+!e12 @pw V58 o2 f8 o2 f8 o2 f8 o2 f8 o2 f8 o2 f8 o2 f8 o2 f8
+!e13 @pw V58 o2 g8 o2 g8 o2 g8 o2 g8 o2 g8 o2 g8 o2 g8 o2 g8
+!e14 @pw V58 o2 a8 o2 a8 o2 a8 o2 a8 o2 a8 o2 a8 o2 a8 o2 a8
+!e15 @pw V58 o2 e8 r16 o2 e8 r16 o2 e%19 r%5 o2 e%19 r%5 o2 f+%19 r%5 o2 g%19 r%5 o2 g+%19 r%5
+!e16 @ch V70 o2 e%18 r%6 o2 e16 o2 e16 o2 e%18 r%6 o2 e16 o2 e16 @pw V58 o2 e%19 r%5 o2 f+%19 r%5 o2 g%19 r%5 o2 g+%19 r%5
+!f1 r4. @m7 V127 o3 e16 r%108
+!f2 @m7 V127 o3 a2. r4
+!f3 @ar V141 o3 a8 o4 e8 o4 b8 o4 e8 o5 c8 o4 e8 o4 b8 o4 e8
+!f4 @ar V141 o3 g8 o4 d8 o4 b8 o4 d8 o4 g8 o4 d8 o4 b8 o4 d8
+!f5 @ar V141 o3 f8 o4 c8 o4 a8 o4 c8 o4 e8 o4 c8 o4 a8 o4 c8
+!f6 @ar V141 o3 e8 o3 b8 o4 g8 o3 b8 o4 d8 o3 b8 o4 g8 o3 b8
+!f7 r8 @m7 V127 o3 a16 r8 o3 a16 r4. @hd o3 f+16 r8.
+!f8 r%120 @m7 V127 o3 e16 r16 o3 e16 r8.
+!f9 @ar V141 o3 a16 o4 e16 o4 b16 o4 e16 o5 c16 o4 e16 o4 b16 o4 e16 o3 a16 o4 e16 o4 b16 o4 e16 o5 c16 o4 e16 o4 b16 o4 e16
+!f10 @ar V141 o3 g16 o4 d16 o4 b16 o4 d16 o4 g16 o4 d16 o4 b16 o4 d16 o3 g16 o4 d16 o4 b16 o4 d16 o4 g16 o4 d16 o4 b16 o4 d16
+!f11 @ar V141 o3 f16 o4 c16 o4 a16 o4 c16 o4 e16 o4 c16 o4 a16 o4 c16 o3 f16 o4 c16 o4 a16 o4 c16 o4 e16 o4 c16 o4 a16 o4 c16
+!f12 @ar V141 o3 e16 o3 b16 o4 g16 o3 b16 o4 d16 o3 b16 o4 g16 o3 b16 o3 e16 o3 b16 o4 g16 o3 b16 o4 d16 o3 b16 o4 g16 o3 b16
+!f13 @m7 V79 o3 a4. o3 a%120
+!f14 @m7 V79 o3 e4. o3 e%120
+!f15 @m7 V79 o4 e4. o4 e%120
+!f16 @hd V127 o4 d8 r16 o4 d8 r16 o4 d%18 r%102
+!f17 @ar V141 o3 e16 o3 b16 o4 g16 o3 b16 o4 d16 o3 b16 o4 g16 o3 b16 r2
+!g1 r8 @ld MP16,8,27 V28 o4 e8 o4 g8 {o4 a o4 b}16 ^%108
+!g2 @ld MP16,8,27 V28 o5 c8 o4 b8 o4 g2 r4
+!g3 r8 @ld MP16,8,27 V28 o4 e8 o4 a8 {o4 b o5 c}16 ^%108
+!g4 @ld MP16,8,27 V28 o5 e8 o5 c8 o4 b2 r4
+!g5 r8 @ld MP16,8,27 V28 o4 a8 o4 b8 {o4 b o5 c}16 ^%60 o5 e4
+!g6 @ld MP16,8,27 V28 o4 b8 o4 a8 o4 g8 o4 e4. r4
+!g7 @ld MP16,8,27 V28 o4 e4 o4 a2.
+!g8 @ld MP16,8,27 V28 o4 g4 o4 b2.
+!g9 @ld MP16,8,27 V28 o4 a4 {o4 b o5 c}16 ^%132
+!g10 @ld MP16,8,27 V28 o5 e2 o4 b2
+!g11 @ld MP16,8,27 V28 o4 b2 o4 g4 o4 b4
+!g12 @ld MP16,8,27 V28 o4 g+2 r2
+!g13 @ld MP16,8,27 V28 o4 b8 o4 a8 o4 g8 o4 e4 r4.
+!h1 @pd V32 o4 e%384
+!h2 @pd V32 o4 c1
+!h3 @pd V32 o4 d1
+!h4 @pd V32 o4 e1
+!h5 r4 @c V66 s0,4 r4 s0,4
+!h6 r4 @c V66 s0,4 r2
+
+A p58 E1
+A [!a1 ]4
+A L
+A !a2 !a3 !a4 !a5 !a2 !a3 !a6 !a7    ; A1 runway
+A !a8 !a9 !a8 !a10 !a11 !a12 !a13 !a14    ; B cones
+A !a2 !a3 !a4 !a5 !a2 !a3 !a6 !a7    ; A2 runway
+A !a15 !a16 !a17 !a18 !a19 !a20    ; C lift
+A !a21 !a22 !a23 !a24    ; D break
+A !a2 !a3 !a4 !a5 !a2 !a3 !a6 !a25    ; A3 runway
+
+B p64 E0
+B !b1 !b2 !b1 !b3
+B L
+B [!b1 !b2 ]3 !b1 !b4    ; A1 runway
+B [!b5 !b6 ]3 !b5 !b7    ; B cones
+B [!b8 !b9 ]3 !b8 !b10    ; A2 runway
+B !b11 !b12 !b1 !b11 !b12 !b13    ; C lift
+B [!b5 !b6 ]2    ; D break
+B [!b8 !b9 ]3 !b8 !b14    ; A3 runway
+
+C p64 E0
+C [!c1 ]2 !c2 !c3
+C L
+C [!c2 ]7 !c4    ; A1 runway
+C [!c5 !c6 ]3 !c5 !c3    ; B cones
+C [!c2 ]7 !c4    ; A2 runway
+C [!c2 ]5 !c7    ; C lift
+C !c5 !c6 !c5 !c8    ; D break
+C [!c2 ]7 !c9    ; A3 runway
+
+D p76 E0
+D [!d1 ]2 !d2 !d3
+D L
+D [!d4 !d2 !d1 !d2 ]2    ; A1 runway
+D !d5 [!d6 ]6 !d3    ; B cones
+D [!d4 !d2 !d1 !d2 ]2    ; A2 runway
+D [!d7 !d8 ]2 !d8 !d9    ; C lift
+D !d5 [!d6 ]3    ; D break
+D !d4 !d2 !d1 !d2 !d4 !d2 !d1 !d10    ; A3 runway
+
+E p40 E0
+E [!e1 ]3 !e2
+E L
+E !e1 !e3 !e4 !e3 !e1 !e3 !e4 !e5    ; A1 runway
+E [!e6 !e7 ]3 !e6 !e2    ; B cones
+E !e8 !e9 !e10 !e9 !e8 !e9 !e10 !e11    ; A2 runway
+E !e12 !e13 !e14 !e12 !e13 !e15    ; C lift
+E [!a1 ]2 !e6 !e7    ; D break
+E !e8 !e9 !e10 !e9 !e8 !e9 !e10 !e16    ; A3 runway
+
+F p88 E1
+F [!f1 ]3 !f2
+F L
+F !f3 !f4 !f5 !f4 !f3 !f4 !f5 !f6    ; A1 runway
+F [!f7 !f8 ]3 !f7 !f2    ; B cones
+F !f9 !f10 !f11 !f10 !f9 !f10 !f11 !f12    ; A2 runway
+F !f13 !f14 !f13 !f15 !f14 !f16    ; C lift
+F [!a1 ]2 !f7 !f8    ; D break
+F !f9 !f10 !f11 !f10 !f9 !f10 !f11 !f17    ; A3 runway
+
+G p74 E1
+G [!a1 ]4
+G L
+G [!a1 ]8    ; A1 runway
+G [!a1 ]8    ; B cones
+G !g1 !g2 !g3 !g4 !g1 !g2 !g5 !g6    ; A2 runway
+G !g7 !g8 !g9 !g10 !g11 !g12    ; C lift
+G [!a1 ]4    ; D break
+G !g1 !g2 !g3 !g4 !g1 !g2 !g5 !g13    ; A3 runway
+
+H p30 E1
+H [!a1 ]4
+H L
+H !h1 !h2 !h3 !h1 !h2 !h4    ; A1 runway
+H [!h5 ]7 !a1    ; B cones
+H !h1 !h2 !h3 !h1 !h2 !h4    ; A2 runway
+H !h2 !h3 [!h4 ]2 !h3 !a1    ; C lift
+H [!h5 ]3 !h6    ; D break
+H !h1 !h2 !h3 !h1 !h2 !a1    ; A3 runway

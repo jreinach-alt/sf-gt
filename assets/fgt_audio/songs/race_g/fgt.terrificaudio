@@ -1,0 +1,182 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "distortion_guitar",
+   "source": "../../library/distortion_guitar.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 5,
+   "envelope": "adsr 14 2 5 12",
+   "comment": "distortion_guitar (library): the lead guitar, the second guitar under it, the rhythm guitar"
+  },
+  {
+   "name": "electric_guitar",
+   "source": "../../library/electric_guitar.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 15 6 1 24",
+   "comment": "electric_guitar (library): the clean arpeggio"
+  },
+  {
+   "name": "slap_bass",
+   "source": "../../library/slap_bass.brr",
+   "freq": 260.87,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 3,
+   "envelope": "adsr 15 4 4 17",
+   "comment": "slap_bass (library): the bass"
+  },
+  {
+   "name": "chord_m7",
+   "source": "../../library/chord_m7.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7: electric_piano timbre transplanted to the voicing (root, minor third, fifth, minor seventh)"
+  },
+  {
+   "name": "chord_m7b5",
+   "source": "../../library/chord_m7b5.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7b5: electric_piano timbre transplanted to the voicing (played as rootless ninth and altered chords)"
+  },
+  {
+   "name": "rock_organ",
+   "source": "../../library/rock_organ.brr",
+   "freq": 262.295,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 13 0 7 0",
+   "comment": "rock_organ (library): the pad"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/kick.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "kick (library)"
+  },
+  {
+   "name": "snare",
+   "source": "../../library/snare.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    26000
+   ],
+   "envelope": "gain F127",
+   "comment": "snare (library)"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library)"
+  },
+  {
+   "name": "cymbal",
+   "source": "../../library/crash_cymbal.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    24000,
+    12000
+   ],
+   "envelope": "adsr 15 0 7 21",
+   "comment": "crash_cymbal (library); its entry also carries the noise generator for the open hat"
+  },
+  {
+   "name": "tom",
+   "source": "../../samples/tom.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    23000,
+    18000,
+    14000,
+    9000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+  },
+  {
+   "name": "clap",
+   "source": "../../samples/clap.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised hand clap, native 16 kHz"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "race_g",
+   "source": "mml/race_g.mml"
+  },
+  {
+   "name": "win_race_g",
+   "source": "mml/win_race_g.mml"
+  },
+  {
+   "name": "lose_race_g",
+   "source": "mml/lose_race_g.mml"
+  }
+ ]
+}
