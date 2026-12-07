@@ -9,5 +9,5 @@ role = "blob"
 
 [[claims.rom]]
 name = "fgt_stats"
-bytes = 16688             # (int10: the gearing's tables and int9's dirt rows, GRIPD and AISPDD: 16,624 B; the rubber band's two rows: 16,649 B; int22, its third row: 16,673 B)
+bytes = 18800             # (int10: the gearing's tables and int9's dirt rows, GRIPD and AISPDD: 16,624 B; the rubber band's two rows: 16,649 B; int22, its third row: 16,673 B; new tracks, the cobble and ice grip tables and pace rows: 18,785 B)
 dma_source = false

@@ -56,19 +56,25 @@ class Rows:
     (tools/fgt/gearing.py, built at the race's arm: CAT.accel_row), the rest
     the stat tables' rows the levels select."""
 
-    def __init__(self, lv, model: int, slot: int = 0, final: int = 0):
+    def __init__(self, lv, model: int, slot: int = 0, final: int = 0, profile: int = 0):
+        """`profile` (new tracks): the layout's road physics — 0 tarmac, 1
+        cobble, 2 ice (CAT.PROFILES): its grip table, the pull and the brakes
+        at its eighths, its four slide angles."""
         blob, off = CAT.tables()
         acc, top, grip, brk, hnd = lv
         w = lambda o, n: list(struct.unpack_from(f"<{n}H", blob, o))  # noqa: E731
-        self.acc, self.vmax = CAT.accel_row(model, acc, top, slot, final)
-        self.grip = w(off["GRIP"] + grip * 2 * CAT.BANDS, CAT.BANDS)
+        P = CAT.PROFILE[CAT.PROFILES[profile]]
+        self.profile = profile
+        self.acc, self.vmax = CAT.accel_row(model, acc, top, slot, final, profile)
+        gkey = "GRIP" + ("" if profile == 0 else CAT.PROFILES[profile][0].upper())
+        self.grip = w(off[gkey] + grip * 2 * CAT.BANDS, CAT.BANDS)
         self.grip_dirt = w(off["GRIPD"] + grip * 2 * CAT.BANDS, CAT.BANDS)        # (int9)
         self.steer = w(off["STEER"] + hnd * 2 * CAT.BANDS, CAT.BANDS)
-        self.brake = w(off["BRAKE"] + brk * 2, 1)[0] >> 8
-        self.slip_max = int(round(CAT.SLIP_MAX_DEG / 360.0 * 65536))
-        self.slip_hold = int(round(CAT.SLIP_HOLD_DEG / 360.0 * 65536))
-        self.slip_free = int(round(CAT.SLIP_FREE_DEG / 360.0 * 65536))
-        self.slip_back = int(round(CAT.SLIP_BACK_DEG / 360.0 * 65536))
+        self.brake = ((w(off["BRAKE"] + brk * 2, 1)[0] >> 8) * P["brake8"]) >> 3
+        self.slip_max = int(round(P["max"] / 360.0 * 65536))
+        self.slip_hold = int(round(P["hold"] / 360.0 * 65536))
+        self.slip_free = int(round(P["free"] / 360.0 * 65536))
+        self.slip_back = int(round(P["back"] / 360.0 * 65536))
         self.slip_hold_dirt = int(round(CAT.SLIP_HOLD_DIRT_DEG / 360.0 * 65536))
         self.slip_free_dirt = int(round(CAT.SLIP_FREE_DIRT_DEG / 360.0 * 65536))
         self.grass = (int(round(CAT.GRASS_CAP * 256)), int(round(CAT.GRASS_DRAG * 256)))

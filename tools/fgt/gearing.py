@@ -233,7 +233,7 @@ def combo(name: str, cls: str, stock_acc: int, slot: int, fin: int, top: int,
     return Combo(G, shifts, div, vmax88, gears, vr, vtop)
 
 
-def row(G, acc_a0: int) -> list:
+def row(G, acc_a0: int, cap: int | None = None) -> list:
     """fgtr_stats: a car's acceleration row from its G row and its ACC
     level's accel0 (1/65536 texel a tick², u16) — (a0 * G) >> 7 as the
     console makes it (hi * G * 2 + (lo * G) >> 7), the launch bands capped."""
@@ -241,7 +241,7 @@ def row(G, acc_a0: int) -> list:
     for b, q in enumerate(G):
         a = ((acc_a0 >> 8) * q << 1) + (((acc_a0 & 255) * q) >> 7)
         if b < LAUNCH_BANDS:
-            a = min(a, LAUNCH_CAP)
+            a = min(a, LAUNCH_CAP if cap is None else cap)   # (new tracks: a profile's cap)
         out.append(a)
     return out
 

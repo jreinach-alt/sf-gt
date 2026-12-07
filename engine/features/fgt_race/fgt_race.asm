@@ -355,6 +355,15 @@ fgtr_stats:
     plx
     jsr fgtr_lv_car                     ; (max modes: a rival's pull
     jsr fgtr_lv_car                     ;  x (1 + p)^2, fgt_maxlv.asm)
+    ldy a:US_PHYS + PF_PULL             ; (new tracks) the road's share of
+    cpy #8                              ; the pull: (accel0 >> 3) x eighths
+    beq :+                              ; (tarmac: accel0 as it is)
+    lsr
+    lsr
+    lsr
+    jsr fgtr_pf_mul
+:   .a16
+    .i16
     sta z:RC_D1                         ; accel0 (1/65536 texel a tick²)
     ; ---- the acceleration row: accel0 * G >> 7, band by band, into the
     ; car's 64 bytes of US_ACCROW (CAR_ACCROW: their offset) -----------------
@@ -409,9 +418,9 @@ fgtr_stats:
     adc z:RC_ACC                        ; (C clear: hi * G < 32768)
     cpy z:RC_MAG
     bcs @put
-    cmp #FGT_LAUNCH_CAP                 ; the launch: traction-limited
+    cmp a:US_PHYS + PF_CAP              ; the launch: traction-limited (the cap at the road's eighths)
     bcc @put
-    lda #FGT_LAUNCH_CAP
+    lda a:US_PHYS + PF_CAP
     bra @put
 @none:
     .a8
@@ -488,13 +497,15 @@ fgtr_stats:
         asl                             ; 64 bytes a row: 32 bands
     .endrepeat
     clc
-    adc #FGT_OFF_GRIP
+    adc a:US_PHYS + PF_GRIP             ; (FGT_OFF_GRIP, or the road's table)
     sta a:CAR_GRIPROW, x
     lda z:RC_T
     asl
+    clc
+    adc a:US_PHYS + PF_AISPD            ; (FGT_OFF_AISPD, or the road's row)
     phx
     tax
-    lda f:fgt_stats_bin + FGT_OFF_AISPD, x
+    lda f:fgt_stats_bin, x
     plx
     lsr                                 ; 8.8 -> x/128, capped to a byte
     jsr fgtr_lv_car                     ; (max modes: a rival's x (1 + p))
@@ -526,6 +537,15 @@ fgtr_stats:
     plx
     xba
     and #255                            ; 1/65536 units -> 8.8 per frame
+    ldy a:US_PHYS + PF_BRAKE            ; (new tracks) the road's share of
+    cpy #8                              ; the brakes: x eighths >> 3
+    beq :+
+    jsr fgtr_pf_mul
+    lsr
+    lsr
+    lsr
+:   .a16
+    .i16
     sta a:CAR_BRAKE, x
     FGTR_LEVEL 4                        ; hnd
     .repeat 6
@@ -600,6 +620,109 @@ fgtr_arm:
 
 .pushseg
 .segment "FARCODE"
+; --- the road physics profiles (new tracks, docs/fgt/newtracks_spec.md D5) ----
+; A layout's profile (its record's LP_PHYS: tarmac, cobble, ice) is a row of
+; ten words — tools/fgt/gen_game_data.py PROFILE, fgt_game.inc FGT_PROF<p>_*
+; — copied to US_PHYS at the arm. fgtr_stats takes each car's grip row and
+; pace row from the tables it names and builds the pull's and the brakes'
+; eighths into the car's acceleration row and brake word; fgtr_grip (ROM0)
+; reads the slide model's angles from it where it read immediates. Nothing
+; is decided per tick: a profile costs the tick one cycle a compare.
+fgt_prof_tab:
+    .repeat 3, pfi
+        .word .ident(.sprintf("FGT_PROF%d_GRIP", pfi)), .ident(.sprintf("FGT_PROF%d_AISPD", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_PULL", pfi)), .ident(.sprintf("FGT_PROF%d_BRAKE", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_CAP", pfi)), .ident(.sprintf("FGT_PROF%d_HOLD", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_HOLD1", pfi)), .ident(.sprintf("FGT_PROF%d_BACK", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_FREE", pfi)), .ident(.sprintf("FGT_PROF%d_MAX", pfi))
+    .endrepeat
+.assert FGT_PROF0_GRIP = FGT_OFF_GRIP && FGT_PROF0_AISPD = FGT_OFF_AISPD && FGT_PROF0_PULL = 8 && FGT_PROF0_BRAKE = 8 && FGT_PROF0_CAP = FGT_LAUNCH_CAP, error, "fgt_prof_tab: tarmac is not the game as it was"
+.assert FGT_PROF0_HOLD = FGT_SLIP_HOLD && FGT_PROF0_BACK = FGT_SLIP_BACK && FGT_PROF0_FREE = FGT_SLIP_FREE && FGT_PROF0_MAX = FGT_SLIP_MAX, error, "fgt_prof_tab: tarmac's slide angles moved"
+.assert US_PHYS_SIZE = PF_REC, error, "fgt_prof_tab: state.toml's phys is not a record"
+.assert ::FGT_N_PROFILES = 3, error, "fgt_prof_tab: three profiles are written out above (.repeat takes no outer-scope constant here)"
+
+; CONTRACT fgtr_prof
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = the layout's record in fgt_lparam_tab (track * LP_REC);
+;             US_LNDEC as fgtr_lv_arm left it
+;   out:      US_PHYS; US_LNDEC and US_LNDEC2 at the profile's eighths
+;   clobbers: A, X, Y, N, Z, C, V, RC_T
+;   assumes:  called with jsr from FARCODE (fgtr_lparam), after fgtr_lv_arm
+;             and before the cars' fgtr_stats
+;   tail:     rts
+fgtr_prof:
+    .a16
+    .i16
+    lda f:fgt_lparam_tab + LP_PHYS, x
+    and #255
+    cmp #FGT_N_PROFILES
+    bcc :+
+    lda #PHYS_TARMAC                    ; (no such profile: tarmac)
+:   .a16
+    .i16
+    asl
+    asl
+    sta z:RC_T                          ; x 4
+    asl
+    asl
+    clc
+    adc z:RC_T                          ; x 20
+    .assert PF_REC = 20, error, "fgtr_prof: a record is not twenty bytes"
+    tax
+    ldy #0
+@copy:
+    .a16
+    .i16
+    lda f:fgt_prof_tab, x
+    sta a:US_PHYS, y
+    inx
+    inx
+    iny
+    iny
+    cpy #PF_REC
+    bcc @copy
+    ldy a:US_PHYS + PF_BRAKE            ; the followers' braking: the same
+    cpy #8                              ; eighths as the cars' brakes
+    beq @out
+    lda a:US_LNDEC
+    jsr fgtr_pf_mul
+    lsr
+    lsr
+    lsr
+    sta a:US_LNDEC
+    asl
+    sta a:US_LNDEC2
+@out:
+    .a16
+    .i16
+    rts
+
+; fgtr_pf_mul: A x Y, Y = 1..8 (a profile's eighths), by adding.
+; WIDTH-RISK: stack balance — one PHA and one PLY, both A16/I16 (2 bytes)
+; CONTRACT fgtr_pf_mul
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       A = the value (the product must fit a word), Y = 1..8
+;   out:      A = A x Y
+;   clobbers: Y, N, Z, C, V
+;   assumes:  Y is not 0
+;   tail:     rts
+fgtr_pf_mul:
+    .a16
+    .i16
+    pha
+    lda #0
+@add:
+    .a16
+    .i16
+    clc
+    adc 1, s
+    dey
+    bne @add
+    ply                                 ; (drops the pushed word)
+    rts
+
 ; --- fgtr_lparam: the layout's parameters -> the race's words (new tracks) ----
 ; From the layout's record in fgt_lparam_tab (main.asm; tools/fgt/
 ; tracks_convert.py layout_params): the waypoint reach, and what a strict
@@ -634,6 +757,8 @@ fgtr_lparam:
     lda f:fgt_lparam_tab + LP_FLAGS, x
     and #255
     sta a:US_LFLAGS
+    jsr fgtr_prof                       ; (the road's physics profile)
+    lda a:US_LFLAGS
     ldy #FGT_SEEK_LOOK
     sty a:US_SEEKN
     ldy #FGT_SEEK_REACH
@@ -1981,12 +2106,12 @@ fgtr_grip:
     .a16
     .i16
     lda z:RC_D0
-    cmp #(FGT_SLIP_HOLD + 1)
+    cmp a:US_PHYS + PF_HOLD1            ; (new tracks: the road's own angles — the
     bcc @have
-    sbc #FGT_SLIP_BACK                  ; (carry set) a slide coming back
-    cmp #FGT_SLIP_HOLD
+    sbc a:US_PHYS + PF_BACK             ; layout's profile; tarmac: FGT_SLIP_HOLD, _BACK)
+    cmp a:US_PHYS + PF_HOLD
     bcs :+
-    lda #FGT_SLIP_HOLD
+    lda a:US_PHYS + PF_HOLD
 :   .a16
     .i16
     sta z:RC_D0
@@ -1995,9 +2120,9 @@ fgtr_grip:
     .a16
     .i16
     lda z:RC_D0
-    cmp #FGT_SLIP_MAX
+    cmp a:US_PHYS + PF_MAX              ; (FGT_SLIP_MAX; ice: its hold)
     bcc @have
-    lda #FGT_SLIP_MAX
+    lda a:US_PHYS + PF_MAX
     sta z:RC_D0
 @have:
     .a16
@@ -2036,7 +2161,7 @@ fgtr_grip:
     cpy #SURF_DIRT                      ; (Y: the surface)
     beq @freed
     sec
-    sbc #FGT_SLIP_FREE
+    sbc a:US_PHYS + PF_FREE             ; (FGT_SLIP_FREE; the road's own)
     bra @free
 @freed:
     .a16

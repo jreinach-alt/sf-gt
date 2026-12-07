@@ -131,6 +131,67 @@ REF_A_LAT = 0.060              # the lateral grip the racing line's advised
 REF_GRIP = (REF_A_LAT - 0.030) / 0.0022
 REF_A_LAT_DIRT = 0.015 + 0.0028 * REF_GRIP
 
+# --- road physics profiles (new tracks, docs/fgt/newtracks_spec.md D5) --------
+# A LAYOUT has one (track_defs `physics`; tracks_convert layout_params
+# FGT_TRACK<t>_PHYS), applied to every car at the race's arm in far code
+# (fgt_race.asm fgtr_prof / fgtr_stats): which grip table the car's GRIP level
+# picks its row from (and the rivals' pace row with it), the share of its pull
+# and of its brakes it keeps (eighths, built into its acceleration row, the
+# launch's traction cap and its brake word), and the slide model's four
+# angles on the ROAD — how far the nose may lead the tyres under steering
+# alone (hold), how much of that scrubs no speed (free), how fast a lead past
+# the hold comes back (back, a tick), and what a slide may run to on the
+# handbrake or the run-off (max). Tarmac is the game as it was: the same
+# table, x 8/8, the same four angles.
+#   cobble: a stock car keeps ~63 % of its tarmac grip and each GRIP level is
+#     worth more (0.0026 against 0.0022); the nose leads by 7 degrees.
+#   ice: ~27 % of the grip, half the pull, three eighths of the brakes; the
+#     nose leads the direction of travel by up to ICE_HOLD degrees for no
+#     speed, and the direction of travel comes round only as fast as the ice
+#     lets it. `back` is larger than any car's steering rate (1.92 degrees a
+#     tick at the most, steer(15, 0.6)), so a held stick cannot wind the nose
+#     past the hold: the car never spins. (The spec's draft had 0.5 a tick,
+#     "comes back slowly" — but `back` is only what trims a lead PAST the
+#     hold; under it a held stick adds steer - grip - back a tick without
+#     end. What comes back slowly on ice is the direction of travel.)
+PROFILES = ("tarmac", "cobble", "ice")
+PROFILE = {
+    "tarmac": dict(a_lat=(0.030, 0.0022), pull8=8, brake8=8,
+                   hold=SLIP_HOLD_DEG, free=SLIP_FREE_DEG, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG),
+    "cobble": dict(a_lat=(0.019, 0.0026), pull8=7, brake8=6,
+                   hold=7.0, free=7.0, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG),
+    "ice":    dict(a_lat=(0.008, 0.0012), pull8=4, brake8=3,
+                   hold=45.0, free=45.0, back=2.5, max=45.0),
+}
+assert PROFILE["tarmac"]["a_lat"] == (0.030, 0.0022)
+
+
+def a_lat_p(profile, grip: float) -> float:
+    """Lateral grip (texels a tick, a tick) of GRIP level `grip` on a road of
+    this profile (its name or its index)."""
+    a, b = PROFILE[PROFILES[profile] if isinstance(profile, int) else profile]["a_lat"]
+    return a + b * grip
+
+
+def ref_a_lat_p(profile) -> float:
+    """What the lines' reference car holds on this profile: the bake's and the
+    converter's advised speeds on such a layout are for it."""
+    return a_lat_p(profile, REF_GRIP)
+
+
+def deg16(deg: float) -> int:
+    return int(round(deg / 360.0 * 65536))
+
+
+def profile_words(profile) -> dict:
+    """The profile's record as the kernel holds it (fgtr_prof copies it to
+    low RAM at the arm): blob offsets come from tables()."""
+    P = PROFILE[PROFILES[profile] if isinstance(profile, int) else profile]
+    import gearing
+    hold = deg16(P["hold"])
+    return dict(PULL=P["pull8"], BRAKE=P["brake8"], CAP=(gearing.LAUNCH_CAP * P["pull8"]) >> 3,
+                HOLD=hold, HOLD1=hold + 1, BACK=deg16(P["back"]), FREE=deg16(P["free"]), MAX=deg16(P["max"]))
+
 
 def u16(v: float) -> bytes:
     return max(0, min(65535, int(round(v)))).to_bytes(2, "little")
@@ -208,12 +269,23 @@ def a0_u16(acc: int) -> int:
     return max(0, min(65535, int(round(accel0(max(0, min(LEVELS - 1, acc))) * 65536.0))))
 
 
-def accel_row(model: int, acc: int, top: int, slot: int = 0, final: int = 0) -> tuple:
+def accel_row(model: int, acc: int, top: int, slot: int = 0, final: int = 0, profile=0) -> tuple:
     """(row, vmax): the car's 32-word acceleration row and its top speed
-    (8.8), exactly as fgtr_stats builds them at the race's arm."""
+    (8.8), exactly as fgtr_stats builds them at the race's arm — on a layout
+    of this physics profile (new tracks): accel0 and the launch's cap at the
+    profile's eighths."""
     import gearing
     cb = gear_combo(model, slot, final, top)
-    return gearing.row(cb.G, a0_u16(acc)), cb.vmax88
+    w = profile_words(profile)
+    a0 = a0_u16(acc)
+    if w["PULL"] != 8:
+        a0 = (a0 >> 3) * w["PULL"]               # (the kernel's order: the shift first)
+    return gearing.row(cb.G, a0, cap=w["CAP"]), cb.vmax88
+
+
+def brake_word(brk: int, profile=0) -> int:
+    """CAR_BRAKE: 8.8 a tick, at the profile's eighths (fgtr_stats)."""
+    return ((int(brake(brk) * 65536.0 + 0.5) >> 8) * profile_words(profile)["BRAKE"]) >> 3
 
 
 def tables() -> tuple[bytes, dict]:
@@ -288,6 +360,19 @@ def tables() -> tuple[bytes, dict]:
     off["AISPDD"] = len(out)
     for g in range(LEVELS):
         out += u16(AI_PACE * math.sqrt(a_lat_dirt(g) / REF_A_LAT_DIRT) * 256.0)
+    # (new tracks) GRIP<p>[grip][band] and AISPD<p>[grip] for the cobble and
+    # ice profiles: GRIP's own arithmetic with the profile's a_lat; the pace
+    # scale against what the lines' reference car holds on that profile
+    for name in PROFILES[1:]:
+        key = name[0].upper()
+        off["GRIP" + key] = len(out)
+        for g in range(LEVELS):
+            for b in range(BANDS):
+                v = max((b // COARSE + 0.5) * BAND_W * COARSE, 0.5)
+                out += u16(a_lat_p(name, g) / v * HEAD)
+        off["AISPD" + key] = len(out)
+        for g in range(LEVELS):
+            out += u16(AI_PACE * math.sqrt(a_lat_p(name, g) / ref_a_lat_p(name)) * 256.0)
     # the rubber band: NORMAL's row, then HARD's, then (int22) HARD's on an
     # all-out circuit (fgtr_arm's US_RBTAB), a byte a band (fgt_lines.asm
     # fgtl_pace reads a word: one byte over the end)
@@ -838,6 +923,13 @@ def game_inc(off: dict) -> str:
           f"FGT_CAT_GEARBOX = {CATEGORIES.index('GEARBOX')}",
           f"FGT_LAUNCH_BANDS = {__import__('gearing').LAUNCH_BANDS}",
           f"FGT_LAUNCH_CAP = {__import__('gearing').LAUNCH_CAP}"]
+    # (new tracks) the physics profiles' records: fgt_race.asm fgt_prof_tab
+    for i, name in enumerate(PROFILES):
+        w = profile_words(name)
+        key = "" if i == 0 else name[0].upper()
+        w = dict(GRIP=off["GRIP" + key], AISPD=off["AISPD" + key], **w)
+        L += [f"FGT_PROF{i}_{k} = {v}" for k, v in w.items()]
+    L.append(f"FGT_N_PROFILES = {len(PROFILES)}")
     L += [f"FGT_COAST = {int(round(COAST * 65536))}",
           f"FGT_SLIP_MAX = {int(round(SLIP_MAX_DEG / 360.0 * 65536))}",
           f"FGT_SLIP_HOLD = {int(round(SLIP_HOLD_DEG / 360.0 * 65536))}",

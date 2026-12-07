@@ -487,6 +487,23 @@ LPF_STRICT = 1 << 0             ; strict gates: no lost-line seek; OFF COURSE,
 LPF_CONES  = 1 << 1             ; cones on the floor (SURF_CONE): fgt_cones.asm
 LPF_WATER  = 1 << 2             ; water on the floor (SURF_WATER): phase 2
 
+; (new tracks) a road physics profile's record (fgt_race.asm fgt_prof_tab,
+; from fgt_game.inc's FGT_PROF<p>_*), and the same words in low RAM (US_PHYS)
+PF_GRIP = 0                     ; the grip table's offset in the stats blob
+PF_AISPD = 2                    ; the rivals' pace row's
+PF_PULL = 4                     ; eighths of the pull (accel0 and the launch cap)
+PF_BRAKE = 6                    ; eighths of the brakes (and the followers' braking)
+PF_CAP = 8                      ; the launch's traction cap
+PF_HOLD = 10                    ; the nose's lead under steering alone
+PF_HOLD1 = 12                   ; ...+ 1
+PF_BACK = 14                    ; a tick: a lead past the hold coming back
+PF_FREE = 16                    ; the slip that scrubs no speed
+PF_MAX = 18                     ; a slide's most (handbrake, run-off)
+PF_REC = 20
+PHYS_TARMAC = 0
+PHYS_COBBLE = 1
+PHYS_ICE = 2
+
 ; --- the race's fixed rules -------------------------------------------------
 FGT_SEEK_LOOK  = 24             ; a car that has lost the line looks this many
 FGT_SEEK_REACH = 96             ; waypoints ahead, this far either side...

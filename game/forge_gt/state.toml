@@ -339,6 +339,12 @@ cnna    = "u16[2]"       # the VBlank's pokes (fgtn_nmi): map words...
 cnnt    = "u16[2]"       # ...tile ids...
 cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
                          # the tick, cleared by the VBlank
+# (new tracks) the layout's road physics profile, copied at the arm from its
+# record (fgt_race.asm fgt_prof_tab / fgtr_prof; forge_gt.inc PF_*): the grip
+# table's and the pace row's offsets in the stats blob, the pull's and the
+# brakes' eighths, the launch's cap, and the slide model's angles on the road
+# — hold, hold + 1, back, free, max — that were immediates in fgtr_grip
+phys    = "u16[10]"
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time
