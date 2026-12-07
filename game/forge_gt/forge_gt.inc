@@ -504,6 +504,7 @@ PF_SMOKE = 22                   ; the slip that throws smoke (ice: its spray)
 PF_RUMBLE = 24                  ; ticks between the road's own rumbles (0: none)
 PF_OFFFX = 26                   ; the effect the run-off throws (fgt_fx.asm: dust; ice: the white spray)
 PF_REC = 28
+SF_SM_DARK = 1                  ; scene_mgr: the mid-scene forced blank (fgt_water.asm's reseed)
 PHYS_TARMAC = 0
 PHYS_COBBLE = 1
 PHYS_ICE = 2

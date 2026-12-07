@@ -297,6 +297,14 @@ fgtl_arm_l:
     .i16
     jsr fgtl_arm
     rtl
+; CONTRACT fgtr_camera_l
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       fgtr_camera's
+;   out:      fgtr_camera's
+;   clobbers: A, X, N, Z, C, RC_T, RC_SCL, RC_STEPX, RC_STEPY, RC_MAG, RC_SGN, RC_ACC
+;   assumes:  fgtr_camera's
+;   tail:     rtl
 fgtr_camera_l:
     .a16
     .i16
@@ -761,6 +769,7 @@ fgtr_lparam:
     lda f:fgt_lparam_tab + LP_FLAGS, x
     and #255
     sta a:US_LFLAGS
+    stz a:US_FISH                       ; (no fish-out on its way: fgt_water.asm)
     jsr fgtr_prof                       ; (the road's physics profile)
     lda a:US_LFLAGS
     ldy #FGT_SEEK_LOOK
@@ -2764,7 +2773,30 @@ fgtr_rescue:
     sta a:CAR_STUCK, x
     rts
 ; fgtr_rescue_now: X = car * 2 -> on the line at its waypoint, now.
+; (new tracks: unless it is the player's car on a strict or water layout —
+; then the picture fades first and fgt_water.asm does this at black, through
+; fgtr_rescue_l: fgtw_gate_far says which. Every other car and layout: now.)
 fgtr_rescue_now:
+    jsl fgtw_gate_far
+    bcc fgtr_rescue_go
+    rts
+; fgtr_rescue_l: the same for far code, past the gate.
+; CONTRACT fgtr_rescue_l
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2
+;   out:      the car on the line at its last waypoint not ahead of it, at rest
+;   clobbers: A, Y, N, Z, C, V, the RC scratch and the multiplier; X kept
+;   assumes:  fgtr_arm has set the track's tables
+;   tail:     rtl
+fgtr_rescue_l:
+    .a16
+    .i16
+    jsr fgtr_rescue_go
+    rtl
+fgtr_rescue_go:
+    .a16
+    .i16
     .a16
     .i16
     stz a:CAR_STUCK, x

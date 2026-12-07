@@ -193,6 +193,8 @@ fgtn_tick_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtn_tick"
+    jsr fgtw_tick                       ; (phase 2) the fish-out and the
+                                        ; reseeding rescue: fgt_water.asm
     ; ---- (new tracks, phase 2) the road's own rumble: on a cobbled layout
     ; (US_PHYS's PF_RUMBLE: ticks between them; 0 on every other road) the
     ; kerb's rumble, softly, while the player's car is moving on the road

@@ -87,6 +87,13 @@
     .endif
 .endmacro
 
+.ifndef SF_SM_DARK
+; No feature of this game asks for a forced blank in the middle of a scene.
+; A game that does sets SF_SM_DARK = 1 before this file (and has a FARCODE
+; segment): see sm_dark_on_far at the end of this file.
+SF_SM_DARK = 0
+.endif
+
 .ifndef SF_SM_CUT
 ; No edge in this composition declares "cut" — the cut path is not assembled.
 ; The allocator emits `SF_SM_CUT = 1` into engine_state_globals.inc (included
@@ -441,3 +448,72 @@ sm_nmi_core:
     plx
     pla
     rti
+
+.if SF_SM_DARK
+; =============================================================================
+; sm_dark_on_far / sm_dark_off_far — a forced blank in the middle of a scene
+; =============================================================================
+; A scene that must rewrite a large part of VRAM between two of its own
+; frames (SUPERFORGE GT: the floor's window after a far rescue,
+; engine/features/fgt_floor/fgt_water.asm) needs what the scene switch has:
+; the NMI masked (its handlers set VMADD and would walk over a long upload),
+; HDMA off (it runs in forced blank, and a channel starting as a
+; general-purpose DMA ends is the S-CPU's oldest fault), and the screen
+; blanked NOW. The brightness and the NMI's enable are this feature's to
+; write (feature.toml sm_display), so the two halves live here. The caller
+; fades the picture down itself first (ES_SM_NMI + 1 is the shadow the NMI
+; commits) and up again after; this leaves the shadow at forced blank.
+; Far code: only a game that sets SF_SM_DARK assembles it, at no ROM0 cost.
+.pushseg
+.segment "FARCODE"
+; WIDTH-RISK (both halves): entry A16 I16; php / sep #$20 / plp — the
+; caller's widths come back with P, and only A's low byte is used
+;
+; CONTRACT sm_dark_on_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       —
+;   out:      NMITIMEN 0, HDMAEN 0 (its shadow untouched: the next NMI
+;             re-arms the scene's channels), the pending NMI edge
+;             acknowledged, INIDISP and its shadow $80
+;   clobbers: A's low byte
+;   assumes:  the caller will call sm_dark_off_far before its frame ends
+;   tail:     rtl
+sm_dark_on_far:
+    .a16
+    .i16
+    php
+    sep #$20
+    .a8
+    stz a:$4200                 ; NMITIMEN: mask NMI + auto-joypad
+    stz a:$420C                 ; HDMAEN off NOW
+    lda a:$4210                 ; RDNMI: ack any pending edge
+    lda #$80
+    sta a:$2100                 ; INIDISP: forced blank, on the screen now
+    sta z:ES_SM_NMI+1           ; ...and in the shadow the NMI commits
+    plp
+    .a16
+    rtl
+
+; CONTRACT sm_dark_off_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       —
+;   out:      NMITIMEN $81 (NMI + auto-joypad), as the scene switch leaves it
+;   clobbers: A's low byte
+;   assumes:  sm_dark_on_far came before; the shadow still says forced blank
+;             (the caller raises it frame by frame)
+;   tail:     rtl
+sm_dark_off_far:
+    .a16
+    .i16
+    php
+    sep #$20
+    .a8
+    lda #$81
+    sta a:$4200                 ; NMI + auto-joypad back on
+    plp
+    .a16
+    rtl
+.popseg
+.endif

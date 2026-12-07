@@ -22,6 +22,15 @@
     .include "fgt_pause.asm"
     .include "fgt_fx.asm"
     .include "fgt_cones.asm"            ; (new tracks) RUNWAY 27's cones
+    .include "fgt_water.asm"            ; (new tracks) the fish-out; the rescue that reseeds
+
+; fgts_arm_l: the streamer's arm for far code (fgt_water.asm, at black).
+; In/out A16 I16; fgts_arm's contract.
+fgts_arm_l:
+    .a16
+    .i16
+    jsr fgts_arm
+    rtl
 
 ; --- enter: forced blank, NMI masked ----------------------------------------
 enter:
