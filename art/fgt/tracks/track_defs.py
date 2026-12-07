@@ -373,27 +373,41 @@ NEW_CIRCUITS = {
         id=10, name="SEVEN ARCHES", theme="oldtown", circuit=10,
         blurb="old town — cobbles on the whole lap: brake early, steer smoothly or slide wide",
         physics="cobble",
+        # (old town art) every axis-aligned leg moved up to 6 texels onto a
+        # tile's middle (coordinate = 4 mod 8), the diagonals kept exact (the
+        # Via Sacra's 1:3, the Fountain's and the Scalinata's 45 degrees), so
+        # the kerbstones either side of every straight are the same two
+        # tiles. The south-west quarter redrawn: the draft ran 2,000 texels
+        # down the west side through an 18-degree S (flat out, nothing to
+        # do) and 1,960 along the colonnade. Now the west lane runs straight
+        # at the aqueduct, which stands square across it: the AQUEDUCT BEND
+        # is a 90-degree left (R 130) entered between two of its piers, out
+        # along its sunny side where the shadows of seven piers bar the
+        # road; then the Via Lata, two fast 45-degree rights down a diagonal
+        # street, and a proper last corner (R 160) onto a colonnade straight
+        # of 1,222. The lap is 10,319 (the draft 10,412; the ceiling 10,450)
         pts=[
-            (800, 3200, 150),     # 0 the last corner, onto the colonnade straight
-            (3000, 3200, 90),     # 1 the Arch Gate: the braking zone of the lap
-            (3000, 2700, 160),    # 2 Via Sacra kink
-            (2820, 2160, 160),    # 3
-            (2820, 800, 340),     # 4 the Circus sweep: 180 degrees of patience
-            (2140, 800, 340),     # 5
-            (2140, 1700, 100),    # 6 the Fountain: a flick left ...
-            (2225, 1785, 148),    # 7 ... then 225 degrees right round it
-            (2225, 1909, 148),    # 8
-            (2137, 1997, 148),    # 9
-            (2013, 1997, 148),    # 10
-            (1925, 1909, 148),    # 11
-            (1925, 1400, 80),     # 12 out of the piazza
-            (1600, 1400, 80),     # 13 the Scalinata: a sawtooth of alleys
-            (1350, 1150, 80),     # 14
-            (1100, 1400, 80),     # 15
-            (850, 1150, 80),      # 16
-            (640, 1150, 120),     # 17
-            (640, 1900, 300),     # 18 the Aqueduct bend
-            (800, 2380, 300),     # 19
+            (1532, 3204, 160),    # 0 Porta Colonna: the last corner, onto the colonnade straight
+            (3004, 3204, 90),     # 1 the Arch Gate: the braking zone of the lap
+            (3004, 2700, 160),    # 2 Via Sacra kink: flat, between walls
+            (2824, 2160, 160),    # 3
+            (2824, 804, 340),     # 4 the Circus sweep: 180 degrees of patience
+            (2144, 804, 340),     # 5
+            (2144, 1700, 100),    # 6 the Fountain: a flick left ...
+            (2228, 1784, 148),    # 7 ... then 225 degrees right round it
+            (2228, 1908, 148),    # 8
+            (2140, 1996, 148),    # 9
+            (2012, 1996, 148),    # 10
+            (1924, 1908, 148),    # 11
+            (1924, 1404, 80),     # 12 out of the piazza
+            (1604, 1404, 80),     # 13 the Scalinata: a sawtooth of alleys
+            (1356, 1156, 80),     # 14
+            (1108, 1404, 80),     # 15
+            (860, 1156, 80),      # 16
+            (644, 1156, 120),     # 17 Torre corner, onto the west lane
+            (644, 2268, 130),     # 18 the Aqueduct bend: between the piers, left
+            (1300, 2268, 200),    # 19 Via Lata: two fast rights down the diagonal street
+            (1532, 2500, 200),    # 20
         ],
         start=(0, 600),
     ),
@@ -464,7 +478,7 @@ NEW_CIRCUITS = {
         start=(0, 450),
     ),
 }
-WIRED = (6,)
+WIRED = (6, 10)
 for _i in WIRED:
     _d = dict(NEW_CIRCUITS[_i])
     _d["revisit"] = False

@@ -1,64 +1,86 @@
 {
  "track": 10,
- "name": "SAKURA RING",
+ "name": "SEVEN ARCHES",
  "materials": [
   {
    "index": 0,
-   "name": "tarmac",
+   "name": "cob_a",
    "rgb555": [
-    11,
-    11,
-    13
+    21,
+    19,
+    16
    ],
    "surface": "road",
-   "pixels": 396750
+   "pixels": 126438
   },
   {
    "index": 1,
-   "name": "tarmac_speck",
+   "name": "cob_b",
    "rgb555": [
-    10,
-    10,
-    12
+    19,
+    18,
+    18
    ],
    "surface": "road",
-   "pixels": 26379
+   "pixels": 124163
   },
   {
    "index": 2,
-   "name": "line",
+   "name": "cob_l",
    "rgb555": [
-    30,
-    30,
-    30
+    23,
+    22,
+    19
    ],
    "surface": "road",
-   "pixels": 34941
+   "pixels": 14847
   },
   {
    "index": 3,
-   "name": "kerb_a",
+   "name": "cob_j",
    "rgb555": [
-    29,
-    11,
-    17
+    15,
+    14,
+    13
    ],
-   "surface": "kerb",
-   "pixels": 4972
+   "surface": "road",
+   "pixels": 206766
   },
   {
    "index": 4,
-   "name": "kerb_b",
+   "name": "marble",
    "rgb555": [
-    31,
-    31,
-    31
+    30,
+    29,
+    26
    ],
-   "surface": "kerb",
-   "pixels": 4900
+   "surface": "road",
+   "pixels": 40018
   },
   {
    "index": 5,
+   "name": "kerb_m",
+   "rgb555": [
+    28,
+    27,
+    24
+   ],
+   "surface": "kerb",
+   "pixels": 76696
+  },
+  {
+   "index": 6,
+   "name": "kerb_j",
+   "rgb555": [
+    22,
+    20,
+    17
+   ],
+   "surface": "kerb",
+   "pixels": 23456
+  },
+  {
+   "index": 7,
    "name": "start_w",
    "rgb555": [
     31,
@@ -69,7 +91,7 @@
    "pixels": 240
   },
   {
-   "index": 6,
+   "index": 8,
    "name": "start_k",
    "rgb555": [
     3,
@@ -80,356 +102,70 @@
    "pixels": 240
   },
   {
-   "index": 7,
-   "name": "chevron",
-   "rgb555": [
-    31,
-    28,
-    10
-   ],
-   "surface": "road",
-   "pixels": 3072
-  },
-  {
-   "index": 8,
-   "name": "board",
-   "rgb555": [
-    31,
-    31,
-    31
-   ],
-   "surface": "grass",
-   "pixels": 624
-  },
-  {
    "index": 9,
-   "name": "board_bar",
-   "rgb555": [
-    29,
-    11,
-    17
-   ],
-   "surface": "grass",
-   "pixels": 144
-  },
-  {
-   "index": 10,
-   "name": "grass",
-   "rgb555": [
-    11,
-    22,
-    9
-   ],
-   "surface": "grass",
-   "pixels": 10578832
-  },
-  {
-   "index": 11,
-   "name": "grass_l",
-   "rgb555": [
-    14,
-    25,
-    11
-   ],
-   "surface": "grass",
-   "pixels": 893917
-  },
-  {
-   "index": 12,
-   "name": "grass_d",
-   "rgb555": [
-    9,
-    19,
-    7
-   ],
-   "surface": "grass",
-   "pixels": 247492
-  },
-  {
-   "index": 13,
-   "name": "petal",
-   "rgb555": [
-    31,
-    23,
-    26
-   ],
-   "surface": "grass",
-   "pixels": 341964
-  },
-  {
-   "index": 14,
-   "name": "gravel",
-   "rgb555": [
-    27,
-    25,
-    20
-   ],
-   "surface": "sand",
-   "pixels": 0
-  },
-  {
-   "index": 15,
-   "name": "gravel_d",
-   "rgb555": [
-    24,
-    21,
-    16
-   ],
-   "surface": "sand",
-   "pixels": 0
-  },
-  {
-   "index": 16,
-   "name": "saku_d",
-   "rgb555": [
-    26,
-    13,
-    19
-   ],
-   "surface": "wall",
-   "pixels": 476174
-  },
-  {
-   "index": 17,
-   "name": "saku_m",
-   "rgb555": [
-    30,
-    18,
-    23
-   ],
-   "surface": "wall",
-   "pixels": 900085
-  },
-  {
-   "index": 18,
-   "name": "saku_l",
-   "rgb555": [
-    31,
-    25,
-    27
-   ],
-   "surface": "wall",
-   "pixels": 174210
-  },
-  {
-   "index": 19,
-   "name": "shade",
-   "rgb555": [
-    7,
-    17,
-    7
-   ],
-   "surface": "grass",
-   "pixels": 297478
-  },
-  {
-   "index": 20,
-   "name": "wall_w",
-   "rgb555": [
-    30,
-    30,
-    30
-   ],
-   "surface": "wall",
-   "pixels": 137854
-  },
-  {
-   "index": 21,
-   "name": "wall_g",
-   "rgb555": [
-    23,
-    23,
-    25
-   ],
-   "surface": "wall",
-   "pixels": 44701
-  },
-  {
-   "index": 22,
-   "name": "pond",
-   "rgb555": [
-    8,
-    18,
-    25
-   ],
-   "surface": "sand",
-   "pixels": 1511249
-  },
-  {
-   "index": 23,
-   "name": "pond_l",
-   "rgb555": [
-    14,
-    22,
-    28
-   ],
-   "surface": "sand",
-   "pixels": 93335
-  },
-  {
-   "index": 24,
-   "name": "koi",
-   "rgb555": [
-    30,
-    17,
-    8
-   ],
-   "surface": "sand",
-   "pixels": 29256
-  },
-  {
-   "index": 25,
-   "name": "lily",
-   "rgb555": [
-    11,
-    21,
-    10
-   ],
-   "surface": "sand",
-   "pixels": 29256
-  },
-  {
-   "index": 26,
-   "name": "stone",
+   "name": "wall",
    "rgb555": [
     25,
-    24,
-    22
-   ],
-   "surface": "grass",
-   "pixels": 121107
-  },
-  {
-   "index": 27,
-   "name": "stone_d",
-   "rgb555": [
-    21,
     20,
-    18
-   ],
-   "surface": "grass",
-   "pixels": 1632
-  },
-  {
-   "index": 28,
-   "name": "path",
-   "rgb555": [
-    27,
-    25,
-    19
-   ],
-   "surface": "grass",
-   "pixels": 357895
-  },
-  {
-   "index": 29,
-   "name": "path_d",
-   "rgb555": [
-    24,
-    21,
-    15
-   ],
-   "surface": "grass",
-   "pixels": 23857
-  },
-  {
-   "index": 30,
-   "name": "roof_t",
-   "rgb555": [
-    5,
-    12,
     13
    ],
    "surface": "wall",
-   "pixels": 3510
+   "pixels": 73450
   },
   {
-   "index": 31,
-   "name": "roof_l",
-   "rgb555": [
-    8,
-    17,
-    17
-   ],
-   "surface": "wall",
-   "pixels": 1890
-  },
-  {
-   "index": 32,
-   "name": "ridge",
-   "rgb555": [
-    25,
-    7,
-    7
-   ],
-   "surface": "wall",
-   "pixels": 540
-  },
-  {
-   "index": 33,
-   "name": "crowd_r",
+   "index": 10,
+   "name": "wall_l",
    "rgb555": [
     28,
-    9,
-    9
-   ],
-   "surface": "wall",
-   "pixels": 1760
-  },
-  {
-   "index": 34,
-   "name": "crowd_b",
-   "rgb555": [
-    9,
-    15,
-    27
-   ],
-   "surface": "wall",
-   "pixels": 1760
-  },
-  {
-   "index": 35,
-   "name": "crowd_y",
-   "rgb555": [
-    31,
-    28,
-    10
-   ],
-   "surface": "wall",
-   "pixels": 1760
-  },
-  {
-   "index": 36,
-   "name": "crowd_w",
-   "rgb555": [
-    30,
-    30,
-    30
-   ],
-   "surface": "wall",
-   "pixels": 1760
-  },
-  {
-   "index": 37,
-   "name": "stand",
-   "rgb555": [
-    13,
-    14,
+    24,
     16
    ],
    "surface": "wall",
-   "pixels": 26400
+   "pixels": 32318
   },
   {
-   "index": 38,
-   "name": "stand_l",
+   "index": 11,
+   "name": "wall_d",
    "rgb555": [
-    27,
-    27,
-    29
+    11,
+    8,
+    6
    ],
    "surface": "wall",
-   "pixels": 5280
+   "pixels": 82264
+  },
+  {
+   "index": 12,
+   "name": "field",
+   "rgb555": [
+    21,
+    19,
+    11
+   ],
+   "surface": "grass",
+   "pixels": 14977800
+  },
+  {
+   "index": 13,
+   "name": "field_l",
+   "rgb555": [
+    23,
+    21,
+    12
+   ],
+   "surface": "grass",
+   "pixels": 499260
+  },
+  {
+   "index": 14,
+   "name": "field_d",
+   "rgb555": [
+    19,
+    18,
+    9
+   ],
+   "surface": "grass",
+   "pixels": 499260
   }
  ]
 }
