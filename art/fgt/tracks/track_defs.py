@@ -28,6 +28,11 @@ world, tiles, palette, surfaces, path, lines, minimap, grid, records — is
 per LAYOUT; the sky and the song are per circuit. N_CIRCUITS = 6.
 """
 import copy as _copy
+import os as _os
+import sys as _sys
+
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import autumn_layout as _AL        # noqa: E402  MAPLE KNOT's control points are built, not typed
 
 TRACKS = [
     dict(
@@ -415,27 +420,29 @@ NEW_CIRCUITS = {
         id=8, name="MAPLE KNOT", theme="autumn", circuit=8,
         blurb="autumn flatlands — a tight ribbon of hairpins and esses under the viaduct",
         physics="tarmac",
-        pts=[
-            (900, 900, 110),      # 0 the last corner, onto the start straight
-            (2500, 900, 100),     # 1 hairpin one
-            (2500, 1100, 100),    # 2
-            (2150, 1100, 120),    # 3 the kink
-            (1790, 1220, 120),    # 4
-            (1400, 1220, 90),     # 5 hairpin two
-            (1400, 1400, 90),     # 6
-            (1650, 1400, 110),    # 7 the Orchard esses
-            (1950, 1600, 110),    # 8
-            (2250, 1400, 110),    # 9
-            (2550, 1600, 110),    # 10
-            (2750, 1600, 90),     # 11 hairpin three
-            (2750, 1790, 90),     # 12
-            (1250, 1790, 200),    # 13 the Sickle: opens wide ...
-            (1250, 2075, 85),     # 14 ... and closes tight
-            (2500, 2075, 100),    # 15 hairpin five
-            (2500, 2275, 100),    # 16
-            (900, 2275, 110),     # 17 the return
-        ],
-        start=(0, 400),
+        # (autumn art) the draft was a stack of east-west legs inside a frame
+        # (a ladder). Redrawn as a knot — a closed meander whose turns wrap
+        # one another — by art/fgt/tracks/autumn_layout.py, which builds the
+        # control points from the design numbers (a bulb's tangent points and
+        # the esses' 2:3 diagonals are not round numbers): hairpin one, the
+        # kink, hairpin two (a 214-degree bulb), the Orchard esses, the
+        # Sickle (R 400 closing to R 88, round the outside of hairpin five),
+        # hairpin four (a flick and a bulb), hairpin five, the long return
+        pts=_AL.KNOT["pts"],
+        start=(0, 420),
+        # 48 texels of grass between the road and its hedge (72 outside the
+        # tight corners), and EVERY corner's inside hedged right behind its
+        # kerb (strip "kerb", the older circuits' construction): hairpin one,
+        # hairpin two's bulb, the Sickle's close, hairpin four's flick and
+        # bulb, hairpin five, the two last corners; the kink and the Orchard
+        # esses on both sides (the esses run between the fruit trees) — no
+        # line over the grass is left to beat the tarmac
+        fields=dict(runoff_in=48.0, runoff_out=(48.0, 72.0),
+                    pockets=((1, 2, "kerb", 110.0, "inside"), (3, 4, "kerb", 40.0),
+                             (5, 7, "kerb", 60.0, "inside"), (8, 11, "kerb", 40.0),
+                             (14, 15, "kerb", 60.0, "inside"), (16, 16, "kerb", 40.0, "inside"),
+                             (17, 19, "kerb", 60.0, "inside"), (20, 21, "kerb", 110.0, "inside"),
+                             (22, 22, "kerb", 60.0, "inside"), (0, 0, "kerb", 60.0, "inside"))),
     ),
     9: dict(
         id=9, name="GREYWALL DAM", theme="dam", circuit=9,
@@ -495,7 +502,7 @@ NEW_CIRCUITS = {
         start=(0, 450),
     ),
 }
-WIRED = (6, 9, 10,)
+WIRED = (6, 8, 9, 10,)
 for _i in WIRED:
     _d = dict(NEW_CIRCUITS[_i])
     _d["revisit"] = False
