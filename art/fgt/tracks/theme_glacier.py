@@ -185,7 +185,8 @@ def theme(sc, cl, F, rng):
         tex(f"wisp{k}", t)
     tex("hole", A.HOLE), tex("sled", A.SLED), tex("slate", A.ROOF_SLATE)
     tex("windows", A.WINDOWS), tex("cabin_win", A.CABIN_WIN), tex("plank", A.PLANK)
-    tex("truss", A.TRUSS), tex("fire", A.FIRE), tex("rock", A.ROCK), tex("boat", A.BOAT)
+    tex("truss", A.TRUSS), tex("truss_s", A.TRUSS.replace("t", "<").replace("T", ">"))
+    tex("fire", A.FIRE), tex("rock", A.ROCK), tex("boat", A.BOAT)
     tex("forest", A.FOREST), tex("pine", A.PINE)
     for name in ("hut_o", "hut_O", "hut_r", "hut_R", "hut_y", "hut_Y", "glow_a", "glow_b",
                  "shadow", "board"):
@@ -213,6 +214,9 @@ def theme(sc, cl, F, rng):
         tarmac=ice, kerb=sh, start=P["start"], line=sc.m("frost"), grid=sc.m("paint_w"),
         chevron=None, boards=None, outside=sh, kerb_rmax=0.0, chevron_rmax=0.0, q_plain=4.0))
     road, edge = rd["road"], rd["edge"]
+    # whole lane tiles with lane all round them: the outermost row carries the
+    # edge's frost line on the straights, so nothing but the bars is laid on it
+    inner = road & ~dilate(~road, 1)
     arc = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
     sign = {p.vertex: p.sign for p in cl.pieces if p.kind == "A"}
     mid = lambda v: (arc[v][0] + arc[v][1]) / 2                         # noqa: E731
@@ -329,29 +333,20 @@ def theme(sc, cl, F, rng):
                     break
         return n >= length - 1
 
-    def flake(s, size=2):
-        """a snowflake stencilled on the ice, on an axis-aligned leg: eight
-        arms, the diagonal ones with their corners on the grid."""
+    def trap(s):
+        """a timing line across the lane on an axis-aligned leg: white, a red
+        tile at each end. Something passes under the car on the long straights."""
         cx, cy, r, f = aframe(s)
-        o = (cx * 8, cy * 8)
-        polys = [("paint_w", [(o[0] - 8 * size, o[1]), (o[0] + 8 * size + 8, o[1]),
-                              (o[0] + 8 * size + 8, o[1] + 8), (o[0] - 8 * size, o[1] + 8)]),
-                 ("paint_w", [(o[0], o[1] - 8 * size), (o[0] + 8, o[1] - 8 * size),
-                              (o[0] + 8, o[1] + 8 * size + 8), (o[0], o[1] + 8 * size + 8)])]
-        n = size - 1
-        for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-            # an arm from the centre tile's corner, one tile wide across the diagonal
-            bx = o[0] + (8 if dx > 0 else 0)
-            by = o[1] + (8 if dy > 0 else 0)
-            polys.append(("paint_w", [(bx, by - 8 * dy), (bx + 8 * dx * n, by + 8 * dy * (n - 1)),
-                                      (bx + 8 * dx * n, by + 8 * dy * n),
-                                      (bx + 8 * dx * (n - 1), by + 8 * dy * n), (bx - 8 * dx, by)]))
-        return place(polys)
+        for a in range(-5, 6):
+            x, y = cx + r[0] * a, cy + r[1] * a
+            assert road[y, x] and not taken[y, x], (s, a)
+            paint["paint_r" if abs(a) == 5 else "paint_w"][y, x] = True
+            taken[y, x] = True
 
     # the start: a two-tile chequer, the gantry's truss and its shadow, the pylons
     sfr = aframe(0.0)
-    start_m, truss_m, shade_m, pylon_m, reserved = Z(), Z(), Z(), Z(), Z()
-    for a in range(-8, 9):
+    start_m, truss_m, truss_s, shade_m, pylon_m, reserved = Z(), Z(), Z(), Z(), Z(), Z()
+    for a in range(-11, 12):
         for b in range(-19, 8):
             x, y = sfr[0] + sfr[2][0] * a + sfr[3][0] * b, sfr[1] + sfr[2][1] * a + sfr[3][1] * b
             if abs(a) <= 5:
@@ -362,14 +357,16 @@ def theme(sc, cl, F, rng):
                     truss_m[y, x] = True
                 if b == 5:
                     shade_m[y, x] = True
-            elif abs(a) in (6, 7) and b in (4, 5):
-                pylon_m[y, x] = True
+            elif abs(a) <= 9 and b == 4:
+                truss_s[y, x] = True             # the truss over the shoulder: still run-off
+            elif abs(a) in (10, 11) and b in (4, 5):
+                pylon_m[y, x] = True             # the pylons stand at the foot of the bank
     taken |= reserved
 
     # the corners, in lap order
     countdown(1, [(2, 350.0), (1, 240.0)], 130.0)            # Glacier Bend
     countdown(2, [(2, 320.0), (1, 220.0)], 110.0)            # the Carousel
-    countdown(9, [(3, 330.0), (2, 215.0), (1, 130.0)], 60.0)  # the Hook
+    countdown(9, [(3, 362.0), (2, 232.0), (1, 134.0)], 60.0)  # the Hook: three, two, one
     countdown(0, [(2, 300.0), (1, 200.0)], 100.0)            # Jetty Corner
     bar(arc[4][0] - 48.0)                                    # the Slalom: a bar on every link
     dbar((arc[4][1] + arc[5][0]) / 2 - 8)
@@ -387,8 +384,9 @@ def theme(sc, cl, F, rng):
     n_apex = 0
     for v, t in ((1, 0.5), (2, 1.0), (8, 0.5), (9, 0.92), (0, 0.5)):
         n_apex += apex(arc[v][0] + t * (arc[v][1] - arc[v][0]), sign[v], length=8)
-    n_flake = flake(330.0) + flake(arc[1][1] + 300.0) + flake(arc[10][1] + 330.0)
-    print(f"glacier: {n_chev} chevrons, {n_apex} + 4 apex blocks, {n_flake} snowflakes")
+    for s_ in (300.0, arc[1][1] + 330.0, arc[10][1] + 300.0):                # a timing line on each long straight
+        trap(s_)
+    print(f"glacier: {n_chev} chevrons, {n_apex} + 4 apex blocks")
 
     # --- slide marks: where a good driver's tyres have scratched the ice ---------------------
     # A free curve, so it is snapped to the tile lattice as the lane's edge is
@@ -420,7 +418,7 @@ def theme(sc, cl, F, rng):
                 continue
             mx, my = (x0 + x1) / 2 + (nx if along else 0.0), (y0 + y1) / 2 + (ny if along else 0.0)
             t = (int(my // 8), int(mx // 8))
-            if road[t] and not taken[t] and t not in slide_cut:
+            if inner[t] and not taken[t] and t not in slide_cut:
                 slide_cut[t] = ((x0, y0), (nx, ny))
 
     def corner_line(v0, v1, lead, apex_t, hold_t=None, out=22.0, inn=24.0, exit_out=None, shift=0.0):
@@ -472,6 +470,11 @@ def theme(sc, cl, F, rng):
     on_start = ((F.s < cl.start_straight - cl.start_at - 40) | (F.s > cl.length - cl.start_at + 40))
     put("flag_r", bank_in & on_start & (tx % 8 == 2))
     put("flag_y", bank_in & on_start & (tx % 8 == 6))
+    # ...and all the way round the INSIDE of the Carousel: the island the car orbits is flagged
+    on_car = ((F.s - arc[2][0]) % cl.length) < (arc[3][1] - arc[2][0])
+    isle_bank = bank_in & on_car & ((F.lat * sign[2]) > 0)
+    put("flag_r", isle_bank & ((tx + 2 * ty) % 6 == 0))
+    put("flag_y", isle_bank & ((tx + 2 * ty) % 6 == 3))
     # red boards on the outside bank of every arc, every other tile: a dashed
     # line at the top of the frame that bends the way the lane does
     board = Z()
@@ -540,7 +543,7 @@ def theme(sc, cl, F, rng):
     # the Carousel's island: pines to within a tile or two of the bank all the
     # way round, a glade in the middle, and a clearing on its south shore —
     # half way round the corner — for the cabin and its fire
-    GX, GY = CX - 24.0, CY + 158.0
+    GX, GY = CX - 24.0, CY + 190.0
     isle16 = (rr < 300) & (rr > 64) & ~dilate(zone16 | bank16, 1)
     isle16 &= ~(np.hypot(gx16 - GX, (gy16 - GY) * 1.3) < 112)
     more16 = blob(2264, 2024, 44)                # dead ahead into the Slalom
@@ -699,19 +702,38 @@ def theme(sc, cl, F, rng):
             x += ln + int(rng.integers(3, 14))
 
     # === the ice: reflections, cracks, scratches =========================================
-    free = road & ~dilate(taken, 1) & ~dilate(slide_m, 1)
+    # the polished line: down the middle of every long straight the ice is
+    # swept darker (three whole tiles of flat colour), from where the last
+    # corner's slide marks end to where the next one's begin
+    polish = Z()
+    for i, p in enumerate(cl.pieces):
+        if p.kind != "S" or p.length < 300.0:
+            continue
+        a_, b_ = cl.piece_range(i)
+        j = cl.at_s(a_ + 1.0)
+        if min(abs(math.cos(cl.h[j])), abs(math.sin(cl.h[j]))) > 1e-6:
+            continue
+        on = ((F.s - (a_ + 96.0)) % cl.length) < (p.length - 96.0 - 120.0)
+        polish |= road & on & (np.abs(F.lat) < 12.0)
+    polish &= ~dilate(taken, 1) & ~slide_m
+    free = inner & ~dilate(taken, 1) & ~dilate(slide_m, 1) & ~dilate(polish, 1)
     used = Z()
     icel = {}
     heading_ew = np.abs(np.sin(cl.h[F.near])) > 0.7       # the lane runs east-west here
     cells = np.argwhere(free)
 
-    def claim(tiles):
+    # (cracks and scratches may run beside a slide mark, the polished line or
+    # a reflection; reflections keep a tile clear of everything)
+    loose = inner & ~dilate(taken, 1) & ~slide_m & ~polish
+
+    def claim(tiles, tight=True):
         tiles = [(int(y), int(x)) for y, x in tiles]
-        if any(not free[t] or used[t] for t in tiles):
+        if any(not (free if tight else loose)[t] or used[t] for t in tiles):
             return False
-        for y, x in tiles:
-            if (used[y - 1:y + 2, x - 1:x + 2]).any():
-                return False
+        if tight:
+            for y, x in tiles:
+                if (used[y - 1:y + 2, x - 1:x + 2]).any():
+                    return False
         return True
 
     def lay_run(names, y, x, ln, vertical):
@@ -727,7 +749,7 @@ def theme(sc, cl, F, rng):
 
     def scatter(n, names, lo, hi, vertical, where=None):
         k = 0
-        for _ in range(n * 6):
+        for _ in range(n * 40):
             if k >= n:
                 break
             y, x = cells[int(rng.integers(0, len(cells)))]
@@ -736,11 +758,11 @@ def theme(sc, cl, F, rng):
             k += lay_run(names, y, x, int(rng.integers(lo, hi)), vertical)
         return k
 
-    n_ice = [scatter(46, ["sv0", "sv1", "sv2"], 4, 13, True, ~heading_ew),
-             scatter(46, ["shz0", "shz1", "shz2"], 4, 13, False, heading_ew),
-             scatter(12, ["sv0", "sv1", "sv2"], 3, 7, True, heading_ew),
-             scatter(12, ["shz0", "shz1", "shz2"], 3, 7, False, ~heading_ew),
-             scatter(22, ["rose0", "rose1", "rose2"], 5, 12, False, heading_ew),
+    n_ice = [scatter(70, ["sv0", "sv1", "sv2"], 4, 14, True, ~heading_ew),
+             scatter(70, ["shz0", "shz1", "shz2"], 4, 14, False, heading_ew),
+             scatter(14, ["sv0", "sv1", "sv2"], 3, 7, True, heading_ew),
+             scatter(14, ["shz0", "shz1", "shz2"], 3, 7, False, ~heading_ew),
+             scatter(26, ["rose0", "rose1", "rose2"], 5, 12, False, heading_ew),
              scatter(40, ["wisp0", "wisp1", "wisp2"], 3, 8, False, F.edge > -22.0),
              scatter(70, ["thin_v"], 3, 11, True, ~heading_ew),
              scatter(70, ["thin_h"], 3, 11, False, heading_ew)]
@@ -750,11 +772,12 @@ def theme(sc, cl, F, rng):
     NAME = {frozenset("NS"): "NS", frozenset("EW"): "EW", frozenset("NE"): "NE",
             frozenset("ES"): "ES", frozenset("SW"): "SW", frozenset("NW"): "NW"}
     cracky = F.tight > 0.0
+    lcells = np.argwhere(loose)
     n_crack = 0
-    for _ in range(400):
+    for _ in range(4000):
         if n_crack >= 44:
             break
-        y, x = (int(v) for v in cells[int(rng.integers(0, len(cells)))])
+        y, x = (int(v) for v in lcells[int(rng.integers(0, len(lcells)))])
         if rng.random() < 0.6 and not cracky[y, x]:
             continue
         quarter = ("NE", "NW", "SE", "SW")[int(rng.integers(0, 4))]
@@ -764,7 +787,7 @@ def theme(sc, cl, F, rng):
             out = quarter[int(rng.integers(0, 2))]
             if out == enter:
                 out = OPP[enter]
-            if not claim([(y, x)]) or (y, x) in [p[0] for p in path]:
+            if not claim([(y, x)], tight=False) or (y, x) in [p[0] for p in path]:
                 break
             path.append(((y, x), NAME[frozenset(enter + out)]))
             y, x = y + STEP[out][0], x + STEP[out][1]
@@ -776,7 +799,7 @@ def theme(sc, cl, F, rng):
             icel.setdefault("crack_" + name, Z())[t] = True
         n_crack += 1
     # skate scratches where the cars turn
-    scr = free & ~dilate(used, 1) & (F.tight > 0.3) & (rng.random((CELLS, CELLS)) < 0.035)
+    scr = loose & ~used & (F.tight > 0.3) & (rng.random((CELLS, CELLS)) < 0.03)
     pick = rng.random((CELLS, CELLS)) < 0.5
     icel["scr0"], icel["scr1"] = scr & pick, scr & ~pick
     print(f"glacier: ice runs {n_ice}, {n_crack} cracks, {int(scr.sum())} scratches")
@@ -807,6 +830,7 @@ def theme(sc, cl, F, rng):
     sc.z = 5.5
     sc.add_polys(sc.m("mark"), slide_polys)
     sc.z = 6
+    blocks(sc, sc.m("ice_d"), polish)
     for name, mask in icel.items():
         blocks(sc, P[name], mask & road)
     for name, mask in paint.items():
@@ -815,5 +839,6 @@ def theme(sc, cl, F, rng):
     sc.z = 7
     blocks(sc, P["start"], start_m)
     blocks(sc, P["truss"], truss_m)
+    blocks(sc, P["truss_s"], truss_s)
     blocks(sc, sc.m("shade_i"), shade_m)
     blocks(sc, P["pylon"], pylon_m)

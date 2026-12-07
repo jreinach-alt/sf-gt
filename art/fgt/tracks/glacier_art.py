@@ -28,7 +28,7 @@ MATS = [
     ("start_w", "#f8f8f8", START), ("start_k", "#181830", START),
     # --- the shoulder: churned snow thrown up by the plough (SAND) ----------------
     ("sh", "#e4e8f8", SAND), ("sh_d", "#d4dcf4", SAND), ("sh_k", "#a8b4dc", SAND),
-    ("sh_p", "#f8dcdc", SAND), ("sh_shade", "#8c98d0", SAND),   # ...and the bank's long shadow
+    ("sh_p", "#f8dcdc", SAND), ("truss_s", "#404860", SAND), ("truss_sl", "#8088a0", SAND), ("sh_shade", "#8c98d0", SAND),   # ...and the bank's long shadow
             # a clod's face to the afterglow
     # --- the snowbank and what stands on it (WALL) --------------------------------
     ("bank", "#f8f8f8", WALL), ("bank_m", "#f0d4dc", WALL), ("bank_s", "#6c7cc0", WALL),
@@ -58,7 +58,7 @@ MATS = [
 LEGEND = {
     ".": "ice", "l": "ice_l", "g": "ice_g", "d": "ice_d", "r": "ice_r", "R": "ice_R",
     "W": "start_w", "K": "start_k", "t": "truss", "T": "truss_l", "w": "paint_w", "e": "paint_r",
-    "s": "sh", "S": "sh_d", "z": "sh_k", "Z": "sh_p", "~": "frost",
+    "<": "truss_s", ">": "truss_sl", "s": "sh", "S": "sh_d", "z": "sh_k", "Z": "sh_p", "~": "frost",
     "b": "bank", "c": "bank_m", "B": "bank_s",
     "n": "snow", "N": "snow_l", "m": "snow_d", "q": "shadow", "a": "glow_a", "A": "glow_b",
     "k": "pine_k", "D": "pine_d", "M": "pine_m", "P": "pine_s",
@@ -408,15 +408,16 @@ jjjjjjjj
 qqqqqqqq
 qqqqqqqq"""
 PLANK = "\n".join(["uuuUuuuU"] * 3 + ["UUUUUUUU"] + ["uuuUuuuU"] * 3 + ["UUUUUUUU"])
+# the start gantry from above: a ladder truss (it runs north-south)
 TRUSS = """
-tTttTttT
-tttTtttt
-TttttTtt
-tTttTttT
-tttTtttt
-TttttTtt
-tTttTttT
-tttTtttt"""
+tTTTTTTt
+tTttttTt
+tTttttTt
+tTttttTt
+tTTTTTTt
+tTttttTt
+tTttttTt
+tTttttTt"""
 
 # the bonfire, 16 x 16, on its own firelight
 FIRE = """

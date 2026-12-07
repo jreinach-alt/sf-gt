@@ -21,5 +21,5 @@
     [223, 0, 0, 0]
   ],
   "ground_note": "ground is the lake's snow cover (glacier_art.py `snow` #a8b4dc), the floor's dominant off-course colour",
-  "fog": {"k": 0.85, "from": 0.15, "gamma": 0.8, "colour": [4, 2, 3], "note": "the snow is already brighter than the sky it meets in green and blue, and the afterglow is a thin band: the far ice goes to a cold pale haze, not to the rose of the horizon line"}
+  "fog": {"k": 0.85, "from": 0.15, "gamma": 0.8, "colour": [6, 2, 2], "note": "the snow is already brighter than the sky it meets in green and blue, and the afterglow is a thin band: the far ice takes a breath of the afterglow and no more"}
 }

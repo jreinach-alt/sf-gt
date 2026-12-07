@@ -110,6 +110,10 @@ white snow, the strongest value step in the frame.
     glacier_art.py       the materials and the pixel work (tiles, 16 x 16 objects)
     glacier_moments.py   24 driver's-seat frames at the lap's named moments
                          (`--sky`: over the converted sky) -> track7_moments_{a,b}.png
+    glacier_check.py     on the CONVERTED floor: the bank is sealed (a flood from
+                         the lane through non-wall tiles, diagonal steps allowed,
+                         never reaches the lake), every lane tile is road, the
+                         shoulder is 32..64 texels deep on both sides all round
 
 The ice pays steering out late, so every corner is signed before it, in one
 language painted on the ice in red and white:
@@ -123,7 +127,13 @@ language painted on the ice in red and white:
 * red boards on the outside bank of every arc: a dashed line at the top of
   the frame that bends the way the lane does.
 
-How this floor stays inside 256 tiles with nothing approximated:
+Between corners the lane is three lanes of ice: a polished line swept darker
+down the middle of every long straight (whole flat tiles), reflections and
+hairlines either side of it, a white timing line across each long straight.
+Through the corners the polished line gives way to the slide marks.
+
+How this floor stays inside 256 tiles (203 used, 54 colours) with nothing
+approximated:
 
 * the lane's edge is the only free curve, cut on the coarse lattice
   (`q_plain=4.0`, 3 points a tile side: an ice-and-snow edge forgives it; the
