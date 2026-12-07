@@ -1,7 +1,7 @@
 # SuperForge — Design
 
 > What this engine is, why it is shaped this way, and what holds it true.
-> `README.md` introduces it; `AGENTS.md` operates it; this document explains
+> `KIT.md` introduces it; `AGENTS.md` operates it; this document explains
 > it. Every claim below is checkable against a file in this tree, cited inline.
 
 ## 1. The problem: composition is where SNES engines die
