@@ -226,6 +226,22 @@ class Race:
                 return
         raise AssertionError("the stream window never settled")
 
+    def sync(self) -> int:
+        """Stand until the frame after one that ran two race ticks. A PAL
+        console runs a sixth tick in every fifth frame (design.md §4), so two
+        runs compared frame by frame must start on the same frame of the
+        five; on NTSC no frame has two and this returns after six. Returns
+        the ticks the last frame ran (2 on PAL, 1 on NTSC)."""
+        t = self.g.race("US_TICKS")
+        d = 0
+        for _ in range(6):
+            self.m.advance(1)
+            t2 = self.g.race("US_TICKS")
+            d, t = (t2 - t) & 0xFFFF, t2
+            if d == 2:
+                break
+        return d
+
     def drive(self, state: dict, frames: int, on_frame=None, lat: float = 0.0):
         """The sweep's waypoint driver (tools/fgt/field_sweep.py pad_for) for
         `frames` frames; `on_frame(f, car)` after each. Returns the frames run."""

@@ -562,6 +562,7 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
         before = r.s.screenshot(SHOTS / "cone_before.png")
         assert r.cell(col, row) == cone_tile, "the cone is not in the picture's map"
         assert not r.knocked()
+        r.sync()
         n, spd = knock_frame(r, col, row, b=True)
         seen = [r.cell(col, row)]
         sprites = []
@@ -611,14 +612,26 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
         r.green()
         r.put(vx, vy + 24, HEAD_W)                 # a lane over: open slab all the way
         r.settle()
-        ctrl = []
+        r.sync()                                   # (the same frame of PAL's five as the knock run)
+        ctrl, ticks = [], []
         for _ in range(len(spd)):
+            t = r.g.race("US_TICKS")
             r.step(1, b=True)
             ctrl.append(r.car()["SPD"])
+            ticks.append((r.g.race("US_TICKS") - t) & 0xFFFF)
         assert not r.knocked()
     assert spd[:n - 1] == ctrl[:n - 1], "the two runs differ before the cone"
-    assert spd[n - 1] == ctrl[n - 1] - (ctrl[n - 1] >> 4), \
-        f"at the knock the speed is {spd[n - 1]}; a sixteenth off {ctrl[n - 1]} is {ctrl[n - 1] - (ctrl[n - 1] >> 4)}"
+    exact = ctrl[n - 1] - (ctrl[n - 1] >> 4)
+    if ticks[n - 1] == 1:
+        assert spd[n - 1] == exact, f"at the knock the speed is {spd[n - 1]}; a sixteenth off {ctrl[n - 1]} is {exact}"
+    else:
+        # (PAL: the knock's frame ran two ticks. Knocked on the second, the
+        # speed is the control's less a sixteenth; on the first, the
+        # sixteenth came off before the second tick's pull — a unit or two
+        # more, and never under a sixteenth off the frame before's)
+        assert ticks[n - 1] == 2 and n >= 2
+        assert ctrl[n - 2] - (ctrl[n - 2] >> 4) <= spd[n - 1] <= exact + 2, \
+            f"at the knock (a two-tick frame) the speed is {spd[n - 1]}; the control's {ctrl[n - 2]}, {ctrl[n - 1]}"
     assert all(y >= x for x, y in zip(spd[n - 1:], spd[n:])), "the speed was lowered again after the knock"
 
 
