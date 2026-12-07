@@ -2637,7 +2637,9 @@ its own; layouts 7..10 are still the revisits. Nothing is pushed.
   line and knocks few cones: a knock is 5.7 to 7.1 lines more in its tick
   (above), so a PAL two-tick frame with a knock in each tick is bounded by
   288 + 14.3 = 302.3 of 312 — a sum of two measurements, not a frame that
-  was seen.
+  was seen. The MAX 9X whole race (`test_forge_gt_max_modes.py`
+  `a_whole_race_at_max_9x…`, NTSC, the pure-pursuit driver, which does knock
+  cones): worst 244 of 262 (93.1 %), none dropped, all five rivals home.
 - **Races** (`field_sweep.py 6`): NORMAL, the stock MERIDIAN GT (sweep): 2nd in
   271.1 s, 2.25 s behind the leader; at its ceiling (late): 1st in 238.8 s,
   by 3.68 s. HARD: the plausible build (late) 1st in 252.8 s; the stock car
@@ -2655,7 +2657,11 @@ the layouts' and battery tests rewritten), `test_fgt_tracks.py`,
 `test_fgt_tools.py`, `test_fgt_records.py`, `test_forge_gt_laptimes.py`,
 `test_forge_gt_audio.py`, `test_forge_gt_engine_audio.py`,
 `test_forge_gt_musictest.py`, `test_fgt_sky_convert.py`,
-`test_forge_gt_lines.py`. Tests that go with the old revisits in phase 2
+`test_forge_gt_lines.py`, `test_forge_gt_max_modes.py`. The shared floor
+check (`fgt_drive.assert_floor_matches_world`) counts a cell on the cones'
+list as the layout's plain tile (`fgt_drive.knocked_cones`): without it any
+whole race on RUNWAY 27 whose driver touches a cone fails that check.
+Tests that go with the old revisits in phase 2
 are marked `old revisit`.
 
 **Open, in the order I would take them.**

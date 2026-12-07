@@ -338,7 +338,9 @@ def test_the_rivals_pace_is_the_levels(event, level):
 
 # --- 5. a whole race at MAX 9X ------------------------------------------------------------
 def test_a_whole_race_at_max_9x_finishes_clean():
-    """PRO TROPHY 1 (SUNSET BAY, four laps; HARD's field, two of its rivals
+    """PRO TROPHY 1 (new tracks: RUNWAY 27, five laps — SUNSET BAY's revisit,
+    four, before; the floor check counts a cone the player knocked down as
+    the plain tile it is: fgt_drive.knocked_cones; HARD's field, two of its rivals
     held at the engine's speed limit) on MAX 9X, the player in a maxed AEGIR
     LM driven by the pure-pursuit driver to the flag. Every
     rival's speed stays under the engine's limit; none stands still for good

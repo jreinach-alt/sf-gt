@@ -332,7 +332,7 @@ def crossings(event: int, seconds_cap: int = 900) -> tuple:
         return nlaps, crossed
 
 
-@pytest.mark.parametrize("event", [1, 6], ids=D.event_id)     # (int21: PRO TROPHY 1 on SUNSET BAY's revisit)
+@pytest.mark.parametrize("event", [1, 6], ids=D.event_id)     # (int21: PRO TROPHY 1 on SUNSET BAY's revisit; new tracks: on RUNWAY 27)
 def test_the_field_starts_bunched_and_strings_out(event):
     """The owner: "the cars are bunched up at first but drift apart as the
     race progresses". The player far behind (the rubber band the same for

@@ -612,12 +612,45 @@ def visible_tiles(cam) -> set:
     return tiles
 
 
+def knocked_cones(s: Session, track: int) -> tuple:
+    """(new tracks) A layout with cones: (the cells the kernel holds knocked
+    down — its list, US_CNTX / US_CNTY where US_CNKEY is in use; the map words
+    with a poke still to be written — the queue and the VBlank's two; the
+    layout's plain tile). A layout without: (empty, empty, None). The rule
+    is fgt_floor/fgt_cones.asm's: a listed cell is the plain tile in the
+    picture, every other cell the world's."""
+    eq = equates(ASSETS / f"fgt_track{track}_meta.inc")
+    if not eq.get(f"FGT_TRACK{track}_LFLAGS", 0) & 2:          # forge_gt.inc LPF_CONES
+        return set(), set(), None
+
+    def words(name):
+        y = s.sym(name, "race")
+        raw = s.m.read_bytes(W, y["start"], y["size"])
+        return struct.unpack(f"<{len(raw) // 2}H", raw)
+    key, tx, ty = words("US_CNKEY"), words("US_CNTX"), words("US_CNTY")
+    listed = {(tx[i], ty[i]) for i in range(len(key)) if key[i] != 0xFFFF}
+    qa, qh, qn = words("US_CNQA"), words("US_CNQH")[0] // 2, words("US_CNQN")[0]
+    pend = {qa[(qh + i) % len(qa)] for i in range(qn)}
+    na, nn = words("US_CNNA"), words("US_CNNN")[0] // 2
+    pend |= {na[i] for i in range(nn)}
+    return listed, pend, eq[f"FGT_TRACK{track}_PLAIN"]
+
+
 def assert_floor_matches_world(s: Session, track: int, where: str):
     world = world_map(track)
     m7 = s.vram(s.at("ES_V_FGT_M7", "race"), 128 * 128 * 2)
     tiles = visible_tiles(camera(s))
+    listed, pend, plain = knocked_cones(s, track)
+
+    def want(tx, ty):
+        # (new tracks) a knocked cone's cell is the layout's plain tile; a
+        # cell whose poke is not written yet may still be either
+        w = world[ty * 512 + tx]
+        if ((ty % 128) * 128 + tx % 128) in pend:
+            return (w, plain)
+        return (plain,) if (tx, ty) in listed else (w,)
     bad = [(tx, ty) for tx, ty in tiles
-           if m7[((ty % 128) * 128 + tx % 128) * 2] != world[ty * 512 + tx]]
+           if m7[((ty % 128) * 128 + tx % 128) * 2] not in want(tx, ty)]
     assert not bad, (f"{where}: {len(bad)} of {len(tiles)} visible tiles in the Mode 7 "
                      f"map are not the world's, e.g. {bad[:6]}")
     return len(tiles)
