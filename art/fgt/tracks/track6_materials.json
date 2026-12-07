@@ -1,0 +1,160 @@
+{
+ "track": 6,
+ "name": "RUNWAY 27",
+ "materials": [
+  {
+   "index": 0,
+   "name": "tarmac",
+   "rgb555": [
+    11,
+    11,
+    11
+   ],
+   "surface": "road",
+   "pixels": 1302766
+  },
+  {
+   "index": 1,
+   "name": "tarmac_speck",
+   "rgb555": [
+    10,
+    10,
+    10
+   ],
+   "surface": "road",
+   "pixels": 86647
+  },
+  {
+   "index": 2,
+   "name": "line",
+   "rgb555": [
+    30,
+    30,
+    30
+   ],
+   "surface": "road",
+   "pixels": 43782
+  },
+  {
+   "index": 3,
+   "name": "kerb_a",
+   "rgb555": [
+    27,
+    6,
+    6
+   ],
+   "surface": "kerb",
+   "pixels": 10079
+  },
+  {
+   "index": 4,
+   "name": "kerb_b",
+   "rgb555": [
+    30,
+    30,
+    30
+   ],
+   "surface": "kerb",
+   "pixels": 10118
+  },
+  {
+   "index": 5,
+   "name": "start_w",
+   "rgb555": [
+    31,
+    31,
+    31
+   ],
+   "surface": "start",
+   "pixels": 496
+  },
+  {
+   "index": 6,
+   "name": "start_k",
+   "rgb555": [
+    3,
+    3,
+    4
+   ],
+   "surface": "start",
+   "pixels": 496
+  },
+  {
+   "index": 7,
+   "name": "chevron",
+   "rgb555": [
+    30,
+    24,
+    6
+   ],
+   "surface": "road",
+   "pixels": 8960
+  },
+  {
+   "index": 8,
+   "name": "board",
+   "rgb555": [
+    30,
+    30,
+    30
+   ],
+   "surface": "grass",
+   "pixels": 2808
+  },
+  {
+   "index": 9,
+   "name": "board_bar",
+   "rgb555": [
+    27,
+    6,
+    6
+   ],
+   "surface": "grass",
+   "pixels": 648
+  },
+  {
+   "index": 10,
+   "name": "grass",
+   "rgb555": [
+    11,
+    20,
+    8
+   ],
+   "surface": "grass",
+   "pixels": 14063175
+  },
+  {
+   "index": 11,
+   "name": "grass_l",
+   "rgb555": [
+    14,
+    23,
+    10
+   ],
+   "surface": "grass",
+   "pixels": 453521
+  },
+  {
+   "index": 12,
+   "name": "sand",
+   "rgb555": [
+    28,
+    24,
+    16
+   ],
+   "surface": "sand",
+   "pixels": 559928
+  },
+  {
+   "index": 13,
+   "name": "barrier",
+   "rgb555": [
+    26,
+    26,
+    26
+   ],
+   "surface": "wall",
+   "pixels": 233792
+  }
+ ]
+}
