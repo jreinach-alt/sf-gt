@@ -432,12 +432,15 @@ NEW_CIRCUITS = {
             (700, 2900, 140),     # 1 west abutment, onto the crest
             (1700, 1900, 600),    # 2 the Arch: the dam's crest
             (2700, 2900, 140),    # 3 east abutment
-            (3400, 2900, 150),    # 4
-            (3400, 2200, 260),    # 5 the cove kink
-            (3220, 1660, 260),    # 6
-            (3220, 800, 180),     # 7 onto the causeway
-            (2300, 800, 70),      # 8 the intake-tower chicane
-            (2200, 900, 70),      # 9
+            (3300, 2900, 150),    # 4 onto the east shore road
+            (3300, 2400, 200),    # 5 the Headland: out round the point ...
+            (3480, 1860, 200),    # 6
+            (3300, 1320, 200),    # 7 ... and back
+            (3300, 800, 180),     # 8 onto the causeway
+            (2500, 800, 70),      # 9 the intake-tower chicane
+            (2400, 900, 70),      # 10
+            (1500, 900, 160),     # 11 the Spillway Gate kink
+            (1300, 700, 160),     # 12
         ],
         start=(0, 500),
     ),

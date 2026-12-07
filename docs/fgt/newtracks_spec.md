@@ -269,4 +269,30 @@ pace rows. Nothing else may claim a window.
 
 ## 8. Lessons from the airport slice
 
-(to be written at the end of phase 1)
+**From the airport's art lane (2026-12-07; the floor took 119 of 256 tiles and
+46 of 80 colours with nothing approximated; verified running in the ROM).**
+
+- Draw every SHAPE as a polygon with corners on the 8-texel grid and edges
+  along it or at 45 degrees: a colour then costs one full tile and four half
+  tiles however much is drawn. Numbers, arrows, aircraft, towers cost almost
+  nothing this way.
+- Lay a UNIFORM ground under every painted shape. A ground pattern with a
+  period over 8 texels (slab joints; cobbles, planks, ice cracks next) mints a
+  new tile for each phase a shape meets.
+- Everything that repeats is a whole-tile 8x8 texture (skid marks, lines,
+  hazard stripes, roofs).
+- Put every axis-aligned leg on a tile's middle (coordinate = 4 mod 8) so
+  centre paint and symmetric edges land on whole tiles; keep lattice slopes
+  exact when a point moves, or `lattice_directions` re-solves the polygon.
+- The chase camera sees ~33 texels either side at the car and flattens the
+  rest: scenery beside the course is a streak at the horizon. What reads is
+  paint under the wheels and a landmark DEAD AHEAD at the end of a leg, just
+  behind the edge. Budget scenery to the ends of straights.
+- Paint along the direction of travel reads best; transverse paint needs at
+  least 8 texels of depth. Value contrast beats hue at distance.
+- Judge in the frame at named moments with the sky (`airport_moments.py`),
+  not from the map; `make_review.py`'s rule-picked views miss this.
+- Leave slack under the lap-length ceiling: lattice moves must be paid back.
+- A one-tile gap between cones is uncrossable only along a row or column;
+  write the checker before the generator.
+- Turn-round is fast (render ~10 s, convert ~3 s): iterate freely.
