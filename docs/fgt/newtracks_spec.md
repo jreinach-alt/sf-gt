@@ -296,3 +296,27 @@ pace rows. Nothing else may claim a window.
 - A one-tile gap between cones is uncrossable only along a row or column;
   write the checker before the generator.
 - Turn-round is fast (render ~10 s, convert ~3 s): iterate freely.
+
+**From the airport's engine lane (phase 1 tip `a9dce865`, ROM `7a416fcf`; all measured on the emulator).**
+
+- Budgets after phase 1: ROM0 free 1,177 / 787 (profile) — 157 B of new code paid for by 158 B of reclaimed
+  unused tables, so phase 2 starts with NO slack beyond the 512 margin's ~275; FARCODE 10,249 free; ROM 48,078
+  free, largest claim that fits 15.3 KB; worst PAL frame 288 of 312 on HARD (a cone knock in both ticks adds
+  up to 14 lines: 302 as a sum). Anything new per tick must be player-only and tiny.
+- The rival-line cell blob is the tightest budget: with all five floors merged it is within ~350 B of
+  32,768. No layout may grow; the bake fails loudly.
+- A square waypoint box let a straight-line cut count on a strict layout; strict layouts use an octagonal
+  box. A cut probe at every corner is the only proof (seven probed on RUNWAY 27, none pays).
+- A rescue that jumps far (a strict-gate rescue on open ground) leaves stale tiles in the stream window.
+  Decision for phase 2: the water fish-out's fade + forced-blank reseed (D4) also serves every rescue on a
+  strict or water layout. Rescues on the six old circuits and layout 11 are unchanged.
+- Cone deviations accepted: two map-cell pokes a VBlank; a converter mark `SURF_CNEAR` (10) on road cells
+  touching a cone so the common tick stays ~54 cycles; the list is not cleared at a rescue (entries expire
+  by the window rule).
+- Fields are designed against centre-line scripted drivers; a human using a wide corridor laps quicker.
+  Measure a corridor-using line on RUNWAY 27 and ICE MIRROR before fixing their fields.
+- Test hygiene: whole-race tests on a cone layout need the cone-aware floor check; per-frame comparisons
+  need `Race.sync()` on PAL; never edit build inputs while a test process in the tree has modules left to
+  start; `solo_laps.py need` does not notice a changed floor.
+- Console: the phase-1 ROM is staged on the owner's card (`H:\snes\superforge_gt_nt1_7a416fcf.sfc`, with a
+  copy of the int26 save under its name). Nobody has run it on the console yet.
