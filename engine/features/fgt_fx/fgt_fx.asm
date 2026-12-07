@@ -143,12 +143,12 @@ fgtx_tick:
     lda a:CAR_SURF
     cmp #SURF_GRASS
     bcc :+
-    ldy #FX_DUST
-    bra @born
+    ldy a:US_PHYS + PF_OFFFX            ; (FX_DUST; new tracks: on ice the
+    bra @born                           ; shoulder is snow — the white spray)
 :   .a16
     .i16
     lda z:US_SLIP
-    cmp #FGSN_SQUEAL_SLIP
+    cmp a:US_PHYS + PF_SMOKE            ; (FGSN_SQUEAL_SLIP; ice: its spray)
     bcc @launch
     ldy #FX_SMOKE
     bra @born

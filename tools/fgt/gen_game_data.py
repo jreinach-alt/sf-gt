@@ -157,12 +157,26 @@ REF_A_LAT_DIRT = 0.015 + 0.0028 * REF_GRIP
 PROFILES = ("tarmac", "cobble", "ice")
 PROFILE = {
     "tarmac": dict(a_lat=(0.030, 0.0022), pull8=8, brake8=8,
-                   hold=SLIP_HOLD_DEG, free=SLIP_FREE_DEG, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG),
+                   hold=SLIP_HOLD_DEG, free=SLIP_FREE_DEG, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG,
+                   squeal=True, spray=None, rumble=0),
     "cobble": dict(a_lat=(0.019, 0.0026), pull8=7, brake8=6,
-                   hold=7.0, free=7.0, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG),
+                   hold=7.0, free=7.0, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG,
+                   squeal=True, spray=None, rumble=20),
     "ice":    dict(a_lat=(0.008, 0.0012), pull8=4, brake8=3,
-                   hold=45.0, free=45.0, back=2.5, max=45.0),
+                   hold=45.0, free=45.0, back=2.5, max=45.0,
+                   squeal=False, spray=10.0, rumble=0),
 }
+# ...and what the road sounds and looks like under the player's car:
+#   squeal: the tyres squeal (and smoke) once the nose leads by SQUEAL_OVER
+#     heading units more than the hold — never on ice;
+#   spray: (ice) instead, a slide past this many degrees throws the smoke
+#     sprite — white on that layout — and so does the snow shoulder (the
+#     run-off's dust would be brown);
+#   rumble: (cobble) the kerb's rumble, softly: once every this many race
+#     ticks while the car is moving on the road (the kerb's own is every 10
+#     frames). 0: a silent road.
+SQUEAL_OVER = 180
+NO_SQUEAL = 0xFFFF
 assert PROFILE["tarmac"]["a_lat"] == (0.030, 0.0022)
 
 
@@ -202,8 +216,12 @@ def profile_words(profile) -> dict:
     P = PROFILE[PROFILES[profile] if isinstance(profile, int) else profile]
     import gearing
     hold = deg16(P["hold"])
+    squeal = hold + SQUEAL_OVER if P["squeal"] else NO_SQUEAL
     return dict(PULL=P["pull8"], BRAKE=P["brake8"], CAP=(gearing.LAUNCH_CAP * P["pull8"]) >> 3,
-                HOLD=hold, HOLD1=hold + 1, BACK=deg16(P["back"]), FREE=deg16(P["free"]), MAX=deg16(P["max"]))
+                HOLD=hold, HOLD1=hold + 1, BACK=deg16(P["back"]), FREE=deg16(P["free"]), MAX=deg16(P["max"]),
+                SQUEAL=squeal, SMOKE=squeal if P["spray"] is None else deg16(P["spray"]),
+                RUMBLE=P["rumble"],
+                OFFFX=1 if P["spray"] is None else 0)    # fgt_fx.asm FX_DUST / FX_SMOKE off the road
 
 
 def u16(v: float) -> bytes:

@@ -373,7 +373,8 @@ fgsn_tick:
     cpx #FGSN_MOVING
     bcc @out
     ldx z:US_SLIP
-    cpx #FGSN_SQUEAL_SLIP
+    cpx a:US_PHYS + PF_SQUEAL           ; (FGSN_SQUEAL_SLIP on tarmac; new tracks:
+                                        ; the road's own — never, on ice)
     bcc :+
     lda #SFX::tyre_squeal
     bra @grain

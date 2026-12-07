@@ -622,7 +622,7 @@ fgtr_arm:
 .segment "FARCODE"
 ; --- the road physics profiles (new tracks, docs/fgt/newtracks_spec.md D5) ----
 ; A layout's profile (its record's LP_PHYS: tarmac, cobble, ice) is a row of
-; ten words — tools/fgt/gen_game_data.py PROFILE, fgt_game.inc FGT_PROF<p>_*
+; fourteen words — tools/fgt/gen_game_data.py PROFILE, fgt_game.inc FGT_PROF<p>_*
 ; — copied to US_PHYS at the arm. fgtr_stats takes each car's grip row and
 ; pace row from the tables it names and builds the pull's and the brakes'
 ; eighths into the car's acceleration row and brake word; fgtr_grip (ROM0)
@@ -635,8 +635,11 @@ fgt_prof_tab:
         .word .ident(.sprintf("FGT_PROF%d_CAP", pfi)), .ident(.sprintf("FGT_PROF%d_HOLD", pfi))
         .word .ident(.sprintf("FGT_PROF%d_HOLD1", pfi)), .ident(.sprintf("FGT_PROF%d_BACK", pfi))
         .word .ident(.sprintf("FGT_PROF%d_FREE", pfi)), .ident(.sprintf("FGT_PROF%d_MAX", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_SQUEAL", pfi)), .ident(.sprintf("FGT_PROF%d_SMOKE", pfi))
+        .word .ident(.sprintf("FGT_PROF%d_RUMBLE", pfi)), .ident(.sprintf("FGT_PROF%d_OFFFX", pfi))
     .endrepeat
 .assert FGT_PROF0_GRIP = FGT_OFF_GRIP && FGT_PROF0_AISPD = FGT_OFF_AISPD && FGT_PROF0_PULL = 8 && FGT_PROF0_BRAKE = 8 && FGT_PROF0_CAP = FGT_LAUNCH_CAP, error, "fgt_prof_tab: tarmac is not the game as it was"
+.assert FGT_PROF0_SQUEAL = FGSN_SQUEAL_SLIP && FGT_PROF0_SMOKE = FGSN_SQUEAL_SLIP && FGT_PROF0_RUMBLE = 0 && FGT_PROF0_OFFFX = FX_DUST, error, "fgt_prof_tab: tarmac's squeal moved"
 .assert FGT_PROF0_HOLD = FGT_SLIP_HOLD && FGT_PROF0_BACK = FGT_SLIP_BACK && FGT_PROF0_FREE = FGT_SLIP_FREE && FGT_PROF0_MAX = FGT_SLIP_MAX, error, "fgt_prof_tab: tarmac's slide angles moved"
 .assert US_PHYS_SIZE = PF_REC, error, "fgt_prof_tab: state.toml's phys is not a record"
 .assert ::FGT_N_PROFILES = 3, error, "fgt_prof_tab: three profiles are written out above (.repeat takes no outer-scope constant here)"
@@ -666,9 +669,10 @@ fgtr_prof:
     sta z:RC_T                          ; x 4
     asl
     asl
-    clc
-    adc z:RC_T                          ; x 20
-    .assert PF_REC = 20, error, "fgtr_prof: a record is not twenty bytes"
+    asl                                 ; x 32
+    sec
+    sbc z:RC_T                          ; x 28
+    .assert PF_REC = 28, error, "fgtr_prof: a record is not twenty-eight bytes"
     tax
     ldy #0
 @copy:

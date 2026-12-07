@@ -343,8 +343,12 @@ cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
 # record (fgt_race.asm fgt_prof_tab / fgtr_prof; forge_gt.inc PF_*): the grip
 # table's and the pace row's offsets in the stats blob, the pull's and the
 # brakes' eighths, the launch's cap, and the slide model's angles on the road
-# — hold, hold + 1, back, free, max — that were immediates in fgtr_grip
-phys    = "u16[10]"
+# — hold, hold + 1, back, free, max — that were immediates in fgtr_grip;
+# then the slip that squeals, the slip that smokes, the road's rumble, and the effect the run-off throws
+phys    = "u16[14]"
+rumble  = "u16"          # ticks to the road's next rumble (fgt_cones.asm
+                         # fgtn_tick_far; counted only on a rumbling road)
+                         # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

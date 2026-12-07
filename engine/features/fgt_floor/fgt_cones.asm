@@ -138,6 +138,7 @@ fgtn_side:
 ;   exit:     A16 I16
 ;   in:       FGT_TRACK
 ;   out:      the list empty, the queue and the VBlank's pokes empty,
+;             US_RUMBLE 0,
 ;             US_CNPLAIN the layout's plain tile, US_SRAW road
 ;   clobbers: A, X, N, Z, C
 ;   assumes:  called with jsr from FARCODE (fgtr_lparam), under the scene's
@@ -146,6 +147,7 @@ fgtn_side:
 fgtn_arm:
     .a16
     .i16
+    stz a:US_RUMBLE                     ; (the road's rumble: due at once)
     lda z:FGT_TRACK
     asl
     asl
@@ -191,6 +193,36 @@ fgtn_tick_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtn_tick"
+    ; ---- (new tracks, phase 2) the road's own rumble: on a cobbled layout
+    ; (US_PHYS's PF_RUMBLE: ticks between them; 0 on every other road) the
+    ; kerb's rumble, softly, while the player's car is moving on the road
+    ; and nothing else is waiting to sound
+    lda a:US_PHYS + PF_RUMBLE
+    beq @norumble
+    dec a:US_RUMBLE
+    bpl @norumble
+    sta a:US_RUMBLE
+    lda a:CAR_SURF
+    bne @norumble
+    lda a:CAR_SPD
+    cmp #FGSN_MOVING
+    bcc @norumble
+    ; WIDTH-RISK: an A8 window for the sound queue's byte and the effect's
+    ; id, balanced sep/rep; X and Y stay 16-bit
+    sep #$20
+    .a8
+    lda z:::Tad_sfxQueue_sfx
+    cmp #FGSN_QUEUE_FREE
+    bne :+
+    lda #SFX::kerb_rumble
+    jsl ::fgt_sfx_l
+:   .a8
+    .i16
+    rep #$20
+    .a16
+@norumble:
+    .a16
+    .i16
     lda a:US_LFLAGS
     and #LPF_CONES
     bne :+
