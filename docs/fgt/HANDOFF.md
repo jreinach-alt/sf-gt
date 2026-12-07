@@ -1,4 +1,4 @@
-# SUPERFORGE GT — handoff (updated 2026-12-06, int27: PINE RIDGE's guitar-pop race song)
+# SUPERFORGE GT — handoff (updated 2026-12-07, int29 = v0.13.0: NEON HARBOR's dark synth-pop race song)
 
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
@@ -122,6 +122,22 @@ Controls: B throttle, Y brake, A handbrake, d-pad, START pause, SELECT rescue,
 R / L gears (manual). Menus: A / START accept, B back, Y sell / erase.
 
 ## 3. What is verified, on which bytes
+
+**int29 (v0.13.0): NEON HARBOR's dark synth-pop race song**
+(`claude/fgt-int29`, the preview `a7cdc1c9` on int27 `410fa00f` plus this note; ROM
+`86cff7d62b807dbcc8a528c82e1746b8`, the preview's: this commit changes docs only).
+The owner chose it over an earlier take of the same brief (built locally as int28, never
+published): it is the song for the city street circuit.
+- `race_b` is new: F♯ natural minor, 135.1 BPM, straight sixteenths, a 4-bar intro and a 41-bar
+  loop of 72.8 s, in the manner of 1990s-era dark synth-pop; its `win` and `lose` stings are new
+  too. Every voice is a library file byte for byte. Details: `assets/fgt_audio/songs/race_b/CHANGES.md`.
+- Clean room: written from a genre-level style guide only. A similarity check of its 34 phrases
+  against the survey's readable vocal openings and instrumental riffs flagged nothing.
+- Checked on the preview ROM: one NEON HARBOR race, NTSC, lockstep, identical to int27 frame for
+  frame (the race scene is reached 6 frames sooner: the bank is smaller);
+  `test_fgt_audio_banks.py` 6 passed; `test_forge_gt_audio.py` circuit song and fade tests
+  4 passed; `test_forge_gt_musictest.py` 5 passed; cleanroom and width-check clean.
+  Not run: PAL, the long suites.
 
 **int27: PINE RIDGE's guitar-pop race song**
 (`claude/fgt-int27`, the preview `f4f6d2ab` on int26 `753016a4` plus this note, local only; ROM

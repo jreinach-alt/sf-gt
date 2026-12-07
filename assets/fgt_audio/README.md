@@ -20,7 +20,7 @@ library (`library/`):
   and `lose` (`race_f`: SAKURA RING's J-pop song, int24; `race_e`: PINE
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
-  its own two stings, a preview nobody has heard yet,
+  its own two stings, int29, the owner's choice,
   `songs/race_b/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
@@ -465,7 +465,7 @@ under the lead; then eight broader bars on the round brass over a string pad; th
 call-and-answer build on a repeated-note figure.
 
 **`race_b`** — NEON HARBOR, the tight city street circuit at night, in the
-manner of 1990s-era dark synth-pop ("Halogen Quay"; a preview: this replaced
+manner of 1990s-era dark synth-pop ("Halogen Quay"; int29: this replaced
 the first `race_b`, the electro-funk riff in E dorian at 116, which every
 older `race_b` figure in this file describes; `songs/race_b/CHANGES.md`).
 135, straight sixteenths, F sharp natural minor, no major V anywhere. A

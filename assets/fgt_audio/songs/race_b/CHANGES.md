@@ -11,8 +11,9 @@ note is original: no melody, hook, riff, bass line, drum pattern or progression-
 existing piece is used. The lead, hook, riff, bass-ostinato and counter-line phrases are exported
 as scale degrees and durations in `mml/*.melody.json`, for a melody similarity check.
 
-**A preview: nobody has heard it yet.** It is on a preview branch and in a preview ROM for the
-owner's ear, not merged.
+**In the game from int29 (v0.13.0).** The owner listened to the preview (ROM `86cff7d6`) and chose
+it on 2026-12-07, unchanged. A melody and riff similarity check against the style survey's
+readable vocal openings and instrumental riffs flagged nothing.
 
 ## The song
 
