@@ -697,3 +697,78 @@ A new song under an old name: `banks.json` untouched, `check` / `report` /
 two new sting lengths, and `fgt-render info` prints every channel's loop
 point and length in ticks, which is the whole "do the eight channels line
 up" check.
+
+## slab count: a new race_i in a ninth bank, and its stings, a preview (2026-12-07)
+
+The first song added as a NEW bank and a NEW id, not as a new version of an old one.
+
+### A ninth bank needed game code (clunky, MEDIUM)
+
+The music test indexes `fgt_sting_frames.inc` by or-ing the bank's word offset
+into the row's base, and asserted `FGT_STING_BANKS = 8`: with nine banks the
+rows are 18 bytes apart and the or is wrong. `mt_arm` now adds (two `clc` /
+`adc` for two `ora`), and the assert is the bank tool's own limit, 16. The
+build stopped on the assert by name, which is how it should go; but "add a
+bank at the end" reads as a data change and is not one. About 20 minutes with
+the test for it (the ninth bank's WIN on NTSC and LOSE on PAL now loop in
+`test_the_stings_loop_and_the_songs_loop_on_their_own`).
+
+### A new song id needs a song in the old-voice project (clunky, LOW)
+
+Song ids come from `export/tad_audio_enums.inc`, which the compiler writes
+from `fgt.terrificaudio`'s song list, and that project compiles every song on
+the old voices. A song written for the library has no old-voice version, so
+`mml/race_i.mml` is a two-bar stand-in that exists to keep the list compiling
+(`export/` regenerated, +80 B, none of it in the ROM). A song list that is
+only a list of names would not need it.
+
+### The circuit-to-song map is written down in five places (clunky, MEDIUM)
+
+`main.asm`'s table, the README's table (which `test_forge_gt_musictest.py`
+parses), and a dict each in `test_forge_gt_audio.py` and
+`test_forge_gt_engine_audio.py`; `test_fgt_audio_banks.py` lists the race
+banks by name as well. A preview that points one circuit at a new bank edits
+all of them, and leaves the old bank with no piece of the music test's page
+in it, which `played_banks == set(names)` refused. The tests could read the
+map from one place.
+
+### The effects' own samples are free voices in every race bank (easy, MEDIUM: a win)
+
+`lead_pulse`, `sine`, `bell`, `tom`, `clap`, `rim` and the old `snare` are in
+audio RAM with the effects, so a song entry defined exactly as the effects
+define it costs nothing: the bank tool stores the sample once. `race_i`'s
+riff is the 25 % pulse wave and its arpeggio the sine, and the 14 KB that
+saved is its eighth-note echo. `BANK_TOOL.md` mentions the tom and the clap
+only by example; the full list is worth a line there.
+
+### numpy and the emulator core do not fit one process under the 3 GB cap (surprise, MEDIUM)
+
+A recorder that imported numpy and then loaded the stock core under
+`prlimit --as=3G` died with a bare segmentation fault, before its first
+line of output (and the core takes the process's stdout, so a log has to be
+a file). Either alone is fine. The recorder trims with the `array` module
+instead. About 15 minutes to find.
+
+### A recording timed on the wall clock comes out short on a busy host (surprise, LOW)
+
+With two emulators and a renderer running, the console ran at 83 % speed and
+a 156 s recording held 130 s of song. The recorder now counts the console's
+frames. (No tool in the repo records a song from the ROM: fifth composer to
+write one.)
+
+### The game's fade-in takes the first tick of every song (surprise, LOW)
+
+A song starts under the game's volume ramp, so its first notes sound about
+20 dB down, and the level is full 0.2 s in: the race song's first sixteenth,
+and in the first draft the one kick of the lose sting (its 63 Hz octave was
+6 dB lower in the ROM's recording than in the offline render). True of every
+song, int29's stings included. `race_i`'s two stings now start with an
+eighth's rest, so their first beat is heard whole; found only because the
+ROM's recording was compared with the offline render band by band.
+
+### Recurring (LOW)
+
+`fgt-render` built from a fresh clone again (2 minutes); the worktree guard
+refused every heredoc that shared a command line with `git` or `sleep`
+(scripts written as files first, about 15 minutes); the superforge MCP server
+did not connect (`make`, the bank tool and the harness did everything).

@@ -2,7 +2,8 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), twelve songs (the twelfth a stand-in that gives
+`race_i` its id: "Numbers" below), 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
@@ -22,6 +23,10 @@ library (`library/`):
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
   `songs/race_b/CHANGES.md`).
+- `songs/race_i/` is a seventh race song with its own `win` and `lose`, in a
+  ninth bank: CONCRETE DAM & RESERVOIR's, a PREVIEW for a circuit that is not
+  in the game yet (`songs/race_i/CHANGES.md`; "One song per circuit" below
+  says where it plays meanwhile).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -272,6 +277,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -279,11 +285,14 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
+With the preview's ninth bank (`race_i`): 365,680 B compiled, 118,267 B in
+ROM, +3,700 B, inside the windows the export already had (region a 65,273
+of 65,280 B, region b 52,994 of 131,072 B; c, d and e empty).
 
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,265 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `race_i`'s stand-in, +80 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
@@ -315,6 +324,12 @@ Per song (`tad-compiler` checks each; all fit):
 | `results` | 630 | 12,288 (96 ms) | 51,788 | 13,748 |
 | `race_e` | 1,382 | 12,288 (96 ms) | 52,540 | 12,996 |
 | `race_f` | 1,486 | 10,240 (80 ms) | 50,596 | 14,940 |
+
+(`race_i` has no old-voice version. This project's twelfth song,
+`mml/race_i.mml`, is a two-bar stand-in on the old voices (80 B of this
+export), there so that the song list that gives every song its id still
+compiles; it is not in the ROM and is not the song. The song is
+`songs/race_i/`.)
 
 The tightest song (`race_b`) leaves 8.9 KiB (the engine voices took 5.5 KiB
 of what the ladder's one sample left, the rivals' pack and effects 2.5 KiB
@@ -363,8 +378,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   level instead of 27 %, which fails `tests/test_forge_gt_audio.py`. `garage`
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
-  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
-  new `race_b` (9.25 ms) are written to the same rule.
+  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
+  new `race_b` (9.25 ms) and `race_i` (9.125 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -396,11 +411,16 @@ song's figures moved by exactly that — the songs are unchanged.)
 - **One song per circuit.** `race_e` and `race_f` are at the END of the song
   list (ids 10 and 11), so every earlier id is unchanged. They were written
   for this assignment, which the game implements as a per-circuit table
-  (`game/forge_gt/main.asm`):
+  (`game/forge_gt/main.asm`). **PREVIEW (branch
+  `claude/fgt-concrete-dam-song`): circuit 0 plays `race_i` (id 12, added at
+  the end), the song of CONCRETE DAM & RESERVOIR, a circuit that is not in the
+  game yet, so that it can be heard in a real race. When that circuit lands
+  the song moves to it and SUNSET BAY is `race_a`'s again; `race_a` and its
+  bank are in the ROM, unchanged, and no circuit plays them meanwhile.**
 
   | circuit | | song |
   |---|---|---|
-  | 0 | SUNSET BAY — coast road at sunset | `race_a` |
+  | 0 | SUNSET BAY — coast road at sunset | `race_i` |
   | 1 | PINE RIDGE — mountain road, pine forest | `race_e` |
   | 2 | NEON HARBOR — night city docks | `race_b` |
   | 3 | RED MESA — desert canyon | `race_c` |
@@ -428,6 +448,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | a dam road beside a reservoir (the mechanical-pop song; a preview) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -549,6 +570,33 @@ Then four bars of the hook on the horn with the band dropped out, a four-bar
 build to E9, the last chorus in A major, and one bar of G9 that turns the
 song back to the riff's C.
 
+**`race_i`** — CONCRETE DAM & RESERVOIR, a road over long concrete slabs
+along a dam wall, beside a huge reservoir (a circuit not in the game yet; the
+song is a preview), in the manner of 1970s–80s mechanical electronic pop and
+1990 dark synth-pop ("Slab Count"; `songs/race_i/CHANGES.md`). 137, straight
+sixteenths, A natural minor, no major V anywhere. One low pulse (a synth
+bass, sixteen sixteenths a bar on the chord's root, the off-beat eighth the
+loud one) and one two-bar figure (the game's own pulse wave, plucked: root,
+the fifth below, root, the second) run the whole loop, dry, and change only
+by moving to each chord's root; a kick on every beat, a snare on two and
+four, sixteenth hats. What changes is around them. Eight bars of the pulse,
+the figure and the drums, with two bars on G; then a French horn in notes of
+one to two bars over Am – F – G – Am, an organ pad holding fifths. Then the lift:
+every pitched voice a minor third up, in C minor, with no chord preparing it;
+four bars on a C pedal while the pad moves above it, the horn falling by step
+in two-bar notes and then holding one note for four bars, and a layer that
+changes every four bars (the figure an octave up, a sine arpeggio in eighths,
+a second horn a fifth under the line). A four-bar breakdown keeps the pulse
+and drops the figure and the snare, on A with no third and then on B flat,
+the flat II; and the last eight bars bring everything back over Am – F – C –
+G, the horn climbing by step, and turn through F and G into the top of the
+loop. The echo is one EIGHTH note, 224 ms, the longest in the game, through
+a low-pass filter, on the horn, the pad and the layer only. Its `win` (the
+pulse and the figure on A, then both lifted a fourth onto D, then A held with
+no third and its ninth on top) and `lose` (the figure once, then the bass
+falling to B flat and to A under one held horn note) are written in the same
+key and tempo on the same voices.
+
 ### What the project's earlier audio research changed
 
 That research measured how period soundtracks for this hardware are actually
@@ -568,7 +616,10 @@ built. It was used for technique only; no note of any analysed piece is used.
   rather than space — nothing here is longer than 128 ms or louder than 36.
   (The new `race_b` is the one exception to the feedback, on purpose: 112 ms,
   volume 36, feedback 60 through a low-pass filter, its repeats on the
-  sixteenth-note grid; see its paragraph above.)
+  sixteenth-note grid; see its paragraph above. `race_i`, the preview, is the
+  one exception to the length, on purpose: 224 ms, one eighth note, volume
+  34, feedback 50, through the same low-pass and only on its slow parts; its
+  `CHANGES.md` says why and what the one-line way back is.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead

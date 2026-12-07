@@ -1,0 +1,158 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "bass_synth",
+   "source": "../../library/synth_bass.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 3,
+   "envelope": "adsr 14 2 6 10",
+   "comment": "synth_bass (library): the low pulse, sixteenths"
+  },
+  {
+   "name": "french_horn",
+   "source": "../../library/french_horn.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 10 1 6 6",
+   "comment": "french_horn (library): the slow upper line"
+  },
+  {
+   "name": "rock_organ",
+   "source": "../../library/rock_organ.brr",
+   "freq": 262.295,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 13 0 7 0",
+   "comment": "rock_organ (library): the pad (a root and its fifth in one voice); its entry also carries the noise generator for the open hat, the crash and the risers"
+  },
+  {
+   "name": "lead_pulse",
+   "source": "../../samples/lead_pulse.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 0,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 13 2 5 10",
+   "comment": "single-cycle band-limited 25% pulse (the game's own; resident with the effects): the figure"
+  },
+  {
+   "name": "sine",
+   "source": "../../samples/sine.wav",
+   "freq": 1000.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 0,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 7,
+   "envelope": "adsr 13 0 7 0",
+   "comment": "single-cycle sine (the game's own; resident with the effects): the arpeggio on channel G"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/kick.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "kick (library)"
+  },
+  {
+   "name": "snare",
+   "source": "../../library/snare.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    26000
+   ],
+   "envelope": "gain F127",
+   "comment": "snare (library)"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library)"
+  },
+  {
+   "name": "tom",
+   "source": "../../samples/tom.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    23000,
+    18000,
+    14000,
+    9000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+  },
+  {
+   "name": "clap",
+   "source": "../../samples/clap.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised hand clap, native 16 kHz"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "race_i",
+   "source": "mml/race_i.mml"
+  },
+  {
+   "name": "win_race_i",
+   "source": "mml/win_race_i.mml"
+  },
+  {
+   "name": "lose_race_i",
+   "source": "mml/lose_race_i.mml"
+  }
+ ]
+}

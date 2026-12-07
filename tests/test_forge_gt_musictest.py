@@ -24,7 +24,9 @@ What is read, and from where:
                   at both ends; the expected list is built here from the
                   README's circuit -> song table and banks.json, not from
                   the ROM's tables.
-  playing         a piece from each of the eight banks and a WIN and a LOSE
+  playing         a piece from each bank the page can reach (eight of the
+                  nine in the PREVIEW: circuit 0 plays race_i, so no piece
+                  lives in race_a's bank) and a WIN and a LOSE
                   sting, each from another bank: per frame, the TAD
                   loader's state (its work RAM) against the status row in
                   VRAM (LOADING while it loads, PLAYING once it plays); then
@@ -44,7 +46,9 @@ What is read, and from where:
                   the menu's own bank, home with no reload.
   the battery     not one byte of cartridge RAM written (the memory
                   system's write counters) from HOME to the end.
-  looping         a WIN and a LOSE sting, each in its own bank: the six
+  looping         a WIN and a LOSE sting, each in its own bank, and both
+                  of the NINTH bank's (race_i's: the table's last column,
+                  which mt_arm reaches by adding, not or-ing): the six
                   music voices' envelopes (ENVX) die away and key on again,
                   three times, each start the bank tool's count (and the
                   replay's few frames of loading) after the last (assets/fgt_audio/banks_export/fgt_sting_frames.inc,
@@ -395,7 +399,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each bank a piece lives in (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the
@@ -435,11 +439,15 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
             played_banks.add(bank)
             if n == 0:
                 s.screenshot(shots / "page_playing_title.png")
-        assert played_banks == set(names), f"banks not played: {set(names) - played_banks}"
+        # every bank that is some piece's home (PREVIEW: circuit 0 plays race_i,
+        # so race_a's bank is in the ROM with no piece of the page in it)
+        reachable = {b for _k, _c, _s, b in ps}
+        assert played_banks == reachable, f"banks not played: {reachable - played_banks}"
+        assert set(names) - reachable <= {"race_a"}, f"banks no piece lives in: {set(names) - reachable}"
         # ---- A again: the same piece loads again ---------------------------
         log = press_and_watch(s, "LOSE SUNSET BAY again")
         assert not any(st in (0x7B, 0x7D) for st, _t in log), "the restart reloaded the bank"
-        assert_resident(s, "lose", "race_a", committed, names, ids)
+        assert_resident(s, "lose", ps[idx[("LOSE", sun)]][3], committed, names, ids)
         voices_key_on(s, "LOSE SUNSET BAY again")
         # ---- an effect in a race bank: RIGHT's move sound -------------------
         s.m.advance(2, pad1={"right": True})
@@ -447,7 +455,7 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
         for _ in range(14):
             s.m.advance(1)
             env.append(TB.fx_env(s))
-        assert max(env) > 0, f"RIGHT in race_a played no effect ({TB.fx_state(s)})"
+        assert max(env) > 0, f"RIGHT in SUNSET BAY's bank played no effect ({TB.fx_state(s)})"
         s.g.tap("left", settle=4)
         # ---- the LOADING screenshot (a bank reload), then B -----------------
         go_to(s, idx[("RACE", sak)])
@@ -593,8 +601,11 @@ def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
         open_music_test(s)
         nxt = s.at("ES_TAD_BSS") + 12              # TadPrivate_nextSong
         pal = s.at("ES_RGN_PAL")
+        # (SUNSET BAY's stings are the ninth bank's in the PREVIEW: its WIN is
+        # the NTSC row's last word, its LOSE on PAL the table's very last)
         for kind, circ, console in (("WIN", "SAKURA RING", "NTSC"), ("LOSE", "NEON HARBOR", "NTSC"),
-                                    ("LOSE", "NEON HARBOR", "PAL")):
+                                    ("LOSE", "NEON HARBOR", "PAL"),
+                                    ("WIN", "SUNSET BAY", "NTSC"), ("LOSE", "SUNSET BAY", "PAL")):
             what = f"{kind} {circ} ({console})"
             i = idx[(kind, circ)]
             bank = ps[i][3]

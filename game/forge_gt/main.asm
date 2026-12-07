@@ -1696,11 +1696,15 @@ fgt_riv_other:
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).
+; PREVIEW ONLY (branch claude/fgt-concrete-dam-song): circuit 0, SUNSET BAY,
+; plays race_i here so the new CONCRETE DAM & RESERVOIR song can be heard in a
+; real race. That circuit is not in the game yet; when it lands, race_i moves
+; to it and SUNSET BAY goes back to race_a.
 fgt_track_song:
-    .byte Song::race_a, Song::race_e, Song::race_b
+    .byte Song::race_i, Song::race_e, Song::race_b
     .byte Song::race_c, Song::race_f, Song::race_d
     ; (revisits) a revisit layout races to its circuit's song
-    .byte Song::race_a, Song::race_e, Song::race_b
+    .byte Song::race_i, Song::race_e, Song::race_b
     .byte Song::race_c, Song::race_f, Song::race_d
 .assert FGT_N_TRACKS = 12 && FGT_N_CIRCUITS = 6, error, "fgt_track_song: one song a circuit, indexed by layout"
 ; =============================================================================

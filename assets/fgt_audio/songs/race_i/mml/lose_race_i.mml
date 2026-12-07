@@ -1,0 +1,39 @@
+#Title Lose - Slab Count
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 73
+
+; CONCRETE DAM & RESERVOIR's consolation sting, in the race song's key and tempo: the pulse
+; and the figure play one bar and stop.  The bass falls to a whole note on B flat, the flat II,
+; then to A; one horn note, the tonic, is held across both -- a seventh over the first, the
+; root of the second -- and is left to the echo.  No drums after the first beat.
+; An eighth's rest (the game's fade-in), then 3 bars with the fade: 5.5 s.  No loop point.
+;
+; A French horn   B the pulse, then two whole notes   C one kick   E the pad   F the figure
+
+#EchoLength 224
+#EchoVolume 40
+#EchoFeedback 64
+#FirFilter 44 36 24 14 6 4 0 0
+
+@horn french_horn adsr 10 7 7 0
+@bass bass_synth adsr 15 7 5 20
+@bassl bass_synth adsr 13 7 7 6
+@pad rock_organ adsr 7 7 7 0
+@fig lead_pulse adsr 15 7 6 22
+@k kick
+
+A r8 @horn V80 p58 E1 MP16,7,26
+A r1 o4 a1 & Vs-76,160 w1
+
+B r8 p64 E0 @bass o2 Q4 [V144 a16 V118 a16 V168 a16 V118 a16]4
+B Q8 @bassl V118 o2 b-1 a2 & Vs-110,90 w2
+
+C r8 V130 p64 E0 @k s0,1 r1 r1
+
+E r8 @pad V60 p44 E1
+E r1 o4 b-1 & a2 & Vs-56,90 w2
+
+F r8 @fig V196 p72 E0
+F o3 a8 e16 a8^16 b8 a8 e16 a8^16 e8 r1 r1
