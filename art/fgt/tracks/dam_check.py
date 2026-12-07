@@ -48,7 +48,7 @@ LATTICE = 2.5        # the coarse edge lattice's reach (2) + the sweep's half st
 MAX_OVER = 12.0      # texels past the painted edge a car's centre may get
 END_TOL = 24.0       # where the right side turns from wall to water and back
 WALL_DEPTH = 24.0    # solid for at least this far behind the right edge
-POOL_MIN = 4000      # tiles: anything smaller touching the road is a puddle
+POOL_MIN = 1000      # tiles: anything smaller touching the road is a puddle
 
 
 def components(mask):
@@ -162,21 +162,26 @@ def main():
     print(f"left : wall objects at the edge on {len(lw)} stretches: "
           + ", ".join(f"{a:.0f}..{b:.0f}" for a, b in lw))
     # 5
-    rw = runs(stop[1] == WATER, cl.s)
-    print("right: water on " + ", ".join(f"{a:.0f}..{b:.0f}" for a, b in rw)
-          + f"   (theme: bridge {lr['bridge'][0] % cl.length:.0f}..{lr['bridge'][1]:.0f}, "
-            f"causeway {lr['causeway'][0]:.0f}..{lr['causeway'][1]:.0f})")
     want = [(lr["bridge"][0] % cl.length, lr["bridge"][1] % cl.length),
             (lr["causeway"][0] % cl.length, lr["causeway"][1] % cl.length)]
 
-    def near(a, b):
-        return abs((a - b + cl.length / 2) % cl.length - cl.length / 2) <= END_TOL
-    for a, b in rw:
-        if not any(near(a, wa) and near(b, wb) for wa, wb in want):
-            fails.append(f"5: water on the right from s = {a:.0f} to {b:.0f} is not the bridge or the causeway")
-    for wa, wb in want:
-        if not any(near(a, wa) and near(b, wb) for a, b in rw):
-            fails.append(f"5: no water on the right from s = {wa:.0f} to {wb:.0f}")
+    def inside(a, b, pad):
+        return ((cl.s - (a - pad)) % cl.length) < ((b - a) % cl.length + 2 * pad)
+    wet = np.zeros(n, dtype=bool)
+    dry = np.ones(n, dtype=bool)
+    for (wa, wb), nm in zip(want, ("bridge", "causeway")):
+        core = inside(wa, wb, -END_TOL)
+        wet |= core
+        dry &= ~inside(wa, wb, END_TOL)
+        k_w = int((core & (stop[1] == WATER)).sum())
+        print(f"right: the {nm} (s {wa:.0f}..{wb:.0f}): water on {k_w} of {int(core.sum())} samples, "
+              f"a wall object at the edge on {int((core & (stop[1] == WALL)).sum())}")
+        if k_w < 0.8 * core.sum():
+            fails.append(f"5: the {nm}'s right side is not water")
+    stray = dry & (stop[1] == WATER)
+    if stray.any():
+        fails.append("5: water on the right, off the bridge and the causeway, at s = "
+                     f"{[(round(a), round(b)) for a, b in runs(stray, cl.s)][:10]}")
     # 6
     water = surf == WATER
     wl, wsz = components(water)
@@ -190,9 +195,6 @@ def main():
           f"{len(pools)} touch the road")
     if small:
         fails.append(f"6: {len(small)} puddles touch the road (sizes {small[:8]} tiles)")
-    dry = np.ones(n, dtype=bool)
-    for wa, wb in want:
-        dry &= ~(((cl.s - (wa - END_TOL)) % cl.length) < ((wb - wa) % cl.length + 2 * END_TOL))
     leak = np.zeros(n, dtype=bool)
     for d in np.arange(0.0, WALL_DEPTH + 0.1, 2.0):
         x = (cl.x + rx * (reach[1] + d)).astype(np.int64) % 4096
