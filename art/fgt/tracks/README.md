@@ -97,3 +97,55 @@ What reads is paint under the wheels and things DEAD AHEAD at the end of a
 leg (the red-and-white hut at the runway's end, the airliner nose-on beyond
 the Apron Sweep, the tower beyond Tower Corner, the hangar doors before the
 jog). Place landmarks where a straight points, just behind the cone line.
+
+## Circuit 8, MAPLE KNOT (new tracks, phase 2)
+
+Autumn flatlands: a dense ribbon of hairpins and esses folded on itself, a
+railway viaduct across the middle of it. Four files:
+
+    autumn_layout.py     the centre line, BUILT from its design numbers (a
+                         214-degree bulb's tangent points and the esses' 2:3
+                         diagonals are not round numbers); track_defs.py takes
+                         its control points, the theme its rows and the viaduct
+    theme_autumn.py      the floor
+    autumn_check.py      proves on the CONVERTED floor that the road is walled
+                         off from the world, that no patch of run-off touches
+                         two legs (no way across a strip), that no run-off
+                         inside a corner is deeper than 16 texels (no cut), and
+                         that the six passes under the viaduct are square-on
+    autumn_moments.py    24 driver's-seat frames at the lap's named moments
+                         (`--sky`: over the converted sky) -> track8_moments_{a,b}.png
+
+The layout is a closed meander, not a ladder: six east-west rows cross one
+north-south line (the viaduct) and two of the turns WRAP another — the Sickle
+(R 400 closing to R 88) sweeps round the outside of hairpin five, the last
+corners round hairpin two. Legs are 166 to 260 texels apart, so:
+
+* every strip between two legs has a hedge down its middle (the medial line:
+  where the nearest centre-line point jumps from one leg to another) and
+  every corner's inside is hedged right behind its kerb (`fields` pockets,
+  strip "kerb") — `autumn_check.py` is the proof, run it after any change;
+* the viaduct is NOT drawn (the road does not cross anything: newtracks_spec
+  D3): only its shadow, a band 64 texels wide on tile borders, and its piers
+  either side of each row. Every pass is on an axis-aligned straight, so the
+  shadow costs five tiles (tarmac, its two edge-line tiles, grass, hedge).
+  Hairpins one and five turn in 240 texels after the shadow's east edge: the
+  shadow is the brake marker.
+
+How this floor stays inside 256 tiles (164 used, 69 colours) with nothing
+approximated:
+
+* the road's edge is on the COARSE lattice everywhere (`q_plain = Q_COARSE`):
+  101 tiles for the bare ribbon where the fine lattice took 171. The edge is
+  within 2 texels of the true curve instead of 1.33;
+* axis-aligned legs lie on tile BORDERS (coordinate = 0 mod 8), not middles:
+  the ribbon is 48 wide, so both edges are then tile borders — a road tile is
+  all road, a verge tile all grass (legs on tile middles made half-and-half
+  edge tiles whose surface is a tie);
+* canopy is masks on the 16-texel grid with 45-degree corners over ONE ground
+  (a ring of the solid grass is laid under every mass); everything else that
+  stands on the ground is whole-tile pixel art, its bare ground the grass or
+  the hedge under a WALL-surfaced name;
+* leaves, fields, the worn middle of the straights, the rubber into the
+  stops and the leaves on the tarmac are whole tiles, kept off every tile
+  the road's edge cuts and off the tarmac's paint.

@@ -416,6 +416,19 @@ NEW_CIRCUITS = {
         # hairpin four (a flick and a bulb), hairpin five, the long return
         pts=_AL.KNOT["pts"],
         start=(0, 420),
+        # 48 texels of grass between the road and its hedge (72 outside the
+        # tight corners), and EVERY corner's inside hedged right behind its
+        # kerb (strip "kerb", the older circuits' construction): hairpin one,
+        # hairpin two's bulb, the Sickle's close, hairpin four's flick and
+        # bulb, hairpin five, the two last corners; the kink and the Orchard
+        # esses on both sides (the esses run between the fruit trees) — no
+        # line over the grass is left to beat the tarmac
+        fields=dict(runoff_in=48.0, runoff_out=(48.0, 72.0),
+                    pockets=((1, 2, "kerb", 110.0, "inside"), (3, 4, "kerb", 40.0),
+                             (5, 7, "kerb", 60.0, "inside"), (8, 11, "kerb", 40.0),
+                             (14, 15, "kerb", 60.0, "inside"), (16, 16, "kerb", 40.0, "inside"),
+                             (17, 19, "kerb", 60.0, "inside"), (20, 21, "kerb", 110.0, "inside"),
+                             (22, 22, "kerb", 60.0, "inside"), (0, 0, "kerb", 60.0, "inside"))),
     ),
     9: dict(
         id=9, name="GREYWALL DAM", theme="dam", circuit=9,

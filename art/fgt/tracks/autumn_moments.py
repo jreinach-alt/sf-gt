@@ -51,7 +51,7 @@ def moments(cl):
         ("the Sickle: closes", arc[15][0] - 10, 0, 0), ("row 6: the viaduct", arc[15][1] + 250, 0, 0),
         ("hairpin four: the flick", arc[16][0] - 150, 0, 0), ("hairpin four: the bulb", arc[18][0] + 30, 0, 0),
         ("row 5: the viaduct, hairpin five", arc[20][0] - 420, 0, 0), ("hairpin five: turn in", arc[20][0] - 40, 0, 0),
-        ("the long return", arc[21][1] + 420, 0, 0), ("the last corners", arc[22][0] - 150, 0, 0),
+        ("the long return: the maples", arc[21][1] + 470, 0, 0), ("the last corners", arc[22][0] - 150, 0, 0),
     ]
 
 
