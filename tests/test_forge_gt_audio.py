@@ -341,7 +341,9 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
     the title, the menu's in the menu, and on each of the six circuits that
     circuit's own (the game used to pick by circuit number modulo four: two
     pairs of circuits shared a song, and the mountain road had the city's) —
-    on both of its layouts, the first visit's and the revisit's."""
+    on both of its layouts, the first visit's and the revisit's; (new
+    tracks) a new circuit races to the song of the first circuit whose mood
+    is nearest (gen_game_data.CIRCUIT_SONG_OF: RUNWAY 27 to NEON HARBOR's)."""
     songs = export_songs()
     assert set(CIRCUIT_SONG.values()) <= set(songs) and len(set(CIRCUIT_SONG.values())) == 6
     with Session() as s:
@@ -362,8 +364,9 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
             seen[track] = loaded_songs(s, songs)
             assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
     # (int21) keyed by LAYOUT since the revisits (events 6..11 race layouts
-    # 6..11, a circuit's second visit): every layout plays its circuit's song
-    assert seen == {t: {CIRCUIT_SONG[CAT.circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
+    # 6..11): every layout plays its circuit's song — its SONG circuit's
+    assert CAT.song_circuit(6) == 2 and [CAT.song_circuit(t) for t in (7, 8, 9, 10, 11)] == [1, 2, 3, 4, 5]
+    assert seen == {t: {CIRCUIT_SONG[CAT.song_circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
         f"songs in memory by layout: {seen}"
 
 

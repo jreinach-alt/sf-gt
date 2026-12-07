@@ -45,10 +45,12 @@ TRACK_IDS = [t["id"] for t in track_defs.TRACKS]
 
 
 def test_six_tracks_with_the_bible_names():
-    # (revisits) twelve layouts: the six circuits, then each one's revisit
+    # (revisits) twelve layouts: the six circuits, then each one's revisit —
+    # (new tracks) but layout 6, which is RUNWAY 27, a circuit of its own
+    # (phase 2: 7..10 become the other four new circuits)
     names = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA", "SAKURA RING",
              "GRAND CIRCUIT"]
-    assert [t["name"] for t in track_defs.TRACKS] == names + names
+    assert [t["name"] for t in track_defs.TRACKS] == names + ["RUNWAY 27"] + names[1:]
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)
@@ -155,8 +157,13 @@ def test_racing_line(t):
     falls = np.roll(sp, -1) < sp - 1
     assert (rec[falls, 7] & 1).all()
     # half widths 24..32 (the start straight), to 34 on a widened straight
-    # (int9; the waypoint box, FGT_WP_REACH 40, holds up to 36)
-    assert set(np.unique(rec[:, 6])) <= set(range(24, 37))
+    # (int9; the waypoint box, reach 40, holds up to 36) — or (new tracks) a
+    # layout's own constant corridor, its reach that half width + 12
+    half = track_defs.TRACKS[t].get("half")
+    if half is None:
+        assert set(np.unique(rec[:, 6])) <= set(range(24, 37))
+    else:
+        assert set(np.unique(rec[:, 6])) == {int(half)} and TG.from_def(track_defs.TRACKS[t]).reach == int(half) + 12
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)

@@ -23,7 +23,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools" / "fgt" / "sky_convert.py"
 SRC = ROOT / "art" / "fgt" / "sky"
-THEMES = [t for t in range(6) if (SRC / f"sky{t}.png").exists()]
+N_THEMES = 11              # circuits: a sky each (tools/fgt/pack.py N_CIRCUITS)
+THEMES = [t for t in range(N_THEMES) if (SRC / f"sky{t}.png").exists()]
 sys.path.insert(0, str(ROOT / "tools" / "fgt"))
 import geometry as G  # noqa: E402
 
@@ -73,7 +74,10 @@ def converted(tmp_path_factory):
 
 
 def test_sources_present():
-    assert THEMES == list(range(6)), f"expected six sky themes in {SRC}, found {THEMES}"
+    # (new tracks) the six first circuits' skies, RUNWAY 27's (6), and each new
+    # circuit's as its art lands (phase 2: 7..10; a circuit without one is
+    # built with tools/fgt/placeholder_sky.py)
+    assert THEMES[:7] == list(range(7)), f"expected sky themes 0..6 in {SRC}, found {THEMES}"
     # (camera d) the far parallax band is the HUD strip: nothing can be drawn
     # there, so nothing can straddle the parallax seam either
     assert G.SKY_SPLIT == G.HUD_LINES and H == 72

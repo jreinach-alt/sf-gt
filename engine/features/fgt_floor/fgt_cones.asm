@@ -18,7 +18,11 @@
 ;              heading's nearest sixteenth). A point 5 texels from the centre
 ;              is in the centre's cell or one of its 8 neighbours, so a tick
 ;              on an unmarked cell cannot be touching a cone: that tick costs
-;              the flag test and one compare.
+;              three tests. (The centre's own cell is not read again: its
+;              code is US_SRAW. A car under 3.25 texels a tick reads the
+;              side points every other tick: they are then at most 6.5
+;              texels apart along its path, as a car's at the top speed are
+;              every tick — tools/fgt/cone_check.py holds the rule to that.)
 ;   a knock    A point on a cone cell that is not on the LIST: the cell goes
 ;              on it, its map cell in VRAM is rewritten to the layout's plain
 ;              tile (the slab the cone stands on), the car loses a sixteenth
@@ -27,19 +31,23 @@
 ;              skipped.
 ;   the list   FGTN_N cells. A cell stays on it while it is within
 ;              FGTN_KEEP tiles of the stream window's centre on both axes
-;              (two entries are looked at a tick). When it is not, it is
-;              dropped — and if it is still inside the window (64 tiles), its
-;              map cell is rewritten to its OWN tile, read from the world in
-;              ROM: the cone stands again. So the picture and the list never
-;              disagree: a cell is "plain in VRAM" exactly while it is on the
-;              list, and a cell that left the window and streams back in
-;              arrives from ROM, a cone, with no entry. FGTN_KEEP is 8 tiles
-;              inside the window's edge: the window moves at most two tiles a
-;              frame (fgt_stream FGTS_PACE) and an entry is looked at every
-;              eighth tick, so none is still listed when its cell leaves the
-;              window (after which its key would name another cell). A list
-;              with no free entry gives the next knock its oldest: that
-;              cone stands again, behind the car.
+;              (one entry is looked at a tick, each every sixteenth). When
+;              it is not, it is dropped — and if it is still inside the
+;              window (64 tiles), its map cell is rewritten to its OWN tile,
+;              read from the world in ROM: the cone stands again. So the
+;              picture and the list do not disagree: a cell is "plain in
+;              VRAM" while it is on the list, and a cell that left the
+;              window and streams back in arrives from ROM, a cone, with no
+;              entry. FGTN_KEEP is 8 tiles inside the window's edge. A car
+;              moves a tile a tick at most, so an entry last seen 55 tiles
+;              off can be 71 off when it is next looked at: its cell has
+;              then left the window, its map word holds the cell the
+;              streamer brought in 128 away, and it is dropped with no poke
+;              (the cone comes back from ROM with its row or column). For
+;              those ticks its key names that other cell — which is 64 tiles
+;              from the car, out of its reach. A list with no free entry
+;              gives the next knock its oldest: that cone stands again,
+;              behind the car.
 ;   the pokes  A map-cell write is (map word, tile id). The tick queues them
 ;              (FGTN_Q) and hands the VBlank at most FGTN_NMI a frame, in
 ;              order; fgtn_nmi writes them after the streamer's drains. A
@@ -58,6 +66,10 @@ FGTN_KEEP  = 56                         ; tiles: an entry is kept this near the
                                         ; window's centre (the window is 64)
 FGTN_SIDE  = 5                          ; texels: the side points
 FGTN_PX    = 14                         ; ...and their pixels on screen
+FGTN_FAST  = 13 << 6                    ; 3.25 texels a tick (8.8): under it the
+                                        ; side points are read every other tick
+FGTN_UP    = 12                         ; a knocked cone is born this many lines
+                                        ; above the rear wheels' puffs
 ; the stream window's centre, in tiles (fgt_stream.asm ST_LAST_TX / _TY)
 FGTN_WIN_TX = ES_FGT_ST_HOT + 4
 FGTN_WIN_TY = ES_FGT_ST_HOT + 6
@@ -157,15 +169,18 @@ fgtn_arm:
 
 ; --- fgtn_tick: the cones, one race tick (the player's car) --------------------
 ; TICK: ok — a step of one race tick (fgtr_car), not of a frame
+; Measured (tools/fgt/cone_cost.py, the FGT_CONEPROF build): docs/fgt/design.md
+; §5 "Cones". The common tick — nothing listed, nothing queued, no cone near —
+; is the three tests at the top.
 ; CONTRACT fgtn_tick_far
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = the player's car (0); US_SRAW from its step this tick; its
 ;             position and heading; the list, the queue; the stream window
-;   out:      a cone under the car knocked (see the head of this file); two
-;             list entries looked at; up to FGTN_NMI pokes handed to the
+;   out:      a cone under the car knocked (see the head of this file); one
+;             list entry looked at; up to FGTN_NMI pokes handed to the
 ;             VBlank; EV_CONE in US_EV on a knock
-;   clobbers: A, Y, N, Z, C, V, RC_D0..RC_D2, RC_T, RC_STEPX, RC_STEPY,
+;   clobbers: A, Y, N, Z, C, V, RC_D1, RC_D2, RC_T, RC_STEPX, RC_STEPY,
 ;             RC_SCL, RC_ACC, RC_MAG, RC_SGN, RC_PTR; X kept
 ;   assumes:  called by jsl from fgtr_car, after fgtr_step and before
 ;             fgtr_track (which writes every scratch word it reads)
@@ -180,19 +195,70 @@ fgtn_tick_far:
     rtl                                 ; (a layout with no cones: this is all)
 :   .a16
     .i16
+    lda a:US_CNLIVE
+    ora a:US_CNQN
+    bne @work
+    lda a:US_SRAW
+    cmp #SURF_CONE
+    bcs @work
+    rtl                                 ; nothing listed, queued or near
+@work:
+    .a16
+    .i16
     phx
+    lda #FGTN_EMPTY
+    sta z:RC_SGN                        ; (fgtn_row: no row's base is in RC_PTR)
     lda a:US_CNLIVE
     beq :+
-    jsr fgtn_poll
     jsr fgtn_poll
 :   .a16
     .i16
     lda a:US_SRAW
     cmp #SURF_CONE
-    bcc @stage
-    ; ---- on a cone, or beside one: the centre, then either side ---------------
-    lda #FGTN_EMPTY
-    sta z:RC_D0                         ; the last cell tested (none)
+    bcs @near
+    jmp @stage
+@near:
+    .a16
+    .i16
+    ; ---- on a cone, or beside one. The centre's cell is known (US_SRAW is
+    ; its code); then the cells of the points either side, read only if they
+    ; are not the centre's ------------------------------------------------------
+    lda a:CAR_X
+    lsr
+    lsr
+    lsr
+    and #511
+    sta z:RC_SCL                        ; the centre's column
+    lda a:CAR_Y
+    lsr
+    lsr
+    lsr
+    and #511
+    sta z:RC_ACC                        ; ...and row
+    lda a:US_SRAW
+    cmp #SURF_CONE
+    bne :+
+    lda z:RC_SCL
+    sta z:RC_STEPX
+    lda z:RC_ACC
+    sta z:RC_STEPY
+    lda #(128 - 8)
+    sta z:RC_MAG                        ; (where its cone is born on screen)
+    jsr fgtn_cone
+:   .a16
+    .i16
+    ; a car under FGTN_FAST reads its side points every other tick: the
+    ; points are then no farther apart along its path than a fast car's every
+    ; tick (and of a PAL frame's two ticks one reads them)
+    lda a:CAR_SPD
+    cmp #FGTN_FAST
+    bcs :+
+    lda z:US_TICKS
+    lsr
+    bcc :+
+    jmp @stage
+:   .a16
+    .i16
     lda a:CAR_H
     clc
     adc #(1 << 11)
@@ -205,13 +271,6 @@ fgtn_tick_far:
     sta z:RC_D1                         ; its right, x
     lda f:fgtn_side + 2, x
     sta z:RC_D2                         ; ...and y
-    lda a:CAR_X
-    sta z:RC_STEPX
-    lda a:CAR_Y
-    sta z:RC_STEPY
-    lda #(128 - 8)
-    sta z:RC_MAG                        ; (where its cone is born on screen)
-    jsr fgtn_point
     lda a:CAR_X
     clc
     adc z:RC_D1
@@ -243,10 +302,10 @@ fgtn_tick_far:
     plx
     rtl
 
-; fgtn_point: RC_STEPX / RC_STEPY = a point (texels) -> its cell; a cone there
-; that is not on the list is knocked. RC_D0 = the cell tested before it this
-; tick (its key): the same cell is not read twice. In/out A16 I16. Clobbers A,
-; X, Y, RC_STEPX, RC_STEPY, RC_T, RC_SCL, RC_ACC, RC_SGN, RC_PTR.
+; fgtn_point: RC_STEPX / RC_STEPY = a side point (texels) -> its cell; if it
+; is not the centre's (RC_SCL / RC_ACC) and is a cone that is not on the
+; list, the cone is knocked. In/out A16 I16. Clobbers A, X, Y, RC_STEPX,
+; RC_STEPY, RC_T, RC_SGN, RC_PTR.
 fgtn_point:
     .a16
     .i16
@@ -256,14 +315,44 @@ fgtn_point:
     lsr
     and #511
     sta z:RC_STEPX                      ; the cell's column
-    sta z:RC_SCL
     lda z:RC_STEPY
     lsr
     lsr
     lsr
     and #511
     sta z:RC_STEPY                      ; ...and row
-    sta z:RC_ACC
+    cmp z:RC_ACC
+    bne @read
+    lda z:RC_STEPX
+    cmp z:RC_SCL
+    beq @same                           ; the centre's own cell: done already
+@read:
+    .a16
+    .i16
+    jsr fgtn_row
+    ldy z:RC_STEPX
+    lda [<RC_PTR], y                    ; (a word: masked to the cell's byte)
+    and #255
+    clc
+    adc z:RC_SURFB
+    tax
+    lda f:fgt_surfaces_bin, x
+    and #255                            ; its tile's surface as the floor has it
+    cmp #SURF_CONE
+    beq fgtn_cone
+@same:
+    .a16
+    .i16
+    rts
+
+; fgtn_cone: the cell RC_STEPX / RC_STEPY (column, row) is a cone on the
+; floor and a point of the car is on it: on the list already (knocked: road),
+; or knocked now. RC_MAG = the screen x its cone is born at. In/out A16 I16.
+; Clobbers A, X, Y, RC_T, and fgtn_knock's.
+fgtn_cone:
+    .a16
+    .i16
+    lda z:RC_STEPY
     and #127
     xba
     lsr                                 ; (row & 127) * 128
@@ -272,73 +361,64 @@ fgtn_point:
     and #127
     ora z:RC_T
     sta z:RC_T                          ; its key: its map word in VRAM
-    cmp z:RC_D0
-    beq @out
-    sta z:RC_D0
-    jsr fgtn_code
-    cmp #SURF_CONE
-    bne @out
-    lda z:RC_T
-    ldx #(FGTN_N * 2 - 2)
-@scan:
-    .a16
-    .i16
-    cmp a:US_CNKEY, x
-    beq @out                            ; knocked already: road
-    dex
-    dex
-    bpl @scan
+    .repeat FGTN_N, I
+        cmp a:US_CNKEY + I * 2
+        beq @known
+    .endrepeat
     jmp fgtn_knock
-@out:
+@known:
     .a16
     .i16
     rts
 
-; fgtn_tile: RC_STEPX / RC_STEPY = a cell (column, row) -> A = its tile id in
-; the layout's world (ROM: fgtr_surface's read). fgtn_code: -> A = that tile's
-; surface code as the floor has it. In/out A16 I16. Clobbers A, X, RC_PTR.
-; WIDTH-RISK: one A8 window for the bank byte and the tile fetch, a balanced
-; sep/rep; the tile id is masked to a byte in A16 before it becomes an index.
-fgtn_code:
-    .a16
-    .i16
-    jsr fgtn_tile
-    clc
-    adc z:RC_SURFB
-    tax
-    lda f:fgt_surfaces_bin, x
-    and #255
-    rts
+; fgtn_row: RC_STEPY = a row -> RC_PTR = its first cell in the layout's world
+; (ROM: fgtr_surface's arithmetic), RC_SGN = the row RC_PTR is the base of (a
+; second cell of the same row costs no more). fgtn_tile: RC_STEPX / RC_STEPY
+; = a cell -> A = its tile id. In/out A16 I16. Clobbers A, Y, RC_PTR, RC_SGN.
+; WIDTH-RISK: one A8 window for the bank byte, a balanced sep/rep; the tile
+; is read as a word and masked to its byte in A16 before it becomes an index
+; (the word's high byte is the next cell's, or the byte past a chunk's end).
 fgtn_tile:
     .a16
     .i16
+    jsr fgtn_row
+    ldy z:RC_STEPX
+    lda [<RC_PTR], y
+    and #255
+    rts
+fgtn_row:
+    .a16
+    .i16
     lda z:RC_STEPY
+    cmp z:RC_SGN
+    beq @have
+    sta z:RC_SGN
     and #63
     xba
     asl                                 ; * 512: its row inside the window
     clc
-    adc z:RC_STEPX
-    clc
     adc z:FGT_WBASE
     sta z:RC_PTR
     lda z:RC_STEPY
-    .repeat 6
-        lsr
-    .endrepeat
+    asl
+    asl
+    xba
+    and #7                              ; row >> 6: its chunk
     clc
     adc z:FGT_WBANK
     sep #$20
     .a8
     sta z:RC_PTR + 2
-    lda [<RC_PTR]
     rep #$20
     .a16
-    and #255
+@have:
+    .a16
+    .i16
     rts
 
-; fgtn_knock: the cell RC_SCL / RC_ACC (column, row), key RC_T, is a cone the
-; car has just touched. RC_MAG = the screen x its cone is born at. In/out A16
-; I16. Clobbers A, X, Y, RC_STEPX, RC_STEPY, RC_SGN, RC_PTR.
+; fgtn_knock: the cell RC_STEPX / RC_STEPY (column, row), key RC_T, is a cone
+; the car has just touched. RC_MAG = the screen x its cone is born at. In/out
+; A16 I16. Clobbers A, X, Y, RC_PTR, RC_SGN.
 fgtn_knock:
     .a16
     .i16
@@ -366,17 +446,25 @@ fgtn_knock:
     inc a
     and #(FGTN_N * 2 - 2)
     sta a:US_CNNEXT
+    lda z:RC_STEPX                      ; (fgtn_drop reads the old cone's cell
+    pha                                 ;  through these)
+    lda z:RC_STEPY
+    pha
     phx
     jsr fgtn_drop
     plx
+    pla
+    sta z:RC_STEPY
+    pla
+    sta z:RC_STEPX
 @take:
     .a16
     .i16
     lda z:RC_T
     sta a:US_CNKEY, x
-    lda z:RC_SCL
+    lda z:RC_STEPX
     sta a:US_CNTX, x
-    lda z:RC_ACC
+    lda z:RC_STEPY
     sta a:US_CNTY, x
     inc a:US_CNLIVE
     ; ---- the picture: the slab it stood on ------------------------------------
@@ -400,7 +488,7 @@ fgtn_knock:
     ldx a:XD_NEXT
     lda #(FX_CONE << 8)
     sta a:FX_AGE, x                     ; age 0, the cone's pictures
-    lda #(FX_BORN_Y - 12)
+    lda #(FX_BORN_Y - FGTN_UP)
     sta a:FX_Y, x
     lda z:RC_MAG
     sta a:FX_X, x
@@ -427,7 +515,7 @@ fgtn_knock:
 
 ; fgtn_poll: look at the next entry of the list; a cell no longer within
 ; FGTN_KEEP tiles of the stream window's centre is dropped (fgtn_drop). In/out
-; A16 I16. Clobbers A, X, Y, RC_STEPX, RC_STEPY, RC_SGN, RC_PTR.
+; A16 I16. Clobbers A, X, Y, RC_STEPX, RC_STEPY, RC_PTR, RC_SGN.
 fgtn_poll:
     .a16
     .i16
@@ -468,15 +556,16 @@ fgtn_poll:
     rts
 
 ; fgtn_drop: entry X (x 2) leaves the list. If its cell is still in the stream
-; window, its map cell is rewritten to its own tile, from the world: the cone
+; window, its map cell is rewritten to its OWN tile, from the world: the cone
 ; stands again. (Outside the window its map word holds another cell: nothing
 ; is written; the streamer brings the cone back from ROM.) Assumes room in the
 ; queue for one poke. In/out A16 I16. Clobbers A, X, Y, RC_STEPX, RC_STEPY,
-; RC_SGN, RC_PTR.
+; RC_PTR, RC_SGN.
+; WIDTH-RISK: the phx / plx pair is I16 (two bytes) on every path.
 fgtn_drop:
     .a16
     .i16
-    stx z:RC_SGN
+    phx
     lda a:US_CNTX, x
     sta z:RC_STEPX
     sec
@@ -497,13 +586,14 @@ fgtn_drop:
     bcs @gone
     jsr fgtn_tile
     tay
-    ldx z:RC_SGN
+    lda 1, s
+    tax
     lda a:US_CNKEY, x
     jsr fgtn_push
 @gone:
     .a16
     .i16
-    ldx z:RC_SGN
+    plx
     lda #FGTN_EMPTY
     sta a:US_CNKEY, x
     dec a:US_CNLIVE

@@ -57,7 +57,7 @@ CR_REC = INC["CR_REC"]
 LR_SUM, LR_TAB = INC["LR_SUM"], INC["LR_TAB"]
 LR_LEVEL = len(CAT.TRACK_NAMES) * CR_REC
 LR_SIZE = LR_TAB + len(CAT.LEVEL_NAMES) * LR_LEVEL
-LREC_VERSION = INC["FGT_LREC_VERSION"]
+LREC_VERSION = CAT.LREC_VERSION                # (generated: fgt_game.inc FGT_LREC_VERSION)
 RES_NEW_PB, RES_NEW_CR = INC["RES_NEW_PB"], INC["RES_NEW_CR"]
 assert (RES_NEW_PB, RES_NEW_CR) == (1, 2), "forge_gt.inc: the banner bits (read as plain numbers)"
 MAGIC_WORD = ord("F") | SAVE_VERSION << 8
@@ -127,7 +127,7 @@ def record(block: bytes, track: int, level: int = 0) -> tuple:
 def pb(block: bytes, track: int) -> int:
     """a FIRST visit's best lap (layouts 0..5: SV_PB); a revisit's is in the
     RV block (tests/test_fgt_revisits.py)"""
-    assert track < CAT.N_CIRCUITS, track
+    assert track < CAT.N_FIRST, track
     return struct.unpack_from("<H", block, SV_PB + track * 2)[0]
 
 
@@ -427,7 +427,7 @@ def test_a_debug_session_shows_the_banners_and_writes_nothing():
         g.wait_scene(D.SCENE_MENU)
         assert s.u8("US_PAGE") == play.MP_HOME, "START in a DEBUG session did not open on HOME"
         assert bytes(g.sav()[SV_NAME:SV_NAME + 3]) == b"DBG" and s.u8("US_SLOT") >= 3
-        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_CIRCUITS)), "not a fresh career"
+        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_FIRST)), "not a fresh career"
         assert s.battery_bytes() == before, "opening the DEBUG career wrote to the battery"
         g.buy_car(2)                              # (a DEBUG career buys its car each time)
         assert s.battery_bytes() == before, "a DEBUG purchase wrote to the battery"
@@ -466,7 +466,7 @@ def test_erasing_a_career_clears_its_best_laps_but_not_the_course_records():
         raw = bytearray(s.battery_bytes())
         at = s.at("ES_S_FGT_SAVE_RAM")
         block = bytearray(raw[at:at + SV_SIZE])
-        for t in range(CAT.N_CIRCUITS):            # (the first visits': SV_PB)
+        for t in range(CAT.N_FIRST):               # (the first visits': SV_PB)
             struct.pack_into("<H", block, SV_PB + t * 2, 3000 + t)
         raw[at:at + SV_SIZE] = stamp_career(block)
         ra = s.at("ES_S_FGT_LREC_RAM")
@@ -490,7 +490,7 @@ def test_erasing_a_career_clears_its_best_laps_but_not_the_course_records():
         rows = [r[15:30].strip() for r in s.text_rows()[5:21] if r.strip()]
         assert rows[0].endswith("NEW GAME"), rows
         g.pick_driver(0, name="NEW")              # a new career there has no bests
-        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_CIRCUITS))
+        assert all(pb(g.sav(), t) == 0 for t in range(CAT.N_FIRST))
         assert recs(s) == kept
 
 

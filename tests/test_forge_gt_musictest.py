@@ -108,7 +108,7 @@ def circuit_songs() -> list:
     txt = (SUPERFORGE / "assets" / "fgt_audio" / "README.md").read_text()
     rows = re.findall(r"^\s*\|\s*(\d)\s*\|\s*([A-Z ]+?)\s+—[^|]*\|\s*`(race_\w)`\s*\|", txt, re.M)
     out = [(name, song) for _i, name, song in sorted(rows, key=lambda r: int(r[0]))]
-    assert [n for n, _s in out] == CAT.CIRCUIT_NAMES, out
+    assert [n for n, _s in out] == CAT.CIRCUIT_NAMES[:CAT.N_RACE_SONGS], out
     return out
 
 
@@ -413,7 +413,7 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
     idx = {(k, c): i for i, (k, c, _s, _b) in enumerate(ps)}
     sak, sun, grand = "SAKURA RING", "SUNSET BAY", "GRAND CIRCUIT"
     plan = [idx[("TITLE", "")], idx[("RESULTS", "")]]
-    plan += [idx[("RACE", c)] for c in CAT.CIRCUIT_NAMES if c != grand] + [idx[("RACE", grand)]]
+    plan += [idx[("RACE", c)] for c in CAT.CIRCUIT_NAMES[:CAT.N_RACE_SONGS] if c != grand] + [idx[("RACE", grand)]]
     plan += [idx[("WIN", sak)], idx[("LOSE", sun)]]
     shots = tmp_path
     with Session() as s:

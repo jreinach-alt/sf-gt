@@ -1521,8 +1521,12 @@ fgtr_car:
     jsr fgtr_grip
     jsr fgtr_speed
     jsr fgtr_step
+    FGT_CPROF 0                         ; (a profiling build's stamps: nothing
     jsl fgtn_tick_far                   ; (new tracks) the cones: the player's
                                         ; car only (X kept; fgt_cones.asm)
+    FGT_CPROF 1                         ;  in the game — tools/fgt/cone_cost.py;
+    FGT_CPROF 2                         ;  2..3 bracket nothing: a stamp's own
+    FGT_CPROF 3                         ;  cost)
     jsr fgtr_track
     jsr fgtl_ptrack                     ; (its station on the lap: the rivals
     ldx z:RC_CAR                        ;  pass it as one another, fgt_lines.asm)

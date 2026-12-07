@@ -52,7 +52,7 @@ import rec_seeds  # noqa: E402
 
 INC = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 SAVE_VERSION = INC["FGT_SAVE_VERSION"]
-LREC_VERSION = INC["FGT_LREC_VERSION"]
+LREC_VERSION = CAT.LREC_VERSION                # (generated: fgt_game.inc FGT_LREC_VERSION)
 SV_SIZE, SV_NAME, SV_OPT, SV_LEVEL = INC["SV_SIZE"], INC["SV_NAME"], INC["SV_OPT"], INC["SV_LEVEL"]
 SV_CHAMP, SV_MRUN = INC["SV_CHAMP"], INC["SV_MRUN"]
 OPT_HARD = play.OPT_HARD                      # (forge_gt.inc spells it 1 << 2: equates() reads 1)

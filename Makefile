@@ -2202,6 +2202,22 @@ $(FGT_PROF)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
 		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
 	$(PY) tools/fgt/exhirom_post.py $@
 
+# ---- forge_gt_coneprof: the cones' cost, measured (tools/fgt/cone_cost.py) ---
+# The game with FGT_CONEPROF's four beam stamps round the cones' one call a
+# tick (fgt_race.asm fgtr_car; forge_gt.inc FGT_CPROF), linked into its own
+# directory like the FGT_PROFILE build: the shipping objects are not touched.
+FGT_CPROFD := $(BUILD)/fgt_coneprof
+$(FGT_CPROFD)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
+	mkdir -p $(FGT_CPROFD)
+	$(CA65) $(FGT_INC) $(FGT_TAD_DEFS) -D FGT_CONEPROF --bin-include-dir $(BUILD)/assets \
+		-o $(FGT_CPROFD)/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(FGT_CFG) -o $@ -m $(FGT_CPROFD)/forge_gt.map \
+		--dbgfile $(FGT_CPROFD)/forge_gt.dbg $(FGT_CPROFD)/forge_gt.o \
+		$(BUILD)/fgt_tad_wrapper.o $(BUILD)/fgt_tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@
+
+forge_gt_coneprof: $(FGT_CPROFD)/forge_gt.sfc
+
 rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
 	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
 		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(FGT_CFG) \

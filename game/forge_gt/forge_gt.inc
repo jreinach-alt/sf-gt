@@ -55,6 +55,33 @@
   .endif
 .endmacro
 
+; FGT_CPROF n: the CONES' profiling build's stamp (FGT_CONEPROF, built beside
+; the game: make forge_gt_coneprof; tools/fgt/cone_cost.py) — FGT_HPROF's line
+; and dot, US_PROF[2n] = V, US_PROF[2n+1] = H, at an A16 site. Nothing in a
+; normal build. Clobbers A.
+; WIDTH-RISK: php / plp around one A8 window; entry and exit A16 (I untouched).
+.macro FGT_CPROF n
+  .ifdef FGT_CONEPROF
+    php
+    sep #$20
+    .a8
+    lda a:$2137
+    lda a:$213F
+    lda a:$213D
+    sta f:::US_PROF_LONG + (n) * 4
+    lda a:$213D
+    and #1
+    sta f:::US_PROF_LONG + (n) * 4 + 1
+    lda a:$213C
+    sta f:::US_PROF_LONG + (n) * 4 + 2
+    lda a:$213C
+    and #1
+    sta f:::US_PROF_LONG + (n) * 4 + 3
+    plp
+    .a16
+  .endif
+.endmacro
+
 ; FGT_PROF5 n: FGT_PROF n for car 5 alone (X = car * 2 = 10) — the profiling
 ; build's view inside one rival's tick (tools/fgt/rival_cost.py --parts).
 ; Nothing in a normal build. Clobbers A; flags.
