@@ -296,6 +296,10 @@ def textures(sc):
     tex("joint_d1", over(CONC, "\n".join("." * i + "j" + "." * (7 - i) for i in range(8))))
     tex("joint_d2", over(CONC, "\n".join("." * (7 - i) + "j" + "." * i for i in range(8))))
     tex("bar", "\n".join(["YYYYYYYY"] * 8))
+    # a bridge deck's steel finger joint, across the road (N-S travel, E-W travel)
+    FJ = ["kkkkkkkk", "mkmkmkmk", "mkmkmkmk", "kkkkkkkk", "kmkmkmkm", "kmkmkmkm", "kkkkkkkk", "jjjjjjjj"]
+    tex("finger_h", "\n".join(FJ))
+    tex("finger_v", "\n".join("".join(FJ[x][y] for x in range(8)) for y in range(8)))
     tex("stain", over(CONC, """
         ........
         ...ss...
@@ -365,12 +369,12 @@ def textures(sc):
     tex("foam", """
         FFFFFFFF
         ffFFFFFc
-        FFFFFfff
-        FFcFFFFF
-        FFFfffFF
         FFFFFFFF
-        fFFFFFcF
-        FFFFffFF""")
+        FFcFFFFF
+        FFFFffFF
+        FFFFFFFF
+        FFFFFFcF
+        FFFFFFFF""")
     OB = dict(L, o="buoy_o", b="sign_w", k="dark", r="sign_r", Y="yel")
     tex("buoy", over(WATER_A, """
         ........
@@ -409,15 +413,11 @@ def textures(sc):
         pPpppppp
         pppppppp
         qqqqqqqq""")
-    tex("para_haz", """
-        yyyyxxxx
-        xyyyyxxx
-        xxyyyyxx
-        xxxyyyyx
-        xxxxyyyy
-        yxxxxyyy
-        yyxxxxyy
-        yyyxxxxy""")
+    # the parapet's hazard paint at a corner: whole tiles, two yellow then two
+    # black along the lap (a stripe inside the tile would have a 6-texel
+    # period and shimmer at any distance)
+    tex("para_y", "\n".join(["yyyyyyyy"] * 7 + ["xxxxxxxx"]))
+    tex("para_k", "\n".join(["xxxxxxxx"] * 7 + ["qqqqqqqq"]))
     tex("lamp", """
         qqqqqqqq
         qqqggqqq
@@ -673,8 +673,9 @@ def theme(sc, cl, F, rng):
     # countdown bars before the heavy stops, 3 - 2 - 1, and where their boards stand
     bar_at = []
     for v, far, step in ((1, 264.0, 88.0), (3, 240.0, 80.0), (4, 216.0, 72.0), (8, 264.0, 88.0),
-                         (9, 264.0, 88.0), (0, 216.0, 72.0)):
-        for n_, back in ((3, far), (2, far - step), (1, far - 2 * step)):
+                         (9, 264.0, 88.0), (0, 216.0, 72.0), (5, 160.0, 80.0), (11, 176.0, 88.0)):
+        # (the Headland's way in and the gate kink are medium stops: 2 - 1 only)
+        for n_, back in ((3, far), (2, far - step), (1, far - 2 * step))[v in (5, 11):]:
             bar_at.append((arc[v][0] - back, n_))
             for b in range(n_):
                 band("bar_y", arc[v][0] - back + 16.0 * b)
@@ -682,8 +683,19 @@ def theme(sc, cl, F, rng):
     s_gantry = arc[3][0] - 336.0
     s_gate = (arc[11][1] + arc[12][0]) / 2
     band("shade_r", s_gantry)
-    band("shade_r", s_gate)
+    band("shade_r", s_gate - 6.0)
+    band("shade_r", s_gate + 6.0)
     painted = ink.touched
+    # steel finger joints across the deck: over every pier of the spillway
+    # bridge, and every 192 texels of the causeway (its culverts)
+    fingers = none
+    for k in range(8):
+        fingers = fingers | (R(640, 1256 + 128 * k, 776, 1264 + 128 * k) & (fam == 0))
+    cw = wet_c & (fam == 2) & (cl.k[F.near] == 0.0) & ((gx % 24) == 11)
+    fingers = (fingers | cw) & plain & ~painted
+    put("finger_h", fingers & (fam == 0))
+    put("finger_v", fingers & (fam == 2))
+    painted = painted | fingers
     joints = none
     for name, m in jmask.items():
         put(name, m & plain & ~painted)
@@ -759,14 +771,18 @@ def theme(sc, cl, F, rng):
     # the Spillway Gate: two towers astride the kink, the gatehouse on its pier in the water
     jk = cl.at_s(s_gate + 6.0)
     for sd in (-1, 1):
-        px = int((cl.x[jk] + math.cos(cl.h[jk]) * sd * 50) // 8) * 8
-        py = int((cl.y[jk] + math.sin(cl.h[jk]) * sd * 50) // 8) * 8
-        block("pier", px - 8, py - 8, px + 16, py + 16)
-        building(px, py, px + 8, py + 8, "beacon")
+        px = int((cl.x[jk] + math.cos(cl.h[jk]) * sd * 52) // 8) * 8
+        py = int((cl.y[jk] + math.sin(cl.h[jk]) * sd * 52) // 8) * 8
+        block("pier", px - 16, py - 16, px + 24, py + 24)
+        building(px - 8, py - 8, px + 16, py + 16, "slab")
+        block("beacon", px, py, px + 8, py + 8)
     block("pier", 1280, 888, 1368, 960)
     building(1288, 896, 1360, 952, "slab")
     # the headland's beacon, on the tip of the point
+    block("pier", 3128, 1984, 3160, 2016)
     block("beacon", 3136, 1992, 3152, 2008)
+    point = (F.right & between(F, cl, arc[5][0] + 60, arc[7][1] - 60) & (F.edge > 12) & (F.edge < 150)
+             & (wx < 3290))
     # the intake tower, in the elbow of the chicane
     obj.poly(0, "wallc_d", octagon(2352, 872, 48, 16))
     obj.poly(1, "wallc", octagon(2360, 880, 32, 8))
@@ -780,7 +796,8 @@ def theme(sc, cl, F, rng):
     k_here = F.ksm[F.near]
     outside = ((k_here * F.lat) < 0) & (np.abs(k_here) > 1.0 / 400.0)
     put("para", para & ~outside)
-    put("para_haz", para & outside)
+    put("para_y", para & outside & ((F.s // 16) % 2 == 0))
+    put("para_k", para & outside & ((F.s // 16) % 2 == 1))
     put("lamp", ring2 & land & F.right & crest & ((F.s % 64) < 8) & ~wall)
     for s0, n_ in bar_at:
         jj = cl.at_s(s0 + 4.0)
@@ -792,6 +809,8 @@ def theme(sc, cl, F, rng):
                     break
             put(f"board{n_}" if land[ty, tx] else "post", R(tx * 8, ty * 8, tx * 8 + 8, ty * 8 + 8))
 
+    lamp_pads = []
+
     def buoy_line(a, b, lat, step, name):
         clear = ~dilate(track, 1) & water & ~wall
         for s0 in np.arange(a, b, step):
@@ -802,8 +821,18 @@ def theme(sc, cl, F, rng):
                 put(name, R(tx * 8, ty * 8, tx * 8 + 8, ty * 8 + 8))
     buoy_line(arc[2][0] - 40, arc[2][1] + 40, -52.0, 64.0, "buoy")      # round the outside of the Arch
     buoy_line(arc[6][0] - 20, arc[6][1] + 20, -52.0, 48.0, "buoy")      # ... and of the point
-    buoy_line(lr["causeway"][0] + 60, lr["causeway"][1] - 40, -48.0, 128.0, "post")
-    buoy_line(lr["causeway"][0] + 60, lr["causeway"][1] - 40, 48.0, 128.0, "post")
+    # the causeway's lamps: each on a pad standing in the water, left and right by turns
+    clear = ~dilate(track, 1) & water & ~wall
+    for n_, s0 in enumerate(np.arange(lr["causeway"][0] + 72, lr["causeway"][1] - 40, 96.0)):
+        jj = cl.at_s(s0)
+        if cl.k[jj] != 0.0 or abs(s0 - arc[9][0]) < 120 or abs(s0 - arc[10][1]) < 60:
+            continue
+        sd = -1 if n_ % 2 else 1
+        tx = int((cl.x[jj] + math.cos(cl.h[jj]) * sd * 44) // 8)
+        ty = int((cl.y[jj] + math.sin(cl.h[jj]) * sd * 44) // 8)
+        if clear[ty:ty + 2, tx:tx + 2].all() and not lay.get("post", none)[ty:ty + 2, tx:tx + 2].any():
+            block("pier", tx * 8, ty * 8, tx * 8 + 16, ty * 8 + 16)
+            lamp_pads.append((tx, ty))
 
     # --- rock: shaded relief in three whole-tile tones, scree, stands of pine ---------------------
     h1 = SC.noise(rng, period=16, octaves=3)
@@ -814,6 +843,10 @@ def theme(sc, cl, F, rng):
     shade = core & (slope < -0.024)
     scree = core & lit & (SC.noise(rng, period=40, octaves=2) > 0.56) & (F.edge > 96)
     pines = core & shade & (SC.noise(rng, period=28, octaves=2) * F.soft > 0.5) & (F.edge > 24)
+    lit = lit & ~point
+    shade = shade & ~point
+    scree = scree & ~point
+    pines = (pines & ~lit) | (point & land & ~void & ~ring & ~ring2 & ~wall)
 
     # --- water: the deep, the wet face of the dam, the arm's shores, the spillway -----------------
     deep = (inner | erode(arm, 3) | (wetforce & wet_c)) & water
@@ -861,10 +894,10 @@ def theme(sc, cl, F, rng):
         (2.0, ("face_a_v", "face_a_h", "face_b_v", "face_b_h", "face_c", "vfloor", "sheet", "foam")),
         (2.2, ("vforest", "river", "scree", "rock_shade")),
         (2.3, ("cascade",)),
-        (3.0, ("para", "para_haz")),
+        (3.0, ("para", "para_y", "para_k")),
         (3.2, ("lamp", "board1", "board2", "board3", "pier", "roof", "slab", "yard")),
         (3.4, ("ridge", "gate", "hoist", "beacon", "buoy", "float", "post")),
-        (6.0, ("concb", "joint_h", "joint_v", "joint_d1", "joint_d2", "grate", "stain")),
+        (6.0, ("concb", "joint_h", "joint_v", "joint_d1", "joint_d2", "grate", "stain", "finger_h", "finger_v")),
     ]
     drawn = set()
     for z, names in ZS:
@@ -876,12 +909,17 @@ def theme(sc, cl, F, rng):
             m = lay[name]
             if z >= 6:
                 m = m & road
-            elif name in ("para", "para_haz"):
+            elif name in ("para", "para_y", "para_k"):
                 m = m & ~wall
             else:
                 m = m & ~track
             blocks(sc, P[name], m)
     assert set(lay) <= drawn, set(lay) - drawn
+    sc.z = 3.5
+    pads = none.copy()
+    for tx, ty in lamp_pads:
+        pads[ty, tx] = True
+    blocks(sc, P["lamp"], pads)
     objl.flush(sc, 4)
     obj.flush(sc, 4)
     sc.z = 4.8

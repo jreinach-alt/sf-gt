@@ -115,7 +115,7 @@ Water is surface 8 (`WATER`): a car whose centre is on it is fished out.
     dam_moments.py   36 driver's-seat frames at the lap's named moments
                      (`--sky`: over the converted sky) -> track9_moments_{a,b}.png
 
-How this floor is built:
+How this floor is built (180 tiles, 59 colours, nothing approximated; minimap 13 tiles):
 
 * THE EDGE LATTICE IS THE COARSE ONE (4 texels, `scene_core.Q_COARSE`) for the
   whole lap — a third of the fine lattice's edge tiles. It holds a straight
@@ -138,8 +138,13 @@ How this floor is built:
 * THE SLABS: expansion joints every 64 texels, world-locked in whichever of
   four directions (a row, a column, either diagonal of whole road tiles) is
   nearest square to the lap there, every other slab a shade darker; countdown
-  bars (3 - 2 - 1, 8 texels deep) across the road before the six heavy stops,
-  a board on the parapet or a post in the water beside each.
+  bars (3 - 2 - 1, 8 texels deep) across the road before the six heavy stops
+  (2 - 1 before the two medium ones), a board on the parapet or a post in the
+  water beside each; a steel finger joint over every pier of the spillway
+  bridge and every 192 texels of the causeway.
+* THE PARAPET'S CHEVRONS at the outside of each corner are whole tiles, two
+  yellow then two black along the lap: a stripe drawn inside the tile has a
+  6-texel period and shimmers.
 * THE VOID: beyond the crest's parapet the dam's face falls away in three
   darkening tones to the valley floor, the river and the powerhouse — WALL
   scenery whose only job in the frame is a dark band beside the crest.
