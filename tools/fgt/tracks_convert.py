@@ -523,6 +523,41 @@ def check_dirt_painted(t, tdef, cl, map_ids, flags, stats):
     stats["dirt_painted"] = out
 
 
+def cone_report(t, tdef, idx, mats, map_ids, flags, stats):
+    """(new tracks, RUNWAY 27: docs/fgt/newtracks_spec.md D1) the cones. A
+    cone is one map cell whose tile's surface is `cone`; a knocked cone's cell
+    is rewritten to the layout's PLAIN tile — the one tile whose 64 texels are
+    all materials named `slab_plain*` (art/fgt/tracks/theme_airport.py). Adds
+    to the stats: cones (map cells), cone_tiles (tile ids), plain_tile (id).
+    Refuses a floor where a cone tile is not the cone on the plain tile: a
+    texel of a cone tile drawn in a ground material (`cone_g*`) must have the
+    plain tile's colour at that place."""
+    cone = SURFACES.index("cone")
+    ids = [int(i) for i in np.nonzero(flags[:stats["tiles_after"]] == cone)[0]]
+    if not ids and not tdef.get("cones"):
+        return
+    T = G.WORLD_TILES
+    names = [m["name"] for m in mats]
+    cell = idx.reshape(T, 8, T, 8).transpose(0, 2, 1, 3).reshape(T * T, 64)
+    is_plain = np.array([n.startswith("slab_plain") for n in names])
+    plain_ids = np.unique(map_ids.reshape(-1)[is_plain[cell].all(axis=1)])
+    if len(plain_ids) != 1:
+        raise ConvertError(f"track {t}: {len(plain_ids)} tiles are drawn wholly in slab_plain* "
+                           f"materials (the plain tile must be exactly one)")
+    plain = int(plain_ids[0])
+    rgb = np.array([m["rgb555"] for m in mats])
+    is_gnd = np.array([n.startswith("cone_g") for n in names])
+    pcell = cell[int(np.nonzero(map_ids.reshape(-1) == plain)[0][0])]
+    for i in ids:
+        c = cell[int(np.nonzero(map_ids.reshape(-1) == i)[0][0])]
+        g = is_gnd[c]
+        if (rgb[c[g]] != rgb[pcell[g]]).any():
+            raise ConvertError(f"track {t}: cone tile {i} does not stand on the plain tile {plain}")
+    stats["cones"] = int(np.isin(map_ids, ids).sum())
+    stats["cone_tiles"] = ids
+    stats["plain_tile"] = plain
+
+
 def convert_track(tdef, log=print):
     t = tdef["id"]
     cl = TG.from_def(tdef)
@@ -533,6 +568,7 @@ def convert_track(tdef, log=print):
     idx, mats = load_render(t)
     map_ids, tiles, pal, flags, stats = build_floor(t, idx, mats, log)
     patch_surfaces(t, map_ids, tiles, flags, stats)
+    cone_report(t, tdef, idx, mats, map_ids, flags, stats)
     # the world wraps: the outer 200 texels must be the theme's repeating
     # ground and nothing else (whole-tile fills, each used all over the map)
     b = 200 // 8
@@ -548,6 +584,10 @@ def convert_track(tdef, log=print):
     path, v = build_path(t, cl, map_ids, flags)
     n_path = len(path) // 8
     meta, slots, laps = build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v)
+    if "plain_tile" in stats:
+        # (new tracks) the cone layout's equates, after the track's own
+        meta += (f"FGT_TRACK{t}_PLAIN_TILE = {stats['plain_tile']}      ; a knocked cone's cell is rewritten to this tile\n"
+                 f"FGT_TRACK{t}_CONES = {stats['cones']}      ; map cells that are a cone (surface 9)\n")
     mini, _ = build_minimap(cl)
     # the start line itself must be start-surfaced under the centre line
     sx, sy = int(cl.x[2]), int(cl.y[2])
@@ -592,7 +632,9 @@ def fmt_stats(t, s):
             f"error mean {s['err_mean']:.3f} (changed tiles {s['err_mean_changed']:.1f}, "
             f"road tiles {s['err_mean_track']:.2f}) max {s['err_max']:.1f} of 255; "
             f"surface pixels moved {s['surface_px_changed']} "
-            f"(worst tile {s['surface_px_changed_max']}/64)")
+            f"(worst tile {s['surface_px_changed_max']}/64)"
+            + (f"; {s['cones']} cones (tiles {s['cone_tiles']}) on plain tile {s['plain_tile']}"
+               if "plain_tile" in s else ""))
 
 
 def main():
