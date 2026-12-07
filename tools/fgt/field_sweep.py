@@ -245,14 +245,16 @@ def countdown_pad(g, rocket: bool) -> dict:
     return {"b": True} if rocket and g.race("US_TIMER") - 1 <= ROCKET_AT else {}
 
 
-def level_rows(levels, model: int, slot: int = 0, final: int = 0) -> dict:
+def level_rows(levels, model: int, slot: int = 0, final: int = 0, profile: int = 0) -> dict:
     """The rows car `model` with five levels and this gearing (its gearbox
     slot and final drive) drives by, as fgtr_stats (fgt_race.asm) resolves
     them for the player's car: VMAX, ACCROW (car 0's offset in US_ACCROW),
     GRIPROW, AISPD, AISPDD (int9), BRAKE, STEERROW — and "_ROW", the 32 words of its
     acceleration row (US_ACCROW), "_PGEAR" / "_PDIV" its gearbox's tables
     (gen_game_data.accel_row and gear_combo: the driving model reads nothing
-    else of a car)."""
+    else of a car). `profile` (new tracks): the layout's road physics
+    (gen_game_data.PROFILES) — its grip table and pace row, the pull's and
+    the brakes' eighths, as the arm resolves them on such a layout."""
     import struct
     import gen_game_data as CAT
     stats = (play.ASSETS / "fgt_stats.bin").read_bytes()
@@ -266,13 +268,22 @@ def level_rows(levels, model: int, slot: int = 0, final: int = 0) -> dict:
             off[k.strip()[8:]] = int(v)
     acc, top, grip, brk, hnd = (max(0, min(15, v)) for v in levels)
     u16 = lambda at: struct.unpack_from("<H", stats, at)[0]  # noqa: E731
-    row, vmax = CAT.accel_row(model, acc, top, slot, final)
+    row, vmax = CAT.accel_row(model, acc, top, slot, final, profile)
     cb = CAT.gear_combo(model, slot, final, top)
+    key = CAT.profile_key(profile)
+    b8 = CAT.profile_words(profile)["BRAKE"]
     return {"VMAX": vmax, "ACCROW": 0,
-            "GRIPROW": off["GRIP"] + grip * 64, "AISPD": min(255, u16(off["AISPD"] + 2 * grip) >> 1),
-            "BRAKE": u16(off["BRAKE"] + 2 * brk) >> 8, "STEERROW": off["STEER"] + hnd * 64,
+            "GRIPROW": off["GRIP" + key] + grip * 64,
+            "AISPD": min(255, u16(off["AISPD" + key] + 2 * grip) >> 1),
+            "BRAKE": ((u16(off["BRAKE"] + 2 * brk) >> 8) * b8) >> 3, "STEERROW": off["STEER"] + hnd * 64,
             "_ROW": row, "_PGEAR": cb.gears, "_PDIV": cb.div,
             "AISPDD": min(255, u16(off["AISPDD"] + 2 * grip) >> 1)}
+
+
+def track_profile(g) -> int:
+    """The physics profile of the layout the race is on (new tracks)."""
+    import gen_game_data as CAT
+    return CAT.track_profile(g.g8("US_TRACK"))
 
 
 def put_levels(m, g, rows: dict) -> None:
@@ -357,7 +368,7 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             if solo and phase == 1 and not frames:
                 park_rivals(m, g)
             if levels is not None and phase == 1 and not frames:
-                put_levels(m, g, level_rows(*levels))
+                put_levels(m, g, level_rows(*levels, profile=track_profile(g)))
             if solo and phase == 2:
                 break
             if solo and stop_laps and len(crossed[0]) > stop_laps:
@@ -482,7 +493,7 @@ def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict
 
         def put(name, v):
             m.write_bytes(W, base + play.FIELDS.index(name) * play.N_CARS * 2, struct.pack("<H", v & 0xFFFF))
-        put_levels(m, g, level_rows(*levels))
+        put_levels(m, g, level_rows(*levels, profile=track_profile(g)))
         wc = min(range(n), key=lambda i: (path[i][3], i))
         w0, ws = (wc - 10) % n, (wc + 3) % n
         x, y, hd = path[w0][0], path[w0][1], path[w0][2]

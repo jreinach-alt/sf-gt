@@ -143,9 +143,19 @@ REF_A_LAT_DIRT = 0.015 + 0.0028 * REF_GRIP
 # the hold comes back (back, a tick), and what a slide may run to on the
 # handbrake or the run-off (max). Tarmac is the game as it was: the same
 # table, x 8/8, the same four angles.
-#   cobble: a stock car keeps ~63 % of its tarmac grip and each GRIP level is
-#     worth more (0.0026 against 0.0022); the nose leads by 7 degrees.
-#   ice: ~27 % of the grip, half the pull, three eighths of the brakes; the
+#   cobble: the event's class car (GRIP 8) keeps 70 % of its tarmac grip and
+#     a level is worth 8 % of that (tarmac: 4.6 %); the nose leads by 7
+#     degrees.
+#   ice: 37 % of the grip at GRIP 8, a level worth 11 % of it; half the pull,
+#     three eighths of the brakes.
+#     (The spec's draft tables were 0.019 + 0.0026 g and 0.008 + 0.0012 g.
+#     Measured with them — a MERIDIAN GT's flying lap, stock and with RACE
+#     COMPOUND, the sweep driver: RUNWAY 27 53.45 -> 52.00 (2.71 %), SEVEN
+#     ARCHES 54.67 -> 53.10 (2.87 %: 1.06 times tarmac's), ICE MIRROR 46.97 ->
+#     45.33 (3.49 %: 1.29 times) — against the owner's rule that tyres be
+#     worth 1.3 times on cobble and twice on ice. The slopes below keep the
+#     ice as it was at GRIP 8 and make the cobble plainly slipperier there.)
+#     On ice the
 #     nose leads the direction of travel by up to ICE_HOLD degrees for no
 #     speed, and the direction of travel comes round only as fast as the ice
 #     lets it. `back` is larger than any car's steering rate (1.92 degrees a
@@ -159,10 +169,10 @@ PROFILE = {
     "tarmac": dict(a_lat=(0.030, 0.0022), pull8=8, brake8=8,
                    hold=SLIP_HOLD_DEG, free=SLIP_FREE_DEG, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG,
                    squeal=True, spray=None, rumble=0),
-    "cobble": dict(a_lat=(0.019, 0.0026), pull8=7, brake8=6,
+    "cobble": dict(a_lat=(0.0117, 0.0027), pull8=7, brake8=6,
                    hold=7.0, free=7.0, back=SLIP_BACK_DEG, max=SLIP_MAX_DEG,
                    squeal=True, spray=None, rumble=20),
-    "ice":    dict(a_lat=(0.008, 0.0012), pull8=4, brake8=3,
+    "ice":    dict(a_lat=(0.0025, 0.0019), pull8=4, brake8=3,
                    hold=45.0, free=45.0, back=2.5, max=45.0,
                    squeal=False, spray=10.0, rumble=0),
 }
