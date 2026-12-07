@@ -388,7 +388,21 @@ LR_SUM     = 2                  ; u16: the magic plus every word from LR_TAB on
 LR_TAB     = 4                  ; FGT_LV_N tables (a level each) of LR_LEVEL bytes,
 LR_LEVEL   = FGT_N_TRACKS * 6   ;   each FGT_N_TRACKS records (CR_REC, below)
 LR_SIZE    = LR_TAB + FGT_LV_N * LR_LEVEL
-FGT_LREC_VERSION = 1            ; the per-level block's own format
+; The per-level block's own format, FGT_LREC_VERSION — GENERATED (fgt_game.inc,
+; tools/fgt/gen_game_data.py LREC_VERSION), with:
+;   FGT_LREC_V1  = 1    int26..int29's block: every layout's records as those
+;                       builds had the layouts
+;   FGT_LREC_NEW = $80  (new tracks) a block that has met the new circuits:
+;                       its version is this | the mask of the layouts 6..10
+;                       (bit 0 = layout 6) whose records it was RESEEDED for —
+;                       they were another track's, the revisit that layout was
+;   FGT_NEW_MASK        the layouts that are new circuits in this build
+;                       (art/fgt/tracks/track_defs.py WIRED)
+;   FGT_LREC_VERSION = FGT_LREC_NEW | FGT_NEW_MASK
+; A block of an older version of either kind is MIGRATED at power-on
+; (fgt_save.asm fgsv_rec_boot_far): the layouts new since it was written take
+; this build's seeds at every level; every other record is kept.
+.assert FGT_LREC_VERSION = FGT_LREC_NEW | FGT_NEW_MASK && FGT_NEW_MASK < 32 && FGT_LREC_V1 = 1, error, "forge_gt.inc: the per-level block's version is not the new circuits' mask"
 ; Each record, in either block:
 CRR_TIME   = 0                  ;   u16: the record, race ticks
 CRR_NAME   = 2                  ;   the holder's three initials (ASCII)

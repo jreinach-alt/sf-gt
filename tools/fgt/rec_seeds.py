@@ -93,7 +93,7 @@ PAST_SEEDS = {
     3: [(2457, "CLU")],
     4: [(2911, "VET")],
     5: [(4107, "VET")],
-    6: [(2390, "MAN")],
+    6: [(2390, "MAN")],                         # (SUNSET BAY's revisit: RUNWAY 27 now)
     7: [(3150, "STA"), (3128, "ACE")],           # int22 moved PINE RIDGE REVISIT
     8: [(3767, "DEM")],
     9: [(2173, "VET"), (2161, "FUR")],           # int21 moved RED MESA REVISIT
@@ -199,7 +199,11 @@ def inc_text() -> str:
         for seed, who, how in row:
             L.append(f'    .word {seed}')
             L.append(f'    .byte "{who}", 0          ; {how}')
-    past = [(t, ticks, who) for t in sorted(PAST_SEEDS) for ticks, who in PAST_SEEDS[t]]
+    # (new tracks) a layout that is a new circuit now takes nothing from the
+    # old one-table block (fgt_save.asm fgsv_rec_migrate skips it: a record
+    # there is the old revisit's), so its shipped seeds are not listed
+    past = [(t, ticks, who) for t in sorted(PAST_SEEDS) for ticks, who in PAST_SEEDS[t]
+            if t not in C.NEW_LAYOUTS]
     L.append("; every seed an earlier one-table build shipped (int20 .. int25): a record")
     L.append("; in an old block that is one of these was never set by a player")
     L.append("fgt_rec_past:                           ; time.w, initials (3), layout")

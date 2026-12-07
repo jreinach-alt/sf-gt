@@ -26,7 +26,12 @@
 FGSV_MAGIC = 'F' | (FGT_SAVE_VERSION << 8)
 FGSV_RMAGIC = 'R' | (FGT_SAVE_VERSION << 8)   ; the int20..int25 course records' (same version)
 FGSV_LMAGIC = 'L' | (FGT_LREC_VERSION << 8)   ; (int26) the per-level course records' (their own)
-FGSV_PMAGIC = 'P' | (FGT_SAVE_VERSION << 8)   ; (revisits) a career's revisit bests'
+; (new tracks) a career's revisit bests': the low byte was 'P' until the new
+; circuits; it is FGT_RV_NEW | the mask of the layouts 6..10 whose best the
+; block has been CLEARED for (they were another track's — fgsv_rv_read_far)
+FGSV_PMAGIC0 = 'P' | (FGT_SAVE_VERSION << 8)
+FGSV_PMAGIC = (FGT_RV_NEW | FGT_NEW_MASK) | (FGT_SAVE_VERSION << 8)
+.assert (FGT_RV_NEW & $E0) = FGT_RV_NEW && FGT_RV_NEW <> ('P' & $E0) && (FGT_LREC_NEW & $E0) = FGT_LREC_NEW && FGT_LREC_V1 < 32, error, "fgt_save: an old block's version cannot be told from a new one's"
 FGSV_WRAM   = US_SAV_LONG - US_SAV            ; the work-RAM bank's first byte, long
 
 ; fgsv_sum: A = the checksum of the block at US_SAV. In/out A16 I16.
@@ -289,6 +294,10 @@ fgsv_lsum:
     .a16
     .i16
     lda #FGSV_LMAGIC
+; fgsv_lsum_a: the same, seeded with the magic word in A (an older block's own)
+fgsv_lsum_a:
+    .a16
+    .i16
     ldx #LR_TAB
 :   clc
     adc f:US_REC_LONG, x
@@ -381,9 +390,15 @@ fgsv_cr_x:
 ;             it fails, the int20..int25 single table (fgt_rec_ram) and the
 ;             careers (fgt_save_ram), read only
 ;   out:      US_REC holds the per-level block if its magic and checksum both
-;             hold. If not (a new battery, or one an older build wrote) US_REC
+;             hold. (new tracks) If it is an OLDER per-level block (an
+;             earlier version, its own magic and checksum holding) the
+;             records of the layouts that have become new circuits since it
+;             was written take this build's seeds, at every level, and every
+;             other record is kept (fgsv_rec_renew). If neither (a new
+;             battery, or one from before int26) US_REC
 ;             is every level's seeds (fgt_rec_seed) with the old single
-;             table's player records moved in (fgsv_rec_migrate), stamped,
+;             table's player records moved in (fgsv_rec_migrate: not the new
+;             circuits' layouts). Either way it is stamped
 ;             and US_REC_DIRTY is set so the next save writes it. Nothing is
 ;             written to the battery here (a DEBUG session may follow, and it
 ;             writes nothing); the old table and the careers are only read
@@ -409,10 +424,18 @@ fgsv_rec_boot_far:
     .a16
     lda f:US_REC_LONG + LR_MAGIC
     cmp #FGSV_LMAGIC
-    bne @seed
+    bne @older
     jsr fgsv_lsum
     cmp f:US_REC_LONG + LR_SUM
     beq @out
+    bra @seed
+@older:
+    .a16
+    .i16
+    jsr fgsv_rec_older                  ; (new tracks) an earlier version's block?
+    bcs @seed
+    jsr fgsv_rec_renew                  ; ...the new circuits' layouts reseeded
+    bra @stamp
 @seed:
     .a16
     .i16
@@ -424,6 +447,9 @@ fgsv_rec_boot_far:
     cpx #(FGT_LV_N * LR_LEVEL)
     bcc :-
     jsr fgsv_rec_migrate                ; (int26) a player's records from the old table
+@stamp:
+    .a16
+    .i16
     lda #FGSV_LMAGIC
     sta f:US_REC_LONG + LR_MAGIC
     jsr fgsv_lsum
@@ -439,13 +465,125 @@ fgsv_rec_boot_far:
     .i16
     rtl
 
+; (new tracks) a layout's bit in the mask of the layouts 6..10 (0: not one of
+; them), a byte a layout (and one more: the table is read a word at a time)
+.assert FGT_N_TRACKS = 12, error, "fgt_save: fgsv_newbit is twelve layouts"
+fgsv_newbit:
+    .byte 0, 0, 0, 0, 0, 0, 1, 2, 4, 8, 16, 0, 0
+
+; --- fgsv_rec_older: is US_REC a per-level block of an EARLIER version? -------
+; (new tracks) FGT_LREC_V1 (int26..int29: reseeded for none of the new
+; circuits) or FGT_LREC_NEW | a mask (a build with fewer of them wired), with
+; the checksum its own magic word seeds.
+; CONTRACT fgsv_rec_older
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_REC (the battery's block, as read)
+;   out:      carry CLEAR: it is one, and US_RECM + RM_LV = the mask of the
+;             layouts 6..10 that are new circuits now and were not when it
+;             was written; carry SET: it is not (noise, or another format)
+;   clobbers: A, X, N, Z, C, US_RECM + RM_LV
+;   assumes:  called with jsr from fgsv_rec_boot_far (FARCODE)
+;   tail:     rts
+fgsv_rec_older:
+    .a16
+    .i16
+    lda f:US_REC_LONG + LR_MAGIC
+    and #255
+    cmp #'L'
+    bne @no
+    lda f:US_REC_LONG + LR_MAGIC
+    xba
+    and #255                            ; its version
+    cmp #FGT_LREC_V1
+    bne :+
+    lda #0                              ; (reseeded for none)
+    bra @mask
+:   .a16
+    .i16
+    tax
+    and #$E0
+    cmp #FGT_LREC_NEW
+    bne @no
+    txa
+    and #$1F
+@mask:
+    .a16
+    .i16
+    eor #$1F
+    and #FGT_NEW_MASK
+    sta a:US_RECM + RM_LV
+    lda f:US_REC_LONG + LR_MAGIC
+    jsr fgsv_lsum_a
+    cmp f:US_REC_LONG + LR_SUM
+    bne @no
+    clc
+    rts
+@no:
+    .a16
+    .i16
+    sec
+    rts
+
+; --- fgsv_rec_renew: the new circuits' layouts take this build's seeds --------
+; (new tracks) Every level's record of each layout in the mask US_RECM +
+; RM_LV (bit 0 = layout 6): the record there is another track's — the revisit
+; that layout was — whoever holds it. Every other record is left as it is.
+; CONTRACT fgsv_rec_renew
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_REC's tables; US_RECM + RM_LV = the layouts' mask
+;   out:      those layouts' records, at every level, are fgt_rec_seed's
+;   clobbers: A, X, N, Z, C, US_RECM + RM_O, RM_TH
+;   assumes:  called with jsr from fgsv_rec_boot_far (FARCODE)
+;   tail:     rts
+fgsv_rec_renew:
+    .a16
+    .i16
+    stz a:US_RECM + RM_O
+    stz a:US_RECM + RM_TH               ; (here: the layout itself)
+@rec:
+    .a16
+    .i16
+    ldx a:US_RECM + RM_TH
+    lda f:fgsv_newbit, x
+    and a:US_RECM + RM_LV               ; (the mask is five bits: the word's
+    beq @next                           ;  high byte, the next entry, is gone)
+    ldx a:US_RECM + RM_O
+    lda f:fgt_rec_seed + 0, x
+    sta f:US_REC_LONG + LR_TAB + 0, x
+    lda f:fgt_rec_seed + 2, x
+    sta f:US_REC_LONG + LR_TAB + 2, x
+    lda f:fgt_rec_seed + 4, x
+    sta f:US_REC_LONG + LR_TAB + 4, x
+@next:
+    .a16
+    .i16
+    lda a:US_RECM + RM_TH
+    inc a
+    cmp #FGT_N_TRACKS
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    sta a:US_RECM + RM_TH
+    lda a:US_RECM + RM_O
+    clc
+    adc #CR_REC
+    sta a:US_RECM + RM_O
+    cmp #(FGT_LV_N * LR_LEVEL)
+    bcc @rec
+    rts
+
 ; --- fgsv_rec_migrate: the int20..int25 single table into the level tables ---
 ; (int26) The old block held one record a layout for every level. A record in
 ; it that is one of the seeds a build shipped (fgt_rec_past: exact time and
 ; initials, on its layout) was never a player's and is left behind: the new
 ; seeds stand. Any other is a player's: it goes to the table of the level of
 ; the career whose initials hold it (fgsv_rm_level), if it is quicker than
-; that level's seed (else a rival there is faster: dropped).
+; that level's seed (else a rival there is faster: dropped). (new tracks) A
+; layout that is a new circuit now is skipped: its old record, a seed or a
+; player's, is the revisit's that layout was.
 ; CONTRACT fgsv_rec_migrate
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
@@ -472,12 +610,25 @@ fgsv_rec_migrate:
     cpx #CR_SIZE
     bcc :-
     cmp f:ES_S_FGT_REC_RAM_LONG + CR_SUM
-    bne @out
+    beq :+
+    rts
+:   .a16
+    .i16
     lda #0
     sta a:US_RECM + RM_O
     sta a:US_RECM + RM_TH
 @rec:
     .a16
+    .i16
+    lda a:US_RECM + RM_TH
+    xba
+    and #255                            ; the layout
+    tax
+    lda f:fgsv_newbit, x
+    and #FGT_NEW_MASK
+    beq :+
+    jmp @next                           ; (new tracks) a new circuit's layout
+:   .a16
     .i16
     ldx a:US_RECM + RM_O
     lda f:ES_S_FGT_REC_RAM_LONG + CR_TAB + CRR_TIME, x
@@ -743,12 +894,13 @@ fgsv_rv_base:
     tax
     rts
 
-; fgsv_rv_sum: A = the checksum of US_RVPB: its magic word plus every word
-; from RV_PB on. In/out A16 I16. Clobbers X.
+; fgsv_rv_sum: A = the checksum of US_RVPB: its magic word (the block's own,
+; as it stands in US_RVPB: stamped before a save, the battery's at a read)
+; plus every word from RV_PB on. In/out A16 I16. Clobbers X.
 fgsv_rv_sum:
     .a16
     .i16
-    lda #FGSV_PMAGIC
+    lda f:US_RVPB_LONG + RV_MAGIC
     ldx #RV_PB
 :   clc
     adc f:US_RVPB_LONG, x
@@ -765,7 +917,12 @@ fgsv_rv_sum:
 ;   in:       US_SLOT; the battery's fgt_rvpb_ram
 ;   out:      US_RVPB holds the slot's block if its magic and checksum hold;
 ;             otherwise (a career saved before the revisits, or an erased
-;             slot) every revisit best is 0, "no lap yet". Nothing written to
+;             slot) every revisit best is 0, "no lap yet". (new tracks) A
+;             block written before a layout became a new circuit ('P', or
+;             FGT_RV_NEW | a mask without its bit) has that layout's best
+;             CLEARED — it was the revisit's — and carries this build's
+;             magic from here on: once, since the next save stamps it.
+;             Layout 11's (word 5) is never touched. Nothing written to
 ;             the battery
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  called with jsl from fgsv_read, once the career itself held
@@ -788,7 +945,62 @@ fgsv_rv_read_far:
     bcc :-
     lda f:US_RVPB_LONG + RV_MAGIC
     cmp #FGSV_PMAGIC
+    beq @sum
+    ; ---- (new tracks) an earlier block of this save format? -------------------
+    xba
+    and #255
+    cmp #FGT_SAVE_VERSION
     bne @none
+    lda f:US_RVPB_LONG + RV_MAGIC
+    and #255
+    cmp #'P'
+    bne :+
+    lda #0                              ; (cleared for none)
+    bra @old
+:   .a16
+    .i16
+    tax
+    and #$E0
+    cmp #FGT_RV_NEW
+    bne @none
+    txa
+    and #$1F
+@old:
+    .a16
+    .i16
+    eor #$1F
+    and #FGT_NEW_MASK                   ; the layouts new since it was written
+    pha
+    jsr fgsv_rv_sum
+    cmp f:US_RVPB_LONG + RV_SUM
+    beq :+
+    pla
+    bra @none
+:   .a16
+    .i16
+    pla
+    ldx #0
+@clr:
+    .a16
+    .i16
+    lsr                                 ; bit b: layout 6 + b, word b
+    bcc :+
+    pha
+    lda #0
+    sta f:US_RVPB_LONG + RV_PB, x
+    pla
+:   .a16
+    .i16
+    inx
+    inx
+    cpx #(5 * 2)                        ; (layouts 6..10; word 5 is layout 11's)
+    bcc @clr
+    lda #FGSV_PMAGIC
+    sta f:US_RVPB_LONG + RV_MAGIC
+    bra @out
+@sum:
+    .a16
+    .i16
     jsr fgsv_rv_sum
     cmp f:US_RVPB_LONG + RV_SUM
     beq @out

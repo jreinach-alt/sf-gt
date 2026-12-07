@@ -740,6 +740,21 @@ CIRCUIT_SONG_OF = list(range(N_FIRST)) + [2, 4, 1, 3, 0]
 assert len(CIRCUIT_SONG_OF) == N_CIRCUITS and max(CIRCUIT_SONG_OF) < N_RACE_SONGS
 
 
+# the layouts that are NEW circuits in this build (track_defs.WIRED): the
+# battery's course records and revisit bests of these are another track's
+# (the revisit that layout was), so they are reseeded / cleared once
+# (fgt_save.asm; forge_gt.inc FGT_LREC_VERSION, FGSV_PMAGIC). A mask of
+# layouts 6..10, bit 0 = layout 6.
+NEW_LAYOUTS = tuple(sorted(_TD.WIRED))
+assert all(N_FIRST <= t < 11 for t in NEW_LAYOUTS), NEW_LAYOUTS
+NEW_MASK = sum(1 << (t - N_FIRST) for t in NEW_LAYOUTS)
+LREC_V1 = 1                 # the per-level record block's version, int26..int29
+LREC_NEW = 0x80             # ...and since the new tracks: this | the mask of the
+LREC_VERSION = LREC_NEW | NEW_MASK      # layouts it was reseeded for
+RV_NEW = 0x80               # a career's revisit-bests block likewise: its magic
+RV_MAGIC_LO = RV_NEW | NEW_MASK         # word's low byte ('P' before the new tracks)
+
+
 def circuit(track: int) -> int:
     """the circuit a track layout is (its name and its sky)"""
     return LAYOUT_CIRCUIT[track]
@@ -837,6 +852,9 @@ def game_inc(off: dict) -> str:
           f"FGT_ALLOUT_MASK = {sum(1 << t for t in ALL_OUT_TRACKS)}",
           f"FGT_N_LAYOUTS = {N_LAYOUTS}",
           f"FGT_N_RACE_SONGS = {N_RACE_SONGS}",
+          f"FGT_NEW_MASK = {NEW_MASK}",
+          f"FGT_LREC_V1 = {LREC_V1}", f"FGT_LREC_NEW = {LREC_NEW}",
+          f"FGT_LREC_VERSION = {LREC_VERSION}", f"FGT_RV_NEW = {RV_NEW}",
           *[f"FGT_LAYOUT{t}_SONGC = {song_circuit(t)}" for t in range(N_LAYOUTS)],
           f"FGT_N_CAR_MODELS = {len(CARS)}", f"FGT_N_PARTS = {len(PARTS)}",
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",

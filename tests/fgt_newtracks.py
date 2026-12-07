@@ -1,0 +1,257 @@
+"""fgt_newtracks.py — helpers for tests/test_fgt_newtracks.py (the new tracks).
+
+Not a test module. What the kernel READS of a layout — its world, surface
+table, path, parameter record — from the build's converted files, as the
+independent source the emulator's memory is compared with; the cone rule
+restated (tools/fgt/cone_check.py); and a race session that can put the
+player's car anywhere on the floor.
+
+Addresses come from the build's own symbol map, read inside fixtures after
+`make forge_gt` — never at collection time and never as a literal.
+"""
+from __future__ import annotations
+
+import math
+import struct
+import sys
+from pathlib import Path
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+
+import fgt_drive as D  # noqa: E402  (the emulator core loads here: BEFORE numpy —
+from fgt_drive import W, V  # noqa: E402   loaded after it, the core's dlopen segfaults)
+import numpy as np  # noqa: E402
+import play  # noqa: E402
+import cone_check as CC  # noqa: E402
+import field_sweep as FS  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
+
+S_CONE, S_CNEAR = CC.S_CONE, CC.S_CNEAR
+STREAM_WIN = 64            # tiles either way of the stream window's centre in VRAM
+                           # (fgt_stream.asm: rows ST_LAST_TY - 64 .. + 63)
+CONE_KEEP = 56             # fgt_cones.asm FGTN_KEEP
+CONE_LIST = 16             # ...FGTN_N
+EV_CONE = 1 << 11          # forge_gt.inc
+
+
+class Floor:
+    """A layout's converted floor: the bytes the ROM is built from."""
+
+    def __init__(self, track: int):
+        self.track = track
+        a = D.ASSETS
+        self.map = np.frombuffer((a / f"fgt_track{track}_map.bin").read_bytes(), dtype=np.uint8).reshape(512, 512)
+        self.flags = np.frombuffer((a / f"fgt_track{track}_flags.bin").read_bytes(), dtype=np.uint8)
+        self.surf = self.flags[self.map]
+        self.tiles = np.frombuffer((a / f"fgt_track{track}_tiles.bin").read_bytes(), dtype=np.uint8).reshape(256, 64)
+        self.pal = struct.unpack("<80H", (a / f"fgt_track{track}_pal.bin").read_bytes())
+        raw = (a / f"fgt_track{track}_path.bin").read_bytes()
+        self.path = [struct.unpack_from("<HHBBBB", raw, i) for i in range(0, len(raw), 8)]
+        self.eq = D.equates(a / f"fgt_track{track}_meta.inc")
+        P = f"FGT_TRACK{track}_"
+        self.plain = self.eq[P + "PLAIN"]
+        self.reach = self.eq[P + "REACH"]
+        self.lflags = self.eq[P + "LFLAGS"]
+        self.circuit = self.eq[P + "CIRCUIT"]
+
+    def cones(self) -> list:
+        """(col, row) of every cone cell."""
+        ys, xs = np.nonzero(self.surf == S_CONE)
+        return [(int(x), int(y)) for x, y in zip(xs, ys)]
+
+    def code(self, x, y) -> int:
+        return int(self.surf[(int(y) % 4096) >> 3, (int(x) % 4096) >> 3])
+
+    def waypoint(self, i: int) -> tuple:
+        x, y, h, _sp, _hw, _fl = self.path[i % len(self.path)]
+        return x, y, h
+
+    def nearest_wp(self, x, y) -> int:
+        d = [((px - x + 2048) % 4096 - 2048) ** 2 + ((py - y + 2048) % 4096 - 2048) ** 2
+             for px, py, *_ in self.path]
+        return int(np.argmin(d))
+
+    def cone_rgb(self) -> set:
+        """The colours (8-bit RGB) a cone tile has that the plain tile has not."""
+        cone_ids = [i for i in range(256) if self.flags[i] == S_CONE and (self.map == i).any()]
+        plain_px = set(int(p) for p in self.tiles[self.plain])
+        out = set()
+        for i in cone_ids:
+            for p in self.tiles[i]:
+                if int(p) not in plain_px:
+                    out.add(D.rgb555(self.pal[int(p) - 48]))
+        return out
+
+
+def map_word(col: int, row: int) -> int:
+    """A map cell's word in VRAM: the Mode 7 map is 128 x 128, the world's
+    cell (col, row) at ((row & 127) * 128 + (col & 127)) — fgt_stream.asm."""
+    return (row & 127) * 128 + (col & 127)
+
+
+class Race:
+    """A race under way on an event, the player's car ours to place.
+
+        with Race(event=6) as r:
+            r.green()
+            r.put(x, y, heading)
+    """
+
+    def __init__(self, event: int = 6, model: int | None = None, parts: int = 0,
+                 park: bool = True, battery="virgin", hard: bool | None = None):
+        self.event, self.model, self.parts, self.park = event, model, parts, park
+        self.battery, self.hard = battery, hard
+        self.layout = CAT.EVENTS[event][1]
+
+    def __enter__(self):
+        import builds
+        self.s = D.Session(battery=self.battery).__enter__()
+        self.m, self.g = self.s.m, self.s.g
+        g = self.g
+        g.boot_to_home()
+        g.poke_career(model=builds.CLASS_CAR[self.event] if self.model is None else self.model,
+                      parts=self.parts, prog=11)
+        if self.hard is not None:
+            g.set_options(hard=self.hard)
+        g.enter_event(self.event)
+        self.floor = Floor(self.layout)
+        self.cars_at = g.sym("US_CARS", "race")["start"]
+        self.hot = g.sym("ES_FGT_ST_HOT", "race")["start"]
+        return self
+
+    def __exit__(self, *exc):
+        self.s.__exit__(*exc)
+
+    # ---- state ---------------------------------------------------------------
+    def car(self, c: int = 0) -> dict:
+        return self.g.cars()[c]
+
+    def words(self, name: str) -> list:
+        s = self.g.sym(name, "race")
+        raw = self.m.read_bytes(W, s["start"], s["size"])
+        return list(struct.unpack(f"<{len(raw) // 2}H", raw))
+
+    def word(self, name: str) -> int:
+        return self.words(name)[0]
+
+    def window(self) -> tuple:
+        """The stream window's centre, in tiles (ST_LAST_TX, ST_LAST_TY)."""
+        return self.m.read_u16(W, self.hot + 4), self.m.read_u16(W, self.hot + 6)
+
+    def in_window(self, col: int, row: int, margin: int = 0) -> bool:
+        tx, ty = self.window()
+        n = STREAM_WIN - margin
+        return ((col - tx + n) & 511) < 2 * n and ((row - ty + n) & 511) < 2 * n
+
+    def cell(self, col: int, row: int) -> int:
+        """The tile id the picture has at a map cell: the map word's byte in
+        VRAM (meaningful while the cell is in the stream window)."""
+        return self.m.read_bytes(V, map_word(col, row) * 2, 1)[0]
+
+    def vram_map(self) -> np.ndarray:
+        """The whole 128 x 128 Mode 7 map as VRAM holds it (the low bytes)."""
+        raw = self.m.read_bytes(V, 0, 128 * 128 * 2)
+        return np.frombuffer(raw, dtype=np.uint8)[0::2].reshape(128, 128)
+
+    def knocked(self) -> list:
+        """The list's cells, (col, row)."""
+        key, tx, ty = self.words("US_CNKEY"), self.words("US_CNTX"), self.words("US_CNTY")
+        return [(tx[i], ty[i]) for i in range(len(key)) if key[i] != 0xFFFF]
+
+    def pending(self) -> set:
+        """Map words with a poke still to be written (queued, or handed to the
+        next VBlank)."""
+        qa, qh, qn = self.words("US_CNQA"), self.word("US_CNQH") // 2, self.word("US_CNQN")
+        out = {qa[(qh + i) % len(qa)] for i in range(qn)}
+        na, nn = self.words("US_CNNA"), self.word("US_CNNN") // 2
+        out |= {na[i] for i in range(nn)}
+        return out
+
+    # ---- the pad and the car ---------------------------------------------------
+    def green(self):
+        for _ in range(900):
+            if self.g.race("US_PHASE") == 1:
+                break
+            self.m.advance(1)
+        else:
+            raise AssertionError("the race never went green")
+        if self.park:
+            FS.park_rivals(self.m, self.g)
+        self.m.advance(150)                 # (the green lights leave the picture)
+
+    def set(self, c: int = 0, **fields):
+        for k, v in fields.items():
+            f = play.FIELDS.index(k)
+            self.m.write_bytes(W, self.cars_at + f * play.STRIDE + c * 2, struct.pack("<H", int(v) & 0xFFFF))
+
+    def put(self, x, y, heading256, speed: int = 0, wp: int | None = None):
+        """The player's car at (x, y) texels, facing `heading256` (0 north,
+        clockwise, 256 a turn), at `speed` (8.8 texels a tick), its last
+        waypoint the one before the nearest (so the next it must reach is at
+        hand), nothing counted against it."""
+        h = int(round(heading256 * 256)) & 0xFFFF
+        if wp is None:
+            wp = (self.floor.nearest_wp(x, y) - 1) % len(self.floor.path)
+        self.set(0, X=x, Y=y, OX=x, OY=y, FX=0, FY=0, H=h, VD=h, SPD=speed, SPF=0,
+                 TURN=0, WP=wp, LOST=0, STUCK=0, HIT=1)
+
+    def step(self, n: int = 1, **pad):
+        self.m.advance(n, pad1=pad)
+
+    def settle(self, max_frames: int = 400):
+        """Stand still until the stream window has caught the camera up and
+        nothing is left to poke."""
+        cam = self.hot
+        for _ in range(max_frames):
+            self.m.advance(1)
+            ctx, cty = self.m.read_u16(W, cam + 0), self.m.read_u16(W, cam + 2)
+            if (ctx, cty) == self.window() and not self.pending() and self.car()["SPD"] == 0:
+                self.m.advance(2)
+                return
+        raise AssertionError("the stream window never settled")
+
+    def drive(self, state: dict, frames: int, on_frame=None, lat: float = 0.0):
+        """The sweep's waypoint driver (tools/fgt/field_sweep.py pad_for) for
+        `frames` frames; `on_frame(f, car)` after each. Returns the frames run."""
+        path = self.floor.path
+        for f in range(frames):
+            cars = self.g.cars()
+            pad, _ = FS.pad_for(self.g, cars, path, state)
+            self.m.advance(1, pad1=pad)
+            if on_frame and on_frame(f, self.car()):
+                return f + 1
+        return frames
+
+
+def heading_to(dx: float, dy: float) -> float:
+    """The heading (0 north, clockwise, 256 a turn) that travels (dx, dy)."""
+    return (math.degrees(math.atan2(dx, -dy)) % 360.0) * 256.0 / 360.0
+
+
+def driver_state(driver: str = "late") -> dict:
+    return {"driver": driver, "side": 0, "hold": 0, "flip": 0}
+
+
+def toward(floor: Floor, car: dict, wp: int, speed: int = 400, lat: float = 0.0) -> dict:
+    """The pad that steers `car` straight at waypoint `wp` (`lat` texels to
+    the right of travel there) and holds it near `speed` (8.8 texels a tick):
+    a careful driver finding the course again."""
+    x, y, h, *_ = floor.path[wp % len(floor.path)]
+    th = h * 2 * math.pi / 256
+    x, y = x + math.cos(th) * lat, y + math.sin(th) * lat
+    dx = ((x - car["X"] + 2048) % 4096) - 2048
+    dy = ((y - car["Y"] + 2048) % 4096) - 2048
+    want = math.degrees(math.atan2(dx, -dy)) % 360.0
+    err = ((want - car["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
+    pad = {}
+    if err > 1.5:
+        pad["right"] = True
+    elif err < -1.5:
+        pad["left"] = True
+    if car["SPD"] > speed + 60:
+        pad["y"] = True
+    elif car["SPD"] < speed:
+        pad["b"] = True
+    return pad

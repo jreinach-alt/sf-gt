@@ -1,0 +1,846 @@
+"""forge_gt (SUPERFORGE GT) — the new tracks, phase 1: RUNWAY 27 (layout 6).
+
+runtime: ~25 min (one emulator; the scripted laps are most of it).
+
+docs/fgt/newtracks_spec.md: layout 6 is a new circuit — RUNWAY 27, an airport
+cone course — where SUNSET BAY's revisit was; layouts 7..10 are still the old
+revisits (phase 2 swaps them: tests marked `old revisit` then go).
+
+What each test READS (CLAUDE.md "a test name is a contract"):
+
+  A4  layout 6 is its own place
+      * the EVENTS page's BG3 text map in VRAM (the name);
+      * the sky's CHR, map and palette in VRAM / CGRAM against the converter's
+        files for circuit 6 (and layout 7's against circuit 1's, 11's against
+        5's: an old revisit and the reversed final keep their circuits');
+      * the minimap's tiles in the text layer's CHR against the packed blob;
+      * the battery after the first save: layout 6's record at each of the
+        eleven levels against the seeds designed from RUNWAY 27's own field.
+  A5  cones
+      * the map cell's byte in VRAM (the plain tile within two frames of the
+        tick a point of the car is on the cone; the cone tile again when the
+        cell is 56 tiles from the stream window's centre, and after it has
+        streamed out and back);
+      * the picture: the same standing view before and after the knock;
+      * the effect sprite's OAM entry and the OBJ tiles it names in VRAM;
+      * the car's own run against a control with no cone in the way (the
+        speed lost, once);
+      * every frame of a long careless drive: each cone cell of the window
+        in VRAM is the plain tile exactly when it is on the list;
+      * tools/fgt/cone_check.py on the converted floor (every link of the
+        cones crossed at 48 headings by the kernel's rule), and crossings
+        driven on the emulator.
+  A6  strict gates
+      * a cut at each of five corners against the clean line, timed between
+        the same two waypoints (race ticks); OFF COURSE on the screen (the
+        banner's sprites in OAM and their tiles in VRAM against the sheet);
+        the car's position after the rescue;
+      * a lap driven 50 texels wide of the centre line, both sides.
+  A10 the battery
+      * a battery the int29 ROM wrote (tests/fixtures/fgt/battery_int29.srm)
+        powered on under this ROM: work RAM's record tables and the careers'
+        blocks as loaded, cartridge RAM's write counters (nothing written
+        until a save), and all of cartridge RAM after the next save;
+      * the owner's two batteries (outside the repo; skipped if absent).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import struct
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+sys.path.insert(0, str(SUPERFORGE / "art" / "fgt" / "tracks"))
+
+import fgt_drive as D  # noqa: E402  (the emulator core loads here: BEFORE numpy —
+from fgt_drive import Session, W, V, SR  # noqa: E402   loaded after it, the core's dlopen segfaults)
+import numpy as np  # noqa: E402
+import fgt_newtracks as N  # noqa: E402
+import play  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
+import cone_check as CC  # noqa: E402
+import rec_seeds  # noqa: E402
+import track_defs  # noqa: E402
+
+LAYOUT = 6                                     # RUNWAY 27
+EVENT = 6                                      # PRO TROPHY 1
+SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots"
+FIXTURE = SUPERFORGE / "tests" / "fixtures" / "fgt" / "battery_int29.srm"
+OWNER_BATTERIES = Path.home() / "gt_resume" / "newtracks" / "batteries"
+
+INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
+SV_SIZE, SV_PB = INC["SV_SIZE"], INC["SV_PB"]
+SAVE_VERSION = INC["FGT_SAVE_VERSION"]
+LR_TAB, LR_SUM, CR_REC, CR_TAB = INC["LR_TAB"], INC["LR_SUM"], INC["CR_REC"], INC["CR_TAB"]
+RV_PB, RV_SUM = INC["RV_PB"], INC["RV_SUM"]
+NT, NL = CAT.N_LAYOUTS, len(CAT.LEVEL_NAMES)
+LR_LEVEL = NT * CR_REC
+LR_SIZE = LR_TAB + NL * LR_LEVEL
+RV_SIZE = RV_PB + CAT.N_FIRST * 2
+N_SLOTS = 3
+NEW = CAT.NEW_LAYOUTS                          # the layouts that are new circuits
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+    SHOTS.mkdir(parents=True, exist_ok=True)
+
+
+def sym(name: str) -> dict:
+    return next(p for p in play.load_map()["globals"] if p["sym"] == name)
+
+
+def words(b: bytes) -> tuple:
+    return struct.unpack(f"<{len(b) // 2}H", b)
+
+
+# =============================================================================
+# The layouts, as the tools define them
+# =============================================================================
+def test_layout_6_is_a_new_circuit_and_7_to_10_are_still_revisits():
+    """The definitions: twelve layouts; 0..5 the first visits; 6 RUNWAY 27, its
+    own circuit; 7..10 old revisits of circuits 1..4 (until phase 2); 11
+    GRAND CIRCUIT reversed. Nothing is the sixth circuit's revisit."""
+    assert len(track_defs.TRACKS) == 12
+    assert CAT.LAYOUT_CIRCUIT == [0, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5]          # old revisit: 7..10
+    assert CAT.TRACK_NAMES[LAYOUT] == CAT.CIRCUIT_NAMES[6] == "RUNWAY 27"
+    assert CAT.TRACK_NAMES[7] == "PINE RIDGE REVISIT" and CAT.TRACK_NAMES[11] == "GRAND CIRCUIT REVISIT"
+    assert len(CAT.CIRCUIT_NAMES) == CAT.N_CIRCUITS == 11 and len(set(CAT.CIRCUIT_NAMES)) == 11
+    assert CAT.N_FIRST == 6 and CAT.NEW_LAYOUTS == tuple(sorted(track_defs.WIRED)) == (6,)
+    t = track_defs.TRACKS[LAYOUT]
+    assert t["strict"] and t["cones"] and t["half"] == 64.0 and not t["revisit"]
+    f = N.Floor(LAYOUT)
+    assert f.reach == 76 and f.lflags == 3 and f.circuit == 6, (f.reach, f.lflags, f.circuit)
+    for lay in range(12):
+        if lay != LAYOUT:
+            g = N.Floor(lay)
+            assert g.reach == 40 and g.lflags == 0 and not g.cones(), lay
+
+
+def test_every_layout_plays_one_of_the_six_race_songs():
+    """RUNWAY 27 races to NEON HARBOR's song; every other layout to its
+    circuit's (the generated FGT_LAYOUT<t>_SONGC rows main.asm builds
+    fgt_track_song from)."""
+    eq = D.equates(D.GEN / "fgt_game.inc")
+    rows = [eq[f"FGT_LAYOUT{t}_SONGC"] for t in range(12)]
+    assert rows == [0, 1, 2, 3, 4, 5, 2, 1, 2, 3, 4, 5], rows                   # old revisit: 7..10
+    assert eq["FGT_N_RACE_SONGS"] == 6
+
+
+# =============================================================================
+# A10. The battery
+# =============================================================================
+def lmagic(version: int) -> int:
+    return ord("L") | version << 8
+
+
+def wsum(seed: int, block: bytes, start: int) -> int:
+    return (seed + sum(words(block[start:]))) & 0xFFFF
+
+
+def lrec_tables(block: bytes) -> list:
+    out = []
+    for lv in range(NL):
+        row = []
+        for t in range(NT):
+            at = LR_TAB + lv * LR_LEVEL + t * CR_REC
+            row.append((struct.unpack_from("<H", block, at)[0], block[at + 2:at + 5].decode("latin1")))
+        out.append(row)
+    return out
+
+
+def lrec_believed(block: bytes, version: int) -> bool:
+    w = words(block)
+    return w[0] == lmagic(version) and wsum(lmagic(version), block, LR_TAB) == w[LR_SUM // 2]
+
+
+def seed_tables() -> list:
+    return [[(ticks, who) for ticks, who, _h in row] for row in rec_seeds.seeds()]
+
+
+class Battery:
+    """Cartridge RAM's blocks, by the claims' own places (the symbol map)."""
+
+    def __init__(self, data: bytes):
+        self.data = bytes(data)
+        self.sav = sym("ES_S_FGT_SAVE_RAM")["start"]
+        self.rec = sym("ES_S_FGT_REC_RAM")["start"]
+        self.rv = sym("ES_S_FGT_RVPB_RAM")["start"]
+        self.lrec = sym("ES_S_FGT_LREC_RAM")["start"]
+
+    def career(self, slot: int) -> bytes:
+        return self.data[self.sav + slot * SV_SIZE:self.sav + (slot + 1) * SV_SIZE]
+
+    def career_valid(self, slot: int) -> bool:
+        b = self.career(slot)
+        magic = ord("F") | SAVE_VERSION << 8
+        return words(b[:2])[0] == magic and wsum(magic, b, 4) == words(b[2:4])[0]
+
+    def rvblock(self, slot: int) -> bytes:
+        return self.data[self.rv + slot * RV_SIZE:self.rv + (slot + 1) * RV_SIZE]
+
+    def rv_bests(self, slot: int):
+        """(magic word's low byte, the six bests) if the block's own magic and
+        checksum hold, else None."""
+        b = self.rvblock(slot)
+        magic = words(b[:2])[0]
+        if magic >> 8 != SAVE_VERSION or wsum(magic, b, RV_PB) != words(b[2:4])[0]:
+            return None
+        return magic & 255, words(b[RV_PB:])
+
+    def lblock(self) -> bytes:
+        return self.data[self.lrec:self.lrec + LR_SIZE]
+
+
+def to_drivers(s: Session):
+    g = s.g
+    g.pass_intro(at=60)
+    s.m.advance(28)
+    g.tap("start")
+    g.wait_scene(1)
+    assert s.u8("US_PAGE") == play.MP_FILE
+
+
+def rec_block(s: Session) -> bytes:
+    p = sym("US_REC")
+    return s.m.read_bytes(W, p["start"], p["size"])
+
+
+def check_migrated(old: Battery, label: str, expect_rv=None):
+    """Power on a battery an earlier build wrote (once for each career it
+    holds): the tables as loaded, the career as loaded, nothing written until
+    a save, and the battery after one (the last career's). `expect_rv`:
+    {slot: six bests} the careers' revisit blocks must show after the
+    migration (the new circuits' cleared). Returns the saved battery."""
+    seeds = seed_tables()
+    old_l = old.lblock()
+    had_l = lrec_believed(old_l, CAT.LREC_V1)
+    slots = [k for k in range(N_SLOTS) if old.career_valid(k)]
+    assert slots, f"{label}: the battery holds no career"
+    for k in slots:
+        with Session(battery=old.data) as s:
+            w0 = s.battery_writes()
+            to_drivers(s)
+            # ---- the course records, in work RAM as the menu will show them ----
+            got = lrec_tables(rec_block(s))
+            for lv in range(NL):
+                for t in range(NT):
+                    if t in NEW:
+                        want, why = seeds[lv][t], "this build's seed"
+                    elif had_l:
+                        want, why = lrec_tables(old_l)[lv][t], "the record the battery held"
+                    else:
+                        continue
+                    assert got[lv][t] == want, \
+                        f"{label}: {CAT.LEVEL_NAMES[lv]} layout {t}: {got[lv][t]}, expected {want} ({why})"
+            s.assert_no_battery_writes(w0, f"{label}: power-on to DRIVERS")
+            # ---- the career loads, byte for byte ----------------------------------
+            for _ in range(k):
+                s.g.tap("down")
+            s.g.tap("a", settle=20)
+            assert s.u8("US_PAGE") == play.MP_HOME, f"{label}: slot {k} did not open on HOME"
+            assert bytes(s.g.sav()) == old.career(k), f"{label}: career {k} is not the battery's bytes in work RAM"
+            p = sym("US_RVPB")
+            rv = words(s.m.read_bytes(W, p["start"] + RV_PB, CAT.N_FIRST * 2))
+            ob = old.rv_bests(k)
+            want = tuple(0 if (6 + i) in NEW else v for i, v in enumerate(ob[1])) if ob else (0,) * 6
+            assert rv == want, f"{label}: career {k}'s revisit bests are {rv}, expected {want}"
+            if expect_rv is not None:
+                assert rv == tuple(expect_rv[k]), (k, rv)
+            s.assert_no_battery_writes(w0, f"{label}: loading career {k}")
+            if k != slots[-1]:
+                continue
+            # ---- a save: the battery from here on -----------------------------------
+            s.g.home_pick(5)                            # SAVE
+            s.m.advance(60)
+            new = Battery(s.battery_bytes())
+    last = slots[-1]
+    for k in range(N_SLOTS):
+        assert new.career(k) == old.career(k), f"{label}: the save changed career {k}'s block"
+    assert lrec_believed(new.lblock(), CAT.LREC_VERSION), f"{label}: the saved record block is not this build's"
+    assert lrec_tables(new.lblock()) == got, f"{label}: the saved records are not the migrated ones"
+    lo, _bests = new.rv_bests(last)
+    assert lo == CAT.RV_MAGIC_LO, f"{label}: the saved revisit block's magic is ${lo:02X}"
+    for k in range(N_SLOTS):
+        if k != last:
+            assert new.rvblock(k) == old.rvblock(k), f"{label}: career {k}'s revisit block was written without its save"
+    return new
+
+
+def test_an_int29_battery_keeps_its_careers_and_gives_up_the_new_circuits_records():
+    """The fixture (a battery the int29 ROM wrote: two careers, a best on
+    every revisit layout, players' records on layouts 2, 6, 8, 11 / 6, 9 /
+    10 across three levels): powered on here, layout 6's records are this
+    build's seeds at all eleven levels and every other record is as it was;
+    both careers load byte for byte with layout 6's revisit best cleared and
+    the other five kept; nothing is written until a save; the save writes
+    the record block under this build's version and the saved career's
+    revisit block under its new magic, and no career block changes."""
+    spec = json.loads(FIXTURE.with_suffix(".json").read_text())
+    old = Battery(FIXTURE.read_bytes())
+    assert lrec_believed(old.lblock(), CAT.LREC_V1) and old.career_valid(0) and old.career_valid(2)
+    was = lrec_tables(old.lblock())
+    for key, (ticks, who) in spec["records"].items():        # (the fixture holds what its record says)
+        lv, lay = (int(v) for v in key.split(","))
+        assert was[lv][lay] == (ticks, who)
+    expect = {int(k): tuple(0 if (6 + i) in NEW else v for i, v in enumerate(c["rv"]))
+              for k, c in spec["careers"].items()}
+    assert expect[0][0] == 0 and expect[0][1:] == tuple(spec["careers"]["0"]["rv"][1:])
+    new = check_migrated(old, "int29 fixture", expect_rv=expect)
+    # ---- ...and the migration is ONCE: the saved battery powers on unchanged ----
+    with Session(battery=new.data) as s:
+        w0 = s.battery_writes()
+        to_drivers(s)
+        assert rec_block(s) == new.lblock(), "a block of this build's version was changed at power-on"
+        s.g.tap("down")
+        s.g.tap("down")
+        s.g.tap("a", settle=20)                         # (slot 2: the career that was saved)
+        assert s.u8("US_PAGE") == play.MP_HOME
+        # a best set on RUNWAY 27 after the migration must survive the next load:
+        # put one in the block as a lap's end would, save, power on again
+        p = sym("US_RVPB")
+        s.m.write_bytes(W, p["start"] + RV_PB, struct.pack("<H", 2777))
+        s.g.home_pick(5)
+        s.m.advance(60)
+        again = Battery(s.battery_bytes())
+    with Session(battery=again.data) as s:
+        to_drivers(s)
+        s.g.tap("down")
+        s.g.tap("down")
+        s.g.tap("a", settle=20)
+        p = sym("US_RVPB")
+        rv = words(s.m.read_bytes(W, p["start"] + RV_PB, CAT.N_FIRST * 2))
+        assert rv[0] == 2777 and rv[1:] == expect[2][1:], f"a best on a new circuit did not survive a power cycle: {rv}"
+
+
+def test_a_battery_from_before_the_level_tables_takes_no_old_record_for_a_new_circuit():
+    """A battery with only the int20..int25 single table (no per-level
+    block): the player's record on layout 6 there was SUNSET BAY's revisit's
+    and is not moved in — layout 6 is this build's seed at every level —
+    while the player's record on another layout still is."""
+    base = Battery(FIXTURE.read_bytes())
+    seeds = seed_tables()
+    data = bytearray(base.data)
+    data[base.lrec:base.lrec + LR_SIZE] = bytes((i * 31 + 7) & 255 for i in range(LR_SIZE))   # no 'L' block
+    # the old table, stamped by its own rule: a player's record on 4 and on 6
+    rmagic = ord("R") | SAVE_VERSION << 8
+    tab = bytearray()
+    for t in range(NT):
+        ticks, who = (1404, "NTK") if t == 4 else (1406, "NTK") if t == 6 else (0, "\0\0\0")
+        tab += struct.pack("<H", ticks) + who.encode("latin1") + b"\0"
+    blk = struct.pack("<HH", rmagic, (rmagic + sum(words(bytes(tab)))) & 0xFFFF) + bytes(tab)
+    data[base.rec:base.rec + len(blk)] = blk
+    with Session(battery=bytes(data)) as s:
+        to_drivers(s)
+        got = lrec_tables(rec_block(s))
+    for lv in range(NL):
+        assert got[lv][6] == seeds[lv][6], f"{CAT.LEVEL_NAMES[lv]}: layout 6 took a record from the old table"
+    assert got[0][4] == (1404, "NTK"), f"the player's old record on layout 4 was not moved in: {got[0][4]}"
+    assert all(got[lv][4] == seeds[lv][4] for lv in range(1, NL)), "it went to more than its career's level"
+
+
+@pytest.mark.parametrize("name", ["superforge_gt_int26_1dd7094b.srm", "superforge_gt_libswap3_4b48ef53.srm"])
+def test_the_owners_batteries_load_and_migrate(name):
+    """The owner's own saves (outside the repo, read only): the same checks."""
+    f = OWNER_BATTERIES / name
+    if not f.exists():
+        pytest.skip(f"{f} is not on this machine (the owner's battery; not in the repo)")
+    check_migrated(Battery(f.read_bytes()), name)
+
+
+def test_a_virgin_battery_saves_runway_27s_seed_at_every_level():
+    """A4: layout 6 has its own record row at all eleven levels — in the
+    battery, after a new career's first save: each the lap of the quickest
+    rival of that level's PRO TROPHY 1 field on RUNWAY 27's lines less the
+    model's three ticks (rec_seeds), and none the old revisit's seed."""
+    with Session() as s:
+        s.g.boot_to_home(name="NTK")
+        s.g.home_pick(5)
+        s.m.advance(60)
+        bat = Battery(s.battery_bytes())
+    assert lrec_believed(bat.lblock(), CAT.LREC_VERSION)
+    tabs, seeds = lrec_tables(bat.lblock()), seed_tables()
+    assert tabs == seeds
+    hows = rec_seeds.seeds()
+    for lv in range(NL):
+        ticks, who, how = hows[lv][LAYOUT]
+        assert "RUNWAY 27: PRO TROPHY 1" in how, how
+        assert 20 * 60 < ticks < 70 * 60, f"{CAT.LEVEL_NAMES[lv]}: a lap of {ticks} ticks on an 11,280-texel lap"
+    old = {t: [v for v, _w in rec_seeds.PAST_SEEDS[t]] for t in rec_seeds.PAST_SEEDS}
+    assert tabs[0][LAYOUT][0] not in old[LAYOUT]
+
+
+# =============================================================================
+# A4. Layout 6 is its own place: name, sky, minimap
+# =============================================================================
+def race_sym(name: str) -> dict:
+    return next(p for p in play.load_map()["scenes"]["race"]["placements"] if p["sym"] == name)
+
+
+def test_the_events_page_names_runway_27():
+    """PRO TROPHY 1's detail strip on EVENTS — the BG3 text map in VRAM —
+    reads RUNWAY 27 (and ROOKIE CUP 1's still SUNSET BAY, WORLD GP 2's still
+    PINE RIDGE: an old revisit shows its circuit's name)."""
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(model=4, prog=11)
+        s.g.home_pick(0)
+        seen = []
+        for e in range(len(CAT.EVENTS)):
+            seen.append("\n".join(s.text_rows()[20:27]))
+            s.g.tap("down")
+    for e, text in enumerate(seen):
+        name = CAT.CIRCUIT_NAMES[CAT.circuit(CAT.EVENTS[e][1])]
+        assert name in text, f"event {e} ({CAT.EVENTS[e][0]}): {name!r} is not on its detail strip:\n{text}"
+    assert "RUNWAY 27" in seen[EVENT] and "SUNSET BAY" not in seen[EVENT]
+    assert "SUNSET BAY" in seen[0] and "PINE RIDGE" in seen[10]                 # old revisit: event 10
+
+
+def sky_files(theme: int) -> tuple:
+    a = D.ASSETS
+    chr_ = (a / f"fgt_sky{theme}_chr.bin").read_bytes()
+    mp = (a / f"fgt_sky{theme}_map.bin").read_bytes()
+    rows = [mp[r * 128:(r + 1) * 128] for r in range(12)]
+    left, right = b"".join(r[:64] for r in rows), b"".join(r[64:] for r in rows)
+    pal = struct.unpack("<32H", (a / f"fgt_sky{theme}_pal.bin").read_bytes())
+    return chr_, left, right, pal
+
+
+@pytest.mark.parametrize("event, theme", [(6, 6), (10, 1), (11, 5)],
+                         ids=["runway-27-its-own", "old-revisit-layout-7-pine-ridges", "the-final-grand-circuits"])
+def test_a_layout_shows_its_circuits_sky(event, theme):
+    """The sky band as uploaded, against the converter's files for the
+    layout's CIRCUIT: BG2's CHR and both halves of its map in VRAM, its two
+    palettes in CGRAM. RUNWAY 27 (layout 6) shows circuit 6's — not SUNSET
+    BAY's, which that layout showed as a revisit; layout 7 PINE RIDGE's
+    (an old revisit: until phase 2) and layout 11 GRAND CIRCUIT's."""
+    layout = CAT.EVENTS[event][1]
+    assert CAT.circuit(layout) == theme
+    with N.Race(event=event, park=False) as r:
+        s = r.s
+        chr_, left, right, pal = sky_files(theme)
+        got_chr = s.vram(race_sym("ES_V_FGT_SKY_CHR")["start"], len(chr_))
+        base = race_sym("ES_V_FGT_SKY_MAP")["start"]
+        got_l, got_r = s.vram(base, len(left)), s.vram(base + 1024, len(right))
+        got_pal = s.cgram(race_sym("ES_C_FGT_SKY_PAL")["start"], 32)
+    assert got_chr == chr_, f"layout {layout}: the sky CHR in VRAM is not circuit {theme}'s"
+    assert got_l == left and got_r == right, f"layout {layout}: the sky map in VRAM is not circuit {theme}'s"
+    assert got_pal == pal, f"layout {layout}: the sky palettes in CGRAM are not circuit {theme}'s"
+    if event == EVENT:
+        assert got_chr != sky_files(0)[0][:len(got_chr)] or got_pal != sky_files(0)[3], \
+            "RUNWAY 27's sky is SUNSET BAY's"
+
+
+def test_runway_27s_minimap_is_its_own_line():
+    """The HUD's minimap tiles in the text layer's CHR (VRAM) are layout 6's
+    of the packed blob, and the picture they make is RUNWAY 27's centre line:
+    every waypoint's texel lands on a lit pixel or beside one (texel * 3 >> 8,
+    the place a car's dot takes), most of them on one."""
+    eq = D.equates(D.GEN / "fgt_tracks.inc")
+    slot, ntiles, cells = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"], eq["FGT_MINI_CELLS"]
+    blob = (D.ASSETS / "fgt_minis.bin").read_bytes()
+    mine = blob[LAYOUT * slot:(LAYOUT + 1) * slot]
+    with N.Race(event=EVENT, park=False) as r:
+        got = r.s.vram(race_sym("ES_V_FGT_TXT_CHR")["start"] + 96 * 8, ntiles * 16)
+        path = r.floor.path
+    assert got == mine[:ntiles * 16], "the minimap tiles in VRAM are not layout 6's"
+    assert mine != blob[0:slot], "layout 6's minimap is SUNSET BAY's"
+    cmap = mine[ntiles * 16:ntiles * 16 + cells * cells]
+    img = np.zeros((cells * 8, cells * 8), dtype=bool)
+    for i, c in enumerate(cmap):
+        if c:
+            t = got[(c - 1) * 16:c * 16]
+            for row in range(8):
+                bits = t[row * 2] | t[row * 2 + 1]
+                for b in range(8):
+                    img[(i // cells) * 8 + row, (i % cells) * 8 + b] = bool(bits & (0x80 >> b))
+    lit = img.copy()                               # (the line is drawn from a 64-px picture
+    for dy in (-1, 0, 1):                          #  shrunk to 48: within a pixel of the dot)
+        for dx in (-1, 0, 1):
+            lit |= np.roll(np.roll(img, dy, axis=0), dx, axis=1)
+    off = [(x, y) for x, y, *_ in path if not lit[(y * 3) >> 8, (x * 3) >> 8]]
+    assert not off, f"{len(off)} of {len(path)} waypoints are not on the minimap's line, first {off[:4]}"
+    on = sum(1 for x, y, *_ in path if img[(y * 3) >> 8, (x * 3) >> 8])
+    assert on > len(path) // 2 and 40 < int(img.sum()) < 400, (on, int(img.sum()))
+
+
+# =============================================================================
+# A5. Cones
+# =============================================================================
+# a cone of the pair beside the runway (the start straight, driven west): the
+# car comes at it along the cones' own row
+def runway_cone(f: N.Floor) -> tuple:
+    """(col, row) of a cone beside the start straight with open slab for 90
+    texels either side of it along its row (the car comes from the east),
+    and no other cone within the car's side points of that row."""
+    for col, row in sorted(f.cones(), reverse=True):
+        y = row * 8 + 4
+        if not (3200 < y < 3400 and 2300 < col * 8 < 2640):
+            continue
+        ok = True
+        for x in range(col * 8 - 90, col * 8 + 98):
+            if (x >> 3) == col:
+                continue
+            if f.code(x, y) not in (0, N.S_CNEAR) or N.S_CONE in (f.code(x, y - 5), f.code(x, y + 5)):
+                ok = False
+                break
+        if ok:
+            return col, row
+    raise AssertionError("no lone cone beside the runway")
+
+
+HEAD_W = 192                                    # west, in 256ths of a turn
+
+
+def fx_frames() -> tuple:
+    """(the OAM index of the effects' first sprite, the four OBJ tile numbers
+    of the tumbling cone's pictures, the sheet's bytes for each)."""
+    teq = D.equates(D.GEN / "fgt_tracks.inc")
+    feq = D.equates(D.ASSETS / "fgt_fx.inc")
+    sheet = (D.ASSETS / "fgt_fx.bin").read_bytes()
+    tiles = [teq["FGT_ROBJ_FX"] + feq[f"FGT_FX_FLAME_{k}"] for k in range(4)]
+    art = []
+    for k in range(4):
+        t = feq[f"FGT_FX_FLAME_{k}"]
+        art.append(b"".join(sheet[(t + d) * 32:(t + d + 1) * 32] for d in (0, 1, 16, 17)))
+    return race_sym("ES_O_FGT_FX_OAM")["start"], tiles, art
+
+
+def knock_frame(r: N.Race, col: int, row: int, max_frames: int = 200, **pad):
+    """Drive with `pad` held until the kernel's rule (restated: cone_check.
+    knocks) says a point of the car is on the cone (col, row). Returns the
+    frames run (the last one is the tick of the knock) and the car's speed
+    after each."""
+    spd = []
+    for f in range(max_frames):
+        r.step(1, **pad)
+        c = r.car()
+        spd.append(c["SPD"])
+        six = int(round(c["H"] / 4096.0)) % 16
+        x, y = c["X"], c["Y"]
+        dx, dy = CC.SIDE[six]
+        gate = r.floor.code(x, y) >= N.S_CONE
+        on = [((int(px) % 4096) >> 3, (int(py) % 4096) >> 3) for px, py in ((x, y), (x + dx, y + dy), (x - dx, y - dy))]
+        if gate and (col, row) in on:
+            return f + 1, spd
+    raise AssertionError(f"the car never touched the cone at {(col, row)}")
+
+
+def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
+    """The player's car drives through a cone. READS: the cone's map cell in
+    VRAM (the cone tile until the tick a point of the car is on it — the
+    kernel's rule, restated — the layout's plain tile within two frames of
+    it and from then on); the picture, from the same standing place before
+    and after (the only pixels that change are a small patch ahead of the
+    car, and none of the cone's own colours is left in it); the effect
+    sprite (one of the effects' four OAM entries shown from the knock, its
+    tile stepping through the four tumbling-cone cells, four frames each;
+    those cells' tiles in VRAM against the effects sheet); the car's speed
+    against a control run one lane over with no cone in the way (equal until
+    the knock; on its tick less a sixteenth; and never lowered again while
+    the car is still over the cone's cell)."""
+    oam0, fx_tiles, fx_art = fx_frames()
+    with N.Race(event=EVENT) as r:
+        f = r.floor
+        col, row = runway_cone(f)
+        cone_tile = int(f.map[row, col])
+        assert f.flags[cone_tile] == N.S_CONE and cone_tile != f.plain
+        vx, vy = col * 8 + 4 + 56, row * 8 + 4
+        r.green()
+        r.put(vx, vy, HEAD_W)
+        r.settle()
+        before = r.s.screenshot(SHOTS / "cone_before.png")
+        assert r.cell(col, row) == cone_tile, "the cone is not in the picture's map"
+        assert not r.knocked()
+        n, spd = knock_frame(r, col, row, b=True)
+        seen = [r.cell(col, row)]
+        sprites = []
+        for k in range(24):
+            shown = [o for o in r.s.oam()[oam0:oam0 + 4] if o["y"] < 224 and o["tile"] in fx_tiles]
+            sprites.append(tuple(o["tile"] for o in shown))
+            if k == 3:
+                r.s.screenshot(SHOTS / "cone_tumbling.png")
+                obj = race_sym("ES_V_FGT_OBJ_CHR")["start"]
+                for t, art in zip(fx_tiles, fx_art):
+                    got = b"".join(r.s.vram(obj + (t + d) * 16, 32) for d in (0, 1, 16, 17))
+                    assert got == art, f"OBJ tile {t}: the tumbling cone's cell in VRAM is not the sheet's"
+            r.step(1, b=True)
+            seen.append(r.cell(col, row))
+            spd.append(r.car()["SPD"])
+        assert (col, row) in r.knocked()
+        # ---- the map cell: plain within two frames, and it stays ----------------
+        assert seen[2] == f.plain, f"two frames after the knock the cell is tile {seen[2]}, not the plain {f.plain}"
+        assert all(v == f.plain for v in seen[2:]), seen
+        # ---- the sprite: the four pictures, in order, then gone -----------------
+        flat = [t[0] for t in sprites if t]
+        assert all(len(t) <= 1 for t in sprites), f"more than one cone in the air: {sprites}"
+        runs = [flat[0]] + [b for a, b in zip(flat, flat[1:]) if a != b]
+        assert runs == fx_tiles, f"the tumbling cone's pictures were {runs}, not {fx_tiles}"
+        assert 12 <= len(flat) <= 16 and not sprites[-1], sprites
+        # ---- the picture, from where it was first looked at -----------------------
+        r.put(vx, vy, HEAD_W)
+        r.settle()
+        assert r.cell(col, row) == f.plain
+        after = r.s.screenshot(SHOTS / "cone_after.png")
+    a, b = np.asarray(before).astype(int), np.asarray(after).astype(int)
+    diff = (a != b).any(axis=2)
+    diff[:64] = False                              # (the HUD's clock runs; the sky band)
+    ys, xs = np.nonzero(diff)
+    assert len(ys) >= 6, "knocking the cone changed nothing in the picture"
+    assert ys.max() - ys.min() < 40 and xs.max() - xs.min() < 48, \
+        f"the picture changed over {xs.min()}..{xs.max()} x {ys.min()}..{ys.max()}: more than a cone"
+    assert 96 < xs.mean() < 160 and ys.max() < 200, "the change is not on the floor ahead of the car"
+    cone_px = {tuple(v) for v in a[diff]}
+    orange = [c for c in cone_px if c[0] > c[2] + 40]
+    assert orange, f"the cone's patch had no cone colour before the knock: {sorted(cone_px)[:6]}"
+    box = b[ys.min():ys.max() + 1, xs.min():xs.max() + 1].reshape(-1, 3)
+    left = [tuple(v) for v in box if tuple(v) in set(orange)]
+    assert not left, f"{len(left)} pixels of the cone's colours are still in its patch"
+    # ---- the speed: a sixteenth, once -------------------------------------------
+    with N.Race(event=EVENT) as r:
+        r.green()
+        r.put(vx, vy + 24, HEAD_W)                 # a lane over: open slab all the way
+        r.settle()
+        ctrl = []
+        for _ in range(len(spd)):
+            r.step(1, b=True)
+            ctrl.append(r.car()["SPD"])
+        assert not r.knocked()
+    assert spd[:n - 1] == ctrl[:n - 1], "the two runs differ before the cone"
+    assert spd[n - 1] == ctrl[n - 1] - (ctrl[n - 1] >> 4), \
+        f"at the knock the speed is {spd[n - 1]}; a sixteenth off {ctrl[n - 1]} is {ctrl[n - 1] - (ctrl[n - 1] >> 4)}"
+    assert all(y >= x for x, y in zip(spd[n - 1:], spd[n:])), "the speed was lowered again after the knock"
+
+
+def test_a_cone_stands_again_when_it_is_out_of_sight_and_can_be_knocked_again():
+    """The whole cycle. A knocked cone's cell stays plain in the map while it
+    is within 56 tiles of the stream window's centre; with the car gone far
+    enough that it is not — the cell still inside the window's 64 — the map
+    cell in VRAM is the cone's own tile again. Farther still the cell leaves
+    the window (its map word then holds another cell); back at the cone the
+    streamer has brought the cone's tile from ROM, the picture is the one
+    first taken, and driving through it knocks it down again: plain within
+    two frames, a sixteenth of the speed."""
+    with N.Race(event=EVENT) as r:
+        f = r.floor
+        col, row = runway_cone(f)
+        cone_tile = int(f.map[row, col])
+        vx, vy = col * 8 + 4 + 56, row * 8 + 4
+        r.green()
+        r.put(vx, vy, HEAD_W)
+        r.settle()
+        first = np.asarray(r.s.screenshot(SHOTS / "cone_cycle_0.png")).astype(int)
+        knock_frame(r, col, row, b=True)
+        r.step(3)
+        assert r.cell(col, row) == f.plain and (col, row) in r.knocked()
+        # ---- 58 tiles from the window's centre: inside the window, out of the list
+        tx, _ty = r.window()
+        ahead = (col - tx) & 511                    # the centre runs this far ahead of the car
+        mid = f.waypoint(0)[1]                      # (the runway's centre line: no cone)
+        r.put((col - 58 + ahead) * 8 + 4, mid, HEAD_W)
+        r.settle()
+        tx, ty = r.window()
+        assert 56 < ((col - tx) & 511) < 64 and r.in_window(col, row), (col, tx)
+        r.step(12)                                  # (two entries a tick: the list is 16)
+        assert (col, row) not in r.knocked()
+        assert r.cell(col, row) == cone_tile, "56 tiles from the window's centre the cone is not back in the map"
+        # ---- out of the window altogether, and back ---------------------------------
+        r.put(col * 8 - 800, mid, HEAD_W)
+        r.settle()
+        assert not r.in_window(col, row)
+        r.put(vx, vy, HEAD_W)
+        r.settle()
+        assert r.cell(col, row) == cone_tile and not r.knocked()
+        again = np.asarray(r.s.screenshot(SHOTS / "cone_cycle_1.png")).astype(int)
+        d = (first != again).any(axis=2)
+        d[:64] = False
+        assert not d.any(), f"{int(d.sum())} floor pixels differ from the first look: the cone is not back as it was"
+        n, spd = knock_frame(r, col, row, b=True)
+        r.step(2, b=True)
+        assert r.cell(col, row) == f.plain, "the cone that stood again was not knocked down in the map"
+        assert spd[n - 1] < spd[n - 2], "...nor did it cost the car speed"
+
+
+def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
+    """2,400 frames of a car thrown about the Turnpad's and the Slalom's cone
+    walls: throttle down, the stick changed at random, and steered back
+    toward the course only when it has been off it half a second (so the
+    strict gates never have to fetch it). After every frame EVERY cell of the
+    stream window (four tiles inside its edges) in VRAM is the world's own
+    tile from ROM — except the cells on the knocked list, which are the
+    plain tile — a poke still waiting excused. So a cone is plain in the
+    picture exactly while the kernel holds it knocked, the streamer's slices
+    and the pokes never write over one another, and the list (16)
+    overflowing gives the oldest cone back.
+
+    Then 600 frames with rescues (SELECT; the car left to stray): every
+    listed cell is still inside the window and plain in the map. (The whole
+    window is NOT compared there: while the window catches a rescued car up
+    a slice is staged for the CAMERA's span, so cells at the window's
+    trailing edge hold tiles from 128 cells away, and stay so if the car
+    turns back before they have left it — with or without cones: the
+    streamer's known stale-tiles defect, docs/fgt/HANDOFF.md §4, measured
+    here on frame 488 of an earlier form of this test. The streamer is not
+    touched by the new tracks.)"""
+    import random
+    rng = random.Random(27)
+    with N.Race(event=EVENT) as r:
+        f = r.floor
+        world = f.map
+        r.green()
+        x0, y0, _h = f.waypoint(35)
+        r.put(x0, y0, HEAD_W, wp=34)
+        r.settle()
+        knocks, seen, most, stood, pad, back = 0, set(), 0, 0, {}, 0
+        was = r.car()
+        for fr in range(3000):
+            wild = fr < 2400
+            c = was
+            if wild and c["LOST"] >= 30:
+                back = True                             # half a second off the course: back to it
+            elif c["LOST"] == 0:
+                back = False
+            if back:
+                pad = N.toward(f, c, c["WP"] + 1, speed=400)
+            elif fr % 24 == 0:
+                pad = {"b": True}
+                k = rng.random()
+                if k < 0.4:
+                    pad["left"] = True
+                elif k < 0.8:
+                    pad["right"] = True
+                if not wild and rng.random() < 0.25:
+                    pad["select"] = True
+            r.step(1, **pad)
+            now = r.car()
+            jump = abs(((now["X"] - was["X"] + 2048) & 4095) - 2048) + \
+                abs(((now["Y"] - was["Y"] + 2048) & 4095) - 2048) > 24
+            assert not (wild and jump), f"frame {fr}: the car was rescued in the part that checks the whole window"
+            was = now
+            tx, ty = r.window()
+            kn = r.knocked()
+            pend = r.pending()
+            most = max(most, len(kn))
+            knocks += len([c for c in kn if c not in seen])
+            stood += len([c for c in seen if c not in kn])
+            seen = set(kn)
+            assert len(kn) <= N.CONE_LIST
+            for (c, rw) in kn:
+                assert r.in_window(c, rw), f"frame {fr}: the listed cell {(c, rw)} is outside the stream window"
+                if N.map_word(c, rw) not in pend:
+                    assert r.cell(c, rw) == f.plain, f"frame {fr}: the listed cone {(c, rw)} is not plain in the map"
+            if not wild:
+                continue
+            vr = r.vram_map()
+            n = N.STREAM_WIN - 4
+            cc = (tx + np.arange(-n, n)) & 511
+            rr = (ty + np.arange(-n, n)) & 511
+            want = world[np.ix_(rr, cc)].copy()
+            got = vr[np.ix_(rr & 127, cc & 127)]
+            for (c, rw) in kn:
+                want[(rw - ty + n) & 511, (c - tx + n) & 511] = f.plain
+            bad = np.argwhere(want != got)
+            bad = [(int(cc[j]), int(rr[i])) for i, j in bad if N.map_word(int(cc[j]), int(rr[i])) not in pend]
+            assert not bad, \
+                f"frame {fr}: {len(bad)} map cell(s) in VRAM are neither the world's tile nor a listed cone's " \
+                f"plain slab, first {bad[:4]} (window centre {(tx, ty)}, list {kn})"
+            if fr == 2399:
+                wild_knocks, wild_most, wild_stood = knocks, most, stood
+    assert wild_knocks >= 40, f"only {wild_knocks} cones were knocked: the drive did not try the list"
+    assert wild_most == N.CONE_LIST, f"the list never filled ({wild_most}): the oldest was never given back"
+    assert wild_stood > 0
+
+
+def test_no_line_of_cones_can_be_crossed_without_a_knock():
+    """tools/fgt/cone_check.py on the converted floor: every link of the
+    cones (two that touch, or stand a cell apart) crossed at 48 headings, 11
+    places, 8 phases and five speeds up to 6.5 texels a tick by the kernel's
+    rule — none missed. And the test can fail: with the two side points
+    taken away (the centre alone) the same crossings are missed in their
+    thousands; and no cone hides from the gate — every road cell that
+    touches one carries the converter's mark."""
+    f = N.Floor(LAYOUT)
+    res = CC.check(f.surf, [1.0, 2.5, 4.0, 5.5, 6.5])
+    assert res["cones"] == len(f.cones()) > 300 and res["links"] > 300
+    assert res["misses"] == 0, f"{res['misses']} of {res['crossings']} crossings knock nothing: {res['miss_list'][:3]}"
+    side = CC.SIDE
+    try:
+        CC.SIDE = [(0, 0)] * 16
+        blind = CC.check(f.surf, [6.5])
+    finally:
+        CC.SIDE = side
+    assert blind["misses"] > 1000, "the check cannot tell three points from one"
+    cone = f.surf == N.S_CONE
+    near = np.zeros_like(cone)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            near |= np.roll(np.roll(cone, dy, axis=0), dx, axis=1)
+    near &= ~cone
+    unmarked = near & np.isin(f.surf, (0, 5, 6))
+    assert not unmarked.any(), f"{int(unmarked.sum())} road cells touch a cone and are not marked"
+    assert (f.surf[near] == N.S_CNEAR).all(), "a cone stands against something that is not road"
+
+
+def crossings(f: N.Floor, n: int) -> list:
+    """n places to cross a cone wall on the emulator: (link, heading 0..255,
+    start x, y) — a link of two cones one cell apart, the path through the
+    middle of the gap at one of 16 headings, 40 texels of road-like floor
+    either side."""
+    out, used = [], set()
+    links = [lk for lk in CC.links(f.surf) if max(abs(lk[2] - lk[0]), abs(lk[3] - lk[1])) == 2]
+    step = max(1, len(links) // 97)
+    for k, lk in enumerate(links[::step]):
+        mx, my = (lk[0] + lk[2]) * 4 + 4, (lk[1] + lk[3]) * 4 + 4
+        h16 = (k * 5) % 16
+        if h16 in used:
+            continue
+        th = h16 * np.pi / 8
+        fx, fy = np.sin(th), -np.cos(th)
+        ang = np.arctan2(lk[3] - lk[1], lk[2] - lk[0])
+        if abs(((ang - np.arctan2(fy, fx) + np.pi / 2) % np.pi) - np.pi / 2) < np.radians(30):
+            continue
+        if any(f.code(mx + fx * d, my + fy * d) not in (0, N.S_CONE, N.S_CNEAR) for d in range(-44, 45, 4)):
+            continue
+        used.add(h16)
+        out.append((lk, h16 * 16, mx - fx * 40, my - fy * 40))
+        if len(out) == n:
+            break
+    return out
+
+
+def test_crossing_a_cone_wall_at_speed_knocks_a_cone_on_the_emulator():
+    """Eight crossings of the airport's cone walls on the ROM: the car put 40
+    texels short of the gap between two cones a cell apart, on a line through
+    the middle of the gap, at 6 texels a tick and coasting, at eight
+    different headings of the sixteen. READS: the map in VRAM — within the
+    crossing, a cone cell of that wall turns to the plain tile."""
+    f = N.Floor(LAYOUT)
+    places = crossings(f, 8)
+    assert len(places) == 8, f"only {len(places)} crossings found on the floor"
+    with N.Race(event=EVENT) as r:
+        r.green()
+        for lk, head, x, y in places:
+            r.put(x, y, head)
+            r.settle()
+            cones = [(c, rw) for c, rw in f.cones() if abs(c - lk[0]) <= 6 and abs(rw - lk[1]) <= 6]
+            assert all(r.cell(c, rw) == int(f.map[rw, c]) for c, rw in cones if (c, rw) not in r.knocked())
+            was = set(r.knocked())
+            r.set(0, SPD=6 * 256)
+            hit = None
+            for _ in range(16):
+                r.step(1)
+                new = [c for c in r.knocked() if c not in was]
+                if new:
+                    hit = new[0]
+                    break
+            assert hit in cones, f"crossing {lk} at heading {head} from {(x, y)}: no cone of the wall was knocked ({hit})"
+            r.step(2)
+            assert r.cell(*hit) == f.plain, f"crossing {lk}: the knocked cone {hit} is not plain in the map"
+            r.set(0, SPD=0)

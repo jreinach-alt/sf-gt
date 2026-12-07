@@ -61,7 +61,10 @@ BRACKET = ("sweep", "late", "late3", "brake")
 # PINE RIDGE's late and late3 (off the road on the esses, 2-5 % slower).
 CIRCUIT_DRIVERS = {"SUNSET BAY": ("late3", "late"), "PINE RIDGE": ("sweep", "brake"),
                    "RED MESA": BRACKET, "SAKURA RING": BRACKET, "NEON HARBOR": BRACKET,
-                   "GRAND CIRCUIT": BRACKET}
+                   "GRAND CIRCUIT": BRACKET,
+                   # (new tracks) a new circuit: the whole bracket until a
+                   # driver is shown never to decide it there
+                   "RUNWAY 27": BRACKET}
 
 
 def drivers(circuit: str) -> tuple:
@@ -70,7 +73,10 @@ def drivers(circuit: str) -> tuple:
 WALL = ("late10", "late15")
 # the circuits the class overlap is held on (tuning_laps.json), each with an
 # event that runs on it (any: the rivals are parked, the laps are the car's)
-TUNING_CIRCUITS = {"SUNSET BAY": 6, "PINE RIDGE": 1, "RED MESA": 4}
+# (new tracks: SUNSET BAY's was event 6, its revisit — RUNWAY 27's event now;
+# event 0 runs on SUNSET BAY's first visit, where its tuning laps were driven
+# since int9's wide straights: the rows' floor hashes say so)
+TUNING_CIRCUITS = {"SUNSET BAY": 0, "PINE RIDGE": 1, "RED MESA": 4}
 CIRCUIT_EVENT = {C.TRACK_NAMES[C.EVENTS[e][1]]: e for e in range(len(C.EVENTS) - 1, -1, -1)}
 
 
