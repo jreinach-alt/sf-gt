@@ -97,3 +97,48 @@ What reads is paint under the wheels and things DEAD AHEAD at the end of a
 leg (the red-and-white hut at the runway's end, the airliner nose-on beyond
 the Apron Sweep, the tower beyond Tower Corner, the hangar doors before the
 jog). Place landmarks where a straight points, just behind the cone line.
+
+## Circuit 10, SEVEN ARCHES (new tracks, phase 2)
+
+An old town at golden hour: cobbles on the whole lap (the low grip is the
+layout's physics profile, not a surface — every road tile is plain ROAD),
+walls right behind the kerbstones. Its theme is its own module:
+
+    theme_oldtown.py     the town: cobbles, kerbstones, walls, roofs, the Circus,
+                         the fountain, the aqueduct, the shadows, the crossings
+    oldtown_moments.py   32 driver's-seat frames at the lap's named moments
+                         (`--sky`: over the converted sky; `--only N,N --out DIR`
+                         for single frames) -> track10_moments_{a,b}.png
+
+What a driver reads:
+
+* **a zebra crossing means BRAKE** — three before the Arch Gate, two before
+  the Circus, the Fountain, the Scalinata, the Aqueduct bend and Porta
+  Colonna; none before the Via Sacra kink, which is flat;
+* **a dark band between two pale piers is an arch** — the Arch Gate at the
+  end of the colonnade, the aqueduct's arch at the entry of its bend;
+* **the sun is in the north-west**: a wall that faces it is gold, one that
+  does not is violet; shadows run south-east at 45 degrees (the colonnade's
+  columns across the start straight, the aqueduct's seven piers across the
+  straight after its bend);
+* the walls open twice: the sanded apron outside the Circus sweep (SAND) and
+  the marble apron outside the Fountain's loop (PIT: drivable paint).
+
+How this floor stays inside 256 tiles (179 used) with nothing approximated:
+
+* the road edge on the fine lattice is 100 tiles before anything else is
+  drawn (the Via Sacra's 1:3 diagonal wobbles on the coarse one), and it is
+  the same everywhere: cobbles, a marble line, a kerbstone strip (KERB) on
+  the off-road part of every edge tile. What stands behind the kerbstones —
+  wall, sand, marble — begins on the next whole tile;
+* everything off the road is whole tiles of 8 x 8 textures (roofs, walls,
+  columns, piers, trees) or nested shapes on the 16-texel grid with
+  45-degree corners (the Circus's tiers, the fountain's basins, the dome):
+  two materials turn about cost four half tiles however many rings;
+* a shadow is a polygon re-painted in shaded materials, clipped tile by tile
+  (`Shade`), and only over whole cobble tiles, the edge tiles of
+  axis-aligned legs and the lawn: every bar is the same dozen tiles. The
+  colonnade's and the aqueduct's legs have the same edge phase (their centre
+  lines are 4 mod 8), so they share them;
+* cobble variants, crossings and the Scalinata's risers are whole road tiles
+  and never touch an edge tile.
