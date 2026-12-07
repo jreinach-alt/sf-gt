@@ -17,7 +17,8 @@ FGTK_HALF_WORDS = 32 * 12               ; one 32-column half of the 12 rows
 .assert FGTK_HALF_WORDS * 4 = FGT_SKY_MAP_SLOT, error, "fgt_sky: a theme's map is not two 32x12 halves"
 .assert FGT_SKY_GRAD_SLOT = FGT_SKY_GRAD_PLANE * 3, error, "fgt_sky: a theme's gradient is not three planes"
 .assert FGT_SKY_GRAD_PLANE = 224, error, "fgt_sky: the gradient is not one byte per scanline"
-.assert ES_R_FGT_SKY_CHR_CHUNKS * 4 >= FGT_N_CIRCUITS, error, "fgt_sky: the sky CHR blob does not hold every theme"
+.assert ES_R_FGT_SKY_CHR_CHUNKS * 4 = FGT_SKY_CHR_FIRST, error, "fgt_sky: fgt_sky_chr is not the first FGT_SKY_CHR_FIRST themes"
+.assert FGT_SKY_CHR_FIRST + ES_R_FGT_SKY_CHR2_SIZE / FGT_SKY_CHR_SLOT >= FGT_N_CIRCUITS, error, "fgt_sky: the sky CHR blobs do not hold every theme"
 
 ; FGTK_CHAN: stage one HDMA channel in the scene_mgr shadow.
 ; WIDTH-RISK: entry and exit A16/I16; the one A8 window is a balanced sep/rep.
@@ -104,16 +105,17 @@ fgtk_arm_far:
     .a16
     .i16
     SF_ASSERT_WIDTH 16, 16, "fgtk_arm"
-    ; (revisits) the sky is the CIRCUIT's: a revisit layout (6..11) shows its
-    ; circuit's theme. FGT_TRACK holds the theme for the body's reads, then
-    ; the layout again
+    ; (new tracks) the sky is the CIRCUIT's: the layout's circuit from its
+    ; parameter record (main.asm fgt_lparam_tab; layout 11 shows circuit 5's).
+    ; FGT_TRACK holds the theme for the body's reads, then the layout again
     lda z:FGT_TRACK
     pha
-    cmp #FGT_N_CIRCUITS
-    bcc :+
-    sbc #FGT_N_CIRCUITS                 ; (carry set: the compare)
-:   .a16
-    .i16
+    asl
+    asl
+    asl
+    tax
+    lda f:fgt_lparam_tab + LP_CIRCUIT, x
+    and #255
     sta z:FGT_TRACK
     jsr fgtk_arm_body
     pla
@@ -123,9 +125,13 @@ fgtk_arm_far:
 fgtk_arm_body:
     .a16
     .i16
-    ; ---- CHR: 8 KB from chunk (theme >> 2), offset (theme & 3) * 8192 -----
+    ; ---- CHR: 8 KB from chunk (theme >> 2), offset (theme & 3) * 8192 — the
+    ; first FGT_SKY_CHR_FIRST themes in fgt_sky_chr's consecutive windows,
+    ; (new tracks) the rest in the third window, fgt_sky_chr2 ---------------
     lda #ES_V_FGT_SKY_CHR
     sta a:$2116
+    lda #FGT_SKY_CHR_SLOT
+    sta a:FGTK_REGS + 5
     lda z:FGT_TRACK
     and #3
     xba
@@ -134,16 +140,31 @@ fgtk_arm_body:
     asl
     asl
     asl                                 ; * 8192
+    tax
+    lda z:FGT_TRACK
+    cmp #FGT_SKY_CHR_FIRST
+    bcs @chr2
+    txa
     clc
     adc #ES_R_FGT_SKY_CHR_T0_ADDR
     sta a:FGTK_REGS + 2
-    lda #FGT_SKY_CHR_SLOT
-    sta a:FGTK_REGS + 5
     lda z:FGT_TRACK
     lsr
     lsr
     clc
     adc #ES_R_FGT_SKY_CHR_T0_BANK
+    bra @chr
+@chr2:
+    .a16
+    .i16
+    txa
+    clc
+    adc #ES_R_FGT_SKY_CHR2_ADDR
+    sta a:FGTK_REGS + 2
+    lda #ES_R_FGT_SKY_CHR2_BANK
+@chr:
+    .a16
+    .i16
     sep #$20
     .a8
     sta a:FGTK_REGS + 4

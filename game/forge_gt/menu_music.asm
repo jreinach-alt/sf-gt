@@ -92,7 +92,11 @@ MT_HINT_CELL  = (MD_ROW + 1) * 32 + MD_COL
 .assert US_MTPEND < (1 << 13) && US_MTPLAY < (1 << 13) && US_MTSTAT < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
 .assert US_MTARM < (1 << 13) && US_MTWAIT < (1 << 13) && US_MTLOOP < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
 
-.assert ::FGT_N_CIRCUITS = 6 && MT_N = 3 + 3 * ::FGT_N_CIRCUITS, error, "menu_music: one race song, WIN and LOSE a circuit"
+; (new tracks) the pieces are the SONGS: six race songs, each named by the
+; first-visit circuit it was written for (mt_circ holds layouts 0..5, whose
+; names and fgt_track_song rows are those circuits'); a new circuit races to
+; one of the six (fgt_track_song) and adds no piece
+.assert ::FGT_N_RACE_SONGS = 6 && MT_N = 3 + 3 * ::FGT_N_RACE_SONGS, error, "menu_music: one race song, WIN and LOSE a race song"
 
 .pushseg
 .segment "FARCODE"

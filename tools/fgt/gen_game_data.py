@@ -700,19 +700,56 @@ HARD_FIELDS = [
     [(7, 4, 7, 2), (6, 1, 4, 23), (5, 2, 1, 25), (5, 3, 6, 19), (7, 0, 3, 21)],       # WORLD GP 2
     [(6, 4, 2, 28), (7, 5, 7, 18), (5, 3, 4, 30), (7, 1, 1, 23), (6, 2, 6, 30)],       # GRAND FINAL
 ]
-CIRCUIT_NAMES = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
-                 "SAKURA RING", "GRAND CIRCUIT"]
-N_CIRCUITS = len(CIRCUIT_NAMES)
-# (revisits) per track LAYOUT, the tools' key for it (solo_laps.json rows, the
-# record's prose): a revisit is its circuit's name + " REVISIT". The game shows
-# the circuit's name on either (strings_inc: fgt_track_names)
-TRACK_NAMES = CIRCUIT_NAMES + [n + " REVISIT" for n in CIRCUIT_NAMES]
-N_LAYOUTS = len(TRACK_NAMES)
+# --- circuits and layouts (new tracks: docs/fgt/newtracks_spec.md) ------------
+# Twelve track LAYOUTS (art/fgt/tracks/track_defs.py TRACKS). A layout's
+# CIRCUIT is its name and its sky: layout t is circuit t for 0..10 once the
+# five new circuits are wired (track_defs.WIRED); an old revisit layout still
+# in place is its first visit's circuit, and layout 11 is always circuit 5,
+# GRAND CIRCUIT, driven in reverse. Nothing here is sized by "six" except
+# N_FIRST: the six first-visit circuits, whose personal bests are the career
+# block's SV_PB words (the battery's layout does not change).
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "art" / "fgt" / "tracks"))
+import track_defs as _TD  # noqa: E402
+
+N_FIRST = 6                 # first-visit circuits: layouts 0..5 (SV_PB's words)
+N_CIRCUITS = 11             # circuits: a name and a sky each (pack.py N_CIRCUITS)
+N_LAYOUTS = len(_TD.TRACKS)
+LAYOUT_CIRCUIT = [int(t["circuit"]) for t in _TD.TRACKS]
+assert N_LAYOUTS == 12 and LAYOUT_CIRCUIT[:N_FIRST] == list(range(N_FIRST)) \
+    and LAYOUT_CIRCUIT[11] == 5 and max(LAYOUT_CIRCUIT) < N_CIRCUITS, LAYOUT_CIRCUIT
+# every circuit's name, by circuit id (a new circuit's from its definition,
+# wired or not: the game stores only the names its layouts use)
+CIRCUIT_NAMES = [t["name"] for t in _TD.TRACKS[:N_FIRST]] + \
+                [_TD.NEW_CIRCUITS[c]["name"] for c in range(N_FIRST, N_CIRCUITS)]
+assert CIRCUIT_NAMES[:N_FIRST] == ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA",
+                                   "SAKURA RING", "GRAND CIRCUIT"], CIRCUIT_NAMES
+# per track LAYOUT, the tools' key for it (solo_laps.json rows, the record's
+# prose): a layout that is its circuit's own carries the circuit's name; a
+# second layout of a circuit (an old revisit still in place; layout 11) is
+# its circuit's name + " REVISIT". The game shows the circuit's name on
+# either (strings_inc: fgt_track_names)
+TRACK_NAMES = [CIRCUIT_NAMES[c] + (" REVISIT" if c != t else "")
+               for t, c in enumerate(LAYOUT_CIRCUIT)]
+# the race song a circuit plays: one of the six race songs, named by the
+# first-visit circuit it was written for (main.asm fgt_circuit_song; the
+# spec's section 2: a new circuit plays the song of the mood nearest its own —
+# the airport NEON HARBOR's, the ice SAKURA RING's, the autumn knot PINE
+# RIDGE's, the dam RED MESA's, the old town SUNSET BAY's). No new songs.
+N_RACE_SONGS = N_FIRST
+CIRCUIT_SONG_OF = list(range(N_FIRST)) + [2, 4, 1, 3, 0]
+assert len(CIRCUIT_SONG_OF) == N_CIRCUITS and max(CIRCUIT_SONG_OF) < N_RACE_SONGS
 
 
 def circuit(track: int) -> int:
-    """the circuit a track layout is (its name, sky, song)"""
-    return track % N_CIRCUITS
+    """the circuit a track layout is (its name and its sky)"""
+    return LAYOUT_CIRCUIT[track]
+
+
+def song_circuit(track: int) -> int:
+    """the first-visit circuit whose race song a track layout plays"""
+    return CIRCUIT_SONG_OF[circuit(track)]
+
+
 START_CREDITS = 12000
 SELL_PERCENT = 60
 
@@ -799,6 +836,8 @@ def game_inc(off: dict) -> str:
           f"FGT_SAND_CAP_HARD = {int(round(SAND_CAP_HARD * 256))}",
           f"FGT_ALLOUT_MASK = {sum(1 << t for t in ALL_OUT_TRACKS)}",
           f"FGT_N_LAYOUTS = {N_LAYOUTS}",
+          f"FGT_N_RACE_SONGS = {N_RACE_SONGS}",
+          *[f"FGT_LAYOUT{t}_SONGC = {song_circuit(t)}" for t in range(N_LAYOUTS)],
           f"FGT_N_CAR_MODELS = {len(CARS)}", f"FGT_N_PARTS = {len(PARTS)}",
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",
@@ -896,9 +935,7 @@ def strings_inc() -> str:
     table("fgt_part_names", [p[0] for p in PARTS])
     # the same catalogue in the other spelling: shown when the speed is in mph
     table("fgt_part_names_us", [p[0].replace("TYRE", "TIRE") for p in PARTS])
-    table("fgt_cat_names", CATEGORIES)
     table("fgt_event_names", [e[0] for e in EVENTS])
-    table("fgt_drive_names", ["FF", "FR", "MR", "4WD"])
     table("fgt_track_names", [CIRCUIT_NAMES[circuit(t)] for t in range(N_LAYOUTS)])
     table("fgt_home_names", ["RACE", "GARAGE", "DEALER", "TUNE SHOP", "OPTIONS", "SAVE"])
     L.append(".endmacro")

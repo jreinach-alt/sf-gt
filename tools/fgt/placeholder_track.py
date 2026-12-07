@@ -155,6 +155,12 @@ def main() -> int:
         meta += [f"FGT_TRACK{tid}_GRID{g}_X = {int(round(p[0]))}",
                  f"FGT_TRACK{tid}_GRID{g}_Y = {int(round(p[1]))}",
                  f"FGT_TRACK{tid}_GRID{g}_HEADING = {int(hb[0])}"]
+    # (new tracks) the per-layout parameter block (tracks_convert.py
+    # layout_params): a stand-in is its own circuit, the stock reach, no flags
+    meta += [f"FGT_TRACK{tid}_CIRCUIT = {5 if tid == 11 else tid}",
+             f"FGT_TRACK{tid}_REACH = 40", f"FGT_TRACK{tid}_LFLAGS = 0",
+             f"FGT_TRACK{tid}_PHYS = 0", f"FGT_TRACK{tid}_PLAIN = 0",
+             f"FGT_TRACK{tid}_CONES = 0"]
     (out / f"fgt_track{tid}_meta.inc").write_text("\n".join(meta) + "\n")
 
     mini = Image.new("L", (64, 64), 0)

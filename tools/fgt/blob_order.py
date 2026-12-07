@@ -22,6 +22,9 @@ MAIN = ROOT / "game/forge_gt/main.asm"
 BEGIN, END = "; BLOBS-BEGIN", "; BLOBS-END"
 # claims whose bytes come from another compilation unit (declared `backed_by`)
 LINKED_ELSEWHERE = {"FGT_TAD_SPILL"}
+# ... and the audio banks' windows (libswap; engine/features/fgt_tad_rom):
+# the export's own ca65 unit fills them, there is no build/assets file
+LINKED_PREFIX = "FGT_TAD_BANK"
 
 
 def rows():
@@ -33,6 +36,7 @@ def rows():
     return sorted((int(wins[n]), int(addrs[n], 16), n) for n in wins
                   if n in addrs and n.startswith("FGT_")
                   and n not in LINKED_ELSEWHERE
+                  and not n.startswith(LINKED_PREFIX)
                   and not re.search(r"_T\d+$", n))
 
 

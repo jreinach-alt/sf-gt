@@ -22,7 +22,9 @@ consecutive words never carry the same spinlock value.
 ROM: the regions are whole windows the allocator gives to this export
 (engine/features/tad_rom + fgt_tad_rom): windows 1-2 ($01:8000-$02:FFFF, the
 export's old home), 121-124 ($BA:8000-$BD:FFFF), 190 + 126 ($FF:0000-$FFFF,
-the last 256 bytes left empty), 188 ($FD:0000) and 189 ($FE:0000).
+the last 256 bytes left empty) and 188 ($FD:0000). (Window 189, $FE:0000,
+was the last region until the new tracks took it — never filled — for the
+third sky CHR window: engine/features/fgt_tracks fgt_sky_chr2.)
 """
 from __future__ import annotations
 
@@ -72,7 +74,6 @@ def regions():
         Region("c", [("BANK190", 0x8000), ("BANK126", 0x8000 - 0x100, 0xBF8000)],
                0xFF, 0x0000, 0x10000 - 0x100, FLAT),
         Region("d", [("BANK188", 0x8000)], 0xFD, 0x0000, 0x8000, FLAT),
-        Region("e", [("BANK189", 0x8000)], 0xFE, 0x0000, 0x8000, FLAT),
     ]
 
 

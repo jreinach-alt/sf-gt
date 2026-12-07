@@ -10,7 +10,7 @@
 .assert SV_SIZE = 72, error, "fgt_save: fgsv_base multiplies the slot by 72"
 .assert ES_S_FGT_SAVE_RAM < ES_S_FGT_REC_RAM && ES_S_FGT_REC_RAM = ES_S_FGT_SAVE_RAM + ES_S_FGT_SAVE_RAM_SIZE && ES_S_FGT_RVPB_RAM >= ES_S_FGT_REC_RAM + ES_S_FGT_REC_RAM_SIZE, error, "fgt_save: the careers' block is not first, the records after it, the revisit bests last: an int19 battery's careers would not load"
 .assert US_RVPB_SIZE = RV_SIZE && ES_S_FGT_RVPB_RAM_SIZE = RV_SIZE * FGT_SLOTS, error, "fgt_save: the revisit bests, their RAM and their battery claim are not one size"
-.assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_CIRCUITS * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
+.assert SV_PB >= SV_LAST + 1 && SV_PB + FGT_N_FIRST * 2 <= SV_SIZE, error, "fgt_save: the best laps are not inside the block"
 .assert ES_S_FGT_REC_RAM_SIZE = CR_SIZE, error, "fgt_save: the int20..int25 course-record block is not its old size"
 .assert US_REC_SIZE = LR_SIZE && ES_S_FGT_LREC_RAM_SIZE = LR_SIZE, error, "fgt_save: the per-level course records, their RAM and their battery claim are not one size"
 .assert ES_S_FGT_RVPB_RAM = ES_S_FGT_REC_RAM + CR_SIZE && ES_S_FGT_LREC_RAM = ES_S_FGT_RVPB_RAM + ES_S_FGT_RVPB_RAM_SIZE, error, "fgt_save: the per-level records are not after every older block: an int25 battery's blocks would move"
@@ -876,7 +876,7 @@ fgsv_pb_x:
     .i16
     lda f:US_TRACK_LONG
     and #255
-    cmp #FGT_N_CIRCUITS
+    cmp #FGT_N_FIRST
     bcs @rv
     asl
     clc
@@ -886,7 +886,7 @@ fgsv_pb_x:
 @rv:
     .a16
     .i16
-    sbc #FGT_N_CIRCUITS                 ; (carry set: the compare)
+    sbc #FGT_N_FIRST                    ; (carry set: the compare)
     asl
     clc
     adc #(US_RVPB + RV_PB)

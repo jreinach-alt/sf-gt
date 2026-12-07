@@ -409,9 +409,84 @@ def build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v):
         f"{P}SPEED_UNITS = {SPEED_UNITS}       ; path speed byte = texels/frame * this",
         f"{P}SPEED_MIN   = {int(round(v.min() * SPEED_UNITS))}       ; slowest advised speed on the lap",
         f"{P}MINI_SHIFT  = {MINI_SHIFT}        ; minimap pixel = world texel >> this",
-        "",
     ]
+    lines += layout_params(t, tdef, cl, map_ids, flags, stats) + [""]
     return "\n".join(lines), slots, laps
+
+
+# --- (new tracks) the per-layout parameter block ------------------------------
+# docs/fgt/newtracks_spec.md section 4: what the race reads at its arm
+# (fgt_race.asm fgtr_lparam_far) — from the definition's keys and the floor.
+WP_REACH = 40              # the waypoint box's reach, texels (Chebyshev) ...
+REACH_PAD = 12             # ... or a constant corridor's half width plus this
+LF_STRICT, LF_CONES, LF_WATER = 1, 2, 4
+PHYSICS = ["tarmac", "cobble", "ice"]
+S_WATER, S_CONE = SURFACES.index("water"), SURFACES.index("cone")
+
+
+def waypoint_reach(tdef) -> int:
+    """the layout's waypoint reach: 40, or its corridor's half width + 12
+    (tools/fgt/lines_bake.py and the kernel read the same number)"""
+    half = tdef.get("half")
+    return WP_REACH if half is None else int(round(float(half))) + REACH_PAD
+
+
+def cone_cells(map_ids, flags):
+    """(rows, cols) of every cone-surfaced map cell."""
+    return np.nonzero(flags[map_ids] == S_CONE)
+
+
+def plain_tile(t, map_ids, flags):
+    """The tile a knocked cone's cell is redrawn as: the slab the cones stand
+    on — the commonest tile among the cones' 8 neighbours that is not a cone.
+    (A cone is one whole 8x8 tile of cone on the plain slab; the slab's
+    texture is world-locked at 8 texels, so every plain cell is one tile.)
+    Returns (tile id, the share of the cones' neighbours it is)."""
+    ys, xs = cone_cells(map_ids, flags)
+    if not len(ys):
+        return 0, 1.0
+    T = map_ids.shape[0]
+    nb = np.concatenate([map_ids[(ys + dy) % T, (xs + dx) % T]
+                         for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx])
+    nb = nb[flags[nb] != S_CONE]
+    if not len(nb):
+        raise ConvertError(f"track {t}: the cones have no neighbour that is not a cone")
+    cnt = np.bincount(nb, minlength=MAX_TILES)
+    best = int(cnt.argmax())
+    if flags[best] not in ROADLIKE:
+        raise ConvertError(f"track {t}: the cones stand on {SURFACES[flags[best]]} "
+                           f"(tile {best}), not on a road-like slab")
+    share = float(cnt[best]) / float(len(nb))
+    if share < 0.5:
+        raise ConvertError(f"track {t}: no one plain tile under the cones (the commonest "
+                           f"neighbour, tile {best}, is {share:.0%} of them) — a knocked "
+                           f"cone's cell would be redrawn as the wrong slab")
+    return best, share
+
+
+def layout_params(t, tdef, cl, map_ids, flags, stats):
+    P = f"FGT_TRACK{t}_"
+    n_cones = int(len(cone_cells(map_ids, flags)[0]))
+    if bool(tdef.get("cones")) != bool(n_cones):
+        # a layout that declares cones and paints none is the plain stand-in
+        # (its theme not landed): say so, and carry on without the flag
+        stats["cones_note"] = (f"declares cones={bool(tdef.get('cones'))} but its floor has "
+                               f"{n_cones} cone tile(s)")
+    plain, share = plain_tile(t, map_ids, flags)
+    lf = (LF_STRICT if tdef.get("strict") else 0) | (LF_CONES if n_cones else 0) \
+        | (LF_WATER if (flags[np.unique(map_ids)] == S_WATER).any() else 0)
+    phys = PHYSICS.index(tdef.get("physics", "tarmac"))
+    reach = waypoint_reach(tdef)
+    stats.update(cones=n_cones, cone_tiles=int((flags[np.unique(map_ids)] == S_CONE).sum()),
+                 plain_tile=plain, plain_share=share, reach=reach, lflags=lf, physics=phys)
+    return [
+        f"{P}CIRCUIT     = {tdef.get('circuit', t)}        ; its name and sky (layout 11: circuit 5)",
+        f"{P}REACH       = {reach}       ; the waypoint box, texels either way",
+        f"{P}LFLAGS      = {lf}        ; bit 0 strict gates, 1 cones, 2 water",
+        f"{P}PHYS        = {phys}        ; the road's physics profile: {PHYSICS[phys]}",
+        f"{P}PLAIN       = {plain}       ; the tile a knocked cone's cell is redrawn as",
+        f"{P}CONES       = {n_cones}       ; cone cells on the map",
+    ]
 
 
 def build_minimap(cl):

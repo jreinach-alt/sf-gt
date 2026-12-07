@@ -114,30 +114,40 @@ name = "fgt_lines_cell"
 bytes = 32768
 dma_source = false
 
-# --- the six horizons (docs/fgt/art_bible.md section 4), one per track -------
-#   sky_chr   theme t = chunk t >> 2, offset (t & 3) * 8192
+# --- the horizons (docs/fgt/art_bible.md section 4), one per CIRCUIT ----------
+# (new tracks) eleven of them: a layout shows its circuit's (FGT_TRACK<t>_CIRCUIT,
+# main.asm fgt_lparam_tab). Themes 0..7 are fgt_sky_chr's eight slots; themes
+# 8..11 are fgt_sky_chr2's four — a third window, the one the audio export's
+# last region claimed and never filled (engine/features/fgt_tad_rom, window
+# 189; docs/fgt/newtracks_spec.md D7). The small claims grew in place.
+#   sky_chr   theme t < 8  = chunk t >> 2, offset (t & 3) * 8192
+#   sky_chr2  theme t >= 8 = offset (t - 8) * 8192
 #   sky_map   theme t = base + t * 1536  (two 32 x 12 halves, left then right)
 #   sky_pal   theme t = base + t * 64
 #   sky_grad  theme t = base + t * 672   (red, green, blue planes x 224 lines)
 #   sky_bd    theme t = base + t * 2     (the backdrop colour)
 [[claims.rom]]
 name = "fgt_sky_chr"
-bytes = 0x10000          # 8 slots x 8192 (six themes + two spare): whole
+bytes = 0x10000          # 8 slots x 8192 (themes 0..7): whole
                          # windows, so every chunk is a regular 32 KB .incbin
 bank_tiled = true
 
 [[claims.rom]]
+name = "fgt_sky_chr2"
+bytes = 0x8000           # 4 slots x 8192 (themes 8..10, one spare): a whole window
+
+[[claims.rom]]
 name = "fgt_sky_map"
-bytes = 9216
+bytes = 16896            # 11 x 1536
 
 [[claims.rom]]
 name = "fgt_sky_pal"
-bytes = 384
+bytes = 704              # 11 x 64
 dma_source = false
 
 [[claims.rom]]
 name = "fgt_sky_grad"
-bytes = 4032             # HDMA indirect data: must sit in one bank
+bytes = 7392             # 11 x 672 — HDMA indirect data: must sit in one bank
 
 [[claims.rom]]
 name = "fgt_minis"
@@ -145,5 +155,5 @@ bytes = 6912             # twelve minimaps (one a layout): 32 2bpp tiles + an 8x
 
 [[claims.rom]]
 name = "fgt_sky_bd"
-bytes = 12
+bytes = 22               # 11 backdrop colours
 dma_source = false

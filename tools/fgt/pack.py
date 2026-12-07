@@ -19,9 +19,17 @@ import numpy as np
 
 N_TRACKS = 12             # (revisits) layouts: six circuits' first visits, then
                           # their revisits (art/fgt/tracks/track_defs.py)
-N_CIRCUITS = 6            # the circuits: one sky each
+N_CIRCUITS = 11           # (new tracks) the circuits: one sky and one name each
+                          # (layout t is circuit t for 0..10; layout 11 is
+                          # circuit 5 reversed: FGT_TRACK<t>_CIRCUIT)
+SKY_CHR_FIRST = 8         # themes in fgt_sky_chr (two windows); the rest are
+                          # in fgt_sky_chr2 (a third window, four slots)
 N_BASE_WORLDS = 6         # layouts in the fgt_world claim; 6..11 a claim each
 PATH_SLOT = 320 * 8
+# (new tracks) the per-layout parameter block (tracks_convert.py layout_params;
+# main.asm fgt_lparam_tab): its circuit, waypoint reach, flags, physics
+# profile, the plain tile under its cones and how many cones it has
+LPARAMS = ("CIRCUIT", "REACH", "LFLAGS", "PHYS", "PLAIN", "CONES")
 STRIDES = {"map": 0x40000, "tiles": 16384, "pal": 160, "flags": 256}
 OUT = {"map": "fgt_world.bin", "tiles": "fgt_tiles.bin",
        "pal": "fgt_floor_pals.bin", "flags": "fgt_surfaces.bin"}
@@ -35,7 +43,9 @@ SKY_GRAD_PLANE = 224       # one COLDATA byte per scanline, per plane
 def pack_skies(src: Path) -> list[str]:
     """Per-theme sky files -> fixed-stride blobs.
 
-      fgt_sky_chr.bin    theme t at t * 8192 (zero padded)
+      fgt_sky_chr.bin    theme t < 8 at t * 8192 (zero padded)
+      fgt_sky_chr2.bin   (new tracks) theme t >= 8 at (t - 8) * 8192: the third
+                         CHR window (engine/features/fgt_tracks/feature.toml)
       fgt_sky_map.bin    theme t at t * 1536: the LEFT 32 columns of all 12
                          rows, then the RIGHT 32 — a 64-wide BG map is two
                          32-wide screens side by side in VRAM, so each half
@@ -71,13 +81,17 @@ def pack_skies(src: Path) -> list[str]:
         if len(b) != 2:
             sys.exit(f"pack: fgt_sky{t}_backdrop.bin is not one colour word")
         bd += b
-    chr_ += bytes(8 * SKY_CHR_SLOT - len(chr_))      # two whole windows
-    (src / "fgt_sky_chr.bin").write_bytes(chr_)
+    n1 = SKY_CHR_FIRST * SKY_CHR_SLOT                # two whole windows ...
+    chr2 = chr_[n1:]
+    chr2 += bytes(4 * SKY_CHR_SLOT - len(chr2))      # ... and a third
+    (src / "fgt_sky_chr.bin").write_bytes(chr_[:n1] + bytes(n1 - len(chr_[:n1])))
+    (src / "fgt_sky_chr2.bin").write_bytes(chr2)
     (src / "fgt_sky_map.bin").write_bytes(map_)
     (src / "fgt_sky_pal.bin").write_bytes(pal)
     (src / "fgt_sky_grad.bin").write_bytes(grad)
     (src / "fgt_sky_bd.bin").write_bytes(bd)
-    return [f"FGT_SKY_CHR_SLOT = {SKY_CHR_SLOT}", f"FGT_SKY_MAP_SLOT = {SKY_MAP_SLOT}",
+    return [f"FGT_SKY_CHR_SLOT = {SKY_CHR_SLOT}", f"FGT_SKY_CHR_FIRST = {SKY_CHR_FIRST}",
+            f"FGT_SKY_MAP_SLOT = {SKY_MAP_SLOT}",
             f"FGT_SKY_GRAD_PLANE = {SKY_GRAD_PLANE}",
             f"FGT_SKY_GRAD_SLOT = {SKY_GRAD_PLANE * 3}"]
 
@@ -403,12 +417,16 @@ def main() -> int:
         meta = (src / f"fgt_track{t}_meta.inc").read_text()
         want = [f"FGT_TRACK{t}_PATH_N", f"FGT_TRACK{t}_LAPS"] + \
                [f"FGT_TRACK{t}_GRID{g}_{f}" for g in range(6)
-                for f in ("X", "Y", "HEADING")]
+                for f in ("X", "Y", "HEADING")] + \
+               [f"FGT_TRACK{t}_{f}" for f in LPARAMS]
         for name in want:
             m = re.search(rf"^{name}\s*=\s*(\d+)", meta, re.M)
             if not m:
                 sys.exit(f"pack: fgt_track{t}_meta.inc lacks {name}")
             lines.append(f"{name} = {m.group(1)}")
+        circ = int(re.search(rf"^FGT_TRACK{t}_CIRCUIT\s*=\s*(\d+)", meta, re.M).group(1))
+        if circ >= N_CIRCUITS:
+            sys.exit(f"pack: track {t} is circuit {circ}, past the {N_CIRCUITS} skies")
         if int(re.search(rf"^FGT_TRACK{t}_PATH_N\s*=\s*(\d+)", meta,
                          re.M).group(1)) * 8 != len(data):
             sys.exit(f"pack: track {t} PATH_N disagrees with its path file")

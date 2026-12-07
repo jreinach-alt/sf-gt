@@ -2050,7 +2050,7 @@ FGT_RECS   := $(FGT_MAP)/fgt_records.inc
 $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
 
-$(FGT_GAME) &: tools/fgt/gen_game_data.py tools/fgt/gearing.py | $(BUILD)
+$(FGT_GAME) &: tools/fgt/gen_game_data.py tools/fgt/gearing.py art/fgt/tracks/track_defs.py | $(BUILD)
 	$(PY) tools/fgt/gen_game_data.py $(FGT_A) $(FGT_MAP)
 
 # the engine voice of each car (its pitch curve, its four effects, the part
@@ -2070,7 +2070,7 @@ $(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
 FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK -D TAD_SUPERFORGE_CHUNKS
 # (On the ExHiROM image the export keeps its LoROM form: windows 1 and 2 are
 # $01:8000 and $02:8000 there too, allocator/rom_maps.py; the banks spill into
-# windows 121-124, 126 and 188-190, engine/features/fgt_tad_rom.)
+# windows 121-124, 126, 188 and 190, engine/features/fgt_tad_rom.)
 FGT_BANKX    := assets/fgt_audio/banks_export
 FGT_CFG      := $(VROM)/exhirom_6m.cfg
 

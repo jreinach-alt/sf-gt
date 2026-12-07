@@ -287,7 +287,13 @@ SV_LEVEL   = 52                 ; (max modes) the difficulty level, 0..10
 SV_LAST    = 53                 ; the player's place in the last race run
                                 ; (1..6; 0 = none yet): the grid slot of the
                                 ; next race (fgtr_arm)
-SV_PB      = 54                 ; u16 x FGT_N_CIRCUITS (54..65): the career's
+FGT_N_FIRST = 6                 ; (new tracks) the first-visit circuits, layouts
+                                ; 0..5: the battery's six SV_PB words and its
+                                ; six RV_PB words (layouts 6..11). FIXED — the
+                                ; battery's layout; FGT_N_CIRCUITS (fgt_tracks
+                                ; .inc: the circuits, a sky and a name each) is
+                                ; eleven and sizes nothing in a save block
+SV_PB      = 54                 ; u16 x FGT_N_FIRST (54..65): the career's
                                 ; best lap on each circuit's FIRST visit (track
                                 ; layouts 0..5), in race ticks (1/60 s; 0 = no
                                 ; lap there yet); (revisits) a revisit's is in
@@ -331,9 +337,9 @@ SV_SIZE    = 72                 ; (64 until format 4)
 ; fails) and reads as no revisit best lap anywhere. Erased with the career.
 RV_MAGIC   = 0                  ; 'P', then the save format's version
 RV_SUM     = 2                  ; u16: the magic plus every word from RV_PB on
-RV_PB      = 4                  ; u16 x FGT_N_CIRCUITS: the best lap on each
-                                ; revisit layout (6 + circuit), race ticks
-RV_SIZE    = RV_PB + FGT_N_CIRCUITS * 2
+RV_PB      = 4                  ; u16 x FGT_N_FIRST: the best lap on each of
+                                ; layouts 6..11 (word = layout - 6), race ticks
+RV_SIZE    = RV_PB + FGT_N_FIRST * 2
 SVC_MODEL  = 0                  ; a garage record: model (>= 8: empty)
 SVC_PAINT  = 1
 SVC_PARTS  = 2                  ; 24-bit mask of fitted parts
@@ -416,6 +422,19 @@ FGT_ENDARM_ROLL  = 2            ; the credits roll: the NMI writes US_ENDVOFS
 FGT_PAGE_EVENTS  = 4            ; where EXIT TO MENU lands (fgt_pause.asm)
 FGT_PAGE_RESULTS = 5
 FGT_PAGE_FILE    = 6
+
+; --- (new tracks) a layout's parameter record (main.asm fgt_lparam_tab) --------
+LP_CIRCUIT = 0                  ; its circuit: the name and the sky (0..10)
+LP_REACH   = 1                  ; the waypoint box's reach, texels (Chebyshev)
+LP_FLAGS   = 2                  ; LPF_*
+LP_PHYS    = 3                  ; the road's physics profile (phase 2: 0 tarmac,
+                                ; 1 cobble, 2 ice)
+LP_PLAIN   = 4                  ; the tile a knocked cone's cell is redrawn as
+LP_REC     = 8                  ; bytes a layout (three spare)
+LPF_STRICT = 1 << 0             ; strict gates: no lost-line seek; OFF COURSE,
+                                ; then the rescue (FGT_STRICT_*)
+LPF_CONES  = 1 << 1             ; cones on the floor (SURF_CONE): fgt_cones.asm
+LPF_WATER  = 1 << 2             ; water on the floor (SURF_WATER): phase 2
 
 ; --- the race's fixed rules -------------------------------------------------
 FGT_SEEK_LOOK  = 24             ; a car that has lost the line looks this many

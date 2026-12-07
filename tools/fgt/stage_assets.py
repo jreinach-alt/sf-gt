@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 TOOLS = ROOT / "tools" / "fgt"
-N = 6                     # circuits: one sky each
+N = 11                    # circuits: one sky each (new tracks: 0..10)
 N_LAYOUTS = 12            # (revisits) track layouts: art/fgt/tracks/track_defs.py
 
 
