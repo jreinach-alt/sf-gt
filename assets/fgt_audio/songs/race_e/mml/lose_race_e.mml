@@ -1,42 +1,49 @@
-#Title Lose - Next Time
+#Title Lose - Ridge Road
 #Game SUPERFORGE GT
-#Composer SuperForge (original; every sample synthesised)
-#Tempo 54
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 64
 
-; Consolation sting: 108 BPM, two bars (about 4 s).  No loop point.
-; A falling line over a minor ninth and a dominant ninth that settles on a
-; major ninth chord: disappointed, not defeated.
+; PINE RIDGE's consolation sting, in the race song's key (D major), half-time: the bass
+; falls by semitones, D - C sharp - C - B - B flat, under a held D chord, through G and
+; G minor (the borrowed iv) to D with a ninth; the horn follows it down, 3 - 2 - 1, then
+; 6 - flat 6 - 5.  One tom, one soft cymbal.  The last chord fades.  3 bars, 4.6 s with
+; the fade.  No loop point.
+;
+; A French horn lead   B bass   C tom   D cymbal   E guitar   F piano chords
+; G cornet (ducked by effects)
 
-#EchoLength 128
-#EchoVolume 36
-#EchoFeedback 52
-#FirFilter 80 32 12 4 0 0 0 0
+#EchoLength 96
+#EchoVolume 34
+#EchoFeedback 46
+#FirFilter 96 24 8 0 0 0 0 0
 
-@horn lead_saw_round adsr 12 7 7 0
-@hsin sine adsr 12 7 7 0
-@vib bell
-@bass bass_finger
-@M chord_maj7
-@m chord_m7
-@o chord_m7b5
-@str brass adsr 10 2 6 4
+@tp brass adsr 11 7 7 0
+@horn lead_soft adsr 11 7 7 0
+@bass bass_finger adsr 14 7 7 8
+@gr guitar_mute adsr 15 7 5 14
+@q chord_quartal adsr 13 7 7 6
+@m chord_m7 adsr 13 7 7 6
+@t tom
+@cr cymbal adsr 12 7 7 12
 
-A @horn V25 p58 E1 l8 MP14,3,10
-A o5 f4 e d e4. d | c2. r4
+A @horn V80 p58 E1 MP14,10,60
+A o5 f+2 e4 d4 | o4 b4 b-4 a2 & Vs-74,168 w1
 
-; the horn line: the race's saxophone, soft, in unison with the game's own sine (resident with
-; the effects) on D, free in this sting -- the pair is as round as the horn above 3 kHz
-D @hsin V86 p64 E1 l8 MP14,3,10
-D o5 f4 e d e4. d | c2. r4
+B @bass V135 p64
+B o2 d2 c+4 c4 | o1 b4 b-4 o2 d2 & Vs-129,168 w1
 
-B @vib V87 p84 E1 l8
-B o5 r2 r4 r g | >e2. r4
+C V90 p64
+C @t s3,1
 
-C @bass V150 p64
-C o2 d2 g2 | c2. r4
+D V60 p76 E1
+D r1 r2 @cr s2,2 ^2
 
-E V118 p42 E1
-E o3 @M f2 @o b2 | @m e2. r4
+E @gr V165 p88 E1
+E o4 d4 a4 f+4 a4 | d4 d4 o3 a8 o4 d8 f+4 & Vs-159,168 w1
 
-F @str V83 p88 E1
-F o4 a2 b2 | g2. r4
+F V130 p40 E1
+F @m o3 b1 | o4 e4 o3 g4 @q e2 & Vs-124,168 w1
+
+G @tp V34 p76 E1 MP12,10,60
+G o4 a1 | g2 f+2 & Vs-28,168 w1

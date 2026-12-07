@@ -1,0 +1,219 @@
+{
+ "song": "lose_race_e",
+ "key": "D major",
+ "tonic": "D",
+ "tempo_bpm": 156.2,
+ "meter": "4/4",
+ "phrases": [
+  {
+   "name": "lose lead",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "the whole sting",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "3",
+    "2",
+    "1",
+    "6",
+    "b6",
+    "5"
+   ],
+   "durations_beats": [
+    2.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    -2,
+    -2,
+    -3,
+    -1,
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "3",
+     "semitones_above_tonic": 4,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 0.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 3.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "6",
+     "semitones_above_tonic": 9,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 4.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 70,
+     "start_beats": 5.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 6.0,
+     "duration_beats": 6.0
+    }
+   ]
+  },
+  {
+   "name": "lose cornet",
+   "part": "counter-line",
+   "voice": "trumpet",
+   "where": "the whole sting",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "4",
+    "3"
+   ],
+   "durations_beats": [
+    4.0,
+    2.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    -2,
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 0.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 67,
+     "start_beats": 4.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "3",
+     "semitones_above_tonic": 4,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 6.0,
+     "duration_beats": 6.0
+    }
+   ]
+  },
+  {
+   "name": "lose bass (the falling chromatic line)",
+   "part": "bass",
+   "voice": "upright bass",
+   "where": "the whole sting",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "7",
+    "b7",
+    "6",
+    "b6",
+    "1"
+   ],
+   "durations_beats": [
+    2.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    -1,
+    -1,
+    -1,
+    -1,
+    4
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 0.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "7",
+     "semitones_above_tonic": 11,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 36,
+     "start_beats": 3.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "6",
+     "semitones_above_tonic": 9,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 4.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 1,
+     "midi_c4_60": 34,
+     "start_beats": 5.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 6.0,
+     "duration_beats": 6.0
+    }
+   ]
+  }
+ ]
+}

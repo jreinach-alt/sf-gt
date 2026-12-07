@@ -11,28 +11,28 @@ FGT_STING_BANKS = 8
 ;; NTSC win  race_b 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 414 frames
 ;; NTSC win  race_c 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 414 frames
 ;; NTSC win  race_d 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 414 frames
-;; NTSC win  race_e 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 414 frames
+;; NTSC win  race_e 672 ticks x 64 x 125 us = 5376 ms, + 500 ms: 354 frames
 ;; NTSC win  race_f 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 414 frames
 ;; NTSC lose race_a 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
 ;; NTSC lose race_b 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
 ;; NTSC lose race_c 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
 ;; NTSC lose race_d 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
-;; NTSC lose race_e 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
+;; NTSC lose race_e 576 ticks x 64 x 125 us = 4608 ms, + 500 ms: 307 frames
 ;; NTSC lose race_f 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 297 frames
 ;; PAL  win  race_a 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
 ;; PAL  win  race_b 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
 ;; PAL  win  race_c 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
 ;; PAL  win  race_d 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
-;; PAL  win  race_e 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
+;; PAL  win  race_e 672 ticks x 64 x 125 us = 5376 ms, + 500 ms: 294 frames
 ;; PAL  win  race_f 384 ticks x 133 x 125 us = 6384 ms, + 500 ms: 345 frames
 ;; PAL  lose race_a 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
 ;; PAL  lose race_b 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
 ;; PAL  lose race_c 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
 ;; PAL  lose race_d 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
-;; PAL  lose race_e 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
+;; PAL  lose race_e 576 ticks x 64 x 125 us = 4608 ms, + 500 ms: 256 frames
 ;; PAL  lose race_f 192 ticks x 185 x 125 us = 4440 ms, + 500 ms: 248 frames
 
-  .word 0, 0, 414, 414, 414, 414, 414, 414  ; NTSC win
-  .word 0, 0, 297, 297, 297, 297, 297, 297  ; NTSC lose
-  .word 0, 0, 345, 345, 345, 345, 345, 345  ; PAL win
-  .word 0, 0, 248, 248, 248, 248, 248, 248  ; PAL lose
+  .word 0, 0, 414, 414, 414, 414, 354, 414  ; NTSC win
+  .word 0, 0, 297, 297, 297, 297, 307, 297  ; NTSC lose
+  .word 0, 0, 345, 345, 345, 345, 294, 345  ; PAL win
+  .word 0, 0, 248, 248, 248, 248, 256, 248  ; PAL lose

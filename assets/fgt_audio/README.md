@@ -17,7 +17,9 @@ library (`library/`):
   swap left them; `title` as the recomposed title the owner chose (int24:
   six voices derived from the library, `library/README.md`); and the six
   race songs as the composer recomposed them to fit, each with its own `win`
-  and `lose` (`race_f`: SAKURA RING's J-pop song, int24).
+  and `lose` (`race_f`: SAKURA RING's J-pop song, int24; `race_e`: PINE
+  RIDGE's guitar-pop song with its own two stings, a preview for the owner's
+  ear, `songs/race_e/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -266,12 +268,14 @@ ROM.
 | `race_b` | race | `race_b` / `win` / `lose` | 42,865 | 1,208 / 276 / 150 | 16,384 / 12,288 / 16,384 | 751 / 5,779 / 1,809 |
 | `race_c` | race | `race_c` / `win` / `lose` | 43,095 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,489 / 5,549 / 1,599 |
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
-| `race_e` | race | `race_e` / `win` / `lose` | 44,012 | 1,606 / 276 / 166 | 12,288 / 12,288 / 16,384 | 3,302 / 4,632 / 646 |
+| `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 
-The export: 341,993 B compiled, 115,552 B in ROM (int24: the title's
+The export: 340,359 B compiled, 116,788 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
-13 KB more although the compiled total is smaller).
+13 KB more although the compiled total is smaller; the PINE RIDGE preview's
+bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
+with the other race banks).
 
 
 | | |
@@ -356,7 +360,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   level instead of 27 %, which fails `tests/test_forge_gt_audio.py`. `garage`
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
-  `race_e` (8.9 ms) and `race_f` (14.25 ms) are written to the same rule.
+  `race_e` (8 ms; the first `race_e` 8.9 ms) and `race_f` (14.25 ms) are
+  written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -371,7 +376,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   timer 90 (11.25 ms, the same 148 BPM): 19 % before, 19 % after. The
   songs between 14 and 16 ms (`race_c`, `race_d`, `race_f`) are under a
   frame and are stopped one step earlier in the ramp, at 32, 32 and
-  32 %; `race_e` (8.9 ms) at 19 %. So "under a frame" keeps the fade
+  32 %; the first `race_e` (8.9 ms) at 19 %. So "under a frame" keeps the fade
   stepwise; about 11 ms or less gets the whole ramp. Neither `race_c`'s nor
   `race_d`'s tick can be shortened without moving its tempo (their timer
   values, 125 and 119, are odd and not a multiple of three).
@@ -418,7 +423,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `win` | 150, A major | 5.6 s, no loop | victory sting |
 | `lose` | 108, D minor → C major | 4 s, no loop | consolation sting |
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
-| `race_e` | 141 in 12/8, D mixolydian | 2-bar intro + 54.5 s loop | mountain road |
+| `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
@@ -485,15 +490,25 @@ A♭ – B♭ – C (the cadence the title's anthem arrives on) and a drum fill,
 the loop keeps turning. Only six channels are used — the credit tick plays
 constantly on this screen.
 
-**`race_e`** — PINE RIDGE. The only song in compound time: a 12/8 shuffle at
-141, every beat rolling in three, in D mixolydian. Finger bass on the
-long-short shuffle, power-guitar pushes into beat three, muted-guitar
-triplets. The theme is a horn call on the round brass — a held note, a
-dip to the fifth below and a climb — stated over D – D – C – G and sequenced
-down onto the C chord; the second time a harmony line joins and the last
-phrase climbs to A. The lift is long notes on the round saw over G – A – Bm.
-Then B minor: a three-note rising call on the round pulse with half of every
-bar left empty, up the A chord into a tom fill.
+**`race_e`** — PINE RIDGE, in the manner of 1960s British guitar pop: "a
+driving and English country roads vibe" (this replaced the first `race_e`,
+the 12/8 shuffle in D mixolydian at 141; `songs/race_e/CHANGES.md`). 156,
+straight eighths, D major. The verse is a riff, bass and riff guitar an
+octave apart, whose flat seventh pushes on the "and" of two, over D – D – C –
+D – D – D – C G – D; a soft trumpet chants above it, off the beat. The chorus
+lifts without easing off: the trumpet up a register in long notes, on the
+beat, over G(add9) – D(sus4→3) twice, then G – E (the major II) – A(sus4) – A,
+the bass in a two-beat gallop, tambourine sixteenths, the same back-beat. Two
+bars of the riff link it to the second verse, where a cornet answers in the
+gaps. The bridge gives the tune to the French horn and holds D in the bass
+under D – C – G – D with piano chords off the beat, then turns through F (the
+flat III) – C – G – A; a guitar lead takes eight bars of the verse, one
+two-bar idea three times; the chorus again; and two bars of stop-time hits on
+C and A with a drum fill send it back to the verse, the loop left open on the
+dominant. Its `win` (half a bar of the riff, C – G – D with the fourth held
+and resolved, a tambourine roll, a cold stop) and `lose` (the bass falling by
+semitones under a held D chord, through G minor, to D) are written in the
+same key and tempo on the same voices.
 
 **`race_f`** — SAKURA RING, as a pop song in the Japanese manner (this
 replaced the first `race_f`, in B♭ at 175; `songs/race_f/CHANGES.md`). 176,

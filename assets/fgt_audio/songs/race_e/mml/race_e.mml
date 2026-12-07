@@ -1,134 +1,191 @@
-#Title Race E - Switchback
+#Title Race E - Ridge Road
 #Game SUPERFORGE GT
-#Composer SuperForge (original; every sample synthesised)
+#Composer SuperForge (original)
 #ZenLen 192
-#Tempo 140
+#Timer 64
 
-; PINE RIDGE, the mountain road: 141 BPM in 12/8 (a rolling shuffle -- every
-; beat is three), D mixolydian.  The only race song in compound time.
-; 2-bar intro (the band riff), then a 32-bar loop (54.5 s):
-;   A   8 bars  a horn-call theme on the round brass over D - D - C - G
-;   A'  8 bars  the theme with a harmony line; its last phrase climbs to A
-;   B   8 bars  the lift: long notes on the round saw over G - A - Bm
-;   C   8 bars  B minor: a three-note rising call on the round pulse, half
-;               of every bar left empty, then up the A chord into a fill
+; PINE RIDGE, the forest and mountain road: a race song in the manner of 1960s British
+; guitar pop.  156 BPM, straight eighths, D major (the verse leans on the flat seventh,
+; C; the chorus on the major II, E, before the dominant).
 ;
-; A lead  B finger bass  C kick/snare/toms  D hats  E power guitar
-; F muted guitar (triplets)  G lead harmony  H tambourine
-; (G and H are ducked by sound effects -- the engine note lives on H for the
+; 4-bar intro (the riff alone, then the band), then a 52-bar loop (79.9 s):
+;   verse 1     8 bars  the riff, bass and guitar an octave apart, over D - D - C - D -
+;                       D - D - C G - D; a soft trumpet chants above it, off the beat
+;   chorus 1    8 bars  the lift: the trumpet up a register, in long notes on the beat,
+;                       over G(add9) - D(sus4-3) twice, then G - E - A(sus4) - A; the
+;                       bass in a two-beat gallop, tambourine sixteenths, the back-beat
+;                       kept
+;   link        2 bars  the riff again, the cornet on its flat-seventh push
+;   verse 2     8 bars  the verse, the cornet answering in the gaps
+;   bridge      8 bars  D - C - G - D over a held D in the bass, piano chords off the
+;                       beat; then F (the flat III) - C - G - A
+;   riff break  8 bars  a guitar lead over the verse: one two-bar idea, three times
+;   chorus 2    8 bars  the chorus again
+;   turnaround  2 bars  two stop-time hits on C, one on A, a drum fill; back to verse 1
+;
+; A lead (trumpet; French horn in the bridge; guitar in the riff break)
+; B bass   C kick, snare, toms   D hats, tambourine, cymbals   E rhythm guitar
+; F riff guitar; the piano chords in the chorus and bridge
+; G cornet: punches, answers, the line under the chorus   H tambourine, claps
+; (G and H are ducked by sound effects -- the engine note holds one of them for the
 ; whole race -- so nothing structural is on them.)
 ;
-; ZenLen 192: an 8.9 ms tick, under one video frame (the game's music fades
-; are applied on song ticks).  In l12 a triplet eighth is 16 ticks; "6" is
-; two of them, "4" a beat, "1" a bar.
+; Tick 8 ms, under one video frame (the game's music fades are applied on song
+; ticks).  Every pitched part rests through the turnaround's last beats, so no note or
+; release tail is held over the jump back to verse 1.
 
 #EchoLength 96
 #EchoVolume 28
 #EchoFeedback 34
 #FirFilter 96 24 8 0 0 0 0 0
 
-@brs brass adsr 14 7 7 0
-@saw lead_saw_round adsr 14 7 7 0
-@pls lead_pulse_round adsr 14 7 7 0
+@tp brass adsr 13 7 7 0
+@horn lead_soft adsr 12 7 7 0
+@gl guitar_mute adsr 15 7 7 12
 @bass bass_finger adsr 15 7 7 14
 @pw gtr_power adsr 15 7 6 18
-@gtr guitar_mute
+@gm guitar_mute adsr 15 7 4 22
+@gr guitar_mute adsr 15 7 5 18
+@q chord_quartal adsr 14 7 6 12
+@m chord_m7 adsr 14 7 6 12
 @k kick
 @s snare gain F116
 @t tom
+@c clap gain F100
 @h hat_closed gain F127
-@g shaker gain F60
-@oh cymbal adsr 15 7 7 26
+@g shaker gain F110
+@tb shaker gain F127
+@oh cymbal adsr 15 7 7 27
 @cr cymbal adsr 15 7 7 16
 
-; ---- the band riff (one bar on D), bass and power guitar in unison ----
-!rf o2 l12 d6 d a6 >c d6 <a >c6 <a
-; ---- bass: the shuffle, one bar on D2, moved with the driver transpose ----
-!bs o2 l12 d6 d d6 d d6 d >d6 <a
-!bp o2 l12 d d d d d d d d d >d <a d
-; ---- power guitar: beat 1, a push into beat 3, beat 4 ----
-!pa o2 l12 d4 r6 d ^4 d4
-; ---- muted guitar triplets on D3: major shape, minor shape ----
-!gj o3 l12 d a f+ a d a f+ a >d <a f+ a
-!gn o3 l12 d a f a d a f a >d <a f a
-; ---- drums ----
-!da @k s0,4 @s s0,6 @k s0,12 @k s0,6 s0,12 @s s0,4
-!db @k s0,6 s0,12 @s s0,4 @k s0,6 s0,12 @s s0,6 @k s0,12
-!dx @k s0,4 @s s0,6 s0,12 @t s0,12 s0,12 s1,12 s1,12 s2,12 s2,12
-!dr @k s0,6 @s s0,12 s0,6 s0,12 @t s0,12 s0,12 s0,12 s1,12 s1,12 @s s1,12
-!hh l12 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 V33 @oh N30 V165
-!hc l12 @cr s1,4 @h s0,6 @g s0 @h s0,6 @g s0 @h s0,6 V33 @oh N30 V165
+; ---- the riff: one copy for the bass and (an octave up, by the driver transpose) the riff guitar
+!r1 o2 d8 d8 a8 o3 c4 o2 b8 a8 f16 f+16
+!r2 o2 d8 d8 a8 o3 c4 d8 r8 o2 a8
+!rv !r1 !r2 o2 c8 c8 g8 b-4 a8 g8 e8 !r2
+!rw !r1 !r2 o3 c8 c8 o2 g8 o3 c8 o2 g8 g8 b8 a8 | o3 d8 d8 o2 a8 o3 d4 r8 o2 e8 f+8
+; ---- bass: the chorus gallop
+!bc o2 g4. g8 d4. d8 | d4. d8 a4. f+8 | g4. g8 d4. d8 | d4. d8 a4. a8
+!bc o2 g4. g8 o3 d4. o2 b8 | e4. e8 b4. g+8 | a4. a8 e4. e8 | a4. a8 a8 b8 o3 c+8 o2 a8
+; ---- rhythm guitar: arpeggios on D, C and G; the chorus
+!jd o3 a8 o4 d8 f+8 d8 o3 a8 o4 d8 f+8 d8
+!jc o3 g8 o4 c8 e8 c8 o3 g8 o4 c8 e8 c8
+!jg o3 g8 b8 o4 d8 o3 b8 g8 b8 o4 d8 o3 b8
+!jv !jd !jd !jc !jd !jd !jd o3 g8 o4 c8 e8 c8 o3 g8 b8 o4 d8 o3 b8 !jd
+!jx o3 g8 o4 d8 a8 d8 o3 b8 o4 d8 a8 d8 | o3 a8 o4 d8 g8 d8 o3 a8 o4 d8 f+8 d8 | o3 g8 o4 d8 a8 d8 o3 b8 o4 d8 a8 d8 | o3 a8 o4 d8 g8 d8 o3 a8 o4 d8 f+8 d8
+!jx o3 g8 o4 d8 b8 d8 o3 g8 o4 d8 b8 d8 | o3 e8 b8 o4 g+8 o3 b8 e8 o4 d8 g+8 d8 | o3 a8 o4 d8 e8 d8 o3 a8 o4 d8 e8 d8 | o3 a8 o4 c+8 e8 c+8 o3 a8 o4 c+8 e8 g8
+; ---- the piano chords of the chorus (quartal on A = G add9 and D sus4; minor 7th on B = D6)
+!kc @q o3 a1 | a2 @m b2 | @q a1 | a2 @m b2 | @q a1 | f+1 | e1 | b2. r4
+; ---- leads: the verse and the chorus (trumpet)
+!lv @tp MP14,9,29 r8 o4 a8 a8 o5 c8 o4 a4 f+8 a8 | ^4 r2. | r8 g8 g8 b-8 g4 e8 g8 | f+4. r2 ^8 | r8 a8 a8 o5 c8 d4 c8 o4 a8
+!lc @tp MP14,9,29 o5 d2 o4 b4 o5 d4 | e4 d4 o4 a2 | o5 d2 o4 b4 o5 d4 | e2 f+4. r8
+!lc o5 g2 e4 d4 | e2 d4 o4 b4 | o5 d1 | c+4 e2 r4
+; ---- the cornet under the chorus
+!gc @tp MP12,9,32 r1 | r2 o4 f+4 a4 | r1 | r1 | b2 g4 b4 | g+2 b4 g+4 | a1 | a4 o5 c+2 r4
+; ---- drums
+!da @k s0,4 @s s0,8 @k s0,8 s0,4 @s s0,4
+!db @k s0,4 @s s0,8 @k s0,8 r8 @k s0,8 @s s0,4
+!dp @k s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 @k s0,8
+!dx @k s0,4 @s s0,8 @k s0,8 s0,4 @s s0,8 s0,8
+!dy @k s0,4 @s s0,8 @k s0,8 @s s0,8 @t s0,8 s1,8 s2,8
+!hh @h s0,8 s1,8 @tb s0,8 @h s1,8 s0,8 s1,8 @tb s0,8 @h s1,8
+!ho @h s0,8 s1,8 @tb s0,8 @h s1,8 s0,8 s1,8 @tb s0,8 V32 @oh N30,8 V180
+!hc V130 @cr s1,4 V180 @tb s0,8 @h s1,8 s0,8 s1,8 @tb s0,8 @h s1,8
+!hs [@h s0,16 @g s0,16]8
+!hx V130 @cr s1,4 V180 [@h s0,16 @g s0,16]6
+!hv !hc !hh !hh !ho !hh !hh !hh !ho
+!hw !hx !hs !hs !hs !hs !hs !hs !hs
 
 ; ================= A: lead =================
-A @brs V41 p58 E1 l12 MP16,8,26
-A r1 r1
+A V62 p58 E1
+A r1 r1 r1 r1
 A L
-A @brs V41 MP16,8,26
-A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
-A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 e g6 e c4 | d2 r2
-A o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
-A >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c6 e g6 a ^4 g4 | a2 r2
-A @saw V58 MP16,8,26
-A o5 g2 ^6 a b4 | a2 ^6 b >c+4 | d2. <b4 | f+2 r2
-A g2 ^6 a b4 | a2 ^6 b >c+4 | d2. r4 | c+2 r2
-A @pls V84 MP16,8,26
-A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >d f+ ^4 r4 | e2 r2
-A o4 r4 b >d f+ ^4 r4 | <r4 b >d g ^4 r4 | <r4 a >c+ e ^4 a4 | ^2 r2
+A V62 !lv
+A @tp MP14,9,29 o4 a4 r4. a8 b8 o5 c8 | c4. o4 g8 b4 a8 b8 | a2 r2
+A V51 !lc r1 r1
+A V62 !lv
+A @tp MP14,9,29 o4 a4 r4. a8 b8 o5 c8 | e4. c8 d4 o4 b8 g8 | a8 o5 d4. r2
+A V50 @horn MP14,9,29 o5 f+4. e8 d2 | e4. d8 c2 | d4. o4 b8 g2 | a2. r4
+A o4 a4 o5 c4 f2 | e4. d8 c2 | d4. c8 o4 b2 | o5 c+4 e2 r4
+A V158 @gl MP12,9,29 r4 o4 a8 o5 c8 d2 | f8 f+4. d4 r4 | r4 o4 g8 b-8 o5 c2 | d8 f+4. o4 a4 r4
+A r4 o4 a8 o5 c8 d4 f+4 | g8 f+4. d4 r4 | e4 c4 d4 o4 b4 | o5 d2 r2
+A V51 !lc r1 r1
 
 ; ================= B: bass =================
-B @bass V125 p64
-B _0 !rf !rf
+B @bass V120 p64
+B !r1 !r2 !r1 !r2
 B L
-B [_0 !bs !bs _-2 !bs _-7 !bs ]3 _0 !bs !bs _-2 !bs _-5 !bs
-B _-7 !bp _-5 !bp _-3 !bp !bs _-7 !bp _-5 !bp _0 !bp _-5 !bs
-B _-3 !bs _-7 !bs _0 !bs _-5 !bs _-3 !bs _-7 !bs _-5 !bp !bs
+B !rv !rw !bc !r1 !r2 !rv !rw
+B [o2 d8]32 ; the bridge: a held D
+B o2 f4. f8 o3 c4. c8 | c4. c8 o2 g4. g8 | g4. g8 o3 d4. o2 b8 | a8 a8 a8 a8 a8 b8 o3 c+8 o2 a8
+B !rv !rw !bc
+B o3 c16. r32 r4 c8. r16 r4. | o2 a8. r16 r2.
 
 ; ================= C: kick / snare / toms =================
-C V110 p64
-C !da !dx
+C V104 p64
+C r1 r1 !da !dy
 C L
-C [!da !db !da !db !da !db !da !dx ]2
+C [!da !db ]3 !da !dy
+C [!dp ]7 !dx
+C !da !db
 C [!da !db ]3 !da !dx
-C [!da !db ]3 !da !dr
+C [!dp ]7 !dy
+C [!da !db ]3 !da !dy
+C [!dp ]7 !dx
+C @k s0,8 r4 @k s0,8 r2 | @k s0,4 @s s0,4 @t s0,8 s1,8 @s s0,8 s0,8
 
-; ================= D: hats / cymbals =================
-D V165 p76
-D !hc !hh
+; ================= D: hats / tambourine / cymbals =================
+D V180 p76
+D @h s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 !hc !ho
 D L
-D [!hc [!hh ]7]4
+D !hv !hw !hh !ho !hv !hw !hv !hw
+D V130 @cr s1,8 r4 V180 @h s0,8 r2 | V130 @cr s1,4 r2. V180
 
-; ================= E: power guitar =================
-E @pw V72 p40
-E _0 !rf !rf
+; ================= E: rhythm guitar =================
+E @gm V165 p88 E1
+E r1 r1 !jd !jd
 E L
-E [_0 !pa !pa _-2 !pa _+5 !pa ]3 _0 !pa !pa _-2 !pa _+7 !pa
-E _0 o2 g1 a1 b1 b1 g1 a1 >d1 <a1
-E _+9 !pa _+5 !pa _0 !pa _+7 !pa _+9 !pa _+5 !pa _+7 !pa _0 o2 a4 r2.
+E @gm V165 !jv
+E @gr V190 !jx
+E @gm V165 !jd !jd !jv
+E @gr V190 !jd !jc !jg !jd o3 a8 o4 c8 f8 c8 o3 a8 o4 c8 f8 c8 !jc o3 g8 o4 d8 g8 d8 o3 g8 b8 o4 d8 o3 b8 | a8 o4 c+8 e8 c+8 o3 a8 o4 c+8 e8 c+8
+E @gm V165 !jv
+E @gr V190 !jx
+E @gm V165 o4 e16. r32 r4 e8. r16 r4. | e8. r16 r2.
 
-; ================= F: muted guitar triplets =================
-F @gtr V120 p88 E1
-F r1 r1
+; ================= F: riff guitar; the piano chords =================
+F @pw V62 p40
+F _+12 !r1 !r2 !r1 !r2
 F L
-F [_0 !gj !gj _-2 !gj _-7 !gj ]3 _0 !gj !gj _-2 !gj _-5 !gj
-F _-7 !gj _-5 !gj _-3 !gn !gn _-7 !gj _-5 !gj _0 !gj _-5 !gj
-F _-3 !gn _-7 !gj _0 !gj _-5 !gj _-3 !gn _-7 !gj _-5 !gj !gj
+F @pw V62 _+12 !rv !rw
+F _0 V98 E1 !kc
+F @pw V62 E0 _+12 !r1 !r2 !rv !rw
+F _0 V98 E1 r8 @m o3 b16 r16 r8 b16 r16 r8 b16 r16 r8 b16 r16 | r8 a16 r16 r8 a16 r16 r8 a16 r16 r8 a16 r16 | r8 o4 e16 r16 r8 e16 r16 r8 e16 r16 r8 e16 r16 | r8 o3 b16 r16 r8 b16 r16 r8 b16 r16 r8 b16 r16
+F @m o4 d2 d2 | o3 a2 a2 | o4 e8. r16 r4 e8. r16 r4 | @q o3 b2. r4
+F @pw V62 E0 _+12 !rv !rw
+F _0 V98 E1 !kc
+F @pw V62 E0 o4 c16. r32 r4 c8. r16 r4. | o3 a8. r16 r2.
 
-; ================= G: lead harmony (ducked by sound effects) =================
-G @brs V36 p76 E1 l12
-G r1 r1
+; ================= G: cornet (ducked by sound effects) =================
+G @tp V42 p76 E1
+G r1 r1 r4. o5 c8. r16 r4. | r4. c8. r16 d16 r16 r4
 G L
-G @brs V26 p70 MD+14 MP16,8,26 ; A: a second trumpet 14 cents sharp under the theme, the section
-G o5 d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 <g >c6 d e4 | d4 ^6 <b g4 r4
-G >d4 ^6 <a >d6 e f+4 | a4 ^6 f+ e6 d r4 | c4 ^6 e g6 e c4 | d2 r2
-G MD0 MP0 p76
-G @brs V25 o4 f+4 ^6 f+ f+6 g a4 | >f+4 ^6 d c6 <a r4 | g4 ^6 e g6 g >c4 | <b4 ^6 g d4 r4
-G f+4 ^6 f+ f+6 g a4 | >f+4 ^6 d c6 <a r4 | g6 >c e6 e ^4 e4 | e2 r2
-G @saw V36 o5 d2 ^6 f+ g4 | e2 ^6 g a4 | b2. f+4 | d2 r2
-G d2 ^6 f+ g4 | e2 ^6 g a4 | a1 | a2 r2
-G [r1]8
+G @tp r1 | r2 ^8 o4 a16 r16 o5 d16 r16 r8 | r1 | r2 ^8 o4 a16 r16 o5 d16 r16 r8 | r1 | r1 | r1 | r2 ^8 o4 a16 r16 o5 d16 r16 r8
+G V30 !gc
+G V42 @tp r4. o5 c8. r16 r4. | r4. c8. r16 d16 r16 r4
+G r1 | r2 o4 f+8 a8 o5 d8. r16 | r1 | r2 o4 a8 f+8 d8. r16 | r1 | r1 | r1 | r2 f+8 a8 o5 d8. r16
+G V30 r1 | r1 | r1 | r1 | o5 c8. r16 r2. | r1 | r1 | o4 a4 o5 c+2 r4
+G V42 r1 | r2. o4 a16 r16 o5 d16 r16 | r1 | r2. o4 a16 r16 o5 d16 r16 | r1 | r2. o4 a16 r16 o5 d16 r16 | r1 | r2 ^8 o4 a16 r16 o5 d16 r16 r8
+G V30 !gc
+G V42 @tp o4 g16. r32 r4 g8. r16 r4. | o5 c+8. r16 r2.
 
-; ================= H: tambourine (ducked by sound effects) =================
-H V80 p30
-H r1 r1
+; ================= H: tambourine, claps (ducked by sound effects) =================
+H V70 p30
+H r1 r1 [r8 @g s1,8]8
 H L
-H @g l12 [[s1,6 s1]4]32
+H [r8 @g s1,8]32
+H [r4 @c s0,4]16
+H [r8 @g s1,8]40
+H [r4 @c s0,4]16
+H [r8 @g s1,8]32
+H [r4 @c s0,4]16
+H r1 r1

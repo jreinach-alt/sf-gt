@@ -557,3 +557,65 @@ name; the RESULTS board and record tests live in
 is easy to misread as a pass. Ran laptimes in full and the frontend's
 battery / save / uninitialised-read tests instead. Briefs should name the
 module that holds a feature's tests. About 2 minutes.
+
+## pine ridge song: a new race_e and its stings, a preview (2026-12-06)
+
+Tags: clunky / easy / surprise; HIGH / MEDIUM / LOW as in the sections above.
+
+### The library has no bright guitar and no plain chord (surprise, MEDIUM)
+
+The brief's style wants a jangly rhythm guitar and piano triads. The
+library's `electric_guitar` holds almost nothing above 3 kHz once its pick
+attack is over (about −40 dB of its energy, at any octave), and the only
+chords are the electric-piano seventh and quartal voicings. Neither is in
+`library/README.md` or `BANK_TOOL.md`; a composer finds out by rendering
+single notes. The song works around both (the brightness comes from the
+tambourine and the trumpet; the quartal and minor-7th samples are played
+as add9, sus4 and sixth chords), but the first two drafts measured 5 to
+8 dB under every other race song in the 4 kHz octave before the cause was
+clear. A table of each library voice's level above 3 kHz per octave, kept
+beside the library, would have saved about 30 minutes. (The sakura
+composer filed the chord half of this.)
+
+### `#Timer` cannot go under 64 (surprise, LOW)
+
+With `#ZenLen 192` (the tick the fades want) the fastest tempo is
+156.25 BPM; the first draft asked for timer 63 and the compiler refused it
+by name. 157 to 160 BPM needs `#ZenLen 144` and a 10.5 ms tick. One line in
+`BANK_TOOL.md` on the tempo grid each `ZenLen` gives would do.
+
+### A subroutine call straight before a loop's `]` is read as part of its name (clunky, LOW)
+
+`[!da !db]3` fails with "cannot find subroutine: !db]3"; it wants
+`[!da !db ]3`. The message names the token, so it cost a minute.
+
+### `fgt-render` starts its first tick 12 ms into the file (surprise, LOW)
+
+The earlier composers' scripts assume 20 ms. A loop-seam check that read
+"the last 20 ms before the jump" with that offset saw the next pass's first
+note and reported a held tail that was not there. Measured from the first
+sample above the floor instead. About 10 minutes.
+
+### The worktree guard refuses compound commands that name outside paths (clunky, MEDIUM, recurring)
+
+Third composer to file it: the deliverable folder is outside the worktree,
+so heredocs and `cd X && ...` lines that touch it are refused, and so is any
+line that names `git` beside another command. Every scratch script had to
+be written as a file first. About 15 minutes over the sprint.
+
+### The sting-length table follows new stings by itself (easy, LOW: a win)
+
+`banks_export/fgt_sting_frames.inc` (the MUSIC TEST page's replay lengths)
+is written by `audio_banks.py export` from each bank's own sting data, so
+two new stings of new lengths needed no hand edit and
+`tests/test_forge_gt_musictest.py` held.
+
+### A sting's echo length is the bank's ceiling, and a new sting can lower it (easy, LOW: a win)
+
+`BANK_TOOL.md` gives every race bank's budget with `lose`'s 128 ms echo as
+fixed. A `lose` written for this bank with a 96 ms echo raised the bank's
+room for samples from 27.9 KB to 30.1 KB.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As in int26: `make` and the bank tool did everything.
