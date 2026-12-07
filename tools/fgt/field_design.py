@@ -95,8 +95,13 @@ START_COST = {
     # GRAND FINAL re-measured on int12's floor and field: the AEGIR LM at its
     # ceiling (late) won by 0.55 s against a 59.73 pole car: 6 x (59.73 - 58.88) - 0.55)
     (0, False): 5.0, (1, False): 3.0, (2, False): 5.8, (3, False): 2.5, (4, False): 3.2,
-    # (new tracks: PRO TROPHY 1's 4.2 was SUNSET BAY's revisit's; on RUNWAY 27
-    # none is measured yet — START_COST_DEFAULT)
+    # (new tracks: PRO TROPHY 1's 4.2 was SUNSET BAY's revisit's. On RUNWAY 27
+    # the field was designed at START_COST_DEFAULT and then raced: the MERIDIAN
+    # GT at its ceiling (late) won by 4.58 s against the 48.03 pole car —
+    # 5 x (48.03 - 46.97) - 4.58 = 0.7 s, the cheapest start of any event (the
+    # corridor is 128 texels of open concrete: nobody is held up). The default
+    # is kept: with 0.7 the window opens downward to 47.41 and the pole car in
+    # it, 48.02, does not move — docs/fgt/design.md "new tracks, phase 1")
     (5, False): 2.5, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
     (10, False): 4.1, (11, False): 4.55,
     # HARD: the earnings model's build, by its quickest driver

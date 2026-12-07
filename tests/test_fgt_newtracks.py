@@ -1024,3 +1024,82 @@ def test_a_wide_line_inside_the_cones_is_never_off_course(course, side):
     assert np.median(off) > 32 and off.max() < 68, \
         f"the line was {np.median(off):.0f} texels off the centre at the median, {off.max():.0f} at the most: " \
         f"not wide-but-legal"
+
+
+# =============================================================================
+# The floor under the car, and a lap's streaming
+# =============================================================================
+def test_a_cone_and_the_cells_round_it_are_road_under_the_car(course):
+    """The surface the race reads under the player's car (CF_SURF, what its
+    grip, pull, sound and dust go by): road on a standing cone's cell, on a
+    knocked one's, on a cell beside one and on plain slab; grass on the grass
+    beyond the fence line, a wall on the fence — and the floor's own code
+    there (US_SRAW) is the cone's 9 and the marked cell's 10."""
+    r = course
+    f = r.floor
+    col, row = runway_cone(f)
+    grass = next((c, rw) for rw in range(row - 40, row + 40) for c in range(col - 40, col + 40)
+                 if f.surf[rw, c] == 2 and (f.surf[rw - 1:rw + 2, c - 1:c + 2] == 2).all())
+    wall = next((c, rw) for rw in range(64, 448) for c in range(64, 448)
+                if f.surf[rw, c] == 4 and (f.surf[rw - 1:rw + 2, c - 1:c + 2] == 4).all())
+    places = [("a cone", (col, row), 0, N.S_CONE), ("beside it", (col + 1, row), 0, N.S_CNEAR),
+              ("plain slab", (col, row - 3), 0, 0), ("grass", grass, 2, 2)]
+    for what, (c, rw), want, raw in places:
+        assert f.surf[rw, c] == raw, (what, int(f.surf[rw, c]))
+        r.put(c * 8 + 4, rw * 8 + 4, HEAD_W)
+        r.step(3)
+        car = r.car()
+        assert (car["X"] >> 3, car["Y"] >> 3) == (c, rw), f"{what}: the car moved off the cell"
+        assert car["SURF"] == want, f"{what}: the race reads surface {car['SURF']} under the car, not {want}"
+        assert r.word("US_SRAW") == raw, f"{what}: the floor's own code read is {r.word('US_SRAW')}, not {raw}"
+    assert (col, row) in r.knocked(), "standing on the cone did not knock it"
+    r.put(col * 8 + 4, row * 8 + 4, HEAD_W)
+    r.step(3)
+    assert r.car()["SURF"] == 0 and r.cell(col, row) == f.plain
+    assert f.surf[wall[1], wall[0]] == 4
+    r.put(col * 8 + 4, (row - 3) * 8 + 4, HEAD_W)
+    r.settle()
+
+
+def test_a_lap_of_runway_27_streams_its_own_floor():
+    """Driven from the grid (the sweep's driver, nudged into the cones now
+    and then; no teleport, no rescue — a session of its own: the streamer
+    leaves stale tiles behind a car that is moved, docs/fgt/HANDOFF.md §4):
+    every second of a lap, every tile the camera can see in the Mode 7 map
+    (VRAM) is layout 6's world's — or, for a cone the car has knocked and
+    the list still holds, the plain slab."""
+    with N.Race(event=EVENT) as r:
+        f = r.floor
+        r.green()
+        st = N.driver_state("late")
+        world = D.world_map(LAYOUT)
+        checks, knocked, was = 0, set(), r.car()
+        lap0 = was["LAP"]
+        for fr in range(7000):
+            pad, _ = N.FS.pad_for(r.g, r.g.cars(), f.path, st)
+            if was["LOST"] < 10 and 200 <= fr % 300 < 216:
+                pad["left"] = True                      # (a nudge toward the cones)
+                pad.pop("right", None)
+            r.step(1, **pad)
+            now = r.car()
+            assert abs(((now["X"] - was["X"] + 2048) & 4095) - 2048) + \
+                abs(((now["Y"] - was["Y"] + 2048) & 4095) - 2048) < 24, f"frame {fr}: the car was rescued"
+            knocked |= set(r.knocked())
+            if fr % 60 == 59:
+                m7 = r.s.vram(r.s.at("ES_V_FGT_M7", "race"), 128 * 128 * 2)
+                listed, pend = set(r.knocked()), r.pending()
+                tiles = D.visible_tiles(D.camera(r.s))
+                bad = []
+                for tx, ty in tiles:
+                    want = f.plain if (tx, ty) in listed else world[ty * 512 + tx]
+                    if m7[N.map_word(tx, ty) * 2] != want and N.map_word(tx, ty) not in pend:
+                        bad.append((tx, ty))
+                assert not bad, \
+                    f"frame {fr}: {len(bad)} of {len(tiles)} visible tiles are not the floor's, e.g. {bad[:5]}"
+                checks += 1
+            was = now
+            if now["LAP"] >= lap0 + 2:
+                break
+        else:
+            raise AssertionError(f"the lap was not finished (waypoint {was['WP']})")
+    assert checks >= 40 and len(knocked) >= 1, (checks, len(knocked))

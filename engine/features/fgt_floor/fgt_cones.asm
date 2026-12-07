@@ -65,10 +65,12 @@ FGTN_EMPTY = (1 << 16) - 1              ; a free entry's key
 FGTN_KEEP  = 56                         ; tiles: an entry is kept this near the
                                         ; window's centre (the window is 64)
 FGTN_SIDE  = 5                          ; texels: the side points
-FGTN_PX    = 14                         ; ...and their pixels on screen
+FGTN_PX    = 22                         ; a knocked cone is born this many pixels
+                                        ; to the side of the car's middle (clear
+                                        ; of its body, which is 24 wide)
 FGTN_FAST  = 13 << 6                    ; 3.25 texels a tick (8.8): under it the
                                         ; side points are read every other tick
-FGTN_UP    = 12                         ; a knocked cone is born this many lines
+FGTN_UP    = 22                         ; a knocked cone is born this many lines
                                         ; above the rear wheels' puffs
 ; the stream window's centre, in tiles (fgt_stream.asm ST_LAST_TX / _TY)
 FGTN_WIN_TX = ES_FGT_ST_HOT + 4
@@ -237,15 +239,22 @@ fgtn_tick_far:
     sta z:RC_ACC                        ; ...and row
     lda a:US_SRAW
     cmp #SURF_CONE
-    bne :+
+    bne @sides
     lda z:RC_SCL
     sta z:RC_STEPX
     lda z:RC_ACC
     sta z:RC_STEPY
-    lda #(128 - 8)
-    sta z:RC_MAG                        ; (where its cone is born on screen)
-    jsr fgtn_cone
+    lda z:US_TICKS                      ; (where its cone is born on screen:
+    lsr                                 ;  beside the car, either side — a cone
+    lda #(128 - 8 - FGTN_PX)            ;  the nose took goes one way or the
+    bcc :+                              ;  other, not over the roof)
+    lda #(128 - 8 + FGTN_PX)
 :   .a16
+    .i16
+    sta z:RC_MAG
+    jsr fgtn_cone
+@sides:
+    .a16
     .i16
     ; a car under FGTN_FAST reads its side points every other tick: the
     ; points are then no farther apart along its path than a fast car's every
