@@ -39,8 +39,11 @@ import trackgeom as TG     # noqa: E402  (int9: a split's profile)
 
 WORLD = G.WORLD_PX
 CELLS = G.WORLD_TILES      # the tile grid
-ROAD, KERB, GRASS, SAND, WALL, START, PIT, DIRT = range(8)
-SURFACE_NAMES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt"]
+ROAD, KERB, GRASS, SAND, WALL, START, PIT, DIRT, WATER, CONE = range(10)
+# (new tracks) 8 water: GREYWALL DAM's reservoir — a car on it is fished out;
+# 9 cone: RUNWAY 27's knock-down cones — one tile each, on the plain slab
+SURFACE_NAMES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt",
+                 "water", "cone"]
 
 
 def rgb555(hexstr):

@@ -1278,6 +1278,17 @@ def theme_plain(sc, cl, F, rng):
 THEMES = {"coast": theme_coast, "alpine": theme_alpine, "city": theme_city,
           "desert": theme_desert, "park": theme_park, "gp": theme_gp}
 
+# (new tracks) one module per new theme — art/fgt/tracks/theme_<name>.py with a
+# `theme(sc, cl, F, rng)` — so the five can be painted side by side; a theme
+# whose module is not written yet falls back to theme_plain (build_scene)
+import importlib as _importlib                                   # noqa: E402
+for _n in ("airport", "oldtown", "autumn", "dam", "glacier"):
+    try:
+        THEMES[_n] = _importlib.import_module("theme_" + _n).theme
+    except ModuleNotFoundError as _e:
+        if _e.name != "theme_" + _n:
+            raise
+
 
 def build_scene(tdef, cl):
     sc = Scene()

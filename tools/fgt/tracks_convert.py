@@ -66,7 +66,8 @@ Image.MAX_IMAGE_PIXELS = None
 FLOOR_PAL_BASE = 48
 FLOOR_COLOURS = 80
 MAX_TILES = 256
-SURFACES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt"]
+SURFACES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt",
+            "water", "cone"]         # (new tracks) 8 water, 9 cone: docs/fgt/newtracks_spec.md
 ROADLIKE = (0, 5, 6, 7)              # surfaces a car is meant to be on (int9: dirt
                                      # is the circuit, not run-off)
 TRACK_SURF = (0, 1, 5, 6, 7)         # tiles touching these weigh more

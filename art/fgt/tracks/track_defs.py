@@ -323,3 +323,135 @@ for _t in TRACKS:
     _t["revisit"] = False
 TRACKS += [revisit(_c) for _c in range(N_CIRCUITS)]
 
+
+
+# --- (new tracks) five new circuits take the revisit layouts 6..10 ------------
+# docs/fgt/newtracks_spec.md. Layout id = circuit id for 0..10; layout 11 stays
+# GRAND CIRCUIT reversed (circuit 5). All five are original layouts — none
+# traces a real circuit. New keys: `half` (a constant corridor half-width),
+# `strict` (laps count only inside the waypoint reach: no lost-line seek),
+# `physics` ("tarmac" | "cobble" | "ice": the road's physics profile for the
+# whole lap), `min_len` (the layout's own minimum lap length), `cones`.
+# WIRED lists the layouts already swapped in; the rest are still the old
+# revisits until their art and engine work lands (phase 2).
+NEW_CIRCUITS = {
+    6: dict(
+        id=6, name="RUNWAY 27", theme="airport", circuit=6,
+        blurb="airfield — a cone course on open concrete: the runway, the Turnpad, the Slalom",
+        half=64.0, strict=True, cones=True, physics="tarmac",
+        pts=[
+            (3400, 3300, 240),    # 0 Threshold: the last corner, onto runway 27
+            (700, 3300, 200),     # 1 the Turnpad, in: the widest 180 in the game
+            (700, 2900, 200),     # 2 the Turnpad, out, onto taxiway Alpha
+            (1250, 2900, 130),    # 3 the Slalom: four gates on the taxiway
+            (1550, 2700, 130),    # 4
+            (1850, 2900, 130),    # 5
+            (2150, 2700, 130),    # 6
+            (2500, 2700, 160),    # 7 Bravo: left, between the cargo stands
+            (2500, 2100, 120),    # 8 left again, across the cargo apron
+            (1500, 2100, 200),    # 9 Cargo Bend
+            (1500, 1200, 280),    # 10 the Apron Sweep, in: round the parked airliners
+            (1900, 800, 280),     # 11 the Apron Sweep, out
+            (3000, 800, 170),     # 12 Tower Corner, under the control tower
+            (3000, 1500, 110),    # 13 Hangar Row: the jog between the hangars
+            (3400, 1900, 110),    # 14
+        ],
+        start=(0, 500),
+    ),
+    10: dict(
+        id=10, name="SEVEN ARCHES", theme="oldtown", circuit=10,
+        blurb="old town — cobbles on the whole lap: brake early, steer smoothly or slide wide",
+        physics="cobble",
+        pts=[
+            (800, 3200, 150),     # 0 the last corner, onto the colonnade straight
+            (3000, 3200, 90),     # 1 the Arch Gate: the braking zone of the lap
+            (3000, 2700, 160),    # 2 Via Sacra kink
+            (2820, 2160, 160),    # 3
+            (2820, 800, 340),     # 4 the Circus sweep: 180 degrees of patience
+            (2140, 800, 340),     # 5
+            (2140, 1700, 100),    # 6 the Fountain: a flick left ...
+            (2225, 1785, 148),    # 7 ... then 225 degrees right round it
+            (2225, 1909, 148),    # 8
+            (2137, 1997, 148),    # 9
+            (2013, 1997, 148),    # 10
+            (1925, 1909, 148),    # 11
+            (1925, 1400, 80),     # 12 out of the piazza
+            (1600, 1400, 80),     # 13 the Scalinata: a sawtooth of alleys
+            (1350, 1150, 80),     # 14
+            (1100, 1400, 80),     # 15
+            (850, 1150, 80),      # 16
+            (640, 1150, 120),     # 17
+            (640, 1900, 300),     # 18 the Aqueduct bend
+            (800, 2380, 300),     # 19
+        ],
+        start=(0, 600),
+    ),
+    8: dict(
+        id=8, name="MAPLE KNOT", theme="autumn", circuit=8,
+        blurb="autumn flatlands — a tight ribbon of hairpins and esses under the viaduct",
+        physics="tarmac",
+        pts=[
+            (900, 900, 110),      # 0 the last corner, onto the start straight
+            (2500, 900, 100),     # 1 hairpin one
+            (2500, 1100, 100),    # 2
+            (2150, 1100, 120),    # 3 the kink
+            (1790, 1220, 120),    # 4
+            (1400, 1220, 90),     # 5 hairpin two
+            (1400, 1400, 90),     # 6
+            (1650, 1400, 110),    # 7 the Orchard esses
+            (1950, 1600, 110),    # 8
+            (2250, 1400, 110),    # 9
+            (2550, 1600, 110),    # 10
+            (2750, 1600, 90),     # 11 hairpin three
+            (2750, 1790, 90),     # 12
+            (1250, 1790, 200),    # 13 the Sickle: opens wide ...
+            (1250, 2075, 85),     # 14 ... and closes tight
+            (2500, 2075, 100),    # 15 hairpin five
+            (2500, 2275, 100),    # 16
+            (900, 2275, 110),     # 17 the return
+        ],
+        start=(0, 400),
+    ),
+    9: dict(
+        id=9, name="GREYWALL DAM", theme="dam", circuit=9,
+        blurb="dam and reservoir — no run-off: the water or the wall",
+        physics="tarmac",
+        pts=[
+            (700, 800, 200),      # 0 the last corner, onto the spillway straight
+            (700, 2900, 140),     # 1 west abutment, onto the crest
+            (1700, 1900, 600),    # 2 the Arch: the dam's crest
+            (2700, 2900, 140),    # 3 east abutment
+            (3400, 2900, 150),    # 4
+            (3400, 2200, 260),    # 5 the cove kink
+            (3220, 1660, 260),    # 6
+            (3220, 800, 180),     # 7 onto the causeway
+            (2300, 800, 70),      # 8 the intake-tower chicane
+            (2200, 900, 70),      # 9
+        ],
+        start=(0, 500),
+    ),
+    7: dict(
+        id=7, name="ICE MIRROR", theme="glacier", circuit=7,
+        blurb="frozen lake — the car goes where it was going: turn in early, slide wide",
+        half=44.0, physics="ice", min_len=8000.0,
+        pts=[
+            (900, 1000, 240),     # 0 the last corner, onto the start straight
+            (3000, 1000, 460),    # 1 Glacier Bend
+            (3000, 2900, 380),    # 2 the Carousel
+            (2240, 2900, 380),    # 3
+            (2240, 2330, 260),    # 4 the Slalom
+            (2010, 2100, 260),    # 5
+            (2010, 1820, 260),    # 6
+            (1790, 1600, 260),    # 7
+            (1300, 1600, 180),    # 8 the Hook
+            (1300, 2300, 180),    # 9
+            (900, 2300, 200),     # 10
+        ],
+        start=(0, 450),
+    ),
+}
+WIRED = (6,)
+for _i in WIRED:
+    _d = dict(NEW_CIRCUITS[_i])
+    _d["revisit"] = False
+    TRACKS[_i] = _d

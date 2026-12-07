@@ -174,7 +174,8 @@ def from_def(tdef):
     marks the stretches surfaced as dirt."""
     return CenterLine(lattice_directions(tdef["pts"]), *tdef["start"], name=tdef["name"],
                       splits=tdef.get("splits", ()), widths=tdef.get("widths"),
-                      dirt=tdef.get("dirt", ()))
+                      dirt=tdef.get("dirt", ()), half=tdef.get("half"),
+                      min_len=tdef.get("min_len"))
 
 
 # --- Y splits (int9): a symmetric fork round an island ------------------------
@@ -233,9 +234,16 @@ def split_profile(sp):
 class CenterLine:
     """The dense centre line: one sample per ~1 texel, s = 0 at the start line."""
 
-    def __init__(self, pts, start_edge, start_at, name="?", splits=(), widths=None, dirt=()):
+    def __init__(self, pts, start_edge, start_at, name="?", splits=(), widths=None, dirt=(),
+                 half=None, min_len=None):
         self.name = name
         self.widths = widths
+        # (new tracks) `half`: a constant corridor half-width for the whole lap
+        # (RUNWAY 27's cone corridor, ICE MIRROR's ploughed lane) — the
+        # waypoint reach derives from it; `min_len`: a layout's own minimum
+        # lap length (a slow surface's short lap is not a short race)
+        self.half = None if half is None else float(half)
+        self.min_len = LEN_MIN if min_len is None else float(min_len)
         pieces = build_pieces(pts)
         # rotate the piece list so the start straight is first
         k = next((i for i, p in enumerate(pieces)
@@ -278,6 +286,8 @@ class CenterLine:
             self.piece[m] = i
         self.s = np.arange(n) * self.ds        # distance from the start line
         self.hw = self._half_width(sraw)
+        if self.half is not None:
+            self.hw = np.full(n, self.half)
         # DIRT (int9): the stretches of the lap (centre-line distance from the
         # start line, from..to) surfaced as dirt — the circuit, not run-off
         self.dirt_ranges = tuple((float(a), float(b)) for a, b in dirt)
@@ -383,8 +393,8 @@ class CenterLine:
     # -- the rules of the road -----------------------------------------------
     def validate(self):
         errs = []
-        if not (LEN_MIN <= self.length <= LEN_MAX):
-            errs.append(f"length {self.length:.0f} outside {LEN_MIN}..{LEN_MAX}")
+        if not (self.min_len <= self.length <= LEN_MAX):
+            errs.append(f"length {self.length:.0f} outside {self.min_len:.0f}..{LEN_MAX}")
         for i, p in enumerate(self.pieces):
             if p.kind == "A" and p.radius < MIN_RADIUS - 1e-6:
                 errs.append(f"corner at control point {p.vertex}: radius "
