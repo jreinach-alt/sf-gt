@@ -300,6 +300,9 @@ lapc    = "u16"          # the race time at the player's last lap line, race
 # its gates strict (docs/fgt/newtracks_spec.md D2)
 wpreach = "u16"          # the waypoint box's reach, texels (40; a constant
                          # corridor's half width + 12)
+wpoct   = "u16"          # the box's corners: a waypoint counts only with
+                         # |dx| + |dy| under this ($FFFF: a square box; a
+                         # strict layout: 1 + reach * sqrt 2, an octagon)
 wpprog  = "u16"          # FGT_PROG_BIAS less it: a car's place along its
                          # stretch on the tick it reaches a waypoint
 seekn   = "u16"          # a car that has lost the line looks this many

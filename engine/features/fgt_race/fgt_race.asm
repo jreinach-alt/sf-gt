@@ -610,8 +610,8 @@ fgtr_arm:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       FGT_TRACK
-;   out:      US_WPREACH, US_WPPROG, US_SEEKN, US_SEEKR, US_LOSTMAX,
-;             US_LOSTWARN, US_LFLAGS; the cones' state (fgtn_arm)
+;   out:      US_WPREACH, US_WPPROG, US_WPOCT, US_SEEKN, US_SEEKR,
+;             US_LOSTMAX, US_LOSTWARN, US_LFLAGS; the cones' state (fgtn_arm)
 ;   clobbers: A, X, Y, N, Z, C, V
 ;   assumes:  called with jsr from FARCODE (fgtr_arm_far)
 ;   tail:     fgtn_arm's rts (fgt_cones.asm: no cone knocked, no poke waiting)
@@ -642,8 +642,28 @@ fgtr_lparam:
     sty a:US_LOSTMAX
     ldy #$FFFF
     sty a:US_LOSTWARN
+    sty a:US_WPOCT
     bit #LPF_STRICT
     beq @loose
+    ; the box's corners off (fgtr_track): |dx| + |dy| under 1 + reach * sqrt 2
+    ; (the reach, in every direction of the eight)
+    lda a:US_WPREACH
+    sep #$20
+    .a8
+    sta a:$4202
+    lda #106                            ; (sqrt 2 - 1) * 256
+    sta a:$4203
+    rep #$20
+    .a16
+    nop                                 ; (the product: eight cycles)
+    nop
+    nop
+    lda a:$4216
+    xba
+    and #255
+    sec
+    adc a:US_WPREACH                    ; reach + reach * 106 / 256 + 1
+    sta a:US_WPOCT
     ldy #FGT_WP_LOOK
     sty a:US_SEEKN
     ldy a:US_WPREACH
@@ -2458,6 +2478,7 @@ fgtr_track:
     and #FGT_WORLD_MASK
     cmp z:RC_MAG
     bcs @next
+    sta z:RC_T                          ; (dx + its reach)
     lda z:RC_STEPY
     sec
     sbc a:CAR_Y, x
@@ -2465,6 +2486,30 @@ fgtr_track:
     adc z:RC_ACC
     and #FGT_WORLD_MASK
     cmp z:RC_SGN
+    bcs @next
+    ; (new tracks) a strict layout's box has its corners off: |dx| + |dy|
+    ; under US_WPOCT, so the reach is the same across a diagonal leg as
+    ; across a straight one and a line through the cones' corner is outside
+    ; it ($FFFF on any other layout: the square it always was)
+    sec
+    sbc z:RC_ACC
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    sta z:RC_SGN                        ; |dy| (the box's size is done with)
+    lda z:RC_T
+    sec
+    sbc z:RC_SCL
+    bpl :+
+    eor #$FFFF
+    inc a
+:   .a16
+    .i16
+    clc
+    adc z:RC_SGN
+    cmp a:US_WPOCT
     bcs @next
     lda z:RC_D0
     cmp a:CAR_WP, x

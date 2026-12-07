@@ -404,7 +404,8 @@ RULE_EXCEPTIONS = {
     # margin over REACH_WIN — rule 1 first (the record's tables)
     (0, False): "ROOKIE CUP 1: two laps; the ceiling car's start costs 5 s, the SPARRA RS + 2's 0.4",
     (1, False): "ROOKIE CUP 2: two laps; the SPARRA RS + 2 laps within 0.4 % of the PICO 13 at its ceiling",
-    (6, False): "PRO TROPHY 1: NOVALUX S + 2 parts laps quicker than the MERIDIAN GT at its ceiling",
+    # (new tracks: PRO TROPHY 1 is RUNWAY 27's, five laps — both its pole cars are
+    # inside their windows, 47.97..48.08 and 50.87..51.11; removed)
     (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
     # (int12: GRAND FINAL NORMAL's re-designed pole car is inside its window, 59.66..59.77; removed)
     # (revisits) the GRAND FINAL races GRAND CIRCUIT reversed: its fields re-designed
@@ -436,8 +437,6 @@ RULE_EXCEPTIONS = {
     (1, True): "ROOKIE CUP 2 HARD: the plausible build's race cost (4.5 s) wants the pole car at 67.80 "
                "or slower, the purse's bound 67.35 or quicker; raced at 67.47: the plausible build "
                "wins by 1.9 s, the purse 3rd",
-    (6, True): "PRO TROPHY 1 HARD: int7's field (KEPT); the window is empty on the gearing's laps; "
-               "raced: the plausible BISON V8 wins by 3.5 s",
     # (revisits: GRAND FINAL HARD's re-designed pole car is inside its window, 58.40..59.17; removed)
 }
 

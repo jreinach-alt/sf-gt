@@ -73,6 +73,20 @@ class Floor:
              for px, py, *_ in self.path]
         return int(np.argmin(d))
 
+    def off_centre(self, x, y) -> float:
+        """How far (x, y) is from the centre line (the path's chords), texels."""
+        n = len(self.path)
+        i = self.nearest_wp(x, y)
+        best = 1e9
+        for k in (i - 1, i):
+            ax, ay, *_ = self.path[k % n]
+            bx, by, *_ = self.path[(k + 1) % n]
+            ux, uy = ((bx - ax + 2048) % 4096) - 2048, ((by - ay + 2048) % 4096) - 2048
+            px, py = ((x - ax + 2048) % 4096) - 2048, ((y - ay + 2048) % 4096) - 2048
+            t = max(0.0, min(1.0, (px * ux + py * uy) / float(ux * ux + uy * uy)))
+            best = min(best, math.hypot(px - t * ux, py - t * uy))
+        return best
+
     def cone_rgb(self) -> set:
         """The colours (8-bit RGB) a cone tile has that the plain tile has not."""
         cone_ids = [i for i in range(256) if self.flags[i] == S_CONE and (self.map == i).any()]

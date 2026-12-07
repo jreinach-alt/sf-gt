@@ -844,3 +844,183 @@ def test_crossing_a_cone_wall_at_speed_knocks_a_cone_on_the_emulator():
             r.step(2)
             assert r.cell(*hit) == f.plain, f"crossing {lk}: the knocked cone {hit} is not plain in the map"
             r.set(0, SPD=0)
+
+
+# =============================================================================
+# A6. Strict gates
+# =============================================================================
+# A cut: (the last waypoint on the course, where the cut comes back to it,
+# the sector's end). The first five are lines across open slab (and through
+# the cone walls); the cargo box's and the apron's infields hold buildings
+# and airliners, walls: a cut there is stopped by them before any gate is.
+CUTS = {
+    "turnpad": (33, 52, 58),            # across the hairpin's infield
+    "slalom": (56, 79, 82),             # straight through the four gates
+    "tower-corner": (160, 174, 178),    # the corner's chord
+    "hangar-row": (176, 196, 200),      # straight through the jog
+    "threshold": (206, 228, 232),       # the last corner's chord, over the grass
+    "bravo-cargo-box": (78, 101, 106),
+    "apron-sweep": (110, 136, 150),
+}
+OPEN_CUTS = ("turnpad", "slalom", "tower-corner", "hangar-row", "threshold")
+
+
+@pytest.fixture(scope="module")
+def course(built):
+    """One race on RUNWAY 27, the rivals parked, the car ours to place."""
+    with N.Race(event=EVENT) as r:
+        r.green()
+        yield r
+
+
+def banner_shown(r: N.Race) -> bool:
+    """OFF COURSE is on the picture: six 16 x 16 sprites of the banner's
+    tiles shown in OAM, and those tiles in VRAM are the sheet's OFF COURSE
+    cells."""
+    teq = D.equates(D.GEN / "fgt_tracks.inc")
+    heq = D.equates(D.ASSETS / "fgt_hud_obj.inc")
+    first = teq["FGT_ROBJ_BANNER"]
+    spr = [o for o in r.s.oam() if o["y"] < 224 and first <= o["tile"] < first + 12 and not o["large"]]
+    if len(spr) != 6:
+        return False
+    sheet = (D.ASSETS / "fgt_hud_obj.bin").read_bytes()
+    src = heq["FGT_HUD_BANNER_OFF_COURSE"]
+    obj = race_sym("ES_V_FGT_OBJ_CHR")["start"]
+    for row in range(2):
+        got = r.s.vram(obj + (first + row * 16) * 16, 12 * 32)
+        if got != sheet[(src + row * 16) * 32:(src + row * 16 + 12) * 32]:
+            return False
+    return True
+
+
+def sector(r: N.Race, a: int, b: int, cut_to: int | None = None, shot: str | None = None) -> dict:
+    """From two waypoints before `a` at 700 (2.7 texels a tick) to waypoint
+    `b`. Tidy: the sweep's `late` driver all the way. A cut (`cut_to`): that
+    driver to `a`, then flat out straight at waypoint `cut_to`, then on along
+    the course from wherever the car is. Returns the race ticks taken (None:
+    never arrived in 1,800), the cones knocked, whether OFF COURSE was on
+    the picture, and where a rescue put the car."""
+    f = r.floor
+    n = len(f.path)
+    x, y, h = f.waypoint(a - 2)
+    r.put(x, y, h, speed=700, wp=(a - 3) % n)
+    st = N.driver_state("late")
+    cutting, done_cut = False, False
+    t0 = r.g.race("US_TICKS")
+    out = dict(ticks=None, knocked=0, banner=False, rescue=None, max_wp_before=a, lost=0)
+    seen = set(r.knocked())
+    was = r.car()
+    for fr in range(1800):
+        c = was
+        ahead = (c["WP"] - a) % n
+        if cut_to is not None and not done_cut and not cutting and ahead < 100:
+            cutting = True
+        if cutting:
+            cx, cy, _ = f.waypoint(cut_to)
+            if np.hypot(((cx - c["X"] + 2048) % 4096) - 2048, ((cy - c["Y"] + 2048) % 4096) - 2048) < 40 \
+                    or fr > 900:
+                cutting, done_cut = False, True
+            pad = N.toward(f, c, cut_to, speed=2000)
+        elif done_cut and out["rescue"] is None and c["LOST"] > 0:
+            near = f.nearest_wp(c["X"], c["Y"])
+            pad = N.toward(f, c, near + 3, speed=int(f.path[(near + 3) % n][3] * 8 * c["AISPD"] / 128.0))
+        else:
+            pad, _ = N.FS.pad_for(r.g, r.g.cars(), f.path, st)
+        r.step(1, **pad)
+        now = r.car()
+        if abs(((now["X"] - was["X"] + 2048) & 4095) - 2048) + abs(((now["Y"] - was["Y"] + 2048) & 4095) - 2048) > 24:
+            out["rescue"] = (now["X"], now["Y"], now["SPD"], now["WP"])
+        elif out["rescue"] is None:
+            out["max_wp_before"] = max(out["max_wp_before"], a + ((now["WP"] - a) % n if (now["WP"] - a) % n < 100 else 0))
+        was = now
+        out["lost"] = max(out["lost"], now["LOST"])
+        kn = set(r.knocked())
+        out["knocked"] += len(kn - seen)
+        seen = kn
+        if now["LOST"] >= 130 and not out["banner"] and banner_shown(r):
+            out["banner"] = True
+            if shot:
+                r.s.screenshot(SHOTS / shot)
+        if (now["WP"] - b) % n < 100:
+            out["ticks"] = r.g.race("US_TICKS") - t0
+            break
+    return out
+
+
+@pytest.mark.parametrize("name", list(CUTS))
+def test_a_cut_is_never_quicker_than_the_tidy_line(course, name):
+    """A6. One corner of RUNWAY 27, twice from the same place at the same
+    speed to the same waypoint past it: the tidy line (the sweep's driver),
+    and a cut — straight at a waypoint beyond the corner, flat out, then on
+    along the course. The cut is not quicker (race ticks). Across open slab
+    (five of the seven) it never counts: OFF COURSE comes up on the picture
+    (the banner's six sprites in OAM, their tiles in VRAM the sheet's OFF
+    COURSE cells), the waypoints where the cut comes back to the course are
+    not reached, and the car is put back on the centre line at a waypoint
+    short of them, at rest — from where it has to drive the corner after
+    all. (The cargo box and the apron: the cut meets a
+    wall first.)"""
+    a, c, b = CUTS[name]
+    r = course
+    f = r.floor
+    tidy = sector(r, a, b)
+    cut = sector(r, a, b, cut_to=c, shot=f"off_course_{name}.png")
+    print(f"\n{name}: tidy {tidy['ticks']} ticks ({tidy['knocked']} cones); cut {cut['ticks']} ticks "
+          f"({cut['knocked']} cones, lost {cut['lost']}, rescue {cut['rescue']})")
+    assert tidy["ticks"] is not None and tidy["rescue"] is None and tidy["lost"] < 120, tidy
+    assert cut["ticks"] is None or cut["ticks"] > tidy["ticks"], \
+        f"{name}: the cut took {cut['ticks']} ticks, the tidy line {tidy['ticks']}"
+    if name not in OPEN_CUTS:
+        return
+    assert cut["max_wp_before"] < c - 3, \
+        f"{name}: the cut reached waypoint {cut['max_wp_before']} before any rescue (it aimed at {c})"
+    assert cut["banner"], f"{name}: OFF COURSE never showed"
+    assert cut["rescue"] is not None, f"{name}: the car was never put back"
+    x, y, spd, wp = cut["rescue"]
+    back = [k for k in range(a - 8, c - 3) if f.waypoint(k)[:2] == (x, y)]
+    assert back and spd == 0, f"{name}: the rescue put the car at {(x, y)} at speed {spd}: not a waypoint at rest"
+
+
+WIDE = 40                                       # texels off the centre line the wide lap aims
+
+
+@pytest.mark.parametrize("side", [-1, 1], ids=["left", "right"])
+def test_a_wide_line_inside_the_cones_is_never_off_course(course, side):
+    """A lap of RUNWAY 27 driven wide of the centre line all the way round on
+    one side — at the median more than 32 texels off it, never beyond the
+    cones' own cells, 60..68 (measured every frame against the path's own
+    chords): every
+    waypoint is reached in turn, the car is never more than half a second
+    without one, OFF COURSE never shows, and it is never rescued."""
+    r = course
+    f = r.floor
+    n = len(f.path)
+    x, y, h = f.waypoint(2)
+    th = h * 2 * np.pi / 256
+    r.put(x + np.cos(th) * WIDE * side, y + np.sin(th) * WIDE * side, h, speed=500, wp=1)
+    was = r.car()
+    lost, off, reached, laps0, shown = 0, [], 0, was["LAP"], 0
+    for fr in range(7000):
+        c = was
+        pad = N.toward(f, c, c["WP"] + 2, lat=WIDE * side,
+                       speed=int(f.path[(c["WP"] + 3) % n][3] * 8 * c["AISPD"] / 128.0 * 0.8))
+        r.step(1, **pad)
+        now = r.car()
+        assert abs(((now["X"] - was["X"] + 2048) & 4095) - 2048) + abs(((now["Y"] - was["Y"] + 2048) & 4095) - 2048) < 24, \
+            f"frame {fr}: the car was rescued at waypoint {was['WP']}"
+        reached += (now["WP"] - was["WP"]) % n
+        off.append(f.off_centre(now["X"], now["Y"]))
+        lost = max(lost, now["LOST"])
+        if fr % 16 == 0 and banner_shown(r):
+            shown += 1
+        was = now
+        if now["LAP"] > laps0 and now["WP"] >= 4:
+            break
+    else:
+        raise AssertionError(f"the lap was not finished (waypoint {was['WP']})")
+    off = np.array(off)
+    assert reached >= n, f"only {reached} waypoints were reached in the lap of {n}"
+    assert lost < 30 and shown == 0, f"up to {lost} ticks without a waypoint; OFF COURSE shown {shown} times"
+    assert np.median(off) > 32 and off.max() < 68, \
+        f"the line was {np.median(off):.0f} texels off the centre at the median, {off.max():.0f} at the most: " \
+        f"not wide-but-legal"
