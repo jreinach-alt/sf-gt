@@ -392,10 +392,10 @@ def race():
         m.sprite("FX", f"SMOKE_{f}", 8 + f * 16, 126)
         m.sprite("FX", f"DUST_{f}", 8 + f * 16, 146)
         m.sprite("FX", f"SPARKS_{f}", 184 + f * 16, 126)
-        m.sprite("FX", f"FLAME_{f}", 184 + f * 16, 146)
+        m.sprite("FX", f"CONE_{f}", 184 + f * 16, 146)
     m.sprite("FX", "SMOKE_1", 96, 190)
     m.sprite("FX", "SMOKE_2", 146, 188)
-    m.sprite("FX", "FLAME_1", 134, 194)
+    m.sprite("FX", "CONE_1", 134, 194)
     m.save("race_all_sprites")
 
 

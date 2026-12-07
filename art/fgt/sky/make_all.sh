@@ -28,7 +28,7 @@ themes=()
 for a in "$@"; do
     case "$a" in
         --no-render) render=0 ;;
-        [0-5]) themes+=("$a") ;;
+        [0-9]|10) themes+=("$a") ;;
         *) echo "usage: $0 [--no-render] [theme ...]" >&2; exit 2 ;;
     esac
 done

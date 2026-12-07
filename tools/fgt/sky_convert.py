@@ -62,7 +62,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import geometry as G  # noqa: E402
 
-N_THEMES = 6
+N_THEMES = 11         # (new tracks) circuits 0..10: a sky each
 PANO_W = 512
 PANO_H = G.SEAM                      # 72: the Mode 1 sky band (camera d)
 MAP_W = PANO_W // 8                  # 64

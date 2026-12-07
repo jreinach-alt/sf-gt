@@ -641,3 +641,15 @@ def t3_hoodoos(g, w, h):
 
 el(3, "butte_c", (64, 36), t3_butte_c, NOON_SUN, sun_e=3.0, amb=0.3)
 el(3, "hoodoos", (32, 16), t3_hoodoos, NOON_SUN, sun_e=3.0, amb=0.3)
+
+
+# (new tracks) circuits 6..10: one module per new theme — scenes_<name>.py,
+# registering itself here — so the five can be made side by side; a theme
+# whose module is not written yet is simply absent
+import importlib as _importlib                                   # noqa: E402
+for _n in ("airport", "oldtown", "autumn", "dam", "glacier"):
+    try:
+        _importlib.import_module("scenes_" + _n)
+    except ModuleNotFoundError as _e:
+        if _e.name != "scenes_" + _n:
+            raise

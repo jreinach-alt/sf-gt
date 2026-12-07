@@ -381,3 +381,15 @@ def paint5(c):
 
 
 PAINT[5] = paint5
+
+
+# (new tracks) circuits 6..10: one module per new theme — themes_<name>.py,
+# registering itself here — so the five can be made side by side; a theme
+# whose module is not written yet is simply absent
+import importlib as _importlib                                   # noqa: E402
+for _n in ("airport", "oldtown", "autumn", "dam", "glacier"):
+    try:
+        _importlib.import_module("themes_" + _n)
+    except ModuleNotFoundError as _e:
+        if _e.name != "themes_" + _n:
+            raise

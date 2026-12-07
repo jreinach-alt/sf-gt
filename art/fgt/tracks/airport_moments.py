@@ -63,17 +63,18 @@ def main():
     tdef = next(t for t in track_defs.TRACKS if t["id"] == T)
     cl = TG.from_def(tdef)
     m, tl, cg = make_review.load_assets(assets, T)
-    sky = grad = None
-    if "--sky" in args:
-        import sky_preview
-        sky, grad, cg2 = sky_preview.load_sky(assets, T)     # (see sky_preview.py)
-        cg = sky_preview.merge_cgram(cg, cg2)
+    with_sky = "--sky" in args
+    if with_sky:
+        import sky_preview                                   # the converted sky, composited as the PPU does
     frames = []
     for label, s, dh, lat in moments(cl):
         j = cl.at_s(s)
         x, y = cl.offset(lat, j)
-        img = preview.render(m, tl, cg, float(x), float(y), math.degrees(cl.h[j]) + dh,
-                             sky=sky, grad=grad, backdrop=(104, 160, 224))
+        hdg = math.degrees(cl.h[j]) + dh
+        if with_sky:
+            img = sky_preview.frame(T, hdg, assets, (m, tl, cg), x=float(x), y=float(y))
+        else:
+            img = preview.render(m, tl, cg, float(x), float(y), hdg, backdrop=(104, 160, 224))
         d = ImageDraw.Draw(img)
         w = G.body_px(G.CAR_FWD)
         d.rectangle([128 - w / 2, G.CAR_LINE - 12, 128 + w / 2, G.CAR_LINE + 3], outline=(255, 255, 255))
