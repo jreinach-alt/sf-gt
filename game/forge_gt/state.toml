@@ -346,6 +346,9 @@ cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
 # — hold, hold + 1, back, free, max — that were immediates in fgtr_grip;
 # then the slip that squeals, the slip that smokes, the road's rumble, and the effect the run-off throws
 phys    = "u16[14]"
+mmul    = "u16"          # the minimap (fgt_hud.asm fgth_dot): a car's dot is at
+mmox    = "u16"          # ((x - mmox) * mmul >> 8, (y - mmoy) * mmul >> 8); the
+mmoy    = "u16"          # layout's record (3, 0, 0: the whole world)
 fish    = "u16"          # the fish-out / reseeding rescue (fgt_floor/fgt_water.asm):
                          # 0 idle, else the tick of its sequence + 1
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)

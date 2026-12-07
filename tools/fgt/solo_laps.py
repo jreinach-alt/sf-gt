@@ -64,7 +64,8 @@ CIRCUIT_DRIVERS = {"SUNSET BAY": ("late3", "late"), "PINE RIDGE": ("sweep", "bra
                    "GRAND CIRCUIT": BRACKET,
                    # (new tracks) a new circuit: the whole bracket until a
                    # driver is shown never to decide it there
-                   "RUNWAY 27": BRACKET}
+                   "RUNWAY 27": BRACKET, "ICE MIRROR": BRACKET, "MAPLE KNOT": BRACKET,
+                   "GREYWALL DAM": BRACKET, "SEVEN ARCHES": BRACKET}
 
 
 def drivers(circuit: str) -> tuple:

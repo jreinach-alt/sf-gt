@@ -40,7 +40,7 @@ HD_DOT   = ES_FGT_HD + 34               ; the rival whose dot moves next (car * 
 .assert ES_V_FGT_TXT_CHR_WORDS >= (96 + FGT_MINI_TILES) * 8, error, "fgt_hud: the text CHR claim has no room for the minimap"
 .assert FGT_MINI_SLOT = (1 << 9) + (1 << 6), error, "fgt_hud: fgth_arm multiplies the track by a 576-byte minimap slot"
 .assert FGT_MINI_CELLS * FGT_MINI_CELLS <= 64 && FGT_MINI_CELLS * 8 = 48, error, "fgt_hud: fgth_dot draws a 48-px map (texel * 3 >> 8)"
-.assert FGT_WORLD_MASK = 4095, error, "fgt_hud: fgth_dot's * 3 assumes a texel below 4096"
+.assert FGT_WORLD_MASK = 4095, error, "fgt_hud: fgth_dot_px's sum (a texel below 4096, times 6 at the most) must fit a word"
 .assert HD_LIGHT_Y + 32 < FGT_SEAM, error, "fgt_hud: the start lights reach the floor"
 .assert (HD_MAP_ROW + FGT_MINI_CELLS) * 8 <= FGT_SEAM && HD_MAP_ROW * 8 >= FGT_HUD_LINES, error, "fgt_hud: the minimap is not inside the sky band under the HUD"
 .assert FGT_HUD_REV_OFF >= 224 && FGT_HUD_REV_R2 < 256, error, "fgt_hud: the rev bar left the HUD sheet's last two rows"
@@ -1130,11 +1130,24 @@ fgth_rev:
     rts
 
 ; --- fgth_dots: a dot per car on the minimap --------------------------------
-; The map's pixel is the world texel x 3 >> 8 (48 px for the 4096-texel world;
-; pack.py mini_shrink draws the line the same way). The player's dot (OAM 18, in front
-; of the rivals') moves every frame; the rivals take turns, one a frame — a
-; dot moves a pixel in about a second. In/out A16 I16.
+; The map's pixel is (the world texel - the layout's origin) x its multiplier
+; >> 8 (US_MMUL / US_MMOX / US_MMOY: fgtr_lparam, from the layout's record;
+; the first circuits' 3, 0, 0 is the 4096-texel world in 48 px, as it always
+; was; a new circuit is shown as large as fits — tools/fgt/tracks_convert.py
+; mini_params, and pack.py mini_shrink draws the line the same way). The
+; player's dot (OAM 18, in front of the rivals') moves every frame; the rivals
+; take turns, one a frame — a dot moves a pixel in about a second.
+; (new tracks, phase 2: the body is far code — it was 77 bytes of ROM0.)
+; In/out A16 I16.
 fgth_dots:
+    .a16
+    .i16
+    jsl fgth_dots_far
+    rts
+
+.pushseg
+.segment "FARCODE"
+fgth_dots_far:
     .a16
     .i16
     ldx #0
@@ -1154,26 +1167,24 @@ fgth_dots:
 :   .a16
     .i16
     sta z:HD_DOT
-    rts
+    rtl
 
 ; fgth_dot: X = car * 2, Y = car * 4. In/out A16 I16. Clobbers A.
 fgth_dot:
     .a16
     .i16
     lda a:CAR_Y, x
-    asl                                 ; (a texel is 0..4095: C clear after)
-    adc a:CAR_Y, x                      ; * 3
-    xba
-    and #255                            ; >> 8
+    sec
+    sbc a:US_MMOY
+    jsr fgth_dot_px
     clc
     adc #(HD_MAP_Y - 3 - 1)             ; the dot's centre; OAM y draws a line on
     xba
     sta z:HD_T
     lda a:CAR_X, x
-    asl
-    adc a:CAR_X, x
-    xba
-    and #255
+    sec
+    sbc a:US_MMOX
+    jsr fgth_dot_px
     clc
     adc #(HD_MAP_X - 3)
     ora z:HD_T
@@ -1186,6 +1197,38 @@ fgth_dot:
     .i16
     sta a:HD_OAM + 18 * 4 + 2, y
     rts
+
+; fgth_dot_px: A = texels from the map's origin -> the map's pixel, 0..47 (a
+; car outside a zoomed map — off the course by more than its margin — is held
+; at the map's last pixel). The multiplier is 3..6: added up.
+; WIDTH-RISK: stack balance — PHY, PHA and two PLY, all A16/I16 (2 bytes each)
+; In/out A16 I16. Clobbers A; X, Y kept.
+fgth_dot_px:
+    .a16
+    .i16
+    and #FGT_WORLD_MASK
+    phy
+    pha
+    ldy a:US_MMUL
+    lda #0
+@add:
+    .a16
+    .i16
+    clc
+    adc 1, s
+    dey
+    bne @add
+    ply                                 ; (drops the pushed texels)
+    ply
+    xba
+    and #255
+    cmp #(FGT_MINI_CELLS * 8)
+    bcc :+
+    lda #(FGT_MINI_CELLS * 8 - 1)
+:   .a16
+    .i16
+    rts
+.popseg
 
 ; --- tables ------------------------------------------------------------------
 ; A patch: its source in the HUD sheet, its VRAM word address, bytes per tile

@@ -481,7 +481,10 @@ LP_FLAGS   = 2                  ; LPF_*
 LP_PHYS    = 3                  ; the road's physics profile (phase 2: 0 tarmac,
                                 ; 1 cobble, 2 ice)
 LP_PLAIN   = 4                  ; the tile a knocked cone's cell is redrawn as
-LP_REC     = 8                  ; bytes a layout (three spare)
+LP_MMUL    = 5                  ; the minimap's multiplier (3: the whole world, as ever)
+LP_MOX     = 6                  ; its origin, sixteen texels a unit
+LP_MOY     = 7
+LP_REC     = 8                  ; bytes a layout
 LPF_STRICT = 1 << 0             ; strict gates: no lost-line seek; OFF COURSE,
                                 ; then the rescue (FGT_STRICT_*)
 LPF_CONES  = 1 << 1             ; cones on the floor (SURF_CONE): fgt_cones.asm

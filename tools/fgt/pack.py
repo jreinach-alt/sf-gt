@@ -29,7 +29,7 @@ PATH_SLOT = 320 * 8
 # (new tracks) the per-layout parameter block (tracks_convert.py layout_params;
 # main.asm fgt_lparam_tab): its circuit, waypoint reach, flags, physics
 # profile, the plain tile under its cones and how many cones it has
-LPARAMS = ("CIRCUIT", "REACH", "LFLAGS", "PHYS", "PLAIN", "CONES")
+LPARAMS = ("CIRCUIT", "REACH", "LFLAGS", "PHYS", "PLAIN", "CONES", "MMUL", "MOX", "MOY")
 STRIDES = {"map": 0x40000, "tiles": 16384, "pal": 160, "flags": 256}
 OUT = {"map": "fgt_world.bin", "tiles": "fgt_tiles.bin",
        "pal": "fgt_floor_pals.bin", "flags": "fgt_surfaces.bin"}

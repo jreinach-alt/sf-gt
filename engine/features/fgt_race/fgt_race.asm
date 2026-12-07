@@ -770,6 +770,23 @@ fgtr_lparam:
     and #255
     sta a:US_LFLAGS
     stz a:US_FISH                       ; (no fish-out on its way: fgt_water.asm)
+    lda f:fgt_lparam_tab + LP_MMUL, x   ; the HUD's minimap: its multiplier
+    and #255
+    sta a:US_MMUL
+    lda f:fgt_lparam_tab + LP_MOX, x    ; ...and origin (a byte each, sixteen
+    and #255                            ; texels a unit)
+    asl
+    asl
+    asl
+    asl
+    sta a:US_MMOX
+    lda f:fgt_lparam_tab + LP_MOY, x
+    and #255
+    asl
+    asl
+    asl
+    asl
+    sta a:US_MMOY
     jsr fgtr_prof                       ; (the road's physics profile)
     lda a:US_LFLAGS
     ldy #FGT_SEEK_LOOK

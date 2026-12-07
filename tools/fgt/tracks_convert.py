@@ -452,7 +452,8 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
         | (LF_WATER if (flags[np.unique(map_ids)] == S_WATER).any() else 0)
     phys = PHYSICS.index(tdef.get("physics", "tarmac"))
     reach = cl.reach            # (trackgeom: 40, or the corridor's half width + 12)
-    stats.update(cones=n_cones, reach=reach, lflags=lf, physics=phys)
+    mm = mini_params(t, cl)
+    stats.update(cones=n_cones, reach=reach, lflags=lf, physics=phys, mini=list(mm))
     return [
         f"{P}CIRCUIT     = {tdef.get('circuit', t)}        ; its name and sky (layout 11: circuit 5)",
         f"{P}REACH       = {reach}       ; the waypoint box, texels either way",
@@ -460,23 +461,58 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
         f"{P}PHYS        = {phys}        ; the road's physics profile: {PHYSICS[phys]}",
         f"{P}PLAIN       = {plain}       ; the tile a knocked cone's cell is redrawn as",
         f"{P}CONES       = {n_cones}       ; cone cells on the map",
+        f"{P}MMUL        = {mm[0]}        ; the HUD's minimap: pixel = (texel - origin) x this >> 8",
+        f"{P}MOX         = {mm[1]}       ; ...its origin, texels (a multiple of {MINI_GRID})",
+        f"{P}MOY         = {mm[2]}",
     ]
 
 
-def build_minimap(cl):
-    """64 x 64, 2bpp: 1 = road, 2 = start/finish, 3 = outline around the road."""
+MINI_MULS = (3, 4, 5, 6)   # the HUD's map: pixel = (texel - origin) x this >> 8, 48 px
+MINI_FILL = 44             # px: a zoomed layout's longer side at most (2 px clear each side)
+MINI_GRID = 16             # texels: an origin is a multiple of this (a byte in the layout's record)
+
+
+def mini_params(t, cl) -> tuple:
+    """(mul, ox, oy): the layout's place on the HUD's 48 x 48 minimap — a car
+    at texel (x, y) is the pixel ((x - ox) * mul >> 8, (y - oy) * mul >> 8).
+    The first circuits and layout 11 show the whole world as they always
+    have (3, 0, 0: texel * 3 >> 8). A NEW circuit (track_defs.WIRED) is
+    shown as large as fits: MAPLE KNOT is 1,768 texels across and at the
+    world's scale its legs were under 3 px apart."""
+    if t not in track_defs.WIRED:
+        return 3, 0, 0
+    x0, x1, y0, y1 = float(cl.x.min()), float(cl.x.max()), float(cl.y.min()), float(cl.y.max())
+    span = max(x1 - x0, y1 - y0)
+    mul = max(m for m in MINI_MULS if m == 3 or span * m / 256.0 <= MINI_FILL)
+    if mul == 3:
+        return 3, 0, 0
+    half = 24 * 256.0 / mul                      # texels from the map's centre to its edge
+    ox = int(round(((x0 + x1) / 2 - half) / MINI_GRID)) * MINI_GRID
+    oy = int(round(((y0 + y1) / 2 - half) / MINI_GRID)) * MINI_GRID
+    assert 0 <= ox < 4096 and 0 <= oy < 4096 and ox // MINI_GRID < 256 and oy // MINI_GRID < 256
+    return mul, ox, oy
+
+
+def build_minimap(cl, mul=3, ox=0, oy=0):
+    """64 x 64, 2bpp: 1 = road, 2 = start/finish, 3 = outline around the road.
+    A source pixel is 192 / mul texels from the layout's origin (mini_params:
+    64 texels from the world's corner at the world's scale, as it always
+    was); pack.py mini_shrink takes it to the HUD's 48."""
     n = 64
+
+    def px(v, o):
+        return (np.asarray(v, dtype=np.float64).astype(np.int64) - o) * mul // 192
     img = np.zeros((n, n), dtype=np.uint8)
     # (int9) through a Y split: the two branches, not the centre line down the
     # island between them
     on = cl.br > 0
-    px, py = [cl.x[~on]], [cl.y[~on]]
+    px_, py_ = [cl.x[~on]], [cl.y[~on]]
     for side in (-1, 1):
         bx, by, _h = cl.branch(side, np.nonzero(on)[0])
-        px.append(bx)
-        py.append(by)
-    xs = (np.concatenate(px).astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
-    ys = (np.concatenate(py).astype(np.int64) >> MINI_SHIFT).clip(0, n - 1)
+        px_.append(bx)
+        py_.append(by)
+    xs = px(np.concatenate(px_), ox).clip(0, n - 1)
+    ys = px(np.concatenate(py_), oy).clip(0, n - 1)
     road = np.zeros((n, n), dtype=bool)
     road[ys, xs] = True
     ring = np.zeros_like(road)
@@ -488,10 +524,10 @@ def build_minimap(cl):
     # start/finish: a tick across the road
     rx, ry = math.cos(cl.h[0]), math.sin(cl.h[0])
     for k in (-1, 0, 1):
-        px = int(cl.x[0] + rx * k * 64) >> MINI_SHIFT
-        py = int(cl.y[0] + ry * k * 64) >> MINI_SHIFT
-        if 0 <= px < n and 0 <= py < n:
-            img[py, px] = 2
+        qx = int(px(int(cl.x[0] + rx * k * 192 / mul), ox))
+        qy = int(px(int(cl.y[0] + ry * k * 192 / mul), oy))
+        if 0 <= qx < n and 0 <= qy < n:
+            img[qy, qx] = 2
     out = bytearray()
     for ty in range(8):
         for tx in range(8):
@@ -675,7 +711,7 @@ def convert_track(tdef, log=print):
     path, v = build_path(t, cl, map_ids, flags)
     n_path = len(path) // 8
     meta, slots, laps = build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v)
-    mini, _ = build_minimap(cl)
+    mini, _ = build_minimap(cl, *mini_params(t, cl))
     # the start line itself must be start-surfaced under the centre line
     sx, sy = int(cl.x[2]), int(cl.y[2])
     if flags[map_ids[sy >> 3, sx >> 3]] != SURFACES.index("start"):

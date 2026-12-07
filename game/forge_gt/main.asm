@@ -266,7 +266,11 @@ fgt_lparam_tab:
     .byte .ident(.sprintf("FGT_TRACK%d_LFLAGS", TI))
     .byte .ident(.sprintf("FGT_TRACK%d_PHYS", TI))
     .byte .ident(.sprintf("FGT_TRACK%d_PLAIN", TI))
-    .byte 0, 0, 0
+    .byte .ident(.sprintf("FGT_TRACK%d_MMUL", TI))          ; the minimap: its multiplier,
+    .byte .ident(.sprintf("FGT_TRACK%d_MOX", TI)) / 16      ; and its origin, sixteen texels
+    .byte .ident(.sprintf("FGT_TRACK%d_MOY", TI)) / 16      ; a unit (tracks_convert mini_params)
+    .assert .ident(.sprintf("FGT_TRACK%d_MMUL", TI)) >= 3 && .ident(.sprintf("FGT_TRACK%d_MMUL", TI)) <= 6, error, "fgt_lparam_tab: a minimap multiplier outside 3..6 (fgth_dot adds it up)"
+    .assert .ident(.sprintf("FGT_TRACK%d_MOX", TI)) .mod 16 = 0 && .ident(.sprintf("FGT_TRACK%d_MOY", TI)) .mod 16 = 0, error, "fgt_lparam_tab: a minimap origin off the 16-texel grid"
     .assert .ident(.sprintf("FGT_TRACK%d_CIRCUIT", TI)) < FGT_N_CIRCUITS, error, "fgt_lparam_tab: a layout's circuit has no sky"
     .assert .ident(.sprintf("FGT_TRACK%d_REACH", TI)) >= 40 && .ident(.sprintf("FGT_TRACK%d_REACH", TI)) < FGT_SEEK_REACH, error, "fgt_lparam_tab: a waypoint reach outside 40..95"
 .endrepeat
