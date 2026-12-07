@@ -28,6 +28,11 @@ world, tiles, palette, surfaces, path, lines, minimap, grid, records — is
 per LAYOUT; the sky and the song are per circuit. N_CIRCUITS = 6.
 """
 import copy as _copy
+import os as _os
+import sys as _sys
+
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import autumn_layout as _AL        # noqa: E402  MAPLE KNOT's control points are built, not typed
 
 TRACKS = [
     dict(
@@ -373,27 +378,41 @@ NEW_CIRCUITS = {
         id=10, name="SEVEN ARCHES", theme="oldtown", circuit=10,
         blurb="old town — cobbles on the whole lap: brake early, steer smoothly or slide wide",
         physics="cobble",
+        # (old town art) every axis-aligned leg moved up to 6 texels onto a
+        # tile's middle (coordinate = 4 mod 8), the diagonals kept exact (the
+        # Via Sacra's 1:3, the Fountain's and the Scalinata's 45 degrees), so
+        # the kerbstones either side of every straight are the same two
+        # tiles. The south-west quarter redrawn: the draft ran 2,000 texels
+        # down the west side through an 18-degree S (flat out, nothing to
+        # do) and 1,960 along the colonnade. Now the west lane runs straight
+        # at the aqueduct, which stands square across it: the AQUEDUCT BEND
+        # is a 90-degree left (R 130) entered between two of its piers, out
+        # along its sunny side where the shadows of seven piers bar the
+        # road; then the Via Lata, two fast 45-degree rights down a diagonal
+        # street, and a proper last corner (R 160) onto a colonnade straight
+        # of 1,222. The lap is 10,319 (the draft 10,412; the ceiling 10,450)
         pts=[
-            (800, 3200, 150),     # 0 the last corner, onto the colonnade straight
-            (3000, 3200, 90),     # 1 the Arch Gate: the braking zone of the lap
-            (3000, 2700, 160),    # 2 Via Sacra kink
-            (2820, 2160, 160),    # 3
-            (2820, 800, 340),     # 4 the Circus sweep: 180 degrees of patience
-            (2140, 800, 340),     # 5
-            (2140, 1700, 100),    # 6 the Fountain: a flick left ...
-            (2225, 1785, 148),    # 7 ... then 225 degrees right round it
-            (2225, 1909, 148),    # 8
-            (2137, 1997, 148),    # 9
-            (2013, 1997, 148),    # 10
-            (1925, 1909, 148),    # 11
-            (1925, 1400, 80),     # 12 out of the piazza
-            (1600, 1400, 80),     # 13 the Scalinata: a sawtooth of alleys
-            (1350, 1150, 80),     # 14
-            (1100, 1400, 80),     # 15
-            (850, 1150, 80),      # 16
-            (640, 1150, 120),     # 17
-            (640, 1900, 300),     # 18 the Aqueduct bend
-            (800, 2380, 300),     # 19
+            (1532, 3204, 160),    # 0 Porta Colonna: the last corner, onto the colonnade straight
+            (3004, 3204, 90),     # 1 the Arch Gate: the braking zone of the lap
+            (3004, 2700, 160),    # 2 Via Sacra kink: flat, between walls
+            (2824, 2160, 160),    # 3
+            (2824, 804, 340),     # 4 the Circus sweep: 180 degrees of patience
+            (2144, 804, 340),     # 5
+            (2144, 1700, 100),    # 6 the Fountain: a flick left ...
+            (2228, 1784, 148),    # 7 ... then 225 degrees right round it
+            (2228, 1908, 148),    # 8
+            (2140, 1996, 148),    # 9
+            (2012, 1996, 148),    # 10
+            (1924, 1908, 148),    # 11
+            (1924, 1404, 80),     # 12 out of the piazza
+            (1604, 1404, 80),     # 13 the Scalinata: a sawtooth of alleys
+            (1356, 1156, 80),     # 14
+            (1108, 1404, 80),     # 15
+            (860, 1156, 80),      # 16
+            (644, 1156, 120),     # 17 Torre corner, onto the west lane
+            (644, 2268, 130),     # 18 the Aqueduct bend: between the piers, left
+            (1300, 2268, 200),    # 19 Via Lata: two fast rights down the diagonal street
+            (1532, 2500, 200),    # 20
         ],
         start=(0, 600),
     ),
@@ -401,43 +420,65 @@ NEW_CIRCUITS = {
         id=8, name="MAPLE KNOT", theme="autumn", circuit=8,
         blurb="autumn flatlands — a tight ribbon of hairpins and esses under the viaduct",
         physics="tarmac",
-        pts=[
-            (900, 900, 110),      # 0 the last corner, onto the start straight
-            (2500, 900, 100),     # 1 hairpin one
-            (2500, 1100, 100),    # 2
-            (2150, 1100, 120),    # 3 the kink
-            (1790, 1220, 120),    # 4
-            (1400, 1220, 90),     # 5 hairpin two
-            (1400, 1400, 90),     # 6
-            (1650, 1400, 110),    # 7 the Orchard esses
-            (1950, 1600, 110),    # 8
-            (2250, 1400, 110),    # 9
-            (2550, 1600, 110),    # 10
-            (2750, 1600, 90),     # 11 hairpin three
-            (2750, 1790, 90),     # 12
-            (1250, 1790, 200),    # 13 the Sickle: opens wide ...
-            (1250, 2075, 85),     # 14 ... and closes tight
-            (2500, 2075, 100),    # 15 hairpin five
-            (2500, 2275, 100),    # 16
-            (900, 2275, 110),     # 17 the return
-        ],
-        start=(0, 400),
+        # (autumn art) the draft was a stack of east-west legs inside a frame
+        # (a ladder). Redrawn as a knot — a closed meander whose turns wrap
+        # one another — by art/fgt/tracks/autumn_layout.py, which builds the
+        # control points from the design numbers (a bulb's tangent points and
+        # the esses' 2:3 diagonals are not round numbers): hairpin one, the
+        # kink, hairpin two (a 214-degree bulb), the Orchard esses, the
+        # Sickle (R 400 closing to R 88, round the outside of hairpin five),
+        # hairpin four (a flick and a bulb), hairpin five, the long return
+        pts=_AL.KNOT["pts"],
+        start=(0, 420),
+        # 48 texels of grass between the road and its hedge (72 outside the
+        # tight corners), and EVERY corner's inside hedged right behind its
+        # kerb (strip "kerb", the older circuits' construction): hairpin one,
+        # hairpin two's bulb, the Sickle's close, hairpin four's flick and
+        # bulb, hairpin five, the two last corners; the kink and the Orchard
+        # esses on both sides (the esses run between the fruit trees) — no
+        # line over the grass is left to beat the tarmac
+        fields=dict(runoff_in=48.0, runoff_out=(48.0, 72.0),
+                    pockets=((1, 2, "kerb", 110.0, "inside"), (3, 4, "kerb", 40.0),
+                             (5, 7, "kerb", 60.0, "inside"), (8, 11, "kerb", 40.0),
+                             (14, 15, "kerb", 60.0, "inside"), (16, 16, "kerb", 40.0, "inside"),
+                             (17, 19, "kerb", 60.0, "inside"), (20, 21, "kerb", 110.0, "inside"),
+                             (22, 22, "kerb", 60.0, "inside"), (0, 0, "kerb", 60.0, "inside"))),
     ),
     9: dict(
         id=9, name="GREYWALL DAM", theme="dam", circuit=9,
         blurb="dam and reservoir — no run-off: the water or the wall",
         physics="tarmac",
+        # (dam art) the whole lap is octilinear and its road edges sit on the
+        # COARSE edge lattice (4 texels: theme_dam.py), which holds an edge
+        # exactly only on axis-aligned legs through a tile's middle (x 708 and
+        # 3284, y 812, 868, 964 and 2900: all 4 mod 8) and on 45-degree legs
+        # whose x+y or x-y is 2 mod 4 (the crest's wings, the Headland, the
+        # chicane, the gate kink: hence the 2s in the coordinates). The run
+        # to the last corner was a 3:1 slope, which that lattice cannot hold
+        # straight: it is now due west and the last corner a full 90 degrees.
+        # The Headland was a shallow wiggle AWAY from the water (three bends
+        # of 18-37 degrees at R 200, each a stop from top speed): it now goes
+        # OUT round a rocky point — 45 left, 90 right at R 260 with the
+        # reservoir on the outside, 45 left — a second, slower Arch, taken at
+        # two-thirds speed. The east abutment's bend opened from R 140 to
+        # R 260 (fast, medium, slow down the dam's east end instead of fast,
+        # slow, slow), the gate kink from R 160 to R 220 and from 200 deep to
+        # 152. The top of the lap moved 48-68 texels south and the east shore
+        # 16 west to pay for the Headland: 9,448 texels, 152 under the ceiling
         pts=[
-            (700, 800, 200),      # 0 the last corner, onto the spillway straight
-            (700, 2900, 140),     # 1 west abutment, onto the crest
-            (1700, 1900, 600),    # 2 the Arch: the dam's crest
-            (2700, 2900, 140),    # 3 east abutment
-            (3400, 2900, 150),    # 4
-            (3400, 2200, 260),    # 5 the cove kink
-            (3220, 1660, 260),    # 6
-            (3220, 800, 180),     # 7 onto the causeway
-            (2300, 800, 70),      # 8 the intake-tower chicane
-            (2200, 900, 70),      # 9
+            (708, 812, 200),      # 0 the last corner, onto the spillway bridge
+            (708, 2902, 140),     # 1 west abutment: a hard left onto the crest
+            (1708, 1902, 600),    # 2 the Arch: the dam's crest, the reservoir outside
+            (2706, 2900, 260),    # 3 east abutment
+            (3284, 2900, 150),    # 4 Quarry Corner, onto the east shore road
+            (3284, 2302, 300),    # 5 the Headland: out round the point ...
+            (2984, 2002, 260),    # 6 ... the reservoir on the outside ...
+            (3284, 1702, 300),    # 7 ... and back to the shore
+            (3284, 868, 180),     # 8 Silo Corner, onto the causeway
+            (2502, 868, 70),      # 9 the intake-tower chicane
+            (2406, 964, 70),      # 10
+            (1510, 964, 220),     # 11 the Spillway Gate kink
+            (1358, 812, 220),     # 12
         ],
         start=(0, 500),
     ),
@@ -445,23 +486,47 @@ NEW_CIRCUITS = {
         id=7, name="ICE MIRROR", theme="glacier", circuit=7,
         blurb="frozen lake — the car goes where it was going: turn in early, slide wide",
         half=44.0, physics="ice", min_len=8000.0,
+        # (glacier art) the draft, seen from the driver's seat and re-cut:
+        # * every axis-aligned leg on a tile's middle (4 mod 8): the start
+        #   straight y 1000 -> 1004, the back straight x 3000 -> 3004, the
+        #   Carousel's exit x 2240 -> 2244, the Slalom's middle leg x 2010 ->
+        #   2012; the 88-texel lane's edges then run along tile sides on
+        #   every axis-aligned leg (no cut tiles) and transverse paint is
+        #   whole tiles;
+        # * the Slalom made even: its two diagonals 232 x 232 (exact 45
+        #   degrees) and its middle leg 328, so the three links between its
+        #   four bends are all 113 texels (they were 110, 65, 96: the 65 was
+        #   a lock-to-lock flick on a surface that pays steering out late);
+        # * the Carousel and the Slalom moved 104 north as one block (the
+        #   back straight 1060 -> 952, still the second longest) and the
+        #   left that ends the Slalom opened from R 180 to R 300: the lap
+        #   had three slow corners in a row (R 180, R 180, R 200) and no
+        #   braking zone; now the long left carries speed onto a 384-texel
+        #   straight (it was 340, entered slow) and the Hook is the one
+        #   place a driver must be properly slow, braked for in a straight
+        #   line;
+        # * the last corner opened from R 240 to R 340: after the Hook the
+        #   lap builds again — a long slide onto the start straight (1304,
+        #   was 1400), not a second heavy stop 860 texels after the first.
+        # 8,242 texels (the draft 8,225; the ceiling 8,300)
+        fields=dict(runoff_in=48.0, runoff_out=(48.0, 48.0)),
         pts=[
-            (900, 1000, 240),     # 0 the last corner, onto the start straight
-            (3000, 1000, 460),    # 1 Glacier Bend
-            (3000, 2900, 380),    # 2 the Carousel
-            (2240, 2900, 380),    # 3
-            (2240, 2330, 260),    # 4 the Slalom
-            (2010, 2100, 260),    # 5
-            (2010, 1820, 260),    # 6
-            (1790, 1600, 260),    # 7
-            (1300, 1600, 180),    # 8 the Hook
-            (1300, 2300, 180),    # 9
+            (900, 1004, 340),     # 0 Jetty Corner: the long slide onto the start straight
+            (3004, 1004, 460),    # 1 Glacier Bend: the first slide, entered fast
+            (3004, 2796, 380),    # 2 the Carousel: 180 degrees round the island
+            (2244, 2796, 380),    # 3
+            (2244, 2228, 260),    # 4 the Slalom: left ...
+            (2012, 1996, 260),    # 5 ... right ...
+            (2012, 1668, 260),    # 6 ... left ...
+            (1780, 1436, 260),    # 7 ... and left again, into
+            (1300, 1436, 300),    # 8 the Long Left, onto the Hook's straight
+            (1300, 2300, 180),    # 9 the Hook: brake early, in a straight line
             (900, 2300, 200),     # 10
         ],
         start=(0, 450),
     ),
 }
-WIRED = (6,)
+WIRED = (6, 7, 8, 9, 10,)
 for _i in WIRED:
     _d = dict(NEW_CIRCUITS[_i])
     _d["revisit"] = False
