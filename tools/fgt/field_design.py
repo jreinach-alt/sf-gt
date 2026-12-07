@@ -259,7 +259,14 @@ PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace or
 # 4.3 % the quicker — sat behind car 2 all five laps and finished 0.3 s behind
 # it, its laps 42.80 against car 2's 42.53)
 NO_PASS = (4, 10)        # (revisits) SAKURA RING, both visits
-NO_PASS_EVENTS = ((1, False), (3, False), (9, False))
+# (new tracks: NORMAL PRO TROPHY 1 on RUNWAY 27 — raced whole twice with the
+# pair field [(2, 3, 3, 27), (4, 2, 0, 11), (5, 1, 5, 24), (6, 0, 2, 17), (5, 2,
+# 7, 29)], the player 2nd and 1st: car 3, 2.5 % a lap the quicker alone
+# (53.70 against 55.03), crossed the line 0.25 s behind car 4 on every lap of
+# both races, lapping 55.03; MIDDLE and INSIDE are 15 texels apart for 20
+# cells on 12 % of this lap. Parked, it is past by the first line. HARD's
+# pairs both passed)
+NO_PASS_EVENTS = ((1, False), (3, False), (9, False), (6, False))
 
 
 def no_pass(track: int, e=None, hard: bool = False) -> bool:

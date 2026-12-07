@@ -67,3 +67,81 @@
 - **easy / (win) — polygons on the 8-grid with 45-degree edges.** One full
   tile and four half tiles per colour buys any amount of signage, lettering,
   aircraft and buildings. 119 tiles for the whole airfield.
+
+## Phase 1 — engine (2026-12-07)
+
+- **surprise / HIGH — the square waypoint box counted a cut through the cones.**
+  The spec's strict gate ("reach = half width + 12; a cone line is the visible
+  edge of the box") is a Chebyshev box, so across a 45-degree leg it reaches
+  107 texels, 43 beyond the cones. A straight line through the Hangar Row jog
+  stayed inside every box, knocked 12 cones (a sixteenth of the speed each:
+  about a third of a tick lost apiece) and was 10 % quicker than the tidy
+  line (331 against 370 ticks). Found only because the cut probes were run
+  before the gate tests were written around them. Fixed in the kernel (a
+  strict layout's box has its corners off: an octagon, the same reach in all
+  eight directions; 32 B of ROM0). Lesson for phase 2: probe a rule with the
+  scripted drivers before writing its acceptance test, and state a reach
+  rule in a shape, not a number.
+- **surprise / HIGH — the streamer's stale tiles are permanent after a far
+  jump, and every teleporting test trips them.** HANDOFF §4 has "stale far
+  tiles for 6..20 frames after an off-road rescue". Measured here: while the
+  window catches a moved car up, each slice is staged for the CAMERA's span,
+  so cells at the window's trailing edge hold tiles from 128 cells away — and
+  they STAY wrong if the car turns back before they have scrolled out (a
+  62-tile jump left a wrong tile 24 tiles from the window's centre 200
+  frames later, a plain-slab tile shown where the floor is grass). A
+  whole-window "VRAM is the world" invariant therefore fails after any
+  rescue or `put`, with or without cones; three rewrites of the careless-
+  drive test went into finding that it was not the cones' pokes. RUNWAY 27
+  makes it matter: with no walls a strict-gate rescue can fetch a car from
+  1,000 texels away. Not fixed (the streamer is out of this lane's scope):
+  the tests keep whole-window checks to sessions with no jump. Phase 2's
+  forced-blank reseed (the fish-out) should be given to every far rescue.
+- **surprise / MEDIUM — an anonymous label inserted inside a `bne :+` span
+  retargets the branch, silently.** Adding four lines with their own `:`
+  between `bne :+` and its `:` made the branch land in the middle of the
+  block (the cone's cell and screen x read from scratch that had not been
+  set: a "knocked" cell at column 65280). It assembled, width-check was
+  clean, and only the test that reads the knocked list and OAM saw it.
+  Use named locals for any branch that skips more than a few lines.
+- **surprise / MEDIUM — `import numpy` before the emulator core segfaults the
+  process at collection.** `tests/test_fgt_revisits.py` says so in a comment
+  ("first: MesenCore before numpy"); the test-authoring skill does not. A new
+  module that imports numpy first dies in `_eager_preload_mesen_core` with a
+  core dump and no test names. Worth one line in the skill.
+- **clunky / MEDIUM — no cycle counter on the lockstep `Machine`.** The
+  breakpoint / master-clock API is the free-running `MesenRunner`'s; a
+  bracket of a few dozen cycles inside a driven race needed a build variant
+  with beam stamps (`make forge_gt_coneprof`, `tools/fgt/cone_cost.py`,
+  after `FGT_HPROF`'s pattern). It worked first time, but a `Machine`
+  accessor for the master clock at a breakpoint would have been ten lines
+  of test instead of a build target.
+- **clunky / MEDIUM — the scripted drivers follow the centre line.** On a
+  128-texel corridor the sweep's and `late`'s laps say what a careful driver
+  does, not what the corridor allows; a "tidy line" for the cut tests and
+  the laps the field is designed against are both conservative there (a
+  human straightens the Slalom inside the cones). Balance on wide tracks
+  needs a line-optimising driver, or the play pass.
+- **clunky / LOW — `tools/fgt/blob_order.py --write` had been stale since
+  the audio banks got claims** (it wrote `FGT_BLOB` lines for
+  `fgt_tad_bank*`, which have no file): the first rom-claim edit of the
+  sprint failed the build seven times over. Fixed (it skips them).
+- **clunky / LOW — the width lint pools same-named `@locals` of one file.**
+  An A8 `@out` in the NMI stub and A16 `@out`s in the far code of the same
+  file are reported as one label reached in both widths. Renamed the stub's.
+- **surprise / LOW — `fgt_drive.equates()` reads only `NAME = number`.** An
+  equate written as an expression (`FGT_LREC_VERSION = FGT_LREC_NEW |
+  FGT_NEW_MASK`) vanishes from it and two test modules die with KeyError at
+  import. The number is generated into `fgt_game.inc` instead and the tests
+  read `gen_game_data.LREC_VERSION`.
+- **surprise / LOW — `solo_laps.py need` does not notice a changed floor.**
+  The floor hash is recorded beside each lap but `need` lists only missing
+  keys, so after the art lane moved five control points it said "0 laps
+  missing" for laps measured on the old floor. Deleted and re-measured by
+  hand (20 laps, 25 minutes on two emulators).
+- **easy — the far-code pattern.** New per-tick logic behind one `jsl`,
+  per-layout parameters read at the arm into low-RAM words that replace
+  immediates: 157 B of ROM0 for the whole slice, and `rom0-check` named the
+  one thing it could have got wrong.
+- The `superforge` MCP server was disconnected for the whole session (as in
+  the recon): everything went through `make` and the Python tools.

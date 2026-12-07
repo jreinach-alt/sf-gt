@@ -185,7 +185,7 @@ def races():
                                   str(SUPERFORGE / "tests" / "fgt_records_probe.py"), *args, str(path), *extra],
                                  cwd=SUPERFORGE, stdout=errf, stderr=subprocess.STDOUT, env=env)
             running.append((p, key, path, errf))
-        time.sleep(2)
+        time.sleep(2)   # WALL-CLOCK: ok — polls host child processes (each its own emulator): job scheduling, no emulated machine is read on it
     print(f"\n{len(jobs)} races in {time.time() - t0:.0f} s")
     return out
 

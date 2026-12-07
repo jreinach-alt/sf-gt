@@ -745,7 +745,9 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
             want = world[np.ix_(rr, cc)].copy()
             got = vr[np.ix_(rr & 127, cc & 127)]
             for (c, rw) in kn:
-                want[(rw - ty + n) & 511, (c - tx + n) & 511] = f.plain
+                i, j = (rw - ty + n) & 511, (c - tx + n) & 511
+                if i < 2 * n and j < 2 * n:             # (a listed cell may be in the four-tile rim)
+                    want[i, j] = f.plain
             bad = np.argwhere(want != got)
             bad = [(int(cc[j]), int(rr[i])) for i, j in bad if N.map_word(int(cc[j]), int(rr[i])) not in pend]
             assert not bad, \

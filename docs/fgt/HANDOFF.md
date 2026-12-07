@@ -2564,3 +2564,87 @@ the rollout's.)
   no retail names in the tree.
 - Commit messages end with the attribution line(s) the session's system
   reminder gives (round 3: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`).
+
+## 6. New tracks, phase 1 — the airport slice (branch `claude/fgt-nt-engine`, from `claude/fgt-newtracks` at `8cf228b8`)
+
+The sprint's spec is `docs/fgt/newtracks_spec.md`; this is the engine and
+tools lane of its phase 1, with the airport art lane's checkpoints merged
+(`claude/fgt-nt-airport-art`, C0..C3). Layout 6 is **RUNWAY 27**, a circuit of
+its own; layouts 7..10 are still the revisits. Nothing is pushed.
+
+**What changed, by file.**
+
+- **Eleven circuits.** `FGT_N_CIRCUITS` 11 (a sky and a name each) apart from
+  `FGT_N_FIRST` 6 (the battery's best-lap words). `fgt_lparam_tab` (main.asm,
+  far data, 8 B a layout: circuit, reach, flags, physics, plain tile) from
+  `tracks_convert.py layout_params` → `pack.py`; read by `fgtk_arm_far` (the
+  sky) and `fgtr_lparam` (the race's arm). A third sky CHR window
+  (`fgt_sky_chr2`, themes 8..11): the audio export's region `e` (window 189)
+  was claimed and never filled — its claim and its `regions()` row are gone.
+  `fgt_track_song` is built from `FGT_LAYOUT<t>_SONGC` (RUNWAY 27 plays NEON
+  HARBOR's). The MUSIC TEST's pieces are the six SONGS, unchanged.
+- **Reach and strict gates** (design.md §3.3): `US_WPREACH` / `US_WPOCT` /
+  `US_SEEKN` / `US_SEEKR` / `US_LOSTMAX` / `US_LOSTWARN` in low RAM replace
+  the waypoint rule's immediates; OFF COURSE is HUD patch 17 (the sheet's
+  ninth cell row); a strict layout's box is an octagon.
+- **Cones** (design.md §3.4): `engine/features/fgt_floor/fgt_cones.asm`,
+  `SURF_CONE` 9 / `SURF_CNEAR` 10, `tools/fgt/cone_check.py`,
+  `tools/fgt/cone_cost.py` + `make forge_gt_coneprof`.
+- **The battery** (`fgt_save.asm`): the per-level record block's version is
+  `$80 | FGT_NEW_MASK` (the layouts 6..10 that are new circuits, from
+  `track_defs.WIRED`); an older block ('L' version 1, or `$80 |` a smaller
+  mask) is migrated at power-on — those layouts' records take this build's
+  seeds at all eleven levels, everything else is kept; the old one-table
+  block gives a new circuit's layout nothing. A career's revisit-bests
+  block's magic low byte is `$80 | mask` ('P' before): read under an older
+  one, the new circuits' bests are cleared, word 5 (layout 11) never. No
+  career block changes. **Phase 2 only flips `WIRED`**: the mask grows and a
+  phase-1 battery is migrated again for 7..10 alone.
+- **PRO TROPHY 1** is five laps on RUNWAY 27; both fields are the designer's
+  own from 20 solo laps measured there.
+
+**Budgets, measured on the delivered ROM** (see the commit message for its md5).
+
+| | int29 | now |
+|---|---|---|
+| ROM0 free (normal / FGT_PROFILE; margin 512) | 1,176 / 786 | @@ROM0@@ |
+| FARCODE free | 11,688 | @@FAR@@ |
+| ROM data free (window 120's tail) | 27,520 | @@ROMFREE@@ |
+| Rival lines: cell blob / station blob | 29,113 / 34,249 | 31,937 of 32,768 / 37,732 of 65,536 |
+| Low work RAM the new state takes | — | 172 B (reach and gates 16, cones 156) |
+
+- **The cell blob in phase 2:** four bytes a station. Layouts 0..5 take
+  17,072, RUNWAY 27 2,824 (706 stations), layout 11 2,940; the four phase-2
+  laps (10,412 / 10,449 / 9,425 / 8,225 texels: 652 + 654 + 590 + 516
+  stations) take 9,648: **32,484 of 32,768, 284 B to spare** — about 1,100
+  texels of lap between the four. The bake fails loudly past it.
+- **The cones' tick** (`cone_cost.py`, master clocks; a line is 1,364):
+  @@CONECOST@@
+- **Frames** (`frame_scan.py 6`, the whole race and the run home):
+  @@FRAMES@@
+- **Races** (`field_sweep.py 6`): @@RACES@@
+
+**Tests.** `tests/test_fgt_newtracks.py` (28 tests, ~25 min, one emulator):
+what each reads is in its docstring. Changed to tell the new truth about
+layout 6: `test_fgt_revisits.py` (SUNSET BAY's revisit's four tests gone;
+the layouts' and battery tests rewritten), `test_fgt_tracks.py`,
+`test_fgt_tools.py`, `test_fgt_records.py`, `test_forge_gt_laptimes.py`,
+`test_forge_gt_audio.py`, `test_forge_gt_engine_audio.py`,
+`test_forge_gt_musictest.py`, `test_fgt_sky_convert.py`,
+`test_forge_gt_lines.py`. Tests that go with the old revisits in phase 2
+are marked `old revisit`.
+
+**Open, in the order I would take them.**
+
+1. **The streamer's stale tiles after a far rescue** (§4's known defect,
+   measured worse here: `docs/fgt/dx_paper_cuts_newtracks.md`). RUNWAY 27
+   has no walls, so a strict-gate rescue can fetch a car from far away and
+   leave wrong tiles in the window until they scroll out. Phase 2's
+   forced-blank reseed (the fish-out) should serve every far rescue.
+2. **Cone-clipping inside the reach** (design.md §3.3 "a known gap"): needs
+   the play pass, or a line-optimising scripted driver.
+3. **RUNWAY 27's balance was designed against centre-line drivers.** A human
+   uses the corridor: expect quicker laps than `solo_laps.json` holds.
+4. **`test_forge_gt_lines.py`'s three shards, `test_forge_gt_round4.py`, the
+   rubber-band, stopped, split and race-rules modules were not run** on this
+   branch (hours; phase 3's technical pass).

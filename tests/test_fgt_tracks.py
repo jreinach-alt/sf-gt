@@ -60,9 +60,14 @@ def test_rules_of_the_road(t):
     assert 9000 <= cl.length <= 14000
     assert min(p.radius for p in cl.pieces if p.kind == "A") >= 56
     assert cl.start_straight >= 600
-    # the start straight is 64 wide at the line, the rest of the lap 48
-    assert round(cl.hw[0] * 2) == 64
-    assert round(cl.hw.min() * 2) == 48
+    # the start straight is 64 wide at the line, the rest of the lap 48 — or
+    # (new tracks) the layout's own constant corridor, twice its `half`
+    half = track_defs.TRACKS[t].get("half")
+    if half is None:
+        assert round(cl.hw[0] * 2) == 64
+        assert round(cl.hw.min() * 2) == 48
+    else:
+        assert round(cl.hw.min() * 2) == round(cl.hw.max() * 2) == round(2 * half)
     gap, _ = cl.min_spacing()
     assert gap >= 160 - 0.5
 
@@ -112,7 +117,19 @@ def test_floor_reproduces_the_render(t):
     # above). Those cells, and only those, are grass in the render and road
     # in the table, and lie in the listed areas.
     patched = np.isin(m, stats.get("surface_patch_ids", []))
-    assert (flags[m] == counts.argmax(axis=2))[~patched].all()
+    # (new tracks) ...and the converter's own mark on the road cells that
+    # touch a cone (mark_cone_near: a copy of the cell's tile, surface 10):
+    # drawn as road, start line or painted run-off, every one beside a cone
+    near = np.isin(m, stats.get("cone_near_ids", []))
+    assert (flags[m] == counts.argmax(axis=2))[~patched & ~near].all()
+    assert (flags[m][near] == TC.S_CNEAR).all() and (flags[m] == TC.S_CNEAR)[~near].sum() == 0
+    assert np.isin(counts.argmax(axis=2)[near], TC.FOLD_ROAD).all()
+    cone = flags[m] == TC.S_CONE
+    by_cone = np.zeros_like(cone)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            by_cone |= np.roll(np.roll(cone, dy, axis=0), dx, axis=1)
+    assert by_cone[near].all() and int(near.sum()) == stats.get("cone_near_cells", 0)
     assert (flags[m][patched] == TC.SURFACES.index("road")).all()
     assert (counts.argmax(axis=2)[patched] == TC.SURFACES.index("grass")).all()
     area = np.zeros((512, 512), dtype=bool)
@@ -221,9 +238,15 @@ def test_world_edges_tile(t):
     uses = np.bincount(m.reshape(-1), minlength=256)
     assert len(ring) <= 4
     assert all(uses[i] >= 1000 for i in ring)
-    # and the two sides of each seam show the same ground
-    assert set(np.unique(m[0, :])) == set(np.unique(m[-1, :]))
-    assert set(np.unique(m[:, 0])) == set(np.unique(m[:, -1]))
+    # and the ground runs on across each seam: every tile pair that meets
+    # there (the last row over the first, the last column beside the first)
+    # is a pair that meets somewhere inside the border too. (A ground of one
+    # 8-texel tile shows the same tile either side; RUNWAY 27's mown grass is
+    # a 16-texel pattern — two tiles in turn, and 512 is even.)
+    inner_v = set(zip(m[1:b, :].ravel().tolist(), m[2:b + 1, :].ravel().tolist()))
+    inner_h = set(zip(m[:, 1:b].ravel().tolist(), m[:, 2:b + 1].ravel().tolist()))
+    assert set(zip(m[-1, :].tolist(), m[0, :].tolist())) <= inner_v
+    assert set(zip(m[:, -1].tolist(), m[:, 0].tolist())) <= inner_h
 
 
 def test_converter_is_deterministic():

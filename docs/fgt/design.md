@@ -126,7 +126,8 @@ all-events sweep found the need: before it, cars pinned themselves for ever
 on the walled city circuit.
 
 **Losing the line.** Laps are counted along the racing line: a waypoint is
-passed by coming within 40 texels of it. A car that cuts further than that
+passed by coming within the layout's reach of it (40 texels; RUNWAY 27, whose
+corridor is 128 wide, 76 — §3.2 "Strict gates"). A car that cuts further than that
 (or takes GRAND CIRCUIT's pit lane) used to stop counting, silently. Now a
 car that has been moving for two seconds without reaching a waypoint looks
 much further along the line and much wider (24 waypoints, 96 texels) and
@@ -558,7 +559,7 @@ lists):
 | lanes | station | two constant offsets, 11 texels either side (the grid's columns less a texel): shared by every circuit |
 | V0..V4 | line or lane × cell (2 stations) | speed, 32nds of a texel a tick, centre-referenced, from the line's OWN curvature (the reference car's sqrt(A_LAT × R), a braking pass along its own length): the minimum over the cell and the next |
 | P0..P2 | pair of lines × cell | passing window: how many cells from here the two lines stay 15 texels apart or more |
-| WS | waypoint | the station where a follower reaches it (40 texels before it, as the player's waypoint box does) |
+| WS | waypoint | the station where a follower reaches it (the layout's reach before it — 40 texels, 76 on RUNWAY 27 — as the player's waypoint box does) |
 | curves | — | the maneuver S-curve ((1 + cos πx) / 2, 256 bytes), its slope, and the run for a move of M quarter texels, GENTLE and FIRM |
 
 **The lines.** Each is `side × (lane + (bend − lane) × smoothstep(1 −
@@ -2736,10 +2737,25 @@ circuit is only its name, its sky and its song.
   (`revisit(c)`: the first visit's definition with the changes below). The
   event table's track byte (`fgt_event_tab` +0, `gen_game_data.py EVENTS`) is
   the layout; the menu copies it to `US_TRACK`, and the race's `FGT_TRACK` is
-  it. The circuit is `layout mod 6`: the sky (`fgtk_arm_far` reads the theme
-  as the circuit), the song (`fgt_track_song`, twelve entries, the circuit's
-  twice) and the name shown (`fgt_track_names`, the circuit's). The tools
-  key a revisit by `<circuit> REVISIT` (`gen_game_data.TRACK_NAMES`).
+  it. **(new tracks) The circuit is a table, not `layout mod 6`:** a layout's
+  record in `fgt_lparam_tab` (main.asm, far data: eight bytes a layout, from
+  `tracks_convert.py layout_params` through `pack.py`) names its circuit —
+  its sky (`fgtk_arm_far`) and its name (`fgt_track_names`, by
+  `gen_game_data.LAYOUT_CIRCUIT`) — beside its waypoint reach, its flags
+  (strict gates, cones, water), its physics profile and the plain tile under
+  its cones. There are eleven circuits (`FGT_N_CIRCUITS`, a sky each: eight
+  in `fgt_sky_chr`, three in `fgt_sky_chr2`, the window the audio export
+  never filled); layout t is circuit t for 0..10 once the five new circuits
+  are wired (`track_defs.WIRED`), layout 11 is circuit 5 reversed. The song
+  is `fgt_track_song` by layout, built from `FGT_LAYOUT<t>_SONGC`: six race
+  songs, a new circuit taking the nearest in mood. The battery's best-lap
+  words are sized by `FGT_N_FIRST` (6), not by the circuits. The tools key a
+  second layout of a circuit by `<circuit> REVISIT`
+  (`gen_game_data.TRACK_NAMES`).
+- **(new tracks, phase 1) Layout 6 is RUNWAY 27**, a circuit of its own, where
+  SUNSET BAY's revisit was (the row below is history; the sections "Strict
+  gates" and "Cones" after this one are its rules). Layouts 7..10 are still
+  the revisits until phase 2.
 - **Per layout:** the world, the 256-tile tileset, the 80 floor colours, the
   surface table, the path, the rivals' lines, the grid, the minimap, the
   course record and the personal best.
@@ -2817,6 +2833,109 @@ int19 battery's fails its check and is re-seeded (`rec_seeds.py`: a seed a
 layout, from the rivals designed for that layout's events).
 
 ---
+
+### 3.3 Strict gates (new tracks: RUNWAY 27)
+
+Open concrete is as fast off the course as on it, so the rule that lets a
+car that cut a corner find the line again (the lost-line seek: 24 waypoints
+ahead, 96 texels either side) would make every cut pay. A layout's flags
+(`LPF_STRICT`, from `track_defs` `strict`) turn it off. At the race's arm
+`fgtr_lparam` (far code) fills the words the waypoint rule reads where it had
+immediates — ROM0 is byte-neutral for it:
+
+| word | any layout | a strict one |
+|---|---|---|
+| `US_WPREACH` | 40, or a constant corridor's half width + 12 | 76 on RUNWAY 27 |
+| `US_WPOCT` | $FFFF: the box is a square | 1 + reach x sqrt 2 (108): an octagon |
+| `US_SEEKN` / `US_SEEKR` | 24 waypoints, 96 texels | 3 waypoints, the reach: no seek |
+| `US_LOSTWARN` | $FFFF: never | 120 ticks moving without a waypoint: OFF COURSE |
+| `US_LOSTMAX` | 600 ticks: the rescue | 240 ticks |
+
+- **The box is an octagon** on a strict layout (`fgtr_track`: inside the
+  square, `|dx| + |dy|` must be under `US_WPOCT`), so the reach is the same
+  across a diagonal leg as across a straight one. The square the spec's
+  number describes reaches 107 texels along its diagonals, 43 beyond the
+  cones: a straight line through the Hangar Row jog stayed inside every
+  square, knocked twelve cones and was 10 % quicker than the tidy line (331
+  ticks against 370); with the corners off it meets no waypoint for 240
+  ticks and is fetched back (657).
+- **OFF COURSE** is the WRONG WAY banner's cell and blink (`fgt_hud.asm`,
+  patch 17: the HUD sheet's ninth cell row, `gen_hud.py`), shown first — a
+  car off the course is told so whichever way it faces. The rescue is the
+  one there always was (`fgtr_rescue_now`): the last waypoint reached, or
+  up to six before it, on the centre line, at rest.
+- **Only the player's car** reads any of it: the rivals reach waypoints by
+  their baked stations (`lines_bake.py`: the layout's reach before each
+  waypoint, `cl.reach`).
+- **What a strict layout costs a clumsy driver.** A car that runs wide of
+  the cones by more than 12 texels for four seconds is fetched back to where
+  it left, even if it was trying to return; the banner gives it two
+  seconds' warning. Braking brings it back inside in time.
+- **Measured** (`tests/test_fgt_newtracks.py`, race ticks between the same
+  two waypoints from the same speed): the Turnpad's infield 736 against the
+  tidy line's 378; the Slalom straight through 956 against 416; Tower
+  Corner's chord 544 against 266; Hangar Row 657 against 368; the Threshold
+  over the grass 663 against 350; the cargo box and the apron (their
+  infields are walls) 1,310 against 420 and 1,473 against 520. A lap driven
+  40 texels wide of the centre line on either side reaches every waypoint
+  and is never more than half a second without one.
+- **A known gap, kept by the spec's numbers:** the reach is 12 texels beyond
+  the cones, and a cone costs a sixteenth of the car's speed — about a third
+  of a tick each at racing speed. A line that shaves a corner THROUGH the
+  inside cones, inside the reach, counts, and the scripted probes could not
+  show it slower than the best line that stays inside them (they follow the
+  centre line and cannot find that line). The two knobs are the scrub
+  (`fgt_cones.asm`, one shift) and the 12 (`trackgeom.REACH_PAD`).
+
+### 3.4 Cones (new tracks: RUNWAY 27)
+
+`engine/features/fgt_floor/fgt_cones.asm` (far code but for the VBlank's 28
+bytes); the file's head is the long form.
+
+- **On the floor.** A cone is one map cell whose tile's surface is
+  `SURF_CONE` (9). The converter (`tracks_convert.py`) names the layout's
+  plain tile (the one drawn wholly in `slab_plain*` materials: `cone_report`,
+  the art lane's) and marks every road cell that touches a cone with a copy
+  of its tile whose surface is `SURF_CNEAR` (10: `mark_cone_near`, 18 extra
+  tile ids on the airport). Both fold to road in `fgtr_surface`, for every
+  car: a cone is never anything but road to physics, sound or dust, knocked
+  or standing; rivals drive through them (their lines are baked clear of
+  them: a cone is an edge of a line's room).
+- **The knock** (the player's car, once a race tick, after its step).
+  `fgtr_surface` leaves the floor's own code under the car in `US_SRAW`;
+  only when that is 9 or 10 are the two points 5 texels to the car's left
+  and right read (its heading's nearest sixteenth; the centre's own cell is
+  already known). A point on a cone cell that is not on the list knocks it:
+  the cell goes on the list (16 cells), its map word in VRAM is queued to be
+  rewritten as the plain tile, the car loses a sixteenth of its speed, a
+  cone tumbles away beside the car (the effects' fourth type: the sheet's
+  CONE cells) and `car_contact` sounds (under the impact sounds' gap). A car
+  under 3.25 texels a tick reads the side points every other tick.
+- **The pokes.** A queue of eight (map word, tile); the tick hands the
+  VBlank two at most, and `fgtn_nmi` (ROM0, after the streamer's drains)
+  writes them: the cell is plain in VRAM by the frame after the knock.
+- **Standing again.** One list entry is looked at a tick. A cell no longer
+  within 56 tiles of the stream window's centre is dropped; if it is still
+  inside the window (64) its map word is rewritten to its own tile, read
+  from the world in ROM. A cell that left the window is dropped with no
+  poke: the streamer brings the cone back with its row or column. A full
+  list gives a new knock its oldest entry (that cone stands again). So a
+  cell is plain in the picture while, and only while, the kernel holds it
+  knocked — held on the emulator through 2,400 frames of a car thrown about
+  the cone walls, every cell of the window against the world every frame
+  (`test_the_map_and_the_list_never_disagree_through_a_careless_drive`).
+  The streamer is not touched.
+- **Can a wall of cones be crossed without a knock?** `tools/fgt/
+  cone_check.py` restates the rule and crosses every link of the layout's
+  cones (two that touch, or stand a cell apart along a row or a column) at
+  48 headings, 11 places, 8 phases of the step and speeds to 6.5 texels a
+  tick (the top speed is 6.225): 0 missed of 41 million on the airport.
+  (Diagonal neighbours leak; the art lane's lattice has none.)
+- **After a rescue** the list is not cleared: the window slides to the car
+  slice by slice and the entries leave it by the rule above. (During that
+  slide the streamer stages slices for the camera's span, not the window's:
+  its known stale-tiles defect, §8 — a far rescue can leave wrong tiles in
+  the window whether or not a cone was ever knocked.)
 
 ## 4. Time: 60 ticks a second on either console
 

@@ -722,12 +722,12 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;2 | `fgt_tracks`, `fgt_floor` |
 | `fgt_snd` | **consumer** | unused | `dp` | `audio`, `fgt_race`, `region` |
 | `fgt_stream` | **feature** | unused | `dp`&times;2, `wram`&times;3, `hdma`, `dma` | `fgt_tracks`, `fgt_floor`, `fgt_persp` |
-| `fgt_tad_rom` | **blob** | unused | `wram`, `rom`&times;9 | `tad_rom` |
+| `fgt_tad_rom` | **blob** | unused | `wram`, `rom`&times;8 | `tad_rom` |
 | `fgt_text` | **feature** | unused | `dp`, `wram`&times;2, `hdma`, `dma_init`, `dma` | `fgt_ui_rom` |
 | `fgt_text_bg` | **companion** | unused | `vram`&times;2, `reg` | `fgt_text` |
 | `fgt_text_pal` | **companion** | unused | `cgram` | `fgt_ui_rom` |
 | `fgt_title` | **feature** | unused | `vram`, `cgram`&times;2, `oam`&times;2, `dp`&times;2, `wram`, `hdma`&times;2, `dma_init`, `reg`, `dma` | `oam_sprites`, `fgt_ui_rom` |
-| `fgt_tracks` | **blob** | unused | `rom`&times;20 | &mdash; |
+| `fgt_tracks` | **blob** | unused | `rom`&times;21 | &mdash; |
 | `fgt_ui_rom` | **blob** | unused | `rom`&times;32 | &mdash; |
 | `font_rom` | **blob** | global | `rom` | &mdash; |
 | `haze` | **feature** | unused | `dp`&times;2, `hdma`&times;2, `reg` | `hz_rom` |
