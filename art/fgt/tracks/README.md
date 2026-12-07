@@ -132,7 +132,12 @@ corners round hairpin two. Legs are 166 to 260 texels apart, so:
   Hairpins one and five turn in 240 texels after the shadow's east edge: the
   shadow is the brake marker.
 
-How this floor stays inside 256 tiles (164 used, 69 colours) with nothing
+Each strip's wall is its own colour, so a driver knows the row he is on:
+clipped hedge round the corners and between rows 1 and 2, the orchard's rows
+either side of the esses, red maples along the south of the long return,
+amber trees between rows 5 and 6 (whole tiles of the canopy textures).
+
+How this floor stays inside 256 tiles (164 used, 68 colours) with nothing
 approximated:
 
 * the road's edge is on the COARSE lattice everywhere (`q_plain = Q_COARSE`):

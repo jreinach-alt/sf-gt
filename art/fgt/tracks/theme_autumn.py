@@ -62,8 +62,8 @@ MATS = [
     # the grass, and the same colours under the things that stand on it
     ("grass", "#d09830", GRASS), ("grass_l", "#e0b040", GRASS), ("grass_d", "#b88028", GRASS),
     ("wg", "#d09830", WALL), ("wg_l", "#e0b040", WALL), ("wg_d", "#b88028", WALL),
-    ("leaf_r", "#c04828", GRASS), ("leaf_o", "#d87020", GRASS), ("leaf_y", "#f0c840", GRASS),
-    ("leaf_b", "#a06828", GRASS),
+    ("leaf_r", "#c85028", GRASS), ("leaf_o", "#d87820", GRASS), ("leaf_y", "#f0c840", GRASS),
+    ("leaf_b", "#a87028", GRASS),
     ("board", "#f0e0b0", GRASS), ("board_bar", "#a84028", GRASS), ("board_k", "#503020", GRASS),
     # fields beyond the hedge
     ("stub", "#d8b048", GRASS), ("stub_d", "#b89038", GRASS),
@@ -579,16 +579,31 @@ def theme(sc, cl, F, rng):
         occ_t[cy:cy + 2, cx:cx + 2] = True
     occ_t = (occ_t & ~wall) | solid | canopy_ring | pond_ring | band | piers
     okw = wall & ~occ_t
-    # red maples in both hedges over the middle of the long return: their leaves on the road
-    ret_a, ret_b = arc[21][1] + 520.0, arc[21][1] + 880.0
-    for sv in np.arange(ret_a, ret_b, 40.0):
+    # each strip has its own wall, so a driver knows the row he is on: a clipped
+    # hedge between rows 1 and 2 and round the corners, a line of red maples
+    # along the south of the long return (rows 4 | 5), a line of amber trees
+    # between rows 5 and 6. Whole tiles of the canopy textures: no new tiles.
+    # (Under the viaduct every wall is the shadowed hedge.)
+    wy, wx = ty * 8 + 4, tx * 8 + 4
+    red_line = wall & ~band & ~occ_t & (wy > y4 + 24) & (wy < y5 - 24) & (wx > xw + 160) & (wx < xE - 16)
+    amb_line = wall & ~band & ~occ_t & (wy > y5 + 24) & (wy < y6 - 24) & (wx > xH4 + 160) & (wx < xE - 16)
+    occ_t |= red_line | amb_line
+    ret_a, ret_b = arc[21][1] + 520.0, arc[21][1] + 880.0     # where the maples' leaves lie on the road
+    # red trees in the hedge round the inside of the Sickle's sweep: they count the corner round
+    for sv in np.arange(arc[12][0] + 40.0, arc[13][1] + 30.0, 56.0):
         j = cl.at_s(sv)
-        for sgn in (-1, 1):
-            hx_, hy_ = beyond_from(cl.x[j], cl.y[j] + sgn * (cl.hw[j] + 8.0), 0, sgn)
-            cx, cy = hx_ // 8, hy_ // 8 - (1 if sgn < 0 else 0)
-            if okw[cy:cy + 2, cx:cx + 2].all() and not occ_t[cy:cy + 2, cx - 1:cx + 3].any():
-                anchors["rtree"].append((cx, cy))
-                occ_t[cy:cy + 2, cx:cx + 2] = True
+        ix, iy = math.cos(cl.h[j]), math.sin(cl.h[j])            # towards the inside (a right turn)
+        hx_, hy_ = cl.x[j] + ix * (cl.hw[j] + 60.0), cl.y[j] + iy * (cl.hw[j] + 60.0)
+        cx, cy = int(hx_ // 8), int(hy_ // 8)
+        best = None
+        for dy_ in (0, -1, 1, -2, 2):
+            for dx_ in (0, -1, 1, -2, 2):
+                if okw[cy + dy_:cy + dy_ + 2, cx + dx_:cx + dx_ + 2].all() \
+                        and not occ_t[cy + dy_ - 1:cy + dy_ + 3, cx + dx_ - 1:cx + dx_ + 3].any():
+                    best = best or (cx + dx_, cy + dy_)
+        if best:
+            anchors["rtree"].append(best)
+            occ_t[best[1]:best[1] + 2, best[0]:best[0] + 2] = True
     kinds = ("tree", "tree", "tree", "bare", "bare", "rtree")
     for ty0 in range(0, CELLS - 4, 3):
         for tx0 in range(0, CELLS - 6, 5):
@@ -678,6 +693,10 @@ def theme(sc, cl, F, rng):
         o, r, f = SC.snap_frame(cl, arc[14][0] - back)
         for q in ([(-16, 0), (-8, 0), (8, 16), (0, 16)], [(0, 16), (8, 16), (-8, 32), (-16, 32)]):
             chev.append(SC.in_frame((o, r, f), q))
+    # ...and one before hairpin two, on the few texels of straight the kink leaves it
+    o, r, f = SC.snap_frame(cl, arc[5][0] - 34.0)
+    for q in ([(16, 0), (8, 0), (-8, 16), (0, 16)], [(0, 16), (-8, 16), (8, 32), (16, 32)]):
+        chev.append(SC.in_frame((o, r, f), q))
     # braking boards on the outside of the stops, 150 / 100 / 50 before the turn
     for v_ in (1, 14, 16, 20, 22):
         a0 = arc[v_][0]
@@ -705,7 +724,9 @@ def theme(sc, cl, F, rng):
         if name in lay:
             blocks(sc, P[name], lay.pop(name))
     sc.z = 2
-    blocks(sc, P["hedge"], (wall | fhedge) & ~band)
+    blocks(sc, P["hedge"], (wall | fhedge) & ~band & ~red_line & ~amb_line)
+    blocks(sc, P["maple"], red_line)
+    blocks(sc, P["amber"], amb_line)
     sc.z = 3
     blocks(sc, wgrass, canopy_ring & ~canopy)
     blocks(sc, grass, pond_ring & ~pond)
