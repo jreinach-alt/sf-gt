@@ -42,7 +42,7 @@ MATS = [
     ("glow_a", "#f0c8b0", GRASS), ("glow_b", "#d4c4dc", GRASS),      # firelight on snow
     # --- pines, rock (WALL) ----------------------------------------------------------
     ("pine_k", "#142c38", WALL), ("pine_d", "#1c4040", WALL), ("pine_m", "#2c5c50", WALL),
-    ("pine_s", "#a8b8dc", WALL),       # snow on the boughs, in the dusk's shade
+    ("pine_s", "#7088ac", WALL),       # snow on the boughs, in the dusk's shade
     ("rock", "#5c6078", WALL), ("rock_l", "#8c90a8", WALL), ("rock_d", "#3c4058", WALL),
     # --- huts, the fire, the things people brought (WALL) -----------------------------
     ("hut_o", "#f08030", WALL), ("hut_O", "#c05c20", WALL),

@@ -329,7 +329,7 @@ def theme(sc, cl, F, rng):
                     break
         return n >= length - 1
 
-    def flake(s, size=3):
+    def flake(s, size=2):
         """a snowflake stencilled on the ice, on an axis-aligned leg: eight
         arms, the diagonal ones with their corners on the grid."""
         cx, cy, r, f = aframe(s)

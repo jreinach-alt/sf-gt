@@ -1,0 +1,25 @@
+{
+  "theme": "ICE MIRROR",
+  "note": "crisp twilight over a frozen lake: indigo overhead, a long cold blue, and only in the last few lines above the horizon a thin band of rose and apricot afterglow; the far ice takes a little of that rose",
+  "backdrop": [3, 4, 11],
+  "ground": [21, 22, 27],
+  "stops": [
+    [0, 0, 0, 0],
+    [24, 1, 2, 4],
+    [36, 3, 5, 8],
+    [44, 6, 9, 10],
+    [49, 11, 11, 9],
+    [53, 19, 12, 6],
+    [57, 26, 15, 3],
+    [64, 8, 2, 0],
+    [72, 8, 2, 0],
+    [78, 8, 2, 0],
+    [90, 5, 1, 0],
+    [101, 3, 1, 0],
+    [118, 1, 0, 0],
+    [135, 0, 0, 0],
+    [223, 0, 0, 0]
+  ],
+  "ground_note": "ground is the lake's snow cover (glacier_art.py `snow` #a8b4dc), the floor's dominant off-course colour",
+  "fog": {"k": 0.85, "from": 0.15, "gamma": 0.8, "colour": [4, 2, 3], "note": "the snow is already brighter than the sky it meets in green and blue, and the afterglow is a thin band: the far ice goes to a cold pale haze, not to the rose of the horizon line"}
+}

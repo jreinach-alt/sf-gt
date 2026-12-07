@@ -11,7 +11,7 @@
     19
    ],
    "surface": "road",
-   "pixels": 589084
+   "pixels": 590243
   },
   {
    "index": 1,
@@ -22,7 +22,7 @@
     21
    ],
    "surface": "road",
-   "pixels": 12846
+   "pixels": 13003
   },
   {
    "index": 2,
@@ -33,7 +33,7 @@
     25
    ],
    "surface": "road",
-   "pixels": 8568
+   "pixels": 8592
   },
   {
    "index": 3,
@@ -44,7 +44,7 @@
     17
    ],
    "surface": "road",
-   "pixels": 1153
+   "pixels": 1299
   },
   {
    "index": 4,
@@ -55,7 +55,7 @@
     19
    ],
    "surface": "road",
-   "pixels": 716
+   "pixels": 516
   },
   {
    "index": 5,
@@ -66,7 +66,7 @@
     21
    ],
    "surface": "road",
-   "pixels": 976
+   "pixels": 704
   },
   {
    "index": 6,
@@ -77,7 +77,7 @@
     28
    ],
    "surface": "road",
-   "pixels": 25109
+   "pixels": 26399
   },
   {
    "index": 7,
@@ -99,7 +99,7 @@
     31
    ],
    "surface": "road",
-   "pixels": 48632
+   "pixels": 46328
   },
   {
    "index": 9,
@@ -176,7 +176,7 @@
     31
    ],
    "surface": "sand",
-   "pixels": 712471
+   "pixels": 712111
   },
   {
    "index": 16,
@@ -187,7 +187,7 @@
     30
    ],
    "surface": "sand",
-   "pixels": 22061
+   "pixels": 22001
   },
   {
    "index": 17,
@@ -198,7 +198,7 @@
     27
    ],
    "surface": "sand",
-   "pixels": 3432
+   "pixels": 3612
   },
   {
    "index": 18,
@@ -209,7 +209,7 @@
     27
    ],
    "surface": "sand",
-   "pixels": 4576
+   "pixels": 4816
   },
   {
    "index": 19,
@@ -446,9 +446,9 @@
    "index": 40,
    "name": "pine_s",
    "rgb555": [
-    21,
-    23,
-    27
+    14,
+    17,
+    21
    ],
    "surface": "wall",
    "pixels": 668877
