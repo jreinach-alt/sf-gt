@@ -60,7 +60,7 @@ MATS = [
     ("slab_plain_d", "#a0a098", ROAD),
     # the same concrete everywhere else
     ("slab", "#a8a8a0", ROAD), ("slab_l", "#b0b0a8", ROAD), ("slab_d", "#a0a098", ROAD),
-    ("joint", "#909088", ROAD),
+    ("joint", "#989890", ROAD),
     ("paint_w", "#f8f8f8", ROAD), ("paint_y", "#f8c818", ROAD), ("paint_k", "#282830", ROAD),
     ("rubber", "#404044", ROAD), ("rubber_l", "#74746e", ROAD),
     ("start_w", "#f8f8f8", START), ("start_k", "#181820", START),
@@ -613,6 +613,14 @@ def theme(sc, cl, F, rng):
                       [(0, 32), (16 * sg, 32), (-16 * sg, 64), (-32 * sg, 64)]):
                 ink.poly(1, "paint_y", [(o[0] + r[0] * u + f[0] * v, o[1] + r[1] * u + f[1] * v)
                                         for u, v in q])
+    # ...and one half way round the Turnpad, where the 180 shows only its outer wall
+    for i, p in enumerate(cl.pieces):
+        if p.kind == "A" and p.vertex == 2:
+            a, _ = cl.piece_range(i)
+            o, r, f = SC.snap_frame(cl, a - 24.0)
+            for q in ([(-32, 0), (-16, 0), (16, 32), (0, 32)], [(0, 32), (16, 32), (-16, 64), (-32, 64)]):
+                ink.poly(1, "paint_y", [(o[0] + r[0] * u + f[0] * v, o[1] + r[1] * u + f[1] * v)
+                                        for u, v in q])
     # --- buildings and what stands on the aprons ----------------------------------------
     wall = np.zeros_like(paved)
     shade = np.zeros_like(paved)
@@ -737,6 +745,20 @@ def theme(sc, cl, F, rng):
             if allowed[cy, cx] and not cones[cy, cx] and not jointcell[cy, cx] and k < 3:
                 ptr["n" if iny > 0 else "s"][cy, cx] = True     # tip towards the corridor
                 k += 1
+    # ...and a yellow-and-black bar across the corridor at each gate's apex,
+    # from wall to wall: the four gates read as gates from the driver's seat
+    gate = np.zeros_like(paved)
+    for i, p in enumerate(cl.pieces):
+        if p.kind != "A" or p.vertex not in (3, 4, 5, 6):
+            continue
+        a, b = cl.piece_range(i)
+        j = cl.at_s((a + b) / 2)
+        gx = int(round(cl.x[j])) // 8
+        gy = int(round(cl.y[j])) // 8
+        for d in range(-9, 10):
+            if abs(F.D[gy + d, gx] - 0.0) < 58.0 and not cones[gy + d, gx] and not hard[gy + d, gx]:
+                gate[gy + d, gx] = True
+    lay["hazard"] = lay["hazard"] | gate
     n_ptr = int(ptr["n"].sum() + ptr["s"].sum())
     print(f"airport: {len(layc['walls'])} wall cones + {len(layc['pairs'])} on the straights "
           f"+ {n_ptr} pointers = {int(cones.sum()) + n_ptr}")
