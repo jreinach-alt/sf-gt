@@ -600,6 +600,63 @@ fgtr_arm:
 
 .pushseg
 .segment "FARCODE"
+; --- fgtr_lparam: the layout's parameters -> the race's words (new tracks) ----
+; From the layout's record in fgt_lparam_tab (main.asm; tools/fgt/
+; tracks_convert.py layout_params): the waypoint reach, and what a strict
+; layout does with a car that has lost the line — no seek (the look-ahead
+; and the reach stay the ordinary ones), OFF COURSE after FGT_STRICT_WARN
+; ticks, the rescue after FGT_STRICT_TICKS (docs/fgt/newtracks_spec.md D2).
+; CONTRACT fgtr_lparam
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      US_WPREACH, US_WPPROG, US_SEEKN, US_SEEKR, US_LOSTMAX,
+;             US_LOSTWARN, US_LFLAGS; the cones' state (fgtn_arm)
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  called with jsr from FARCODE (fgtr_arm_far)
+;   tail:     fgtn_arm's rts
+fgtr_lparam:
+    .a16
+    .i16
+    lda z:FGT_TRACK
+    asl
+    asl
+    asl
+    tax
+    .assert LP_REC = 8, error, "fgtr_lparam: a record is not eight bytes"
+    lda f:fgt_lparam_tab + LP_REACH, x
+    and #255
+    sta a:US_WPREACH
+    eor #$FFFF
+    sec
+    adc #FGT_PROG_BIAS
+    sta a:US_WPPROG                     ; FGT_PROG_BIAS - reach
+    lda f:fgt_lparam_tab + LP_FLAGS, x
+    and #255
+    sta a:US_LFLAGS
+    ldy #FGT_SEEK_LOOK
+    sty a:US_SEEKN
+    ldy #FGT_SEEK_REACH
+    sty a:US_SEEKR
+    ldy #FGT_LOST_TICKS
+    sty a:US_LOSTMAX
+    ldy #$FFFF
+    sty a:US_LOSTWARN
+    bit #LPF_STRICT
+    beq @loose
+    ldy #FGT_WP_LOOK
+    sty a:US_SEEKN
+    ldy a:US_WPREACH
+    sty a:US_SEEKR
+    ldy #FGT_STRICT_TICKS
+    sty a:US_LOSTMAX
+    ldy #FGT_STRICT_WARN
+    sty a:US_LOSTWARN
+@loose:
+    .a16
+    .i16
+    rts
+
 ; --- fgtr_arm: the track's tables and six cars on the grid (scene enter) ----
 ; CONTRACT fgtr_arm_far
 ;   entry:    A16 I16 DB=0
@@ -626,6 +683,7 @@ fgtr_arm_far:
     bpl :-
     jsr fgtr_lv_arm                     ; (max modes: the race's level, the
                                         ;  rivals' braking; fgt_maxlv.asm)
+    jsr fgtr_lparam                     ; (new tracks: the layout's parameters)
     ; ---- this track's slices of the path and surface blobs -----------------
     lda z:FGT_TRACK
     xba
@@ -2297,7 +2355,7 @@ fgtr_surface:
 
 ; --- fgtr_track: has the car reached one of the next waypoints? --------------
 ; The racing line is the lap: a car has passed waypoint n when it comes within
-; FGT_WP_REACH of it, and the next FGT_WP_LOOK are tried each frame so a wide
+; the layout's reach (US_WPREACH) of it, and the next FGT_WP_LOOK are tried each frame so a wide
 ; line through a corner cannot strand it. Wrapping past the last waypoint
 ; begins a lap. Through a Y split (int9) a waypoint stays on the centre line,
 ; in the island, and its record carries the branches' offset b (the flags
@@ -2313,7 +2371,7 @@ fgtr_track:
     .i16
     lda a:CAR_WP, x
     sta z:RC_D0
-    lda #FGT_WP_REACH
+    lda a:US_WPREACH                    ; (new tracks) the layout's reach
     sta z:RC_D2
     ; the next waypoint every frame; the look-ahead ones on this car's turn,
     ; one frame in four (cars take turns: the frame count plus the car number)
@@ -2331,8 +2389,8 @@ fgtr_track:
     lda a:CAR_LOST, x
     cmp #FGT_LOST_SEEK
     bcc @count
-    ldy #FGT_SEEK_LOOK
-    lda #FGT_SEEK_REACH
+    ldy a:US_SEEKN                      ; (new tracks: a strict layout's are
+    lda a:US_SEEKR                      ;  FGT_WP_LOOK and its reach — no seek)
     sta z:RC_D2
 @count:
     .a16
@@ -2411,7 +2469,7 @@ fgtr_track:
     stz a:CAR_LOST, x
     ; just arrived at this waypoint: behind every car already past it, until
     ; this car's own turn to be measured (within six ticks)
-    lda #(FGT_PROG_BIAS - FGT_WP_REACH)
+    lda a:US_WPPROG                     ; (FGT_PROG_BIAS less the reach)
     sta a:CAR_PROG, x
     rts
 @next:
@@ -2429,8 +2487,8 @@ fgtr_track:
     lda a:CAR_LOST, x
     inc a
     sta a:CAR_LOST, x
-    cmp #FGT_LOST_TICKS
-    bcc @out
+    cmp a:US_LOSTMAX                    ; (FGT_LOST_TICKS; a strict layout's
+    bcc @out                            ;  FGT_STRICT_TICKS)
     jmp fgtr_rescue_now                 ; ten seconds off the line: back on it
 @out:
     .a16

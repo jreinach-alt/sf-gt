@@ -1429,7 +1429,7 @@ fgtl_pace:
 
 ; --- fgtl_wp: the waypoints a follower's station has reached ----------------
 ; fgtr_track's job for a follower, from the bake's waypoint -> station table
-; (the station within FGT_WP_REACH of the waypoint along the lap, as
+; (the station within the layout's reach of the waypoint along the lap, as
 ; fgtr_track's box finds it): the next waypoint is reached at its station or
 ; up to FGT_LN_WSLOOK stations past it (a car on the grid starts just behind
 ; the line), and past the last one, a lap. Only ever forward.
@@ -1469,7 +1469,7 @@ fgtl_wp:
 :   .a16
     .i16
     stz a:CAR_LOST, x
-    lda #(FGT_PROG_BIAS - FGT_WP_REACH)
+    lda a:US_WPPROG                     ; (FGT_PROG_BIAS less the layout's reach)
     sta a:CAR_PROG, x                   ; (fgtr_track's: just arrived)
     bra fgtl_wp                         ; (the next may be due too)
 @same:

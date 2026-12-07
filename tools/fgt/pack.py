@@ -278,7 +278,8 @@ def pack_race_obj(src: Path) -> list[str]:
     hud = (src / "fgt_hud_obj.bin").read_bytes()
     dig = (src / "fgt_digits.bin").read_bytes()
     fx = (src / "fgt_fx.bin").read_bytes()
-    if len(hud) != 256 * 32 or len(dig) != 96 * 32 or len(fx) != 64 * 32:
+    # (new tracks: the HUD sheet has a ninth cell row, the OFF COURSE banner)
+    if len(hud) != 288 * 32 or len(dig) != 96 * 32 or len(fx) != 64 * 32:
         sys.exit("pack: the HUD, digit or effect sheet is not its stated size")
     hinc = (src / "fgt_hud_obj.inc").read_text()
 

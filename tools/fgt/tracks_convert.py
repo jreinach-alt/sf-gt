@@ -417,18 +417,9 @@ def build_meta(t, tdef, cl, map_ids, flags, n_path, stats, v):
 # --- (new tracks) the per-layout parameter block ------------------------------
 # docs/fgt/newtracks_spec.md section 4: what the race reads at its arm
 # (fgt_race.asm fgtr_lparam_far) — from the definition's keys and the floor.
-WP_REACH = 40              # the waypoint box's reach, texels (Chebyshev) ...
-REACH_PAD = 12             # ... or a constant corridor's half width plus this
 LF_STRICT, LF_CONES, LF_WATER = 1, 2, 4
 PHYSICS = ["tarmac", "cobble", "ice"]
 S_WATER, S_CONE = SURFACES.index("water"), SURFACES.index("cone")
-
-
-def waypoint_reach(tdef) -> int:
-    """the layout's waypoint reach: 40, or its corridor's half width + 12
-    (tools/fgt/lines_bake.py and the kernel read the same number)"""
-    half = tdef.get("half")
-    return WP_REACH if half is None else int(round(float(half))) + REACH_PAD
 
 
 def cone_cells(map_ids, flags):
@@ -476,7 +467,7 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
     lf = (LF_STRICT if tdef.get("strict") else 0) | (LF_CONES if n_cones else 0) \
         | (LF_WATER if (flags[np.unique(map_ids)] == S_WATER).any() else 0)
     phys = PHYSICS.index(tdef.get("physics", "tarmac"))
-    reach = waypoint_reach(tdef)
+    reach = cl.reach            # (trackgeom: 40, or the corridor's half width + 12)
     stats.update(cones=n_cones, cone_tiles=int((flags[np.unique(map_ids)] == S_CONE).sum()),
                  plain_tile=plain, plain_share=share, reach=reach, lflags=lf, physics=phys)
     return [

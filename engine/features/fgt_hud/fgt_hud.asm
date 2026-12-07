@@ -69,6 +69,7 @@ HD_P_FINAL  = 8
 HD_P_WRONG  = 9
 HD_P_FINISH = 10
 HD_P_ARROW  = 11                        ; left 1..3, then right 1..3
+HD_P_OFFC   = 17                        ; (new tracks) OFF COURSE
 
 ; the corner arrow: how far ahead the line is read, and how sharp is sharp
 HD_ARROW_NEAR = 4                       ; waypoints ahead the corner is measured from
@@ -886,10 +887,21 @@ fgth_call:
     lda z:US_PHASE
     cmp #2
     bcs @want
+    ; (new tracks) OFF COURSE, on a strict layout: the player's car has been
+    ; moving FGT_STRICT_WARN ticks without a waypoint (US_LOSTWARN is $FFFF
+    ; on any other layout: never). It has the cell WRONG WAY has, and comes
+    ; first — a car off the course is told so whichever way it faces
+    ldx #HD_P_OFFC
+    lda a:CAR_LOST
+    cmp a:US_LOSTWARN
+    bcs @blink
     ldx #HD_P_WRONG
     lda z:US_WRONG
     cmp #FGT_WRONG_HOLD
     bcc :+
+@blink:
+    .a16
+    .i16
     lda z:US_TICKS
     and #16
     beq @want                           ; ...blinking
@@ -1202,6 +1214,8 @@ fgth_patch_tab:
     HD_PATCH FGT_HUD_ARROW_R1, FGT_ROBJ_ARROW, 2, 2
     HD_PATCH FGT_HUD_ARROW_R2, FGT_ROBJ_ARROW, 2, 2
     HD_PATCH FGT_HUD_ARROW_R3, FGT_ROBJ_ARROW, 2, 2
+    HD_PATCH FGT_HUD_BANNER_OFF_COURSE, FGT_ROBJ_BANNER, 12, 2
+.assert (* - fgth_patch_tab) / 8 = HD_P_OFFC + 1, error, "fgt_hud: OFF COURSE is not patch HD_P_OFFC"
 ; the rev bar: each sprite's one-segment tile (two segments = + 2), and its
 ; place on screen. The sheet's last two rows sit at FGT_ROBJ_HUD14.
 HD_REV_BASE = FGT_ROBJ_HUD14 - 224

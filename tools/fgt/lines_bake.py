@@ -54,7 +54,7 @@ at least PASS_SEP texels apart (a pass on the other line is safe while it
 lasts). Every pair, so a car on any line can pass a car on any other.
 
 WAYPOINTS. Per waypoint: the station where a follower reaches it (within
-WP_REACH texels of it along the lap, as fgtr_track's box finds one).
+the layout's reach of it along the lap, as fgtr_track's box finds one).
 
 MANEUVERS. One S-curve, 256 bytes ((1 + cos pi x) / 2) and its slope shape;
 a move of M quarter texels runs over the shortest of 64 .. 512 texels whose
@@ -101,7 +101,8 @@ PASS_CAP = 255               # cells: a window byte
 MAN_SLOPE = {"gentle": 0.075, "firm": 0.13}
 MAN_FAST = 4 * 256
 MAN_RUNS = (6, 7, 8, 9)      # log2 of the runs: 64 .. 512 texels
-WP_REACH = 40                # forge_gt.inc FGT_WP_REACH
+# (new tracks) the waypoint reach is the layout's: trackgeom CenterLine.reach
+# (the kernel's US_WPREACH, from the same number through the layout's record)
 CHECK_OFF = 6.0              # texels either side of a line the floor check reads
 FLOOR_PAD = 2.0              # ...and texels more a line keeps off the floor's edge
 
@@ -592,7 +593,7 @@ def bake(t: int) -> Baked:
     pts = cl.path_points()
     b.N_WP = len(pts)
     st_len = L / S
-    b.ws = np.array([int(math.ceil((cl.s[j] - WP_REACH) / st_len)) % S for j in pts])
+    b.ws = np.array([int(math.ceil((cl.s[j] - cl.reach) / st_len)) % S for j in pts])
     # ---- the grid: each slot's station and fraction, and its lane ------------
     b.grid = []
     for g_i, (x, y, h) in enumerate(cl.grid_slots()):

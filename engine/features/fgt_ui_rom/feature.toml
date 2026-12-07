@@ -99,7 +99,7 @@ dma_source = false
 
 [[claims.rom]]
 name = "fgt_hud_obj"
-bytes = 8192             # 256 OBJ tiles
+bytes = 9216             # 288 OBJ tiles (new tracks: a ninth cell row)
 
 [[claims.rom]]
 name = "fgt_hud_obj_pal"

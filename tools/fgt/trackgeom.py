@@ -43,6 +43,8 @@ SPACING_ARC = 260.0         # "non-consecutive": more than this far apart along
                             # 80-texel hairpin, whose legs are exactly 160 apart)
 KERB_W = 6.0
 PATH_STEP = 48.0
+WP_REACH = 40               # the waypoint box's reach, texels...
+REACH_PAD = 12              # ...or a constant corridor's half width plus this
 PATH_MAX = 320
 
 
@@ -243,6 +245,11 @@ class CenterLine:
         # waypoint reach derives from it; `min_len`: a layout's own minimum
         # lap length (a slow surface's short lap is not a short race)
         self.half = None if half is None else float(half)
+        # the waypoint box's reach (texels, Chebyshev: fgt_race.asm fgtr_track,
+        # US_WPREACH; lines_bake's stations): 40, or the corridor's half
+        # width + 12 — a car anywhere inside the corridor reaches every
+        # waypoint, and one that leaves it by a car's length does not
+        self.reach = WP_REACH if half is None else int(round(float(half))) + REACH_PAD
         self.min_len = LEN_MIN if min_len is None else float(min_len)
         pieces = build_pieces(pts)
         # rotate the piece list so the start straight is first

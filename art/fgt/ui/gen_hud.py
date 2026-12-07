@@ -61,6 +61,7 @@ SMALL = {
 # banner capitals: pen 3x2 on a grid x 0..5 (W: 0..8), y 0..9  ->  8 x 11
 CAPS = {
     "A": [[(0, 9), (0, 1), (1, 0), (4, 0), (5, 1), (5, 9)], [(0, 5), (5, 5)]],
+    "C": [[(5, 1), (4, 0), (1, 0), (0, 1), (0, 8), (1, 9), (4, 9), (5, 8)]],
     "E": [[(5, 0), (0, 0), (0, 9), (5, 9)], [(0, 4), (4, 4)]],
     "F": [[(5, 0), (0, 0), (0, 9)], [(0, 4), (4, 4)]],
     "G": [[(5, 1), (4, 0), (1, 0), (0, 1), (0, 8), (1, 9), (4, 9), (5, 8), (5, 5), (3, 5)]],
@@ -270,7 +271,7 @@ def centre(art, w, h=16):
 
 
 def build_hud():
-    sh = pix.Sheet(8)
+    sh = pix.Sheet(9)                   # (new tracks) a ninth row: OFF COURSE
     for i, (n, st) in enumerate([("LIGHTS_OFF", (0, 0, 0)), ("LIGHTS_RED1", (1, 0, 0)),
                                  ("LIGHTS_RED2", (1, 1, 0)), ("LIGHTS_GREEN", (0, 0, 1))]):
         sh.put(n, i * 2, 0, lights(*st), group="lights")
@@ -291,6 +292,9 @@ def build_hud():
     sh.put("DOT_RIVAL", 7, 4, dot(R, R, 2.2), group="dot", note="8x8 art at the top-left of the cell")
     sh.put("BANNER_WRONG_WAY", 0, 5, centre(word_art("WRONG WAY", O, R), 96), group="banner")
     sh.put("BANNER_FINISH", 0, 6, centre(word_art("FINISH", W, GY3), 80), group="banner")
+    # (new tracks) a strict layout's banner (RUNWAY 27: the car has left the
+    # cone course): WRONG WAY's colours, its cell and its blink
+    sh.put("BANNER_OFF_COURSE", 0, 8, centre(word_art("OFF COURSE", O, R, space=3), 96), group="banner")
     arrows = {1: (G, GD), 2: (PY, Y), 3: (O, R)}
     slots = {"L1": (6, 5), "L2": (7, 5), "L3": (5, 6), "R1": (6, 6), "R2": (7, 6), "R3": (0, 7)}
     for sev, (hi, lo) in arrows.items():

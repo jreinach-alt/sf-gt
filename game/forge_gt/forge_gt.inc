@@ -451,8 +451,16 @@ FGT_STUCK_TICKS = 90            ; ...and this long of it is stuck: back to the l
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
 FGT_STUCK_BACK  = 8             ; a tick that moved the car a texel takes this
                                 ; much off the count (it leaks; it is not cleared)
-FGT_WP_REACH   = 40             ; texels (Chebyshev): a waypoint is passed when
-                                ; the car is this near it
+; (new tracks) the waypoint reach is the LAYOUT's (US_WPREACH, from its
+; parameter record: 40 texels Chebyshev, or a constant corridor's half width
+; + 12 — tools/fgt/trackgeom.py CenterLine.reach)
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_STRICT_WARN  = 120          ; a strict layout (LPF_STRICT): this long moving
+                                ; without a waypoint, OFF COURSE shows...
+; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
+FGT_STRICT_TICKS = 240          ; ...and this long, the car is back at its last
+                                ; waypoint, at rest (no lost-line seek there:
+                                ; a cut through the cones never counts)
 ; TICK: ok — a debounce for the place badge, counted in measurements of the running order (one a frame)
 FGT_PLACE_HOLD  = 12            ; the badge's tally (one for each count that differs
                                 ; from the place shown, less one for each that

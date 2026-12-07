@@ -55,6 +55,12 @@
    "tile": 134,
    "w": 48
   },
+  "BANNER_OFF_COURSE": {
+   "group": "banner",
+   "h": 16,
+   "tile": 256,
+   "w": 96
+  },
   "BANNER_PAUSE": {
    "group": "banner",
    "h": 16,
