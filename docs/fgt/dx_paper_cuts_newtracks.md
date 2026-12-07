@@ -263,3 +263,74 @@
 - **easy / (win) — the turn-round, again.** Floor render 8-13 s under the
   shared Blender lock, convert 3 s, the hedge check 4 s, the sky's ten
   elements a few seconds: some forty floor iterations in the session.
+
+## Phase 2 — glacier art (2026-12-07)
+
+- **surprise / MEDIUM — "a landmark dead ahead at the end of the leg" does
+  not work for a wide corner.** The airport's lesson was written on corners of
+  radius 110-280. On ICE MIRROR's (R 340-460) the straight's own line leaves
+  the lane's outside 200 texels past the turn-in and meets the bank at
+  330-470; the view reaches ~390 and the car is already turning, nose-in. The
+  first village, bonfire and hut were placed "dead ahead" and no frame showed
+  them. What the driver sees of a wide corner is its OUTSIDE BANK sweeping
+  across the top of the frame for the first third of the arc: things ON the
+  bank (the red boards) and close behind it there (the village) read; things
+  on the corner's inside read if they stand within two tiles of the inside
+  bank (the Carousel's pines and flags). Dead ahead still works for the Hook
+  (R 180). Suggest §8's rule read "dead ahead for tight corners, the outside
+  bank's first third for wide ones".
+
+- **surprise / MEDIUM — a whole-tile variant laid on a lane's outermost row
+  erases the edge's line there.** On an axis-aligned leg whose edge runs along
+  a tile side, `draw_road` paints the 2-texel edge line INSIDE the neighbouring
+  whole road tile (its `runs`), and that tile is in the returned `road` mask.
+  Reflections placed from `road` blanked the frost line in notches along
+  every straight; it showed only in a 3x crop of the render, not in any
+  driver's-seat frame. Anything laid on the lane should use
+  `road & ~dilate(~road, 1)`. (`draw_road` could return that mask.)
+
+- **surprise / MEDIUM — the picture did not show a wall 8 texels off the
+  lane.** The start gantry's pylons (WALL) were drawn a tile outside the
+  lane's edge; nothing looked wrong. `glacier_check.py` (flood from the lane
+  through non-wall tiles on the converted floor; shoulder depth at every path
+  record) found it in its first run. Same lesson as the airport's cone
+  checker: a promise about what the car can reach wants a check on the
+  converted floor, written before the art is called done.
+
+- **surprise / LOW — the sky's fog takes the far floor to the horizon line's
+  colour only in the channels where that is brighter than `ground`.** With
+  bright snow as `ground` and a thin apricot band on the horizon, the default
+  fog added red alone and the far lake went candy pink. `fog.colour` in the
+  grad json fixes it (NEON HARBOR's precedent); a snow or sand track will
+  meet this again.
+
+- **clunky / LOW — `draw_road` cannot be told to leave the start line and the
+  kerb pattern out** (`style["kerb"]`, `style["start"]` are required even with
+  `kerb_rmax=0`; the chequer and the six grid boxes are always painted). A
+  theme that lays its own chequer has to draw over them and reserve the
+  grid's tiles by hand.
+
+- **clunky / LOW — cells of a 45-degree frame share tiles.** A figure built
+  cell by cell on a diagonal (diamonds with corners on the 8-grid) cannot use
+  "lay it only where no tile is taken" per cell: each diamond covers halves of
+  four tiles its neighbours also cover. The paint needs an "own tiles" set per
+  figure (theme_glacier.py `place(.., own=)`).
+
+- **clunky / LOW — `python` is not on the default PATH** (the brief's export
+  fixes it; a helper script run without it fails half way through with
+  `python: command not found` after Blender has already rendered).
+  `superforge` and `fetch` MCP servers did not connect; nothing here needed
+  them.
+
+- **easy / (win) — any free curve can ride the edge's lattice.** The slide
+  marks (tyre scratches through every corner, two passes, 950 tiles of map)
+  are snapped to the same 3-points-a-side lattice as the lane's edge: one
+  straight cut a tile, a 2-texel line beside it — about 30 tiles for any
+  number of marks. And the coarse lattice for the lane's own edge
+  (`q_plain=4.0`) took the bare floor from 112 tiles to 60: an ice-and-snow
+  edge forgives the extra 0.7 texel where a kerb would not.
+
+- **easy / (win) — the 16-texel grid with 45-degree corners** (`add_mask(..,
+  16)`) for shoulder, bank and the bank's long shadow: four half tiles per
+  pair of materials, and the outline is lumpy at the scale piled snow is.
+  The first shadow, a whole-tile fringe, stair-stepped along every diagonal.
