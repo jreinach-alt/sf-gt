@@ -24,7 +24,7 @@ What is read, and from where:
                   at both ends; the expected list is built here from the
                   README's circuit -> song table and banks.json, not from
                   the ROM's tables.
-  playing         a piece from each of the eight banks and a WIN and a LOSE
+  playing         a piece from each bank the page reaches and a WIN and a LOSE
                   sting, each from another bank: per frame, the TAD
                   loader's state (its work RAM) against the status row in
                   VRAM (LOADING while it loads, PLAYING once it plays); then
@@ -395,7 +395,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each of the banks a piece plays in (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the
@@ -435,7 +435,10 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
             played_banks.add(bank)
             if n == 0:
                 s.screenshot(shots / "page_playing_title.png")
-        assert played_banks == set(names), f"banks not played: {set(names) - played_banks}"
+        # PREVIEW ONLY: PINE RIDGE's pieces play race_j's bank while GLACIER ICE LAKE's
+        # song is heard on that circuit, so the page has no piece in race_e's bank
+        # (PINE RIDGE's own); `- {"race_e"}` goes when the song moves to its circuit
+        assert played_banks == set(names) - {"race_e"}, f"banks not played: {set(names) - played_banks}"
         # ---- A again: the same piece loads again ---------------------------
         log = press_and_watch(s, "LOSE SUNSET BAY again")
         assert not any(st in (0x7B, 0x7D) for st, _t in log), "the restart reloaded the bank"
@@ -580,8 +583,8 @@ def onsets(s, frames: int, quiet=10, stat_from=0) -> tuple:
 
 
 def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
-    """The owner: "songs should just loop normally." WIN SAKURA RING and
-    LOSE NEON HARBOR: over three passes the voices key on again a pass's
+    """The owner: "songs should just loop normally." WIN SAKURA RING, LOSE
+    NEON HARBOR and LOSE PINE RIDGE: over three passes the voices key on again a pass's
     count (the bank tool's, from the compiled song) after the last start,
     each pass's sound over first, PLAYING throughout, one Tad_LoadSong a
     replay. The PAL count with the region byte at PAL. RESULTS: 25 s with
@@ -593,8 +596,11 @@ def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
         open_music_test(s)
         nxt = s.at("ES_TAD_BSS") + 12              # TadPrivate_nextSong
         pal = s.at("ES_RGN_PAL")
+        # (LOSE PINE RIDGE: while PINE RIDGE plays race_j -- PREVIEW ONLY -- its stings are
+        # the NINTH bank's, whose word in the count table is past a 16-byte row: mt_arm
+        # must ADD the bank's word to the row's base, which an OR did for eight banks)
         for kind, circ, console in (("WIN", "SAKURA RING", "NTSC"), ("LOSE", "NEON HARBOR", "NTSC"),
-                                    ("LOSE", "NEON HARBOR", "PAL")):
+                                    ("LOSE", "NEON HARBOR", "PAL"), ("LOSE", "PINE RIDGE", "NTSC")):
             what = f"{kind} {circ} ({console})"
             i = idx[(kind, circ)]
             bank = ps[i][3]

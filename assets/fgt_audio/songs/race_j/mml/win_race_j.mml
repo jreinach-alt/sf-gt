@@ -1,0 +1,40 @@
+#Title Win - Sideslip Meridian
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 71
+
+; GLACIER ICE LAKE's victory sting, in the race song's key and tempo (A minor, 140.8 BPM).
+; A quarter rest (the game brings the level up over the first frames), then the motion
+; cell over a rising bass: a bar of F, half a bar of G; the horn steps up to E and holds
+; it.  The bass arrives on A half a bar early, with the fourth in the chord; on the next
+; bar line the fourth falls to the MAJOR third and the chord rings for a bar.  The held E
+; is the major seventh of F, the sixth of G and the fifth of A.  The last chord fades into
+; the echo.  3.25 bars, 5.5 s.  No loop point.
+;
+; A horn   B bass   C kick   D hats, clap, crash   E pad   F the motion cell
+; G a second pad note (ducked by effects)
+
+#EchoLength 112
+#EchoVolume 36
+#EchoFeedback 64
+#FirFilter 46 36 24 12 6 4 0 0
+
+@horn french_horn adsr 14 7 7 0
+@bass bass_synth adsr 15 7 6 20
+@pad strings adsr 5 7 7 0
+@pl lead_pulse adsr 15 7 3 23
+@k kick
+@s snare gain F108
+@c clap gain F127
+@h hat_closed gain F127
+@g hat_closed gain F84
+@cr cymbal adsr 15 7 7 16
+
+A @horn V68 p58 E1 MP16,8,26 r4 r4 o5 c4 d4 e4^1^2 & Vs-60,96 w2
+B @bass V158 p64 r4 r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 f16 g8 r8 g16 g16 r8 o3 g16 o2 g16 a2 a2 & Vs-146,96 w2
+C V122 p64 r4 @k s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 s0,8 s0,8 s0,4 r2.
+D V248 p76 r4 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 @s s0,16 s0,16 E0 V150 @cr s0,1
+E @pad V56 p86 E1 r4 o4 g1^2 & o5 d2 & c+2 & Vs-50,96 w2
+F @pl V126 p40 E1 r4 o3 f16 o4 c16 g16 o3 f16 o4 c16 g16 o3 f16 o4 c16 a16 o3 f16 o4 c16 g16 o3 f16 o4 c16 g16 a16 o3 g16 o4 d16 g16 o3 g16 o4 d16 g16 o3 g16 o4 d16 a16 o3 a16 o4 d16 e16 o3 a16 o4 d16 e16 a16 o3 a16 o4 e16 a16 o5 e8. r2^8
+G @pad V40 p30 E1 r4 o5 c1 & d2 & e2^2 & Vs-36,96 w2

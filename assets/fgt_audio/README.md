@@ -2,7 +2,8 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), twelve songs (the twelfth, `race_j`, a stand-in
+that gives the song its id: "Songs" below), 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
@@ -21,7 +22,10 @@ library (`library/`):
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
-  `songs/race_b/CHANGES.md`).
+  `songs/race_b/CHANGES.md`). `songs/race_j/` is a seventh race song, for a
+  circuit that is not in the game yet (GLACIER ICE LAKE), in a bank of its
+  own with its own two stings: A PREVIEW, heard on PINE RIDGE until its
+  circuit lands (`songs/race_j/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -272,6 +276,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_j` | race | `race_j` / `win` / `lose` | 34,388 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,392 / 12,090 / 12,292 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -279,11 +284,17 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
+With `race_j`'s bank, the ninth: 373,838 B compiled, 119,305 B in ROM. The
+bank is 38,064 B compiled and adds 4,738 B to the ROM, all of it in windows
+121-124 (54,032 of their 131,072 B used; windows 1-2 stay full, 190 + 126,
+188 and 189 stay empty): its samples are all in ROM already for other
+banks, and what is new is its three songs' data and its own tables. The
+loader's tables take sixteen banks.
 
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,248 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `race_j`'s stand-in, +63 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
@@ -315,6 +326,7 @@ Per song (`tad-compiler` checks each; all fit):
 | `results` | 630 | 12,288 (96 ms) | 51,788 | 13,748 |
 | `race_e` | 1,382 | 12,288 (96 ms) | 52,540 | 12,996 |
 | `race_f` | 1,486 | 10,240 (80 ms) | 50,596 | 14,940 |
+| `race_j` (a stand-in: one bar) | 60 | 256 (none) | 39,186 | 26,350 |
 
 The tightest song (`race_b`) leaves 8.9 KiB (the engine voices took 5.5 KiB
 of what the ladder's one sample left, the rivals' pack and effects 2.5 KiB
@@ -363,8 +375,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   level instead of 27 %, which fails `tests/test_forge_gt_audio.py`. `garage`
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
-  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
-  new `race_b` (9.25 ms) are written to the same rule.
+  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
+  new `race_b` (9.25 ms) and `race_j` (8.875 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -401,11 +413,18 @@ song's figures moved by exactly that — the songs are unchanged.)
   | circuit | | song |
   |---|---|---|
   | 0 | SUNSET BAY — coast road at sunset | `race_a` |
-  | 1 | PINE RIDGE — mountain road, pine forest | `race_e` |
+  | 1 | PINE RIDGE — mountain road, pine forest | `race_j` |
   | 2 | NEON HARBOR — night city docks | `race_b` |
   | 3 | RED MESA — desert canyon | `race_c` |
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
+
+  **PREVIEW ONLY: circuit 1.** PINE RIDGE's own song is `race_e`. While
+  GLACIER ICE LAKE is not in the game, its song `race_j` (id 12, the last)
+  is heard on PINE RIDGE and its revisit, so it can be judged in a real
+  race; `race_e` and its bank stay in the ROM, unplayed. Put `race_e` back
+  in this row, in `fgt_track_song` and in the tests' circuit maps (each
+  marked PREVIEW ONLY) when `race_j` moves to its own circuit.
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -428,6 +447,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | frozen lake (the atmospheric electronic song; a preview) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -533,6 +553,33 @@ and resolved, a tambourine roll, a cold stop) and `lose` (the bass falling by
 semitones under a held D chord, through G minor, to D) are written in the
 same key and tempo on the same voices.
 
+**`race_j`** — GLACIER ICE LAKE, the frozen lake where the car slides
+sideways through long sweeping turns, in the manner of late-1990s atmospheric
+electronic dance-pop and electronic instrumental film music ("Sideslip
+Meridian"; a preview, heard on PINE RIDGE until its circuit is in the game:
+`songs/race_j/CHANGES.md`). 140.8, straight sixteenths, A natural minor: a
+fast surface over a floor that turns slowly. One sixteenth-note motion cell
+on a plucked pulse wave runs in every bar with the same rhythm, its low note
+coming round every third sixteenth against a kick on every beat; the bass
+plays off the beat and lands on each bar's root an eighth early. First the
+bass holds A for eight bars while the chord above it changes every two (A
+minor with a ninth, F, G, D minor) and one high string note, E, belongs to
+all four. Then the bass moves, F – C – D minor – G, under a French horn's
+main phrase. The long slide is twelve bars, twice six: the horn and the pad
+hold one note for four bars while the bass steps down under it (D over F – E –
+D – C, then, a minor third up with no preparation, F over A flat – G – F –
+E flat), each time ending on G with the fourth held and resolved; the
+back-beat drops out for the first six. The last twelve bars bring the pedal
+and the phrase back over a snare, open hats and off-beat electric-piano
+chords in fourths, then sit four bars on E with no third under a
+repeated-note pulse, and the bass pushes into bar 1. The echo is 112 ms,
+about one sixteenth, through a low-pass filter, on the horn, the pads, the
+cell and the back-beat; wetter through the slide. Its `win` (the cell over a
+bass rising F – G to A, the horn holding E while the fourth falls to the
+MAJOR third) and `lose` (the cell stops after a bar; a held E over a bass
+sinking A – G – F to an unresolved D minor) are in the same key and tempo on
+the same voices.
+
 **`race_f`** — SAKURA RING, as a pop song in the Japanese manner (this
 replaced the first `race_f`, in B♭ at 175; `songs/race_f/CHANGES.md`). 176,
 G major, verse – pre-chorus – chorus with the last chorus a whole tone up, in
@@ -568,7 +615,8 @@ built. It was used for technique only; no note of any analysed piece is used.
   rather than space — nothing here is longer than 128 ms or louder than 36.
   (The new `race_b` is the one exception to the feedback, on purpose: 112 ms,
   volume 36, feedback 60 through a low-pass filter, its repeats on the
-  sixteenth-note grid; see its paragraph above.)
+  sixteenth-note grid; see its paragraph above. `race_j` follows it: 112 ms,
+  volume 30, 40 through its long slide, feedback 56, a low-pass filter.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead
