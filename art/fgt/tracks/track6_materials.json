@@ -11,7 +11,7 @@
     20
    ],
    "surface": "road",
-   "pixels": 5862186
+   "pixels": 2087655
   },
   {
    "index": 1,
@@ -22,7 +22,7 @@
     21
    ],
    "surface": "road",
-   "pixels": 195404
+   "pixels": 69579
   },
   {
    "index": 2,
@@ -33,7 +33,7 @@
     19
    ],
    "surface": "road",
-   "pixels": 195410
+   "pixels": 69542
   },
   {
    "index": 3,
@@ -44,7 +44,7 @@
     20
    ],
    "surface": "road",
-   "pixels": 3948551
+   "pixels": 1498680
   },
   {
    "index": 4,
@@ -55,7 +55,7 @@
     21
    ],
    "surface": "road",
-   "pixels": 154862
+   "pixels": 59564
   },
   {
    "index": 5,
@@ -66,18 +66,18 @@
     19
    ],
    "surface": "road",
-   "pixels": 154862
+   "pixels": 56819
   },
   {
    "index": 6,
    "name": "joint",
    "rgb555": [
-    17,
-    17,
-    16
+    18,
+    18,
+    17
    ],
    "surface": "road",
-   "pixels": 697309
+   "pixels": 251506
   },
   {
    "index": 7,
@@ -88,10 +88,54 @@
     31
    ],
    "surface": "road",
-   "pixels": 312
+   "pixels": 69524
   },
   {
    "index": 8,
+   "name": "paint_y",
+   "rgb555": [
+    31,
+    25,
+    3
+   ],
+   "surface": "road",
+   "pixels": 47624
+  },
+  {
+   "index": 9,
+   "name": "paint_k",
+   "rgb555": [
+    5,
+    5,
+    6
+   ],
+   "surface": "road",
+   "pixels": 35040
+  },
+  {
+   "index": 10,
+   "name": "rubber",
+   "rgb555": [
+    8,
+    8,
+    8
+   ],
+   "surface": "road",
+   "pixels": 4551
+  },
+  {
+   "index": 11,
+   "name": "rubber_l",
+   "rgb555": [
+    14,
+    14,
+    13
+   ],
+   "surface": "road",
+   "pixels": 8342
+  },
+  {
+   "index": 12,
    "name": "start_w",
    "rgb555": [
     31,
@@ -102,7 +146,7 @@
    "pixels": 480
   },
   {
-   "index": 9,
+   "index": 13,
    "name": "start_k",
    "rgb555": [
     3,
@@ -113,40 +157,84 @@
    "pixels": 480
   },
   {
-   "index": 10,
+   "index": 14,
    "name": "grass",
    "rgb555": [
     15,
     18,
-    7
+    8
    ],
    "surface": "grass",
-   "pixels": 5154800
+   "pixels": 5723457
   },
   {
-   "index": 11,
+   "index": 15,
    "name": "grass_l",
    "rgb555": [
     19,
     21,
-    9
+    10
    ],
    "surface": "grass",
-   "pixels": 126240
+   "pixels": 187880
   },
   {
-   "index": 12,
+   "index": 16,
    "name": "grass_d",
    "rgb555": [
     13,
     16,
-    6
+    7
    ],
    "surface": "grass",
-   "pixels": 105200
+   "pixels": 187880
   },
   {
-   "index": 13,
+   "index": 17,
+   "name": "mow",
+   "rgb555": [
+    17,
+    20,
+    9
+   ],
+   "surface": "grass",
+   "pixels": 5241180
+  },
+  {
+   "index": 18,
+   "name": "mow_l",
+   "rgb555": [
+    20,
+    22,
+    11
+   ],
+   "surface": "grass",
+   "pixels": 262059
+  },
+  {
+   "index": 19,
+   "name": "shade_s",
+   "rgb555": [
+    15,
+    15,
+    14
+   ],
+   "surface": "road",
+   "pixels": 48129
+  },
+  {
+   "index": 20,
+   "name": "shade_g",
+   "rgb555": [
+    11,
+    14,
+    5
+   ],
+   "surface": "grass",
+   "pixels": 15424
+  },
+  {
+   "index": 21,
    "name": "fence_k",
    "rgb555": [
     6,
@@ -157,7 +245,7 @@
    "pixels": 67360
   },
   {
-   "index": 14,
+   "index": 22,
    "name": "fence_m",
    "rgb555": [
     14,
@@ -168,7 +256,293 @@
    "pixels": 40416
   },
   {
-   "index": 15,
+   "index": 23,
+   "name": "hang",
+   "rgb555": [
+    17,
+    20,
+    22
+   ],
+   "surface": "wall",
+   "pixels": 149352
+  },
+  {
+   "index": 24,
+   "name": "hang_d",
+   "rgb555": [
+    14,
+    17,
+    20
+   ],
+   "surface": "wall",
+   "pixels": 26460
+  },
+  {
+   "index": 25,
+   "name": "hang_l",
+   "rgb555": [
+    22,
+    24,
+    26
+   ],
+   "surface": "wall",
+   "pixels": 25676
+  },
+  {
+   "index": 26,
+   "name": "door",
+   "rgb555": [
+    9,
+    11,
+    13
+   ],
+   "surface": "wall",
+   "pixels": 4116
+  },
+  {
+   "index": 27,
+   "name": "door_l",
+   "rgb555": [
+    13,
+    16,
+    18
+   ],
+   "surface": "wall",
+   "pixels": 588
+  },
+  {
+   "index": 28,
+   "name": "term",
+   "rgb555": [
+    27,
+    26,
+    25
+   ],
+   "surface": "wall",
+   "pixels": 148055
+  },
+  {
+   "index": 29,
+   "name": "term_d",
+   "rgb555": [
+    22,
+    21,
+    20
+   ],
+   "surface": "wall",
+   "pixels": 46663
+  },
+  {
+   "index": 30,
+   "name": "unit",
+   "rgb555": [
+    17,
+    16,
+    15
+   ],
+   "surface": "wall",
+   "pixels": 1218
+  },
+  {
+   "index": 31,
+   "name": "glass",
+   "rgb555": [
+    7,
+    17,
+    19
+   ],
+   "surface": "wall",
+   "pixels": 4140
+  },
+  {
+   "index": 32,
+   "name": "glass_l",
+   "rgb555": [
+    15,
+    24,
+    26
+   ],
+   "surface": "wall",
+   "pixels": 1380
+  },
+  {
+   "index": 33,
+   "name": "cargo",
+   "rgb555": [
+    22,
+    17,
+    10
+   ],
+   "surface": "wall",
+   "pixels": 102600
+  },
+  {
+   "index": 34,
+   "name": "cargo_d",
+   "rgb555": [
+    18,
+    13,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 17820
+  },
+  {
+   "index": 35,
+   "name": "cargo_l",
+   "rgb555": [
+    25,
+    20,
+    13
+   ],
+   "surface": "wall",
+   "pixels": 17820
+  },
+  {
+   "index": 36,
+   "name": "box_r",
+   "rgb555": [
+    25,
+    9,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 4330
+  },
+  {
+   "index": 37,
+   "name": "box_b",
+   "rgb555": [
+    7,
+    13,
+    24
+   ],
+   "surface": "wall",
+   "pixels": 4340
+  },
+  {
+   "index": 38,
+   "name": "box_g",
+   "rgb555": [
+    7,
+    20,
+    13
+   ],
+   "surface": "wall",
+   "pixels": 4280
+  },
+  {
+   "index": 39,
+   "name": "box_o",
+   "rgb555": [
+    28,
+    17,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 4490
+  },
+  {
+   "index": 40,
+   "name": "dark",
+   "rgb555": [
+    5,
+    6,
+    7
+   ],
+   "surface": "wall",
+   "pixels": 22628
+  },
+  {
+   "index": 41,
+   "name": "obj_w",
+   "rgb555": [
+    30,
+    30,
+    30
+   ],
+   "surface": "wall",
+   "pixels": 79165
+  },
+  {
+   "index": 42,
+   "name": "obj_g",
+   "rgb555": [
+    23,
+    23,
+    25
+   ],
+   "surface": "wall",
+   "pixels": 952
+  },
+  {
+   "index": 43,
+   "name": "obj_k",
+   "rgb555": [
+    6,
+    7,
+    9
+   ],
+   "surface": "wall",
+   "pixels": 3492
+  },
+  {
+   "index": 44,
+   "name": "liv_t",
+   "rgb555": [
+    3,
+    18,
+    20
+   ],
+   "surface": "wall",
+   "pixels": 1120
+  },
+  {
+   "index": 45,
+   "name": "liv_r",
+   "rgb555": [
+    26,
+    8,
+    8
+   ],
+   "surface": "wall",
+   "pixels": 896
+  },
+  {
+   "index": 46,
+   "name": "tower",
+   "rgb555": [
+    25,
+    25,
+    24
+   ],
+   "surface": "wall",
+   "pixels": 0
+  },
+  {
+   "index": 47,
+   "name": "tower_d",
+   "rgb555": [
+    19,
+    19,
+    18
+   ],
+   "surface": "wall",
+   "pixels": 0
+  },
+  {
+   "index": 48,
+   "name": "beacon",
+   "rgb555": [
+    29,
+    6,
+    6
+   ],
+   "surface": "wall",
+   "pixels": 3216
+  },
+  {
+   "index": 49,
    "name": "cone_g",
    "rgb555": [
     21,
@@ -176,32 +550,32 @@
     20
    ],
    "surface": "cone",
-   "pixels": 9168
+   "pixels": 8806
   },
   {
-   "index": 16,
-   "name": "cone_gl",
+   "index": 50,
+   "name": "cone_g_l",
    "rgb555": [
     22,
     22,
     21
    ],
    "surface": "cone",
-   "pixels": 0
+   "pixels": 12
   },
   {
-   "index": 17,
-   "name": "cone_gd",
+   "index": 51,
+   "name": "cone_g_d",
    "rgb555": [
     20,
     20,
     19
    ],
    "surface": "cone",
-   "pixels": 0
+   "pixels": 6
   },
   {
-   "index": 18,
+   "index": 52,
    "name": "cone_s",
    "rgb555": [
     15,
@@ -209,10 +583,10 @@
     14
    ],
    "surface": "cone",
-   "pixels": 12606
+   "pixels": 11902
   },
   {
-   "index": 19,
+   "index": 53,
    "name": "cone_k",
    "rgb555": [
     8,
@@ -220,10 +594,10 @@
     2
    ],
    "surface": "cone",
-   "pixels": 22920
+   "pixels": 21484
   },
   {
-   "index": 20,
+   "index": 54,
    "name": "cone_o",
    "rgb555": [
     27,
@@ -231,10 +605,10 @@
     2
    ],
    "surface": "cone",
-   "pixels": 18336
+   "pixels": 17240
   },
   {
-   "index": 21,
+   "index": 55,
    "name": "cone_O",
    "rgb555": [
     31,
@@ -242,10 +616,10 @@
     4
    ],
    "surface": "cone",
-   "pixels": 9168
+   "pixels": 8704
   },
   {
-   "index": 22,
+   "index": 56,
    "name": "cone_w",
    "rgb555": [
     31,
@@ -253,7 +627,7 @@
     31
    ],
    "surface": "cone",
-   "pixels": 1146
+   "pixels": 1094
   }
  ]
 }
