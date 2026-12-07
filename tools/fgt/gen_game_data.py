@@ -645,7 +645,9 @@ assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted
 # on HARD (until int22 none: the record §7 "int22" 4). (Exempt, a
 # 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
 # it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
-ALL_OUT_TRACKS = (2, 8)           # NEON HARBOR, both visits (revisits: layout 8)
+ALL_OUT_TRACKS = (2, 8)           # NEON HARBOR, both visits (revisits: layout 8).
+                                  # (new tracks: not RUNWAY 27 — its corridor is
+                                  # open concrete between cones, nothing to ride)
 
 # name, track LAYOUT (revisits: 0..5 a circuit's first visit, 6 + c circuit
 # c's revisit — art/fgt/tracks/track_defs.py; every circuit is held twice, the
@@ -669,8 +671,8 @@ EVENTS = [
      [(2, 3, 5, 4), (1, 2, 2, 12), (4, 1, 7, 9), (3, 0, 4, 17), (6, 0, 1, 15)]),
     ("STREET CUP 3",  5, 3, "",  (6000, 3500, 2100, 1200, 700, 400),
      [(0, 3, 0, 25), (4, 3, 5, 8), (2, 2, 2, 12), (3, 0, 7, 18), (5, 1, 4, 21)]),
-    ("PRO TROPHY 1",    6, 4, "",  (9000, 5200, 3100, 1800, 1000, 500),
-     [(4, 2, 3, 14), (5, 1, 0, 4), (6, 0, 5, 3), (2, 3, 2, 1), (3, 2, 7, 30)]),
+    ("PRO TROPHY 1",    6, 5, "",  (9000, 5200, 3100, 1800, 1000, 500),
+     [(2, 3, 3, 27), (4, 2, 0, 11), (5, 1, 5, 24), (6, 0, 2, 17), (5, 2, 7, 29)]),
     ("PRO TROPHY 2",    10, 4, "",  (11000, 6400, 3800, 2200, 1200, 600),
      [(3, 3, 6, 9), (5, 0, 3, 27), (4, 2, 0, 28), (2, 3, 5, 30), (6, 2, 2, 29)]),
     ("PRO TROPHY 3",    8, 4, "",  (13500, 7800, 4600, 2700, 1500, 700),
@@ -693,7 +695,7 @@ HARD_FIELDS = [
     [(3, 3, 2, 20), (0, 5, 7, 26), (2, 4, 4, 21), (1, 2, 1, 30), (4, 1, 6, 27)],       # STREET CUP 1
     [(5, 0, 5, 15), (4, 1, 2, 19), (2, 3, 7, 0), (3, 5, 4, 4), (3, 4, 1, 3)],       # STREET CUP 2
     [(3, 5, 0, 14), (2, 1, 5, 28), (6, 0, 2, 19), (4, 4, 7, 13), (5, 2, 4, 10)],      # STREET CUP 3
-    [(2, 4, 3, 25), (5, 1, 0, 14), (3, 0, 5, 29), (4, 3, 2, 11), (2, 3, 7, 28)],       # PRO TROPHY 1
+    [(7, 0, 3, 19), (5, 5, 0, 17), (6, 4, 5, 23), (3, 3, 2, 27), (2, 3, 7, 30)],       # PRO TROPHY 1
     [(3, 5, 6, 29), (5, 4, 3, 26), (6, 3, 0, 25), (7, 1, 5, 20), (7, 0, 2, 27)],        # PRO TROPHY 2
     [(7, 4, 1, 27), (5, 2, 6, 29), (7, 1, 3, 28), (6, 3, 0, 28), (7, 0, 5, 30)],       # PRO TROPHY 3
     [(5, 5, 4, 0), (3, 3, 1, 30), (7, 1, 6, 18), (5, 4, 3, 21), (6, 2, 0, 26)],       # WORLD GP 1

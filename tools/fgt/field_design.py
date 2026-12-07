@@ -95,7 +95,9 @@ START_COST = {
     # GRAND FINAL re-measured on int12's floor and field: the AEGIR LM at its
     # ceiling (late) won by 0.55 s against a 59.73 pole car: 6 x (59.73 - 58.88) - 0.55)
     (0, False): 5.0, (1, False): 3.0, (2, False): 5.8, (3, False): 2.5, (4, False): 3.2,
-    (5, False): 2.5, (6, False): 4.2, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
+    # (new tracks: PRO TROPHY 1's 4.2 was SUNSET BAY's revisit's; on RUNWAY 27
+    # none is measured yet — START_COST_DEFAULT)
+    (5, False): 2.5, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
     (10, False): 4.1, (11, False): 4.55,
     # HARD: the earnings model's build, by its quickest driver
     # (int10, the gearing's rows: HARD ROOKIE CUP 1, the plausible SPARRA RS 2nd by 0.85 s
@@ -110,15 +112,15 @@ START_COST = {
     # behind it); 2.0 -> 35.48, won by 1.70, stock 3rd; 2.5 -> 35.65, won by
     # 2.90 (1.45 s of cost), the stock car 4th — the one that keeps both rows)
     (0, True): 6.2, (1, True): 4.5, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
-    (5, True): 2.6, (6, True): 3.1, (7, True): 8.8, (8, True): 1.3, (9, True): 2.5,
+    (5, True): 2.6, (7, True): 8.8, (8, True): 1.3, (9, True): 2.5,
     (10, True): 3.9, (11, True): 2.6,
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
 # quickest reach car), by its quickest driver (int14: the GRAND FINAL's,
 # the AEGIR LM with QUALI MAP and VENTURI FLOOR (late), 2nd by 0.25 s to the
 # same 59.73 pole car: 6 x (59.73 - 59.05) + 0.25)
-REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 6: 0.7, 7: 1.4, 8: 1.2, 9: 3.4,
-              10: 5.6, 11: 4.33}
+REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 7: 1.4, 8: 1.2, 9: 3.4,
+              10: 5.6, 11: 4.33}       # (new tracks: 6, RUNWAY 27 — not measured: the default)
 START_COST_DEFAULT = 3.5
 
 
@@ -328,17 +330,9 @@ KEPT = {
     # that: the record §7 "int21"). (int22) Its leader's driver ACE since
     # (LEADER_CHANGES), cars 1..4 the designer's round it: the record §7
     # "int22"
-    # (int21) HARD PRO TROPHY 1 stays int7's: the designer's own varied field
-    # on SUNSET BAY's revisit floor, [(5, 1, 3, 13), (3, 2, 0, 18), (4, 2, 5,
-    # 25), (6, 0, 2, 15), (2, 3, 7, 28)], raced with the rubber band on, let
-    # the plausible BISON V8 win by 5.37 s — and the stock MERIDIAN GT (sweep)
-    # WIN too (int7's field: 3rd, the owner's accepted exception)
-    (6, True): (
-        [(2, 4, 3, 25), (5, 1, 0, 14), (3, 0, 5, 29), (4, 3, 2, 11), (2, 3, 7, 28)],
-        "PRO TROPHY 1 HARD: the varied tail field ([(3, 2, 3, 11), (6, 1, 0, 4), (4, 5, 5, 20), (5, 0, "
-        "2, 12), (2, 3, 7, 28)]) left HARD's plausible build (the BISON V8 with nine parts, late3) 2nd, "
-        "1.00 s behind the pole car; int7's field (five different cars and tunes, four models; cars 1..4 "
-        "0.03-0.58 s a lap apart) won by 2.5 s in phase 2: HARD's career rule first."),
+    # (new tracks) PRO TROPHY 1 is RUNWAY 27's now: the int7 HARD field kept
+    # here for SUNSET BAY's revisit (the plausible build's race there) went
+    # with that floor; both of the event's fields are the designer's own
     # (revisits) the GRAND FINAL's two int7/int14 fields were kept here for
     # GRAND CIRCUIT driven the first visit's way; the GRAND FINAL now races
     # it reversed (a different floor, ~1.1 s a lap quicker for the player),
