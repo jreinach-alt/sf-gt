@@ -1,0 +1,27 @@
+{
+  "theme": "MAPLE KNOT",
+  "note": "the end of an autumn day over flat farmland: deep teal overhead, a pale gold band, amber, then crimson on the horizon where the sun has gone down behind the trees; a hot haze over the far fields",
+  "backdrop": [2, 5, 7],
+  "ground": [26, 19, 6],
+  "ground_note": "ground is the floor's grass (theme_autumn.py `grass` #d09830), its dominant off-road colour",
+  "stops": [
+    [0, 0, 1, 2],
+    [12, 0, 3, 4],
+    [24, 1, 5, 5],
+    [30, 5, 8, 5],
+    [36, 14, 10, 2],
+    [42, 22, 13, 1],
+    [47, 29, 13, 0],
+    [52, 29, 8, 0],
+    [57, 26, 3, 0],
+    [64, 12, 4, 2],
+    [72, 12, 4, 2],
+    [78, 12, 4, 2],
+    [90, 7, 2, 1],
+    [101, 4, 1, 1],
+    [118, 2, 0, 0],
+    [135, 0, 0, 0],
+    [223, 0, 0, 0]
+  ],
+  "fog": {"k": 0.85, "from": 0.15, "gamma": 0.8}
+}
