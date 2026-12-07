@@ -181,7 +181,6 @@ fgtn_tick_far:
 :   .a16
     .i16
     phx
-    jsr fgtn_stage
     lda a:US_CNLIVE
     beq :+
     jsr fgtn_poll
@@ -190,12 +189,7 @@ fgtn_tick_far:
     .i16
     lda a:US_SRAW
     cmp #SURF_CONE
-    bcs @near
-    plx
-    rtl
-@near:
-    .a16
-    .i16
+    bcc @stage
     ; ---- on a cone, or beside one: the centre, then either side ---------------
     lda #FGTN_EMPTY
     sta z:RC_D0                         ; the last cell tested (none)
@@ -240,6 +234,12 @@ fgtn_tick_far:
     lda #(128 - 8 - FGTN_PX)
     sta z:RC_MAG
     jsr fgtn_point
+@stage:
+    .a16
+    .i16
+    ; ---- the frame's pokes, this tick's among them: written by the VBlank
+    ; that ends this frame -------------------------------------------------------
+    jsr fgtn_stage
     plx
     rtl
 
