@@ -12,7 +12,7 @@ cars and parts that change how the car drives. It is written in 65816
 assembly and builds to a 6 MB cartridge image with battery saves.
 
 **Try it:** download `forge_gt.sfc` from the
-[latest release (v0.12.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)
+[latest release (v0.13.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)
 and open it in an accurate SNES emulator such as Mesen2, or copy it to a
 flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 
@@ -30,7 +30,8 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
    three Pro Trophies, two World GP rounds and the Grand Final. On NORMAL a
    podium opens the next event; on HARD you need a top-two finish.
 3. **Earn credits.** The purse depends on where you finish. Lap times are
-   kept, with your personal best and a course record for every track.
+   kept, with your personal best and a course record for every track at every
+   difficulty level.
 4. **Tune the car.** The tune shop sells parts for the engine, turbo,
    exhaust, gearbox, tyres, suspension, brakes, weight and aero. Each car's
    class has its own list, and the shop shows what a part will do before you
@@ -112,8 +113,8 @@ bash tools/setup.sh      # installs cc65, SDL2, Pillow and pytest, builds the Me
 make forge_gt            # writes build/forge_gt.sfc (6,291,456 bytes)
 ```
 
-The build is deterministic. `make forge_gt` on the `v0.12.0` tag produces
-the release ROM byte for byte (md5 `4b48ef538962ac5e4b4093c16134a3c8`).
+The build is deterministic. `make forge_gt` on the `v0.13.0` tag produces
+the release ROM byte for byte (md5 `86cff7d62b807dbcc8a528c82e1746b8`).
 
 The game's tests (`tests/test_forge_gt_*.py`, `tests/test_fgt_*.py`) drive
 the ROM on a patched Mesen2 core; `vendor/mesen_patches/apply.sh` builds it.

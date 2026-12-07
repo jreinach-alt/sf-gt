@@ -4,6 +4,23 @@ Each release has its ROM attached on the
 [releases page](https://github.com/jreinach-alt/sf-gt/releases). Dates are
 when that build was made.
 
+## v0.13.0 (2026-12-07)
+
+- Three new race songs, each with its own win and lose sting: a J-pop song
+  for SAKURA RING, 1960s-style guitar pop for PINE RIDGE, and dark
+  synth-pop for NEON HARBOR.
+- A new title song.
+- Smoother music between screens: the music now fades out over about
+  three-quarters of a second before the screen fades, and a LOADING card
+  with the intro's purple lines covers the wait while new instruments load.
+  START on the title plays its sound first, then the music fades.
+- Course records are now kept for every difficulty level, from NORMAL to
+  MAX 9X. The preset records are set just under the leading rival's real
+  lap time at that level, so beating a rival no longer sets a record by
+  accident. Records you set in earlier versions carry over wherever they
+  beat the new preset for their level.
+- A MUSIC TEST in the debug menu plays every song and sting.
+
 ## v0.12.0 (2026-12-03)
 
 - Every song now plays on a new set of instruments, synthesised for the
