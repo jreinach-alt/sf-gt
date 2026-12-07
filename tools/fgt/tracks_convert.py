@@ -67,10 +67,17 @@ FLOOR_PAL_BASE = 48
 FLOOR_COLOURS = 80
 MAX_TILES = 256
 SURFACES = ["road", "kerb", "grass", "sand", "wall", "start", "pit", "dirt",
-            "water", "cone"]         # (new tracks) 8 water, 9 cone: docs/fgt/newtracks_spec.md
-ROADLIKE = (0, 5, 6, 7)              # surfaces a car is meant to be on (int9: dirt
-                                     # is the circuit, not run-off)
-TRACK_SURF = (0, 1, 5, 6, 7)         # tiles touching these weigh more
+            "water", "cone",         # (new tracks) 8 water, 9 cone: docs/fgt/newtracks_spec.md
+            "cnear"]                 # 10: a road cell beside a cone — the CONVERTER's
+                                     # mark (mark_cone_near), never a theme's material
+ROADLIKE = (0, 5, 6, 7, 9, 10)       # surfaces a car is meant to be on (int9: dirt
+                                     # is the circuit, not run-off; new tracks: a
+                                     # cone and the cells round it are road)
+TRACK_SURF = (0, 1, 5, 6, 7, 10)     # tiles touching these weigh more
+S_CNEAR = 10
+FOLD_ROAD = (0, 5, 6)                # road in the kernel's physics (fgtr_surface's
+                                     # fold): the only cells a cone's neighbour may
+                                     # be re-marked from
 
 # --- the racing line's speed model (texels/frame, texels/frame^2) -----------
 # The advised speed is the cornering limit sqrt(A_LAT * R) of a reference car,
@@ -564,6 +571,45 @@ def check_dirt_painted(t, tdef, cl, map_ids, flags, stats):
     stats["dirt_painted"] = out
 
 
+def mark_cone_near(t, map_ids, tiles, flags, stats):
+    """(new tracks) Every road cell that touches a cone (its 8 neighbours)
+    is pointed at a copy of its tile whose surface is `cnear` (10): the same
+    pixels, and road to the kernel's physics. It is the race's gate for the
+    cone test: the player's car reads the surface under its centre every tick
+    anyway, and only on a cone or a `cnear` cell does it read the two points
+    5 texels either side of it (fgt_cones.asm fgtn_tick_far) — a point 5
+    texels from the centre is in the centre's cell or one of its 8
+    neighbours, so no cone can be touched from an unmarked cell. A neighbour
+    that is not road to the physics (kerb, grass, sand, wall, dirt, water)
+    keeps its own surface and is counted in stats["cone_near_unmarked"]: a
+    car centred there can brush that cone without knocking it."""
+    cone = flags[map_ids] == S_CONE
+    stats["cone_near_cells"] = stats["cone_near_unmarked"] = 0
+    stats["cone_near_ids"] = []
+    if not cone.any():
+        return
+    near = np.zeros_like(cone)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            near |= np.roll(np.roll(cone, dy, axis=0), dx, axis=1)
+    near &= ~cone
+    ok = near & np.isin(flags[map_ids], FOLD_ROAD)
+    n = stats["tiles_after"]
+    ids = []
+    for src in np.unique(map_ids[ok]):
+        if n >= MAX_TILES:
+            raise ConvertError(f"track {t}: no spare tile id for the cells round the cones")
+        tiles[n], flags[n] = tiles[src], S_CNEAR
+        map_ids[ok & (map_ids == src)] = n
+        ids.append(int(n))
+        n += 1
+    tiles[n:], flags[n:] = tiles[0], flags[0]
+    stats["tiles_after"] = int(n)
+    stats["cone_near_cells"] = int(ok.sum())
+    stats["cone_near_unmarked"] = int((near & ~ok).sum())
+    stats["cone_near_ids"] = ids
+
+
 def cone_report(t, tdef, idx, mats, map_ids, flags, stats):
     """(new tracks, RUNWAY 27: docs/fgt/newtracks_spec.md D1) the cones. A
     cone is one map cell whose tile's surface is `cone`; a knocked cone's cell
@@ -608,8 +654,11 @@ def convert_track(tdef, log=print):
         raise ConvertError(str(e))
     idx, mats = load_render(t)
     map_ids, tiles, pal, flags, stats = build_floor(t, idx, mats, log)
-    patch_surfaces(t, map_ids, tiles, flags, stats)
+    # (new tracks) the cones before the patches: the cells round a cone take
+    # tile ids below PATCH_FIRST (ids from there up are "drawn as grass")
     cone_report(t, tdef, idx, mats, map_ids, flags, stats)
+    mark_cone_near(t, map_ids, tiles, flags, stats)
+    patch_surfaces(t, map_ids, tiles, flags, stats)
     # the world wraps: the outer 200 texels must be the theme's repeating
     # ground and nothing else (whole-tile fills, each used all over the map)
     b = 200 // 8

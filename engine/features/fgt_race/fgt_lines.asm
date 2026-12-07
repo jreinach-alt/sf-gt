@@ -3819,7 +3819,11 @@ fgtl_froad:
     cmp #SURF_START
     bcc @off                            ; (grass, sand, wall)
     cmp #SURF_DIRT
-    bcs @off                            ; (dirt: not for a way round)
+    beq @off                            ; (dirt: not for a way round)
+    cmp #SURF_WATER
+    beq @off                            ; (new tracks: nor water — phase 2; a
+                                        ;  cone and the cells round it are road
+                                        ;  to a rival, as to its physics)
 @road:
     .a16
     .i16

@@ -199,6 +199,7 @@ EV_SHIFT   = 1 << 7             ; the player's car changed gear
 EV_PAUSE   = 1 << 8             ; pause was switched on or off
 
 EV_RESCUE  = 1 << 9             ; the player's car was put back on the line
+EV_CONE    = 1 << 11            ; (new tracks) the player's car knocked a cone down
 EV_BOOST   = 1 << 10            ; a rocket start's boost began (fgtr_rocket)
 
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)
@@ -241,6 +242,15 @@ SURF_PAINT = 6                  ; painted run-off: road
 SURF_DIRT  = 7                  ; (int9) dirt: the circuit, not run-off — its own
                                 ; grip (FGT_OFF_GRIPD), 3/4 of the pull, 13/16 of
                                 ; the brakes, a wider held slip; no cap, no drag
+SURF_WATER = 8                  ; (new tracks, phase 2) water: a car on it is
+                                ; fished out. Until then: road, like any code
+                                ; the kernel does not name
+SURF_CONE  = 9                  ; (new tracks) a knock-down cone, one cell: ROAD
+                                ; to every car's physics, sound and smoke; the
+                                ; PLAYER's car knocks it down (fgt_cones.asm)
+SURF_CNEAR = 10                 ; ...and a road cell touching one (the
+                                ; converter's mark, tools/fgt/tracks_convert.py
+                                ; mark_cone_near): road; the cone test's gate
 ; (the kernel folds the start line and painted run-off into SURF_ROAD when it
 ; reads the surface, so a car's CF_SURF is only ever road, kerb, grass, sand,
 ; wall or dirt; "off the road" is SURF_GRASS..SURF_WALL, never dirt)

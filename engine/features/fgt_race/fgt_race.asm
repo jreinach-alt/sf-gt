@@ -614,7 +614,7 @@ fgtr_arm:
 ;             US_LOSTWARN, US_LFLAGS; the cones' state (fgtn_arm)
 ;   clobbers: A, X, Y, N, Z, C, V
 ;   assumes:  called with jsr from FARCODE (fgtr_arm_far)
-;   tail:     fgtn_arm's rts
+;   tail:     fgtn_arm's rts (fgt_cones.asm: no cone knocked, no poke waiting)
 fgtr_lparam:
     .a16
     .i16
@@ -655,7 +655,7 @@ fgtr_lparam:
 @loose:
     .a16
     .i16
-    rts
+    jmp fgtn_arm
 
 ; --- fgtr_arm: the track's tables and six cars on the grid (scene enter) ----
 ; CONTRACT fgtr_arm_far
@@ -1521,6 +1521,8 @@ fgtr_car:
     jsr fgtr_grip
     jsr fgtr_speed
     jsr fgtr_step
+    jsl fgtn_tick_far                   ; (new tracks) the cones: the player's
+                                        ; car only (X kept; fgt_cones.asm)
     jsr fgtr_track
     jsr fgtl_ptrack                     ; (its station on the lap: the rivals
     ldx z:RC_CAR                        ;  pass it as one another, fgt_lines.asm)
@@ -2343,11 +2345,18 @@ fgtr_surface:
     lda f:fgt_surfaces_bin, x
     plx
     and #255
+    sta a:US_SRAW                       ; (new tracks) the floor's own code: the
+                                        ; cone test's gate (fgt_cones.asm reads
+                                        ; it right after the player's step)
     cmp #(SURF_WALL + 1)
     bcc :+
     cmp #SURF_DIRT
     beq :+                              ; (int9) dirt is its own surface
-    lda #SURF_ROAD                      ; the start line and painted run-off
+    lda #SURF_ROAD                      ; the start line and painted run-off;
+                                        ; (new tracks) SURF_CONE and SURF_CNEAR
+                                        ; — a cone is road to the physics of
+                                        ; every car, knocked or standing — and
+                                        ; SURF_WATER until phase 2 names it
 :   .a16
     .i16
     sta a:CAR_SURF, x

@@ -372,6 +372,7 @@ sm_nmi_hook:
     bne @done
     jsr race::fgtp_nmi
     jsr race::fgts_nmi
+    jsr race::fgtn_nmi                  ; (new tracks) a knocked cone's map cell
     jsr race::fgtk_nmi
     jsr race::fgtc_nmi
   .ifdef FGT_PROFILE
@@ -573,6 +574,11 @@ fgt_song_playing_l:
     rtl
 fade_tick_l:
     jsr fade_tick
+    rtl
+; (new tracks) an effect queued from far code (fgt_cones.asm). A8 I16, A = the
+; effect, as Tad_QueueSoundEffect takes it.
+fgt_sfx_l:
+    jsr Tad_QueueSoundEffect
     rtl
 .pushseg
 .segment "FARCODE"

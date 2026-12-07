@@ -314,6 +314,28 @@ lostwarn = "u16"         # ...and before OFF COURSE shows (a strict layout
                          # FGT_STRICT_WARN; else $FFFF: never)
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 lflags  = "u16"          # the layout's flags (forge_gt.inc LPF_*)
+# (new tracks) the cones (engine/features/fgt_floor/fgt_cones.asm): the cells
+# whose cone the player's car has knocked down, the map-cell pokes waiting
+# for a VBlank, and the two the next VBlank writes. All low work RAM (DB 0)
+sraw    = "u16"          # the surface code under the player's car as the floor
+                         # has it, before fgtr_surface folds it to road
+cnkey   = "u16[16]"      # a knocked cone's cell: its map word in VRAM
+                         # ((row & 127) * 128 + (col & 127)); $FFFF: free
+cntx    = "u16[16]"      # ...its tile column, 0..511
+cnty    = "u16[16]"      # ...and row
+cnnext  = "u16"          # the entry (x 2) the next knock takes when none is free
+cnpoll  = "u16"          # the entry (x 2) looked at next: is its cell still
+                         # near the stream window's centre?
+cnlive  = "u16"          # entries in use
+cnplain = "u16"          # the layout's plain tile (a knocked cone's cell)
+cnqa    = "u16[8]"       # the pokes' queue: a map word in VRAM...
+cnqt    = "u16[8]"       # ...and the tile id written there
+cnqh    = "u16"          # its head (x 2)
+cnqn    = "u16"          # entries waiting in it
+cnna    = "u16[2]"       # the VBlank's pokes (fgtn_nmi): map words...
+cnnt    = "u16[2]"       # ...tile ids...
+cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
+                         # the tick, cleared by the VBlank
 progi   = "u16"          # whose place along its stretch of the line is
                          # measured next (car * 2): the cars take turns
                          # TICK: ok — an index that goes round the six cars, not a time

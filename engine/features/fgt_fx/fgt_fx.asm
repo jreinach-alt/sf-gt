@@ -26,6 +26,7 @@ FX_EVERY  = 4                           ; frames between two puffs
 FX_SMOKE  = 0
 FX_DUST   = 1
 FX_SPARK  = 2
+FX_CONE   = 3                           ; (new tracks) a knocked cone, tumbling
 FX_WHEEL  = 11                          ; the rear wheels, pixels off the centre line
 FX_BORN_Y = FGT_CAR_LINE - 6
 FX_SLOW   = 1 << 7                      ; half a texel a frame: slower makes nothing
@@ -290,4 +291,6 @@ fgtx_born:
 ; the first tile of each type's four pictures
 fgtx_base:
     .word FGT_ROBJ_FX + FGT_FX_SMOKE_0, FGT_ROBJ_FX + FGT_FX_DUST_0
-    .word FGT_ROBJ_FX + FGT_FX_SPARKS_0, FGT_ROBJ_FX + FGT_FX_SMOKE_0
+    ; (new tracks) the fourth type is the tumbling cone (fgt_cones.asm bears
+    ; it): the sheet's FLAME cells, which nothing else draws
+    .word FGT_ROBJ_FX + FGT_FX_SPARKS_0, FGT_ROBJ_FX + FGT_FX_FLAME_0

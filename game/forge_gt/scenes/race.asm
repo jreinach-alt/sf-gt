@@ -21,6 +21,7 @@
     .include "fgt_hud.asm"
     .include "fgt_pause.asm"
     .include "fgt_fx.asm"
+    .include "fgt_cones.asm"            ; (new tracks) RUNWAY 27's cones
 
 ; --- enter: forced blank, NMI masked ----------------------------------------
 enter:
