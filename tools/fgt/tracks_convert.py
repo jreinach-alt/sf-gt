@@ -427,34 +427,6 @@ def cone_cells(map_ids, flags):
     return np.nonzero(flags[map_ids] == S_CONE)
 
 
-def plain_tile(t, map_ids, flags):
-    """The tile a knocked cone's cell is redrawn as: the slab the cones stand
-    on — the commonest tile among the cones' 8 neighbours that is not a cone.
-    (A cone is one whole 8x8 tile of cone on the plain slab; the slab's
-    texture is world-locked at 8 texels, so every plain cell is one tile.)
-    Returns (tile id, the share of the cones' neighbours it is)."""
-    ys, xs = cone_cells(map_ids, flags)
-    if not len(ys):
-        return 0, 1.0
-    T = map_ids.shape[0]
-    nb = np.concatenate([map_ids[(ys + dy) % T, (xs + dx) % T]
-                         for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx])
-    nb = nb[flags[nb] != S_CONE]
-    if not len(nb):
-        raise ConvertError(f"track {t}: the cones have no neighbour that is not a cone")
-    cnt = np.bincount(nb, minlength=MAX_TILES)
-    best = int(cnt.argmax())
-    if flags[best] not in ROADLIKE:
-        raise ConvertError(f"track {t}: the cones stand on {SURFACES[flags[best]]} "
-                           f"(tile {best}), not on a road-like slab")
-    share = float(cnt[best]) / float(len(nb))
-    if share < 0.5:
-        raise ConvertError(f"track {t}: no one plain tile under the cones (the commonest "
-                           f"neighbour, tile {best}, is {share:.0%} of them) — a knocked "
-                           f"cone's cell would be redrawn as the wrong slab")
-    return best, share
-
-
 def layout_params(t, tdef, cl, map_ids, flags, stats):
     P = f"FGT_TRACK{t}_"
     n_cones = int(len(cone_cells(map_ids, flags)[0]))
@@ -463,13 +435,16 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
         # (its theme not landed): say so, and carry on without the flag
         stats["cones_note"] = (f"declares cones={bool(tdef.get('cones'))} but its floor has "
                                f"{n_cones} cone tile(s)")
-    plain, share = plain_tile(t, map_ids, flags)
+    # the plain tile under the cones: cone_report's (the one tile drawn wholly
+    # in slab_plain* materials; it refuses a cone tile that does not stand on it)
+    plain = int(stats.get("plain_tile", 0))
+    if n_cones and "plain_tile" not in stats:
+        raise ConvertError(f"track {t}: cones on the floor and no plain tile named")
     lf = (LF_STRICT if tdef.get("strict") else 0) | (LF_CONES if n_cones else 0) \
         | (LF_WATER if (flags[np.unique(map_ids)] == S_WATER).any() else 0)
     phys = PHYSICS.index(tdef.get("physics", "tarmac"))
     reach = cl.reach            # (trackgeom: 40, or the corridor's half width + 12)
-    stats.update(cones=n_cones, cone_tiles=int((flags[np.unique(map_ids)] == S_CONE).sum()),
-                 plain_tile=plain, plain_share=share, reach=reach, lflags=lf, physics=phys)
+    stats.update(cones=n_cones, reach=reach, lflags=lf, physics=phys)
     return [
         f"{P}CIRCUIT     = {tdef.get('circuit', t)}        ; its name and sky (layout 11: circuit 5)",
         f"{P}REACH       = {reach}       ; the waypoint box, texels either way",
@@ -589,6 +564,41 @@ def check_dirt_painted(t, tdef, cl, map_ids, flags, stats):
     stats["dirt_painted"] = out
 
 
+def cone_report(t, tdef, idx, mats, map_ids, flags, stats):
+    """(new tracks, RUNWAY 27: docs/fgt/newtracks_spec.md D1) the cones. A
+    cone is one map cell whose tile's surface is `cone`; a knocked cone's cell
+    is rewritten to the layout's PLAIN tile — the one tile whose 64 texels are
+    all materials named `slab_plain*` (art/fgt/tracks/theme_airport.py). Adds
+    to the stats: cones (map cells), cone_tiles (tile ids), plain_tile (id).
+    Refuses a floor where a cone tile is not the cone on the plain tile: a
+    texel of a cone tile drawn in a ground material (`cone_g*`) must have the
+    plain tile's colour at that place."""
+    cone = SURFACES.index("cone")
+    ids = [int(i) for i in np.nonzero(flags[:stats["tiles_after"]] == cone)[0]]
+    if not ids and not tdef.get("cones"):
+        return
+    T = G.WORLD_TILES
+    names = [m["name"] for m in mats]
+    cell = idx.reshape(T, 8, T, 8).transpose(0, 2, 1, 3).reshape(T * T, 64)
+    is_plain = np.array([n.startswith("slab_plain") for n in names])
+    plain_ids = np.unique(map_ids.reshape(-1)[is_plain[cell].all(axis=1)])
+    if len(plain_ids) != 1:
+        raise ConvertError(f"track {t}: {len(plain_ids)} tiles are drawn wholly in slab_plain* "
+                           f"materials (the plain tile must be exactly one)")
+    plain = int(plain_ids[0])
+    rgb = np.array([m["rgb555"] for m in mats])
+    is_gnd = np.array([n.startswith("cone_g") for n in names])
+    pcell = cell[int(np.nonzero(map_ids.reshape(-1) == plain)[0][0])]
+    for i in ids:
+        c = cell[int(np.nonzero(map_ids.reshape(-1) == i)[0][0])]
+        g = is_gnd[c]
+        if (rgb[c[g]] != rgb[pcell[g]]).any():
+            raise ConvertError(f"track {t}: cone tile {i} does not stand on the plain tile {plain}")
+    stats["cones"] = int(np.isin(map_ids, ids).sum())
+    stats["cone_tiles"] = ids
+    stats["plain_tile"] = plain
+
+
 def convert_track(tdef, log=print):
     t = tdef["id"]
     cl = TG.from_def(tdef)
@@ -599,6 +609,7 @@ def convert_track(tdef, log=print):
     idx, mats = load_render(t)
     map_ids, tiles, pal, flags, stats = build_floor(t, idx, mats, log)
     patch_surfaces(t, map_ids, tiles, flags, stats)
+    cone_report(t, tdef, idx, mats, map_ids, flags, stats)
     # the world wraps: the outer 200 texels must be the theme's repeating
     # ground and nothing else (whole-tile fills, each used all over the map)
     b = 200 // 8
@@ -658,7 +669,9 @@ def fmt_stats(t, s):
             f"error mean {s['err_mean']:.3f} (changed tiles {s['err_mean_changed']:.1f}, "
             f"road tiles {s['err_mean_track']:.2f}) max {s['err_max']:.1f} of 255; "
             f"surface pixels moved {s['surface_px_changed']} "
-            f"(worst tile {s['surface_px_changed_max']}/64)")
+            f"(worst tile {s['surface_px_changed_max']}/64)"
+            + (f"; {s['cones']} cones (tiles {s['cone_tiles']}) on plain tile {s['plain_tile']}"
+               if "plain_tile" in s else ""))
 
 
 def main():
