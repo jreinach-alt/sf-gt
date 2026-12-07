@@ -697,3 +697,68 @@ A new song under an old name: `banks.json` untouched, `check` / `report` /
 two new sting lengths, and `fgt-render info` prints every channel's loop
 point and length in ticks, which is the whole "do the eight channels line
 up" check.
+
+## OLD TOWN COBBLESTONE's song (`race_k`, a preview in a ninth bank)
+
+### A ninth bank and a new song id touch four places the bank tool does not (surprise, MEDIUM)
+
+The brief named the two that matter, which saved the search. For the record,
+a NEW bank with a NEW song id (not a new song under an old name) needs:
+
+- a stand-in song in the old-voice project (`fgt.terrificaudio`,
+  `mml/<song>.mml`) and a re-run of `ca65-export`, because the game's ids
+  come from `export/tad_audio_enums.inc` and nothing else writes that file;
+- `menu_music.asm` `mt_arm`: it indexed the sting table with `ora`, which is
+  only right while the table's bases are multiples of 16 bytes (eight
+  banks). It adds now, and the assert allows the loader's 16;
+- `tests/test_fgt_audio_banks.py`: the residency test's list of race songs
+  and its count of songs and stings are literals (9 + 12);
+- `tests/test_forge_gt_musictest.py`: "every bank is played from the page"
+  holds only while every bank has a circuit.
+
+`audio_banks.py export` could write the enums itself from `banks.json`, and
+the two tests could derive their lists from it. About 40 minutes with the
+brief's hints; it would have been a silent wrong sting period in the music
+test without them (the ROM builds either way).
+
+### A preview remap leaves a bank no circuit asks for (clunky, LOW)
+
+Pointing GRAND CIRCUIT at the new song for the owner's ear leaves `race_d`'s
+bank in the ROM with no piece on the music-test page, so one test needs a
+PREVIEW ONLY exception. A debug-only extra page row ("unlisted songs") or a
+seventh preview circuit slot would let a new song be heard without taking a
+circuit's own song away.
+
+### No tool records a song from the ROM (clunky, MEDIUM, recurring)
+
+Filed before; still true. This time the recording was made on the lockstep
+core instead of in real time: the process initialises the core once with its
+mixer on (`mesen_runner._global_initialize(core, home, True)` before the
+first `Machine`), then `WaveRecord` / `WaveStop` around `Machine.advance`.
+The WAV is a pure function of the ROM and the input script, it runs about
+seven times faster than real time, and the tests' own music-test helpers do
+the driving. That is twenty lines; `tools/fgt/` could hold them.
+
+### `fgt-render` has to be built from a fresh clone each time (clunky, LOW, recurring)
+
+Clone, pin, three patches, 45 s of cargo. A built binary beside the patched
+compiler would remove it.
+
+### The worktree guard refuses compound commands that name outside paths (clunky, MEDIUM, recurring)
+
+Fifth composer to file it. Every heredoc of more than a few lines and every
+`cd` + pipeline that mentions `git` (even in a path or a grep pattern) was
+refused; each became a script file. About 15 minutes.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before.
+
+### The four-note chord samples are a whole keyboard player on one voice (easy, LOW: a win)
+
+`chord_m7`, `chord_maj7`, `chord_m7b5` and `chord_quartal` over a moving bass
+spell minor ninths, sixths, suspended and altered dominants and both halves
+of a tritone substitution, so the style's harmony cost one channel and
+4.6 KB, and left a channel for the guitar. The effects' own `bell` and `rim`
+samples are free in a race bank when a song defines them exactly as the
+effects do.

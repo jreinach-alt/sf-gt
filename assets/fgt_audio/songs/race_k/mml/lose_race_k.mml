@@ -1,0 +1,61 @@
+#Title Lose - Setts and Marble
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 65
+
+; OLD TOWN COBBLESTONE's consolation sting, in the race song's key (A minor), half-time:
+; a quarter-note rest, then one bass note a bar under a guitar in quarter notes; an
+; inner line falls by semitones, A - G sharp - G - F sharp, under a held horn note; the
+; horn steps down and stops on the ninth of an A minor sixth chord, unresolved.  5.5 s
+; with its closing rest.  No loop point.
+;
+; A French horn lead   B bass   C floor tom, cross-stick, kick   D one soft cymbal
+; E guitar, then the electric-piano chord   F strings: the falling line
+; G vibraphone, the last chord's arpeggio (ducked by effects)
+
+#EchoLength 96
+#EchoVolume 34
+#EchoFeedback 46
+#FirFilter 96 24 8 0 0 0 0 0
+
+@tp brass adsr 12 7 7 0
+@t2 brass adsr 12 7 7 0
+@hn lead_soft adsr 11 7 7 0
+@bs bass_finger adsr 15 7 7 13
+@gt guitar_mute adsr 15 7 5 18
+@st strings adsr 9 7 7 0
+@cm chord_m7 adsr 14 7 7 9
+@cj chord_maj7 adsr 14 7 6 13
+@ch chord_m7b5 adsr 13 7 7 7
+@vb bell adsr 15 7 5 15
+@k kick
+@s snare gain F116
+@sg snare gain F60
+@rm rim gain F90
+@t tom
+@sh shaker gain F100
+@sa shaker gain F127
+@cr cymbal adsr 15 7 7 14
+@cs cymbal adsr 12 7 7 12
+
+A @hn V78 p58 E1 MP14,10,60
+A r%48 o5e%255 ^%33 d%48 o5c%48 o4b%168 r%72
+
+B @bs V175 p64
+B r%48 o1a%144 r%48 o1a%144 r%48 o1a%168 r%72
+
+C V100 p64
+C r%48 @t s3,%48 r%48 @rm s1,%48 r%48 @k s0,%48 r%48 @rm s1,%48 r%48 @k s0,%48 r%96 r%96
+
+D V64 p78 E1
+D r%192 r%192 r%48 @cs s2,%168 r%72
+
+E V240 p84 E1
+E r%48 @gt o3a%48 o4c%48 e%48 @gt o4c%48 o3a%48 o4c%48 e%48 @gt o4c%48 V165 @ch o3f+%168 r%72
+
+F V60 p40 E1
+F r%48 @st o4a%92 r%4 g+%92 r%4 g%92 r%4 f+%255 ^%5 r%76
+
+G V130 p76 E1
+G r%192 r%192 r%72 @vb o4a%24 o5c%24 e%24 f+%72 r%72

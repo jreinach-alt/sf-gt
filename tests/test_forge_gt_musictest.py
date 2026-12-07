@@ -24,7 +24,7 @@ What is read, and from where:
                   at both ends; the expected list is built here from the
                   README's circuit -> song table and banks.json, not from
                   the ROM's tables.
-  playing         a piece from each of the eight banks and a WIN and a LOSE
+  playing         a piece from each bank the page lists and a WIN and a LOSE
                   sting, each from another bank: per frame, the TAD
                   loader's state (its work RAM) against the status row in
                   VRAM (LOADING while it loads, PLAYING once it plays); then
@@ -395,7 +395,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each bank the page lists a piece of (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the
@@ -435,7 +435,11 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
             played_banks.add(bank)
             if n == 0:
                 s.screenshot(shots / "page_playing_title.png")
-        assert played_banks == set(names), f"banks not played: {set(names) - played_banks}"
+        # PREVIEW ONLY: race_d's bank has no circuit while GRAND CIRCUIT previews race_k
+        # (the page lists the circuits' songs); empty this set when race_k moves to its
+        # own circuit and GRAND CIRCUIT plays race_d again
+        unlisted = {"race_d"}
+        assert played_banks == set(names) - unlisted, f"banks not played: {set(names) - unlisted - played_banks}"
         # ---- A again: the same piece loads again ---------------------------
         log = press_and_watch(s, "LOSE SUNSET BAY again")
         assert not any(st in (0x7B, 0x7D) for st, _t in log), "the restart reloaded the bank"
@@ -593,8 +597,11 @@ def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
         open_music_test(s)
         nxt = s.at("ES_TAD_BSS") + 12              # TadPrivate_nextSong
         pal = s.at("ES_RGN_PAL")
+        # (the last of these is in the NINTH bank, where mt_arm's index must ADD the
+        # bank's word to the table's bases. PREVIEW ONLY: that bank's stings are listed
+        # under GRAND CIRCUIT until race_k's own circuit is in the game)
         for kind, circ, console in (("WIN", "SAKURA RING", "NTSC"), ("LOSE", "NEON HARBOR", "NTSC"),
-                                    ("LOSE", "NEON HARBOR", "PAL")):
+                                    ("LOSE", "NEON HARBOR", "PAL"), ("LOSE", "GRAND CIRCUIT", "PAL")):
             what = f"{kind} {circ} ({console})"
             i = idx[(kind, circ)]
             bank = ps[i][3]

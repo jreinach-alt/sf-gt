@@ -2,7 +2,8 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), eleven songs (and a stand-in entry for a twelfth,
+`race_k`, kept only so that its id exists), 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
@@ -21,7 +22,10 @@ library (`library/`):
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
-  `songs/race_b/CHANGES.md`).
+  `songs/race_b/CHANGES.md`). A seventh race song, `race_k`, is a PREVIEW in
+  a ninth bank with its own two stings: the song written for OLD TOWN
+  COBBLESTONE, a circuit that is not in the game yet
+  (`songs/race_k/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -272,8 +276,13 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_k` | race | `race_k` / `win` / `lose` | 42,236 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 3,030 / 6,184 / 6,454 |
 
-The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
+The export: 382,392 B compiled, 119,426 B in ROM (the ninth bank, `race_k`'s,
+added 46,618 B compiled and 4,859 B of ROM: most of its samples are in ROM
+already for the other race banks; windows 1-2 hold 65,273 of their 65,280 B
+and windows 121-124 54,153 of 131,072, the other three regions empty;
+335,774 and 114,567 B before it; int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
 13 KB more although the compiled total is smaller; PINE RIDGE's int27
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
@@ -283,7 +292,7 @@ compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,307 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `race_k`'s stand-in entry, +122 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
@@ -405,7 +414,21 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 2 | NEON HARBOR — night city docks | `race_b` |
   | 3 | RED MESA — desert canyon | `race_c` |
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
-  | 5 | GRAND CIRCUIT — the final | `race_d` |
+  | 5 | GRAND CIRCUIT — the final | `race_k` |
+
+  **PREVIEW ONLY: row 5.** GRAND CIRCUIT's own song is `race_d`. On this
+  preview branch the circuit plays `race_k`, the song written for OLD TOWN
+  COBBLESTONE (a circuit that is not in the game yet), so that the owner can
+  hear it in a real race with the real effects. `race_d` is still in the ROM,
+  in its own bank, and no circuit asks for it. When OLD TOWN COBBLESTONE
+  lands, `race_k` moves to it and row 5 goes back to `race_d`
+  (`game/forge_gt/main.asm` `fgt_track_song`, and the tests' copies of this
+  table, each marked PREVIEW ONLY).
+
+  `race_k` is at the END of the song list like the two before it (id 12),
+  so every earlier id is unchanged. The song is only in its bank
+  (`songs/race_k/`); this project's `mml/race_k.mml` is a few bars on the
+  old voices, a stand-in, so that `export/tad_audio_enums.inc` lists the id.
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -428,6 +451,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | old town street circuit (the cinematic jazz-funk song; a preview) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -548,6 +572,36 @@ an inner line and the trumpet answers the singer's long notes with the riff.
 Then four bars of the hook on the horn with the band dropped out, a four-bar
 build to E9, the last chorus in A major, and one bar of G9 that turns the
 song back to the riff's C.
+
+**`race_k`** — OLD TOWN COBBLESTONE, the low-grip street circuit that opens
+onto a marble plaza, in the manner of 1970s–80s cinematic jazz-funk, with
+1960s film-theme writing and medium-tempo bossa and samba ("Setts and
+Marble"; a PREVIEW: the circuit is not in the game yet,
+`songs/race_k/CHANGES.md`). 153.8, straight sixteenths, A dorian. The groove
+runs at the full tempo and never stops for the tune: a one-bar bass cell
+(root, the push before two, fifth, seventh, an octave pop, two approach
+notes), sixteenth shaker with the last of each beat accented, electric-piano
+chords pushed ahead of the beat (one voice: the four-note chord samples,
+played over the bass as ninth, sixth, suspended and altered chords), a muted
+guitar in the gaps. The tune moves at half that speed on a soft trumpet: a
+call up a fifth that lands early and is held, twice, over Am9 – Am6 on a
+held A; then F – Em – Dm6 – E7, a fourth held and resolved. The second time
+the chords under it are F/A and A9sus with a half-step side-step, a
+vibraphone answers in the held notes, and the last phrase climbs to D9. The
+plaza is fourteen bars in G major on the French horn, one phrase of six bars
+and eight: Gmaj9 – G6/9 – Cmaj9 with the raised fourth held – Bm7 – E7; then
+Am7 – D9 and a chain of ii–V cells falling by whole steps (C♯m7♭5 F♯7 –
+Bm7 E9 – Am7 D9 – Gm7 C9), one long note a bar over it, out onto Fmaj9 for
+two bars and E7; the bass in a samba cell, hats in eighths, a string pad,
+the echo turned up. Four bars of stop-time hits on the pushes with the bass
+cell and the shaker running on, six bars of the theme, and a four-bar
+turnaround (ii–V cells a beat each sliding down by half steps, the trumpet
+falling by semitones through them, B♭9, E7, a drum fill) send it round. Its
+`win` (a rising unison pickup, the cell over Dmaj9 and E13sus, the tonic
+turned major with its ninth) and `lose` (half-time: one bass note a bar, an
+inner line falling by semitones under a held horn note, an A minor sixth
+chord left unresolved) are written in the same key and tempo on the same
+voices.
 
 ### What the project's earlier audio research changed
 
