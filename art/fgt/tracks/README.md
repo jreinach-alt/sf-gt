@@ -59,3 +59,41 @@ mask is the same picture.
     track<t>_sheet.png        the screenshots on one sheet
     shots/track<t>_NN_*.png   preview.py frames around the lap (256 x 224)
     tracks_report.json        the converter's numbers for all six
+
+## Circuit 6, RUNWAY 27 (new tracks, phase 1)
+
+A cone course on open concrete: no road ribbon, no kerbs. Its theme is its
+own module, `theme_airport.py` (the loader at the foot of `scene_themes.py`
+picks up `theme_<name>.py`), with three helpers beside it:
+
+    theme_airport.py     the airfield: pavement plan, paint, buildings, aircraft
+    airport_cones.py     where the cones stand (walls, pairs) — the 16-texel lattice
+    cone_check.py        proves no car crosses a cone wall untouched, on the
+                         CONVERTED floor: 16 headings, 1..8 texels a tick
+    airport_moments.py   24 driver's-seat frames at the lap's named moments
+                         (`--sky`: over the converted sky) -> track6_moments_{a,b}.png
+
+How this floor stays inside 256 tiles (119 used) with nothing approximated:
+
+* whole tiles of 8 x 8 textures for everything that repeats (concrete, grass,
+  roofs, the runway's white paint, taxi lines, skid marks, cones);
+* flat polygons with corners on the 8-texel grid and edges along it or at
+  45 degrees for everything that is a SHAPE (the runway numbers, arrows,
+  chevrons, the airliners, the tower, the tanks): a colour then costs one
+  full tile and four half tiles, however much is drawn — provided the ground
+  under it is uniform, so the plain slab is laid under every polygon (a slab
+  joint under a shape would otherwise mint a variant of every tile it meets);
+* nothing free-form at all.
+
+The plain tile (the one a knocked cone's cell is rewritten to) is the only
+tile drawn wholly in `slab_plain*` materials; cone tiles are drawn wholly in
+`cone_*` materials (surface 9). `tracks_convert.py` reports both
+(`plain_tile`, `cone_tiles`, `cones` in `tracks_report.json`;
+`FGT_TRACK6_PLAIN_TILE`, `FGT_TRACK6_CONES` in the meta).
+
+The low chase camera sees 33 texels either side of the car at the car and
+flattens everything: scenery beside the course is a streak at the horizon.
+What reads is paint under the wheels and things DEAD AHEAD at the end of a
+leg (the red-and-white hut at the runway's end, the airliner nose-on beyond
+the Apron Sweep, the tower beyond Tower Corner, the hangar doors before the
+jog). Place landmarks where a straight points, just behind the cone line.

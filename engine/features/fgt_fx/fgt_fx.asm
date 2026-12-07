@@ -292,5 +292,5 @@ fgtx_born:
 fgtx_base:
     .word FGT_ROBJ_FX + FGT_FX_SMOKE_0, FGT_ROBJ_FX + FGT_FX_DUST_0
     ; (new tracks) the fourth type is the tumbling cone (fgt_cones.asm bears
-    ; it): the sheet's FLAME cells, which nothing else draws
-    .word FGT_ROBJ_FX + FGT_FX_SPARKS_0, FGT_ROBJ_FX + FGT_FX_FLAME_0
+    ; it): the sheet's CONE cells (the unused exhaust FLAME's, redrawn)
+    .word FGT_ROBJ_FX + FGT_FX_SPARKS_0, FGT_ROBJ_FX + FGT_FX_CONE_0

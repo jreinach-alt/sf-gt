@@ -505,10 +505,10 @@ def fx_frames() -> tuple:
     teq = D.equates(D.GEN / "fgt_tracks.inc")
     feq = D.equates(D.ASSETS / "fgt_fx.inc")
     sheet = (D.ASSETS / "fgt_fx.bin").read_bytes()
-    tiles = [teq["FGT_ROBJ_FX"] + feq[f"FGT_FX_FLAME_{k}"] for k in range(4)]
+    tiles = [teq["FGT_ROBJ_FX"] + feq[f"FGT_FX_CONE_{k}"] for k in range(4)]
     art = []
     for k in range(4):
-        t = feq[f"FGT_FX_FLAME_{k}"]
+        t = feq[f"FGT_FX_CONE_{k}"]
         art.append(b"".join(sheet[(t + d) * 32:(t + d + 1) * 32] for d in (0, 1, 16, 17)))
     return race_sym("ES_O_FGT_FX_OAM")["start"], tiles, art
 

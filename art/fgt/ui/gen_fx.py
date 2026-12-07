@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen_fx.py — SUPERFORGE GT: the race effects, in the HUD palette (OBJ
-palette 6): tyre smoke, dust, sparks and an exhaust flame, 16x16, four frames
-each.
+palette 6): tyre smoke, dust, sparks and a knocked traffic cone (RUNWAY 27;
+it took the unused exhaust flame's cells), 16x16, four frames each.
 
 The art bible shares these with the vehicle artist ("whoever lands first").
 These are the interface artist's set, drawn to prove that the shared palette
@@ -75,27 +75,46 @@ def sparks(frame):
     return a
 
 
-def flame(frame):
-    """a jet to the right of the pipe mouth at (1, 8)."""
-    a = pix.new(16, 16)
-    length = [8, 12, 9, 13][frame]
-    wob = [0, 1, 0, -1][frame]
-    for x in range(length):
-        t = x / (length - 1)
-        half = 2.8 * (1 - t) ** 0.75 + (0.6 if x < 2 else 0)
-        yc = 7.5 + wob * t * 1.2
-        for y in range(16):
-            d = abs(y - yc)
-            if d <= half:
-                k = d / max(half, 0.01)
-                c = PY if (k < 0.35 and t < 0.55) else (Y if k < 0.62 and t < 0.75 else (O if t < 0.88 else R))
-                a[y, 1 + x] = c
-    a[7:9, 1] = W
-    a[7:9, 2] = W if frame % 2 else PY
-    a[5, 1] = BL
-    a[10, 1] = BL
-    if frame in (1, 3):                               # a shed lick of flame
-        a[7 + wob, 1 + length + 1] = R
+def cone(frame):
+    """(new tracks, RUNWAY 27) a knocked traffic cone, seen from the chase
+    camera: struck and tipping, spinning in the air, over its top and
+    shrinking, then small and breaking up as it falls away. The engine plays
+    the four frames at a knocked cone's place (docs/fgt/newtracks_spec.md D1).
+    These are the cells the exhaust FLAME had: nothing drew it."""
+    big = pix.new(32, 32)
+    ang = math.radians([38.0, 105.0, 190.0, 262.0][frame])       # clockwise from upright
+    k = [1.0, 0.95, 0.80, 0.58][frame]                          # scale
+    ca, sa = math.cos(ang), math.sin(ang)
+    H, WB = 11.0 * k, 4.4 * k                                   # height, half width at the base
+    for y in range(32):
+        for x in range(32):
+            dx, dy = x - 15.5, y - 15.5
+            u = dx * ca + dy * sa                               # across the cone
+            v = (dx * sa - dy * ca) / H + 0.42                  # 0 at the base .. 1 at the tip
+            c = 0
+            if -0.20 <= v < 0.0 and abs(u) <= WB + 1.0 * k:
+                c = 1                                           # the black base slab
+            elif 0.0 <= v <= 1.0 and abs(u) <= WB * (1.0 - v) + 0.55:
+                c = O
+                if 0.40 <= v < 0.60:
+                    c = W                                       # the white collar
+                elif u > WB * (1.0 - v) * 0.50:
+                    c = R                                       # the side away from the light
+                elif u < -(WB * (1.0 - v) - 0.6) and v < 0.8:
+                    c = Y                                       # the lit edge
+            if c and frame == 3 and (x + y) % 2:
+                c = 0                                           # breaking up
+            big[y, x] = c
+    ys, xs = np.nonzero(big)
+    bx, by = (xs.min() + xs.max() + 1) // 2, (ys.min() + ys.max() + 1) // 2
+    assert xs.max() - xs.min() < 16 and ys.max() - ys.min() < 16, frame
+    rise = [2, -1, -2, 1][frame]                                # up, over the top, and down again
+    x0 = bx - 8
+    y0 = min(max(by - 8 - rise, ys.max() - 15), ys.min())
+    a = big[y0:y0 + 16, x0:x0 + 16].copy()
+    if frame == 0:                                              # the knock: a spark at its foot
+        a[15, 1] = W
+        a[14, 0] = Y
     return a
 
 
@@ -105,7 +124,8 @@ def build():
         sh.put(f"SMOKE_{f}", f, 0, puff(f, GY2, GY3, W), group="smoke")
         sh.put(f"DUST_{f}", 4 + f, 0, puff(f, DU1, DU2, GY3), group="dust")
         sh.put(f"SPARKS_{f}", f, 1, sparks(f), group="sparks")
-        sh.put(f"FLAME_{f}", 4 + f, 1, flame(f), group="flame", note="jet to the right; H-flip for the other pipe")
+        sh.put(f"CONE_{f}", 4 + f, 1, cone(f), group="cone",
+               note="a knocked cone tumbling (RUNWAY 27); the four cells the unused exhaust FLAME had")
     return sh
 
 

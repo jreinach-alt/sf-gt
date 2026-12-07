@@ -1,5 +1,33 @@
 {
  "sprites": {
+  "CONE_0": {
+   "group": "cone",
+   "h": 16,
+   "note": "a knocked cone tumbling (RUNWAY 27); the four cells the unused exhaust FLAME had",
+   "tile": 40,
+   "w": 16
+  },
+  "CONE_1": {
+   "group": "cone",
+   "h": 16,
+   "note": "a knocked cone tumbling (RUNWAY 27); the four cells the unused exhaust FLAME had",
+   "tile": 42,
+   "w": 16
+  },
+  "CONE_2": {
+   "group": "cone",
+   "h": 16,
+   "note": "a knocked cone tumbling (RUNWAY 27); the four cells the unused exhaust FLAME had",
+   "tile": 44,
+   "w": 16
+  },
+  "CONE_3": {
+   "group": "cone",
+   "h": 16,
+   "note": "a knocked cone tumbling (RUNWAY 27); the four cells the unused exhaust FLAME had",
+   "tile": 46,
+   "w": 16
+  },
   "DUST_0": {
    "group": "dust",
    "h": 16,
@@ -22,34 +50,6 @@
    "group": "dust",
    "h": 16,
    "tile": 14,
-   "w": 16
-  },
-  "FLAME_0": {
-   "group": "flame",
-   "h": 16,
-   "note": "jet to the right; H-flip for the other pipe",
-   "tile": 40,
-   "w": 16
-  },
-  "FLAME_1": {
-   "group": "flame",
-   "h": 16,
-   "note": "jet to the right; H-flip for the other pipe",
-   "tile": 42,
-   "w": 16
-  },
-  "FLAME_2": {
-   "group": "flame",
-   "h": 16,
-   "note": "jet to the right; H-flip for the other pipe",
-   "tile": 44,
-   "w": 16
-  },
-  "FLAME_3": {
-   "group": "flame",
-   "h": 16,
-   "note": "jet to the right; H-flip for the other pipe",
-   "tile": 46,
    "w": 16
   },
   "SMOKE_0": {

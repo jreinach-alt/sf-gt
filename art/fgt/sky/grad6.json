@@ -1,0 +1,29 @@
+{
+  "theme": "RUNWAY 27",
+  "note": "a clear noon over an airfield, the game's big sky: deep azure overhead paling to a white-blue horizon, two faint bands of high thin cloud in the gradient (lines 30 and 42); a light haze over the far concrete",
+  "backdrop": [6, 13, 26],
+  "ground": [15, 18, 8],
+  "stops": [
+    [0, 0, 0, 0],
+    [12, 1, 1, 0],
+    [24, 3, 4, 1],
+    [28, 4, 5, 2],
+    [30, 7, 8, 3],
+    [32, 6, 7, 2],
+    [40, 9, 9, 3],
+    [42, 12, 12, 4],
+    [44, 11, 11, 4],
+    [52, 15, 14, 5],
+    [57, 17, 15, 5],
+    [64, 5, 6, 7],
+    [72, 5, 6, 7],
+    [78, 5, 6, 7],
+    [90, 3, 4, 5],
+    [101, 2, 2, 3],
+    [118, 1, 1, 1],
+    [135, 0, 0, 0],
+    [223, 0, 0, 0]
+  ],
+  "ground_note": "ground is the airfield's grass (theme_airport.py `grass` #7c9440), the floor's dominant off-course colour",
+  "fog": {"k": 0.85, "from": 0.15, "gamma": 0.8}
+}

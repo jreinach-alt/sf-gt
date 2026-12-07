@@ -339,22 +339,33 @@ NEW_CIRCUITS = {
         id=6, name="RUNWAY 27", theme="airport", circuit=6,
         blurb="airfield — a cone course on open concrete: the runway, the Turnpad, the Slalom",
         half=64.0, strict=True, cones=True, physics="tarmac",
+        # (airport art) the three legs that ran on a tile edge moved 4 texels
+        # onto a tile's middle, like the other axis-aligned legs (x 3000 ->
+        # 3004, x 3400 -> 3404, y 800 -> 804; point 10 follows its diagonal):
+        # the taxiway centre lines, the cone lines either side and the
+        # runway's paint land on whole tiles, symmetric about the line. And
+        # Bravo moved 8 texels east (x 2500 -> 2508) and the link into it 8
+        # south (y 2700 -> 2708; the last slalom gate keeps its 3:2 legs: x
+        # 2150 -> 2138): every cone stands on one 16-texel lattice (odd
+        # columns, even rows: airport_cones.py), and 64 texels either side of
+        # every axis-aligned leg is now a row or a column of it. The Turnpad
+        # moved 8 east (x 700 -> 708) to give the lap back those 16 texels
         pts=[
-            (3400, 3300, 240),    # 0 Threshold: the last corner, onto runway 27
-            (700, 3300, 200),     # 1 the Turnpad, in: the widest 180 in the game
-            (700, 2900, 200),     # 2 the Turnpad, out, onto taxiway Alpha
+            (3404, 3300, 240),    # 0 Threshold: the last corner, onto runway 27
+            (708, 3300, 200),     # 1 the Turnpad, in: the widest 180 in the game
+            (708, 2900, 200),     # 2 the Turnpad, out, onto taxiway Alpha
             (1250, 2900, 130),    # 3 the Slalom: four gates on the taxiway
             (1550, 2700, 130),    # 4
             (1850, 2900, 130),    # 5
-            (2150, 2700, 130),    # 6
-            (2500, 2700, 160),    # 7 Bravo: left, between the cargo stands
-            (2500, 2100, 120),    # 8 left again, across the cargo apron
+            (2138, 2708, 130),    # 6
+            (2508, 2708, 160),    # 7 Bravo: left, between the cargo stands
+            (2508, 2100, 120),    # 8 left again, across the cargo apron
             (1500, 2100, 200),    # 9 Cargo Bend
-            (1500, 1200, 280),    # 10 the Apron Sweep, in: round the parked airliners
-            (1900, 800, 280),     # 11 the Apron Sweep, out
-            (3000, 800, 170),     # 12 Tower Corner, under the control tower
-            (3000, 1500, 110),    # 13 Hangar Row: the jog between the hangars
-            (3400, 1900, 110),    # 14
+            (1500, 1204, 280),    # 10 the Apron Sweep, in: round the parked airliners
+            (1900, 804, 280),     # 11 the Apron Sweep, out
+            (3004, 804, 170),     # 12 Tower Corner, under the control tower
+            (3004, 1500, 110),    # 13 Hangar Row: the jog between the hangars
+            (3404, 1900, 110),    # 14
         ],
         start=(0, 500),
     ),
