@@ -19,7 +19,9 @@ library (`library/`):
   race songs as the composer recomposed them to fit, each with its own `win`
   and `lose` (`race_f`: SAKURA RING's J-pop song, int24; `race_e`: PINE
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
-  `songs/race_e/CHANGES.md`).
+  `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
+  its own two stings, a preview nobody has heard yet,
+  `songs/race_b/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -265,17 +267,18 @@ ROM.
 | `menu` | front | `garage` | 39,710 | 2,394 | 14,336 | 4,768 |
 | `menu` | front | `results` | 39,710 | 640 | 12,288 | 8,570 |
 | `race_a` | race | `race_a` / `win` / `lose` | 43,838 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,516 / 4,806 / 822 |
-| `race_b` | race | `race_b` / `win` / `lose` | 42,865 | 1,208 / 276 / 150 | 16,384 / 12,288 / 16,384 | 751 / 5,779 / 1,809 |
+| `race_b` | race | `race_b` / `win` / `lose` | 37,626 | 1,934 / 248 / 106 | 14,336 / 14,336 / 14,336 | 7,312 / 8,998 / 9,140 |
 | `race_c` | race | `race_c` / `win` / `lose` | 43,095 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,489 / 5,549 / 1,599 |
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 
-The export: 340,359 B compiled, 116,788 B in ROM (int24: the title's
+The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
 13 KB more although the compiled total is smaller; PINE RIDGE's int27
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
-with the other race banks).
+with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
+compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
 
 
 | | |
@@ -360,8 +363,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   level instead of 27 %, which fails `tests/test_forge_gt_audio.py`. `garage`
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
-  `race_e` (8 ms; the first `race_e` 8.9 ms) and `race_f` (14.25 ms) are
-  written to the same rule.
+  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
+  new `race_b` (9.25 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -417,7 +420,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `title` | 172, C minor → C major | 8-beat intro + 61.2 s loop | rock-fusion statement, a rock organ's lift and vamp |
 | `garage` | 132, G minor | 4-bar intro + 73.0 s loop | front-end dance-rock loop |
 | `race_a` | 148, A major | 4-bar intro + 51.8 s loop | coast / alpine |
-| `race_b` | 116, E dorian | 4-bar intro + 66.0 s loop | night city |
+| `race_b` | 135, F♯ minor | 4-bar intro + 72.8 s loop | night city (the dark synth-pop song) |
 | `race_c` | 160, E minor | 4-bar intro + 48.0 s loop | desert / high speed |
 | `race_d` | 168, D minor → F major | 4-bar intro + 45.7 s loop | finale |
 | `win` | 150, A major | 5.6 s, no loop | victory sting |
@@ -461,11 +464,31 @@ to a dotted long note. Second time through, a harmony line a third or sixth
 under the lead; then eight broader bars on the round brass over a string pad; then a
 call-and-answer build on a repeated-note figure.
 
-**`race_b`** — Electro-funk: a synth-bass riff with sixteenth rests and octave
-jumps on a i–IV dorian vamp, claps on two and four, sixteenth hats, off-beat
-chord stabs and a "scratch" guitar. The round pulse lead is syncopated and
-leaves gaps; the middle eight holds long round-saw notes over C – D – Em and
-a suspended dominant.
+**`race_b`** — NEON HARBOR, the tight city street circuit at night, in the
+manner of 1990s-era dark synth-pop ("Halogen Quay"; a preview: this replaced
+the first `race_b`, the electro-funk riff in E dorian at 116, which every
+older `race_b` figure in this file describes; `songs/race_b/CHANGES.md`).
+135, straight sixteenths, F sharp natural minor, no major V anywhere. A
+sixteenth-note synth bass with its octave on every off-beat and a kick on
+every beat run the whole loop, dry; a snare on two and four, sixteenth hats.
+The hook is a tubular-bell cell on stacked fifths (C sharp up to G sharp,
+down to F sharp: no third in it) over an F sharp pedal; for two bars the
+bass alone drops to D, the flat VI, and two of the hook's notes move a
+semitone with it. Then a French horn chants inside a fifth, off the beat and
+half the time silent, over B minor ↔ D, the bell answering in its rests. The
+lift is nine bars (an eight stretched by a held bar): the horn an octave up
+in long notes over D – E – F♯ – F♯ – D – E – A – C♯, strings in fifths, open
+hats off the beat, the dominant a bare fifth. A breakdown strips it to bass,
+kick, a held organ pad and a bell arpeggio in eighths, then two long horn
+notes and a snare build; and the last eight bars trade the hook and the
+horn two bars each over off-beat chords in fourths, ending on D so the loop
+falls back to the pedal. The echo is the song's space: 112 ms, one sixteenth
+at this tempo, fed back through a low-pass filter so each repeat returns on
+the grid and darker, on everything but the bass, the kick and the hats. Its
+`win` (the hook's two-note call, D – E on kick-and-snare hits, a held F sharp
+chord whose second rises to the major third) and `lose` (no drums: the bass
+falling an octave through G, the flat II, under bare fifths, one horn note
+left to the echo) are written in the same key and tempo on the same voices.
 
 **`race_c`** — Rock-fusion: an overdriven root-and-fifth guitar (one voice —
 the sample holds both notes) chugging eighths, pick bass, organ, a minor-key
@@ -543,6 +566,9 @@ built. It was used for technique only; no note of any analysed piece is used.
   26–28, feedback 32–40); only the two stings go slightly wetter. An earlier
   listening test found a 240 ms delay at high volume read as a repeated note
   rather than space — nothing here is longer than 128 ms or louder than 36.
+  (The new `race_b` is the one exception to the feedback, on purpose: 112 ms,
+  volume 36, feedback 60 through a low-pass filter, its repeats on the
+  sixteenth-note grid; see its paragraph above.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead

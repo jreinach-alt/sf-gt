@@ -14,55 +14,55 @@
    "first_octave": 1,
    "last_octave": 3,
    "envelope": "adsr 14 2 6 10",
-   "comment": "synth_bass (library) replacing bass_synth"
+   "comment": "synth_bass (library): the sixteenth-note bass"
   },
   {
-   "name": "guitar_mute",
-   "source": "../../library/electric_guitar.brr",
-   "freq": 250.0,
+   "name": "french_horn",
+   "source": "../../library/french_horn.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 10 1 6 6",
+   "comment": "french_horn (library): the lead"
+  },
+  {
+   "name": "tubular_bell",
+   "source": "../../library/tubular_bell.brr",
+   "freq": 523.077,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 15 3 3 17",
+   "comment": "tubular_bell (library): the hook, the arpeggio"
+  },
+  {
+   "name": "rock_organ",
+   "source": "../../library/rock_organ.brr",
+   "freq": 262.295,
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
    "last_octave": 5,
-   "envelope": "adsr 15 6 1 24",
-   "comment": "electric_guitar (library) replacing guitar_mute"
+   "envelope": "adsr 13 0 7 0",
+   "comment": "rock_organ (library): the dark pad"
   },
   {
-   "name": "chord_maj7",
-   "source": "../../library/chord_maj7.brr",
-   "freq": 250.0,
+   "name": "violin",
+   "source": "../../library/violin.brr",
+   "freq": 1032.258,
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
-   "last_octave": 4,
-   "envelope": "adsr 13 2 4 13",
-   "comment": "chord_maj7: electric_piano timbre transplanted to the voicing"
-  },
-  {
-   "name": "chord_m7",
-   "source": "../../library/chord_m7.brr",
-   "freq": 250.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 4,
-   "envelope": "adsr 13 2 4 13",
-   "comment": "chord_m7: electric_piano timbre transplanted to the voicing"
-  },
-  {
-   "name": "chord_m7b5",
-   "source": "../../library/chord_m7b5.brr",
-   "freq": 250.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 4,
-   "envelope": "adsr 13 2 4 13",
-   "comment": "chord_m7b5: electric_piano timbre transplanted to the voicing"
+   "last_octave": 5,
+   "envelope": "adsr 8 1 6 4",
+   "comment": "violin (library): the strings of the lift"
   },
   {
    "name": "chord_quartal",
@@ -74,69 +74,7 @@
    "first_octave": 2,
    "last_octave": 4,
    "envelope": "adsr 13 2 4 13",
-   "comment": "chord_quartal: electric_piano timbre transplanted to the voicing"
-  },
-  {
-   "name": "lead_saw_round",
-   "source": "../../library/saxophone.brr",
-   "freq": 500.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 12 2 6 8",
-   "comment": "saxophone (library) replacing lead_saw_round"
-  },
-  {
-   "name": "lead_pulse_round",
-   "source": "../../library/clarinet.brr",
-   "freq": 500.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 13 2 5 10",
-   "comment": "clarinet (library) replacing lead_pulse_round"
-  },
-  {
-   "name": "bell",
-   "source": "../../samples/bell.wav",
-   "freq": 500.0,
-   "loop": "loop_reset_filter",
-   "loop_setting": 1024,
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 15 3 3 17",
-   "comment": "vibraphone / glock bar, clang attack + 1-period loop"
-  },
-  {
-   "name": "lead_soft",
-   "source": "../../library/french_horn.brr",
-   "freq": 500.0,
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 2,
-   "last_octave": 6,
-   "envelope": "adsr 10 1 6 6",
-   "comment": "french_horn (library) replacing lead_soft"
-  },
-  {
-   "name": "sine",
-   "source": "../../samples/sine.wav",
-   "freq": 1000.0,
-   "loop": "loop_reset_filter",
-   "loop_setting": 0,
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 3,
-   "last_octave": 7,
-   "envelope": "adsr 13 0 7 0",
-   "comment": "single-cycle sine (beeps)"
+   "comment": "chord_quartal (library): electric-piano fourths, the off-beat chords"
   }
  ],
  "samples": [
@@ -150,19 +88,20 @@
     32000
    ],
    "envelope": "gain F127",
-   "comment": "kick (library) replacing kick"
+   "comment": "kick (library)"
   },
   {
-   "name": "clap",
-   "source": "../../library/clap.brr",
+   "name": "snare",
+   "source": "../../library/snare.brr",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
-    32000
+    32000,
+    26000
    ],
    "envelope": "gain F127",
-   "comment": "clap (library) replacing clap"
+   "comment": "snare (library)"
   },
   {
    "name": "hat_closed",
@@ -175,7 +114,7 @@
     25000
    ],
    "envelope": "gain F127",
-   "comment": "closed_hat (library) replacing hat_closed"
+   "comment": "closed_hat (library)"
   },
   {
    "name": "cymbal",
@@ -189,74 +128,19 @@
     12000
    ],
    "envelope": "adsr 15 0 7 21",
-   "comment": "crash_cymbal (library) replacing cymbal"
+   "comment": "crash_cymbal (library); its entry also carries the noise generator for the open hat"
   },
   {
-   "name": "rim",
-   "source": "../../library/wood_block.brr",
+   "name": "clap",
+   "source": "../../samples/clap.wav",
    "loop": "none",
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "sample_rates": [
-    32000,
-    22000
+    16000
    ],
    "envelope": "gain F127",
-   "comment": "wood_block (library) replacing rim"
-  },
-  {
-   "name": "hat_ghost",
-   "source": "../../library/closed_hat.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "envelope": "gain F127",
-   "sample_rates": [
-    32000,
-    32000
-   ],
-   "comment": "ghost hats and shaker (s0, s1): the closed hat at 32 kHz under the shaker gain (the swap used the library shaker)"
-  },
-  {
-   "name": "tom",
-   "source": "../../library/tom.brr",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    41600,
-    32000,
-    25000,
-    15000
-   ],
-   "envelope": "gain F127",
-   "comment": "tom (library) replacing tom"
-  },
-  {
-   "name": "snare",
-   "source": "../../samples/snare.wav",
-   "loop": "none",
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    18000,
-    15000
-   ],
-   "envelope": "gain F127",
-   "comment": "synthesised snare, native 18 kHz (s1 = a deeper one for fills and hits)"
-  },
-  {
-   "name": "rumble",
-   "source": "../../samples/rumble.wav",
-   "loop": "loop_reset_filter",
-   "loop_setting": 0,
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "sample_rates": [
-    8000
-   ],
-   "envelope": "gain F127",
-   "comment": "low noise loop for grass, gravel and kerbs"
+   "comment": "synthesised hand clap, native 16 kHz"
   }
  ],
  "default_sfx_flags": {

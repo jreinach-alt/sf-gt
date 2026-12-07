@@ -1,126 +1,164 @@
-#Title Race B - Neon Shift
+#Title Race B - Halogen Quay
 #Game SUPERFORGE GT
-#Composer SuperForge (original; every sample synthesised)
+#Composer SuperForge (original)
 #ZenLen 192
-#Tempo 116
+#Timer 74
 
-; Night-city circuits: 116 BPM, E dorian, electro-funk.
-; 4-bar intro (bass and drums), then a 32-bar loop (66 s): the riff with a
-; syncopated pulse lead, the same again with a harmony line, a held-note
-; middle over C - D - Em and a suspended B chord, and the riff once more.
+; NEON HARBOR, the city street circuit at night: a race song in the manner of 1990s-era
+; dark synth-pop.  135.1 BPM, straight sixteenths, F sharp minor (natural minor: the flat VI,
+; D, is its main colour; no major V anywhere).
 ;
-; A lead  B synth bass  C kick/clap  D hats  E chord stabs  F muted guitar
-; G lead harmony  H rim offbeats      (G and H are ducked by sound effects)
+; 4-bar intro (the bass alone, then kick and hats, the bell's two-note call), then a
+; 41-bar loop (72.8 s):
+;   A   8 bars  the hook: a thirdless bell cell on stacked fifths (F sharp - C sharp - G sharp)
+;               over an F sharp pedal; the bass alone moves to D for two bars
+;   B   8 bars  the chant: a French horn inside a fifth over B minor <-> D (iv <-> flat VI),
+;               the bell answering in its rests; the last bar on C sharp, thirdless
+;   C   9 bars  the lift: the horn an octave up over D - E - F sharp - F sharp - D - E - A -
+;               C sharp, strings in fifths, open hats off the beat; the ninth bar holds
+;               C sharp (an 8-bar section stretched to 9)
+;   D   8 bars  the breakdown: bass, kick, a held pad and a bell arpeggio in eighths (the
+;               echo fills the sixteenths); then two long horn notes and a snare build
+;   E   8 bars  everything: the bell and the horn trade 2-bar phrases over off-beat chords
+;               in fourths; the last bar sits on D (flat VI) and falls back to F sharp
 ;
-; The lead and its harmony line are on the round, soft-front voices, with
-; the late slow vibrato, at the front end's level (README, "The front of the
-; note"); the notes are those of mml/alt_v1/race_b.mml.
+; A lead (French horn)   B bass, sixteenths (dry)   C kick, four on the floor (dry)
+; D hats, snare, cymbals (echo on the snare only)   E pad / strings / chord stabs
+; F the hook (tubular bell)   G the bell again, three sixteenths late and an octave up; a second string line
+; H claps; one low bell on the first beat of A, C and E
+; (G and H are ducked by sound effects -- the engine note holds one of them for the
+; whole race -- so nothing structural is on them.)
 ;
-; ZenLen 192 is the same 116 BPM on a 10.75 ms tick (it was 21.5 ms, longer
-; than a video frame: at the flag the song was stopped for the sting at 46 %
-; of its level, in four steps; it is now taken down the whole way).
+; Tick 9.25 ms, under one video frame (the game's music fades are applied on song ticks).
+; The echo is 112 ms, one sixteenth at this tempo, through a low-pass filter: every repeat
+; comes back on the grid and darker.  Bass and kick are dry.
 
-#EchoLength 128
-#EchoVolume 26
-#EchoFeedback 40
-#FirFilter 96 24 8 0 0 0 0 0
+#EchoLength 112
+#EchoVolume 36
+#EchoFeedback 60
+#FirFilter 44 36 24 14 6 4 0 0
 
-@pls lead_pulse_round adsr 14 7 7 0
-@saw lead_saw_round adsr 14 7 7 0
-@bass bass_synth adsr 15 7 7 16
-@M chord_maj7 adsr 15 7 4 22
-@m chord_m7 adsr 15 7 4 22
-@o chord_m7b5 adsr 15 7 4 22
-@q chord_quartal adsr 15 7 4 22
-@gtr guitar_mute
+@horn french_horn adsr 14 7 7 0
+@bass bass_synth adsr 15 7 6 19
+@pad rock_organ adsr 6 7 7 0
+@str violin adsr 7 7 7 0
+@q chord_quartal adsr 15 7 5 22
+@bell tubular_bell adsr 15 7 5 15
 @k kick
-@c clap
-@t tom
-@r rim gain F90
+@s snare gain F108
+@c clap gain F100
 @h hat_closed gain F127
-@g hat_ghost gain F56
+@g hat_closed gain F104
 @oh cymbal adsr 15 7 7 27
 @cr cymbal adsr 15 7 7 16
 
-; bass riff: two bars on E (moved up a fourth for the A chord), then C, D, B
-!b1 o2 l16 e8 r e >e r <e r g r a8 r <b >d8
-!b2 o2 l16 e8 r e >e r <e r >d r e8 r <b a8
-!bc o2 l16 c8 r c >c r <c r e r g8 r a >c8
-!bd o2 l16 d8 r d >d r <d r f+ r a8 r b >d8
-!bb o1 l16 b8 r b >b r <b r >d+ r f+8 r a b8
-; chord stab rhythm on C3
-!st o3 l16 r8 c8 r8 c r r c r8 c8 r8
-; guitar scratch: E, C and B shapes
-!gm o3 l16 b r b >e r <b r >d r <b r >e r d <b r
-!gc o3 l16 g r g >c r <g r >e r <g r >c r e <g r
-!gb o3 l16 f+ r f+ b r f+ r >d+ r <f+ r b r >d+ <a r
-; drums
-!da @k s0,4 @c s0,8 @k s0,8 s0,8. s0,16 @c s0,4
-!db @k s0,4 @c s0,8. @k s0,8. s0,8 @c s0,8. @k s0,16
-!dx @k s0,4 @c s0,8 @k s0,8 @t s0,16 s0,16 s1,16 s1,16 s2,8 @c s0,16 s0,16
-!hh l16 [@h s0 @g s0 @h s0 @g s0]3 @h s0 @g s0 V32 @oh N30,8 V160
-!hc l16 @cr s1,4 [@h s0 @g s0 @h s0 @g s0]2 @h s0 @g s0 V32 @oh N30,8 V160
+; ---- bass: three one-bar cells on F sharp (the driver's transpose moves them to each root)
+!bx @bass o2 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 o2 f+16
+!by @bass o2 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 f+16 o2 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 f+16
+!bz @bass o2 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 o2 f+16 f+16 f+16 o3 f+16 o2 f+16 f+16 o3 c+16 f+16 o2 f+16
+; ---- the hook, and the same three sixteenths late and an octave up (the second bell)
+!h1 @bell r8 o4 c+8 g+4 f+8 c+8 r8 o3 b8 o4 c+2. r4
+!h2 @bell r8 o4 c+8 g+4 f+8 c+8 r8 e8 f+2. r4
+!h3 @bell r8 o4 d8 a4 f+8 d8 r8 o3 b8 o4 d2. r4
+!e1 @bell r4^16 o5 c+8 g+4 f+8 c+8 r8 o4 b8 o5 c+2. r16
+!e2 @bell r4^16 o5 c+8 g+4 f+8 c+8 r8 e8 f+2. r16
+!e3 @bell r4^16 o5 d8 a4 f+8 d8 r8 o4 b8 o5 d2. r16
+; ---- the breakdown's arpeggio: on F sharp, on D, on C sharp
+!a1 @bell o3 f+8 o4 c+8 g+8 c+8 o3 b8 o4 c+8 g+8 c+8
+!a2 @bell o3 a8 o4 d8 a8 d8 o3 b8 o4 d8 a8 d8
+!a3 @bell o3 g+8 o4 c+8 g+8 c+8 o3 b8 o4 c+8 g+8 c+8
+; ---- drums
+!k1 @k s0,4 s0,4 s0,4 s0,4
+!k2 @k s0,4 s0,4 s0,4 s0,8 s0,8
+!ha @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16
+!hb @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 V42 @oh N30,8 V222
+!hc V182 @cr s1,4 V222 E1 @s s0,8 E0 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16
+!hd V182 @cr s1,4 V222 E1 @s s0,8 E0 V42 @oh N30,8 V222 @g s0,16 s0,16 V42 @oh N30,8 V222 E1 @s s0,8 E0 V42 @oh N30,8 V222
+!hl @g s0,16 s0,16 V42 @oh N30,8 V222 E1 @s s0,8 E0 V42 @oh N30,8 V222 @g s0,16 s0,16 V42 @oh N30,8 V222 E1 @s s0,8 E0 V42 @oh N30,8 V222
+!hf @g s0,16 s0,16 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16 E1 @s s0,8 s0,16 s0,16 s0,16 s0,16 s0,16 s0,16 E0
+!hm [@g s0,8 @h s0,8]4
+!hi @g s0,8 @h s0,8 @g s0,8 @h s0,8 E1 @s s0,8 s0,16 s0,16 s0,16 s0,16 s0,16 s0,16 E0
+!hr V182 @cr s0,1 V222
+!hq E1 @s s0,4 s0,4 s0,8 s0,8 s0,16 s0,16 s0,16 s0,16 E0
 
-; the lead's eight-bar phrase (manual vibrato: it survives the call)
-!ld o4 l16 r4 b8 >d8 e8. d r8 <b8 | >g8. f+ e8 d8 e2 | r4 c+8 e8 f+8. e r8 c+8 | b8. a g8 e8 f+2
-!ld o4 l16 r4 b8 >d8 e8. g r8 b8 | a8. g e8 d8 e4. r8 | g8 e8 r8 g8 ^8 e8 d8 <b8 | >d+4. f+8 ^4 r4
-
-; ================= A: lead =================
-A @pls V79 p58 E1 ~9,6,22
-A [r1]4
+A V60 p58 E1
+A r1 r1 r1 r1
 A L
-A !ld !ld
-A @saw V54 o5 l8
-A g2. e4 | f+2. a4 | g2. ^ f+ | e2 r4 d e | g2. b4 | a2. f+4 | e2. d+4 | f+2. r4
-A @pls V79 !ld
+A r1 r1 r1 r1 r1 r1 r1 r1
+A @horn V60 MP14,8,25
+A r4 o4 f+8 f+8 a4 f+8 e8 f+2^8 r4.
+A r4 o4 f+8 f+8 a4 b8 a8 f+2 r2
+A r8 o4 b8 b8 a8 b4 a8 f+8 e2^8 r4.
+A r4 o4 f+8 f+8 a4 f+8 e8 g+2. r4
+A V52
+A r4 o5 f+4 a2 g+4. f+8 e2 r4 f+8 f+8 g+4 a4 f+2. r4 r4 f+4 a2 b4. a8 g+2 r4 a8 a8 b4 a4 g+1^2 r2
+A r1 r1 r1 r1
+A V60
+A r2 o4 a1^2 g+1^2 r2
+A V68
+A r1 r1
+A r4 o4 f+8 f+8 a4 b8 a8 f+2 r2
+A r1 r1
+A r8 o4 b8 b8 a8 b4 a8 f+8 e2. r4
 
-; ================= B: bass =================
-B @bass V135 p64
-B _0 !b1 !b2 !b1 !b2
+B @bass V118 p64
+B _0 !bx !bx !bx !bz
 B L
-B [_0 !b1 !b2 _+5 !b1 !b2 _0 !b1 !b2 !bc !bb ]2
-B _0 !bc !bd !b1 !b2 !bc !bd !bb !bb
-B _0 !b1 !b2 _+5 !b1 !b2 _0 !b1 !b2 !bc !bb
+B _0 !bx !bx !bx !bz _-4 !bx !bz _0 !bx !bz
+B _-7 !bx !by _-4 !bx !by _-7 !bx !by _-4 !bx _-5 !bz
+B _-4 !by _-2 !by _0 !by !bz _-4 !by _-2 !by _+3 !by _-5 !by !bz
+B _0 !bx !bx !bx !bx _-4 !bx !bx _-5 !bx !bz
+B _0 !bx !bz _-4 !bx !bz _0 !bx !bz _+3 !by _-4 !by
 
-; ================= C: kick / clap / toms =================
-C V105 p64
-C !da !db !da !dx
+C V112 p64
+C r1 r1 !k1 !k2
 C L
-C [!da !db !da !db !da !db !da !dx ]4
+C [!k1 !k1 !k1 !k2 ]2
+C [!k1 !k1 !k1 !k2 ]2
+C [!k1 !k1 !k1 !k2 ]2 !k1
+C [!k1 ]7 !k2
+C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !k1
 
-; ================= D: hats / cymbals =================
-D V160 p76
-D [!hh ]4
+D V222 p76
+D r1 r1 !hm !hi
 D L
-D [!hc [!hh ]7]4
+D !hc [!ha ]6 !hb
+D [!ha ]7 !hb
+D !hd [!hl ]8
+D !hr r1 r1 r1 [!hm ]3 !hq
+D !hc [!ha ]6 !hf
 
-; ================= E: chord stabs =================
-E V110 p40 E1
-E [r1]4
+E p44 E1
+E @pad V58 r1^1 o4 f+1^1
 E L
-E [@M _+7 !st !st @o _+13 !st !st @M _+7 !st !st @m _+4 !st @o _+3 !st ]2
-E @m _+4 !st @q !st @M _+7 !st !st @m _+4 !st @q !st @m _+6 !st @o _+3 !st
-E @M _+7 !st !st @o _+13 !st !st @M _+7 !st !st @m _+4 !st @o _+3 !st
+E @pad V58 o4 f+1^1^1^1 & d1^1 & f+1^1
+E @pad V58 o4 f+1^1 & d1^1 & f+1^1 & d1 & c+1
+E @str V56 o4 a1 & b1 & o5 c+1^1 & o4 a1 & b1 & o5 c+1 & o4 g+1^1
+E @pad V58 o4 f+1^1^1^1 & d1^1 & c+1^1
+E @q V84 r2.. o3 f+8 r4. f+8 r4. f+8 r4. e8 r4. e8 r4. e8 r4. e8 r2.. f+8 r4. f+8 r4. f+8 r4. b8 r4. b8 r4. e8 r4. e8
 
-; ================= F: muted guitar =================
-F @gtr V120 p90 E1
-F [r1]2 _0 !gm !gm
+F @bell V138 p84 E1
+F r1 r1 r1 r2^8 o4 c+8 g+4
 F L
-F [_0 !gm !gm _+5 !gm !gm _0 !gm !gm !gc !gb ]2
-F _0 !gc _+2 !gc _0 !gm !gm !gc _+2 !gc _0 !gb !gb
-F _0 !gm !gm _+5 !gm !gm _0 !gm !gm !gc !gb
+F !h1 !h2 !h3 !h2
+F r1 r2^8 o4 c+8 g+4 r1 r2^8 o4 d8 a4 r1 r2^8 o4 c+8 g+4 r1 r1
+F o3 a4 r1^2. o4 c+4 r1^2. o3 a4 r1^2. o4 e4 r1^2. r2 o3 g+8 o4 c+8 g+4
+F V92 !a1 !a1 !a1 !a1 !a2 !a2 !a3 !a3 V138
+F !h1 r1 r1 !h2 r1 r1
 
-; ================= G: lead harmony (ducked by sound effects) =================
-G @pls V46 p76 E1 l16
-G [r1]4
+G @bell V40 p36 E1
+G r1 r1 r1 r1
 G L
+G !e1 !e2 !e3 !e2
 G [r1]8
-G o4 r4 g8 b8 >c+8. <b r8 g8 | >e8. d c+8 <b8 >c+2 | r4 <a8 >c+8 d8. c+ r8 <a8 | >g8. f+ e8 c+8 d2
-G o4 r4 g8 b8 >c+8. e r8 g8 | f+8. e c+8 <b8 >c+4. r8 | e8 c8 r8 e8 ^8 c8 <b8 g8 | b4. >d+8 ^4 r4
-G [r1]16
+G @str V30 o5 e1 & f+1^1^1 & e1 & f+1 & e1 & c+1^1
+G [r1]4 @bell V40 r8. o4 a8 o5 d8 a8 d8 o4 b8 o5 d8 a8 d8 o4 a8 o5 d8 a8 d8 o4 b8 o5 d8 r16 r8. o4 g+8 o5 c+8 g+8 c+8 o4 b8 o5 c+8 g+8 c+8 o4 g+8 o5 c+8 g+8 c+8 o4 b8 o5 c+8 r16
+G @bell V40 !e1 r1 r1 !e2 r1 r1
 
-; ================= H: rim offbeats (ducked by sound effects) =================
-H @r V140 p30 l8
-H [r1]4
+H V64 p90 E1
+H r1 r1 r1 r1
 H L
-H [[r s0 r s0 r s0 r16 s0,16 s0]8]4
+H @bell o2 f+4 @c s0,4 r4 s0,4 [r4 @c s0,4 r4 s0,4]15
+H @bell o2 d4 @c s0,4 r4 s0,4 [r4 @c s0,4 r4 s0,4]8
+H [r1]8
+H @bell o2 f+4 @c s0,4 r4 s0,4 [r4 @c s0,4 r4 s0,4]7

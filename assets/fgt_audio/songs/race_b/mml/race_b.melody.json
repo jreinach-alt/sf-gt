@@ -1,0 +1,10571 @@
+{
+ "song": "race_b",
+ "key": "F# minor",
+ "tonic": "F#",
+ "tempo_bpm": 135.1,
+ "meter": "4/4",
+ "feel": "straight sixteenths",
+ "degree_names": "chromatic degrees of the major scale on the tonic: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7",
+ "durations": "quarter-note beats; start_beats counts from the phrase's first bar line",
+ "phrases": [
+  {
+   "name": "chant 1",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section B, bars 1-2",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "b3",
+    "1",
+    "b7",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    2.5
+   ],
+   "intervals_semitones": [
+    0,
+    3,
+    -3,
+    -2,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 4.0,
+     "duration_beats": 2.5
+    }
+   ]
+  },
+  {
+   "name": "chant 2",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section B, bars 3-4",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "b3",
+    "4",
+    "b3",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    2.0
+   ],
+   "intervals_semitones": [
+    0,
+    3,
+    2,
+    -2,
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 4.0,
+     "duration_beats": 2.0
+    }
+   ]
+  },
+  {
+   "name": "chant 3",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section B, bars 5-6",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "4",
+    "4",
+    "b3",
+    "4",
+    "b3",
+    "1",
+    "b7"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    2.5
+   ],
+   "intervals_semitones": [
+    0,
+    -2,
+    2,
+    -2,
+    -3,
+    -2
+   ],
+   "notes": [
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 4.0,
+     "duration_beats": 2.5
+    }
+   ]
+  },
+  {
+   "name": "chant 4",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section B, bars 7-8",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "b3",
+    "1",
+    "b7",
+    "2"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    0,
+    3,
+    -3,
+    -2,
+    4
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 4.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "lift line",
+   "part": "lead",
+   "voice": "French horn, an octave up",
+   "where": "section C (9 bars)",
+   "bars": 9,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "b3",
+    "2",
+    "1",
+    "b7",
+    "1",
+    "1",
+    "2",
+    "b3",
+    "1",
+    "1",
+    "b3",
+    "4",
+    "b3",
+    "2",
+    "b3",
+    "b3",
+    "4",
+    "b3",
+    "2"
+   ],
+   "durations_beats": [
+    1.0,
+    2.0,
+    1.5,
+    0.5,
+    2.0,
+    0.5,
+    0.5,
+    1.0,
+    1.0,
+    3.0,
+    1.0,
+    2.0,
+    1.5,
+    0.5,
+    2.0,
+    0.5,
+    0.5,
+    1.0,
+    1.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    3,
+    -1,
+    -2,
+    -2,
+    2,
+    0,
+    2,
+    1,
+    -3,
+    0,
+    3,
+    2,
+    -2,
+    -1,
+    1,
+    0,
+    2,
+    -2,
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 1.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 2.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 4.0,
+     "duration_beats": 1.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 5.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 6.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 9.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 9.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 10.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 11.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 12.0,
+     "duration_beats": 3.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 17.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 18.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 83,
+     "start_beats": 20.0,
+     "duration_beats": 1.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 21.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 22.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 25.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 25.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 83,
+     "start_beats": 26.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 27.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 28.0,
+     "duration_beats": 6.0
+    }
+   ]
+  },
+  {
+   "name": "breakdown long notes",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section D, bars 5-8",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b3",
+    "2"
+   ],
+   "durations_beats": [
+    6.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 2.0,
+     "duration_beats": 6.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 8.0,
+     "duration_beats": 6.0
+    }
+   ]
+  },
+  {
+   "name": "trade 1",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section E, bars 3-4",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "b3",
+    "4",
+    "b3",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    2.0
+   ],
+   "intervals_semitones": [
+    0,
+    3,
+    2,
+    -2,
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 4.0,
+     "duration_beats": 2.0
+    }
+   ]
+  },
+  {
+   "name": "trade 2",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "section E, bars 7-8",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "4",
+    "4",
+    "b3",
+    "4",
+    "b3",
+    "1",
+    "b7"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    0,
+    -2,
+    2,
+    -2,
+    -3,
+    -2
+   ],
+   "notes": [
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 2.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 4.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "bass, section A",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "section A",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b3",
+    "b6",
+    "b6",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    -4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 5.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 6.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 7.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 8.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 9.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 10.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 11.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 12.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 13.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 14.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 15.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 15.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 16.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 17.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 18.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 19.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 20.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 21.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 22.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 23.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 23.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 23.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 23.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 24.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 24.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 24.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 24.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 25.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 25.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 25.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 25.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 26.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 26.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 26.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 26.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 27.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 27.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 27.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 27.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 28.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 28.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 28.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 28.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 29.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 29.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 29.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 29.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 30.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 30.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 30.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 30.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 31.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 31.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 31.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 31.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass, section B",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "section B",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "4",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "2",
+    "5",
+    "5"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -9,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -15,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -9,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    -1,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 5.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 5.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 5.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 5.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 6.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 6.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 6.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 6.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 7.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 7.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 7.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 7.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 8.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 9.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 10.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 11.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 12.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 13.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 13.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 13.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 13.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 14.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 15.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 15.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 15.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 15.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 16.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 16.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 16.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 16.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 17.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 17.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 17.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 17.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 18.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 18.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 18.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 18.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 19.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 19.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 19.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 19.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 20.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 20.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 20.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 20.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 21.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 21.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 21.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 21.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 22.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 22.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 22.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 22.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 23.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 1,
+     "midi_c4_60": 35,
+     "start_beats": 23.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 23.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 47,
+     "start_beats": 23.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 24.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 24.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 24.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 24.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 25.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 25.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 25.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 25.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 26.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 26.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 26.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 26.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 27.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 27.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 27.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 27.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 28.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 29.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 30.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 2,
+     "midi_c4_60": 44,
+     "start_beats": 31.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 31.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass, section C",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "section C",
+   "bars": 9,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "2",
+    "5",
+    "5"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -10,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -10,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    -4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -10,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -7,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -20,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 5.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 5.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 5.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 5.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 6.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 6.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 6.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 6.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 7.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 7.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 7.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 7.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 8.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 9.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 9.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 10.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 11.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 11.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 12.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 13.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 14.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 15.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 15.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 16.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 17.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 17.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 18.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 19.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 19.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 20.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 20.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 20.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 20.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 21.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 21.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 21.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 21.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 22.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 22.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 22.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 22.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 23.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 23.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 23.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 23.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 24.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 25.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 25.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 25.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 25.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 26.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 27.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 27.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 27.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 27.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 28.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 29.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 29.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 30.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 31.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 31.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 32.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 32.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 32.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 32.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 33.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 33.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 33.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 33.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 34.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 34.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 34.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 34.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 35.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 2,
+     "midi_c4_60": 44,
+     "start_beats": 35.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 35.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 35.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass, section D",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "section D",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "5",
+    "2",
+    "5",
+    "5"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    -4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    -1,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 5.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 6.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 7.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 8.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 8.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 9.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 9.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 10.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 10.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 11.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 11.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 12.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 12.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 13.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 13.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 14.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 14.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 15.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 15.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 16.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 16.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 17.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 17.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 18.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 18.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 19.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 19.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 20.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 20.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 21.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 21.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 22.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 22.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 23.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 23.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 23.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 23.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 24.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 24.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 24.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 24.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 25.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 25.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 25.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 25.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 26.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 26.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 26.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 26.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 27.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 27.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 27.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 27.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 28.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 28.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 29.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 29.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 30.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 30.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 2,
+     "midi_c4_60": 44,
+     "start_beats": 31.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 31.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 37,
+     "start_beats": 31.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass, section E",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "section E",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b3",
+    "b6",
+    "b6",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b3",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6",
+    "b6"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    -4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    4,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12,
+    3,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -19,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 5.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 5.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 6.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 6.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 7.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 7.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 8.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 8.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 9.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 10.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 10.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 11.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 11.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 12.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 12.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 13.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 13.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 13.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 13.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 14.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 14.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 15.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 15.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 15.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 15.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 16.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 16.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 16.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 16.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 17.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 17.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 17.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 17.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 18.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 18.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 18.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 18.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 19.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 19.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 19.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 19.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 20.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 20.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 20.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 20.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 21.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 21.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 21.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 21.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 22.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 22.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 22.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 22.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 23.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 23.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 23.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 23.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 24.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 24.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 25.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 25.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 25.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 25.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 26.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 26.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 27.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 27.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 27.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 27.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 28.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 28.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 28.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 28.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 29.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 29.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 29.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 29.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 30.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 30.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 30.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 30.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 31.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 31.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 31.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 3,
+     "midi_c4_60": 50,
+     "start_beats": 31.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass cell bx (the motor)",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "one bar, on F sharp; moved to each chord's root",
+   "bars": 1,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass cell by (with pushes)",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "one bar, on F sharp; moved to each chord's root",
+   "bars": 1,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0,
+    -12,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    0
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "bass cell bz (the turn)",
+   "part": "bass-ostinato",
+   "voice": "synth bass",
+   "where": "one bar, on F sharp; moved to each chord's root",
+   "bars": 1,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "1",
+    "1"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    7,
+    5,
+    -12
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 0.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 3,
+     "midi_c4_60": 49,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "pad, section A",
+   "part": "counter-line",
+   "voice": "rock organ",
+   "where": "section A",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "b6",
+    "1"
+   ],
+   "durations_beats": [
+    16.0,
+    8.0,
+    8.0
+   ],
+   "intervals_semitones": [
+    -4,
+    4
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 0.0,
+     "duration_beats": 16.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 16.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 24.0,
+     "duration_beats": 8.0
+    }
+   ]
+  },
+  {
+   "name": "pad, section B",
+   "part": "counter-line",
+   "voice": "rock organ",
+   "where": "section B",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "b6",
+    "1",
+    "b6",
+    "5"
+   ],
+   "durations_beats": [
+    8.0,
+    8.0,
+    8.0,
+    4.0,
+    4.0
+   ],
+   "intervals_semitones": [
+    -4,
+    4,
+    -4,
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 0.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 8.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 16.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 24.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 28.0,
+     "duration_beats": 4.0
+    }
+   ]
+  },
+  {
+   "name": "string line",
+   "part": "counter-line",
+   "voice": "violin",
+   "where": "section C",
+   "bars": 9,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b3",
+    "4",
+    "5",
+    "b3",
+    "4",
+    "5",
+    "2"
+   ],
+   "durations_beats": [
+    4.0,
+    4.0,
+    8.0,
+    4.0,
+    4.0,
+    4.0,
+    8.0
+   ],
+   "intervals_semitones": [
+    2,
+    2,
+    -4,
+    2,
+    2,
+    -5
+   ],
+   "notes": [
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 0.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 4.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 8.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 16.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 20.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 24.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 28.0,
+     "duration_beats": 8.0
+    }
+   ]
+  },
+  {
+   "name": "pad, section D",
+   "part": "counter-line",
+   "voice": "rock organ",
+   "where": "section D",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "b6",
+    "5"
+   ],
+   "durations_beats": [
+    16.0,
+    8.0,
+    8.0
+   ],
+   "intervals_semitones": [
+    -4,
+    -1
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 0.0,
+     "duration_beats": 16.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 16.0,
+     "duration_beats": 8.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 24.0,
+     "duration_beats": 8.0
+    }
+   ]
+  },
+  {
+   "name": "off-beat chords (the written, lowest note; each is a four-note chord in fourths)",
+   "part": "riff",
+   "voice": "electric-piano fourths",
+   "where": "section E",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "b7",
+    "b7",
+    "b7",
+    "b7",
+    "1",
+    "1",
+    "1",
+    "4",
+    "4",
+    "b7",
+    "b7"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "intervals_semitones": [
+    0,
+    0,
+    -2,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    5,
+    0,
+    -7,
+    0
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 5.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 7.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 9.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 11.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 13.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 15.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 19.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 21.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 23.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 25.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 27.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 29.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 3,
+     "midi_c4_60": 52,
+     "start_beats": 31.5,
+     "duration_beats": 0.5
+    }
+   ]
+  },
+  {
+   "name": "hook, first half",
+   "part": "hook",
+   "voice": "tubular bell",
+   "where": "section A bars 1-2 and 5-6 of E; section E bars 1-2",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "2",
+    "1",
+    "5",
+    "4",
+    "5"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    7,
+    -2,
+    -5,
+    -2,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 1.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 2.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 4.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "hook, second half",
+   "part": "hook",
+   "voice": "tubular bell",
+   "where": "section A bars 3-4 and 7-8; section E bars 5-6",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "2",
+    "1",
+    "5",
+    "b7",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    7,
+    -2,
+    -5,
+    3,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 1.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 2.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 4.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "hook over the flat VI",
+   "part": "hook",
+   "voice": "tubular bell",
+   "where": "section A bars 5-6",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b6",
+    "b3",
+    "1",
+    "b6",
+    "4",
+    "b6"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    7,
+    -3,
+    -4,
+    -3,
+    3
+   ],
+   "notes": [
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 1.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 66,
+     "start_beats": 2.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 4.0,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "hook answer",
+   "part": "hook",
+   "voice": "tubular bell",
+   "where": "section B bars 2 and 6; the intro's last bar",
+   "bars": 1,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "2"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0
+   ],
+   "intervals_semitones": [
+    7
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 3.0,
+     "duration_beats": 1.0
+    }
+   ]
+  },
+  {
+   "name": "hook answer over the flat VI",
+   "part": "hook",
+   "voice": "tubular bell",
+   "where": "section B bar 4",
+   "bars": 1,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b6",
+    "b3"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0
+   ],
+   "intervals_semitones": [
+    7
+   ],
+   "notes": [
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 3.0,
+     "duration_beats": 1.0
+    }
+   ]
+  },
+  {
+   "name": "lift chime",
+   "part": "counter-line",
+   "voice": "tubular bell",
+   "where": "section C",
+   "bars": 9,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b3",
+    "5",
+    "b3",
+    "b7",
+    "2",
+    "5",
+    "2"
+   ],
+   "durations_beats": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.5,
+    0.5,
+    1.0
+   ],
+   "intervals_semitones": [
+    4,
+    -4,
+    7,
+    -8,
+    5,
+    7
+   ],
+   "notes": [
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 0.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 8.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 16.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 24.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 3,
+     "midi_c4_60": 56,
+     "start_beats": 34.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 34.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 35.0,
+     "duration_beats": 1.0
+    }
+   ]
+  },
+  {
+   "name": "breakdown arpeggio",
+   "part": "riff",
+   "voice": "tubular bell",
+   "where": "section D",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5",
+    "1",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5",
+    "1",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5",
+    "1",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5",
+    "b3",
+    "b6",
+    "b3",
+    "b6",
+    "4",
+    "b6",
+    "b3",
+    "b6",
+    "b3",
+    "b6",
+    "b3",
+    "b6",
+    "4",
+    "b6",
+    "b3",
+    "b6",
+    "2",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5",
+    "2",
+    "5",
+    "2",
+    "5",
+    "4",
+    "5",
+    "2",
+    "5"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "intervals_semitones": [
+    7,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7,
+    -7,
+    7,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7,
+    -7,
+    7,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7,
+    -7,
+    7,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7,
+    -4,
+    5,
+    7,
+    -7,
+    -3,
+    3,
+    7,
+    -7,
+    -5,
+    5,
+    7,
+    -7,
+    -3,
+    3,
+    7,
+    -7,
+    -6,
+    5,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7,
+    -5,
+    5,
+    7,
+    -7,
+    -2,
+    2,
+    7,
+    -7
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 0.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 1.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 2.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 3.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 4.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 4.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 5.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 5.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 6.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 6.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 7.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 7.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 8.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 8.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 9.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 9.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 10.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 10.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 11.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 11.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 54,
+     "start_beats": 12.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 12.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 13.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 13.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 14.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 14.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 15.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 15.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 16.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 16.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 17.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 17.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 18.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 18.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 19.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 19.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 20.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 20.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 21.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 21.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 22.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 22.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 23.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 62,
+     "start_beats": 23.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 3,
+     "midi_c4_60": 56,
+     "start_beats": 24.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 24.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 25.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 25.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 26.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 26.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 27.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 27.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 3,
+     "midi_c4_60": 56,
+     "start_beats": 28.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 28.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 29.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 29.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 3,
+     "midi_c4_60": 59,
+     "start_beats": 30.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 30.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 31.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 61,
+     "start_beats": 31.5,
+     "duration_beats": 0.5
+    }
+   ]
+  },
+  {
+   "name": "second bell (the hook three sixteenths late, an octave up)",
+   "part": "counter-line",
+   "voice": "tubular bell",
+   "where": "section A; its first and second halves again in section E",
+   "bars": 8,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "2",
+    "1",
+    "5",
+    "4",
+    "5",
+    "5",
+    "2",
+    "1",
+    "5",
+    "b7",
+    "1",
+    "b6",
+    "b3",
+    "1",
+    "b6",
+    "4",
+    "b6",
+    "5",
+    "2",
+    "1",
+    "5",
+    "b7",
+    "1"
+   ],
+   "durations_beats": [
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    3.0
+   ],
+   "intervals_semitones": [
+    7,
+    -2,
+    -5,
+    -2,
+    2,
+    0,
+    7,
+    -2,
+    -5,
+    3,
+    2,
+    -4,
+    7,
+    -3,
+    -4,
+    -3,
+    3,
+    -1,
+    7,
+    -2,
+    -5,
+    3,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 1.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 1.75,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 2.75,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 3.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 4.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 4.75,
+     "duration_beats": 3.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 9.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 9.75,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 10.75,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 11.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 12.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 12.75,
+     "duration_beats": 3.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 17.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 81,
+     "start_beats": 17.75,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 18.75,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 19.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 20.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 20.75,
+     "duration_beats": 3.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 25.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 5,
+     "midi_c4_60": 80,
+     "start_beats": 25.75,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 26.75,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 27.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 28.25,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 28.75,
+     "duration_beats": 3.0
+    }
+   ]
+  },
+  {
+   "name": "second string line",
+   "part": "counter-line",
+   "voice": "violin",
+   "where": "section C (a fifth or a third over the string line)",
+   "bars": 9,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b7",
+    "1",
+    "b7",
+    "1",
+    "b7",
+    "5"
+   ],
+   "durations_beats": [
+    4.0,
+    12.0,
+    4.0,
+    4.0,
+    4.0,
+    8.0
+   ],
+   "intervals_semitones": [
+    2,
+    -2,
+    2,
+    -2,
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 0.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 4.0,
+     "duration_beats": 12.0
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 16.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 5,
+     "midi_c4_60": 78,
+     "start_beats": 20.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 24.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 28.0,
+     "duration_beats": 8.0
+    }
+   ]
+  }
+ ]
+}

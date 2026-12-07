@@ -619,3 +619,81 @@ room for samples from 27.9 KB to 30.1 KB.
 ### The superforge MCP server did not connect (clunky, LOW, recurring)
 
 As in int26: `make` and the bank tool did everything.
+
+## neon highway song: a new race_b and its stings, a preview (2026-12-07)
+
+Tags: clunky / easy / surprise; HIGH / MEDIUM / LOW as in the sections above.
+
+### Two library voices do not sound where they are written (surprise, MEDIUM)
+
+`rock_organ` sounds an octave below its written note and carries a strong
+fifth: its partials are harmonics 1, 2, 3, 4, 6 and 8 of the octave below,
+the third within 1 dB of the first. `tubular_bell` has no fundamental at
+all: a written note sounds as its second and third partials (an octave and
+a twelfth up, a bare fifth) and an inharmonic one at 4.18 times. Both are
+in tune, and both are useful once known (one organ voice on a chord's root
+is an open fifth), but neither is in `library/README.md`, and the per-voice
+level figures a composer measures first do not show it. The first draft had
+the pad an octave too low and the hook an octave too high; a pitch check
+that looked only near the written fundamental reported every bell note
+150 cents out. Found by listing each voice's partials on one held note.
+A line per voice in the library's table ("sounds at", "strongest partials")
+would have saved about 30 minutes. (Third composer to ask for a per-voice
+table.)
+
+### No tool records a song from the ROM (clunky, MEDIUM)
+
+The brief asks for renders recorded from the preview ROM. The lockstep
+`Machine` the GT harness drives has no audio capture; the stock
+`MesenRunner` has one, in real time, but `tools/fgt/play.py` drives a
+`Machine`. A five-method adapter (advance, read, write) let `play.Career`
+walk the stock runner to HOME, and `US_SONG_NEXT` did the rest; the stings'
+start had to be found in the recording by level, because the old song's
+echo is still decaying while the sting loads. About 25 minutes, and the
+previous composers each wrote their own. A `tools/fgt/record_song.py`
+would end that.
+
+### `fgt-render` has to be built from a fresh clone each time (clunky, LOW)
+
+The measurements all go through `fgt-render`, and no built copy sits beside
+`tad-compiler`: each composer clones the driver at the pin, applies the
+three patches and builds. About 5 minutes, plus finding out that the local
+clone of the driver is at another commit.
+
+### The stock emulator core was missing (clunky, LOW, recurring)
+
+The lockstep core was in place; the stock one (needed only for the audio
+recording) was not, and was restored from the backup the brief names. The
+first sign was an empty build directory, not an error.
+
+### A full race on the scripted driver is twenty thousand frames (surprise, LOW)
+
+The lockstep check ran STREET CUP 1 (the first event on NEON HARBOR): the
+scripted driver takes 343 s of game time over its three laps there, about
+13 minutes of wall time a ROM with every frame's car records read. Fine
+once, but it is the longest step of a song preview.
+
+### The working title is an existing song's title (surprise, LOW)
+
+The clean-room rules ask that the new song's title is not an existing
+song's. The brief's own working title is one (a web search finds it at
+once), so the MML carries another. A brief could say whether its working
+title is meant to be the title.
+
+### The worktree guard refuses compound commands that name outside paths (clunky, MEDIUM, recurring)
+
+Fourth composer to file it. Heredocs over a few lines, `cd X && ...` lines
+with `git`, and anything with `sleep` before another command are refused;
+every scratch script was written as a file first. About 15 minutes.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before: `make`, the bank tool and the harness did everything.
+
+### The bank tool, the sting-length table and the tests needed no change (easy, LOW: a win)
+
+A new song under an old name: `banks.json` untouched, `check` / `report` /
+`export` as documented, `fgt_sting_frames.inc` regenerated itself for the
+two new sting lengths, and `fgt-render info` prints every channel's loop
+point and length in ticks, which is the whole "do the eight channels line
+up" check.
