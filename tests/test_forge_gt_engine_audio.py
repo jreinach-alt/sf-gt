@@ -98,7 +98,8 @@ PROJECT = json.loads((SUPERFORGE / "assets" / "fgt_audio" / "fgt.terrificaudio")
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import audio_banks as AB  # noqa: E402
 import gen_game_data as _CAT  # noqa: E402
-_CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+# (PREVIEW ONLY: circuit 4 plays `race_h`; its own song is `race_f` — tests/test_forge_gt_audio.py)
+_CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_h", 5: "race_d"}
 _GRID_SONG = _CIRCUIT_SONG[_CAT.circuit(_CAT.EVENTS[2][1])]
 SRCN = AB.bank_srcn(next(b["name"] for b in AB.layout()["banks"]
                          if _GRID_SONG in AB.bank_song_names(b)))

@@ -1,0 +1,108 @@
+{
+ "song": "lose_race_h",
+ "key": "G mixolydian (G major with the flat seventh; E flat, F and B flat borrowed)",
+ "tonic": "G",
+ "tempo_bpm": 160.6,
+ "meter": "4/4 (2/4 and 3/4 bars where a phrase says so)",
+ "feel": "straight eighths",
+ "degree_names": "chromatic degrees of the major scale on the tonic: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7",
+ "durations": "quarter-note beats; start_beats counts from the phrase's first bar line",
+ "phrases": [
+  {
+   "name": "lose lead",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "bars 2-3",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b3",
+    "1"
+   ],
+   "durations_beats": [
+    2.0,
+    5.0
+   ],
+   "intervals_semitones": [
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 4,
+     "midi_c4_60": 70,
+     "start_beats": 0.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 67,
+     "start_beats": 2.0,
+     "duration_beats": 5.0
+    }
+   ]
+  },
+  {
+   "name": "lose bass",
+   "part": "bass",
+   "voice": "bass (E flat held five beats, then a slide down a fourth to B flat over a half note)",
+   "where": "the whole sting",
+   "bars": 3,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "b6",
+    "b6",
+    "b3"
+   ],
+   "durations_beats": [
+    0.5,
+    4.0,
+    1.0,
+    2.0
+   ],
+   "intervals_semitones": [
+    -4,
+    0,
+    -5
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 43,
+     "start_beats": 0.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 39,
+     "start_beats": 4.0,
+     "duration_beats": 4.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 39,
+     "start_beats": 8.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 1,
+     "midi_c4_60": 34,
+     "start_beats": 9.0,
+     "duration_beats": 2.0
+    }
+   ]
+  }
+ ]
+}

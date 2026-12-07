@@ -24,7 +24,7 @@ What is read, and from where:
                   at both ends; the expected list is built here from the
                   README's circuit -> song table and banks.json, not from
                   the ROM's tables.
-  playing         a piece from each of the eight banks and a WIN and a LOSE
+  playing         a piece from each bank a circuit plays in and a WIN and a LOSE
                   sting, each from another bank: per frame, the TAD
                   loader's state (its work RAM) against the status row in
                   VRAM (LOADING while it loads, PLAYING once it plays); then
@@ -395,7 +395,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each bank a circuit plays in (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the

@@ -2,7 +2,8 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), twelve songs (the twelfth, `race_h`, only its
+place in the list: see "Sample banks"), 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
@@ -21,7 +22,10 @@ library (`library/`):
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
-  `songs/race_b/CHANGES.md`).
+  `songs/race_b/CHANGES.md`). A seventh race song, `race_h`, is AUTUMN RING
+  FLATLANDS' (a circuit not in the game yet), with its own two stings in a
+  bank of its own, the ninth (`songs/race_h/CHANGES.md`): a PREVIEW, which
+  SAKURA RING plays for now ("One song per circuit" below).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -272,8 +276,13 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
 
-The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
+The export: 376,377 B compiled, 120,566 B in ROM with the ninth bank
+(`race_h`: 40.6 KB compiled, 5,999 B of ROM, the rest of it bytes other banks
+already hold; region `b`, windows 121-124, is at 55,293 of 131,072 B, and
+regions `c`, `d` and `e` are still empty). Before it: 335,774 B compiled,
+114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
 13 KB more although the compiled total is smaller; PINE RIDGE's int27
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
@@ -283,7 +292,7 @@ compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,209 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `race_h`'s one bar of rest, +24 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
@@ -364,7 +373,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
-  new `race_b` (9.25 ms) are written to the same rule.
+  new `race_b` (9.25 ms) are written to the same rule, and so is `race_h`
+  (10.375 ms: `#ZenLen 144`, timer 83, 160.6 BPM).
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -404,8 +414,22 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 1 | PINE RIDGE — mountain road, pine forest | `race_e` |
   | 2 | NEON HARBOR — night city docks | `race_b` |
   | 3 | RED MESA — desert canyon | `race_c` |
-  | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
+  | 4 | SAKURA RING — short fast ring, blossom park | `race_h` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
+
+  **PREVIEW ONLY: row 4.** SAKURA RING's own song is `race_f`; this table
+  says what the preview build plays (`tests/test_forge_gt_musictest.py` reads
+  it). `race_h` (id 12, at the END of the song list like the two
+  before it, its bank the last of `banks.json`: no earlier id or bank number
+  moves) is AUTUMN RING FLATLANDS' song, and that circuit is not in the game
+  yet. So that it can be heard in a real race with the real effects, the
+  preview build's table gives it to circuit 4, SAKURA RING, on both of its
+  layouts; `race_f` and its bank stay in the ROM, unplayed. When AUTUMN RING
+  lands, put `race_f` back in row 4 above, in both rows of `fgt_track_song`
+  and in `CIRCUIT_SONG` of `tests/test_forge_gt_audio.py` and
+  `tests/test_forge_gt_engine_audio.py`, and give the new circuit `race_h`.
+  The old-voice project lists `race_h` only for its id (`mml/race_h.mml`, one
+  bar of rest): the song has no old-voice version.
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -428,6 +452,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | AUTUMN RING FLATLANDS, the flat ring of hairpins (the riff-rock song; a preview, on SAKURA RING for now) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -548,6 +573,32 @@ an inner line and the trumpet answers the singer's long notes with the riff.
 Then four bars of the hook on the horn with the band dropped out, a four-bar
 build to E9, the last chorus in A major, and one bar of G9 that turns the
 song back to the riff's C.
+
+**`race_h`** — AUTUMN RING FLATLANDS, a flat ring of hairpins, in the manner
+of 1970s riff-driven hard rock with late-1970s–80s progressive accents ("Late
+Apex"; `songs/race_h/CHANGES.md`; a preview: the circuit is not in the game
+yet). 160.6, straight eighths, G mixolydian with E flat, F and B flat
+borrowed and no dominant seventh. One two-bar riff in unison, bass, two
+guitars and an overdriven organ: a G pedal in eighths with accents climbing
+off the beat (the third, the fourth, the fifth), then the flat seventh and
+the fifth ON the beat. The band stops at the end of a phrase — one stab, or
+one held chord — the drums alone carry the pulse through the gap (toms, a
+snare over them and the kick on the beat, on three voices the band has left
+free), and the band is back on the next downbeat with a crash: five times a
+loop, and the fifth is the loop's seam. Between the stops: the riff (its
+third pass with the last accents an eighth early, the flat seventh tied over
+the bar line); a tune on a French horn over the pedal, G – F/G – C/G, twice,
+the second time over the riff's shifted accents and cut short by a 2/4 bar;
+a hook on a guitar lead, fourths rising over E♭ – F – G, with the riff back
+under its long note; a bridge in bars of four and three beats, the riff a
+beat short each time and moved up by step, G – A – B♭ – C, the horn holding
+the second over each root; and the riff again under two guitar leads in
+thirds. Echo of one sixteenth (96 ms) on the leads, the organ and the stabs
+only, so a little of each stab rings into its gap; bass, drums and rhythm
+guitars are dry. Its `win` (the stab, a bar of drums, the hook's fourths over
+E♭ – F to a held G chord with a crash) and `lose` (the stab, a fill that
+stops a beat short, and a held E♭ chord in place of G, the bass sliding down
+a fourth under it) are in the same key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 

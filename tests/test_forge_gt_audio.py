@@ -284,7 +284,10 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
 AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
 # the design's assignment (assets/fgt_audio/README.md, docs/fgt/art_bible.md):
 # every circuit has its own song
-CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+# (PREVIEW ONLY: circuit 4, SAKURA RING, plays `race_h`, AUTUMN RING FLATLANDS' song, so it
+# can be heard in a race before its own circuit exists — game/forge_gt/main.asm
+# fgt_track_song. SAKURA RING's own song is `race_f`; put it back here with the table.)
+CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_h", 5: "race_d"}
 
 
 def export_songs() -> dict:

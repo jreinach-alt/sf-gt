@@ -1696,12 +1696,17 @@ fgt_riv_other:
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).
+;
+; PREVIEW ONLY: circuit 4 (SAKURA RING) plays `race_h` here, AUTUMN RING
+; FLATLANDS' song, so it can be heard in a real race before its own circuit
+; exists. SAKURA RING's own song is `race_f` (still in the ROM, in its bank);
+; put Song::race_f back in both rows when AUTUMN RING lands and takes race_h.
 fgt_track_song:
     .byte Song::race_a, Song::race_e, Song::race_b
-    .byte Song::race_c, Song::race_f, Song::race_d
+    .byte Song::race_c, Song::race_h, Song::race_d
     ; (revisits) a revisit layout races to its circuit's song
     .byte Song::race_a, Song::race_e, Song::race_b
-    .byte Song::race_c, Song::race_f, Song::race_d
+    .byte Song::race_c, Song::race_h, Song::race_d
 .assert FGT_N_TRACKS = 12 && FGT_N_CIRCUITS = 6, error, "fgt_track_song: one song a circuit, indexed by layout"
 ; =============================================================================
 ; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced
