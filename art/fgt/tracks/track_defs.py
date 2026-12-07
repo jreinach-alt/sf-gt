@@ -427,20 +427,37 @@ NEW_CIRCUITS = {
         id=9, name="GREYWALL DAM", theme="dam", circuit=9,
         blurb="dam and reservoir — no run-off: the water or the wall",
         physics="tarmac",
+        # (dam art) the whole lap is octilinear and its road edges sit on the
+        # COARSE edge lattice (4 texels: theme_dam.py), which holds an edge
+        # exactly only on axis-aligned legs through a tile's middle (x 708 and
+        # 3284, y 812, 868, 964 and 2900: all 4 mod 8) and on 45-degree legs
+        # whose x+y or x-y is 2 mod 4 (the crest's wings, the Headland, the
+        # chicane, the gate kink: hence the 2s in the coordinates). The run
+        # to the last corner was a 3:1 slope, which that lattice cannot hold
+        # straight: it is now due west and the last corner a full 90 degrees.
+        # The Headland was a shallow wiggle AWAY from the water (three bends
+        # of 18-37 degrees at R 200, each a stop from top speed): it now goes
+        # OUT round a rocky point — 45 left, 90 right at R 260 with the
+        # reservoir on the outside, 45 left — a second, slower Arch, taken at
+        # two-thirds speed. The east abutment's bend opened from R 140 to
+        # R 260 (fast, medium, slow down the dam's east end instead of fast,
+        # slow, slow), the gate kink from R 160 to R 220 and from 200 deep to
+        # 152. The top of the lap moved 48-68 texels south and the east shore
+        # 16 west to pay for the Headland: 9,448 texels, 152 under the ceiling
         pts=[
-            (700, 800, 200),      # 0 the last corner, onto the spillway straight
-            (700, 2900, 140),     # 1 west abutment, onto the crest
-            (1700, 1900, 600),    # 2 the Arch: the dam's crest
-            (2700, 2900, 140),    # 3 east abutment
-            (3300, 2900, 150),    # 4 onto the east shore road
-            (3300, 2400, 200),    # 5 the Headland: out round the point ...
-            (3480, 1860, 200),    # 6
-            (3300, 1320, 200),    # 7 ... and back
-            (3300, 800, 180),     # 8 onto the causeway
-            (2500, 800, 70),      # 9 the intake-tower chicane
-            (2400, 900, 70),      # 10
-            (1500, 900, 160),     # 11 the Spillway Gate kink
-            (1300, 700, 160),     # 12
+            (708, 812, 200),      # 0 the last corner, onto the spillway bridge
+            (708, 2902, 140),     # 1 west abutment: a hard left onto the crest
+            (1708, 1902, 600),    # 2 the Arch: the dam's crest, the reservoir outside
+            (2706, 2900, 260),    # 3 east abutment
+            (3284, 2900, 150),    # 4 Quarry Corner, onto the east shore road
+            (3284, 2302, 300),    # 5 the Headland: out round the point ...
+            (2984, 2002, 260),    # 6 ... the reservoir on the outside ...
+            (3284, 1702, 300),    # 7 ... and back to the shore
+            (3284, 868, 180),     # 8 Silo Corner, onto the causeway
+            (2502, 868, 70),      # 9 the intake-tower chicane
+            (2406, 964, 70),      # 10
+            (1510, 964, 220),     # 11 the Spillway Gate kink
+            (1358, 812, 220),     # 12
         ],
         start=(0, 500),
     ),
@@ -464,7 +481,7 @@ NEW_CIRCUITS = {
         start=(0, 450),
     ),
 }
-WIRED = (6,)
+WIRED = (6, 9)
 for _i in WIRED:
     _d = dict(NEW_CIRCUITS[_i])
     _d["revisit"] = False
