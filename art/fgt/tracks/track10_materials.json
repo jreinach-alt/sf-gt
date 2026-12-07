@@ -231,7 +231,7 @@
     12
    ],
    "surface": "wall",
-   "pixels": 137580
+   "pixels": 127140
   },
   {
    "index": 21,
@@ -242,7 +242,7 @@
     20
    ],
    "surface": "wall",
-   "pixels": 4586
+   "pixels": 4238
   },
   {
    "index": 22,
@@ -253,7 +253,7 @@
     8
    ],
    "surface": "wall",
-   "pixels": 4586
+   "pixels": 4238
   },
   {
    "index": 23,
@@ -264,7 +264,7 @@
     12
    ],
    "surface": "wall",
-   "pixels": 113220
+   "pixels": 122820
   },
   {
    "index": 24,
@@ -275,7 +275,7 @@
     16
    ],
    "surface": "wall",
-   "pixels": 3774
+   "pixels": 4094
   },
   {
    "index": 25,
@@ -286,7 +286,7 @@
     9
    ],
    "surface": "wall",
-   "pixels": 3774
+   "pixels": 4094
   },
   {
    "index": 26,
@@ -297,7 +297,7 @@
     9
    ],
    "surface": "wall",
-   "pixels": 1032432
+   "pixels": 1031808
   },
   {
    "index": 27,
@@ -308,7 +308,7 @@
     7
    ],
    "surface": "wall",
-   "pixels": 344144
+   "pixels": 343936
   },
   {
    "index": 28,
@@ -319,7 +319,7 @@
     8
    ],
    "surface": "wall",
-   "pixels": 936624
+   "pixels": 936144
   },
   {
    "index": 29,
@@ -330,7 +330,7 @@
     7
    ],
    "surface": "wall",
-   "pixels": 312208
+   "pixels": 312048
   },
   {
    "index": 30,
@@ -341,7 +341,7 @@
     8
    ],
    "surface": "wall",
-   "pixels": 679808
+   "pixels": 681216
   },
   {
    "index": 31,
@@ -352,7 +352,7 @@
     19
    ],
    "surface": "wall",
-   "pixels": 257985
+   "pixels": 257593
   },
   {
    "index": 32,
@@ -363,7 +363,7 @@
     15
    ],
    "surface": "wall",
-   "pixels": 78975
+   "pixels": 78855
   },
   {
    "index": 33,
@@ -374,7 +374,7 @@
     26
    ],
    "surface": "wall",
-   "pixels": 71652
+   "pixels": 59820
   },
   {
    "index": 34,
@@ -385,7 +385,7 @@
     29
    ],
    "surface": "wall",
-   "pixels": 7214
+   "pixels": 10810
   },
   {
    "index": 35,
@@ -396,7 +396,7 @@
     19
    ],
    "surface": "wall",
-   "pixels": 21822
+   "pixels": 21498
   },
   {
    "index": 36,
@@ -407,10 +407,32 @@
     13
    ],
    "surface": "wall",
-   "pixels": 1200
+   "pixels": 0
   },
   {
    "index": 37,
+   "name": "sty",
+   "rgb555": [
+    16,
+    15,
+    18
+   ],
+   "surface": "wall",
+   "pixels": 8178
+  },
+  {
+   "index": 38,
+   "name": "sty_d",
+   "rgb555": [
+    11,
+    10,
+    14
+   ],
+   "surface": "wall",
+   "pixels": 3054
+  },
+  {
+   "index": 39,
    "name": "aq",
    "rgb555": [
     27,
@@ -421,7 +443,7 @@
    "pixels": 19184
   },
   {
-   "index": 38,
+   "index": 40,
    "name": "aq_l",
    "rgb555": [
     30,
@@ -432,7 +454,7 @@
    "pixels": 2576
   },
   {
-   "index": 39,
+   "index": 41,
    "name": "aq_d",
    "rgb555": [
     21,
@@ -443,7 +465,7 @@
    "pixels": 2576
   },
   {
-   "index": 40,
+   "index": 42,
    "name": "aq_k",
    "rgb555": [
     13,
@@ -454,7 +476,7 @@
    "pixels": 2800
   },
   {
-   "index": 41,
+   "index": 43,
    "name": "water",
    "rgb555": [
     9,
@@ -465,7 +487,7 @@
    "pixels": 24040
   },
   {
-   "index": 42,
+   "index": 44,
    "name": "water_l",
    "rgb555": [
     17,
@@ -476,7 +498,7 @@
    "pixels": 2172
   },
   {
-   "index": 43,
+   "index": 45,
    "name": "water_g",
    "rgb555": [
     31,
@@ -487,7 +509,7 @@
    "pixels": 840
   },
   {
-   "index": 44,
+   "index": 46,
    "name": "spray",
    "rgb555": [
     31,
@@ -498,7 +520,7 @@
    "pixels": 84
   },
   {
-   "index": 45,
+   "index": 47,
    "name": "seat_l",
    "rgb555": [
     28,
@@ -509,7 +531,7 @@
    "pixels": 111616
   },
   {
-   "index": 46,
+   "index": 48,
    "name": "seat_d",
    "rgb555": [
     23,
@@ -520,7 +542,7 @@
    "pixels": 100480
   },
   {
-   "index": 47,
+   "index": 49,
    "name": "seat_k",
    "rgb555": [
     17,
@@ -531,7 +553,7 @@
    "pixels": 0
   },
   {
-   "index": 48,
+   "index": 50,
    "name": "sand",
    "rgb555": [
     27,
@@ -542,7 +564,7 @@
    "pixels": 208320
   },
   {
-   "index": 49,
+   "index": 51,
    "name": "sand_l",
    "rgb555": [
     29,
@@ -553,7 +575,7 @@
    "pixels": 6944
   },
   {
-   "index": 50,
+   "index": 52,
    "name": "sand_d",
    "rgb555": [
     25,
@@ -564,7 +586,7 @@
    "pixels": 6944
   },
   {
-   "index": 51,
+   "index": 53,
    "name": "pave_a",
    "rgb555": [
     30,
@@ -575,7 +597,7 @@
    "pixels": 8575
   },
   {
-   "index": 52,
+   "index": 54,
    "name": "pave_b",
    "rgb555": [
     28,
@@ -586,7 +608,7 @@
    "pixels": 8477
   },
   {
-   "index": 53,
+   "index": 55,
    "name": "pave_j",
    "rgb555": [
     24,
@@ -597,7 +619,7 @@
    "pixels": 5220
   },
   {
-   "index": 54,
+   "index": 56,
    "name": "lawn",
    "rgb555": [
     16,
@@ -608,7 +630,7 @@
    "pixels": 217396
   },
   {
-   "index": 55,
+   "index": 57,
    "name": "lawn_l",
    "rgb555": [
     19,
@@ -619,7 +641,7 @@
    "pixels": 12032
   },
   {
-   "index": 56,
+   "index": 58,
    "name": "lawns",
    "rgb555": [
     11,
@@ -630,7 +652,7 @@
    "pixels": 18128
   },
   {
-   "index": 57,
+   "index": 59,
    "name": "lawns_l",
    "rgb555": [
     12,
@@ -641,7 +663,7 @@
    "pixels": 1208
   },
   {
-   "index": 58,
+   "index": 60,
    "name": "dome",
    "rgb555": [
     15,
@@ -652,7 +674,7 @@
    "pixels": 2688
   },
   {
-   "index": 59,
+   "index": 61,
    "name": "dome_l",
    "rgb555": [
     21,
@@ -663,7 +685,7 @@
    "pixels": 896
   },
   {
-   "index": 60,
+   "index": 62,
    "name": "dome_d",
    "rgb555": [
     10,
@@ -674,7 +696,7 @@
    "pixels": 1820
   },
   {
-   "index": 61,
+   "index": 63,
    "name": "tree_d",
    "rgb555": [
     5,
@@ -685,7 +707,7 @@
    "pixels": 21864
   },
   {
-   "index": 62,
+   "index": 64,
    "name": "tree_m",
    "rgb555": [
     8,
@@ -696,7 +718,7 @@
    "pixels": 53171
   },
   {
-   "index": 63,
+   "index": 65,
    "name": "tree_l",
    "rgb555": [
     13,
@@ -707,7 +729,7 @@
    "pixels": 8545
   },
   {
-   "index": 64,
+   "index": 66,
    "name": "tree_s",
    "rgb555": [
     7,
@@ -718,7 +740,7 @@
    "pixels": 22024
   },
   {
-   "index": 65,
+   "index": 67,
    "name": "field",
    "rgb555": [
     22,
@@ -729,7 +751,7 @@
    "pixels": 10106914
   },
   {
-   "index": 66,
+   "index": 68,
    "name": "field_l",
    "rgb555": [
     24,
@@ -740,7 +762,7 @@
    "pixels": 313392
   },
   {
-   "index": 67,
+   "index": 69,
    "name": "field_d",
    "rgb555": [
     20,
@@ -751,7 +773,7 @@
    "pixels": 391742
   },
   {
-   "index": 68,
+   "index": 70,
    "name": "grove",
    "rgb555": [
     13,

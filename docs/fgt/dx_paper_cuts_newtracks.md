@@ -67,3 +67,65 @@
 - **easy / (win) — polygons on the 8-grid with 45-degree edges.** One full
   tile and four half tiles per colour buys any amount of signage, lettering,
   aircraft and buildings. 119 tiles for the whole airfield.
+
+## Phase 2 — oldtown art (2026-12-07)
+
+- **clunky / MEDIUM — the road edge alone is 100 of the 256 tiles before a
+  theme draws anything.** SEVEN ARCHES has no kerbs and one outside material,
+  and the fine edge lattice still mints 100 tiles (56 road + 44 kerbstone
+  majority). "Aim for <= 200" therefore leaves a theme about 100 tiles for a
+  whole town. The coarse lattice (`q_plain=4.0`) halves it (51) but the Via
+  Sacra's 1:3 diagonal wobbles by +-2 texels in the frame; coarse on arcs only
+  (`tight_r`) is WORSE (109: two vocabularies). A circuit with only
+  axis-aligned and 45-degree straights could take the coarse lattice and get
+  50 tiles back; worth saying in the brief before a lane chooses its slopes.
+
+- **surprise / MEDIUM — the sky's elements are rendered square-on
+  (orthographic): side faces and soffits are not in the picture.** The brief
+  asks for "flat silhouettes with one rim light"; a pier's lit flank or an
+  arch's underside never reaches the render, so a back-lit or side-lit box is
+  one flat tone. The rim has to be MODELLED as faces turned part-way to the
+  camera (a pilaster's bevels, a splayed reveal round the arch, a cornice
+  tilted up). And an unlit face renders at shade ~0.56 with `amb=0.28` (display
+  transform), not ~0.28: set ramp bounds by measuring the render's values, not
+  from the lamp numbers. Two extra render rounds, about half an hour.
+
+- **surprise / LOW — "inside the loop" is not "inside the corner".** The
+  Fountain's loop is driven clockwise on a counter-clockwise circuit, so the
+  fountain stands OUTSIDE the centre line's polygon (and `F.inside` is a side,
+  not a region). A plinth masked with the loop's interior came out empty for
+  one iteration. For anything a corner wraps, mask by distance from the
+  corner's own centre.
+
+- **clunky / LOW — legs on tile middles put every "centre +- n" off the
+  8-grid.** The lesson "axis-aligned legs = 4 mod 8" is right for the edge
+  tiles, but then `R(x, COLY - 48, ...)`-style rectangles assert (three failed
+  builds). Write block rectangles in absolute tile-aligned numbers.
+
+- **clunky / LOW — a build script that pipes the render through `tail` hides
+  its failure** (`set -e` without `pipefail`): the converter then ran on the
+  previous render and printed perfectly plausible numbers for a theme that had
+  crashed. `set -eo pipefail` in the per-lane build script.
+
+- **clunky / LOW — `superforge` and `fetch` MCP servers did not connect**
+  (as in earlier sprints). Nothing here needed them.
+
+- **easy / (win) — shadows as re-painted polygons, clipped tile by tile.**
+  A 45-degree bar re-drawn in shaded materials over whole cobble tiles, the
+  edge tiles of axis-aligned legs and one lawn texture costs a dozen tiles for
+  every shadow on the map (22 columns, 12 piers, two arches); legs whose
+  centre lines share a phase (4 mod 8) share the edge tiles.
+
+- **easy / (win) — nested shapes with two materials turn about.** Rings drawn
+  as discs on the 16-texel grid, each over the last, reuse the same four half
+  tiles at every boundary: the Circus's four tiers and the fountain's two
+  basins cost 4 + 4 tiles.
+
+- **easy / (win) — one sky bay, repeated.** The aqueduct is a 24-px element
+  placed seven times on the 8-px grid with only the gradient behind it: seven
+  arches for three columns of tiles (165 of 224 for the whole panorama). The
+  sky paper cut about flipped copies on the grid pointed straight at it.
+
+- **easy / (win) — `--only N,N --out DIR` on the moments tool.** Single frames
+  at 2x for the loop between full sheets; a sheet is only worth reading at
+  checkpoints.

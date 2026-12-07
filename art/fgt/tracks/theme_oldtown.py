@@ -55,6 +55,7 @@ MATS = [
     ("alley", "#483840", WALL), ("terr", "#e0c898", WALL), ("terr_d", "#c4a878", WALL),
     # marble buildings, the fountain, the aqueduct
     ("mw", "#f0e8d0", WALL), ("mw_l", "#fcf8e8", WALL), ("mw_d", "#c4b898", WALL), ("mw_k", "#8c8068", WALL),
+    ("sty", "#847c94", WALL), ("sty_d", "#5c5470", WALL),
     ("aq", "#d8bc88", WALL), ("aq_l", "#f0dca8", WALL), ("aq_d", "#a88858", WALL), ("aq_k", "#6c5438", WALL),
     ("water", "#4898a8", WALL), ("water_l", "#88c8c8", WALL), ("water_g", "#f8e0a0", WALL),
     ("spray", "#f8fcfc", WALL),
@@ -262,16 +263,18 @@ def theme(sc, cl, F, rng):
         lmmmmmmd
         dddddddd""")
     P["mroof"] = sc.art("mroof", Lm, "\n".join(["mmmmmmmm", "mmmmmmmm", "mmmmmmmm", "dddddddd"] * 2))
-    P["styl"] = sc.art("styl", Lm, "\n".join(["mmmmmmmm"] * 7 + ["dddddddd"]))
-    P["column"] = sc.art("column", Lm, """
-        mmmmmmmm
-        mmkkkkmm
-        mkllmmkm
-        mklmmmkk
-        mkmmmdkk
-        mkmmddkk
-        mmkkkkkk
-        dddkkkkd""")
+    # a colonnade: its floor in the shade of the wall behind, the drums catching the sun
+    Lm2 = dict(Lm, s="sty", S="sty_d")
+    P["styl"] = sc.art("styl", Lm2, "\n".join(["sssssssS"] * 7 + ["SSSSSSSS"]))
+    P["column"] = sc.art("column", Lm2, """
+        ssllllsS
+        slllllmS
+        llllmmmd
+        lllmmmmd
+        llmmmmdd
+        lmmmmddS
+        smmdddSS
+        SSSSSSSS""")
     La = {"a": "aq", "l": "aq_l", "d": "aq_d", "k": "aq_k"}
     P["pier"] = sc.art("pier", La, """
         llllllll
@@ -443,7 +446,7 @@ def theme(sc, cl, F, rng):
 
     # --- the Fountain: a marble plinth right behind the kerbstones, two basins --------------
     fr = np.hypot(F.gx - FX, F.gy - FY)
-    plinth = (fr < 128) & ~track & ~apron
+    plinth = ((fr < 128) | R(2056, 1640, 2136, 1768)) & ~track & ~apron
     taken |= plinth
     palace = R(1968, 1552, 2112, 1768) & ~track & ~ring & ~plinth
     taken |= palace
@@ -489,7 +492,8 @@ def theme(sc, cl, F, rng):
     claim("styl", R(3040, 3144, 3048, 3264))
     claim("mroof", R(3048, 3136, 3136, 3272))
     claim("mblock", R(1896, 1312, 1952, 1368))       # the campanile: dead ahead leaving the piazza
-    claim("mblock", R(552, 1128, 608, 1184))         # the Torre: dead ahead on the last alley
+    claim("alley", R(560, 1136, 600, 1176))          # the Torre: dead ahead on the last alley,
+    claim("mblock", R(544, 1120, 616, 1192))         # a dark well inside a pale parapet
     claim("column", R(1480, 3248, 1584, 3256) & ((tx % 2) == 0))   # Porta Colonna's temple front
     claim("styl", R(1480, 3248, 1584, 3256))
     claim("mroof", R(1480, 3256, 1584, 3328))
@@ -601,7 +605,10 @@ def theme(sc, cl, F, rng):
         w_ = np.roll(np.roll(open_, 1, 0), 1, 1) | np.roll(np.roll(open_, -1, 0), 1, 1)
         return wall & (nw | (~se & w_))
     ring &= ~plinth
-    rl = lit(ring, drivable)
+    # (the track's own wall: by where it stands from the road — a wall to the
+    # south or the east of the road faces the sun; no tile-by-tile flicker
+    # round an arc)
+    rl = ring & ((F.gx - cl.x[F.near]) + (F.gy - cl.y[F.near]) > 0)
     put("ring_l", rl)
     put("ring_s", ring & ~rl)
     cwl = lit(citywall, ~town & ~citywall)
@@ -631,7 +638,7 @@ def theme(sc, cl, F, rng):
         sc.z = 1.5 + 0.1 * k
         sc.add_mask(P[m_], d16, 16)
     sc.z = 2
-    blocks(sc, P["styl"], spina)
+    blocks(sc, P["mblock"], spina)
     # the fountain: plinth, basin, island, bowl, jet
     blocks(sc, P["mblock"], plinth)
     for k, (m_, a_, c_) in enumerate((("water", 96, 56), ("mblock", 40, 24), ("water", 24, 16))):

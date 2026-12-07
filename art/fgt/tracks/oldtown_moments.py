@@ -40,8 +40,8 @@ def moments(cl):
     arc = {p.vertex: cl.piece_range(i) for i, p in enumerate(cl.pieces) if p.kind == "A"}
     mid = lambda v: (arc[v][0] + arc[v][1]) / 2          # noqa: E731
     return [
-        ("porta colonna: onto the colonnade", arc[0][1] - 60, 0, 0), ("the grid", -75.0, 0, 0),
-        ("colonnade, flat out", 180.0, 0, 6), ("arch gate: the first crosswalk", arc[1][0] - 330, 0, 0),
+        ("porta colonna: onto the colonnade", arc[0][1] + 70, 0, 0), ("the grid", -75.0, 0, 0),
+        ("colonnade, flat out", 60.0, 0, 6), ("arch gate: the first crosswalk", arc[1][0] - 330, 0, 0),
         ("arch gate: on the brakes", arc[1][0] - 200, 0, 0), ("arch gate: the piers", arc[1][0] - 170, 0, 0),
         ("arch gate: turn in", arc[1][0] - 10, 0, 0), ("via sacra: the kink ahead", arc[2][0] - 200, 0, 0),
         ("via sacra: the diagonal", arc[2][1] + 150, 0, 0), ("via sacra: kink out", arc[3][0] - 60, 0, 0),
