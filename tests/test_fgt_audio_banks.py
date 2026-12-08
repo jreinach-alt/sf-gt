@@ -6,8 +6,9 @@ the compiler checks are skipped without the patched tad-compiler
 
 What is read, and from where:
 
-  residency      all eleven songs and the twelve stings (each race bank's own
-                 win / lose), once the driver plays each: the audio CPU's RAM
+  residency      every song and every race bank's own win / lose sting
+                 (banks.json: 3 front-end songs, 12 race songs, 24 stings
+                 since the music fold), once the driver plays each: the audio CPU's RAM
                  (SpcRam) from $10E8: the bank's common data (the committed
                  export's, and with the compiler the compiler's), every
                  library BRR the bank's version of the song names (the
@@ -331,8 +332,10 @@ def bank_library_wavs(bank: dict, song: str) -> dict:
 
 
 def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
-    """All eleven songs and the twelve stings (each race bank's own `win` and
-    `lose`), each asked for through US_SONG_NEXT (the game's own path), read
+    """Every song and every race bank's own `win` and `lose` (each race bank
+    of banks.json: since the music fold twelve, race_a..race_f and the new
+    circuits' race_g..race_k and race_m), each asked for through US_SONG_NEXT
+    (the game's own path), read
     in the audio CPU's RAM once the driver plays it: the bank's common data
     (the compiler's, with the compiler; else the committed export's), every
     library BRR the bank's version of the song names, and the song's data
@@ -353,7 +356,9 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
         for b, rows, out in AB.build_layout():
             compiled[b["name"]] = (Path(out) / "common.bin").read_bytes()
     plan = []                                     # (song, the bank it must play in, a sting?)
-    for r in ("race_a", "race_b", "race_c", "race_d", "race_e", "race_f"):
+    race_banks = [b["name"] for b in banks if b["effects"] == "race"]
+    assert race_banks[:6] == ["race_a", "race_b", "race_c", "race_d", "race_e", "race_f"], race_banks
+    for r in race_banks:
         plan += [(r, r, False), ("win", r, True), ("lose", r, True)]
         if r == "race_c":
             plan += [("title", "title", False)]
@@ -384,7 +389,7 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
             dsp = bytes(s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128))
             bank1 = s.m.read_bytes(W, s.at("ES_TAD_BANKS"), 1)[0]
             seen.append((song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp))
-    assert len(seen) == 9 + 12                  # nine songs (the stings counted below) + twelve stings
+    assert len(seen) == 3 + 3 * len(race_banks)  # the front end's three + a race song and two stings a race bank
     srcns = {}
     for song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp in seen:
         bi = names.index(bank)

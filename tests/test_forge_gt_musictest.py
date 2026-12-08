@@ -2,8 +2,9 @@
 
 The owner: "In our debug mode, I'd like to add a Music Test option to the
 menu ... where you can just cycle through the music and play each song."
-All 21 pieces (the nine songs and each race bank's own win and lose sting,
-labelled with the circuit), LOADING / PLAYING from the driver's state, no
+Every piece (TITLE, GARAGE, RESULTS, every race song and each race bank's own
+win and lose sting, labelled with the circuit that plays the race song — 39
+pieces since the music fold), LOADING / PLAYING from the driver's state, no
 sound effects of its own, nothing saved.
 
 runtime: ~70 s (four emulator sessions; one more with FGT_BASE_ROM).
@@ -20,11 +21,11 @@ What is read, and from where:
   HOME, in one    the BG3 text map in VRAM: MUSIC TEST in the row under
                   DEBUG MODE (dim, never reached), the cursor reaching it.
   the page        the BG3 text map in VRAM: every piece's number, what it is
-                  and its circuit, stepping right through all 21 and round
+                  and its circuit, stepping right through all of them and round
                   at both ends; the expected list is built here from the
                   README's circuit -> song table and banks.json, not from
                   the ROM's tables.
-  playing         a piece from each of the eight banks and a WIN and a LOSE
+  playing         a piece from every bank and a WIN and a LOSE
                   sting, each from another bank: per frame, the TAD
                   loader's state (its work RAM) against the status row in
                   VRAM (LOADING while it loads, PLAYING once it plays); then
@@ -103,17 +104,25 @@ def song_ids() -> dict:
 
 
 def circuit_songs() -> list:
-    """[(circuit name, its race song)] in the game's circuit order, from the
-    README's table (assets/fgt_audio/README.md "One song per circuit")."""
+    """[(circuit name, its race song)] in the game's circuit order, each race
+    song once (a circuit whose song an earlier circuit plays adds none), then
+    the race songs no circuit plays under their own names (the rows numbered
+    "—"), from the README's table (assets/fgt_audio/README.md "One song per
+    circuit")."""
     txt = (SUPERFORGE / "assets" / "fgt_audio" / "README.md").read_text()
-    rows = re.findall(r"^\s*\|\s*(\d)\s*\|\s*([A-Z ]+?)\s+—[^|]*\|\s*`(race_\w)`\s*\|", txt, re.M)
-    out = [(name, song) for _i, name, song in sorted(rows, key=lambda r: int(r[0]))]
-    assert [n for n, _s in out] == CAT.CIRCUIT_NAMES[:CAT.N_RACE_SONGS], out
+    rows = re.findall(r"^\s*\|\s*(\d+|—)\s*\|\s*([A-Z0-9 ]+?)\s+—[^|]*\|\s*`(race_\w)`\s*\|", txt, re.M)
+    circ = sorted((r for r in rows if r[0] != "—"), key=lambda r: int(r[0]))
+    assert [name for _i, name, _s in circ] == CAT.CIRCUIT_NAMES, circ
+    out = []
+    for _i, name, song in circ + [r for r in rows if r[0] == "—"]:
+        if song not in [s for _n, s in out]:
+            out.append((name, song))
+    assert len(out) == CAT.N_RACE_SONGS, out
     return out
 
 
 def pieces() -> list:
-    """The 21 pieces as the page lists them: (kind, circuit or "", the song
+    """The pieces as the page lists them: (kind, circuit or "", the song
     the driver loads, the bank it plays in)."""
     out = [(k, "", s, TB.home_bank(s)["name"]) for k, s in
            (("TITLE", "title"), ("GARAGE", "garage"), ("RESULTS", "results"))]
@@ -121,8 +130,11 @@ def pieces() -> list:
     for kind in ("RACE", "WIN", "LOSE"):
         for name, race in cs:
             out.append((kind, name, race if kind == "RACE" else kind.lower(), TB.home_bank(race)["name"]))
-    assert len(out) == 21
+    assert len(out) == 3 + 3 * len(cs)
     return out
+
+
+NP = 3 + 3 * CAT.N_RACE_SONGS          # the pieces (39 since the music fold)
 
 
 def stat(s) -> str:
@@ -142,7 +154,7 @@ def shown_piece(s) -> tuple:
 
 def want_piece(i: int) -> tuple:
     kind, circ, _song, _bank = pieces()[i]
-    return (f"NO. {i + 1:02d} /21", kind, circ)
+    return (f"NO. {i + 1:02d} /{NP}", kind, circ)
 
 
 def open_music_test(s):
@@ -158,8 +170,8 @@ def open_music_test(s):
 def go_to(s, i: int):
     """The cursor to piece i (RIGHT / LEFT, the shorter way round)."""
     cur = s.u16("US_MCUR", "menu")
-    n = (i - cur) % 21
-    key, steps = ("right", n) if n <= 10 else ("left", 21 - n)
+    n = (i - cur) % NP
+    key, steps = ("right", n) if n <= NP // 2 else ("left", NP - n)
     for _ in range(steps):
         s.g.tap(key, settle=4)
     s.m.advance(LAG)
@@ -270,13 +282,13 @@ def test_home_outside_a_debug_session_is_int24s(built, tmp_path):
 
 
 # =============================================================================
-# HOME in a DEBUG session, and the page's 21 names
+# HOME in a DEBUG session, and the page's names
 # =============================================================================
 def test_debug_home_offers_music_test_and_the_page_names_every_piece(built, tmp_path):
     """A DEBUG session's HOME: DEBUG MODE (dim) where SAVE was, never under
     the cursor, and MUSIC TEST in the row below, which the cursor reaches
     and A opens. The page: the numbers, what each piece is and its circuit,
-    read from VRAM for all 21 (RIGHT, round at the end), then LEFT round
+    read from VRAM for every piece (RIGHT, round at the end), then LEFT round
     from the first to the last. Then TITLE played, stopped and home — and
     over the whole session no byte of work RAM, cartridge RAM or video
     memory read that nothing had written (the kit's power-on rule)."""
@@ -310,21 +322,21 @@ def test_debug_home_offers_music_test_and_the_page_names_every_piece(built, tmp_
         first = s.u16("US_MCUR", "menu")
         assert pieces()[first][2] == "garage" and stat(s) == "PLAYING"
         seen = []
-        for k in range(22):
+        for k in range(NP + 1):
             seen.append(shown_piece(s))
-            assert shown_piece(s) == want_piece((first + k) % 21)
+            assert shown_piece(s) == want_piece((first + k) % NP)
             g.tap("right", settle=4)
             s.m.advance(LAG)
-        assert {p for p in seen} == {want_piece(i) for i in range(21)}
+        assert {p for p in seen} == {want_piece(i) for i in range(NP)}
         go_to(s, 0)
         g.tap("left", settle=4)
         s.m.advance(LAG)
-        assert shown_piece(s) == want_piece(20), "LEFT from the first is not the last"
+        assert shown_piece(s) == want_piece(NP - 1), "LEFT from the first is not the last"
         g.tap("right", settle=4)
         s.m.advance(LAG)
         assert shown_piece(s) == want_piece(0), "RIGHT from the last is not the first"
         # every name inside the list panel (columns 16..29)
-        for i in range(21):
+        for i in range(NP):
             kind, circ = want_piece(i)[1:]
             assert len(kind) <= 14 and len(circ) <= 14, (kind, circ)
         # ---- TITLE played, stopped, and home --------------------------------
@@ -395,7 +407,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each bank the page reaches (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the
@@ -413,7 +425,7 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
     idx = {(k, c): i for i, (k, c, _s, _b) in enumerate(ps)}
     sak, sun, grand = "SAKURA RING", "SUNSET BAY", "GRAND CIRCUIT"
     plan = [idx[("TITLE", "")], idx[("RESULTS", "")]]
-    plan += [idx[("RACE", c)] for c in CAT.CIRCUIT_NAMES[:CAT.N_RACE_SONGS] if c != grand] + [idx[("RACE", grand)]]
+    plan += [idx[("RACE", c)] for c, _s in circuit_songs() if c != grand] + [idx[("RACE", grand)]]
     plan += [idx[("WIN", sak)], idx[("LOSE", sun)]]
     shots = tmp_path
     with Session() as s:
@@ -593,8 +605,12 @@ def test_the_stings_loop_and_the_songs_loop_on_their_own(built):
         open_music_test(s)
         nxt = s.at("ES_TAD_BSS") + 12              # TadPrivate_nextSong
         pal = s.at("ES_RGN_PAL")
+        # (the music fold) and both stings of the LAST bank, the table's last
+        # column, which mt_arm reaches by adding the bank's word, not or-ing it
+        last = next(c for k, c, _s, b in ps if k == "RACE" and b == AB.layout()["banks"][-1]["name"])
         for kind, circ, console in (("WIN", "SAKURA RING", "NTSC"), ("LOSE", "NEON HARBOR", "NTSC"),
-                                    ("LOSE", "NEON HARBOR", "PAL")):
+                                    ("LOSE", "NEON HARBOR", "PAL"),
+                                    ("WIN", last, "NTSC"), ("LOSE", last, "PAL")):
             what = f"{kind} {circ} ({console})"
             i = idx[(kind, circ)]
             bank = ps[i][3]

@@ -144,18 +144,20 @@ def test_layouts_6_to_10_are_five_new_circuits_and_11_is_the_reverse():
     assert CAT.track_profile(7) == CAT.PROFILES.index("ice") and CAT.track_profile(10) == CAT.PROFILES.index("cobble")
 
 
-def test_the_generated_song_rows_give_every_layout_one_of_the_six_race_songs():
+def test_the_generated_song_rows_give_every_layout_its_circuits_race_song():
     """(audit-1 F3: this reads the GENERATED rows, not the sound — what plays
     is held where the race's song is read from the driver's RAM,
-    tests/test_forge_gt_audio.py's song test through CAT.song_circuit.)
+    tests/test_forge_gt_audio.py's song test.)
     The generated FGT_LAYOUT<t>_SONGC rows main.asm builds fgt_track_song
-    from: a first circuit and layout 11 their own; RUNWAY 27 NEON HARBOR's,
-    ICE MIRROR SAKURA RING's, MAPLE KNOT PINE RIDGE's, GREYWALL DAM RED
-    MESA's, SEVEN ARCHES SUNSET BAY's (docs/fgt/newtracks_spec.md §2)."""
+    from, as race-song NUMBERS (gen_game_data.RACE_SONGS: 0..5 the first six
+    circuits' songs, then the songs folded for the new circuits): a first
+    circuit and layout 11 their own; (the music fold) RUNWAY 27 race_g."""
     eq = D.equates(D.GEN / "fgt_game.inc")
     rows = [eq[f"FGT_LAYOUT{t}_SONGC"] for t in range(12)]
-    assert rows == [0, 1, 2, 3, 4, 5, 2, 4, 1, 3, 0, 5], rows
-    assert eq["FGT_N_RACE_SONGS"] == 6
+    assert [CAT.RACE_SONGS[k] for k in rows] == [
+        "race_a", "race_e", "race_b", "race_c", "race_f", "race_d",
+        "race_g", "race_f", "race_e", "race_c", "race_a", "race_d"], rows
+    assert eq["FGT_N_RACE_SONGS"] == len(CAT.RACE_SONGS) == 7
 
 
 # =============================================================================

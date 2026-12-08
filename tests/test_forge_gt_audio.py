@@ -284,7 +284,12 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
 AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
 # the design's assignment (assets/fgt_audio/README.md, docs/fgt/art_bible.md):
 # every circuit has its own song
-CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d"}
+# every circuit has its own song (the music fold: the five new circuits' own
+# songs, written for them; NEON HARBOR's acid song race_m — race_b, its song
+# before, stays in the ROM, played by no circuit). By CIRCUIT; a layout plays
+# its circuit's (layout 11, GRAND CIRCUIT reversed, race_d).
+CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d",
+                6: "race_g", 7: "race_f", 8: "race_e", 9: "race_c", 10: "race_a"}
 
 
 def export_songs() -> dict:
@@ -341,11 +346,10 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
     the title, the menu's in the menu, and on each of the six circuits that
     circuit's own (the game used to pick by circuit number modulo four: two
     pairs of circuits shared a song, and the mountain road had the city's) —
-    on both of its layouts, the first visit's and the revisit's; (new
-    tracks) a new circuit races to the song of the first circuit whose mood
-    is nearest (gen_game_data.CIRCUIT_SONG_OF: RUNWAY 27 to NEON HARBOR's)."""
+    on both of its layouts, the first visit's and the revisit's; (the music
+    fold) each new circuit its own song, NEON HARBOR its acid one."""
     songs = export_songs()
-    assert set(CIRCUIT_SONG.values()) <= set(songs) and len(set(CIRCUIT_SONG.values())) == 6
+    assert set(CIRCUIT_SONG.values()) <= set(songs) and len(CIRCUIT_SONG) == CAT.N_CIRCUITS
     with Session() as s:
         s.m.advance(240)
         assert loaded_songs(s, songs) == {"title"}
@@ -364,11 +368,10 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
             seen[track] = loaded_songs(s, songs)
             assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
     # (int21) keyed by LAYOUT since the revisits (events 6..11 race layouts
-    # 6..11): every layout plays its circuit's song — its SONG circuit's
-    # (new tracks, phase 2: RUNWAY 27 NEON HARBOR's, ICE MIRROR SAKURA RING's, MAPLE KNOT PINE
-    # RIDGE's, GREYWALL DAM RED MESA's, SEVEN ARCHES SUNSET BAY's; layout 11 GRAND CIRCUIT's)
-    assert [CAT.song_circuit(t) for t in (6, 7, 8, 9, 10, 11)] == [2, 4, 1, 3, 0, 5]
-    assert seen == {t: {CIRCUIT_SONG[CAT.song_circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
+    # 6..11): every layout plays its circuit's song (the music fold: each new
+    # circuit its own; layout 11 GRAND CIRCUIT's)
+    assert [CAT.circuit(t) for t in range(CAT.N_LAYOUTS)] == list(range(11)) + [5]
+    assert seen == {t: {CIRCUIT_SONG[CAT.circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
         f"songs in memory by layout: {seen}"
 
 

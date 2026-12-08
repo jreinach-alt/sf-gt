@@ -23,7 +23,10 @@ library (`library/`):
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
-  `songs/race_b/CHANGES.md`).
+  `songs/race_b/CHANGES.md`); and, folded with the new circuits (the music
+  fold, each in a NEW bank at the end of the list, each with its own two
+  stings): `race_g`, RUNWAY 27's instrumental guitar rock over a funk rhythm
+  section (`songs/race_g/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -276,6 +279,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_g` | race | `race_g` / `win` / `lose` | 38,140 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,912 / 10,094 / 10,574 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -283,6 +287,11 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
+With `race_g`'s bank, the ninth: 378,673 B compiled, 119,817 B in ROM (the
+new bank is 42,899 B compiled and adds 5,250 B of ROM, its drums, its
+electric guitars and the effects being bytes other banks already hold;
+windows 121-124 hold 54,544 of their 131,072 B, and the ROM's size and
+mapping are unchanged).
 
 
 | | |
@@ -367,8 +376,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   level instead of 27 %, which fails `tests/test_forge_gt_audio.py`. `garage`
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
-  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
-  new `race_b` (9.25 ms) are written to the same rule.
+  `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
+  new `race_b` (9.25 ms) and `race_g` (8.5 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -400,7 +409,13 @@ song's figures moved by exactly that — the songs are unchanged.)
 - **One song per circuit.** `race_e` and `race_f` are at the END of the song
   list (ids 10 and 11), so every earlier id is unchanged. They were written
   for this assignment, which the game implements as a per-circuit table
-  (`game/forge_gt/main.asm`):
+  (`game/forge_gt/main.asm` `fgt_track_song`, by layout, from
+  `tools/fgt/gen_game_data.py` `RACE_SONGS` / `CIRCUIT_SONG_OF`). The music
+  fold (branch `claude/fgt-nt-music`) added the songs written for the five
+  new circuits and NEON HARBOR's acid song, each at the end of the list
+  (ids 12 on), each in a race bank of its own; a new circuit whose own song
+  is not folded yet plays the song of the first circuit whose mood is
+  nearest (`docs/fgt/newtracks_spec.md` §2):
 
   | circuit | | song |
   |---|---|---|
@@ -410,6 +425,15 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 3 | RED MESA — desert canyon | `race_c` |
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
+  | 6 | RUNWAY 27 — airfield, a cone course on open concrete | `race_g` |
+  | 7 | ICE MIRROR — frozen lake | `race_f` |
+  | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_e` |
+  | 9 | GREYWALL DAM — dam and reservoir | `race_c` |
+  | 10 | SEVEN ARCHES — old town, cobbles | `race_a` |
+
+  Layout 11 (GRAND CIRCUIT reversed) plays GRAND CIRCUIT's. The debug MUSIC
+  TEST lists every race song once, under the first circuit that plays it,
+  in this order (`game/forge_gt/menu_music.asm`).
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -432,6 +456,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_g` | 147, A minor | 4-bar intro + 68.5 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -552,6 +577,26 @@ an inner line and the trumpet answers the singer's long notes with the riff.
 Then four bars of the hook on the horn with the band dropped out, a four-bar
 build to E9, the last chorus in A major, and one bar of G9 that turns the
 song back to the riff's C.
+
+**`race_g`** — RUNWAY 27 (written as the "AIRPORT TARMAC CIRCUIT": broad
+runway straights, then tight weaving between cones), in the manner of
+late-1980s–90s instrumental guitar rock over a 1970s–90s funk rhythm section
+("Taxiway Slalom"; `songs/race_g/CHANGES.md`).
+147, straight sixteenths, A minor. The runway sections are one hook on the
+lead guitar, two-bar cells of three pick-up notes and a long note bent up
+into, over an A pedal in eighths under Am – G – F – G, with a gallop chug on
+a muted guitar and a clean-guitar arpeggio. The cones section keeps the
+tempo and changes the groove: a syncopated two-bar riff, slap bass and muted
+guitar an octave apart, over Am7 – D9 | Am7 – G, the lead in short cells
+and electric-piano chords in its gaps, its eighth bar a stop. Then the hook
+again with a second guitar under it; a six-bar lift, F – G – Am – F(♯11) –
+G – E7 altered, in long notes with open hats off the beat; four bars of the
+riff thinned to bass and drums under a few lead phrases; and the hook with
+everything, its last bar a walk up under a one-bar fill onto the top of the
+loop. Its `win` (the hook's first cell, a walk up, one hit on A major with
+the ninth, left to ring) and `lose` (one bare hit, then open G and F chords
+over a bass falling by semitones to A minor, the lead on one low line) are
+written in the same key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 

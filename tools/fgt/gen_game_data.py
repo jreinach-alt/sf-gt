@@ -862,14 +862,34 @@ assert CIRCUIT_NAMES[:N_FIRST] == ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "R
 # either (strings_inc: fgt_track_names)
 TRACK_NAMES = [CIRCUIT_NAMES[c] + (" REVISIT" if c != t else "")
                for t, c in enumerate(LAYOUT_CIRCUIT)]
-# the race song a circuit plays: one of the six race songs, named by the
-# first-visit circuit it was written for (main.asm fgt_circuit_song; the
-# spec's section 2: a new circuit plays the song of the mood nearest its own —
-# the airport NEON HARBOR's, the ice SAKURA RING's, the autumn knot PINE
-# RIDGE's, the dam RED MESA's, the old town SUNSET BAY's). No new songs.
-N_RACE_SONGS = N_FIRST
-CIRCUIT_SONG_OF = list(range(N_FIRST)) + [2, 4, 1, 3, 0]
+# the race songs, by NUMBER (main.asm FGT_SONG_C<k>: the TAD song each is):
+# 0..5 the songs written for the six first-visit circuits, in circuit order;
+# from 6 on the songs written for the new circuits and NEON HARBOR's acid
+# song, in the order they were folded (the music fold, docs/fgt/
+# dx_paper_cuts_newtracks.md "Music fold"). Every race song is in the ROM and
+# on the music test's page, played by a circuit or not.
+RACE_SONGS = ["race_a", "race_e", "race_b", "race_c", "race_f", "race_d",
+              "race_g"]
+N_RACE_SONGS = len(RACE_SONGS)
+# the race song each CIRCUIT plays (by number). Every circuit has its own:
+# the first six their own; RUNWAY 27 race_g; (until each new circuit's song
+# is folded it plays the song of the first circuit whose mood is nearest:
+# ICE MIRROR SAKURA RING's, MAPLE KNOT PINE RIDGE's, GREYWALL DAM RED MESA's,
+# SEVEN ARCHES SUNSET BAY's — the spec's section 2).
+CIRCUIT_SONG_OF = list(range(N_FIRST)) + [RACE_SONGS.index(s) for s in
+                                          ("race_g", "race_f", "race_e", "race_c", "race_a")]
 assert len(CIRCUIT_SONG_OF) == N_CIRCUITS and max(CIRCUIT_SONG_OF) < N_RACE_SONGS
+# the music test's race songs (menu_music.asm mt_rsong): each circuit's song
+# in circuit order, then the songs no circuit plays, each shown under its
+# EXTRA name (one at most: menu_music.asm holds one such string)
+EXTRA_SONG_NAMES = {}
+# (a circuit is named by its first layout: fgt_track_names is by layout)
+MT_RACE = [(CIRCUIT_SONG_OF[c], LAYOUT_CIRCUIT.index(c)) for c in range(N_CIRCUITS)]
+MT_RACE = [r for i, r in enumerate(MT_RACE) if r[0] not in [q[0] for q in MT_RACE[:i]]]
+MT_RACE += [(k, 255) for k, s in enumerate(RACE_SONGS) if k not in CIRCUIT_SONG_OF]
+assert sorted(k for k, _c in MT_RACE) == list(range(N_RACE_SONGS)), MT_RACE
+assert [RACE_SONGS[k] for k, c in MT_RACE if c == 255] == list(EXTRA_SONG_NAMES)
+assert len(EXTRA_SONG_NAMES) <= 1 and all(len(n) <= 14 for n in EXTRA_SONG_NAMES.values())
 
 
 # the layouts that are NEW circuits in this build (track_defs.WIRED): the
@@ -893,8 +913,13 @@ def circuit(track: int) -> int:
 
 
 def song_circuit(track: int) -> int:
-    """the first-visit circuit whose race song a track layout plays"""
+    """the race song (its number, RACE_SONGS) a track layout plays"""
     return CIRCUIT_SONG_OF[circuit(track)]
+
+
+def race_song(track: int) -> str:
+    """the race song (its TAD name) a track layout plays"""
+    return RACE_SONGS[song_circuit(track)]
 
 
 START_CREDITS = 12000
@@ -995,6 +1020,10 @@ def game_inc(off: dict) -> str:
           f"FGT_LREC_V1 = {LREC_V1}", f"FGT_LREC_NEW = {LREC_NEW}",
           f"FGT_LREC_VERSION = {LREC_VERSION}", f"FGT_RV_NEW = {RV_NEW}",
           *[f"FGT_LAYOUT{t}_SONGC = {song_circuit(t)}" for t in range(N_LAYOUTS)],
+          # the music test's race songs: (race song number, layout named or 255)
+          *[f"FGT_MT_RACE{i}_SONG = {k}" for i, (k, _c) in enumerate(MT_RACE)],
+          *[f"FGT_MT_RACE{i}_LAYOUT = {c}" for i, (_k, c) in enumerate(MT_RACE)],
+          '.define FGT_MT_EXTRA_NAME "%s"' % "".join(EXTRA_SONG_NAMES.values()),
           f"FGT_N_CAR_MODELS = {len(CARS)}", f"FGT_N_PARTS = {len(PARTS)}",
           f"FGT_N_EVENTS = {len(EVENTS)}", f"FGT_N_CATEGORIES = {len(CATEGORIES)}",
           f"FGT_SELL_PERCENT = {SELL_PERCENT}",

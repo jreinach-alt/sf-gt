@@ -1,0 +1,464 @@
+{
+ "song": "win_race_g",
+ "key": "A minor (ends on A major)",
+ "tonic": "A",
+ "tempo_bpm": 147.1,
+ "meter": "4/4",
+ "feel": "straight sixteenths",
+ "degree_names": "chromatic degrees of the major scale on the tonic: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7",
+ "durations": "quarter-note beats; start_beats counts from the phrase's first bar line",
+ "phrases": [
+  {
+   "name": "win lead",
+   "part": "lead",
+   "voice": "lead guitar",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "2",
+    "4",
+    "5",
+    "4",
+    "2",
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    2.5,
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    4.0
+   ],
+   "intervals_semitones": [
+    2,
+    3,
+    2,
+    -2,
+    -3,
+    0,
+    2,
+    1,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 1.5,
+     "duration_beats": 2.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 4.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 4.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 5.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 6.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "3",
+     "semitones_above_tonic": 4,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 7.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 7.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 8.0,
+     "duration_beats": 4.0
+    }
+   ]
+  },
+  {
+   "name": "win second guitar",
+   "part": "counter-line",
+   "voice": "lead guitar, quieter (channel G)",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5",
+    "b7",
+    "2",
+    "b3",
+    "2",
+    "b7",
+    "7",
+    "1",
+    "2",
+    "3"
+   ],
+   "durations_beats": [
+    0.5,
+    0.5,
+    2.5,
+    0.5,
+    0.5,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    4.0
+   ],
+   "intervals_semitones": [
+    3,
+    4,
+    1,
+    -1,
+    -4,
+    1,
+    1,
+    2,
+    2
+   ],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 0.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 67,
+     "start_beats": 1.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 1.5,
+     "duration_beats": 2.5
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 72,
+     "start_beats": 4.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 4.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 4,
+     "midi_c4_60": 67,
+     "start_beats": 5.0,
+     "duration_beats": 1.0
+    },
+    {
+     "degree": "7",
+     "semitones_above_tonic": 11,
+     "octave": 4,
+     "midi_c4_60": 68,
+     "start_beats": 6.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 7.0,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 7.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "3",
+     "semitones_above_tonic": 4,
+     "octave": 5,
+     "midi_c4_60": 73,
+     "start_beats": 8.0,
+     "duration_beats": 4.0
+    }
+   ]
+  },
+  {
+   "name": "win bass",
+   "part": "bass-ostinato",
+   "voice": "slap bass",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "5",
+    "5",
+    "6",
+    "7",
+    "1"
+   ],
+   "durations_beats": [
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3542,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    0.3958,
+    4.0
+   ],
+   "intervals_semitones": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    12,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    7,
+    0,
+    2,
+    2,
+    -11
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 0.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 0.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 1.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 1.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 2.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 2.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 3.0,
+     "duration_beats": 0.3542
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 3.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 4.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 4.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 5.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 5.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 6.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 2,
+     "midi_c4_60": 40,
+     "start_beats": 6.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "6",
+     "semitones_above_tonic": 9,
+     "octave": 2,
+     "midi_c4_60": 42,
+     "start_beats": 7.0,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "7",
+     "semitones_above_tonic": 11,
+     "octave": 2,
+     "midi_c4_60": 44,
+     "start_beats": 7.5,
+     "duration_beats": 0.3958
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 1,
+     "midi_c4_60": 33,
+     "start_beats": 8.0,
+     "duration_beats": 4.0
+    }
+   ]
+  }
+ ]
+}

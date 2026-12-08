@@ -1,0 +1,12 @@
+#Title Race G - Taxiway Slalom (id only)
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 68
+
+; race_g has no old-voice version.  This file only gives the song its place at the END
+; of this project's song list, so `tad-compiler ca65-enums` / `ca65-export` number it 12
+; and no earlier id moves.  The song the game plays is songs/race_g/mml/race_g.mml, in
+; the bank `race_g` of banks.json (README "Sample banks").  One bar of rest, no loop.
+
+A r1

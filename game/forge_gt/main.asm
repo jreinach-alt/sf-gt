@@ -1733,22 +1733,30 @@ fgt_riv_other:
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).
-; (new tracks) Six race songs, named here by the first-visit circuit each was
-; written for; a layout plays the song of FGT_LAYOUT<t>_SONGC (tools/fgt/
-; gen_game_data.py CIRCUIT_SONG_OF: a new circuit takes the song whose mood is
-; nearest — RUNWAY 27 NEON HARBOR's; an old revisit still in place its
-; circuit's; layout 11 GRAND CIRCUIT's). Indexed by layout.
+; (new tracks) The race songs by NUMBER (tools/fgt/gen_game_data.py
+; RACE_SONGS; the music fold): 0..5 the songs written for the six first-visit
+; circuits, from 6 on the new circuits' songs and NEON HARBOR's acid song, in
+; the order they were folded. A layout plays race song FGT_LAYOUT<t>_SONGC
+; (gen_game_data.py CIRCUIT_SONG_OF: every circuit its own; an old revisit
+; still in place its circuit's; layout 11 GRAND CIRCUIT's). Indexed by layout.
 FGT_SONG_C0 = Song::race_a
 FGT_SONG_C1 = Song::race_e
 FGT_SONG_C2 = Song::race_b
 FGT_SONG_C3 = Song::race_c
 FGT_SONG_C4 = Song::race_f
 FGT_SONG_C5 = Song::race_d
+FGT_SONG_C6 = Song::race_g
+; the music test's race songs (menu_music.asm mt_rsong; gen_game_data.py
+; MT_RACE), as TAD songs: worked out here, in the global scope, where the
+; generated rows are constants
+.repeat FGT_N_RACE_SONGS, RI
+    .ident(.sprintf("FGT_MT_RSONG%d", RI)) = .ident(.sprintf("FGT_SONG_C%d", .ident(.sprintf("FGT_MT_RACE%d_SONG", RI))))
+.endrepeat
 fgt_track_song:
 .repeat FGT_N_TRACKS, TI
     .byte .ident(.sprintf("FGT_SONG_C%d", .ident(.sprintf("FGT_LAYOUT%d_SONGC", TI))))
 .endrepeat
-.assert FGT_N_TRACKS = 12 && FGT_N_LAYOUTS = 12 && FGT_N_RACE_SONGS = 6, error, "fgt_track_song: six race songs, indexed by layout"
+.assert FGT_N_TRACKS = 12 && FGT_N_LAYOUTS = 12 && FGT_N_RACE_SONGS = 7, error, "fgt_track_song: FGT_SONG_C<k> is one a race song (gen_game_data.py RACE_SONGS), indexed by layout"
 ; =============================================================================
 ; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced
 ; blank, NMI off.

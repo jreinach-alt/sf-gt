@@ -1,0 +1,52 @@
+#Title Lose - Taxiway Slalom
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 68
+
+; AIRPORT TARMAC CIRCUIT's consolation sting, in the race song's key (A minor), half-time: one
+; bare hit on A, then G6 and F major 9 over a bass that falls by semitones,
+; A - G sharp - G - F sharp - F - E, to A minor with its second on top; the lead is one low
+; line, E - D - B.  Each chord is held longer than the last (a written slowing-down); no drums
+; after the first hit.  3 bars and a tail, 5.7 s.  No loop point.
+;
+; A lead guitar, one low line   B slap bass   C the first hit   D a soft crash
+; F electric-piano chords   H organ pad
+
+#EchoLength 96
+#EchoVolume 36
+#EchoFeedback 56
+#FirFilter 62 36 18 8 4 0 0 0
+
+@ld distortion_guitar adsr 13 7 7 6
+@bs slap_bass adsr 15 7 6 15
+@m7 chord_m7 adsr 15 7 6 15
+@pd rock_organ adsr 8 7 7 0
+@k kick
+@cr cymbal adsr 15 7 7 16
+
+; ---- one subroutine a distinct bar (a length written %n is in ticks: a sixteenth is %12)
+!a1 r4 @ld MP16,8,27 V58 o4 e1 o4 d1 o3 b2. & Vs-54,92 w%96
+!b1 @bs V221 o2 a8 r8 o2 g+4 o2 g%108 o2 f+8. o2 f%156 o2 e8. o1 a2. & Vs-217,92 w%96
+!c1 @k V119 s0,4 r%624
+!d1 @cr V103 s1,1 r%480
+!f1 @m7 V160 o3 a8 r4. V141 o3 e%108 r8. o3 a%156 r8. o2 a2. & Vs-137,92 w%96
+!h1 r2 @pd V60 o4 d2. o4 c1 o4 e2. & Vs-56,92 w%96
+
+A p58 E1
+A !a1
+
+B p64 E0
+B !b1
+
+C p64 E0
+C !c1
+
+D p76 E0
+D !d1
+
+F p88 E1
+F !f1
+
+H p30 E1
+H !h1

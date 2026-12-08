@@ -12,7 +12,7 @@
 ; lists every piece of music in the game, one at a time:
 ;
 ;   row  2   MUSIC TEST                     (the page title; credits right)
-;   row  6   NO. 05 /21                     (the piece's number, gold)
+;   row  6   NO. 05 /39                     (the piece's number, gold)
 ;   row  9   RACE                           (what it is ...)
 ;   row 11   GRAND CIRCUIT                  (... and its circuit, if a race's)
 ;   row 15   PLAYING                        (STOPPED dim / LOADING gold /
@@ -21,12 +21,15 @@
 ;                                            number after the word)
 ;   rows 23-25  the controls
 ;
-; The pieces (21): TITLE, GARAGE, RESULTS; each circuit's race song; each
-; circuit's WIN sting; each circuit's LOSE sting (circuits in the game's
-; order, fgt_track_names; their songs from fgt_track_song). A race bank holds
-; its own `win` and `lose` under the ids the game queues (assets/fgt_audio/
-; README.md "Sample banks"), so a sting is played by loading its circuit's
-; bank and then the id.
+; The pieces (MT_N): TITLE, GARAGE, RESULTS; every race song; every race
+; song's WIN sting; every race song's LOSE sting. The race songs are in the
+; order of the circuits that play them (fgt_track_names), each shown under its
+; circuit's name, then any race song no circuit plays under its own name
+; (FGT_MT_EXTRA_NAME): the generated FGT_MT_RACE<i>_SONG / _LAYOUT rows
+; (tools/fgt/gen_game_data.py MT_RACE). A race bank holds its own `win` and
+; `lose` under the ids the game queues (assets/fgt_audio/README.md "Sample
+; banks"), so a sting is played by loading its race song's bank and then the
+; id.
 ;
 ; LEFT / RIGHT step through the pieces, round at each end. A plays the piece
 ; (again: restarts it). B stops the music; with nothing playing, B goes back
@@ -67,7 +70,8 @@
 ; The bank-$80 routines it needs are behind the thunks at the end of this
 ; file.
 
-MT_N       = 21                         ; the pieces
+MT_NR      = ::FGT_N_RACE_SONGS         ; the race songs (each with a WIN, a LOSE)
+MT_N       = 3 + 3 * MT_NR              ; the pieces
 MT_STOP    = $FF                        ; US_MTPEND: stop the music
 MTS_STOPPED = 0                         ; the status line (mt_status)
 MTS_LOADING = 1
@@ -92,26 +96,39 @@ MT_HINT_CELL  = (MD_ROW + 1) * 32 + MD_COL
 .assert US_MTPEND < (1 << 13) && US_MTPLAY < (1 << 13) && US_MTSTAT < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
 .assert US_MTARM < (1 << 13) && US_MTWAIT < (1 << 13) && US_MTLOOP < (1 << 13), error, "menu_music: the state left the low-RAM mirror"
 
-; (new tracks) the pieces are the SONGS: six race songs, each named by the
-; first-visit circuit it was written for (mt_circ holds layouts 0..5, whose
-; names and fgt_track_song rows are those circuits'); a new circuit races to
-; one of the six (fgt_track_song) and adds no piece
-.assert ::FGT_N_RACE_SONGS = 6 && MT_N = 3 + 3 * ::FGT_N_RACE_SONGS, error, "menu_music: one race song, WIN and LOSE a race song"
+; (new tracks, the music fold) the pieces are the SONGS: every race song in
+; the ROM, each named by the circuit that plays it (mt_rlay: a layout of that
+; circuit, whose fgt_track_names entry is its name), or by FGT_MT_EXTRA_NAME
+; if no circuit plays it (mt_rlay $FF)
+.assert MT_NR >= 1 && MT_NR <= 32, error, "menu_music: mt_circ's race slots"
 
 .pushseg
 .segment "FARCODE"
 
 ; --- the pieces: kind and circuit -----------------------------------------
 mt_kind:  .byte MTK_TITLE, MTK_GARAGE, MTK_RESULTS
-          .byte MTK_RACE, MTK_RACE, MTK_RACE, MTK_RACE, MTK_RACE, MTK_RACE
-          .byte MTK_WIN, MTK_WIN, MTK_WIN, MTK_WIN, MTK_WIN, MTK_WIN
-          .byte MTK_LOSE, MTK_LOSE, MTK_LOSE, MTK_LOSE, MTK_LOSE, MTK_LOSE
+          .res MT_NR, MTK_RACE
+          .res MT_NR, MTK_WIN
+          .res MT_NR, MTK_LOSE
 .assert * - mt_kind = MT_N, error, "menu_music: mt_kind is not one a piece"
+; a race, WIN or LOSE piece's race slot (mt_rsong / mt_rlay)
 mt_circ:  .byte 0, 0, 0
-          .byte 0, 1, 2, 3, 4, 5
-          .byte 0, 1, 2, 3, 4, 5
-          .byte 0, 1, 2, 3, 4, 5
+.repeat 3
+    .repeat MT_NR, RI
+          .byte RI
+    .endrepeat
+.endrepeat
 .assert * - mt_circ = MT_N, error, "menu_music: mt_circ is not one a piece"
+; per race slot: the race song (the TAD song, whose home bank is the bank its
+; WIN and LOSE play in) and the layout whose name it is shown under ($FF: none)
+mt_rsong:
+.repeat MT_NR, RI
+    .byte .ident(.sprintf("FGT_MT_RSONG%d", RI))   ; (main.asm)
+.endrepeat
+mt_rlay:
+.repeat MT_NR, RI
+    .byte .ident(.sprintf("FGT_MT_RACE%d_LAYOUT", RI))
+.endrepeat
 mt_fsong: .byte Song::title, Song::garage, Song::results   ; MTK_TITLE..RESULTS
 
 ; --- the stings' replay counts (the bank tool's, from the compiled songs) --
@@ -121,7 +138,7 @@ mt_sting_frames:
 .assert * - mt_sting_frames = 8 * FGT_STING_BANKS, error, "menu_music: fgt_sting_frames.inc is not a word a console, sting and bank"
 MT_STING_LOSE = 2 * FGT_STING_BANKS     ; a byte offset: LOSE's words
 MT_STING_PAL  = 4 * FGT_STING_BANKS     ; ...and the PAL console's
-.assert FGT_STING_BANKS = 8, error, "menu_music: mt_arm's index takes 8 banks (ora of the bank's word)"
+.assert FGT_STING_BANKS <= 16, error, "menu_music: one word a bank, as the loader's tables (16 banks at most)"
 
 ; --- strings (this bank; written a character at a time by mt_puts) --------
 mt_strs:
@@ -134,6 +151,7 @@ mt_s_results: .asciiz "RESULTS"
 mt_s_race:    .asciiz "RACE"
 mt_s_win:     .asciiz "WIN"
 mt_s_lose:    .asciiz "LOSE"
+mt_s_extra:   .asciiz FGT_MT_EXTRA_NAME     ; a race song no circuit plays ("": none)
 mt_s_stopped: .asciiz "STOPPED"
 mt_s_loading: .asciiz "LOADING"
 mt_s_playing: .asciiz "PLAYING"
@@ -150,6 +168,7 @@ MTX_RESULTS = mt_s_results - mt_strs
 MTX_RACE    = mt_s_race - mt_strs
 MTX_WIN     = mt_s_win - mt_strs
 MTX_LOSE    = mt_s_lose - mt_strs
+MTX_EXTRA   = mt_s_extra - mt_strs
 MTX_STOPPED = mt_s_stopped - mt_strs
 MTX_LOADING = mt_s_loading - mt_strs
 MTX_PLAYING = mt_s_playing - mt_strs
@@ -213,7 +232,7 @@ mt_two:
 
 ; mt_ids: X = a piece (0..MT_N-1) -> A = its song id, Y = the song whose home
 ; bank (Tad_SongBank) is the bank the piece plays in: the song itself, or
-; for a sting its circuit's race song. In/out A16 I16. Clobbers X.
+; for a sting its race song. In/out A16 I16. Clobbers X.
 ; WIDTH-RISK: the pha / pla pair is in A16 (two bytes each).
 mt_ids:
     .a16
@@ -234,7 +253,7 @@ mt_ids:
     lda f:mt_circ, x
     and #255
     tax
-    lda f:::fgt_track_song, x           ; the circuit's own song
+    lda f:mt_rsong, x                   ; the race song
     and #255
     tay
     pla
@@ -380,15 +399,17 @@ mt_arm:
     and #255
     beq :+
     lda #MT_STING_PAL
-    ora a:US_MT0
+    clc
+    adc a:US_MT0
     sta a:US_MT0
 :   .a16
     .i16
     lda f:ES_TAD_BANKS_LONG
     and #255
     asl a
-    ora a:US_MT0                        ; (the bank's word: the bases are
-    tax                                 ; multiples of 16 bytes, 2 x 7 < 16)
+    clc
+    adc a:US_MT0                        ; (the bank's word: added, the bases
+    tax                                 ; being 2 x FGT_STING_BANKS apart)
     lda f:mt_sting_frames, x
     rts
 @none:
@@ -547,12 +568,24 @@ mt_draw:
     bcc @hints
     lda f:mt_circ, x
     and #255
+    tax
+    lda f:mt_rlay, x
+    and #255
+    cmp #$FF
+    beq @extra
     asl
     tax
     lda f:::fgt_track_names, x          ; (a bank-0 string: fgtt_puts reads it)
     tay
     ldx #MT_CIRC_CELL
     jsl ::fgtt_puts_l
+    bra @hints
+@extra:
+    .a16
+    .i16
+    ldx #MTX_EXTRA                      ; a race song no circuit plays
+    ldy #MT_CIRC_CELL
+    jsr mt_puts
 @hints:
     .a16
     .i16

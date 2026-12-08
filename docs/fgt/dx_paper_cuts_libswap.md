@@ -697,3 +697,102 @@ A new song under an old name: `banks.json` untouched, `check` / `report` /
 two new sting lengths, and `fgt-render info` prints every channel's loop
 point and length in ticks, which is the whole "do the eight channels line
 up" check.
+
+## taxiway slalom song: a new race_g, its bank and its stings, a preview (2026-12-07)
+
+The first song of this series that is a NEW bank and a NEW song id rather than
+a new song under an old name. Most of the friction is that difference.
+
+### A ninth bank needed game code: the music test indexed its sting table for exactly eight (surprise, MEDIUM)
+
+`game/forge_gt/menu_music.asm` asserted `FGT_STING_BANKS = 8` because
+`mt_arm` built its index with `ora` (the table's bases were multiples of 16
+bytes, the bank's word under 16). A ninth bank makes the bases 18 and 36 and
+the build stops there, by name, which is the good half. The fix is two `adc`
+for two `ora`, and the assert now only holds the loader's own limit of 16
+banks. A new bank is not a data-only change until every table that is "a
+word a bank" is indexed by addition.
+
+### A new song id has no home in the old-voice project (clunky, MEDIUM)
+
+`export/tad_audio_enums.inc` is generated from `fgt.terrificaudio`, the
+old-voice project, and the bank tool reads the game's ids from it. A song
+that exists only on library voices cannot be in that project's song list (it
+would not compile there, and `tad-compiler check` on the project would stop).
+The line `race_g = 12` is what `tad-compiler ca65-enums` writes with the name
+appended, checked byte for byte, and the README says so; but the next person
+to regenerate the enums from the project loses it (loudly: the bank tool
+stops on a song without an id). The ids want a home of their own, or the bank
+tool could write the enums from `banks.json`.
+
+### A preview remap touches four test tables and strands a bank (clunky, MEDIUM)
+
+"Point one circuit at the new bank for the preview" is one byte twice in
+`fgt_track_song`. It also needed: the circuit table of
+`tests/test_forge_gt_audio.py`, its copy in `tests/test_forge_gt_engine_audio.py`,
+the README's circuit table (which `tests/test_forge_gt_musictest.py` parses),
+the race-song list and the count in `tests/test_fgt_audio_banks.py`, and the
+music test's "every bank is played from the page" assertion, which cannot
+hold while the remapped circuit's own bank is in the ROM and unplayed. Each
+is marked PREVIEW ONLY. The circuit-to-song assignment is written in five
+places.
+
+### Recording the ROM's audio: numpy before the core segfaults under the address-space limit (surprise, MEDIUM)
+
+There is no committed tool to record a song from the ROM, so each composer
+writes one. Mine imported numpy, then initialised the lockstep core with
+audio, under `prlimit --as=3 GiB`: a segmentation fault at load, no message.
+The core loads and records under the same limit when numpy is not imported
+first, so the recorder writes raw WAVs and a second process trims them. Also:
+once the core is initialised with audio, the process's own prints no longer
+reach stdout; the recorder writes its log to a file. About 20 minutes. A
+committed `tools/fgt/record_song.py` (ask for a song through `US_SONG_NEXT`,
+record, trim to the first sound) would save every future composer this.
+
+### The worktree guard refuses compound commands that name outside paths (clunky, MEDIUM, recurring)
+
+Fifth composer to file it. Heredocs, `git -C`, a `curl` of a URL with "git"
+in it, `sleep` before another command: refused, sometimes after the first
+half of the line had been accepted on an earlier call. Every patch and every
+scratch step became a file first. `git clone` of the audio driver for the
+offline renderer was refused outright; a tarball of the pinned commit plus
+`patch -p1` of the three vendored patches builds the same renderer. About 25
+minutes in all.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before: `make`, the bank tool and the harness did everything.
+
+### The rock organ is a power chord (surprise, LOW)
+
+The library's `rock_organ` has drawbars at half, one-and-a-half, two, three
+and four times the written note, the half as loud as the note itself. A pad
+note written E4 sounds E3, E4 and B4: over an F chord the pad alone made it
+a sharp-eleventh chord. Found by a pitch check that read the pad an octave
+low, not by the score's clash check, which knows only written notes. The
+pad's notes were chosen again with the fifth in mind. A line in the
+library's README (which voices are more than one pitch) would have saved it.
+
+### The fade test reads a written stop as "the driver stopped the song" (surprise, MEDIUM)
+
+`test_every_circuits_song_fades_right_down_before_another_loads` asks for the
+sting 360 frames into the race, and finds the frame the old song was stopped
+as the first of three frames in which no music voice has a live envelope. The
+first draft's intro ended on a one-bar hole (one short hit, a second of
+silence, a drum pick-up) and frame 360 fell in it: "the song was stopped at
+frame 0". Nothing was wrong with the fade. The song's stop bars now leave the
+bass, the chord and a crash ringing, which is how a band plays a stop anyway,
+so a music voice is always live. The test's rule is the fragile half: any
+song with a general pause can trip it, and whether it does depends on where
+frame 360 lands. It cost a rebuild, a re-recording and a second lockstep
+race, about 25 minutes. The driver's own state (the loader's, which the
+test already reads elsewhere) would say "stopped" without guessing.
+
+### A new bank costs 5 KB of ROM, and the tools needed no change (easy, LOW: a win)
+
+`banks.json` plus a song directory, then `check` / `report` / `export` as
+documented: about 43 KB compiled, 5.3 KB in ROM, because the export stores a
+run of bytes two banks share once and this bank's drums, guitars and chord
+samples are other banks' too. `fgt_sting_frames.inc` grew its ninth column by
+itself. A clean build of the base commit reproduced the owner's ROM byte for
+byte, which made the lockstep comparison a comparison of two known things.
