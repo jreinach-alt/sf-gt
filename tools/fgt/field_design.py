@@ -632,6 +632,15 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True, vet
         # window some rival fits: then the pole car the window picks,
         # preferring the leader's own car and tune (the owner's targets first)
         own = LEADERS[(e, hard)]
+        if tr in C.NEW_LAYOUTS and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005:
+            # (new tracks, phase 2) a NEW circuit's event: LEADERS' entry was
+            # its pole car on the revisit that layout used to be — kept only
+            # if it happens to fit this circuit's window; else the pole car
+            # the rules above pick (an empty window: the pool's nearest the
+            # aim that still lets the ceiling car win). SEVEN ARCHES showed
+            # why: its window is empty by 0.43 s and the revisit's leader, a
+            # NOVALUX S t2, lapped the cobbles 14.9 % quicker than the stock car
+            own = lead
         lead = own
         if inside and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005 \
                 and (e, hard) not in LEADER_BY_RACE:

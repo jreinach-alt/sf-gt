@@ -25,7 +25,7 @@
 ;              every tick — tools/fgt/cone_check.py holds the rule to that.)
 ;   a knock    A point on a cone cell that is not on the LIST: the cell goes
 ;              on it, its map cell in VRAM is rewritten to the layout's plain
-;              tile (the slab the cone stands on), the car loses a sixteenth
+;              tile (the slab the cone stands on), the car loses a quarter
 ;              of its speed, a cone tumbles away (the effects' fourth type)
 ;              and a knock sounds. Once per cone: a cell on the list is
 ;              skipped.
@@ -71,6 +71,16 @@ FGTN_SAFE  = 48                         ; tiles from the window's centre: an ent
                                         ; this near may be put back by a poke (the
                                         ; window is 64; a poke waits four frames at
                                         ; the most, the window moves three tiles a frame)
+FGTN_SCRUB = 2                          ; a knock takes speed >> this off the car: a
+                                        ; quarter. (The spec's draft and phase 1: a
+                                        ; sixteenth — at a corner's speed the engine
+                                        ; gives that back in a tick or two, and with
+                                        ; the event's class car a line 90 texels inside
+                                        ; Tower Corner's apex, through five cones, was 16
+                                        ; ticks QUICKER than the best line that touches
+                                        ; none (221 against 237: tests/test_fgt_newtracks.py
+                                        ; test_a_line_just_through_the_inside_cones_never_pays).
+                                        ; At a quarter it is 12 slower, 249; at a half 44.)
 FGTN_SIDE  = 5                          ; texels: the side points
 FGTN_PX    = 22                         ; a knocked cone is born this many pixels
                                         ; to the side of the car's middle (clear
@@ -560,12 +570,11 @@ fgtn_knock:
     lda z:RC_T
     ldy a:US_CNPLAIN
     jsr fgtn_push
-    ; ---- a sixteenth of the car's speed ---------------------------------------
+    ; ---- a quarter of the car's speed (FGTN_SCRUB) -----------------------------
     lda a:CAR_SPD
-    lsr
-    lsr
-    lsr
-    lsr
+    .repeat FGTN_SCRUB
+        lsr
+    .endrepeat
     eor #$FFFF
     sec
     adc a:CAR_SPD

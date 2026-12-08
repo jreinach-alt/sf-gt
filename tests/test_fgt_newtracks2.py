@@ -107,7 +107,7 @@ def pass_ticks(r: N.Race, i: int, side: int, dunk: bool) -> tuple:
         c = r.car()
         if now and not was:
             nf += 1
-            wp_in = (before["X"], before["Y"])
+            wp_in = (c["X"], c["Y"])                 # (where the splash tick left it: it stands there)
         if was == FISH_BLACK and now != FISH_BLACK:
             wp_out = (c["X"], c["Y"], f.path[f.nearest_wp(c["X"], c["Y"])][2])
         was = now
@@ -462,3 +462,40 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
     assert dist[COBBLE] >= 1.25 * dist[RUNWAY], dist
     assert dist[ICE] >= 2.4 * dist[RUNWAY], dist
     print("stopping distance from 180 km/h, texels:", {k: round(v) for k, v in dist.items()})
+
+
+# =============================================================================
+# A3. The frame (audit-1 F3: no committed test pinned a new event's budget)
+# =============================================================================
+PAL_BAR = 296            # lines of 312: the spec's 95 % (§5)
+
+
+@pytest.mark.parametrize("event", [6, 7, 8, 9, 10], ids=D.event_id)
+@pytest.mark.parametrize("region", ["pal", "ntsc"])
+def test_the_start_of_a_new_event_fits_its_frame(event, region):
+    """The dearest frames a race has are its start: six cars together, the
+    launch, the first corner. tools/fgt/frame_scan.py's pack driver (never
+    pulls out to pass: it sits in the pack) on HARD's field, the first 40
+    seconds from the green, its own emulator. READS: the beam's line at the
+    end of every frame's work (the scan's worst) and its count of frames
+    that ran over. Holds, for each new event on either console: no frame is
+    dropped, and on PAL (a sixth tick in every fifth frame) the worst frame
+    ends by line 296 of 312 — the spec's bar. The whole races, NORMAL and
+    HARD, are the delivery's measurements (docs/fgt/HANDOFF.md §6)."""
+    import os
+    import re
+    import subprocess
+    env = dict(os.environ, SF_REGION=region)
+    env["SF_MESEN_HOME"] = env.get("SF_MESEN_HOME", str(Path.home() / ".sf_mesen_scan")) + f"_scan_{region}"
+    p = subprocess.run([sys.executable, str(SUPERFORGE / "tools" / "fgt" / "frame_scan.py"), str(event),
+                        "--noline", "--hard", "--seconds", "40"], capture_output=True, text=True, env=env,
+                       cwd=SUPERFORGE, timeout=900)
+    m = re.search(r"(\d+) frames, worst (\d+) of (\d+) lines .*dropped (\d+)", p.stdout)
+    assert m, f"frame_scan said:\n{p.stdout[-600:]}\n{p.stderr[-600:]}"
+    frames, worst, lines, dropped = (int(v) for v in m.groups())
+    print(f"event {event} {region}: {frames} frames, worst {worst} of {lines}, dropped {dropped}")
+    assert lines == (312 if region == "pal" else 262) and frames > 1500
+    assert dropped == 0, f"event {event} ({region}): {dropped} frame(s) ran over"
+    if region == "pal":
+        assert worst <= PAL_BAR, f"event {event}: the worst PAL frame ended on line {worst} of 312 (the bar is {PAL_BAR})"
+
