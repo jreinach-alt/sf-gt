@@ -697,3 +697,95 @@ A new song under an old name: `banks.json` untouched, `check` / `report` /
 two new sting lengths, and `fgt-render info` prints every channel's loop
 point and length in ticks, which is the whole "do the eight channels line
 up" check.
+
+## neon harbor acid song: race_m, a ninth bank and its stings, a preview (2026-12-07)
+
+Tags: clunky / easy / surprise; HIGH / MEDIUM / LOW as in the sections above.
+
+### The lockstep core records audio if it is initialised with audio on, and the import order matters (surprise, MEDIUM)
+
+The lockstep `Machine` has no capture call, but its core exports
+`WaveRecord` / `WaveStop`, and frames that are stepped still fill the wav.
+The harness initialises the core once a process with audio off, so a
+recorder has to call the shared bootstrap first with audio on, and it has to
+import `machine` before `mesen_runner`: the other order preloads the stock
+core, and loading the lockstep core after it is a segmentation fault with no
+message. With that, `play.Career`, the DEBUG session's MUSIC TEST page and a
+whole scripted race record deterministically, about 1.7 times faster than
+real time, with no adapter. About 15 minutes to find; the last composer
+filed the missing tool. A `tools/fgt/record_song.py` of forty lines would
+end it (the one written for this preview is kept with the owner's resume
+notes).
+
+### A new song id needs a stand-in in a project the ROM no longer plays (clunky, LOW)
+
+The game's song ids are the old-voice project's export
+(`export/tad_audio_enums.inc`), and that project's songs are no longer in
+the ROM. A song that only ever existed on the library still needs an entry
+there, so `race_m` has a one-note MML that nobody hears, and the old
+export's three files change with it. The brief said so, which made it a
+five-minute step. The ids could come from `banks.json`.
+
+### The music test indexed its sting table with `ora` (surprise, LOW)
+
+`mt_arm` built its table index by or-ing the bank's word onto the base,
+which is right only while the bases are multiples of 16 bytes: eight banks.
+An assert said so, and the brief named it. With a ninth bank it adds, and
+the assert allows the bank tool's sixteen.
+
+### The library has no bright synth tone and no kick with an edge (surprise, MEDIUM)
+
+The library's `synth_bass` is mellow (its fourth harmonic is 23 dB under its
+first) and its kick is a 60 Hz sine with nothing above 250 Hz, which is
+under the band the race's engines fill. An acid-synth voice and a kick that
+reads over an engine both had to be derived (`tools/fgt/acid_voices.py`).
+The first draft, on the library's own samples, measured the hook level with
+the engine and the kick's body buried under it. A per-voice line in the
+library's table ("strongest partials", "energy above 300 Hz") would have
+shown it before a note was written. (Fourth composer to ask.)
+
+### The library's clap speaks 30 ms late (surprise, LOW)
+
+`clap.brr` is three quiet bursts and then the loud one, 30 ms into the
+sample, and it is 4.5 dB more peak for its level than the game's own
+`clap.wav`. On two and four over a kick it set the mix's peak. The game's
+clap is resident with the effects, costs no bytes, and speaks at once.
+
+### A pitch check by autocorrelation reads a resonant voice an octave low (surprise, LOW)
+
+The bright sample's fifth harmonic is within 4 dB of its fundamental; the
+first pitch check reported every accent 1,200 cents flat. The notes were
+right. A checker for a resonant voice should take the shortest lag that is
+nearly as good as the best.
+
+### Everything in a techno mix is on the sixteenth grid (surprise, LOW)
+
+The first "can the hook's rhythm be read out of a race recording" measure
+counted hook notes with a detected onset nearby and scored 96 %. So did the
+same score moved a sixteenth either way (about 70 %): hats, kick, bass and
+echo put something on most sixteenths. The measure that says anything
+compares the hook's own sixteenths with the ones it leaves empty.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Fifth composer to file it. It also refuses `git -C <a clone outside the
+tree>` joined to anything, so cloning and patching the driver for
+`fgt-render` was four separate commands.
+
+### `fgt-render` has to be built from a fresh clone, and the local clone lacks the pin (clunky, LOW, recurring)
+
+As the last composer found; the local clone is shallow, so the pin came from
+the network.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before: `make`, the bank tool and the harness did everything.
+
+### A ninth bank cost one table entry and one assert (easy, LOW: a win)
+
+`banks.json` took the bank, `report` / `export` packed it into the windows'
+free room (the effects' bytes shared with the other race banks: 24.5 KB
+compiled, 7.9 KB of ROM), `fgt_sting_frames.inc` grew a column, and the
+bank test covers a new bank by adding its name to one list. The bank tool's
+own check found the bass an octave out of its instrument's range on the
+first compile.

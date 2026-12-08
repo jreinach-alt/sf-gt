@@ -1,0 +1,106 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "acid_muted",
+   "source": "../../library/acid_muted.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 512,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 15 5 5 12",
+   "comment": "the acid synth, its filter nearly shut: library synth_bass, overdriven and low-passed (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "acid_bright",
+   "source": "../../library/acid_bright.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 3072,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 3 6 10",
+   "comment": "the same tone with its filter snapped open: the accent (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "acid_stab",
+   "source": "../../library/acid_stab.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1920,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 15 6 3 22",
+   "comment": "a minor-seventh chord of the same tone, written on its root: the chord stab (tools/fgt/acid_voices.py)"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/acid_kick.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "library kick, overdriven (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "clap",
+   "source": "../../samples/clap.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised hand clap, native 16 kHz"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library); its entry also carries the noise generator for the open hat"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "race_m",
+   "source": "mml/race_m.mml"
+  },
+  {
+   "name": "win_race_m",
+   "source": "mml/win_race_m.mml"
+  },
+  {
+   "name": "lose_race_m",
+   "source": "mml/lose_race_m.mml"
+  }
+ ]
+}

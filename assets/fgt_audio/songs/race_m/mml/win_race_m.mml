@@ -1,0 +1,37 @@
+#Title Win - Tidewater Squelch
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 208
+#Timer 67
+
+; The acid-techno race song's victory sting, in its key and tempo (A minor, 137.8 BPM).
+; A beat's rest, then three bars, the last cut at its third beat (5.0 s in all): the
+; hook's first bar with its filter open; a climb, A C D E G, over the bass on F and then
+; G, and the hook's slide carried up to the high A; that A held over Am7 while the kick
+; walks to a last hit on beat three.  A cold stop.  No loop point.
+;
+; A the acid synth   B bass   C kick   D hats   E claps   F chord stabs
+; G the lead again, a few cents sharp (ducked by effects)
+
+#EchoLength 112
+#EchoVolume 30
+#EchoFeedback 50
+#FirFilter 44 36 24 14 6 4 0 0
+
+@am acid_muted adsr 15 5 5 12
+@ab acid_bright adsr 15 3 6 10
+@bs acid_muted adsr 15 7 6 19
+@st acid_stab adsr 15 4 6 18
+@k kick
+@c clap gain F127
+@h hat_closed gain F127
+@g hat_closed gain F88
+@oh hat_closed adsr 15 7 7 27
+
+A V122 p56 E1 r%52 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%43 V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 @ab o4 a%22 r%4 o5 c%22 r%4 d%22 r%4 e%22 r%4 g%22 r%4 e%26 & {e a}%51 r%1 V+16 a%113 V-16
+B V120 p64 r%52 @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%22 g%10 r%3 a%17 r%9 f%22 r%4 f%10 r%3 o3 f%9 r%30 o2 f%17 r%9 g%22 r%4 g%10 r%3 o3 g%9 r%30 o2 g%17 r%9 a%113
+C V140 p64 r%52 @k s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13
+D V255 p78 r%52 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13
+E V185 p60 E1 r%52 @c r%52 s0,%13 r%91 s0,%13 r%91 s0,%13 r%91 s0,%13 r%13 s0,%13 s0,%13 s0,%13 r%91 s0,%13
+F V200 p74 E1 r%52 @st r%26 o3 a%11 r%54 a%11 r%132 a%11 r%54 a%11 r%28 o4 d%11 r%54 d%11 r%2 o3 a%30 r%74 a%22
+G V26 p40 E1 D+10 r%52 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%43 V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 @ab o4 a%22 r%4 o5 c%22 r%4 d%22 r%4 e%22 r%4 g%22 r%4 e%26 & {e a}%51 r%1 V+16 a%113 V-16

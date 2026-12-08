@@ -1,0 +1,160 @@
+#Title Race M - Tidewater Squelch
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 208
+#Timer 67
+
+; A night street circuit (in the preview, heard on NEON HARBOR): a race loop in the
+; manner of early-1990s acid techno.  137.8 BPM (a tick is 8.375 ms), straight
+; sixteenths, A minor.  One beat of pick-up (the hook's slide, rising into bar 1; the
+; game brings a new song's level up over its first quarter of a second), then a 32-bar
+; loop (55.7 s) with the kick and the hook in its first bar.
+;
+; THE HOOK is one two-bar acid-synth figure, the same notes all the way round:
+;   bar 1   A . . C A . G .   (a rest: beat three is empty)   . . . E'- - . D C
+;   bar 2   A . . C A . G .   E . G E   and then
+;           v1  the last note is clipped: a beat of open space
+;           v2  a slide, E up to A, through that same beat
+; and both come home on the same downbeat (the next A).  v1 and v2 alternate: the split
+; and the merge.  The high E, pushed a sixteenth ahead of beat four, is the one accent.
+;
+; ONE SYNTH TONE, TWO SAMPLES.  @am is the tone with its filter nearly shut, @ab the
+; same tone with the filter snapped open (tools/fgt/acid_voices.py).  The hook's colour
+; is which notes take @ab:  level 0  the accent only;  level 1  the accent and the C;
+; level 2  every note but three.  The phrase never changes; its colour does.
+;
+;   bars  1- 4  A   kick, hook (level 0), off-beat hats; the bass from bar 3
+;   bars  5- 8  A'  claps on two and four, the hats' sixteenth; hook level 1
+;   bars  9-12  B   the chord stabs (Am7, off the beat); hook level 1, then 2
+;   bars 13-16  C   the lift: the bass to F, then G (the stab is Am7 over F, Dm7 over
+;                   G); hook level 2, open hats: the brightest the figure gets
+;   bars 17-20  C'  home on A with everything: a third stab under the accent's tail
+;   bars 21-24  D   the filter shut again: kick, bass, hook level 0; claps and stabs
+;                   come back in bar 23
+;   bars 25-28  E   the climb: the bass on D, D, F, G; hook level 1
+;   bars 29-32  F   everything, level 2.  In bar 32 the kick, the bass, the hats and
+;                   the stab stop after beat two: the acid figure alone (E . G E and
+;                   the slide) for two beats, and the kick lands on bar 1
+;
+; A the hook   B bass (dry)   C kick (dry)   D hats (dry)   E claps   F chord stabs
+; G the hook again, a few cents sharp and quiet (bars 13-20 and 29-32)
+; H ghost hats between the sixteenths (the same bars)
+; (G and H are ducked by sound effects -- the engine note holds one of them for the
+; whole race -- so nothing structural is on them.)
+;
+; The echo is 112 ms, a sixteenth at this tempo to 3 ms, through a low-pass filter: the
+; hook's repeats fall on the grid, darker each time.  Kick, bass and hats are dry.
+
+#EchoLength 112
+#EchoVolume 24
+#EchoFeedback 46
+#FirFilter 44 36 24 14 6 4 0 0
+
+@am acid_muted adsr 15 5 5 12
+@ab acid_bright adsr 15 3 6 10
+@bs acid_muted adsr 15 7 6 19
+@st acid_stab adsr 15 4 6 18
+@k kick
+@c clap gain F127
+@h hat_closed gain F127
+@g hat_closed gain F88
+@oh hat_closed adsr 15 7 7 27
+
+; ---- the hook: h<version><level>, two bars each
+!h10 @am o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @ab V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
+!h11 @am o4 a%20 r%19 @ab o5 c%10 r%3 @am o4 a%20 r%6 g%22 r%43 @ab V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 o4 a%20 r%19 @ab o5 c%10 r%3 @am o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
+!h12 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%43 V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%4 e%22 r%4 @am g%10 r%3 @ab e%8 r%57
+!h20 @am o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @ab V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%13 & {e a}%51 r%1
+!h21 @am o4 a%20 r%19 @ab o5 c%10 r%3 @am o4 a%20 r%6 g%22 r%43 @ab V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 o4 a%20 r%19 @ab o5 c%10 r%3 @am o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%13 & {e a}%51 r%1
+!h22 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%43 V+16 o5 e%36 V-16 r%3 @am d%10 r%3 c%10 r%3 @ab o4 a%20 r%19 o5 c%10 r%3 @am o4 a%20 r%6 @ab g%22 r%4 e%22 r%4 @am g%10 r%3 @ab e%13 & {e a}%51 r%1
+; ---- the bass, one bar on A
+!bx @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%35 a%17 r%9
+!by @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%22 g%10 r%3 a%17 r%9
+!bz @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%9 o3 c%17 r%9 o2 a+%17 r%9
+!bh @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%108
+; ---- the stab, one bar on A (Am7)
+!sa @st r%26 o3 a%16 r%49 a%16 r%101
+!sb @st r%26 o3 a%16 r%49 a%16 r%62 a%16 r%23
+!sh @st r%26 o3 a%16 r%49 a%16 r%101
+; ---- drums
+!k1 @k s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%39
+!k3 @k s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%13 s0,%13 r%13
+!k2 @k s0,%13 r%39 s0,%13 r%143
+!c1 @c r%52 s0,%13 r%91 s0,%13 r%39
+!c2 @c r%52 s0,%13 r%91 s0,%13 r%26 s0,%13
+!c3 @c r%52 s0,%13 r%143
+!ha r%26 @h s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13 r%13
+!hb r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13
+!hc r%13 @g s0,%13 V90 @oh N29,%22 V255 r%17 @g s0,%13 V90 @oh N29,%22 V255 r%17 @g s0,%13 V90 @oh N29,%22 V255 r%17 @g s0,%13 V90 @oh N29,%22 V255 r%4
+!hh r%26 @h s0,%13 @g s0,%13 r%26 @h s0,%13 @g s0,%13 r%104
+!hf r%39 @g s0,%13 r%39 s0,%13 r%39 s0,%13 r%39 s0,%13
+
+A V122 p56 E1
+A @am {o4 e a}%51 r%1
+A L
+A !h10 !h20  !h11 !h21
+A !h11 !h22
+A !h12 !h22  !h12 !h22
+A !h10 !h20
+A !h11 !h21
+A !h12 !h22
+
+B V120 p64
+B r%52
+B L
+B r%416 _0 !by !bx  !by !bx !by !bz
+B !by !bx !by !bz
+B _-4 !bx !bx _-2 !by !by  _0 !by !bx !by !bz
+B !by !bx !by !bz
+B _+5 !by !by _-4 !bx _-2 !by
+B _0 !by !bx !by !bh
+
+C V140 p64
+C r%52
+C L
+C [!k1 ]7 !k3
+C [!k1 ]7 !k3
+C [!k1 ]7 !k3
+C [!k1 ]7 !k2
+
+D V255 p78
+D @g s0,%13 s0,%13 s0,%13 s0,%13
+D L
+D [!ha ]4 [!hb ]8
+D [!hc ]8
+D [!ha ]2 [!hb ]6
+D [!hc ]3 !hh
+
+E V185 p60 E1
+E r%52
+E L
+E r%832 [!c1 ]3 !c2
+E [!c1 ]3 !c2  [!c1 ]3 !c2  [!c1 ]3 !c2
+E r%416 !c1 !c2
+E [!c1 ]3 !c2  [!c1 ]3 !c3
+
+F V200 p74 E1
+F r%52
+F L
+F r%1664
+F _0 [!sa ]4
+F !sa !sa _+5 !sa !sa  _0 [!sb ]4
+F r%416 !sa !sa
+F _+5 !sa !sa _0 !sa _+5 !sa
+F _0 [!sb ]3 !sh
+
+G V26 p40 E1 D+10
+G r%52
+G L
+G r%2496
+G !h12 !h22  !h12 !h22
+G r%1664
+G !h12 !h22
+
+H V110 p50
+H r%52
+H L
+H r%2496
+H [!hf ]8
+H r%1664
+H [!hf ]3 r%208

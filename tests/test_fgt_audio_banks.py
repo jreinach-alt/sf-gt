@@ -331,7 +331,7 @@ def bank_library_wavs(bank: dict, song: str) -> dict:
 
 
 def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
-    """All eleven songs and the twelve stings (each race bank's own `win` and
+    """All twelve songs and the fourteen stings (each race bank's own `win` and
     `lose`), each asked for through US_SONG_NEXT (the game's own path), read
     in the audio CPU's RAM once the driver plays it: the bank's common data
     (the compiler's, with the compiler; else the committed export's), every
@@ -353,7 +353,7 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
         for b, rows, out in AB.build_layout():
             compiled[b["name"]] = (Path(out) / "common.bin").read_bytes()
     plan = []                                     # (song, the bank it must play in, a sting?)
-    for r in ("race_a", "race_b", "race_c", "race_d", "race_e", "race_f"):
+    for r in ("race_a", "race_b", "race_c", "race_d", "race_e", "race_f", "race_m"):
         plan += [(r, r, False), ("win", r, True), ("lose", r, True)]
         if r == "race_c":
             plan += [("title", "title", False)]
@@ -384,7 +384,7 @@ def test_each_song_plays_over_its_banks_samples_in_audio_ram(built):
             dsp = bytes(s.m.read_bytes(MemoryType.SpcDspRegisters, 0, 128))
             bank1 = s.m.read_bytes(W, s.at("ES_TAD_BANKS"), 1)[0]
             seen.append((song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp))
-    assert len(seen) == 9 + 12                  # nine songs (the stings counted below) + twelve stings
+    assert len(seen) == 10 + 14                 # ten songs (the stings counted below) + fourteen stings
     srcns = {}
     for song, bank, sting, ram, before, bank0, bank1, states, ram0, dsp in seen:
         bi = names.index(bank)

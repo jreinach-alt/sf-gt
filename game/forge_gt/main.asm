@@ -1696,11 +1696,16 @@ fgt_riv_other:
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).
+; PREVIEW ONLY: NEON HARBOR (circuit 2) plays `race_m`, the acid-techno song
+; written for a circuit that is not in the game yet, so that it can be heard
+; in a real race. NEON HARBOR's own song, `race_b`, is still in the ROM (its
+; bank and its id unchanged); the song moves to its own circuit when that
+; circuit lands, and this row goes back to Song::race_b.
 fgt_track_song:
-    .byte Song::race_a, Song::race_e, Song::race_b
+    .byte Song::race_a, Song::race_e, Song::race_m
     .byte Song::race_c, Song::race_f, Song::race_d
     ; (revisits) a revisit layout races to its circuit's song
-    .byte Song::race_a, Song::race_e, Song::race_b
+    .byte Song::race_a, Song::race_e, Song::race_m
     .byte Song::race_c, Song::race_f, Song::race_d
 .assert FGT_N_TRACKS = 12 && FGT_N_CIRCUITS = 6, error, "fgt_track_song: one song a circuit, indexed by layout"
 ; =============================================================================

@@ -395,7 +395,7 @@ def voices_key_on(s, what: str, frames=240):
 
 
 def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built, tmp_path):
-    """From the page: a piece from each of the eight banks (TITLE, RESULTS,
+    """From the page: a piece from each bank a piece plays in (TITLE, RESULTS,
     each circuit's race song) and two stings each in another bank than the
     one loaded (WIN SAKURA RING after GRAND CIRCUIT's race, LOSE SUNSET BAY
     after it): A shows LOADING while the loader runs and PLAYING once the
@@ -435,7 +435,12 @@ def test_every_bank_plays_its_pieces_b_stops_and_home_gets_its_music_back(built,
             played_banks.add(bank)
             if n == 0:
                 s.screenshot(shots / "page_playing_title.png")
-        assert played_banks == set(names), f"banks not played: {set(names) - played_banks}"
+        # PREVIEW ONLY: NEON HARBOR plays `race_m` (tests/test_forge_gt_audio.py
+        # CIRCUIT_SONG), so no piece of the page reaches its own song's bank,
+        # `race_b`, which is still in the ROM. When the new circuit lands and
+        # NEON HARBOR has `race_b` back, this is `set(names)` again.
+        unreached = {"race_b"} - {b for _k, _c, _s, b in ps}
+        assert played_banks == set(names) - unreached, f"banks not played: {set(names) - unreached - played_banks}"
         # ---- A again: the same piece loads again ---------------------------
         log = press_and_watch(s, "LOSE SUNSET BAY again")
         assert not any(st in (0x7B, 0x7D) for st, _t in log), "the restart reloaded the bank"

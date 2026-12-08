@@ -2,7 +2,9 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), twelve songs (the twelfth, `race_m`, a stand-in
+that only gives the song its id: the song itself plays from
+`songs/race_m`), 44 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
@@ -21,7 +23,11 @@ library (`library/`):
   RIDGE's guitar-pop song with its own two stings, int27, the owner's choice,
   `songs/race_e/CHANGES.md`; `race_b`: NEON HARBOR's dark synth-pop song with
   its own two stings, int29, the owner's choice,
-  `songs/race_b/CHANGES.md`).
+  `songs/race_b/CHANGES.md`). A seventh race song, `race_m`, is a PREVIEW:
+  an early-1990s acid-techno song with its own two stings, in a ninth bank,
+  written for a circuit that is not in the game yet and heard on NEON HARBOR
+  until it is (`songs/race_m/CHANGES.md`; four voices derived from the
+  library, `library/README.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -272,6 +278,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
+| `race_m` | race | `race_m` / `win` / `lose` | 22,457 | 1,370 / 504 / 210 | 14,336 / 14,336 / 14,336 | 23,045 / 23,911 / 24,205 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -279,11 +286,15 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
+With the preview's ninth bank, `race_m`: 360,313 B compiled, 122,442 B in
+ROM (24.5 KB more compiled, 7.9 KB more of ROM: the bank's effects are
+bytes the other race banks already hold). Windows 1-2 are full and 121-124
+hold 57,169 of their 131,072 B; no window, size or mapping changes.
 
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,218 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `race_m`'s stand-in, +33 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
@@ -315,6 +326,9 @@ Per song (`tad-compiler` checks each; all fit):
 | `results` | 630 | 12,288 (96 ms) | 51,788 | 13,748 |
 | `race_e` | 1,382 | 12,288 (96 ms) | 52,540 | 12,996 |
 | `race_f` | 1,486 | 10,240 (80 ms) | 50,596 | 14,940 |
+
+(`race_m` in this project is the stand-in that gives the song its id, a
+one-note file: it is not a song anyone hears, and is left out of the table.)
 
 The tightest song (`race_b`) leaves 8.9 KiB (the engine voices took 5.5 KiB
 of what the ladder's one sample left, the rivals' pack and effects 2.5 KiB
@@ -364,7 +378,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms) and the
-  new `race_b` (9.25 ms) are written to the same rule.
+  new `race_b` (9.25 ms) are written to the same rule, and so is the
+  preview's `race_m` (8.375 ms).
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -402,10 +417,20 @@ song's figures moved by exactly that — the songs are unchanged.)
   |---|---|---|
   | 0 | SUNSET BAY — coast road at sunset | `race_a` |
   | 1 | PINE RIDGE — mountain road, pine forest | `race_e` |
-  | 2 | NEON HARBOR — night city docks | `race_b` |
+  | 2 | NEON HARBOR — night city docks | `race_m` |
   | 3 | RED MESA — desert canyon | `race_c` |
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
+
+  **PREVIEW ONLY: NEON HARBOR's row.** `race_m` (bank `race_m`, the last
+  bank; song id 12, the last id) is an early-1990s acid-techno race song
+  written for a circuit that is not in the game yet. For the preview ROM it
+  is pointed at NEON HARBOR so that it can be heard in a real race with the
+  real effects. NEON HARBOR's own song, `race_b`, is still in the ROM, its
+  bank and id unchanged; no circuit plays it in this preview. The song moves
+  to its own circuit when that circuit lands, and this row goes back to
+  `race_b` (`game/forge_gt/main.asm` `fgt_track_song`, and the same map in
+  `tests/test_forge_gt_audio.py`).
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -428,6 +453,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
+| `race_m` | 138, A minor | 1-beat pick-up + 55.7 s loop | night street circuit (the acid-techno song; a preview, on NEON HARBOR for now) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -548,6 +574,31 @@ an inner line and the trumpet answers the singer's long notes with the riff.
 Then four bars of the hook on the horn with the band dropped out, a four-bar
 build to E9, the last chorus in A major, and one bar of G9 that turns the
 song back to the riff's C.
+
+**`race_m`** — an early-1990s acid-techno race loop (a PREVIEW: written for
+a circuit that is not in the game yet, heard on NEON HARBOR until it is;
+`songs/race_m/CHANGES.md`). 137.8, A minor: one beat of pick-up, then a
+32-bar loop with the kick and the hook in its first bar. The hook is one
+two-bar acid-synth figure, the same notes all the way round: A . . C A . G .,
+a rest where beat three should be, a high E pushed a sixteenth ahead of beat
+four (the one accent), D C; then A . . C A . G . E . G E, which ends one of
+two ways, turn about: clipped, leaving a beat of open space, or with a slide
+from E up to A through that same beat. Both land on the same downbeat. The
+synth is one tone in two samples, its filter nearly shut or snapped open
+(`library/README.md`), and the form is which notes take the bright one: the
+accent only; the accent and the C; then nearly every note for the lift over
+F and G (bars 13-16) and the return to A (17-20); shut again; a climb over
+D - D - F - G; and everything for the last four. Under it a four-on-the-floor
+kick (the library's, overdriven), claps on two and four, off-beat hats with a
+sixteenth after each, a bass on the muted tone that never lands on a kick,
+and a short minor-seventh chord stab on the "and" of one and the "a" of two.
+In bar 32 everything but the acid figure stops for two beats, and the kick
+lands on bar 1. The echo is 112 ms, a sixteenth at this tempo, on the hook,
+the stabs and the claps. Its `win` (the hook's first bar with the filter
+open, a climb over F and G, the slide carried up to a held high A, a cold
+stop) and `lose` (half-time, the filter shut, the slide turned downward
+twice, the bass settling through the flat second) are written in the same
+key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 
