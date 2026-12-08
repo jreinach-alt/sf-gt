@@ -3054,10 +3054,54 @@ bytes at `fgtr_rescue_now`'s head and two thunks).
   always was.
 - **A rival is never on water**: it runs along its baked line; a way round
   is refused where the floor across from it is water (`fgtl_froad`), and a
-  push moves it a bounded way and eases back
-  (`test_a_rival_pushed_at_the_water_stays_on_its_line`). No rival reads the
-  floor for this.
-- **Not built:** the water does not shimmer.
+  shove moves it a bounded way and it eases back to its line — never
+  stopped, never teleported, no place given away
+  (`test_a_rival_shoved_toward_the_water_eases_back_to_its_line`: the
+  player's car put alongside on the causeway and steered into it). No rival
+  reads the floor for this.
+- **No fish-out after the flag** (phase 3a, audit p2 G3): the car driving
+  itself home under the FINISH banner went into the reservoir once — a fade
+  to black at the moment of victory and a lost NMI. `fgtw_tick` starts no
+  new sequence once `US_PHASE` is 2 or more.
+- **Water-side corners carry a margin** in the path's advised speed
+  (`tracks_convert.py` `WATER_MARGIN` 0.85 of the reference grip where water
+  lies across the floor within the road's half width + 24 texels and the line
+  is under the 6.0 cap): a car following the line at its advised speed ran
+  wide over the kerb into the water at waypoints 25, 108..110 and 148. 122 of
+  the dam's 197 advised speeds are 4-8 % lower; no other layout changes.
+  (`test_the_run_home_after_the_flag_stays_on_the_road`.)
+- **The shimmer** (phase 3a): the materials named `water_hi1` / `water_hi2`
+  (their palette slots exported BY NAME: `FGT_TRACK<t>_SHIM`) swap every 16
+  race ticks; the race NMI stub's tail writes the four CGRAM bytes (26 B of
+  ROM0); water layouts only (`test_the_dams_water_shimmers_and_nothing_else_moves`).
+- **START in the fade is not taken** (phase 3a, audit p2 W1): `fgpm_tick_far`
+  refuses START while `US_FISH` is non-zero — the pause panel used to stand
+  on a dimmed or, on the black tick, a forced-blank screen
+  (`test_start_in_the_fade_never_pauses_on_a_dark_picture`).
+- **`frame_scan.py` tells the fade's black tick from an overrun** (audit p2
+  G1): a frame not counted on the tick that took the sequence through black
+  is a designed blank, listed apart; "dropped" is only an overrun.
+
+### 3.6a The streamer stages over its own window (phase 3a, audit p2 T1)
+
+`fgt_stream.asm` walks the window's staged-through centre (`ST_LAST_*`)
+toward the camera's (`ST_CAM_*`) a tile at a time, rows first, at most
+`US_SMAX` slices an axis. Each entering row used to be staged over the
+CAMERA's columns and each column over the camera's rows. On a frame that
+stages only some slices (the rescue's ease: one an axis; `FGTS_ONE`: a PAL
+two-tick or a late frame) the camera ran ahead of the window on the lagging
+axis, so the row's span went one tile past the window and wrote the window's
+trailing corner with the tile 128 cells on — usually gone a frame later, but
+kept if the window then stepped back on that axis (the audit drove to it: on
+screen 162 frames), and in a race on NTSC as runs of 8 frames, 1-15 wrong
+cells (ROOKIE CUP 3's whole-race A/B). Now each slice is staged over the
+window itself (`ST_LAST_TX` for a row's columns, `ST_LAST_TY` for a column's
+rows): two operands, the same size, no new work. Rows are staged before the
+column walk and the VBlank drains rows before columns, so a row's cell in a
+column entering the same frame is overwritten by that column: the map equals
+the window every frame (`test_the_stream_window_holds_every_cell_of_itself_while_it_catches_up`;
+the whole 128x128 map every frame on all twelve layouts, both consoles,
+0 wrong — HANDOFF §6.3).
 
 ### 3.7 The minimap's scale
 
