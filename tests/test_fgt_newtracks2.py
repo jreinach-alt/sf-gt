@@ -1,0 +1,460 @@
+"""SUPERFORGE GT — the new tracks, phase 2: water, the rescue that reseeds, and
+the road physics profiles (docs/fgt/newtracks_spec.md D4, D5, §7 A7, A8, A11).
+
+runtime: ~12 min (one emulator at a time).
+
+What each test READS is in its docstring, with the user-visible invariant it
+holds (the spec's A11): the floor's window in VRAM against the world in ROM,
+the brightness the NMI commits, the car's fields tick by tick against the
+Python model, race ticks between two waypoints. The first circuits' rescue
+is held where it always was (tests/test_forge_gt_race_rules.py and
+test_fgt_newtracks.py's strict-gate tests); this module adds what phase 2
+built on the layouts whose flags ask for it.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SUPERFORGE / "tests"))
+sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
+
+import fgt_drive as D  # noqa: E402  (the emulator core loads here: BEFORE numpy)
+from fgt_drive import Session, W  # noqa: E402
+import numpy as np  # noqa: E402
+import fgt_newtracks as N  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
+from fgt_model import Rows, levels, slot, mirror  # noqa: E402
+
+INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
+EV_WALL, EV_CONTACT, EV_RESCUE = 1 << 5, 1 << 6, 1 << 9
+SURF_WATER = 8
+DAM, ICE, COBBLE, RUNWAY = 9, 10, 7, 6          # the events
+FISH_BLACK, FISH_END, FISH_TICKS = 8, 16, 120   # fgt_water.asm FGTW_BLACK / _END / _TICKS
+COST = (3.0, 4.0)                               # s: the owner's window for a fish-out (spec D4, A7)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def built():
+    D.build()
+    src = (SUPERFORGE / "engine" / "features" / "fgt_floor" / "fgt_water.asm").read_text()
+    for name, v in (("FGTW_BLACK", FISH_BLACK), ("FGTW_END", FISH_END), ("FGTW_TICKS", FISH_TICKS)):
+        assert f"{name} = {v}" in " ".join(src.replace("=", " = ").split()), f"fgt_water.asm's {name} is not {v}"
+
+
+def brightness(r: N.Race) -> int:
+    """INIDISP's shadow: what the NMI commits to the screen (scene_mgr)."""
+    return r.m.read_bytes(W, r.g.sym("ES_SM_NMI")["start"] + 1, 1)[0]
+
+
+def window_diff(r: N.Race) -> int:
+    """Cells of the whole 128 x 128 stream window in VRAM that are not the
+    world's (the layout's map in ROM), round the streamer's own centre."""
+    f = r.floor
+    tx, ty = r.window()
+    n = N.STREAM_WIN
+    want = np.roll(np.roll(f.map, n - ty, axis=0), n - tx, axis=1)[:2 * n, :2 * n]
+    got = np.roll(np.roll(r.vram_map(), n - (ty & 127), axis=0), n - (tx & 127), axis=1)
+    return int((want != got).sum())
+
+
+def water_places(f: N.Floor, n: int = 5) -> list:
+    """(waypoint, side, texels): places spread round the lap where water is
+    within 70 texels of the centre line across the road with no wall first."""
+    out = []
+    for i in range(30, len(f.path) - 20, 2):
+        x, y, h = f.waypoint(i)
+        th = h * 2 * math.pi / 256
+        for side in (1, -1):
+            for d in range(20, 70, 4):
+                c = f.code(x + math.cos(th) * d * side, y + math.sin(th) * d * side)
+                if c == SURF_WATER:
+                    if not out or i - out[-1][0] > len(f.path) // (n + 2):
+                        out.append((i, side, d))
+                    break
+                if c == 4:
+                    break
+    return out[:n]
+
+
+def pass_ticks(r: N.Race, i: int, side: int, dunk: bool) -> tuple:
+    """Race ticks from waypoint i - 3 to waypoint i + 14 for the sweep's
+    driver started six waypoints before i at 70 % of the line's advised
+    speed — with `dunk`, steered into the water at i (and left to the driver
+    again once the fish-out has begun). Returns (ticks, fish-outs, the car's
+    waypoint when it went in, its waypoint when it was put back)."""
+    f = r.floor
+    x, y, h = f.waypoint(i - 6)
+    r.put(x, y, h, speed=int(f.path[i - 6][3] * 8 * 0.7), wp=i - 7)
+    st = N.driver_state("sweep")
+    t0 = t1 = None
+    nf = was = 0
+    wp_in = wp_out = None
+    for _ in range(2400):
+        cars = r.g.cars()
+        pad, _b = N.FS.pad_for(r.g, cars, f.path, st)
+        c = cars[0]
+        if dunk and not nf and c["WP"] >= i - 1:
+            pad = {"b": True, ("right" if side > 0 else "left"): True}
+        tk = r.g.race("US_TICKS")
+        before = c
+        r.step(1, **pad)
+        now = r.word("US_FISH")
+        c = r.car()
+        if now and not was:
+            nf += 1
+            wp_in = before["WP"]
+        if was == FISH_BLACK and now != FISH_BLACK:
+            wp_out = c["WP"]
+        was = now
+        if t0 is None and c["WP"] >= i - 3:
+            t0 = tk
+        if c["WP"] >= i + 14 and (nf or not dunk) and not now:
+            t1 = r.g.race("US_TICKS")
+            break
+    assert t0 is not None and t1 is not None, f"waypoint {i}: the run never reached waypoint {i + 14}"
+    return t1 - t0, nf, wp_in, wp_out
+
+
+# =============================================================================
+# A7. Water
+# =============================================================================
+def test_falling_in_the_water_always_costs_seconds_and_never_gains_ground():
+    """A11: "falling in the water always costs seconds". On GREYWALL DAM, at
+    five places spread round the lap, the same run twice from the same place
+    and speed to the same waypoint seventeen on: clean, and steered into the
+    water. READS: race ticks (US_TICKS) at the two waypoints; US_FISH; the
+    car's waypoint. The fish-out costs between 3.0 and 4.0 s against the
+    clean pass at every place (the owner's window: measured 3.05 .. 3.83);
+    it happens once; and the car is put back at a waypoint no further on
+    than the one it had reached when it went in (it never gains ground)."""
+    with N.Race(event=DAM) as r:
+        f = r.floor
+        assert f.lflags & 4 and (f.surf == SURF_WATER).any()
+        r.green()
+        places = water_places(f)
+        assert len(places) >= 3, places
+        seen = []
+        for i, side, d in places:
+            clean, nf0, _a, _b = pass_ticks(r, i, side, False)
+            wet, nf, wp_in, wp_out = pass_ticks(r, i, side, True)
+            seen.append((i, clean, wet, nf, wp_in, wp_out))
+            assert nf0 == 0, f"waypoint {i}: the clean run fell in"
+            assert nf == 1, f"waypoint {i}: {nf} fish-outs"
+            assert wp_out is not None and wp_out <= wp_in, f"waypoint {i}: put back at {wp_out}, went in at {wp_in}"
+            cost = (wet - clean) / 60.0
+            assert COST[0] <= cost <= COST[1], f"waypoint {i}: the fish-out cost {cost:.2f} s ({clean} -> {wet} ticks)"
+    print("fish-out cost, s, by place:", [(i, round((w - c) / 60.0, 2)) for i, c, w, *_ in seen])
+
+
+def test_the_fish_out_is_a_fade_a_reseeded_floor_and_a_held_car():
+    """The sequence, a tick at a time (fgt_water.asm). The car is driven off
+    the causeway into the water. READS, every frame: US_SRAW (the floor's own
+    code under the car), US_FISH, the brightness shadow the NMI commits, the
+    car's position and speed, US_RHOLD; and at the end the WHOLE stream
+    window in VRAM against the world, plus the visible floor
+    (assert_floor_matches_world). Holds: it starts on the tick the car's
+    centre is on water and not before; the car stands from then on; the
+    picture goes down 13, 11 .. 1 and is forced blank at black; the car is
+    then on the road at rest on the centre line; the picture comes back 1,
+    3 .. 15; throttle does nothing until 120 ticks from the splash, and then
+    the car pulls away; no cell of the window is stale. A11: the user sees a
+    splash, black, the road ahead again — never a wrong tile."""
+    with N.Race(event=DAM) as r:
+        f = r.floor
+        r.green()
+        i, side, _d = water_places(f)[1]
+        x, y, h = f.waypoint(i)
+        r.put(x, y, (h + 64 * side) % 256, speed=0, wp=i - 1)
+        r.settle()
+        r.sync()
+        log = []
+        for fr in range(260):
+            tk = r.g.race("US_TICKS")
+            r.step(1, b=True)
+            c = r.car()
+            log.append(dict(fr=fr, dt=(r.g.race("US_TICKS") - tk) & 0xFFFF, fish=r.word("US_FISH"),
+                            br=brightness(r), x=c["X"], y=c["Y"], spd=c["SPD"], sraw=r.word("US_SRAW"),
+                            hold=r.word("US_RHOLD"), surf=f.code(c["X"], c["Y"])))
+            if log[-1]["fish"] == 0 and log[-1]["hold"] == 0 and any(e["fish"] for e in log) and c["SPD"] > 200:
+                break
+        stale = window_diff(r)
+        D.assert_floor_matches_world(r.s, r.layout, "after the fish-out")
+    first = next(k for k, e in enumerate(log) if e["fish"])
+    assert log[first]["sraw"] == SURF_WATER and all(e["sraw"] != SURF_WATER for e in log[:first]), \
+        "the fish-out did not start on the tick the car's centre was on water"
+    assert all(e["br"] == 15 for e in log[:first + 1]), "the picture dimmed before the splash"
+    run = log[first:]
+    # (the black tick is longer than a frame: a frame read in the middle of it
+    # shows US_FISH still at black with the screen already blanked)
+    down = [e["br"] for e in run if 1 < e["fish"] <= FISH_BLACK and not e["br"] & 0x80]
+    assert down == sorted(down, reverse=True) and down[-1] == 1 and set(down) <= {13, 11, 9, 7, 5, 3, 1}, down
+    black = [e for e in run if e["br"] & 0x80]
+    assert black, "the picture was never forced blank"
+    after = run[run.index(black[-1]) + 1:]
+    back = [e for e in after if e["fish"]]
+    up = [e["br"] for e in back if not e["br"] & 0x80]
+    assert up == sorted(up) and set(up) <= {1, 3, 5, 7, 9, 11, 13, 15} and after[len(back)]["br"] == 15, up
+    assert all(e["spd"] == 0 for e in run[1:run.index(black[0])]), "the car moved on while the picture went dark"
+    on = after[0]
+    assert on["surf"] in (0, 5) and f.off_centre(on["x"], on["y"]) < 2 and on["spd"] == 0, on
+    wx, wy, _h = f.waypoint(f.nearest_wp(on["x"], on["y"]))
+    assert (on["x"], on["y"]) == (wx, wy), "the car was not put on a waypoint"
+    # held to the end of the recovery, then away
+    ticks, held = 0, None
+    for e in run:
+        ticks += e["dt"]
+        if e["spd"] > 0 and e is not run[0] and held is None and e["fr"] > black[-1]["fr"]:
+            held = ticks
+    assert held is not None and FISH_TICKS - 2 <= held <= FISH_TICKS + 3, f"the car pulled away {held} ticks after the splash"
+    assert stale == 0, f"{stale} cells of the stream window are not the world's after the fish-out"
+
+
+def test_a_rival_pushed_at_the_water_stays_on_its_line():
+    """A7's last clause, as the kernel is: a rival follows its baked line and
+    is never ON water — a way round is refused where the floor across from
+    it is water (fgtl_froad), and a push moves it a bounded way and eases
+    back. The player's car is parked across the causeway's lane, on the
+    water's side of the rivals' line, and the field races past it for 40 s.
+    READS: every rival's position every frame against the converted floor's
+    surface. Holds: no rival's centre is ever on water, none is rescued,
+    and all five go by (their waypoints pass the blocked place)."""
+    with N.Race(event=DAM, park=False) as r:
+        f = r.floor
+        r.green()
+        i, side, d = water_places(f)[2]
+        x, y, h = f.waypoint(i)
+        th = h * 2 * math.pi / 256
+        # on the road's edge away from the water: rivals must go round on the water's side
+        bx, by = x - math.cos(th) * 10 * side, y - math.sin(th) * 10 * side
+        wet, passed = 0, set()
+        n = len(f.path)
+        for fr in range(40 * 60):
+            r.set(0, X=bx, Y=by, OX=bx, OY=by, SPD=0, SPF=0, WP=(i - 1) % n, LOST=0, STUCK=0)
+            r.step(1)
+            for k, c in enumerate(r.g.cars()[1:], 1):
+                if f.code(c["X"], c["Y"]) == SURF_WATER:
+                    wet += 1
+                if (c["WP"] - i) % n < 10:
+                    passed.add(k)
+            if len(passed) == 5 and fr > 600:
+                break
+    assert wet == 0, f"a rival's centre was on water for {wet} car-frames"
+    assert passed == {1, 2, 3, 4, 5}, f"only rivals {sorted(passed)} got past the parked car"
+
+
+# =============================================================================
+# The rescue that reseeds (spec §8): strict and water layouts only
+# =============================================================================
+def test_a_far_rescue_on_runway_27_fades_and_leaves_no_stale_tile():
+    """Phase 1's open defect: a strict-gate rescue can fetch the car from far
+    across open concrete, and the streamer, sliding its window there slice
+    by slice, left tiles of the old place in the picture. The car is driven
+    straight off the course, flat out, for four seconds. READS: CAR_LOST,
+    US_FISH, the brightness shadow, the car's place, and after the picture
+    is back the WHOLE stream window in VRAM against the world (and the
+    visible floor). Holds: OFF COURSE's rescue comes at 240 ticks, behind a
+    fade (never a teleport in a lit picture: the car is still where it was
+    while the picture goes dark), the car returns to the course at rest, the
+    cones' list is empty, and not one cell of the window is stale."""
+    with N.Race(event=RUNWAY) as r:
+        f = r.floor
+        r.green()
+        x, y, h = f.waypoint(30)
+        r.put(x, y, (h + 64) % 256, speed=600, wp=29)
+        log = []
+        for fr in range(700):
+            r.step(1, b=True)
+            c = r.car()
+            log.append((c["X"], c["Y"], c["LOST"], r.word("US_FISH"), brightness(r), c["SPD"]))
+            if log[-1][3] == 0 and r.word("US_RHOLD") == 0 and any(e[3] for e in log) and c["SPD"] > 100:
+                break
+        stale = window_diff(r)
+        knocked = r.knocked()
+        D.assert_floor_matches_world(r.s, r.layout, "after the far rescue")
+    first = next(k for k, e in enumerate(log) if e[3])
+    assert log[first - 1][2] >= INC["FGT_STRICT_TICKS"] - 2, f"the rescue began at CAR_LOST {log[first - 1][2]}"
+    far = math.hypot(log[first][0] - x, log[first][1] - y)
+    assert far > 500, f"the car was only {far:.0f} texels off when it was rescued"
+    dark = [e for e in log[first:] if e[3] and e[3] <= FISH_BLACK and not e[4] & 0x80]
+    assert all(math.hypot(e[0] - log[first][0], e[1] - log[first][1]) < 16 for e in dark), \
+        "the car was moved while the picture was still lit"
+    assert any(e[4] & 0x80 for e in log), "no forced blank"
+    end = log[-1]
+    assert f.off_centre(end[0], end[1]) < 20 and f.code(end[0], end[1]) in (0, 5, 10)
+    assert stale == 0 and not knocked, (stale, knocked)
+
+
+@pytest.mark.parametrize("event", [0, 8], ids=["sunset-bay", "maple-knot"])
+def test_a_rescue_on_a_layout_without_strict_gates_or_water_is_what_it_was(event):
+    """The gate at fgtr_rescue_now's head says "now" on every layout whose
+    flags are neither strict nor water. SELECT is pressed with the car off
+    the line. READS: the car's place and speed, US_FISH and the brightness
+    shadow on the frames round it. Holds: the car is on the centre line at
+    rest on the very next tick (no fade: US_FISH stays 0, brightness 15)."""
+    with N.Race(event=event) as r:
+        f = r.floor
+        assert not f.lflags & 5
+        r.green()
+        x, y, h = f.waypoint(20)
+        th = h * 2 * math.pi / 256
+        r.put(x + math.cos(th) * 14, y + math.sin(th) * 14, h, speed=300, wp=19)
+        r.step(2)
+        r.step(1, select=True)
+        seen = []
+        for _ in range(6):
+            r.step(1)
+            c = r.car()
+            seen.append((c["X"], c["Y"], c["SPD"], r.word("US_FISH"), brightness(r)))
+    assert all(e[3] == 0 and e[4] == 15 for e in seen), seen
+    assert f.off_centre(seen[0][0], seen[0][1]) < 2 and seen[0][2] == 0, seen[0]
+
+
+# =============================================================================
+# A8. The road physics profiles
+# =============================================================================
+EXERCISE = [(150, {"b": True}), (30, {"b": True, "right": True}),
+            (20, {"b": True}), (45, {"right": True}),
+            (25, {"b": True, "left": True}), (12, {"y": True, "left": True}),
+            (40, {"b": True}), (18, {"b": True, "a": True, "right": True}),
+            (30, {"b": True, "right": True}), (120, {"y": True})]
+
+
+@pytest.mark.parametrize("event, profile, model, parts", [
+    (COBBLE, 1, 5, ()), (COBBLE, 1, 0, (9, 10, 11)), (ICE, 2, 7, ()), (ICE, 2, 5, (11, 14)), (RUNWAY, 0, 5, ())],
+    ids=["cobble-meridian", "cobble-pico+tyres", "ice-aegir", "ice-meridian+tyres+brakes", "tarmac-meridian"])
+def test_every_tick_on_cobble_and_ice_follows_the_model(event, profile, model, parts):
+    """A8: the ROM and the Python model (tests/fgt_model.py mirror, with
+    Rows(profile=): the profile's grip table, the pull's and brakes' eighths
+    and its slide angles from tools/fgt/gen_game_data.py PROFILE) agree tick
+    for tick — the tuning test's exercise (a launch, held sweeps, braking
+    into a turn, a handbrake slide and its recovery, a stop) from the grid
+    of SEVEN ARCHES and of ICE MIRROR. READS: the car's speed, speed
+    fraction, heading and direction of travel after every tick, and the
+    arm's US_PHYS record against the generator's. A tick with a wall or a
+    car in it is not the model's; 300 or more must be. And the exercise
+    shows what the road is (A11): on ice the nose leads the direction of
+    travel by 20 degrees or more and never by more than 45; on cobble by 7
+    at the most under steering alone."""
+    lv = levels(model, parts)
+    T = Rows(lv, model, slot(model, parts), profile=profile)
+    with Session() as s:
+        s.g.boot_to_home()
+        s.g.poke_career(credits=0, model=model, parts=sum(1 << p for p in parts), prog=11)
+        s.g.enter_event(event)
+        while s.g.race("US_PHASE") == 0:
+            s.m.advance(1)
+        D.rivals_away(s)
+        assert CAT.track_profile(s.g.g8("US_TRACK")) == profile
+        w = CAT.profile_words(profile)
+        _b, off = CAT.tables()
+        key = CAT.profile_key(profile)
+        want = [off["GRIP" + key], off["AISPD" + key]] + [w[k] for k in (
+            "PULL", "BRAKE", "CAP", "HOLD", "HOLD1", "BACK", "FREE", "MAX", "SQUEAL", "SMOKE", "RUMBLE", "OFFFX")]
+        assert [s.u16("US_PHYS", "race", off=2 * k) for k in range(14)] == want, "US_PHYS is not the profile's record"
+        joy_at = s.at("ES_INP_CUR")
+        after = s.g.cars()[0]
+        assert after["BRAKE"] == T.brake
+        checked, trace = 0, []
+        for frames, pad in EXERCISE:
+            for _ in range(frames):
+                before = after
+                s.m.advance(1, pad1=pad)
+                after = s.g.cars()[0]
+                joy = s.m.read_u16(W, joy_at)
+                ev = s.g.race("US_EV")
+                trace.append((after, joy))
+                if ev & (EV_WALL | EV_CONTACT | EV_RESCUE | N.EV_CONE) or s.u16("US_FISH", "race"):
+                    continue
+                got = {k: after[k] for k in ("SPD", "SPF", "H", "VD")}
+                wantt = mirror(before, joy, T)
+                assert got == wantt, (f"tick {len(trace)}: from SPD {before['SPD']} H {before['H']} VD {before['VD']} "
+                                      f"SURF {before['SURF']} joy {joy:04x} the model gives {wantt}, the ROM {got}")
+                checked += 1
+    assert checked >= 300, f"only {checked} ticks were free of contact"
+    slip = [abs(((a["H"] - a["VD"] + 32768) & 65535) - 32768) for a, _j in trace]
+    hand = next((k for k, (_a, j) in enumerate(trace) if j & (1 << 7)), len(trace))   # (before the handbrake's slide)
+    steer_only = [sl for sl, (a, j) in list(zip(slip, trace))[:hand] if a["SURF"] == 0]
+    if profile == 2:
+        assert max(slip) <= 8192 + 400 and max(steer_only) >= 8192 * 20 // 45, max(steer_only)
+    elif profile == 1:
+        assert max(steer_only) <= 1274 + 300, max(steer_only)
+    else:
+        assert max(steer_only) <= 728 + 300, max(steer_only)
+
+
+def test_on_ice_the_car_goes_where_it_was_going_and_comes_round_late():
+    """A11, in numbers, on the ROM: a MERIDIAN GT at 210 km/h on ICE MIRROR's
+    start straight and the same car at the same speed on RUNWAY 27's, both
+    from the left of the road; the stick held right for 12 ticks, then let
+    go, the throttle held. READS: heading and direction of travel every
+    tick. On tarmac the direction of travel is within 5 degrees of the nose
+    throughout and has caught it within 8 ticks of the stick's release. On
+    ice, at the release the nose has turned at least two and a half times
+    as far as the direction of travel; the direction of travel goes on
+    turning for 30 ticks or more after it — "comes round late" — and ends
+    where the nose points (never a spin); and the slide costs no speed."""
+    out = {}
+    for event in (ICE, RUNWAY):
+        with N.Race(event=event, model=5) as r:
+            f = r.floor
+            r.green()
+            x, y, h = f.waypoint(2)
+            th = h * 2 * math.pi / 256
+            r.put(x - math.cos(th) * 24, y - math.sin(th) * 24, h, speed=900, wp=1)
+            r.step(2, b=True)
+            tr = []
+            for t in range(140):
+                r.step(1, b=True, right=t < 12)
+                c = r.car()
+                if r.g.race("US_EV") & EV_WALL or c["SURF"] != 0:
+                    break
+                tr.append((c["H"], c["VD"], c["SPD"]))
+            out[event] = tr
+    deg = lambda u: ((u + 32768) % 65536 - 32768) * 360.0 / 65536   # noqa: E731
+    turn = lambda tr, k, j: deg(tr[k][j] - tr[0][j])               # noqa: E731
+    ice, tar = out[ICE], out[RUNWAY]
+    assert len(ice) > 70 and len(tar) > 40, (len(ice), len(tar))
+    assert max(abs(deg(h - vd)) for h, vd, _s in tar) <= 5.0
+    caught = next(k for k in range(12, len(tar)) if tar[k][0] == tar[k][1]) - 12
+    assert caught <= 8, f"tarmac: the direction of travel caught the nose {caught} ticks after the release"
+    assert turn(ice, 11, 0) >= 2.5 * turn(ice, 11, 1) > 0, (turn(ice, 11, 0), turn(ice, 11, 1))
+    assert max(abs(deg(h - vd)) for h, vd, _s in ice) <= 45.5
+    late = next(k for k in range(12, len(ice)) if ice[k][0] == ice[k][1]) - 12
+    assert late >= 30, f"ice: the direction of travel caught the nose {late} ticks after the release"
+    assert abs(turn(ice, 12 + late, 1) - turn(ice, 11, 0)) < 2.0, "the car did not end where its nose pointed"
+    assert all(b[2] >= a[2] for a, b in zip(ice, ice[1:12 + late])), "the slide cost speed"
+    print(f"after 12 ticks of stick at 210 km/h: tarmac caught in {caught} ticks, ice in {late}; "
+          f"ice nose {turn(ice, 11, 0):.1f} deg, travel {turn(ice, 11, 1):.1f}")
+
+
+def test_the_same_corner_needs_an_earlier_brake_on_cobble():
+    """A11: "on cobble the same corner needs an earlier brake than on tarmac".
+    The same car (a stock MERIDIAN GT) from 180 km/h, brakes held to a stop,
+    on SEVEN ARCHES' start straight and on RUNWAY 27's, and on ICE MIRROR's.
+    READS: the car's position each tick (the distance it takes to stop).
+    Cobble takes at least 1.25 times tarmac's distance (its brakes are six
+    eighths), ice at least 2.4 times (three eighths)."""
+    dist = {}
+    for event in (COBBLE, RUNWAY, ICE):
+        with N.Race(event=event, model=5) as r:
+            f = r.floor
+            r.green()
+            x, y, h = f.waypoint(1)
+            r.put(x, y, h, speed=768, wp=0)
+            r.step(1)
+            c0 = r.car()
+            for _ in range(400):
+                r.step(1, y=True)
+                c = r.car()
+                if c["SPD"] == 0:
+                    break
+            assert c["SPD"] == 0 and not r.word("US_FISH")
+            dist[event] = math.hypot(((c["X"] - c0["X"] + 2048) % 4096) - 2048, ((c["Y"] - c0["Y"] + 2048) % 4096) - 2048)
+    assert dist[COBBLE] >= 1.25 * dist[RUNWAY], dist
+    assert dist[ICE] >= 2.4 * dist[RUNWAY], dist
+    print("stopping distance from 180 km/h, texels:", {k: round(v) for k, v in dist.items()})
