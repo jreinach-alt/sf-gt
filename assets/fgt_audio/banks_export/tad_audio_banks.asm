@@ -16,17 +16,17 @@
 
 TADSF_BASE = $018100
 Tad_Items = TADSF_BASE + 0          ; per item: u16 first entry, u16 chunks
-Tad_SongBank = TADSF_BASE + 196     ; per song id: its home bank ($FF: none)
-Tad_SongMask = TADSF_BASE + 452     ; per song id: u16, the banks that hold it
-Tad_BankBit = TADSF_BASE + 964      ; per bank: u16, 1 << bank
-Tad_SongItem = TADSF_BASE + 996     ; [song * 16 + bank]: its item
-Tad_ChunkTable = TADSF_BASE + 1268   ; per chunk: u16 address, u8 bank, u16 size
+Tad_SongBank = TADSF_BASE + 212     ; per song id: its home bank ($FF: none)
+Tad_SongMask = TADSF_BASE + 468     ; per song id: u16, the banks that hold it
+Tad_BankBit = TADSF_BASE + 980      ; per bank: u16, 1 << bank
+Tad_SongItem = TADSF_BASE + 1012     ; [song * 16 + bank]: its item
+Tad_ChunkTable = TADSF_BASE + 1300   ; per chunk: u16 address, u8 bank, u16 size
 Tad_Loader_Bin = $019100
 Tad_Loader_SIZE = 116
 Tad_AudioDriver_Bin = $019174
 Tad_AudioDriver_SIZE = 3366
-TADSF_N_BANKS = 13
-TADSF_LAST_SONG = 16
+TADSF_N_BANKS = 14
+TADSF_LAST_SONG = 17
 
 .import TAD_IO_VERSION
 .assert TAD_IO_VERSION = 23, lderror, "TAD_IO_VERSION in audio driver does not match TAD_IO_VERSION in tad-audio.s"
@@ -116,5 +116,5 @@ TADSF_LAST_SONG = 16
 
 .segment "BANK123"
   .assert * = $BC8000, lderror, "BANK123 is not at $BC:8000"
-  .incbin "tad_audio_banks_b.bin", 65536, 7721
+  .incbin "tad_audio_banks_b.bin", 65536, 16079
 

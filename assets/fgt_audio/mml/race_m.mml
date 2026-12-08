@@ -1,0 +1,15 @@
+#Title Race M (stand-in)
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 208
+#Timer 67
+
+; A STAND-IN, never played.  The song the game plays under this id is
+; songs/race_m (bank race_m, banks.json).  This entry is in the old-voice
+; project only so that its song list, and with it the enum export
+; (export/tad_audio_enums.inc), has the id.
+
+@bass bass_synth adsr 15 7 7 16
+
+A @bass V100 p64
+A o2 a4 r4 r2

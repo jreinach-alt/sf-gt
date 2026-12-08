@@ -837,6 +837,84 @@ As filed before: a clone at the pin, three patches, a two-minute cargo build, pe
 Fifth composer to file it. Every scratch script and every edit of a file outside the worktree
 went through a written file; a heredoc with `git` anywhere in its text is refused. About 20
 minutes.
+## neon harbor acid song: race_m, a ninth bank and its stings, a preview (2026-12-07)
+
+Tags: clunky / easy / surprise; HIGH / MEDIUM / LOW as in the sections above.
+
+### The lockstep core records audio if it is initialised with audio on, and the import order matters (surprise, MEDIUM)
+
+The lockstep `Machine` has no capture call, but its core exports
+`WaveRecord` / `WaveStop`, and frames that are stepped still fill the wav.
+The harness initialises the core once a process with audio off, so a
+recorder has to call the shared bootstrap first with audio on, and it has to
+import `machine` before `mesen_runner`: the other order preloads the stock
+core, and loading the lockstep core after it is a segmentation fault with no
+message. With that, `play.Career`, the DEBUG session's MUSIC TEST page and a
+whole scripted race record deterministically, about 1.7 times faster than
+real time, with no adapter. About 15 minutes to find; the last composer
+filed the missing tool. A `tools/fgt/record_song.py` of forty lines would
+end it (the one written for this preview is kept with the owner's resume
+notes).
+
+### A new song id needs a stand-in in a project the ROM no longer plays (clunky, LOW)
+
+The game's song ids are the old-voice project's export
+(`export/tad_audio_enums.inc`), and that project's songs are no longer in
+the ROM. A song that only ever existed on the library still needs an entry
+there, so `race_m` has a one-note MML that nobody hears, and the old
+export's three files change with it. The brief said so, which made it a
+five-minute step. The ids could come from `banks.json`.
+
+### The music test indexed its sting table with `ora` (surprise, LOW)
+
+`mt_arm` built its table index by or-ing the bank's word onto the base,
+which is right only while the bases are multiples of 16 bytes: eight banks.
+An assert said so, and the brief named it. With a ninth bank it adds, and
+the assert allows the bank tool's sixteen.
+
+### The library has no bright synth tone and no kick with an edge (surprise, MEDIUM)
+
+The library's `synth_bass` is mellow (its fourth harmonic is 23 dB under its
+first) and its kick is a 60 Hz sine with nothing above 250 Hz, which is
+under the band the race's engines fill. An acid-synth voice and a kick that
+reads over an engine both had to be derived (`tools/fgt/acid_voices.py`).
+The first draft, on the library's own samples, measured the hook level with
+the engine and the kick's body buried under it. A per-voice line in the
+library's table ("strongest partials", "energy above 300 Hz") would have
+shown it before a note was written. (Fourth composer to ask.)
+
+### The library's clap speaks 30 ms late (surprise, LOW)
+
+`clap.brr` is three quiet bursts and then the loud one, 30 ms into the
+sample, and it is 4.5 dB more peak for its level than the game's own
+`clap.wav`. On two and four over a kick it set the mix's peak. The game's
+clap is resident with the effects, costs no bytes, and speaks at once.
+
+### A pitch check by autocorrelation reads a resonant voice an octave low (surprise, LOW)
+
+The bright sample's fifth harmonic is within 4 dB of its fundamental; the
+first pitch check reported every accent 1,200 cents flat. The notes were
+right. A checker for a resonant voice should take the shortest lag that is
+nearly as good as the best.
+
+### Everything in a techno mix is on the sixteenth grid (surprise, LOW)
+
+The first "can the hook's rhythm be read out of a race recording" measure
+counted hook notes with a detected onset nearby and scored 96 %. So did the
+same score moved a sixteenth either way (about 70 %): hats, kick, bass and
+echo put something on most sixteenths. The measure that says anything
+compares the hook's own sixteenths with the ones it leaves empty.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Fifth composer to file it. It also refuses `git -C <a clone outside the
+tree>` joined to anything, so cloning and patching the driver for
+`fgt-render` was four separate commands.
+
+### `fgt-render` has to be built from a fresh clone, and the local clone lacks the pin (clunky, LOW, recurring)
+
+As the last composer found; the local clone is shallow, so the pin came from
+the network.
 
 ### The superforge MCP server did not connect (clunky, LOW, recurring)
 
@@ -1084,6 +1162,64 @@ compiler would remove it.
 Fifth composer to file it. Every heredoc of more than a few lines and every
 `cd` + pipeline that mentions `git` (even in a path or a grep pattern) was
 refused; each became a script file. About 15 minutes.
+### A ninth bank cost one table entry and one assert (easy, LOW: a win)
+
+`banks.json` took the bank, `report` / `export` packed it into the windows'
+free room (the effects' bytes shared with the other race banks: 24.5 KB
+compiled, 7.9 KB of ROM), `fgt_sting_frames.inc` grew a column, and the
+bank test covers a new bank by adding its name to one list. The bank tool's
+own check found the bass an octave out of its instrument's range on the
+first compile.
+
+## neon harbor acid song, accent fix, variant v3_instrument: the hook on a guitar (2026-12-07)
+
+A fix for the acid synth's sharp accent by swapping the hook's instrument
+(`songs/race_m/CHANGES.md`). Audio data only; no game code.
+
+### A volume setting stops at 255, and a plucked sample's peak is its pick (surprise, MEDIUM)
+
+Every sample is stored at the same peak, and a channel's volume tops out at
+255. A picked or struck voice spends its peak on its first milliseconds, so
+at one setting its note is 6 dB under a sustained voice's: the library's
+clean guitar, low-passed, read well under an engine and needed the top
+setting just to match the old hook, with nothing left for an accent. It took several rounds of variants before the cause was
+plain. What worked: a soft saturation squares the strike off before the
+sample is normalised. A line in the audio README's level notes ("a voice
+whose peak is its attack has that much less room") would have saved it.
+
+### A music-test recording starts on the tail of the last sound (surprise, LOW)
+
+`record_rom.py pieces` starts recording ten frames before the press, and the
+first 0.2 s of every recording is the end of whatever the music test played
+last. "Trim to the first sound" then keeps 1.25 s of nothing before the
+song, and cutting bars by time from there lands 1.25 s early. The earlier
+recordings were cut the same way. Trim to the first sound after a silence
+instead (the variant's `tools/package.py`).
+
+### Playing the same notes, voices barely differ in the bands they share with an engine (surprise, LOW)
+
+"Measure the candidates against the engine and effects spectra" by
+third-octave overlap separates one voice (the organ, whose low drawbar sits
+in the engines' loudest band) and nothing else: the notes decide the bands.
+What did separate the candidates was whether an onset detector finds the
+hook's notes in hook + engine, and the share of energy above 3 kHz.
+
+### Sixteen candidate voices do not fit one bank with a 112 ms echo (clunky, LOW)
+
+The scan project (the race bank and every pitched library voice) was 2 KB
+over audio RAM; it was split in two. Expected, once seen.
+
+### `play.py`'s `drive` raises at its frame limit (clunky, LOW)
+
+Recording the first two minutes of a race with `max_frames` set ends in
+"the race never ended" before the recorder is stopped. The wav was whole
+anyway; a caller that wants an excerpt has to catch it.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Sixth to file it. A heredoc of Python that names no git command is refused
+as "too complex" when it follows another command; every such edit became a
+script file and a one-line run.
 
 ### The superforge MCP server did not connect (clunky, LOW, recurring)
 
@@ -1097,3 +1233,44 @@ of a tritone substitution, so the style's harmony cost one channel and
 4.6 KB, and left a channel for the guitar. The effects' own `bell` and `rim`
 samples are free in a race bank when a song defines them exactly as the
 effects do.
+### The bank tool, the export and the tests took a swapped voice without a change (easy, LOW: a win)
+
+Two new derived samples and a re-voiced lead: `check`, `report`, `export`
+and `make forge_gt` ran as documented; the library test wanted only the two
+README rows.
+
+## neon harbor acid song, variant v3b: the held notes' start (2026-12-07)
+
+The owner picked the guitar version and found its held lead note "starts a
+bit harsh". A third guitar sample with its attack's top softened, for the
+high notes that ring on (`songs/race_m/CHANGES.md`). Audio data only.
+
+### A library sample's attack and its loop can differ by 7 to 17 dB at the top (surprise, MEDIUM)
+
+The library guitar's 47 ms attack carries upper partials all the way through
+and its loop has almost none, so the tone's top switches off at the loop
+point. Nothing in the library's manifest or the swap's notes says so, and
+level measures do not show it: the note's level is flat. It took a band by
+band look at the first 50 ms in 2 ms steps to see it. Every derived voice
+that keeps a library attack and is held on a high note has this to check.
+A line in the library README ("the attack's spectrum is not the loop's:
+look at the join before holding a note") would have pointed at it.
+
+### The onset detector's recall is good to about 0.03 (surprise, LOW)
+
+The audition's detector sets its threshold from the strongest onsets of the
+whole mix. Softening sixteen accents moved the recall of notes that were
+sample for sample unchanged (0.95 to 0.92 under one engine). Worth knowing
+before reading a 0.02 difference between two builds as a loss.
+
+### Two renders of the same notes are not sample-identical (surprise, LOW)
+
+`fgt-render` of the same channel from two banks that differ in one sample
+keys some unchanged notes one output sample apart, so a subtraction of the
+two renders shows differences 16 dB under the notes on notes that did not
+change. Compare levels and spectra, not waveforms.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Again: a heredoc edit after any other command, and any line that both runs
+a script and names git.

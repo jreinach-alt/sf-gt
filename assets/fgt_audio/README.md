@@ -30,7 +30,11 @@ library (`library/`):
   hard rock (`songs/race_h/CHANGES.md`); `race_i`, GREYWALL DAM's mechanical
   electronic pop (`songs/race_i/CHANGES.md`); `race_j`, ICE MIRROR's
   atmospheric electronic dance-pop (`songs/race_j/CHANGES.md`); `race_k`,
-  SEVEN ARCHES' cinematic jazz-funk (`songs/race_k/CHANGES.md`).
+  SEVEN ARCHES' cinematic jazz-funk (`songs/race_k/CHANGES.md`); and `race_m`,
+  NEON HARBOR's early-1990s acid techno with its hook on an electric guitar,
+  which replaces `race_b` there (`songs/race_m/CHANGES.md`; its voices are
+  derived from the library, `library/README.md`). `race_b` stays in the ROM,
+  in its own bank, played by no circuit.
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -288,6 +292,7 @@ ROM.
 | `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
 | `race_j` | race | `race_j` / `win` / `lose` | 34,388 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,392 / 12,090 / 12,292 |
 | `race_k` | race | `race_k` / `win` / `lose` | 42,236 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 3,030 / 6,184 / 6,454 |
+| `race_m` | race | `race_m` / `win` / `lose` | 23,355 | 1,592 / 520 / 224 | 14,336 / 14,336 / 14,336 | 21,925 / 22,997 / 23,293 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -386,8 +391,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
   new `race_b` (9.25 ms), `race_g` (8.5 ms), `race_h` (10.375 ms),
-  `race_i` (9.125 ms), `race_j` (8.875 ms) and `race_k` (8.125 ms) are
-  written to the same rule.
+  `race_i` (9.125 ms), `race_j` (8.875 ms), `race_k` (8.125 ms) and
+  `race_m` (8.375 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -431,7 +436,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   |---|---|---|
   | 0 | SUNSET BAY — coast road at sunset | `race_a` |
   | 1 | PINE RIDGE — mountain road, pine forest | `race_e` |
-  | 2 | NEON HARBOR — night city docks | `race_b` |
+  | 2 | NEON HARBOR — night city docks | `race_m` |
   | 3 | RED MESA — desert canyon | `race_c` |
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
@@ -440,10 +445,15 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_h` |
   | 9 | GREYWALL DAM — dam and reservoir | `race_i` |
   | 10 | SEVEN ARCHES — old town, cobbles | `race_k` |
+  | — | NEON HIGHWAY — NEON HARBOR's song before `race_m`; no circuit plays it | `race_b` |
 
-  Layout 11 (GRAND CIRCUIT reversed) plays GRAND CIRCUIT's. The debug MUSIC
-  TEST lists every race song once, under the first circuit that plays it,
-  in this order (`game/forge_gt/menu_music.asm`).
+  Layout 11 (GRAND CIRCUIT reversed) plays GRAND CIRCUIT's. `race_b` (the
+  row "—") is in the ROM, in its own bank, under its own id, and no circuit
+  plays it: it is kept until the owner decides whether to reclaim its room.
+  The debug MUSIC TEST lists every race song once, under the first circuit
+  that plays it, in this order, then `race_b` as NEON HIGHWAY (the name the
+  owner knew that take by; `gen_game_data.py` `EXTRA_SONG_NAMES`), each
+  with its WIN and LOSE (`game/forge_gt/menu_music.asm`).
 - **Stings.** `win` and `lose` have no loop point: they play once and the
   driver goes quiet. Load `results` afterwards.
 - No effect uses the S-DSP noise generator or enables echo, so an effect
@@ -471,6 +481,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
 | `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
+| `race_m` | 138, A minor | 1-beat pick-up + 55.7 s loop | NEON HARBOR, the night street circuit (the acid-techno song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -718,6 +729,34 @@ turned major with its ninth) and `lose` (half-time: one bass note a bar, an
 inner line falling by semitones under a held horn note, an A minor sixth
 chord left unresolved) are written in the same key and tempo on the same
 voices.
+
+**`race_m`** — NEON HARBOR since the music fold (the owner's choice,
+2026-12-08; `race_b`, its song before, stays in the ROM), an early-1990s
+acid-techno race loop (`songs/race_m/CHANGES.md`). 137.8, A minor: one beat of pick-up, then a
+32-bar loop with the kick and the hook in its first bar. The hook is one
+two-bar figure, the same notes all the way round: A . . C A . G .,
+a rest where beat three should be, a high E pushed a sixteenth ahead of beat
+four (the one accent), D C; then A . . C A . G . E . G E, which ends one of
+two ways, turn about: clipped, leaving a beat of open space, or with a slide
+from E up to A through that same beat. Both land on the same downbeat. It
+was written for an acid synth whose bright accent the owner found too
+sharp; it is played now on an electric guitar, chosen by measurement
+against the engines and the effects (`songs/race_m/CHANGES.md`). The guitar
+is one tone in two samples, damped or left to ring (`library/README.md`),
+and the form is which notes ring: the accent only; the accent and the C;
+then nearly every note for the lift over F and G (bars 13-16) and the
+return to A (17-20); damped again; a climb over D - D - F - G; and
+everything for the last four. Under it a four-on-the-floor kick (the
+library's, overdriven), claps on two and four, off-beat hats with a
+sixteenth after each, a bass on the muted acid tone that never lands on a
+kick, and a short minor-seventh chord stab of that tone on the "and" of one
+and the "a" of two. In bar 32 everything but the guitar figure stops for
+two beats, and the kick lands on bar 1. The echo is 112 ms, a sixteenth at
+this tempo, on the hook, the stabs and the claps. Its `win` (the hook's
+first bar picked hard, a climb over F and G, the slide carried up to a held
+high A, a cold stop) and `lose` (half-time, the guitar damped, the slide
+turned downward twice, the bass settling through the flat second) are
+written in the same key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 

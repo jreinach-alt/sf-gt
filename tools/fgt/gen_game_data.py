@@ -869,20 +869,23 @@ TRACK_NAMES = [CIRCUIT_NAMES[c] + (" REVISIT" if c != t else "")
 # dx_paper_cuts_newtracks.md "Music fold"). Every race song is in the ROM and
 # on the music test's page, played by a circuit or not.
 RACE_SONGS = ["race_a", "race_e", "race_b", "race_c", "race_f", "race_d",
-              "race_g", "race_h", "race_i", "race_j", "race_k"]
+              "race_g", "race_h", "race_i", "race_j", "race_k", "race_m"]
 N_RACE_SONGS = len(RACE_SONGS)
-# the race song each CIRCUIT plays (by number). Every circuit has its own:
-# the first six their own; RUNWAY 27 race_g; (until each new circuit's song
-# is folded it plays the song of the first circuit whose mood is nearest:
-# ICE MIRROR SAKURA RING's, MAPLE KNOT PINE RIDGE's, GREYWALL DAM RED MESA's,
-# SEVEN ARCHES SUNSET BAY's — the spec's section 2).
-CIRCUIT_SONG_OF = list(range(N_FIRST)) + [RACE_SONGS.index(s) for s in
-                                          ("race_g", "race_j", "race_h", "race_i", "race_k")]
+# the race song each CIRCUIT plays (by number). Every circuit has its own,
+# written for it: the first six theirs, except NEON HARBOR, which plays its
+# acid song race_m since the music fold (the owner's choice, 2026-12-08;
+# race_b, its song before, stays in the ROM and on the music test's page);
+# RUNWAY 27 race_g, ICE MIRROR race_j, MAPLE KNOT race_h, GREYWALL DAM
+# race_i, SEVEN ARCHES race_k.
+CIRCUIT_SONG_OF = [RACE_SONGS.index(s) for s in
+                   ("race_a", "race_e", "race_m", "race_c", "race_f", "race_d",
+                    "race_g", "race_j", "race_h", "race_i", "race_k")]
 assert len(CIRCUIT_SONG_OF) == N_CIRCUITS and max(CIRCUIT_SONG_OF) < N_RACE_SONGS
 # the music test's race songs (menu_music.asm mt_rsong): each circuit's song
 # in circuit order, then the songs no circuit plays, each shown under its
 # EXTRA name (one at most: menu_music.asm holds one such string)
-EXTRA_SONG_NAMES = {}
+EXTRA_SONG_NAMES = {"race_b": "NEON HIGHWAY"}    # (NEON HARBOR's song before race_m:
+                                                 # the take the owner called NEON HIGHWAY)
 # (a circuit is named by its first layout: fgt_track_names is by layout)
 MT_RACE = [(CIRCUIT_SONG_OF[c], LAYOUT_CIRCUIT.index(c)) for c in range(N_CIRCUITS)]
 MT_RACE = [r for i, r in enumerate(MT_RACE) if r[0] not in [q[0] for q in MT_RACE[:i]]]

@@ -121,5 +121,73 @@ chose this version by ear; the derived voices ship exactly as they were made
 | `lib_slap.wav` | 6,476 | `9c8d09294f971c56ba17742e1c6db43d` | `src/slap_bass.brr` | re-pitched 82.192 to 125 Hz, one-cycle loop (1,809 B of BRR) | |
 | `lib_snare.wav` | 5,420 | `3aa370b47e5ecf1e88a3bf5170280177` | `src/snare.brr` | stored at 24 kHz, closed at 112 ms (1,512 B of BRR) | |
 
-`tests/test_fgt_audio_banks.py` holds every file in both tables to its
+## The acid-techno song's voices (`race_m`): `acid_*.wav`
+
+`race_m` (`../songs/race_m/`, an early-1990s acid-techno race song, in the
+preview heard on NEON HARBOR) is built from one synth tone that a note can
+play "muted" or "bright": the sound of a single-oscillator bass synthesiser
+with its low-pass filter nearly shut, or snapped open on an accent. The
+S-DSP has no filter a voice can move, so the two filter settings are two
+samples of the same tone. Its chord stab is a chord of that tone, and its
+kick is the library's kick driven harder. All four are derived from two of
+the swap's files above (`synth_bass.brr`, `kick.brr`: the same provenance,
+computed from numbers, nothing sampled).
+
+`tools/fgt/acid_voices.py` decodes the two files (with
+`library_voices.py`'s decoder) and writes the wavs (numpy and the standard
+library, no random source; re-running it reproduces them byte for byte):
+
+```bash
+python3 tools/fgt/acid_voices.py assets/fgt_audio/library
+```
+
+It takes one cycle of the synth bass, overdrives it hard (`tanh`, as the
+title's organ is overdriven) so that it is nearly a pulse wave, and puts a
+resonant low-pass over its harmonics, the cutoff counted in harmonics of the
+note so the colour is the same on every key. The attack is synthesised with
+the cutoff moving and ends on the loop's own cutoff and phase. Every loop is
+whole 64-sample cycles (500 Hz, on the pitch table's 250 Hz grid). The
+script's header says why each step.
+
+| file | bytes | md5 | from | what was done | library confidence |
+|---|---|---|---|---|---|
+| `acid_muted.wav` | 1,196 | `43974c0b6111d2c2dd8b2ffb2e921144` | `synth_bass.brr` | one cycle, overdriven; the filter nearly shut (cutoff at harmonic 3.3), a 16 ms pluck; a one-cycle loop at 500 Hz (324 B of BRR) | |
+| `acid_bright.wav` | 6,316 | `84dfacc0f616a484641f6a1db24f9968` | `synth_bass.brr` | the same cycle; the filter falling from harmonic 10.5 to 4.4 in 96 ms with a resonance, then held; a one-cycle loop at 500 Hz (1,764 B of BRR) | |
+| `acid_stab.wav` | 5,164 | `811ca8623d7827a313e77d8be886393f` | `synth_bass.brr` | four notes of the same cycle at 10 : 12 : 15 : 18 (a minor seventh chord), the filter falling from harmonic 7 to 3.4 in 60 ms; a ten-cycle loop, root 500 Hz (1,440 B of BRR) | |
+| `acid_kick.wav` | 4,140 | `629d8b72e9a310a1d909f17598e4b9c8` | `kick.brr` | read 1.25 times faster, overdriven, kept to 25 Hz - 6 kHz, stored at 16 kHz (1,152 B of BRR) | |
+
+### The hook's voices (`race_m`, the accent's fix on another instrument): `gtr_*.wav`
+
+The owner found the acid synth's bright accent too sharp. In this version
+the hook is played on an electric guitar (the bass and the chord stab are
+still the acid tone above; `acid_bright.wav` is no longer loaded by the
+song and is kept for the comparison). The three voices are derived from one
+of the swap's files above, `electric_guitar.brr` (the same provenance:
+computed from numbers, nothing sampled), by `tools/fgt/guitar_voices.py`
+(numpy and the standard library, no random source; re-running it reproduces
+them byte for byte):
+
+```bash
+python3 tools/fgt/guitar_voices.py assets/fgt_audio/library
+```
+
+It decodes the file (`library_voices.py`'s decoder and resampler), moves it
+onto the 500 Hz grid with its picked attack and a one-cycle loop, and puts
+it through a soft saturation (`tanh`, 8x oversampled, band-limited): the
+string picked hard. `gtr_bright` is that tone; `gtr_muted` is the same
+samples through one low-pass pole (the string damped). There is no filter
+sweep and no resonance in either. `gtr_ring` is `gtr_bright` with the top of
+its picked attack brought down onto the loop's level: the library's attack
+carries upper partials for its whole 47 ms and the loop has none, so a high
+note that is held started bright and switched to round 30 ms in (the owner:
+"starts a bit harsh"); the notes that ring on high take this sample. The
+script's header says why each step.
+
+| file | bytes | md5 | from | what was done | library confidence |
+|---|---|---|---|---|---|
+| `gtr_muted.wav` | 3,180 | `77b0453fe09ff1c7c71acc87d4f2f890` | `electric_guitar.brr` | re-pitched 250 to 500 Hz with its attack, one-cycle loop; soft saturation (`tanh`, drive 3); one low-pass pole at 1.5 kHz (882 B of BRR) | |
+| `gtr_bright.wav` | 3,180 | `ff39a4be1bae31e8a39809a1844e14c1` | `electric_guitar.brr` | the same, without the low-pass; stored 4 dB under the ceiling so the two are level (882 B of BRR) | |
+| `gtr_ring.wav` | 3,180 | `42c09f7368e338776c869f1c4bffc3ca` | `electric_guitar.brr` | `gtr_bright` with its attack softened above 3.2 to 4.2 kHz (at the stored pitch): what the attack has over the loop there is cut to 15 % at the first instant and to nothing by the loop point; the loop is the same (882 B of BRR) | |
+
+`tests/test_fgt_audio_banks.py` holds every file in the four tables to its
 checksum.

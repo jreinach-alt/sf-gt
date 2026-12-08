@@ -1,0 +1,132 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "acid_muted",
+   "source": "../../library/acid_muted.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 512,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 15 5 5 12",
+   "comment": "the acid synth, its filter nearly shut: library synth_bass, overdriven and low-passed (tools/fgt/acid_voices.py): the bass"
+  },
+  {
+   "name": "acid_stab",
+   "source": "../../library/acid_stab.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1920,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 15 6 3 22",
+   "comment": "a minor-seventh chord of the same tone, written on its root: the chord stab (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "gtr_muted",
+   "source": "../../library/gtr_muted.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 6 4 22",
+   "comment": "the hook: library electric_guitar picked hard, damped (one low-pass pole) (tools/fgt/guitar_voices.py)"
+  },
+  {
+   "name": "gtr_bright",
+   "source": "../../library/gtr_bright.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 4 5 15",
+   "comment": "the same guitar, a pluck: the hook's short bright notes (tools/fgt/guitar_voices.py)"
+  },
+  {
+   "name": "gtr_ring",
+   "source": "../../library/gtr_ring.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 4 6 11",
+   "comment": "the same guitar ringing on, its start softened: the accent, the slides and the held notes (tools/fgt/guitar_voices.py)"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/acid_kick.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "library kick, overdriven (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "clap",
+   "source": "../../samples/clap.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    16000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised hand clap, native 16 kHz"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library); its entry also carries the noise generator for the open hat"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "race_m",
+   "source": "mml/race_m.mml"
+  },
+  {
+   "name": "win_race_m",
+   "source": "mml/win_race_m.mml"
+  },
+  {
+   "name": "lose_race_m",
+   "source": "mml/lose_race_m.mml"
+  }
+ ]
+}

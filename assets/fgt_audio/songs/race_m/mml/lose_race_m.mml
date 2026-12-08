@@ -1,0 +1,39 @@
+#Title Lose - Tidewater Squelch
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 208
+#Timer 67
+
+; The acid-techno race song's consolation sting, in its key and tempo (A minor, 137.8
+; BPM), half-time, the guitar damped.  A beat's rest, then three bars (5.4 s in all): the
+; hook's first cell, and where the race's hook slides UP and home, this one slides DOWN,
+; twice, a step lower each time, and once more to a low A; the bass falls A - G - F and
+; settles through B flat (the flat second) on A.  Two soft chords, a kick a bar, one
+; clap.  The last note fades.  No loop point.
+;
+; A the guitar, damped   B bass   C kick   D hats   E one clap   F two chord stabs
+
+#EchoLength 112
+#EchoVolume 34
+#EchoFeedback 56
+#FirFilter 44 36 24 14 6 4 0 0
+
+@gm gtr_muted adsr 15 6 4 22
+@gc gtr_muted adsr 15 4 6 11
+@go gtr_bright adsr 15 4 5 15
+@gs gtr_bright adsr 15 4 6 11
+@gh gtr_ring adsr 15 4 6 11
+@bs acid_muted adsr 15 7 6 19
+@st acid_stab adsr 15 4 6 18
+@k kick
+@c clap gain F127
+@h hat_closed gain F127
+@g hat_closed gain F88
+@oh hat_closed adsr 15 7 7 27
+
+A V148 p56 E1 r%52 @gm o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 @gc V-65 g%26 & {g e}%39 & e%61 r%4 V+65 @gm g%20 r%19 a%10 r%3 g%20 r%6 @gc V-65 e%26 & {e d}%39 & d%61 r%4 c%26 & {c o3 a}%26 & a%65 & Vs-77,65 w%65
+B V120 p64 r%52 @bs o2 a%102 r%2 a%102 r%2 g%102 r%2 f%102 r%2 a+%50 r%2 a%65 & Vs-112,65 w%65
+C V140 p64 r%52 @k s0,%13 r%195 s0,%13 r%195 s0,%13
+D V255 p78 r%52 r%52 @h s0,%13 r%91 s0,%13 r%91 s0,%13 r%91 s0,%13
+E V185 p60 E1 r%52 @c r%312 s0,%13
+F V200 p74 E1 r%52 @st r%26 o3 a%22 r%186 o4 d%22

@@ -13,7 +13,8 @@
   "race_h": "songs/race_h",
   "race_i": "songs/race_i",
   "race_j": "songs/race_j",
-  "race_k": "songs/race_k"
+  "race_k": "songs/race_k",
+  "race_m": "songs/race_m"
  },
  "banks": [
   {"name": "title", "effects": "front", "boot_pad": 51, "songs": ["title"]},
@@ -50,6 +51,9 @@
    {"name": "lose", "dir": "songs/race_j", "mml": "lose_race_j"}]},
   {"name": "race_k", "effects": "race", "songs": ["race_k",
    {"name": "win", "dir": "songs/race_k", "mml": "win_race_k"},
-   {"name": "lose", "dir": "songs/race_k", "mml": "lose_race_k"}]}
+   {"name": "lose", "dir": "songs/race_k", "mml": "lose_race_k"}]},
+  {"name": "race_m", "effects": "race", "songs": ["race_m",
+   {"name": "win", "dir": "songs/race_m", "mml": "win_race_m"},
+   {"name": "lose", "dir": "songs/race_m", "mml": "lose_race_m"}]}
  ]
 }
