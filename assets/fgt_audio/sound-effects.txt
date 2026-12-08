@@ -78,6 +78,39 @@
     set_volume 170
     play_note 0, 12
 
+; (new tracks, phase 3a) Two events of the new circuits, from samples the race
+; banks already hold — no new sample:
+;   splash     the fish-out on GREYWALL DAM (engine/features/fgt_floor/
+;              fgt_water.asm): the plunge (the tom at its lowest rate, three
+;              ticks), then the spray and the wash — the snare's noise three
+;              times, each slower, longer and softer ($0c00, $0800, $0580:
+;              24, 16 and 11 kHz), with a 16 ms attack (ADSR 12) so its crack
+;              is gone and only the hiss is left — where `wall_hit` (a tom and
+;              a snare struck: a crash) played before;
+;   cone_bonk  a cone knocked down on RUNWAY 27 (fgt_cones.asm): two short
+;              hollow knocks on the tom at its two highest rates (23 and 18 kHz: a
+;              "tok-tok", not the 9 kHz thump of `wall_hit`), the second softer — plastic
+;              on tarmac — where `car_contact` (a rim shot and a clap: metal
+;              on metal) played before.
+=== splash === one interruptible
+    set_instrument tom
+    set_volume 150
+    play_note 3, 3
+    set_instrument_and_adsr snare 12 0 7 0
+    set_volume 175
+    play_pitch $0c00 8
+    set_volume 140
+    play_pitch $0800 11
+    set_volume 100
+    play_pitch $0580 16
+
+=== cone_bonk === one interruptible
+    set_instrument tom
+    set_volume 140
+    play_note 0, 3
+    set_volume 90
+    play_note 1, 5
+
 === gear_shift === one interruptible
     set_instrument tom
     set_volume 120

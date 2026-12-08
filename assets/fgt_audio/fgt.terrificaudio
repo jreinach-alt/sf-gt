@@ -699,6 +699,8 @@
     "rocket_squeal",
     "wall_hit",
     "car_contact",
+    "splash",
+    "cone_bonk",
     "gear_shift",
     "purchase",
     "menu_select",

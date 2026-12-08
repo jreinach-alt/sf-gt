@@ -62,7 +62,7 @@ FRONT_SONGS = ("title", "garage", "results")   # played only in the title and me
 # proves no title / menu code path queues one); their samples are left out of
 # the front-end banks
 RACE_ONLY_EFFECTS = tuple(
-    ["rocket_squeal", "tyre_squeal", "offroad_rumble"]
+    ["rocket_squeal", "tyre_squeal", "offroad_rumble", "splash", "cone_bonk"]   # (new tracks: the fish-out, a knocked cone)
     + ["engine_%s%s" % (f, v) for f in ("four", "v8", "flat", "six", "proto")
        for v in ("", "_t", "_x", "_tx")]
     + ["rival_four", "rival_v8", "rival_flat", "rival_six", "rival_proto", "rival_pack"])
