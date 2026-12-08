@@ -127,11 +127,19 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # sits behind the slower car at its speed; "corridor" is careful on
            # a line that uses a wide course: out, in at the apex, out again;
            # "careful_late" is careful with late's braking and corner pace
-           "careful": (0.8, 1.00, True), "corridor": (0.8, 1.00, True), "careful_late": (1.0, 1.06, True)}
+           "careful": (0.8, 1.00, True), "corridor": (0.8, 1.00, True), "careful_late": (1.0, 1.06, True),
+           # "careful_nocut" aims at the line's own waypoints (no bend correction:
+           # MAPLE KNOT's knots, where the correction put the bracket on the grass),
+           # "careful92" is careful 8 % under the advised corner speed (tidy's)
+           "careful_nocut": (0.8, 1.00, True), "careful92": (0.8, 0.92, True),
+           # "careful3": careful at late3's braking and 103 % (the quickest
+           # bracket driver that laps every new floor clean but MAPLE KNOT's)
+           "careful3": (1.0, 1.03, True), "careful88": (0.8, 0.88, True)}
 # driver -> its suited options: "room" (pass only with room; hold behind),
 # "wide" (the corridor line's swing, texels: at most the waypoint reach less
 # 16, and only where the floor under the moved aim is road)
-SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}, "careful_late": {"room": True}}
+SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}, "careful_late": {"room": True},
+          "careful_nocut": {"room": True, "nocut": True}, "careful92": {"room": True}, "careful3": {"room": True}, "careful88": {"room": True}}
 DRIVE_OK = (0, 1, 5, 6, 7, 9, 10)     # road, kerb, start line, paint, dirt, a cone's cell and its neighbours
 
 
@@ -222,10 +230,10 @@ def pad_for(g, cars, path, state) -> tuple:
     # (fourth in STREET CUP 2, 6 % of the race off the road).
     th = path[(wp + 2) % n][2] * 2 * math.pi / 256
     turn = ((path[(wp + 3) % n][2] - path[(wp + 1) % n][2] + 128) % 256) - 128
-    cut = max(-CUT_MAX, min(CUT_MAX, turn)) * CUT_PER
+    opts = SUITED.get(state.get("driver"), {})
+    cut = 0.0 if opts.get("nocut") else max(-CUT_MAX, min(CUT_MAX, turn)) * CUT_PER
     tx -= math.cos(th) * cut
     ty -= math.sin(th) * cut
-    opts = SUITED.get(state.get("driver"), {})
     if opts.get("wide"):
         # (phase 3a) the corridor: out before a bend, in at its apex, out after
         tn = lambda a, b: ((path[(wp + b) % n][2] - path[(wp + a) % n][2] + 128) % 256) - 128   # noqa: E731

@@ -596,3 +596,40 @@
   brief asks for; it is too long to run on every change of the floor. Split
   by corner (parametrize) so three emulators share it.
 
+
+### Phase 3a — balance, the successor lane (2026-12-07 evening)
+
+- **surprise / HIGH — the cone probe's lines were not independent.** Every
+  line through a corner started from the same place, but a cone knocked by
+  one line stays knocked while its cell is inside the stream window (the
+  list's rule since audit-1 F1) — so the next lines at that corner ran
+  through the holes the earlier ones made and were counted CLEAN. Both the
+  previous lane's 3/16 decision (scratch probe on the 1,270-cone floor) and
+  the first runs of the parametrized test were built on that. With every
+  line started after a reseeding rescue (SELECT on the strict layout: fade,
+  floor reseeded, list emptied) the picture changed: a graze of one apex
+  cone pays at five (car, corner) pairs, and 1/4 does not fix it. A put far
+  away + settle does NOT restore the floor (the streamer's walk leaves stale
+  tiles after a jump); the reseed does. Cost: ~1.5 h of emulator time and a
+  wrong conclusion that had already been written into a commit message, an
+  asm comment and docs. Rule: a probe that leaves state behind must reset it
+  between trials and ASSERT the reset (here: no listed cone, no map error).
+- **surprise / MEDIUM — A2-1's corner cell is the streamer's, one frame
+  late, after a PAL two-tick frame with a diagonal step.** Found by
+  instrumenting `Race.map_errors` in a probe (scratch `a21probe.py`): the
+  stale cell held the world tile 128 rows / columns away, exactly at a held
+  window corner, gone the next frame. The test now excuses only that cell on
+  only that frame, and asserts no screen pixel shows it.
+- **clunky / MEDIUM — instrumenting the profiling build moves the worst
+  frame.** Extra stamps change the boot's length, which shifts which frames
+  are PAL two-tick frames, so the player's inputs per tick and therefore the
+  race differ: the spike under study (one rival's maneuver section, ~44
+  lines in one tick) did not recur in the instrumented build. Per-car stamps
+  into a scratch state array (`xprof`, never committed) were the usable
+  method; a sporadic spike needs a recorded tick index, not a frame index.
+- **clunky / LOW — a frozen copy's `assets` is `build/assets/fgt`, not
+  `build/assets`.** `play.ASSETS` points at the `fgt` subdirectory; copying
+  `build/assets` whole fails at boot (`fgt_intro.inc` not found). 5 minutes.
+- **clunky / LOW — the `superforge` MCP server did not connect this session**
+  (connection closed at start); every inspection went through scratch
+  scripts on `MesenRunner`/`Machine` instead.

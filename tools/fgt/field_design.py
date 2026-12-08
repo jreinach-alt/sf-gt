@@ -265,7 +265,11 @@ PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace or
 # GP 1 (RED MESA, the dry wash on dirt: parked, car 1 — designed 40.85 a lap,
 # 4.3 % the quicker — sat behind car 2 all five laps and finished 0.3 s behind
 # it, its laps 42.80 against car 2's 42.53)
-NO_PASS = (4,)           # SAKURA RING (new tracks: its revisit, layout 10, is gone)
+NO_PASS = (4, 9, 10)     # SAKURA RING (new tracks: its revisit, layout 10, is gone);
+# (phase 3a) GREYWALL DAM (9) and SEVEN ARCHES (10): little room to pass (a
+# causeway between water, a cobbled town between walls), so the grid is the
+# pace order and nobody is DESIGNED to pass — the races are decided by pace
+# and mistakes, not by a quicker rival stuck behind a slower one
 # (new tracks: NORMAL PRO TROPHY 1 on RUNWAY 27 — raced whole twice with the
 # pair field [(2, 3, 3, 27), (4, 2, 0, 11), (5, 1, 5, 24), (6, 0, 2, 17), (5, 2,
 # 7, 29)], the player 2nd and 1st: car 3, 2.5 % a lap the quicker alone
@@ -553,7 +557,8 @@ def rules(e: int, laps: dict, hard: bool = False) -> dict:
     """The event's inputs and the pole car's window (a lap, s): lo..hi."""
     name, track, nlaps, _cls, _prize, rivals = C.EVENTS[e]
     m = CLASS_CAR[e]
-    s0 = player(laps, track, m, (), ("sweep",))[0]
+    import solo_laps
+    s0 = player(laps, track, m, (), (solo_laps.careful(C.TRACK_NAMES[track]),))[0]
     sb = player(laps, track, m)
     cmax = player(laps, track, m, B.ceiling(m))
     out = {"name": name, "track": track, "laps": nlaps, "s0": s0, "stock_best": sb, "ceiling": cmax,

@@ -64,8 +64,24 @@ CIRCUIT_DRIVERS = {"SUNSET BAY": ("late3", "late"), "PINE RIDGE": ("sweep", "bra
                    "GRAND CIRCUIT": BRACKET,
                    # (new tracks) a new circuit: the whole bracket until a
                    # driver is shown never to decide it there
-                   "RUNWAY 27": BRACKET, "ICE MIRROR": BRACKET, "MAPLE KNOT": BRACKET,
-                   "GREYWALL DAM": BRACKET, "SEVEN ARCHES": BRACKET}
+                   # (phase 3a) each new floor's SUITED drivers — those that lap it
+                   # clean (no wall, no rescue, no fish-out, on the road: the
+                   # flying laps print it), measured on the clean build: late
+                   # fishes out on GREYWALL DAM, puts a wheel on the snow on ICE
+                   # MIRROR and hits the walls on SEVEN ARCHES at GRIP 10; on MAPLE
+                   # KNOT the whole bracket ran on the grass and into the hedges
+                   # (off 7-15 %) and the careful driver 8 % under the advised
+                   # corner speed laps quicker and clean; the corridor line (out,
+                   # in, out) on the two wide courses
+                   "RUNWAY 27": BRACKET + ("corridor",), "ICE MIRROR": ("sweep", "late3", "brake", "corridor"),
+                   "MAPLE KNOT": ("careful92",), "GREYWALL DAM": ("sweep", "late3", "brake"),
+                   "SEVEN ARCHES": ("sweep", "late3", "brake")}
+# (phase 3a) the careful driver of the podium rule, by circuit (else sweep)
+CAREFUL = {"MAPLE KNOT": "careful92"}
+
+
+def careful(circuit: str) -> str:
+    return CAREFUL.get(circuit.removesuffix(" REVISIT"), "sweep")
 
 
 def drivers(circuit: str) -> tuple:
@@ -132,7 +148,7 @@ def needed() -> dict:
         m = B.CLASS_CAR[e]
         for parts in ((), B.plus2(m), B.ceiling(m)):
             add(circ, B.levels(m, parts))
-        add(circ, B.levels(m), tuple(drivers(circ)) + ("sweep",))   # the careful driver: the podium rule
+        add(circ, B.levels(m), tuple(drivers(circ)) + (careful(circ),))   # the careful driver: the podium rule
         # the REACH builds no other one matches or beats on every level (a
         # lap is a function of the levels, and no level is ever slower)
         rl = [B.levels(rm, rp) for rm, rp in B.reach(e)]

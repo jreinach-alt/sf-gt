@@ -745,7 +745,7 @@ def test_a_car_held_against_maple_knots_hedges_never_takes_the_other_leg():
     with N.Race(event=MAPLE) as r:
         f = r.floor
         n = len(f.path)
-        spots = medial_hedges(f)
+        spots = [sp for sp in medial_hedges(f) if 6 <= sp[0] <= n - 6]   # (not across the start line: a lap there is a lap)
         assert len(spots) >= 3, spots
         r.green()
         for i, side, wall, j in spots:
