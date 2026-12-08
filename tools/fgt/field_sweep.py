@@ -212,12 +212,12 @@ def blunder_spots(g, path, kind: str) -> dict:
         x, y, h = rec[:3]
         th = h * 2 * math.pi / 256
         for side in (1, -1):
-            for d in range(16, 80, 4):
+            for d in range(16, 80 if kind == "dunk" else 200, 4):     # (ICE MIRROR's snowbanks stand far out)
                 code = surf_at(g, x + math.cos(th) * d * side, y + math.sin(th) * d * side)
                 if code == (8 if kind == "dunk" else 4):
                     out.setdefault(i, side)
                     break
-                if code not in DRIVE_OK and not (kind == "bank" and code in (2, 3)):
+                if code not in DRIVE_OK and not (kind == "bank" and code in (2, 3, 7)):
                     break
     return out
 
@@ -288,8 +288,10 @@ def pad_for(g, cars, path, state) -> tuple:
             state["side"] = want
         elif room_beside(g, path, wp, c, -want, PASS_OFF + 6):
             state["side"] = -want
-        else:
+        elif blocked[0] > 8:
             sit, blocked = behind, None
+        else:
+            blocked = None                   # (alongside or behind: not a car to sit behind)
     if blocked:
         if not state["side"]:
             # pass on the side of the road the other car is NOT on: a rival
@@ -330,7 +332,7 @@ def pad_for(g, cars, path, state) -> tuple:
         dist = 48.0 * max(k - 1, 0) + 10
         target = min(target, math.sqrt(adv * adv + 2.0 * brake * brake_k * dist * 256.0))
     if sit is not None:
-        target = min(target, max(sit - 8, 0))
+        target = min(target, max(sit - 8, 96))   # (never to rest behind a car: it would wait for us)
     if c["SPD"] > target + 24:
         pad["y"] = True
     elif c["SPD"] < target:

@@ -751,7 +751,9 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
                 before = (c["WP"] - a) % n > n // 2
                 d = math.hypot(((ax - c["X"] + 2048) % 4096) - 2048, ((ay - c["Y"] + 2048) % 4096) - 2048)
                 braking = braking or not (before and d > dist)
-                r.step(1, **N.toward(f, c, c["WP"] + 2, speed=vc if braking else 4000))
+                # pure pursuit of the NEXT waypoint (aiming two on cut the gate's
+                # pillar at a crawl: slower was not safer)
+                r.step(1, **N.toward(f, c, c["WP"] + 1, speed=vc if braking else 4000))
                 c = r.car()
                 if g.race("US_EV") & EV_WALL or f.code(c["X"], c["Y"]) in (2, 3, 4):
                     return False
@@ -762,11 +764,8 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
         got = {}
         for name, profile in (("cobble", 1), ("tarmac", 0)):
             road(profile)
-            lo, hi = 150, 900
-            while hi - lo > 12:
-                mid = (lo + hi) // 2
-                lo, hi = (mid, hi) if attempt(400, mid) else (lo, mid)
-            vc = lo
+            vc = next((v for v in range(900, 149, -24) if attempt(400, v)), None)
+            assert vc is not None, f"{name}: no corner speed made the Arch Gate"
             lo, hi = 0, 400
             while hi - lo > 6:
                 mid = (lo + hi) // 2
