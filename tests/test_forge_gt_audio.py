@@ -289,7 +289,7 @@ AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
 # before, stays in the ROM, played by no circuit). By CIRCUIT; a layout plays
 # its circuit's (layout 11, GRAND CIRCUIT reversed, race_d).
 CIRCUIT_SONG = {0: "race_a", 1: "race_e", 2: "race_b", 3: "race_c", 4: "race_f", 5: "race_d",
-                6: "race_g", 7: "race_f", 8: "race_h", 9: "race_c", 10: "race_a"}
+                6: "race_g", 7: "race_f", 8: "race_h", 9: "race_i", 10: "race_a"}
 
 
 def export_songs() -> dict:

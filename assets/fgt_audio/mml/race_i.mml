@@ -1,0 +1,22 @@
+#Title Race I - Slab Count (the id's stand-in)
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Timer 73
+
+; NOT THE SONG, AND NOT IN THE ROM.  race_i was written for the instrument library and has no
+; old-voice version; the song the game plays is songs/race_i/ (banks.json).  This file is here
+; so that this project's song list, which gives every song its id (export/tad_audio_enums.inc),
+; still compiles on its own voices: two bars of race_i's pulse and figure, looped.
+
+#EchoLength 80
+#EchoVolume 28
+#EchoFeedback 34
+#FirFilter 96 24 8 0 0 0 0 0
+
+@bass bass_synth
+@fig lead_pulse adsr 15 7 5 22
+
+A @bass V150 p64 o2 Q4 L [a16]32
+
+B @fig V120 p72 L o3 a8 e16 a8^16 b8 a8 e16 a8^16 e8 a8 e16 a8^16 b8 a8 e16 a8^16 o4 c8

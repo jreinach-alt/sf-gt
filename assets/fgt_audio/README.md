@@ -27,7 +27,8 @@ library (`library/`):
   fold, each in a NEW bank at the end of the list, each with its own two
   stings): `race_g`, RUNWAY 27's instrumental guitar rock over a funk rhythm
   section (`songs/race_g/CHANGES.md`); `race_h`, MAPLE KNOT's riff-driven
-  hard rock (`songs/race_h/CHANGES.md`).
+  hard rock (`songs/race_h/CHANGES.md`); `race_i`, GREYWALL DAM's mechanical
+  electronic pop (`songs/race_i/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -282,6 +283,7 @@ ROM.
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 | `race_g` | race | `race_g` / `win` / `lose` | 38,140 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,912 / 10,094 / 10,574 |
 | `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
+| `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -379,8 +381,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
-  new `race_b` (9.25 ms), `race_g` (8.5 ms) and `race_h` (10.375 ms) are
-  written to the same rule.
+  new `race_b` (9.25 ms), `race_g` (8.5 ms), `race_h` (10.375 ms) and
+  `race_i` (9.125 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -431,7 +433,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 6 | RUNWAY 27 — airfield, a cone course on open concrete | `race_g` |
   | 7 | ICE MIRROR — frozen lake | `race_f` |
   | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_h` |
-  | 9 | GREYWALL DAM — dam and reservoir | `race_c` |
+  | 9 | GREYWALL DAM — dam and reservoir | `race_i` |
   | 10 | SEVEN ARCHES — old town, cobbles | `race_a` |
 
   Layout 11 (GRAND CIRCUIT reversed) plays GRAND CIRCUIT's. The debug MUSIC
@@ -461,6 +463,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 | `race_g` | 147, A minor | 4-bar intro + 68.5 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
+| `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -627,6 +630,33 @@ E♭ – F to a held G chord with a crash) and `lose` (the stab, a fill that
 stops a beat short, and a held E♭ chord in place of G, the bass sliding down
 a fourth under it) are in the same key and tempo on the same voices.
 
+**`race_i`** — GREYWALL DAM (written as "CONCRETE DAM & RESERVOIR": a road
+over long concrete slabs along a dam wall, beside a huge reservoir), in the
+manner of 1970s–80s mechanical electronic pop and
+1990 dark synth-pop ("Slab Count"; `songs/race_i/CHANGES.md`). 137, straight
+sixteenths, A natural minor, no major V anywhere. One low pulse (a synth
+bass, sixteen sixteenths a bar on the chord's root, the off-beat eighth the
+loud one) and one two-bar figure (the game's own pulse wave, plucked: root,
+the fifth below, root, the second) run the whole loop, dry, and change only
+by moving to each chord's root; a kick on every beat, a snare on two and
+four, sixteenth hats. What changes is around them. Eight bars of the pulse,
+the figure and the drums, with two bars on G; then a French horn in notes of
+one to two bars over Am – F – G – Am, an organ pad holding fifths. Then the lift:
+every pitched voice a minor third up, in C minor, with no chord preparing it;
+four bars on a C pedal while the pad moves above it, the horn falling by step
+in two-bar notes and then holding one note for four bars, and a layer that
+changes every four bars (the figure an octave up, a sine arpeggio in eighths,
+a second horn a fifth under the line). A four-bar breakdown keeps the pulse
+and drops the figure and the snare, on A with no third and then on B flat,
+the flat II; and the last eight bars bring everything back over Am – F – C –
+G, the horn climbing by step, and turn through F and G into the top of the
+loop. The echo is one EIGHTH note, 224 ms, the longest in the game, through
+a low-pass filter, on the horn, the pad and the layer only. Its `win` (the
+pulse and the figure on A, then both lifted a fourth onto D, then A held with
+no third and its ninth on top) and `lose` (the figure once, then the bass
+falling to B flat and to A under one held horn note) are written in the same
+key and tempo on the same voices.
+
 ### What the project's earlier audio research changed
 
 That research measured how period soundtracks for this hardware are actually
@@ -646,7 +676,10 @@ built. It was used for technique only; no note of any analysed piece is used.
   rather than space — nothing here is longer than 128 ms or louder than 36.
   (The new `race_b` is the one exception to the feedback, on purpose: 112 ms,
   volume 36, feedback 60 through a low-pass filter, its repeats on the
-  sixteenth-note grid; see its paragraph above.)
+  sixteenth-note grid; see its paragraph above. `race_i` (GREYWALL DAM) is
+  the one exception to the length, on purpose: 224 ms, one eighth note,
+  volume 34, feedback 50, through the same low-pass and only on its slow
+  parts; its `CHANGES.md` says why and what the one-line way back is.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead

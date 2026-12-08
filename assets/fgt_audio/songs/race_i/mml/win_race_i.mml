@@ -1,0 +1,53 @@
+#Title Win - Slab Count
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 73
+
+; CONCRETE DAM & RESERVOIR's victory sting, in the race song's key and tempo: one bar of the
+; pulse and the figure on A, one bar with both lifted a fourth onto D (the bright IV), then
+; A held with no third and its ninth on top; the pulse stops on that downbeat and the echo
+; carries the chord out.  An eighth's rest (the game's fade-in), then 3 bars: 5.5 s.  No loop point.
+;
+; A French horn   B the pulse   C kick, snare   D hats, the noise crash   E the pad
+; F the figure   G a second horn under the lead (ducked by effects)
+
+#EchoLength 224
+#EchoVolume 38
+#EchoFeedback 56
+#FirFilter 44 36 24 14 6 4 0 0
+
+@horn french_horn adsr 12 7 7 0
+@bass bass_synth adsr 15 7 5 20
+@pad rock_organ adsr 8 7 7 0
+@fig lead_pulse adsr 15 7 6 22
+@figh lead_pulse adsr 15 7 6 12
+@k kick
+@s snare gain F108
+@h hat_closed gain F127
+@g hat_closed gain F80
+@cr rock_organ adsr 15 7 7 15
+
+!bp @bass o2 Q4 [V144 a16 V118 a16 V168 a16 V118 a16]4
+
+A r8 @horn V54 p58 E1 MP16,7,26
+A r4 o5 e2^4 f+1 o5 a2 & Vs-50,72 w4. r8
+
+B r8 p64 E0
+B _0 !bp _+5 !bp _0 @bass Q8 o2 V168 a2 & Vs-162,72 w4. r8
+
+C r8 V130 p64 E0
+C @k s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 s0,4 @s s0,16 s0,16 s0,16 s0,16 @k s0,1
+
+D r8 V194 p76 E0
+D @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 r4 V72 @cr N30,1 
+
+E r8 @pad V50 p44 E1
+E o4 a1 d1 o4 a2 & Vs-46,72 w4. r8
+
+F r8 @fig V196 p72 E0
+F _0 o3 a8 e16 a8^16 b8 a8 e16 a8^16 e8 _+5 o3 a8 e16 a8^16 b8 a8 e16 a8^16 o4 c+8
+F _0 @figh E1 V186 o3 a2 & Vs-182,72 w4. r8
+
+G r8 @horn V37 p76 E1 MP16,7,26
+G r4 o4 a2^4 a1 o4 b2 & Vs-33,72 w4. r8
