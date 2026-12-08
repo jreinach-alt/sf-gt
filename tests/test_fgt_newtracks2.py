@@ -332,12 +332,13 @@ def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
     speed, and steers into it for two seconds (contacts must register: a
     real shove), then drives on with the careful driver. READS, every frame:
     every car's position, speed, lateral offset from its line (CF_LAT) and
-    race place, the floor's own code under the rival, and the race's contact
+    progress (lap, waypoint), the floor's own code under the rival, and the race's contact
     events. Holds: at least one contact; the rival's centre is never on
     water; it never moves more than 16 texels in a frame (no teleport) and
     never stops; within four seconds of the shove its offset from its line
     is back within 8 texels of where it was before; and the player, behind
-    it before the shove, is not ahead of it 5 s after."""
+    or alongside it before the shove, is not ahead of it at the shove's end
+    (the shove gained it nothing)."""
     with N.Race(event=DAM, park=False) as r:
         f = r.floor
         n = len(f.path)
@@ -376,20 +377,22 @@ def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
             rc = cars[k]
             jump = math.hypot(((rc["X"] - prev[0] + 2048) % 4096) - 2048, ((rc["Y"] - prev[1] + 2048) % 4096) - 2048)
             prev = (rc["X"], rc["Y"])
+            # (the order on the road: laps then waypoints — CF_PLACE is not kept for every car)
+            prog = lambda cc: cc["LAP"] * n + cc["WP"]   # noqa: E731
             log.append(dict(fr=fr, spd=rc["SPD"], lat=rc["LAT"], code=f.code(rc["X"], rc["Y"]), jump=jump,
-                            me=cars[0]["PLACE"], it=rc["PLACE"]))
+                            me=prog(cars[0]), it=prog(rc)))
     lats = [e["lat"] - 65536 if e["lat"] > 32767 else e["lat"] for e in log]
     l0 = lat0 - 65536 if lat0 > 32767 else lat0
     print(f"\nrival {k} at waypoint {w} (water on side {side}): contacts {contacts}, its lateral offset before "
           f"{l0}, most {max(lats, key=abs)}, at 4 s {lats[120 + 240]}; least speed {min(e['spd'] for e in log)}; "
-          f"places (player, rival) before {(log[0]['me'], log[0]['it'])} after {(log[-1]['me'], log[-1]['it'])}")
+          f"progress (player, rival) before {(log[0]['me'], log[0]['it'])} end of shove {(log[119]['me'], log[119]['it'])}")
     assert contacts > 0, "the shove never touched the rival"
     assert all(e["code"] != SURF_WATER for e in log), "the rival's centre was on water"
     assert max(e["jump"] for e in log) <= 16, "the rival was moved more than a frame's driving (a teleport)"
     assert min(e["spd"] for e in log) > 0, "the rival stopped"
     assert abs(lats[120 + 240] - l0) <= 8 * 256, f"the rival was not back on its line 4 s after the shove: {lats[360]} vs {l0}"
-    assert not (log[0]["me"] > log[0]["it"] and log[-1]["me"] < log[-1]["it"]), \
-        "the player gained the rival's place from the shove"
+    assert log[0]["me"] <= log[0]["it"], "the shove did not start from alongside or behind"
+    assert log[119]["me"] <= log[119]["it"], "the player was ahead of the rival at the end of the shove: it gained the place"
 
 
 def test_the_dams_water_shimmers_and_nothing_else_moves():
