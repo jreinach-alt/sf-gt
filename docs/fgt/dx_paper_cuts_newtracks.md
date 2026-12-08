@@ -542,3 +542,62 @@
   whole of the profiles, the water and the reseed took 15 B of ROM0.
 - The `superforge` and `fetch` MCP servers were disconnected all session.
 
+
+## Phase 2 — audit (2026-12-07)
+
+> Reports: `docs/audit/forge_gt-newtracks-p1-audit-2.md` (audit-2 of phase 1)
+> and `docs/audit/forge_gt-newtracks-p2-audit-1.md` (audit-1 of phase 2);
+> probes outside the repo (`~/gt_resume/newtracks/audit_p2/probes/`).
+
+- **surprise / HIGH — a generator that imports another generator is a
+  prerequisite the Makefile does not know.** `tracks_convert.py` and
+  `lines_bake.py` began reading the road profile's grip from
+  `gen_game_data.py` (`trackgeom.ref_scale`); the rules for `$(FGT_TRACKS)` and
+  `$(FGT_LINES)` list neither it nor (for the tracks) `trackgeom.py`. A later
+  change to the profile's slopes rebuilt the stats and left the two layouts'
+  advised speeds and rival lines as they were: the delivered ROM was not the
+  commit's (3,037 bytes), every test in the implementer's tree was green
+  against the stale image, and an hour of balance work on two events rests on
+  it. Found only because the audit's first act is a clean build and an md5.
+  Suggest: derive each rule's prerequisites from the tools' own imports (a
+  five-line `modulefinder` pass in the Makefile's `$(shell …)`), or make
+  `make forge_gt` print the md5 of a from-scratch build in CI-less trees
+  before a ROM is called delivered. The "bare-check" gate would have caught it;
+  it is asked only of the delivered tip.
+- **surprise / MEDIUM — "passes on PAL" does not survive a stricter check.**
+  Phase 1's four cone tests passed under `SF_REGION=pal` with a four-tile rim
+  left out; the remediation made them rimless and exact on NTSC and nobody
+  re-ran them on PAL: two fail (one cell, one frame, at the window's corner
+  after a two-tick frame). And the tick-for-tick model test compares a frame
+  with a tick, so it cannot pass on PAL at all. A module's docstring should
+  say which of its tests are PAL-capable, and the PAL subset should be one
+  named pytest marker rather than a `-k` expression each lane re-invents.
+- **clunky / MEDIUM — a probe that watches a per-frame shadow misses a PAL
+  two-tick frame.** The fish-out's black tick and the tick after it can share
+  a frame on PAL: the brightness shadow then never reads `$80` at a frame's
+  end, and a probe (mine, first version) that waits for it attributes the
+  third fish-out's place to the first. Read `US_FISH` crossing 8, not the
+  shadow.
+- **clunky / MEDIUM — two emulators at a time, and every probe is a
+  30-second power-on plus per-frame 32 KB VRAM reads.** A sixty-case sweep of
+  one invariant is half an hour; six such invariants are the afternoon. A
+  `Machine` snapshot / restore (asked for in audit-1's cuts too) would have
+  cut the pass by more than half.
+- **clunky / LOW — `pgrep -f NAME` in a wait loop matches the loop's own
+  shell** (HANDOFF §5 warns of `pkill`; the same holds for a harmless-looking
+  `until ! pgrep -f …`): two waiters of mine never ended and had to be
+  stopped. Wait on a file the job writes last.
+- **clunky / LOW — `Race.put()` on a layout that does not reseed leaves the
+  streamer's residue in view** (it is a teleport). For screenshots at named
+  places the audit's captures on ICE MIRROR show dark stale tiles on the snow
+  that are the harness's, not the game's; a `Race.put(…, reseed=True)` that
+  calls the kernel's own reseed would make placed captures trustworthy on
+  every layout.
+- **easy (win) — the art lanes' `*_moments.py` lists.** Thirty-odd named
+  poses a circuit, importable: the ROM's frames at the same poses and a
+  two-row strip against the lane's own sheet took minutes a circuit.
+- **easy (win) — audit-1's probes were left beside its report's logs**
+  (`audit1_p1/probes/`): `aud.py`'s whole-window check and the battery diff
+  were reused nearly as they were.
+- The `superforge` and `fetch` MCP servers did not connect (as in every lane);
+  nothing needed them.
