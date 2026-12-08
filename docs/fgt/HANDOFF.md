@@ -2849,3 +2849,239 @@ build).
 6. `test_fgt_sky_convert[8]` is red: MAPLE KNOT's sky has 3 units of fog on
    the seam line and the test asks 6 (`art/fgt/sky/grad8.json`: the art
    lane's).
+
+### 6.3 New tracks, phase 3a — balance, loose ends and the phase-2 audit's remediation (same branch)
+
+**Kernel deltas** (all far code unless said; each its own commit):
+
+- **Cones** (`fgt_cones.asm`): a knock takes **3/16** of the car's speed
+  (`FGTN_SCRUB` 3 + `FGTN_SCRUB2` 4; phase 2 had a quarter). RUNWAY 27's
+  corners are two rows of cones deep (`art/fgt/tracks/airport_cones.py`,
+  1,251 cones, `cone_check.py` 2,173 links 0 missed).
+- **Water shimmer** (`fgt_water.asm` `fgtw_arm` / `fgtw_tick`; the CGRAM write
+  is the tail of the race NMI stub in `fgt_cones.asm`, 26 B ROM0): the
+  materials named `water_hi1` / `water_hi2` swap every 16 race ticks on water
+  layouts.
+- **F6** (`fgt_race.asm` `fgtr_incor_far`, 6 B ROM0): on a strict layout OFF
+  COURSE time counts only while the car is out of reach of the waypoint it
+  last reached, the two before and the next.
+- **Sounds**: the fish-out plays `splash`, a cone `cone_bonk` (two race-only
+  effects from samples the banks hold; 46 effects).
+- **W1** (`fgt_pause.asm`): START is not taken while a fish-out's or a
+  reseeding rescue's fade runs (`US_FISH` non-zero; FARCODE +5 B).
+- **G3** (`fgt_water.asm`): no fish-out starts after the player's flag
+  (`US_PHASE` >= 2; FARCODE +7 B). The converter gives water-side corners a
+  margin (`tracks_convert.py` `WATER_MARGIN` 0.85 of the reference grip where
+  water lies within the road's half width + 24 texels and the line is under
+  the cap): 122 of GREYWALL DAM's 197 advised speeds 4-8 % lower; no other
+  layout changes.
+- **The streamer** (`fgt_stream.asm`, audit p2 T1 / A2-1, a defect latent
+  since int29): each entering row is staged over the WINDOW's columns
+  (`ST_LAST_TX`) and each entering column over the window's rows
+  (`ST_LAST_TY`), not the camera's. Two operands; same size; no new work.
+
+**The cone rule, measured honestly.** The probe's lines were not independent
+before this phase: a cone knocked by one line stayed down for the next lines
+at that corner (the list keeps it while its cell is in the window), so later
+"clean" lines ran through holes. `test_no_line_through_the_cones_beats_the_best_line_that_touches_none`
+is now one case per (car, corner), 16 in all, and every line starts after a
+reseeding rescue (SELECT on this strict layout), asserting no cone down and
+no map error. Measured on the 1,251-cone floor: no line through THREE or more
+cones beats the best clean line at any corner, for the class car or the
+fastest car (at 3/16). A GRAZE of one apex cone (two at 79..91) still pays
+2-7 ticks at five pairs — class car 79..91, 90..102, 110..123, Tower Corner,
+fastest car 215..228 — and at 1/4 three of the five still pay (the knock costs
+1-2 ticks a sixteenth there): the scrub is not the lever, the floor is. 1/8
+pays wherever 3/16 does. The five are strict xfails (`GRAZE_PAYS`, numbers in
+place). OPEN: make a graze meet two cones, or stand the apex cones where the
+best clean line runs.
+
+**The streamer fix, proved.** (a) Reproduced first:
+`test_the_stream_window_holds_every_cell_of_itself_while_it_catches_up[sunset-bay]`
+(far rescues on an old circuit: the ease stages one slice an axis) FAILED on
+the pre-fix kernel on NTSC (78 wrong cells at frame 2 of the ease) and PAL (87)
+and passes on the fixed kernel. (b) Two operands. (c) `streamproof.py` (scratch):
+the fastest car on all twelve layouts, NTSC and PAL — a flying lap, two
+reversals with lock, two constructed one-tile step-backs, three far rescues,
+and on the dam a fish-out — the whole 128x128 map every frame with no excuse:
+24 runs, 119,760 frames, **0 wrong cells**. `ab_trace.py record_race` (new)
+on the six old circuits and layout 11, the fixed build recorded and the
+pre-fix build (the same tree with the two operands reverted) replayed: CGRAM
+and OAM identical on every frame; the audio CPU's RAM identical but on RED
+MESA from frame 5,581 and two frames of the GRAND FINAL (a rival voice's
+key-on a frame later: `US_RIV_ON/WAIT/DUE`, TAD's BSS — the timing shift on
+the defect frames moved the handshake; no car or race field ever differs);
+VRAM different only on
+2 frames (SUNSET BAY), 1 (PINE RIDGE), 24 (SAKURA RING), 8 (NEON HARBOR), 84 (GRAND CIRCUIT), 1,213 (RED MESA) and 1,590 (the GRAND FINAL) — the last two 40,000-frame traces, `ab_trace`'s pure pursuit never reaching their flag — and on every one of those frames the PRE-fix build's map is
+wrong round its window and the fixed build's is right (`abwho.py`: e.g.
+SAKURA RING's (ROOKIE CUP 3) three runs of 8 frames, 7-15 wrong cells each in the old build,
+0 in the new — the defect happening on its own, on NTSC). Work RAM differs
+only in the streamer's staging buffers and two kernel locals and, on those
+frames, `US_LOAD_V` (±2 lines); the DSP's live read-outs (ENVX/OUTX of
+voices 6-7) differ from the first such frame on (the engine note's phase,
+shifted by those two lines).
+
+**The suited reference drivers** (`tools/fgt/field_sweep.py`). On the five
+new floors every scripted driver passes only where there is room — the pass's
+own offset and half a car of road beside the line for five waypoints, on a
+straight or a gentle bend (`PASS_TURN` 24 of 256) — and otherwise sits behind
+the slower car at its speed (`NEW_FLOORS`, `room_beside`). New names: `careful`
+(sweep's pace), `careful_late` / `careful3` (late's / late3's), `careful92`
+(8 % under the advised corner speed), `corridor` (careful on an out-in-out
+line up to 32 texels, inside the reach). A flying lap now prints walls,
+rescues and fish-outs, so "clean" is measured. On the clean build: RUNWAY 27
+— the whole bracket and the corridor clean; SEVEN ARCHES — only sweep clean at
+GRIP 10-11 (late, late3, brake hit the walls); MAPLE KNOT — the whole bracket
+off the road 7-15 % with hedge hits, `careful92` clean (off 0-2 %) and quicker
+(53.07 against sweep's 54.88); GREYWALL DAM — late fishes out, sweep / late3
+/ brake clean; ICE MIRROR — late puts a wheel on the snow, the rest clean.
+`solo_laps.CIRCUIT_DRIVERS` holds each floor's clean set; `CAREFUL` the
+podium rule's driver (MAPLE KNOT: careful92). The `tidy` driver is retired as
+a measuring stick: the clean build's sweep laps SEVEN ARCHES clean at GRIP 10
+(57.57 against 60.47 at GRIP 8). The corridor line is worth 0.32 s a lap on
+RUNWAY 27 (53.13 against sweep's 53.45) and nothing on ICE MIRROR (44.72 /
+44.73).
+
+**Audit (phase 2) remediation** (`docs/audit/forge_gt-newtracks-p2-audit-1.md`,
+`…-p1-audit-2.md`, merged):
+
+- **P1** (stale build): `FGT_PY` prerequisites (`501d0596`); `tools/fgt/publish.py`
+  publishes only a clean `git archive` build whose md5 equals the tree's.
+  Layouts 7 and 10 re-measured from nothing (solo laps, tyre ratios, fields,
+  frame scans; cut probes in `test_no_corner_of_a_new_circuit_can_be_cut`).
+- **T1 / A2-1** (streamer): fixed in the kernel (above); proof above; the two
+  PAL cone tests pass unchanged (no excuse in `map_errors`).
+- **W1**: START refused in the fade; `test_start_in_the_fade_never_pauses_on_a_dark_picture`
+  (NTSC and PAL: the pause panel's OAM block every frame, screenshots).
+- **G3**: no fish-out after the flag + the water margin;
+  `test_the_run_home_after_the_flag_stays_on_the_road` (events 6..10: the
+  floor's code under the car, US_FRAMES, the fade, every frame after the flag).
+- **T2**: the model test compares a PAL two-tick frame with the model twice
+  (passes on PAL: 5 rows).
+- **T3**: `test_the_same_corner_needs_an_earlier_brake_on_cobble` measures the
+  Arch Gate (two roads on one geometry); the water rival test SHOVES a rival
+  (`test_a_rival_shoved_toward_the_water_eases_back_to_its_line`); spec A7
+  amended with what it pins.
+- **G1**: `frame_scan.py` and `newtracks_budget.py` list the fade's black tick
+  as a designed blank (`g1probe.py`: a dam fish-out in a scan → dropped [],
+  designed blanks [952]).
+- **test_fgt_tools**: the fields of events 7 and 10 are re-designed from the
+  commit's own data; `test_fgt_tools.py` on the final fields: 22 passed, 1 failed — only the documented base red (`the_lap_table…`, PINE RIDGE's HALCYON C).
+- Accepted (no work): M1, R1; G2 is item 4 (below); C1 is item 1 (above).
+
+**What changed after the clean rebuild** (phase 2's claims, measured on the
+stale image, against the clean build — the class car's solo flying laps,
+same method):
+
+| claim (phase 2, stale) | clean build | change |
+|---|---|---|
+| ICE MIRROR stock AEGIR LM, sweep 47.10 / late 44.92 / late3 45.82 / brake 46.82 | 44.73 / 44.25 (off the road 4 %) / 43.80 / 44.50 | sweep −2.37 s (−5.0 %): the advised speeds were 5.7 % too low |
+| SEVEN ARCHES stock MERIDIAN GT, sweep 59.00 / late 60.73 / late3 61.60 / brake 58.48 | 60.47 / 58.28 / 59.02 / 59.85 | sweep +1.47 s (+2.5 %): the advised speeds were 3.4 % too high; late was the SLOWEST on the stale image (running wide) and is the quickest now |
+| "the bracket laps SEVEN ARCHES slower at GRIP 10 than at GRIP 8" (so the `tidy` driver) | sweep 60.47 → 57.57 at GRIP 10, clean; late slower (walls) | false for sweep: `tidy` retired as the measuring stick |
+| tyre worth (A8): cobble 1.97× (tidy), ice 2.55× (sweep), tarmac 2.61-2.71 % | cobble 4.80 % = 1.77× (sweep; tidy 4.78 % = 1.76×), ice 6.87 % = 2.53× (sweep), tarmac RUNWAY 27 2.71 % | both still over A8's 1.3× / 2×; no slope retune |
+| PAL HARD ICE MIRROR worst frame 295 | 296 (shipping build, whole race, the pack driver) | +1 line (item 4) |
+| fields, pole windows, record seeds of events 7 and 10 | re-designed (below) | — |
+| RUNWAY 27 stock, sweep 53.18 / late 51.52 | 53.45 / 51.73 | +0.27 s: the two-row apex floor (phase 3a's own change) |
+
+**Balance (items 7-11).** Fields re-designed by `field_design.py` against
+the suited drivers' clean laps on the clean build; GREYWALL DAM and SEVEN
+ARCHES gridded in pace order (`NO_PASS` += 9, 10); SEVEN ARCHES' nearest rival
+6 s over the race slower than the stock car (`STOCK_GAIN_AT[7]`, as RED
+MESA's). Whole races on ROM `89a6c329` (`field_sweep.py --laps`; NTSC / PAL;
+place, gap of the winner to the player when the player is not first):
+
+| event | NORMAL stock (careful) | NORMAL ceiling | HARD plausible | HARD stock |
+|---|---|---|---|---|
+| 6 RUNWAY 27 | 2nd / 2nd (+2.13) | 1st / 1st (by 5.10 / 4.43) | 1st / 1st | 3rd / 3rd (+1.57) — exception |
+| 7 SEVEN ARCHES | 3rd / 3rd (+3.07 / +3.03) | 1st / 1st (by 3.15 / 3.02) | 1st / 1st | 4th / 4th |
+| 8 MAPLE KNOT (careful92) | 2nd / 2nd (+1.12 / +1.10) | 1st / 1st (by 4.32 / 3.98) | 1st / 1st | 3rd / 3rd (+1.75) — exception |
+| 9 GREYWALL DAM | 3rd / 3rd (+1.90 / +1.92) | 1st / 1st (by 4.77; re-raced after the sit fix: 5.47 / 5.35) | 1st / 1st | 5th / 5th (NTSC: one fish-out while passing) |
+| 10 ICE MIRROR | 2nd / 2nd (+0.93 / +0.97) | 1st / 1st (by 4.70 / 4.63) | 1st / 1st | 1st / 1st — exception (the int11 one) |
+
+Every race clean (no wall rescue, no fish-out, off the road 0-1 %) but HARD
+DAM's stock race on NTSC (one fish-out while passing). (The first PAL run of
+DAM's NORMAL ceiling race never finished: the careful driver "sat behind" a
+car alongside it, which waited for it in turn — the driver now sits only
+behind a car more than 8 texels ahead and never below 96; both consoles were
+re-raced.) Every rival crossed the
+line on every lap it ran at a steady pace in every race (the `laps` rows);
+the scene leaves 5 s after the player's flag, so trailing rivals are not
+"home" by then. Exceptions, with the reason: HARD stock on RUNWAY 27 and
+MAPLE KNOT is 3rd, not off the podium (HARD's stock car among four quicker
+rivals still finishes ahead of one that is held up behind a slower car — the
+accepted HARD stock-car exception since int11); HARD stock on ICE MIRROR
+wins (its class car is the top car and HARD's plausible build is a slower
+model: the window conflicts, `test_fgt_tools` `RULE_EXCEPTIONS (10, True)`).
+
+**Mistakes** (NORMAL, the stock class car, careful driver, NTSC): GREYWALL
+DAM clean 3rd (+1.90); one fish-out at waypoint 98 (lap 1) 3rd (+1.92); two
+(laps 1 and 2) 3rd (+1.95) — the podium survives both; ICE MIRROR clean 2nd
+(+0.93); one snowbank hit (waypoint 86, lap 1: that lap 0.5 s slower) 2nd (+0.95) — the podium survives it.
+
+**Parts per surface** (the class car's flying lap, the floor's suited driver;
+s quicker than stock):
+
+| event (class car, driver, stock lap) | RACE CAMS (power) | INTERCOOLER (power) | LIGHT FLYWHEEL (gearbox) | RACE COMPOUND (tyres) | STRIPPED SHELL (weight) |
+|---|---|---|---|---|---|
+| RUNWAY 27 (MERIDIAN GT, sweep, 53.45) | +1.08 | +1.32 | +0.97 | +1.45 | +0.05 |
+| SEVEN ARCHES (MERIDIAN GT, sweep, 60.47) | +0.97 | +1.32 | +0.92 | **+2.90** | −0.01 |
+| MAPLE KNOT (NOVALUX S, careful92, 53.07) | +0.54 | +0.82 | +0.47 | **+1.74** | +0.04 |
+| GREYWALL DAM (NOVALUX S, sweep, 43.68) | +0.70 | +0.90 | +0.63 | +1.10 | +0.08 |
+
+ICE MIRROR's class car (AEGIR LM, sweep, 44.73) buys only the top parts:
+QUALI MAP +0.23, VENTURI FLOOR (grip and handling) **+1.18**, CARBON BRAKES
++0.00. (The class cars here buy no brakes part but CARBON BRAKES; the
+"weight" part STRIPPED SHELL is brakes + handling and is worth nothing on any
+of these floors.) Tyres are worth the most on cobble (2.0× tarmac in
+seconds) and the grip part the most on ice; on tarmac power and tyres are
+close.
+
+**Item 4 — PAL HARD on ICE MIRROR.** Profile (`profscan.py`, scratch; the
+FGT_PROFILE build's stamps): the worst frame of a whole PAL HARD race (frame
+348, lap 1, waypoint 4, four rivals within 300 texels ahead) is a two-tick
+frame: race ticks + sound 196 lines, cars + HUD stage 73, scroll + HUD 8,
+camera + stream 1 (FGTS_ONE defers it), spray 2. In its second tick one rival
+(car 4) took 50 lines (typically 4-10), 44 of them between `@run` and `@put` in
+`fgtl_tick` — the maneuver section (seek / pass / form / rejoin) — and car 5
+20. The spike is sporadic and moves with the frame phase (an instrumented
+build's extra stamps shift which frames are two-tick ones and it did not
+recur there; the per-rival maneuver section never exceeded 19 lines in that
+run). No cheap, safe saving: the only candidates change rival behaviour on
+catch-up ticks (PAL would no longer race as NTSC does) or defer car uploads.
+The shipping build measured 296 of 312 (at the bar) on the phase-3a fields
+before the redesign; on the final fields **289 of 312** (the target ≤ 290 met by the re-designed field, not by a code change). The VBlank's work ends
+by line 255-256 on NTSC (VBlank 225..261) on every frame of every profiled
+race (`newtracks_budget.py --kind prof`).
+
+**Budgets** (final ROM `1751cf0d`): ROM0 31,553 of 32,704 B — 1,151 free
+(761 in the profiling build; margin 512); FARCODE 23,493 of 32,768 — 9,275
+free; ROM 6,291,456 B; rival lines 42,496 + 32,404 = 74,900 B (the cell blob
+32,404 of 32,768, unchanged); no new WRAM state but the shimmer's four words
+(`shima`, `shimx`, `shimd[2]`, `shimt`).
+
+**Frame budget, recorded** (`tools/fgt/newtracks_budget.py`, `docs/fgt/newtracks_budget.json`,
+`--check`: 30 whole races, every threshold held; the pack driver, the B3 fields):
+
+| event | PAL NORMAL | PAL HARD | NTSC NORMAL | NTSC HARD | VBlank end (NTSC, profiling) |
+|---|---|---|---|---|---|
+| 6 RUNWAY 27 | 282 | 280 | 238 | 236 | 255 / 255 |
+| 7 SEVEN ARCHES | 258 | 257 | 227 | 235 | 255 / 255 |
+| 8 MAPLE KNOT | 279 | 281 | 243 | 237 | 255 / 255 |
+| 9 GREYWALL DAM | 276 | 272 | 234 | 234 | 255 / 256 |
+| 10 ICE MIRROR | 272 | 289 | 238 | 233 | 255 / 255 |
+
+0 dropped frames in all 20 shipping-build races (frame_scan's designed blanks
+counted apart: none in these). PAL HARD SUNSET BAY 269, RED MESA 280. The
+40-s starts (`test_the_start_of_a_new_event_fits_its_frame`): PAL 257..289,
+NTSC 233..237, 0 dropped. (These scans ran on `89a6c329`; the final ROM
+`1751cf0d` adds only the victory run's 7/8 pace after the flag.)
+
+**Open, ranked.** (1) The cone graze at five (car, corner) pairs: the floor,
+not the scrub (above). (2) PAL HARD ICE MIRROR's dearest frame stays within a
+few lines of the bar; a rival's maneuver section can cost 40+ lines in one
+tick — worth profiling by routine if a denser field is ever wanted there.
+(3) `test_forge_gt_engine_audio.py::test_a_rival_fades_with_distance_and_drops_as_it_passes`
+is RED — and red on the tree before this phase's kernel changes too
+(`95017cef`): pre-existing, not investigated. (4) HARD stock-car exceptions on
+RUNWAY 27, MAPLE KNOT (3rd) and ICE MIRROR (wins). (5) MAPLE KNOT's careful
+driver still puts a wheel on the grass 1 % of a lap.

@@ -931,6 +931,7 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
         was = r.car()
         beat = None
         rescued_wild, checked_wild = 0, 0
+        t_start = r.g.race("US_TICKS")             # (on NTSC the beat is then frame for frame the old fr % 24)
         for fr in range(3000):
             wild = fr < 2400
             c = was
@@ -941,7 +942,7 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
             # (the stick changes every 24 race TICKS, not frames: the same
             # drive in race time on a PAL console, which runs six ticks in
             # every five frames — phase 3a, audit p2 A2-1)
-            now_beat = r.g.race("US_TICKS") // 24
+            now_beat = ((r.g.race("US_TICKS") - t_start) & 0xFFFF) // 24
             if back:
                 pad = N.toward(f, c, c["WP"] + 1, speed=400)
             elif now_beat != beat:
