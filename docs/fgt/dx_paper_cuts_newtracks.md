@@ -487,3 +487,58 @@
   fidelity on the new event and "what the camera can see" each took minutes.
 - The `superforge` and `fetch` MCP servers did not connect (as in the other
   lanes); nothing needed them.
+
+## Phase 2 — engine (2026-12-07)
+
+- **surprise / HIGH — the tools' level poke resolved TARMAC's rows on every
+  layout.** `field_sweep.py --levels` (every solo lap, every tyre-worth
+  measurement) writes the car's grip row, pace scale and brake word itself;
+  after the profiles landed it still wrote tarmac's, and the first cobble and
+  ice laps came out IDENTICAL to the hundredth before and after a change of
+  the ice table — which is what gave it away. An hour of measurements were
+  of a tarmac car on a road advised for ice. Any tool that pokes what the
+  arm resolves must be listed beside the arm (`fgtr_stats`): there are two
+  (`level_rows`, `fgt_model.Rows`) and now both take the profile.
+- **surprise / HIGH — a line THROUGH the cones paid** (audit-1 F3's finer
+  cuts, re-run with the event's class car instead of the fastest): at a
+  sixteenth of the speed a cone, five cones at Tower Corner cost less than
+  the distance they saved (221 ticks against 237 clean). The audit's fastest
+  car, near its top speed, had lost 2.5 to 3 ticks a cone and never saw it.
+  A probe with one car is a probe of one car.
+- **surprise / MEDIUM — on SEVEN ARCHES more grip made every bracket driver
+  SLOWER** (GRIP 10: the Circus's sand and the wall at waypoint 103): the
+  drivers aim two waypoints ahead and carry the advised speed; between walls
+  28 texels off there is no room for their error. A `tidy` driver (8 % under
+  the advised corner speed) is the measuring stick there. The fields are
+  designed against the bracket's laps, which on that floor are the
+  drivers' limit.
+- **surprise / MEDIUM — a frame read by the tests is BEFORE that frame's
+  VBlank.** The streamer's own tick has already moved the window's centre,
+  the slices are staged, and VRAM still holds the window as it was: a
+  whole-window comparison against the new centre is wrong along the entering
+  edge on every frame the window moves. Phase 1's test left a four-tile rim
+  out without knowing why; `Race.map_errors` now compares against the window
+  as it was before the step, and the rim is gone.
+- **surprise / MEDIUM — `kill` after `grep -q … /proc/<pid>/cmdline` never
+  matched** (the file is NUL-separated and grep called it binary): three
+  probes I meant to stop kept running beside their three replacements — six
+  emulators for two minutes against a cap of three. `tr '\0' ' ' <
+  /proc/<pid>/cmdline` and a `case` is the check that works.
+- **surprise / LOW — `.repeat` takes no constant from an outer scope** inside
+  the race scene's scope (`.repeat FGT_N_PROFILES, i`: "Constant expression
+  expected"); written out with an `.assert ::FGT_N_PROFILES = 3`.
+- **surprise / LOW — ROM0 holds the game's name strings**: the four new
+  circuits' names cost 48 B of the tightest budget in the game with no line
+  of code changed (found by attributing a ROM0 delta with a reverted patch).
+  The minimap's dots (77 B of ROM0 that only the HUD's frame calls) moved to
+  far code to pay for it.
+- **clunky / MEDIUM — the emulator's `screenshot()` advances a frame.** A
+  per-frame log with screenshots in it shows ticks skipping by two.
+- **clunky / LOW — `python3 - <<EOF` edits that assert a block's text fail
+  on the `.a16` / `.i16` lines a filtered view hid** (three times): read the
+  exact lines before writing the replacement.
+- **easy — an immediate is as big as an absolute.** Seven compares in ROM0's
+  slide model became reads of the layout's profile at no cost in bytes; the
+  whole of the profiles, the water and the reseed took 15 B of ROM0.
+- The `superforge` and `fetch` MCP servers were disconnected all session.
+
