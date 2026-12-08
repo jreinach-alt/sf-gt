@@ -1,0 +1,416 @@
+{
+ "song": "lose_race_j",
+ "key": "A minor",
+ "tonic": "A",
+ "tempo_bpm": 140.8,
+ "meter": "4/4",
+ "feel": "straight sixteenths",
+ "degree_names": "chromatic degrees of the major scale on the tonic: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7",
+ "durations": "quarter-note beats; start_beats counts from the phrase's first bar line",
+ "phrases": [
+  {
+   "name": "lose lead",
+   "part": "lead",
+   "voice": "French horn",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "b3",
+    "2",
+    "1"
+   ],
+   "durations_beats": [
+    2.0,
+    2.0,
+    6.0
+   ],
+   "intervals_semitones": [
+    -1,
+    -2
+   ],
+   "notes": [
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 72,
+     "start_beats": 3.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 5.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 4,
+     "midi_c4_60": 69,
+     "start_beats": 7.0,
+     "duration_beats": 6.0
+    }
+   ]
+  },
+  {
+   "name": "lose bass",
+   "part": "bass ostinato",
+   "voice": "synth bass",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "b7",
+    "b6",
+    "4"
+   ],
+   "durations_beats": [
+    0.75,
+    0.25,
+    0.5,
+    0.5,
+    2.0,
+    2.0,
+    4.0
+   ],
+   "intervals_semitones": [
+    0,
+    0,
+    0,
+    -2,
+    -2,
+    -3
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 1.0,
+     "duration_beats": 0.75
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 2.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 2,
+     "midi_c4_60": 45,
+     "start_beats": 3.5,
+     "duration_beats": 0.5
+    },
+    {
+     "degree": "b7",
+     "semitones_above_tonic": 10,
+     "octave": 2,
+     "midi_c4_60": 43,
+     "start_beats": 5.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 2,
+     "midi_c4_60": 41,
+     "start_beats": 7.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 2,
+     "midi_c4_60": 38,
+     "start_beats": 9.0,
+     "duration_beats": 4.0
+    }
+   ]
+  },
+  {
+   "name": "lose motion cell",
+   "part": "riff",
+   "voice": "pulse wave, plucked",
+   "where": "the first bar",
+   "bars": 2,
+   "beats_per_bar": 4,
+   "degrees": [
+    "1",
+    "5",
+    "2",
+    "1",
+    "5",
+    "2",
+    "1",
+    "5",
+    "b3",
+    "1",
+    "5",
+    "2",
+    "1",
+    "5",
+    "2",
+    "b3"
+   ],
+   "durations_beats": [
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ],
+   "intervals_semitones": [
+    7,
+    7,
+    -14,
+    7,
+    7,
+    -14,
+    7,
+    8,
+    -15,
+    7,
+    7,
+    -14,
+    7,
+    7,
+    1
+   ],
+   "notes": [
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 1.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 1.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 1.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 1.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 2.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 2.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 2.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 2.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 72,
+     "start_beats": 3.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 3.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 3.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 3.75,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "1",
+     "semitones_above_tonic": 0,
+     "octave": 3,
+     "midi_c4_60": 57,
+     "start_beats": 4.0,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 4,
+     "midi_c4_60": 64,
+     "start_beats": 4.25,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "2",
+     "semitones_above_tonic": 2,
+     "octave": 4,
+     "midi_c4_60": 71,
+     "start_beats": 4.5,
+     "duration_beats": 0.25
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 72,
+     "start_beats": 4.75,
+     "duration_beats": 0.25
+    }
+   ]
+  },
+  {
+   "name": "lose pad",
+   "part": "counter-line",
+   "voice": "strings",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "5"
+   ],
+   "durations_beats": [
+    12.0
+   ],
+   "intervals_semitones": [],
+   "notes": [
+    {
+     "degree": "5",
+     "semitones_above_tonic": 7,
+     "octave": 5,
+     "midi_c4_60": 76,
+     "start_beats": 1.0,
+     "duration_beats": 12.0
+    }
+   ]
+  },
+  {
+   "name": "lose second pad note",
+   "part": "counter-line",
+   "voice": "strings",
+   "where": "the whole sting",
+   "bars": 4,
+   "beats_per_bar": 4,
+   "degrees": [
+    "4",
+    "b3",
+    "b6"
+   ],
+   "durations_beats": [
+    2.0,
+    2.0,
+    4.0
+   ],
+   "intervals_semitones": [
+    -2,
+    -7
+   ],
+   "notes": [
+    {
+     "degree": "4",
+     "semitones_above_tonic": 5,
+     "octave": 5,
+     "midi_c4_60": 74,
+     "start_beats": 5.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "b3",
+     "semitones_above_tonic": 3,
+     "octave": 5,
+     "midi_c4_60": 72,
+     "start_beats": 7.0,
+     "duration_beats": 2.0
+    },
+    {
+     "degree": "b6",
+     "semitones_above_tonic": 8,
+     "octave": 4,
+     "midi_c4_60": 65,
+     "start_beats": 9.0,
+     "duration_beats": 4.0
+    }
+   ]
+  }
+ ]
+}

@@ -1748,6 +1748,7 @@ FGT_SONG_C5 = Song::race_d
 FGT_SONG_C6 = Song::race_g
 FGT_SONG_C7 = Song::race_h
 FGT_SONG_C8 = Song::race_i
+FGT_SONG_C9 = Song::race_j
 ; the music test's race songs (menu_music.asm mt_rsong; gen_game_data.py
 ; MT_RACE), as TAD songs: worked out here, in the global scope, where the
 ; generated rows are constants
@@ -1758,7 +1759,7 @@ fgt_track_song:
 .repeat FGT_N_TRACKS, TI
     .byte .ident(.sprintf("FGT_SONG_C%d", .ident(.sprintf("FGT_LAYOUT%d_SONGC", TI))))
 .endrepeat
-.assert FGT_N_TRACKS = 12 && FGT_N_LAYOUTS = 12 && FGT_N_RACE_SONGS = 9, error, "fgt_track_song: FGT_SONG_C<k> is one a race song (gen_game_data.py RACE_SONGS), indexed by layout"
+.assert FGT_N_TRACKS = 12 && FGT_N_LAYOUTS = 12 && FGT_N_RACE_SONGS = 10, error, "fgt_track_song: FGT_SONG_C<k> is one a race song (gen_game_data.py RACE_SONGS), indexed by layout"
 ; =============================================================================
 ; MAIN — entered from init.inc: native mode, A16/I16, DP=$0000, DB=$00, forced
 ; blank, NMI off.

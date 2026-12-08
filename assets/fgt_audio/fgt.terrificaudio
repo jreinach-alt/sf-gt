@@ -798,6 +798,10 @@
     {
       "name": "race_i",
       "source": "mml/race_i.mml"
+    },
+    {
+      "name": "race_j",
+      "source": "mml/race_j.mml"
     }
   ]
 }

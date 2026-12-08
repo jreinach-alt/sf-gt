@@ -954,3 +954,82 @@ ROM's recording was compared with the offline render band by band.
 refused every heredoc that shared a command line with `git` or `sleep`
 (scripts written as files first, about 15 minutes); the superforge MCP server
 did not connect (`make`, the bank tool and the harness did everything).
+## glacier ice lake song: race_j and its stings in a ninth bank, a preview (2026-12-07)
+
+A new song with a new id in a new bank, for a circuit that is not in the game
+yet, heard on PINE RIDGE meanwhile. Branch `claude/fgt-glacier-song`.
+
+### A ninth bank and a twelfth song touch five places a renamed song does not (clunky, MEDIUM)
+
+A song under an old name needs no code. A new id and a new bank need:
+
+- a STAND-IN song in the old-voice project (`fgt.terrificaudio`, `mml/`),
+  because the game's ids are that project's enum export
+  (`export/tad_audio_enums.inc`) and the bank tool reads them from it; then
+  all three `export/` files regenerated, although nothing of them but the
+  enum is in the ROM;
+- `menu_music.asm`'s sting table: `mt_arm` OR-ed the bank's word into bases
+  that are multiples of 16 bytes only with eight banks, and asserted
+  `FGT_STING_BANKS = 8`. The assert named itself. It adds now, and takes the
+  loader's sixteen;
+- `test_fgt_audio_banks.py`'s residency plan (a tuple of the six race
+  banks and a count);
+- `test_forge_gt_musictest.py`, which asserts that the page plays a piece
+  in EVERY bank: a bank whose circuit row is lent to another song for a
+  preview cannot be reached from the page, so the assert carries a marked
+  exemption;
+- the circuit map in four places (the table in `main.asm`, the README's
+  table, which the music test parses, and two tests' dicts).
+
+The brief listed the first two. An enum written by the bank tool from
+`banks.json` would retire the stand-in.
+
+### numpy before the emulator core is a segfault with no message (surprise, MEDIUM)
+
+A scratch script that imported numpy at the top and `fgt_drive` afterwards
+died in `_eager_preload_mesen_core` (the core's `dlopen`) with a bare
+"Segmentation fault": the preload exists to claim the loader's TLS slots
+ahead of scipy, and numpy takes them just as well. `python3 -X faulthandler`
+showed the frame. Importing `fgt_drive` (or `machine`) first fixes it. About
+ten minutes; one line in `fgt_drive.py`'s header would save them.
+
+### A chord sample's tones are written down only in the old generator (surprise, LOW)
+
+`chord_quartal.brr` is "electric-piano fourths" in the library's README and
+in every project's comment. Its four tones are the root, the 4th, the flat
+7th and the NINTH (9:12:16:20, `tools/fgt/gen_audio_samples.py`), not a
+fourth stacked three times. The first draft's stabs were written for the
+wrong top note; a spectrum of one rendered stab showed it. The ratios
+belong in the library table.
+
+### The MML compiler's error for `[!sub]4` points away from it (clunky, LOW)
+
+A subroutine call with a name needs a space before the loop's `]`
+(`[!sh ]4`). Without it the compiler reports "cannot find subroutine:
+!sh]4" on that channel and "stack overflow (26 bytes required, max 21)" on
+every subroutine call of OTHER channels, which read as the real fault.
+
+### The offline renderer has to be built from the network (clunky, LOW)
+
+`fgt-render` is not on this machine and its build wants a clone of the
+driver at the pin. A tarball of the pin from the host's archive URL and
+`patch -p1` with the three vendored patches built it in a minute; a vendored
+tarball, or the binary beside the compiler, would make it work offline.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Fifth composer to file it: heredocs, `cd` with `git`, sourcing an
+environment file, `sleep` before another command. Every edit of more than a
+line went through a script file. About twenty minutes.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before; `make`, the bank tool and the harness did everything.
+
+### The bank tool, the export and the loader took a ninth bank as they were (easy, LOW: a win)
+
+`banks.json` gained four lines; `check`, `report` and `export` needed no
+change, the export fitted the new bank into the free room of windows 121-124
+by itself (its samples are all shared with other banks, so 38 KB compiled
+cost 4.7 KB of ROM), `fgt_sting_frames.inc` grew a column, and the base
+commit's build reproduced int29's ROM byte for byte before any change.

@@ -869,7 +869,7 @@ TRACK_NAMES = [CIRCUIT_NAMES[c] + (" REVISIT" if c != t else "")
 # dx_paper_cuts_newtracks.md "Music fold"). Every race song is in the ROM and
 # on the music test's page, played by a circuit or not.
 RACE_SONGS = ["race_a", "race_e", "race_b", "race_c", "race_f", "race_d",
-              "race_g", "race_h", "race_i"]
+              "race_g", "race_h", "race_i", "race_j"]
 N_RACE_SONGS = len(RACE_SONGS)
 # the race song each CIRCUIT plays (by number). Every circuit has its own:
 # the first six their own; RUNWAY 27 race_g; (until each new circuit's song
@@ -877,7 +877,7 @@ N_RACE_SONGS = len(RACE_SONGS)
 # ICE MIRROR SAKURA RING's, MAPLE KNOT PINE RIDGE's, GREYWALL DAM RED MESA's,
 # SEVEN ARCHES SUNSET BAY's — the spec's section 2).
 CIRCUIT_SONG_OF = list(range(N_FIRST)) + [RACE_SONGS.index(s) for s in
-                                          ("race_g", "race_f", "race_h", "race_i", "race_a")]
+                                          ("race_g", "race_j", "race_h", "race_i", "race_a")]
 assert len(CIRCUIT_SONG_OF) == N_CIRCUITS and max(CIRCUIT_SONG_OF) < N_RACE_SONGS
 # the music test's race songs (menu_music.asm mt_rsong): each circuit's song
 # in circuit order, then the songs no circuit plays, each shown under its

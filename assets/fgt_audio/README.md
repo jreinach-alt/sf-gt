@@ -28,7 +28,8 @@ library (`library/`):
   stings): `race_g`, RUNWAY 27's instrumental guitar rock over a funk rhythm
   section (`songs/race_g/CHANGES.md`); `race_h`, MAPLE KNOT's riff-driven
   hard rock (`songs/race_h/CHANGES.md`); `race_i`, GREYWALL DAM's mechanical
-  electronic pop (`songs/race_i/CHANGES.md`).
+  electronic pop (`songs/race_i/CHANGES.md`); `race_j`, ICE MIRROR's
+  atmospheric electronic dance-pop (`songs/race_j/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -284,6 +285,7 @@ ROM.
 | `race_g` | race | `race_g` / `win` / `lose` | 38,140 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,912 / 10,094 / 10,574 |
 | `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
 | `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
+| `race_j` | race | `race_j` / `win` / `lose` | 34,388 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,392 / 12,090 / 12,292 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -381,8 +383,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
-  new `race_b` (9.25 ms), `race_g` (8.5 ms), `race_h` (10.375 ms) and
-  `race_i` (9.125 ms) are written to the same rule.
+  new `race_b` (9.25 ms), `race_g` (8.5 ms), `race_h` (10.375 ms),
+  `race_i` (9.125 ms) and `race_j` (8.875 ms) are written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -431,7 +433,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 4 | SAKURA RING — short fast ring, blossom park | `race_f` |
   | 5 | GRAND CIRCUIT — the final | `race_d` |
   | 6 | RUNWAY 27 — airfield, a cone course on open concrete | `race_g` |
-  | 7 | ICE MIRROR — frozen lake | `race_f` |
+  | 7 | ICE MIRROR — frozen lake | `race_j` |
   | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_h` |
   | 9 | GREYWALL DAM — dam and reservoir | `race_i` |
   | 10 | SEVEN ARCHES — old town, cobbles | `race_a` |
@@ -464,6 +466,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_g` | 147, A minor | 4-bar intro + 68.5 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
+| `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -657,6 +660,32 @@ no third and its ninth on top) and `lose` (the figure once, then the bass
 falling to B flat and to A under one held horn note) are written in the same
 key and tempo on the same voices.
 
+**`race_j`** — ICE MIRROR (written as "GLACIER ICE LAKE": the frozen lake
+where the car slides sideways through long sweeping turns), in the manner of
+late-1990s atmospheric electronic dance-pop and electronic instrumental film
+music ("Sideslip Meridian"; `songs/race_j/CHANGES.md`). 140.8, straight sixteenths, A natural minor: a
+fast surface over a floor that turns slowly. One sixteenth-note motion cell
+on a plucked pulse wave runs in every bar with the same rhythm, its low note
+coming round every third sixteenth against a kick on every beat; the bass
+plays off the beat and lands on each bar's root an eighth early. First the
+bass holds A for eight bars while the chord above it changes every two (A
+minor with a ninth, F, G, D minor) and one high string note, E, belongs to
+all four. Then the bass moves, F – C – D minor – G, under a French horn's
+main phrase. The long slide is twelve bars, twice six: the horn and the pad
+hold one note for four bars while the bass steps down under it (D over F – E –
+D – C, then, a minor third up with no preparation, F over A flat – G – F –
+E flat), each time ending on G with the fourth held and resolved; the
+back-beat drops out for the first six. The last twelve bars bring the pedal
+and the phrase back over a snare, open hats and off-beat electric-piano
+chords in fourths, then sit four bars on E with no third under a
+repeated-note pulse, and the bass pushes into bar 1. The echo is 112 ms,
+about one sixteenth, through a low-pass filter, on the horn, the pads, the
+cell and the back-beat; wetter through the slide. Its `win` (the cell over a
+bass rising F – G to A, the horn holding E while the fourth falls to the
+MAJOR third) and `lose` (the cell stops after a bar; a held E over a bass
+sinking A – G – F to an unresolved D minor) are in the same key and tempo on
+the same voices.
+
 ### What the project's earlier audio research changed
 
 That research measured how period soundtracks for this hardware are actually
@@ -679,7 +708,9 @@ built. It was used for technique only; no note of any analysed piece is used.
   sixteenth-note grid; see its paragraph above. `race_i` (GREYWALL DAM) is
   the one exception to the length, on purpose: 224 ms, one eighth note,
   volume 34, feedback 50, through the same low-pass and only on its slow
-  parts; its `CHANGES.md` says why and what the one-line way back is.)
+  parts; its `CHANGES.md` says why and what the one-line way back is.
+  `race_j` (ICE MIRROR) follows the rule: 112 ms, volume 30, 40 through its
+  long slide, feedback 56, a low-pass filter.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead

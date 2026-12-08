@@ -1,0 +1,17 @@
+#Title Race J - Sideslip Meridian (stand-in)
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Timer 71
+
+; A STAND-IN, not the song.  GLACIER ICE LAKE's race song is played from a bank of its
+; own (../songs/race_j/, ../banks.json).  This project (the old voices) is no longer in
+; the ROM; it still gives every song its id (export/tad_audio_enums.inc), and a song
+; needs an entry here to get one.  One bar of the song's motion cell on the old pulse
+; lead, looped.
+
+@pl lead_pulse adsr 15 7 3 23
+
+A @pl V80 p64
+A L
+A o3 a16 o4 e16 b16 o3 a16 o4 e16 b16 o3 a16 o4 e16 o5 c16 o3 a16 o4 e16 b16 o3 a16 o4 e16 b16 o5 c16

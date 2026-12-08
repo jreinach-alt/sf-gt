@@ -1,0 +1,32 @@
+#Title Lose - Sideslip Meridian
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 71
+
+; GLACIER ICE LAKE's consolation sting, in the race song's key and tempo (A minor).
+; A quarter rest, then one bar of the motion cell, quietly, and it stops.  The pad holds
+; E while the bass sinks by step, A - G - F, and comes to rest on D: the held E is the
+; fifth, a sixth, a seventh and at last the ninth of a D minor chord that does not
+; resolve.  The horn falls C - B - A.  No drums.  The last chord fades into the echo.
+; 3.25 bars, 5.5 s.  No loop point.
+;
+; A horn   B bass   E pad   F the motion cell   G a second pad note (ducked by effects)
+
+#EchoLength 112
+#EchoVolume 40
+#EchoFeedback 70
+#FirFilter 46 36 24 12 6 4 0 0
+
+@horn french_horn adsr 14 7 7 0
+@bass bass_synth adsr 15 7 6 20
+@pad strings adsr 5 7 7 0
+@pl lead_pulse adsr 15 7 3 23
+
+!mAm9 @pl o3 a16 o4 e16 b16 o3 a16 o4 e16 b16 o3 a16 o4 e16 o5 c16 o3 a16 o4 e16 b16 o3 a16 o4 e16 b16 o5 c16
+
+A @horn V80 p58 E1 MP16,8,26 r4 r2 o5 c2 o4 b2 a2^2 & Vs-72,96 w2
+B @bass V148 p64 r4 o2 a8. a16 r8 a8 r8 a8 r4 g2 f2 d2 & Vs-136,96 w2
+E @pad V62 p86 E1 r4 o5 e1^1^2 & Vs-56,96 w2
+F V112 p40 E1 r4 !mAm9 r1 r1
+G @pad V42 p30 E1 r4 r1 o5 d2 & c2 & o4 f2 & Vs-38,96 w2
