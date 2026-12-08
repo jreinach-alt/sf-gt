@@ -79,21 +79,14 @@ FGTN_SCRUB2 = 4                         ; ...and speed >> this more (0: nothing 
                                         ; at Tower Corner beat every clean one. Phase 2:
                                         ; 1/4, too harsh for "cones you can run over".
                                         ; Phase 3a: the apex of every corner is two rows
-                                        ; deep (art/fgt/tracks/airport_cones.py), and of
-                                        ; 1/8, 3/16 and 1/4 this is the least at which no
-                                        ; line through the cones beats the best that
-                                        ; touches none, at every corner, for the class
-                                        ; car and the fastest: tests/test_fgt_newtracks.py
-                                        ; test_no_line_through_the_cones_beats…)
-                                        ; quarter. (The spec's draft and phase 1: a
-                                        ; sixteenth — at a corner's speed the engine
-                                        ; gives that back in a tick or two, and with
-                                        ; the event's class car a line 90 texels inside
-                                        ; Tower Corner's apex, through five cones, was 16
-                                        ; ticks QUICKER than the best line that touches
-                                        ; none (221 against 237: tests/test_fgt_newtracks.py
-                                        ; test_a_line_just_through_the_inside_cones_never_pays).
-                                        ; At a quarter it is 12 slower, 249; at a half 44.)
+                                        ; deep (art/fgt/tracks/airport_cones.py); at 3/16
+                                        ; no line through three or more cones beats the
+                                        ; best clean one at any corner, for the class car
+                                        ; and the fastest. A GRAZE of one apex cone still
+                                        ; pays 2-7 ticks at five (car, corner) pairs, at
+                                        ; 1/4 too (three of them): the floor, not the
+                                        ; scrub, is the lever there (tests/
+                                        ; test_fgt_newtracks.py GRAZE_PAYS).)
 FGTN_SIDE  = 5                          ; texels: the side points
 FGTN_PX    = 22                         ; a knocked cone is born this many pixels
                                         ; to the side of the car's middle (clear

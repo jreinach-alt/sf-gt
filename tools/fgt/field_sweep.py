@@ -125,12 +125,13 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # where the floor beside the line is road for the whole move (never
            # by stepping onto water, sand, grass or into a wall) and otherwise
            # sits behind the slower car at its speed; "corridor" is careful on
-           # a line that uses a wide course: out, in at the apex, out again
-           "careful": (0.8, 1.00, True), "corridor": (0.8, 1.00, True)}
+           # a line that uses a wide course: out, in at the apex, out again;
+           # "careful_late" is careful with late's braking and corner pace
+           "careful": (0.8, 1.00, True), "corridor": (0.8, 1.00, True), "careful_late": (1.0, 1.06, True)}
 # driver -> its suited options: "room" (pass only with room; hold behind),
 # "wide" (the corridor line's swing, texels: at most the waypoint reach less
 # 16, and only where the floor under the moved aim is road)
-SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}}
+SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}, "careful_late": {"room": True}}
 DRIVE_OK = (0, 1, 5, 6, 7, 9, 10)     # road, kerb, start line, paint, dirt, a cone's cell and its neighbours
 
 
@@ -623,6 +624,8 @@ def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict
             put(name, v)
         state = {"side": 0, "hold": 0, "flip": 0, "driver": driver}
         marks, prev, off, ticks = [], None, 0, 0
+        walls = rescues = fish = 0
+        fish_was = 0
         for _ in range(40000):
             cars = g.cars()
             c = cars[0]
@@ -634,10 +637,18 @@ def flying_lap(event: int, levels, driver: str = "sweep", laps: int = 1) -> dict
             if marks:
                 off += 2 <= c["SURF"] <= 4
                 ticks += 1
+                # (phase 3a) what a clean lap means on the new floors: no wall,
+                # no rescue, no fish-out
+                ev = g.race("US_EV")
+                walls += bool(ev & EV_WALL)
+                rescues += bool(ev & EV_RESCUE)
+                fw = g.race("US_FISH")
+                fish += bool(fw and not fish_was)
+                fish_was = fw
             pad, _b = pad_for(g, cars, path, state)
             m.advance(1, pad1=pad)
         return {"laps": [(b - a) / 60.0 for a, b in zip(marks, marks[1:])],
-                "off": off / max(ticks, 1), "from": ws}
+                "off": off / max(ticks, 1), "from": ws, "walls": walls, "rescues": rescues, "fish": fish}
 
 
 def _far_from(path) -> tuple:
@@ -755,7 +766,8 @@ def main() -> int:
         if a.flying:
             r = flying_lap(e, parse_levels(a.levels, e), a.driver, a.flying)
             print(f"event {e:2d} flying levels {a.levels} driver {a.driver}: "
-                  + " ".join(f"{t:.2f}" for t in r["laps"]) + f" off {100 * r['off']:.0f} %", flush=True)
+                  + " ".join(f"{t:.2f}" for t in r["laps"]) + f" off {100 * r['off']:.0f} %"
+                  + f" walls {r['walls']} rescues {r['rescues']} fish {r['fish']}", flush=True)
             continue
         if a.parked:
             r = parked(e, a.parked)
