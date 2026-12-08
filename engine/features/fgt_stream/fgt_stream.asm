@@ -294,7 +294,7 @@ fgts_cols:
     rts
 
 ; --- fgts_stage_row: K0 = world row r -> row slot [ST_ROW_CNT] --------------
-; world_row[r][cam_tx-64 .. cam_tx+64) at position-wrapped dest indices, in at
+; world_row[r][last_tx-64 .. last_tx+64) at position-wrapped dest indices, in at
 ; most two MVN spans (the source 512-wrap and the dest 128-wrap always cut
 ; together). In/out A16/I16, DB=0. Locals: K0 stub addr (r consumed first),
 ; K1 wc, K2 remaining, K3 dst base, K4 src row base, K5 span.
@@ -337,11 +337,11 @@ fgts_stage_row:
     .a16
     lda #.loword(FGTS_MVN)
     sta z:ST_K0
-    lda z:ST_CAM_TX
-    sec
-    sbc #64
-    and #511
-    sta z:ST_K1                         ; wc = window start world col
+    lda z:ST_LAST_TX                    ; (phase 3a, audit p2 A2-1: the WINDOW's
+    sec                                 ; columns, not the camera's — on a frame
+    sbc #64                             ; that stages only some slices the camera
+    and #511                            ; is ahead and its span wrote the window's
+    sta z:ST_K1                         ; corner from 128 cells on) wc = window start world col
     lda #128
     sta z:ST_K2
 @span:
@@ -396,7 +396,7 @@ fgts_do_mvn:
     jmp (ST_K0)
 
 ; --- fgts_stage_col: K0 = world col c -> col slot [ST_COL_CNT] --------------
-; world[cam_ty-64 .. cam_ty+64)[c] at dest indices (wr & 127); spans cut at
+; world[last_ty-64 .. last_ty+64)[c] at dest indices (wr & 127); spans cut at
 ; 64-row chunk boundaries (which also cover every dest 128-wrap); the inner
 ; loop is 8x unrolled. In/out A16/I16, DB=0 (each span sets DB = chunk bank).
 ; Locals: K0 world col (kept), K1 wr, K2 rows remaining, K3 dst base, K4 span.
@@ -417,7 +417,7 @@ fgts_stage_col:
     clc
     adc #ES_FGT_ST_COLS
     sta z:ST_K3
-    lda z:ST_CAM_TY
+    lda z:ST_LAST_TY                    ; (the window's rows, as the row above)
     sec
     sbc #64
     and #511
