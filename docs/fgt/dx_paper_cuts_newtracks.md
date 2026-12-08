@@ -542,3 +542,57 @@
   whole of the profiles, the water and the reseed took 15 B of ROM0.
 - The `superforge` and `fetch` MCP servers were disconnected all session.
 
+## Phase 3a — balance (2026-12-07)
+
+- **surprise / HIGH — a stale prerequisite shipped a ROM no clean build
+  gives.** The Makefile's rules for the tracks' blobs and the baked lines
+  listed their scripts and a few imports by hand. Phase 2 made
+  `tracks_convert.py` and `lines_bake.py` read a layout's physics profile
+  from `gen_game_data.py` (`trackgeom.ref_scale`), which neither rule
+  listed: when the cobble and ice grip slopes were changed there, the stats
+  blob was re-made and the two layouts' path speeds and rival lines were
+  NOT. Every test, lap, field and frame scan of layouts 7 and 10 from that
+  commit on ran on an image whose advised speeds were for the old grip
+  (SEVEN ARCHES 3.4 % too quick on average, ICE MIRROR 5.7 % too slow), and
+  `superforge_gt_nt2_f440e6b8.sfc` was copied to the owner's card from it.
+  An independent auditor's clean build (`6cdcd0e5`) found it; nothing in
+  the tree could have — every gate and test builds incrementally. Cost: a
+  phase's measurements on two layouts void. Fixes: every Python source in
+  `tools/fgt` and `art/fgt/tracks` is a prerequisite of every generated
+  blob (`FGT_PY`: a tool edit re-bakes everything, and cannot go stale);
+  `tools/fgt/publish.py` copies a ROM out only as a clean build of a commit
+  (a `git archive` in a scratch directory) whose md5 the tree's own build
+  matches. The class: **a rule's prerequisites are a hand-kept copy of its
+  script's imports** — the same shape as a ZP table kept beside the code.
+  Two symptoms were in front of me and I explained both away: flying laps
+  IDENTICAL to the hundredth before and after the slope change (I found the
+  level poke's bug and stopped looking), and "more grip makes every driver
+  slower on SEVEN ARCHES" (I built a `tidy` driver round it).
+- **surprise / MEDIUM — `make tick-check` was already red at the phase-2 tip.**
+  Four findings not in `reports/tick_lint_baseline.json`: the routine name
+  `fgtw_tick` (fgt_water.asm) and three `state.toml` words declared in ticks
+  (`wpprog`, `cnnn`, `phys`). It was not in the gate list I ran in phases 1
+  and 2 ("gates clean" there meant width, rom0, map, time, blob order).
+  Open: declare them or take them into the baseline, and run the Makefile's
+  whole gate list, not a remembered one.
+- **surprise / MEDIUM — a waiter loop that counted itself.** A background
+  `until [ "$(ps aux | grep -c '[f]rame_scan.py')" = 0 ]; do sleep 10; done;
+  <then start three emulators>` never ended: the text after the loop named
+  `tools/fgt/frame_scan.py`, so the shell's own command line matched. It sat
+  for 7.6 hours and would have started a scan and two races the moment
+  anything changed. Wait on a `.done` file the job writes, never on `ps`.
+- **clunky / LOW — the harness refuses `rm -f $T/*.done`** (a variable in an
+  rm target). Give each run's log and done-file a new name instead.
+- **surprise / LOW — in an effect, `play_pitch … no_keyoff` then another
+  `play_pitch` does not strike the sample again** (it bends the note that is
+  sounding): a three-note "wash" on the snare was one 150 ms decay. Notes
+  that must each sound are written without `no_keyoff`.
+- **easy / LOW — the "no line of cones can be crossed" test caught the
+  second row's first layout**: 11 of its cones stood against grass or a
+  building (a cell beside a cone must be road, for the kernel's mark). The
+  rule was written for the first row and held the second to it unasked.
+- **clunky / MEDIUM — the every-corner cone test is ~40 minutes a car** (18
+  lines x 8 corners, up to 700 ticks each, one emulator). It is the pin the
+  brief asks for; it is too long to run on every change of the floor. Split
+  by corner (parametrize) so three emulators share it.
+
