@@ -1215,7 +1215,7 @@ def test_a_line_just_through_the_inside_cones_never_pays(name, course):
     past the corner; these differ from the tidy line only in how far INSIDE
     the centre line they run at the apex — 10 to 50 texels (legal: the cones
     stand at 60..68), and 72 and 90 (through the inside cones, still inside the
-    waypoints' reach, so every waypoint counts). The fastest car, pure
+    waypoints' reach, so every waypoint counts). The event's class car, pure
     pursuit of the centre line moved inside by that much round the apex, the
     best of four speed factors each; the same start, race ticks (US_TICKS)
     between the same two waypoints as the game counts them. Holds: the
