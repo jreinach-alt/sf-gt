@@ -138,7 +138,8 @@ def main() -> int:
         for r in rec:
             print(f"event {r['event']} {'PAL' if r['lines'] == 312 else 'NTSC'} {'HARD' if r['hard'] else 'NORMAL'} "
               f"({r.get('kind', 'ship')}): {r['frames']} frames, worst {r['worst']} of {r['lines']}, "
-              f"dropped {len(r['dropped'])}, VBlank work ends by line {r['nmi_last']}")
+              f"dropped {len(r['dropped'])}"
+              + (f", VBlank work ends by line {r['nmi_last']}" if r.get("kind") == "prof" else ""))
         print("FAIL " + repr(fails) if fails else f"ok: {len(rec)} races within the thresholds")
         return 1 if fails else 0
     if a.frozen:
