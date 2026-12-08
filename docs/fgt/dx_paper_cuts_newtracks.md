@@ -633,3 +633,109 @@
 - **clunky / LOW — the `superforge` MCP server did not connect this session**
   (connection closed at start); every inspection went through scratch
   scripts on `MesenRunner`/`Machine` instead.
+
+
+## Phase 2 — audit (2026-12-07)
+
+> Reports: `docs/audit/forge_gt-newtracks-p1-audit-2.md` (audit-2 of phase 1)
+> and `docs/audit/forge_gt-newtracks-p2-audit-1.md` (audit-1 of phase 2);
+> probes outside the repo (`~/gt_resume/newtracks/audit_p2/probes/`).
+
+- **surprise / HIGH — a generator that imports another generator is a
+  prerequisite the Makefile does not know.** `tracks_convert.py` and
+  `lines_bake.py` began reading the road profile's grip from
+  `gen_game_data.py` (`trackgeom.ref_scale`); the rules for `$(FGT_TRACKS)` and
+  `$(FGT_LINES)` list neither it nor (for the tracks) `trackgeom.py`. A later
+  change to the profile's slopes rebuilt the stats and left the two layouts'
+  advised speeds and rival lines as they were: the delivered ROM was not the
+  commit's (3,037 bytes), every test in the implementer's tree was green
+  against the stale image, and an hour of balance work on two events rests on
+  it. Found only because the audit's first act is a clean build and an md5.
+  Suggest: derive each rule's prerequisites from the tools' own imports (a
+  five-line `modulefinder` pass in the Makefile's `$(shell …)`), or make
+  `make forge_gt` print the md5 of a from-scratch build in CI-less trees
+  before a ROM is called delivered. The "bare-check" gate would have caught it;
+  it is asked only of the delivered tip.
+- **surprise / MEDIUM — "passes on PAL" does not survive a stricter check.**
+  Phase 1's four cone tests passed under `SF_REGION=pal` with a four-tile rim
+  left out; the remediation made them rimless and exact on NTSC and nobody
+  re-ran them on PAL: two fail (one cell, one frame, at the window's corner
+  after a two-tick frame). And the tick-for-tick model test compares a frame
+  with a tick, so it cannot pass on PAL at all. A module's docstring should
+  say which of its tests are PAL-capable, and the PAL subset should be one
+  named pytest marker rather than a `-k` expression each lane re-invents.
+- **clunky / MEDIUM — a probe that watches a per-frame shadow misses a PAL
+  two-tick frame.** The fish-out's black tick and the tick after it can share
+  a frame on PAL: the brightness shadow then never reads `$80` at a frame's
+  end, and a probe (mine, first version) that waits for it attributes the
+  third fish-out's place to the first. Read `US_FISH` crossing 8, not the
+  shadow.
+- **clunky / MEDIUM — two emulators at a time, and every probe is a
+  30-second power-on plus per-frame 32 KB VRAM reads.** A sixty-case sweep of
+  one invariant is half an hour; six such invariants are the afternoon. A
+  `Machine` snapshot / restore (asked for in audit-1's cuts too) would have
+  cut the pass by more than half.
+- **clunky / LOW — `pgrep -f NAME` in a wait loop matches the loop's own
+  shell** (HANDOFF §5 warns of `pkill`; the same holds for a harmless-looking
+  `until ! pgrep -f …`): two waiters of mine never ended and had to be
+  stopped. Wait on a file the job writes last.
+- **clunky / LOW — `Race.put()` on a layout that does not reseed leaves the
+  streamer's residue in view** (it is a teleport). For screenshots at named
+  places the audit's captures on ICE MIRROR show dark stale tiles on the snow
+  that are the harness's, not the game's; a `Race.put(…, reseed=True)` that
+  calls the kernel's own reseed would make placed captures trustworthy on
+  every layout.
+- **easy (win) — the art lanes' `*_moments.py` lists.** Thirty-odd named
+  poses a circuit, importable: the ROM's frames at the same poses and a
+  two-row strip against the lane's own sheet took minutes a circuit.
+- **easy (win) — audit-1's probes were left beside its report's logs**
+  (`audit1_p1/probes/`): `aud.py`'s whole-window check and the battery diff
+  were reused nearly as they were.
+- The `superforge` and `fetch` MCP servers did not connect (as in every lane);
+  nothing needed them.
+
+### Phase 2 — audit, the second auditor (2026-12-07)
+
+- **surprise / HIGH — a stricter check found an old defect, and nobody owned
+  the question "harness or kernel?".** The PAL-red cone tests (A2-1) were
+  handed over as "a one-frame corner cell, maybe the read model". It took
+  reading `fgt_stream.asm` against two logged frames to see it is the
+  streamer: on a slice-limited frame a row is staged over the CAMERA's
+  columns, not the window's, so the window's corner holds the cell 128 tiles
+  on. It has been there since int29; it persists (and was driven into view)
+  if the centre steps back before the catch-up. When a new rimless check goes
+  red on old code, the first question should be "which invariant does the
+  kernel actually keep?" — write that invariant next to the streamer
+  (`VRAM == the LAST window`, or the hybrid) so tests and kernel argue about
+  the same thing.
+- **surprise / MEDIUM — `Machine.screenshot()` advances a frame, and a probe
+  that photographs "on a dropped frame" manufactures more dropped frames.**
+  The first replay of the dam's after-flag drop logged ten "uncounted" frames;
+  nine were my screenshots (each advancing a frame and so stepping the
+  counter twice per loop). After the flag the pads are released anyway, so
+  the fix was to let the screenshot BE the frame's advance. Worth a sentence
+  in `machine.py`'s docstring next to `screenshot`, not only in STATE files.
+- **clunky / MEDIUM — `frame_scan` cannot tell a by-design lag frame from an
+  overrun.** A fish-out or a reseed loses one NMI under forced blank; the scan
+  reports it as DROPPED. Its pack driver never falls in, so "0 dropped" on the
+  new events said nothing about those frames — until the run home on
+  GREYWALL DAM fell in by itself (G3) and the scan's one NTSC drop looked like
+  an overrun. Let the scan tag a frame whose brightness shadow is `$80` as
+  `blank`, separate from `dropped`.
+- **clunky / MEDIUM — no snapshot, again.** Proving the corner cell persists
+  meant replaying a 1,500-frame drive plus 786 careless frames for every
+  variant of the step back; the reverse-and-turn attempt that finally put
+  the cell on screen was the sixth replay. (Same ask as audit-1's cuts.)
+- **clunky / LOW — a lane log grepped for "end <name>" matches an earlier
+  failed run of the same name.** Name re-runs uniquely (`…_b`) or count
+  matches.
+- **clunky / LOW — the minimap check by screenshot.** A "line pixel" mask of
+  bright-and-unchanged pixels takes in the sky behind the HUD map, so a
+  dot-to-line distance of 0 proves little; a composite of the sixteen frames
+  was the evidence. A HUD-layer read (the minimap's own tiles from VRAM,
+  drawn) would make the check exact.
+- **easy (win) — the first auditor's probes and STATE file.** Every probe
+  had a docstring with its usage; most ran first time. The handover cost
+  about twenty minutes of reading.
+- The `superforge` and `fetch` MCP servers did not connect; nothing needed
+  them.
