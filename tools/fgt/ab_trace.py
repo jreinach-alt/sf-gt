@@ -304,8 +304,11 @@ def record_race(frozen, event, script_p, trace_p):
             g.boot_to_home()
             g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
             g.enter_event(event, settle=1)
-            drive_to_flag(g, t, {300: "pause", 1500: "select"})
-            leave_race(g, t)
+            try:
+                drive_to_flag(g, t, {300: "pause", 1500: "select"})
+                leave_race(g, t)
+            except AssertionError as e:          # (a driver that never reaches the flag: the frames so far still compare)
+                print("record_race:", e, "- the trace stops here")
             ops["sram1"] = m.read_region(SR).hex()
             print("boot1 frames", t.frame)
     Path(script_p).write_text(json.dumps(ops))

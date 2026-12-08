@@ -309,7 +309,11 @@ STOCK_GAIN = 2.5
 # the field 43.85 / 44.33 against 43.13 alone (traffic on RED MESA's dirt); at
 # 4.0 s (car 3 +3.1 %) 3rd again, 0.77 s behind it: its laps from the back
 # 48.30 / 44.83 / 44.08 against car 3's 47.33 / 44.83 / 44.67
-STOCK_GAIN_AT = {4: 6.0}
+# (phase 3a) PRO TROPHY 2 on SEVEN ARCHES, gridded in pace order (NO_PASS): with
+# 2.5 s the stock MERIDIAN GT (the careful driver: passes only on a straight with
+# room) finished 4th, 0.12 s behind 3rd and 1.03 s behind 2nd, held up in the
+# town's walls (bal/q7b.log); the cobbles leave few places to pass
+STOCK_GAIN_AT = {4: 6.0, 7: 6.0}
 
 
 def stock_gain(e: int) -> float:

@@ -144,6 +144,7 @@ SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}, "ca
 # hedges) every driver of the bracket passes as the careful one does — only with
 # room, else it sits behind: the brief's "passes the way a careful human would"
 NEW_FLOORS = (6, 7, 8, 9, 10)
+PASS_TURN = 24                # (of 256) the most the line turns over the pass's five waypoints
 ROOM = {"room": True}
 DRIVE_OK = (0, 1, 5, 6, 7, 9, 10)     # road, kerb, start line, paint, dirt, a cone's cell and its neighbours
 
@@ -170,13 +171,19 @@ def surf_at(g, x: float, y: float) -> int:
 
 def room_beside(g, path, wp: int, c, side: int, off: float) -> bool:
     """(phase 3a, the suited drivers) is the floor road along the pass line
-    — `off` texels to `side` of the line and 10 more — over the next five
-    waypoints? The careful driver pulls out only then."""
+    — up to `off` texels to `side` of the line (the pass's offset and half a
+    car) — over the next five waypoints? The careful driver pulls out only
+    then. (A first version looked 10 texels further: wider than the
+    narrowest roads, so on GREYWALL DAM and SEVEN ARCHES the driver never
+    passed at all and finished behind slower cars.)"""
     n = len(path)
+    turn = ((path[(wp + 6) % n][2] - path[(wp + 1) % n][2] + 128) % 256) - 128
+    if abs(turn) > PASS_TURN:
+        return False                         # (a pass is made on a straight or under braking into a bend, not round it)
     for k in range(1, 6):
         x, y, h = path[(wp + k) % n][:3]
         th = h * 2 * math.pi / 256
-        for d in (off * 0.5, off, off + 10):
+        for d in (off * 0.5, off):
             if surf_at(g, x + math.cos(th) * d * side, y + math.sin(th) * d * side) not in DRIVE_OK:
                 return False
     return True
