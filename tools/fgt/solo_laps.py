@@ -75,7 +75,7 @@ CIRCUIT_DRIVERS = {"SUNSET BAY": ("late3", "late"), "PINE RIDGE": ("sweep", "bra
                    # in, out) on the two wide courses
                    "RUNWAY 27": BRACKET + ("corridor",), "ICE MIRROR": ("sweep", "late3", "brake", "corridor"),
                    "MAPLE KNOT": ("careful92",), "GREYWALL DAM": ("sweep", "late3", "brake"),
-                   "SEVEN ARCHES": ("sweep", "late3", "brake")}
+                   "SEVEN ARCHES": ("sweep",)}   # (late3 and brake hit the walls at GRIP 10 and 11 too)
 # (phase 3a) the careful driver of the podium rule, by circuit (else sweep)
 CAREFUL = {"MAPLE KNOT": "careful92"}
 
