@@ -269,6 +269,54 @@ def test_start_in_the_fade_never_pauses_on_a_dark_picture():
     assert paused >= 0.9 * lit, f"the pause after the fade shows a dim picture: mean {paused:.1f} against {lit:.1f}"
 
 
+@pytest.mark.parametrize("event", [6, 7, 8, 9, 10], ids=D.event_id)
+def test_the_run_home_after_the_flag_stays_on_the_road(event):
+    """Audit p2 G3: after the flag the player's car drives itself home
+    (fgt_race.asm fgtr_ai, on the path's advised speeds) — on GREYWALL DAM
+    it ran over the kerb into the reservoir under the FINISH banner: a fade
+    to black, a reseed, a lost NMI. Two fixes, both held here: no fish-out
+    starts after the flag (fgt_water.asm), and the dam's water-side corners
+    carry a margin in the advised speed (tools/fgt/tracks_convert.py
+    WATER_MARGIN) so a car on the line stays out of the water. The race is
+    cut to one lap at the green and driven by the suited careful driver to
+    the flag; then nothing is pressed until the scene begins to leave.
+    READS, every frame after the flag: the floor's own surface code under the
+    player's car (the converted floor), US_FRAMES (it steps by one: no
+    frame dropped), US_FISH, and INIDISP's shadow. Holds: the car is on
+    road, kerb, paint, dirt or a cone's cell on every frame; no frame is
+    dropped; no fade starts. Player-visible: the victory run never ends in
+    the water or on a black screen."""
+    with N.Race(event=event, park=False) as r:
+        f = r.floor
+        while r.g.race("US_PHASE") == 0:
+            r.m.advance(1)
+        r.m.write_bytes(W, r.g.sym("US_LAPS")["start"], bytes((1,)))
+        state = N.driver_state("careful92" if event == 8 else "careful")
+        for _ in range(6000):
+            if r.g.race("US_PHASE") >= 2:
+                break
+            r.drive(state, 1)
+        assert r.g.race("US_PHASE") >= 2, "no flag in 6,000 frames"
+        fr_at = r.g.sym("US_FRAMES", "race")["start"]
+        sm_phase = r.g.sym("ES_SM_CTL")["start"] + 2
+        prev, n, off, dropped, fades = r.m.read_u16(W, fr_at), 0, [], 0, 0
+        while r.g.scene() == 2 and r.m.read_bytes(W, sm_phase, 1)[0] == 0 and n < 2000:
+            r.m.advance(1)
+            c = r.car()
+            code = f.code(c["X"], c["Y"])
+            if code not in (0, 1, 5, 6, 7, 9, 10):
+                off.append((n, c["WP"], code))
+            now = r.m.read_u16(W, fr_at)
+            dropped += now != (prev + 1) & 0xFFFF
+            prev = now
+            fades += bool(r.word("US_FISH")) or brightness(r) != 15
+            n += 1
+    print(f"\nevent {event}: {n} frames after the flag, off the road {len(off)}, dropped {dropped}, faded {fades}")
+    assert n > 120, n
+    assert not off, f"the car left the road after the flag: (frame, waypoint, surface) {off[:6]}"
+    assert dropped == 0 and fades == 0, (dropped, fades)
+
+
 def test_a_rival_pushed_at_the_water_stays_on_its_line():
     """A7's last clause, as the kernel is: a rival follows its baked line and
     is never ON water — a way round is refused where the floor across from

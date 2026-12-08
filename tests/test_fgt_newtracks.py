@@ -984,6 +984,53 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
     assert wild_stood > 0
 
 
+@pytest.mark.parametrize("event", [0, 6], ids=["sunset-bay", "runway-27"])
+def test_the_stream_window_holds_every_cell_of_itself_while_it_catches_up(event):
+    """Audit p2 T1 / A2-1 (a streamer defect latent since int29): on a frame
+    where the streamer stages only some of its slices (the rescue's ease:
+    one row and one column a frame; FGTS_ONE: a PAL two-tick or late frame),
+    an entering row was staged over the CAMERA's columns while the window's
+    centre on that axis still lagged it, so the window's trailing corner
+    took the tile 128 cells away — and kept it if the window then stepped
+    back on the lagging axis (the audit drove to it: on screen 162 frames).
+    Phase 3a: every slice is staged over the window the map holds
+    (fgt_stream.asm: ST_LAST_*, not ST_CAM_*).
+
+    Driven: the fastest car on SUNSET BAY (an old circuit: a rescue there
+    holds the map, then eases it in at one slice an axis — the slice-limited
+    frames, on either console) and on RUNWAY 27 (the strict layout's
+    reseeding rescue), the sweep's driver from the green; then three times a
+    rescue that jumps twelve waypoints back (SELECT, the car's last waypoint
+    set back first), and 200 frames of driving on after each — the window
+    walking diagonally at one slice an axis to the camera and past it.
+    READS, after EVERY frame: the whole 128 x 128 Mode 7 map in VRAM, no rim
+    left out, against the world in ROM (Race.map_errors: the window the
+    picture holds, a listed cone's plain slab and a pending poke excused).
+    Holds: not one wrong cell on any frame — a stale tile is never in the
+    map, so never on screen."""
+    with N.Race(event=event, model=7, parts=(1 << 24) - 1) as r:
+        f = r.floor
+        n = len(f.path)
+        r.green()
+        state = N.driver_state("sweep")
+        r.drive(state, 400)
+        frames = 0
+        for k in range(3):
+            c = r.car()
+            r.set(0, WP=(c["WP"] - 12) % n, LOST=0)
+            r.step(1, select=True)
+            for fr in range(200):
+                if r.word("US_FISH") or r.m.read_bytes(W, r.g.sym("ES_SM_NMI")["start"] + 1, 1)[0] != 15:
+                    r.drive(state, 1)
+                    continue                    # (a strict layout's fade: the floor is being put back)
+                r.drive(state, 1)
+                bad = r.map_errors()
+                frames += 1
+                assert not bad, (f"rescue {k}, frame {fr}: {len(bad)} map cell(s) are not the world's, first {bad[:4]} "
+                                 f"(window {r.window()}, camera {(r.m.read_u16(W, r.hot), r.m.read_u16(W, r.hot + 2))})")
+        assert frames >= 450, frames
+
+
 def test_no_line_of_cones_can_be_crossed_without_a_knock():
     """tools/fgt/cone_check.py on the converted floor: every link of the
     cones (two that touch, or stand a cell apart) crossed at 48 headings, 11
