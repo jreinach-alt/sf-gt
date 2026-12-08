@@ -2122,6 +2122,15 @@ fgtr_ai:
     lsr
     lsr
     lsr
+    ; (phase 3a, audit p2 G3) the victory run at 7/8 of it: at the line's own
+    ; pace the car ran wide over GREYWALL DAM's kerb onto the water
+    sta z:RC_T
+    lsr
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc z:RC_T                          ; t - t / 8
     ; ---- ...and never more than this driver takes the car to on a straight ----
     cmp a:CAR_AITOP, x
     bcc :+
