@@ -7,6 +7,8 @@ returns the cone cells:
 
   walls   along both corridor edges through every corner and LEAD texels of
           straight either side of it;
+  apex    a SECOND row one lattice step behind the first round the inside
+          of every corner's arc (phase 3a);
   pairs   on the straights between walls, one either side every ~PAIR_STEP
           texels: the corridor reads without a sea of pylons.
 
@@ -127,6 +129,22 @@ def trace_wall(cl, a, b, side, half, allowed, D):
     return out, holes
 
 
+APEX_BACK = 16.0      # texels: the second row stands this far behind the first (one lattice step)
+APEX_LEAD = 24.0      # ...and runs this far past each end of the arc
+
+
+def apex_ranges(cl):
+    """[(a, b, side)]: each corner's arc (APEX_LEAD either end) and its INSIDE
+    (curvature is positive for a right turn: the inside is the right, +1)."""
+    out = []
+    for i, p in enumerate(cl.pieces):
+        if p.kind == "A":
+            a, b = cl.piece_range(i)
+            j = cl.at_s((a + b) / 2.0)
+            out.append((float(a - APEX_LEAD), float(b + APEX_LEAD), 1 if cl.k[j] > 0 else -1))
+    return out
+
+
 def layout(cl, allowed, D, half=None, lead=LEAD, pair_step=PAIR_STEP):
     """-> dict(walls=[cells], pairs=[cells], holes=[...], ranges=[(a, b)]).
     `allowed`: (512, 512) bool, the cells a cone may take (paved, nothing
@@ -134,6 +152,14 @@ def layout(cl, allowed, D, half=None, lead=LEAD, pair_step=PAIR_STEP):
     cell's centre from the centre line."""
     half = float(cl.hw[0]) if half is None else half
     allowed = allowed.copy()
+    # a cell all of whose eight neighbours a cone might also take: paved all
+    # round (the second row stands further out than the corridor's edge, and
+    # near the edge of the concrete: a cone against the grass or a building
+    # would have a neighbour the kernel's "near a cone" mark cannot be on)
+    inner = allowed.copy()
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            inner &= np.roll(np.roll(allowed, dy, axis=0), dx, axis=1)
     ranges = wall_ranges(cl, lead)
     walls, holes = [], []
     for a, b in ranges:
@@ -143,6 +169,19 @@ def layout(cl, allowed, D, half=None, lead=LEAD, pair_step=PAIR_STEP):
             for c in chain:
                 allowed[c[1], c[0]] = False
             walls += chain
+    # (phase 3a) THE APEX IS TWO ROWS DEEP: a second chain one lattice step
+    # behind the first round the inside of every corner's arc, so a line
+    # through the apex meets two cones at the least — one row of cones you
+    # can run over made the inside of every corner a toll of one cone, and a
+    # clipped apex was quicker than a clean one (Tower Corner, the Threshold:
+    # tests/test_fgt_newtracks.py). The straights' walls and pairs stay single.
+    apex = []
+    for a, b, side in apex_ranges(cl):
+        chain, _h = trace_wall(cl, a, b, side, half + APEX_BACK, allowed & inner, D)   # (a hole in the second row is no hole in the course)
+        for c in chain:
+            allowed[c[1], c[0]] = False
+        apex += chain
+    walls += apex
     pairs = []
     for a, b in straight_ranges(cl, ranges):
         n = int(round((b - a) / pair_step)) - 1
@@ -154,4 +193,4 @@ def layout(cl, allowed, D, half=None, lead=LEAD, pair_step=PAIR_STEP):
                 if allowed[c[1], c[0]]:
                     allowed[c[1], c[0]] = False
                     pairs.append(c)
-    return dict(walls=walls, pairs=pairs, holes=holes, ranges=ranges)
+    return dict(walls=walls, pairs=pairs, holes=holes, ranges=ranges, apex=apex)

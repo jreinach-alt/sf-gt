@@ -11,7 +11,7 @@
     20
    ],
    "surface": "road",
-   "pixels": 2084835
+   "pixels": 2074695
   },
   {
    "index": 1,
@@ -22,7 +22,7 @@
     21
    ],
    "surface": "road",
-   "pixels": 69485
+   "pixels": 69147
   },
   {
    "index": 2,
@@ -33,7 +33,7 @@
     19
    ],
    "surface": "road",
-   "pixels": 69448
+   "pixels": 69110
   },
   {
    "index": 3,
@@ -550,7 +550,7 @@
     20
    ],
    "surface": "cone",
-   "pixels": 8806
+   "pixels": 10158
   },
   {
    "index": 50,
@@ -583,7 +583,7 @@
     14
    ],
    "surface": "cone",
-   "pixels": 11902
+   "pixels": 13761
   },
   {
    "index": 53,
@@ -594,7 +594,7 @@
     2
    ],
    "surface": "cone",
-   "pixels": 21484
+   "pixels": 24864
   },
   {
    "index": 54,
@@ -605,7 +605,7 @@
     2
    ],
    "surface": "cone",
-   "pixels": 17240
+   "pixels": 19944
   },
   {
    "index": 55,
@@ -616,7 +616,7 @@
     4
    ],
    "surface": "cone",
-   "pixels": 8704
+   "pixels": 10056
   },
   {
    "index": 56,
@@ -627,7 +627,7 @@
     31
    ],
    "surface": "cone",
-   "pixels": 1094
+   "pixels": 1263
   }
  ]
 }

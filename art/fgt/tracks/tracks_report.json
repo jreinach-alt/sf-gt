@@ -309,12 +309,34 @@
   "clockwise": true,
   "colours": 46,
   "colours_out": 46,
+  "cone_near_cells": 6130,
+  "cone_near_ids": [
+   119,
+   120,
+   121,
+   122,
+   123,
+   124,
+   125,
+   126,
+   127,
+   128,
+   129,
+   130,
+   131,
+   132,
+   133,
+   134,
+   135,
+   136
+  ],
+  "cone_near_unmarked": 0,
   "cone_tiles": [
    8,
    92,
    93
   ],
-  "cones": 1082,
+  "cones": 1251,
   "dirt_painted": [],
   "err_max": 0.0,
   "err_max_track": 0.0,
@@ -325,13 +347,25 @@
   "lap_seconds_fast": 40.790765717756436,
   "laps": 4,
   "length": 11285.910731629017,
+  "lflags": 3,
   "map_tiles_changed": 0,
   "map_tiles_changed_pct": 0.0,
   "min_gap": 223.15539269905548,
+  "mini": [
+   4,
+   528,
+   512
+  ],
   "name": "RUNWAY 27",
-  "patch_first": 119,
+  "patch_first": 137,
   "path_n": 235,
+  "physics": 0,
   "plain_tile": 5,
+  "reach": 76,
+  "shimmer": [
+   null,
+   null
+  ],
   "speed_min": 2.569046515733026,
   "surface_patch_cells": 0,
   "surface_patch_ids": [],
@@ -347,9 +381,10 @@
    0,
    0,
    0,
-   3
+   3,
+   0
   ],
-  "tiles_after": 119,
+  "tiles_after": 137,
   "tiles_before": 119
  },
  "7": {
