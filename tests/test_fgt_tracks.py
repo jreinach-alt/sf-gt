@@ -45,19 +45,20 @@ TRACK_IDS = [t["id"] for t in track_defs.TRACKS]
 
 
 def test_six_tracks_with_the_bible_names():
-    # (revisits) twelve layouts: the six circuits, then each one's revisit —
-    # (new tracks) but layout 6, which is RUNWAY 27, a circuit of its own
-    # (phase 2: 7..10 become the other four new circuits)
+    # twelve layouts: the six first circuits, (new tracks) the five new ones,
+    # and GRAND CIRCUIT reversed — the one revisit left
     names = ["SUNSET BAY", "PINE RIDGE", "NEON HARBOR", "RED MESA", "SAKURA RING",
              "GRAND CIRCUIT"]
-    assert [t["name"] for t in track_defs.TRACKS] == names + ["RUNWAY 27"] + names[1:]
+    assert [t["name"] for t in track_defs.TRACKS] == names + [
+        "RUNWAY 27", "ICE MIRROR", "MAPLE KNOT", "GREYWALL DAM", "SEVEN ARCHES", "GRAND CIRCUIT"]
 
 
 @pytest.mark.parametrize("t", TRACK_IDS)
 def test_rules_of_the_road(t):
     cl = TG.from_def(track_defs.TRACKS[t])
     cl.validate()                                   # raises on any violation
-    assert 9000 <= cl.length <= 14000
+    # (new tracks: ICE MIRROR is a short lap by its definition's own `min_len`)
+    assert (track_defs.TRACKS[t].get("min_len") or 9000) <= cl.length <= 14000
     assert min(p.radius for p in cl.pieces if p.kind == "A") >= 56
     assert cl.start_straight >= 600
     # the start straight is 64 wide at the line, the rest of the lap 48 — or
@@ -194,7 +195,7 @@ def test_grid_and_meta(t):
             eq[k.strip()] = int(v.split(";")[0])
     P = f"FGT_TRACK{t}_"
     assert eq[P + "PATH_N"] == stats["path_n"]
-    assert 9000 <= eq[P + "LENGTH"] <= 14000
+    assert (track_defs.TRACKS[t].get("min_len") or 9000) <= eq[P + "LENGTH"] <= 14000
     assert 2 <= eq[P + "LAPS"] <= 9
     m = np.frombuffer(files[f"fgt_track{t}_map.bin"], np.uint8).reshape(512, 512)
     flags = np.frombuffer(files[f"fgt_track{t}_flags.bin"], np.uint8)
@@ -270,9 +271,15 @@ def test_minimap_follows_the_centre_line(t):
     # (int9) through a Y split the road is its two branches, not the centre
     # line down the island between them
     off = cl.br == 0
-    on = img[(cl.y[off].astype(int) >> 6), (cl.x[off].astype(int) >> 6)]
+    # (new tracks, phase 2) the layout's own scale: a source pixel is 192 / mul
+    # texels from its origin (tracks_convert.mini_params; 3, 0, 0 — the
+    # world >> 6 — on the first circuits and layout 11)
+    mul, ox, oy = TC.mini_params(t, cl)
+    assert (mul, ox, oy) == (3, 0, 0) or t in track_defs.WIRED
+    px = lambda v, o: (v.astype(int) - o) * mul // 192            # noqa: E731
+    on = img[px(cl.y[off], oy), px(cl.x[off], ox)]
     assert np.isin(on, (1, 2)).all()
     for side in (-1, 1):
         bx, by, _h = cl.branch(side, np.nonzero(~off)[0])
-        assert np.isin(img[by.astype(int) >> 6, bx.astype(int) >> 6], (1, 2)).all()
+        assert np.isin(img[px(by, oy), px(bx, ox)], (1, 2)).all()
     assert (img == 2).sum() >= 1
