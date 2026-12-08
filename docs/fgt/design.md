@@ -2943,13 +2943,22 @@ bytes); the file's head is the long form.
   Audit-1 F1. The rule that binds anything else that pokes the map: **a
   map-cell poke queued from a race tick lands after that frame's stream
   slices.**) The streamer is not touched.
-- **What a knock costs: a quarter of the car's speed** (`FGTN_SCRUB`). The
-  spec's sixteenth is given back by the engine in a tick or two at a
-  corner's speed: with PRO TROPHY 1's class car a line 90 texels inside
-  Tower Corner's apex, through five cones and inside every waypoint's
-  reach, took 221 ticks against 237 for the best line that touches none.
-  At a quarter it takes 249 (and 44 more at a half, which made a single
-  clipped cone cost a third of a second).
+- **What a knock costs: three sixteenths of the car's speed** (`FGTN_SCRUB`
+  3 + `FGTN_SCRUB2` 4: speed >> 3 + speed >> 4; phase 3a — it was a quarter
+  in phase 2, which the owner found too harsh for "cones you can run over",
+  and a sixteenth in phase 1, which the engine gave back in a tick or two).
+  The floor carries the rest: since phase 3a the apex of every corner is two
+  rows of cones deep (`art/fgt/tracks/airport_cones.py`: a second chain one
+  lattice step behind the first round the inside of every arc, 24 texels
+  past each end, only on concrete paved all round; 1,251 cones). Measured
+  with every probe line meeting the corner whole (`tests/test_fgt_newtracks.py
+  test_no_line_through_the_cones_beats_the_best_line_that_touches_none`, 16
+  cases): no line through three or more cones beats the best clean line at
+  any corner, for the class car or the fastest car; a GRAZE of a single apex
+  cone still pays 2-7 ticks at five (car, corner) pairs — at 1/4 three of
+  them still pay, so the scrub is not the lever there; the floor is (open:
+  make a graze meet two cones, or stand the apex cones where the best clean
+  line runs). 1/8 pays wherever 3/16 does.
 - **Can a wall of cones be crossed without a knock?** `tools/fgt/
   cone_check.py` restates the rule and crosses every link of the layout's
   cones (two that touch, or stand a cell apart along a row or a column) at

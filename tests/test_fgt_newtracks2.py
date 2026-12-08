@@ -692,6 +692,83 @@ def corner_ticks(r: N.Race, a: int, b: int, cut_to=None):
     return None
 
 
+MAPLE = 8                                      # the event (layout 8)
+SURF_WALL = 4
+
+
+def medial_hedges(f: N.Floor, gap: int = 24) -> list:
+    """(waypoint, side, texels to the hedge, waypoint across): places where
+    the line runs beside another leg of itself with a hedge (wall cells)
+    between — across the hedge, within 200 texels, road whose nearest
+    waypoint is `gap` or more waypoints away round the lap. One per 12
+    waypoints, so the places spread round the knot."""
+    n = len(f.path)
+    out, last = [], -99
+    for i in range(n):
+        if i - last < 12:
+            continue
+        x, y, h = f.waypoint(i)
+        th = h * 2 * math.pi / 256
+        for side in (1, -1):
+            wall = None
+            for d in range(8, 200, 2):
+                code = f.code(x + math.cos(th) * d * side, y + math.sin(th) * d * side)
+                if code == SURF_WALL and wall is None:
+                    wall = d
+                elif wall is not None and code in (0, 5, 6):
+                    j = f.nearest_wp(x + math.cos(th) * d * side, y + math.sin(th) * d * side)
+                    if min((j - i) % n, (i - j) % n) >= gap:
+                        out.append((i, side, wall, j))
+                        last = i
+                    break
+            if last == i:
+                break
+    return out
+
+
+def test_a_car_held_against_maple_knots_hedges_never_takes_the_other_leg():
+    """Spec D3 (the flat ribbon) and audit p1/p2's open emulator run: MAPLE
+    KNOT's legs run side by side with a hedge between, and a car that has
+    lost its line looks ahead for a waypoint (the seek) — it must never take
+    the waypoints of the leg across the hedge. At every place where the
+    line runs beside another leg (medial_hedges: from the converted floor),
+    the player's car is put against the hedge on its own leg, facing into
+    it at 45 degrees and on the throttle, for 10 s (600 race ticks) —
+    scrubbing along the hedge, as a player stuck there would. READS: the
+    car's last waypoint reached (CAR_WP: what the lap count, the race place
+    and the rescue go by) every frame, and its lap. Holds: the waypoint
+    never leaves its own leg (never within 8 of the waypoint across the
+    hedge, and it only ever steps on along its own leg, one to four at a
+    time — a seek that took the other leg is a jump), and the lap never
+    moves. Player-visible: the position and lap on the HUD never jump to the
+    other leg because the car leaned on a hedge."""
+    with N.Race(event=MAPLE) as r:
+        f = r.floor
+        n = len(f.path)
+        spots = medial_hedges(f)
+        assert len(spots) >= 3, spots
+        r.green()
+        for i, side, wall, j in spots:
+            x, y, h = f.waypoint(i)
+            th = h * 2 * math.pi / 256
+            d = max(0, wall - 10)
+            r.put(x + math.cos(th) * d * side, y + math.sin(th) * d * side, (h + 32 * side) % 256, speed=0, wp=i - 1)
+            r.settle()
+            lap0 = r.car()["LAP"]
+            seen = []
+            t0 = r.g.race("US_TICKS")
+            while (r.g.race("US_TICKS") - t0) & 0xFFFF < 600:
+                r.step(1, b=True, **({"right": True} if side > 0 else {"left": True}))
+                c = r.car()
+                seen.append(c["WP"])
+                assert c["LAP"] == lap0, f"waypoint {i}: the lap moved against the hedge"
+            print(f"\nhedge at waypoint {i} (side {side}, {wall} texels; across: {j}): waypoints seen {sorted(set(seen))}")
+            for w in set(seen):
+                assert min((w - j) % n, (j - w) % n) > 8, f"waypoint {i}: the car took waypoint {w} of the leg across ({j})"
+            steps = [(b - a) % n for a, b in zip(seen, seen[1:]) if b != a]
+            assert all(1 <= st <= 4 for st in steps), f"waypoint {i}: the waypoint jumped {steps} (a leg taken)"
+
+
 @pytest.mark.parametrize("event", [COBBLE, 8, ICE], ids=["seven-arches", "maple-knot", "ice-mirror"])
 def test_no_corner_of_a_new_circuit_can_be_cut(event):
     """The owner's standing rule ("no line over run-off may beat the best
