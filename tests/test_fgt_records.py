@@ -353,17 +353,19 @@ CASES = {
     # there was set on SUNSET BAY's revisit — fgt_save.asm fgsv_rec_migrate;
     # quicker than this build's seed, so the old rule would have kept it)
     "c-no-career-and-ties": ([("OHH", NORMAL, True), ("DUP", HARD), ("DUP", MAX)],
-                             [(2300, "ZZZ") if t == 6 else (2200, "ZZZ") if t == 9 else
+                             # (phase 2: layouts 7..10 are new circuits too — the slower
+                             # no-career record and the two-careers one moved to layouts 4 and 5)
+                             [(2300, "ZZZ") if t == 6 else (3000, "ZZZ") if t == 4 else
                               (3300, "ZZZ") if t == 11 else
-                              (3700, "DUP") if t == 8 else (4000, "OHH") if t == 2 else r
+                              (4000, "DUP") if t == 5 else (4000, "OHH") if t == 2 else r
                               for t, r in enumerate(INT20)],
-                             {(NORMAL, 11): (3300, "ZZZ"), (NORMAL, 8): (3700, "DUP"),
+                             {(NORMAL, 11): (3300, "ZZZ"), (NORMAL, 5): (4000, "DUP"),
                               (HARD, 2): (4000, "OHH")}),
 }
-assert 6 in CAT.NEW_LAYOUTS and 11 not in CAT.NEW_LAYOUTS
-assert S[HARD][0][0] > 2900 and S[4][3][0] < 2400 and S[NORMAL][6][0] > 2300 and S[NORMAL][9][0] < 2200 \
+assert 6 in CAT.NEW_LAYOUTS and not {2, 4, 5, 11} & set(CAT.NEW_LAYOUTS)
+assert S[HARD][0][0] > 2900 and S[4][3][0] < 2400 and S[NORMAL][6][0] > 2300 and S[NORMAL][4][0] < 3000 \
     and S[NORMAL][11][0] > 3300 \
-    and S[NORMAL][8][0] > 3700 and S[HARD][2][0] > 4000, "the cases no longer straddle the seeds"
+    and S[NORMAL][5][0] > 4000 and S[HARD][2][0] > 4000, "the cases no longer straddle the seeds"
 
 
 def power_on_to_drivers(s: Session):
