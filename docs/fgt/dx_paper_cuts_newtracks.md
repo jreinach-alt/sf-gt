@@ -739,3 +739,25 @@
   about twenty minutes of reading.
 - The `superforge` and `fetch` MCP servers did not connect; nothing needed
   them.
+- **surprise / MEDIUM — a "careful" passing rule that never passes.** The
+  first suited driver checked for road 10 texels beyond the pass offset —
+  wider than the narrowest roads — so on GREYWALL DAM and SEVEN ARCHES it sat
+  behind slower cars to the flag (5th and 4th) and the fields looked wrong.
+  A driver rule needs its own sanity race on the narrowest floor before a
+  whole race batch is spent on it. ~40 min of emulator time.
+- **clunky / MEDIUM — two pytest processes in one tree after a tool edit
+  collide in `make`.** Every test module rebuilds at start, and every
+  `tools/fgt/*.py` is a prerequisite of the blobs; editing `solo_laps.py`
+  while two modules were about to start made both run `make` at once and one
+  failed ("make forge_gt failed"). Rule: freeze tool edits while modules are
+  queued in that tree, or run measurements from a frozen copy (which the lane
+  did for races: `--frozen` everywhere).
+- **clunky / LOW — a job queued behind a build ran before the build's output
+  existed** (jobs appended to a running chain reached the line before the
+  frozen copy was made: eight "ROM not found" races). Gate queued jobs on the
+  artefact (`until [ -f ... ]`), not on wall order.
+- **clunky / LOW — `ab_trace.py`'s driver could not finish RED MESA or the
+  GRAND FINAL** (pure pursuit, "no flag" in 40,000 frames): `record_race`
+  now keeps the trace it has. Its compare also flags the DSP's live
+  ENVX/OUTX read-outs, which move with a two-line timing shift; read them as
+  timing, not behaviour.
