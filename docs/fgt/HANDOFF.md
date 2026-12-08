@@ -2815,6 +2815,20 @@ COURSE and the 4-s rescue still take a car that is inside the cones and
 not progressing (reversing, wrong way) — WRONG WAY shows first when the car
 faces back; open, for the play pass.
 
+**Tests.** `tests/test_fgt_newtracks.py` (40: A4 for all five circuits,
+the battery from int29 and from the phase-1 ROM, the cones' whole-map
+invariants, the cuts) and `tests/test_fgt_newtracks2.py` (26: the fish-out's
+sequence and cost, the rescue that reseeds, a rescue unchanged elsewhere,
+the model tick for tick on cobble and ice, ice and cobble in numbers, no
+corner cut on three circuits, the start's frame budget for events 6..10 on
+both consoles). Changed to tell the new truth: `test_fgt_revisits.py` (the
+old revisits' floor tests gone; events 7..10's sixteen rows, eight recorded
+as not holding with the scripted drivers), `test_fgt_tracks.py`,
+`test_fgt_tools.py`, `test_fgt_records.py`, `test_forge_gt_audio.py`,
+`test_forge_gt_lines.py` (its designed-pass list is empty until the balance
+pass). Not re-measured in phase 2: the cones' tick with the list's new
+whole look (`cone_cost.py`), the VBlank's end line.
+
 **Not built.** The water's shimmer (two palette entries cycled from the
 NMI): the water is still. The VBlank's end line is measured
 (`vblank_probe.py`), not pinned by a committed test (it needs the profiling
