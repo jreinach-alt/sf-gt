@@ -601,3 +601,49 @@
   were reused nearly as they were.
 - The `superforge` and `fetch` MCP servers did not connect (as in every lane);
   nothing needed them.
+
+### Phase 2 — audit, the second auditor (2026-12-07)
+
+- **surprise / HIGH — a stricter check found an old defect, and nobody owned
+  the question "harness or kernel?".** The PAL-red cone tests (A2-1) were
+  handed over as "a one-frame corner cell, maybe the read model". It took
+  reading `fgt_stream.asm` against two logged frames to see it is the
+  streamer: on a slice-limited frame a row is staged over the CAMERA's
+  columns, not the window's, so the window's corner holds the cell 128 tiles
+  on. It has been there since int29; it persists (and was driven into view)
+  if the centre steps back before the catch-up. When a new rimless check goes
+  red on old code, the first question should be "which invariant does the
+  kernel actually keep?" — write that invariant next to the streamer
+  (`VRAM == the LAST window`, or the hybrid) so tests and kernel argue about
+  the same thing.
+- **surprise / MEDIUM — `Machine.screenshot()` advances a frame, and a probe
+  that photographs "on a dropped frame" manufactures more dropped frames.**
+  The first replay of the dam's after-flag drop logged ten "uncounted" frames;
+  nine were my screenshots (each advancing a frame and so stepping the
+  counter twice per loop). After the flag the pads are released anyway, so
+  the fix was to let the screenshot BE the frame's advance. Worth a sentence
+  in `machine.py`'s docstring next to `screenshot`, not only in STATE files.
+- **clunky / MEDIUM — `frame_scan` cannot tell a by-design lag frame from an
+  overrun.** A fish-out or a reseed loses one NMI under forced blank; the scan
+  reports it as DROPPED. Its pack driver never falls in, so "0 dropped" on the
+  new events said nothing about those frames — until the run home on
+  GREYWALL DAM fell in by itself (G3) and the scan's one NTSC drop looked like
+  an overrun. Let the scan tag a frame whose brightness shadow is `$80` as
+  `blank`, separate from `dropped`.
+- **clunky / MEDIUM — no snapshot, again.** Proving the corner cell persists
+  meant replaying a 1,500-frame drive plus 786 careless frames for every
+  variant of the step back; the reverse-and-turn attempt that finally put
+  the cell on screen was the sixth replay. (Same ask as audit-1's cuts.)
+- **clunky / LOW — a lane log grepped for "end <name>" matches an earlier
+  failed run of the same name.** Name re-runs uniquely (`…_b`) or count
+  matches.
+- **clunky / LOW — the minimap check by screenshot.** A "line pixel" mask of
+  bright-and-unchanged pixels takes in the sky behind the HUD map, so a
+  dot-to-line distance of 0 proves little; a composite of the sixteen frames
+  was the evidence. A HUD-layer read (the minimap's own tiles from VRAM,
+  drawn) would make the check exact.
+- **easy (win) — the first auditor's probes and STATE file.** Every probe
+  had a docstring with its usage; most ran first time. The handover cost
+  about twenty minutes of reading.
+- The `superforge` and `fetch` MCP servers did not connect; nothing needed
+  them.

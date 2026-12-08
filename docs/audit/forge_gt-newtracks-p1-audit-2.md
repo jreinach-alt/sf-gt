@@ -1,10 +1,11 @@
 # SUPERFORGE GT — five new circuits, phase 1 (the airport slice): audit-2
 
-> **PARTIAL — handed over.** This audit was stopped by the orchestrator before
-> it was complete and passed to a successor. Everything stated below was
-> observed as written; what was NOT finished is listed under "Status of the
-> deliverables" at the end. State for the successor:
-> `~/gt_resume/newtracks/audit_p2/STATE.md`.
+> **Complete.** Two auditors: the first was stopped part-way at the owner's
+> request and handed over (`~/gt_resume/newtracks/audit_p2/STATE.md`);
+> a second independent auditor finished it on the same clean build. Rows the
+> second auditor re-ran are marked **(re-verified)**; rows taken from the first
+> auditor's observations without a re-run are marked **(inherited)**. Neither
+> auditor wrote any of the code under audit.
 
 - **What this validates:** the remediation of audit-1's findings
   (`docs/audit/forge_gt-newtracks-p1-audit-1.md`, on `a9dce865`), as it stands
@@ -26,13 +27,23 @@
   `a9dce865` built in a scratch worktree: md5 `7a416fcf…`, the audited phase-1
   ROM.
 
-## Verdict: PARTIAL — the kernel remediations are VERIFIED; the test remediation is incomplete on PAL
+## Verdict: PARTIAL — F1 and F2 REMEDIATION VERIFIED; F3 REMEDIATION INCOMPLETE (PAL); no regression introduced
+
+The two kernel remediations hold on both consoles. F3 is incomplete: two of
+the three new F1 regression tests are RED under `SF_REGION=pal`. The second
+auditor established why (A2-1 below): not a harness artefact but a streamer
+defect latent since int29 (`fgt_stream.asm`, unchanged by this sprint) that
+the new rimless whole-map check is the first test to see. It can leave one
+wrong floor tile inside the window, and the audit drove a car to where it was
+on screen — but only after a constructed one-tile step back; it was never seen
+to happen on its own. The remediation did not cause it, so this is
+INCOMPLETE, not INTRODUCED REGRESSION.
 
 | finding (audit-1) | remediation | verdict |
 |---|---|---|
 | **F1** phantom cone (MEDIUM) | the list's rule: an entry is dropped only once its cell has LEFT the window, with no poke; a full list evicts only an entry 48 tiles or less from the centre | **REMEDIATION VERIFIED** — the mechanism is gone by construction; the three regression tests are green here and **RED on the phase-1 kernel** (shown below) |
 | **F2** the floor after a far rescue (HIGH) | every rescue of the player's car on a strict or water layout fades, reseeds the window under forced blank, and empties the cones' list, queue and staged pokes | **REMEDIATION VERIFIED** — 0 of 16,384 cells wrong on the first lit frame and for 315 frames after, far and near, driving back toward where the car was |
-| **F3** test surface (MEDIUM) | driven / rimless tests, finer cuts, a frame-budget test, two renames | **VERIFIED on NTSC; INCOMPLETE on PAL** — two of the three F1 regression tests fail under `SF_REGION=pal` (a one-frame, one-cell discrepancy at the window's far corner: not a phantom, not in view; finding A2-1). The VBlank's end line is still unpinned |
+| **F3** test surface (MEDIUM) | driven / rimless tests, finer cuts, a frame-budget test, two renames | **REMEDIATION INCOMPLETE** — verified on NTSC; two of the three F1 regression tests are RED under `SF_REGION=pal` (A2-1: the streamer's corner, a real defect that predates this sprint, not a phantom cone). The VBlank's end line is still unpinned |
 | **F4** a later battery restamped downward (LOW) | none (argued: this build's mask is every bit) | **VERIFIED as argued** for this build under every mask; the round trip through the phase-1 image still loses layouts 7..10's records and bests, as audit-1 said — operational (take the phase-1 image off the card) |
 | **F6** OFF COURSE takes a non-progressing car inside the cones (LOW) | none (accepted; open for the play pass) | **NOT REMEDIATED, by decision**; its cost grew by the reseed's 3.5 s |
 | F5, F7 | (accepted / info at audit-1) | not in scope |
@@ -41,7 +52,7 @@ New in this pass:
 
 | id | severity | finding | recommendation |
 |---|---|---|---|
-| **A2-1** | MEDIUM (test) / LOW (player) | Under `SF_REGION=pal`, `test_a_knocked_cone_left_behind_in_every_direction…` and `test_the_map_and_the_list_never_disagree…` are RED at this tip: the rimless whole-map check meets one cell, for one frame, at the held window's corner (−64, −64) on the frame after a PAL two-tick frame in which the window stepped on both axes. Not a cone, never in view, never two frames running; never seen on NTSC or in plain PAL laps. The streamer is unchanged since int29 | **fix**: find the corner in the streamer's diagonal step under `FGTS_ONE` (or give `map_errors` a two-frame hold if the read model is off there), then run the cone tests on PAL in the technical pass |
+| **A2-1** | MEDIUM (test) / LOW (player; a real defect, latent since int29) | Under `SF_REGION=pal`, `test_a_knocked_cone_left_behind_in_every_direction…` and `test_the_map_and_the_list_never_disagree…` are RED at this tip. **Cause (second auditor, §A2-1 below):** on a frame where the streamer can stage only some of its slices (`FGTS_ONE`: a PAL two-tick frame or a late frame, `fgt_stream.asm:151-175`), one axis is left behind, and the other axis's new slice is staged over the CAMERA's span (`:340-344`) instead of the window the map actually holds. That leaves the window's trailing corner holding the tile from 128 cells away. Normally the next frame catches up and the cell leaves the window. **It persists if the window's centre steps back one tile on the lagging axis before that catch-up:** the audit constructed that step and saw the cell stay wrong 300 / 300 frames (and 2,500 / 2,500) with the car stopped, and **on screen (in the camera's visible floor) for 162 frames** once the car turned and drove to it. This was never seen to happen on its own | **fix the streamer**: stage every slice over the window the walk will leave (the final `ST_LAST_TX` / `ST_LAST_TY`, not `ST_CAM_*`); then the PAL tests pass unchanged. Add the cone tests to the PAL runs |
 | **A2-2** | LOW | After any rescue on RUNWAY 27 every knocked cone stands again, including ones in view from where the car is put (the reseed empties the list: correct and consistent, but A11's sentence is not true across a rescue). Likewise a full list's eviction puts a cone back 48 tiles or less from the centre — inside the 46-tile view | **accept**; say so in the spec's A11 |
 | **A2-3** | LOW | The full list's refusal ("every listed cone is near the window's edge: this one stands", `fgt_cones.asm:536`) leaves a standing, visible cone the car drives through with no knock. Not reachable in two driven attempts built for it (the window's centre runs 17 tiles ahead of the car, so sixteen cones would have to lie 31..46 tiles behind it in a 15-tile band); by reading the picture and the kernel stay consistent (cone standing, unlisted, knockable later) | **accept** |
 
@@ -162,8 +173,14 @@ the first lit frame and 0 stale cells after in every case the probe timed
 correctly; in three cases the probe's first version missed the black tick (on
 PAL ticks 8 and 9 can share a frame, so the brightness shadow never reads
 `$80` at a frame's end) and logged a later fish-out's place as the first's —
-the probe is fixed (`w1_water.py`), the PAL lap was NOT re-run before the
-hand-over.
+the probe is fixed (`w1_water.py`). **Re-run by the second auditor with the
+fixed probe** (`SF_REGION=pal W1_STEP=24 w1_water.py lap`, `logs/w1_lap_pal.log`):
+24 of 24 cases fell in; put back 0 or 1 waypoint BEHIND in every case, never
+ahead; on the centre line (0.0 texels off) facing along it (≤ 0.1°), on road
+or the start line; **0 of 16,384 cells wrong on the first lit frame in all
+24**, 0 stale cells (3-frame rule) in the 300 frames after; first movement
+121..131 ticks after the splash; no second fish-out within 150 frames; the lap
+counted once across the four fish-outs at the line (re-verified).
 
 One thing the player can see, by design and consistent between picture and
 kernel: **cones knocked a moment ago are standing again after any rescue on
@@ -213,15 +230,61 @@ The streamer (`fgt_stream.asm`) is unchanged since int29, so whatever the
 corner does on a diagonal step under the two-tick pace (`FGTS_ONE`) it did
 before this sprint; the zero-tolerance rimless check is what now sees it.
 
-Severity MEDIUM as a test defect (two committed regression tests of this
-sprint cannot be run on PAL), LOW for the player as observed (one cell, one
-frame, 64 tiles off). **Not established**: whether that corner cell would stay
-wrong if the window stood still on that frame (it left the window on the next
-in both cases); if it would, a car that then drove toward it would bring one
-wrong tile into view. **Recommendation: fix** — find the corner in the
-streamer's diagonal step under `FGTS_ONE` (or show the frame-read model is off
-by one there and give `map_errors` audit-1's suggested hold), and add the
-cone tests to the PAL runs of the technical pass.
+(The paragraphs above are the first auditor's (inherited); what follows is
+the second auditor's.)
+
+### A2-1 settled: a streamer defect (latent since int29), not a harness artefact
+
+**Mechanism, read** (`engine/features/fgt_stream/fgt_stream.asm`). `fgts_tick` walks the window's
+staged-through centre (`ST_LAST_TX/TY`) toward the camera's (`ST_CAM_TX/TY`) one tile at a time, rows
+first (`fgts_rows`, `:202-247`) then columns (`fgts_cols`, `:249-294`), at most `US_SMAX` slices an axis.
+Each entering ROW is staged over the columns of the CAMERA's window (`fgts_stage_row`, `:340-344`:
+`wc = ST_CAM_TX - 64`), each entering COLUMN over the camera's rows. When both axes are caught up in the
+frame, CAM = LAST and the two agree. When a slice-limited frame leaves one axis behind — `FGTS_ONE`
+(`:151-175`: a PAL two-tick frame or a late frame; at a lag of exactly two tiles one slice an axis) or the
+rescue's easing (`US_SMAX` 1) — the other axis's entering slice spans CAM's range on the lagging axis, one
+tile PAST the window the map now holds (LAST). The map then holds, at LAST's trailing corner, the cell
+128 tiles on: the entering slice wrote the leading cell into the corner's VRAM word.
+
+**Matched to the PAL observations** (`logs/p2_careless_pal.log`, `logs/a1_corner_hop_pal.log`): frame
+785 a late frame (lag 1 → nothing staged); frame 786 a two-tick frame, LAST (235,371) → (236,370), CAM
+(237,370) — `US_SMAX` 1. Row 306 was staged over columns 173..300, so the word of (172,306) took world
+(300,306) = 5 (world (172,306) = 1): exactly the 5-for-1 the test reported. The second case (frame 1052,
+(212,276) reading 121) is the column-first mirror image: column 212 staged over rows 277..404, the corner
+took world (212,404) = 121. Offline check of both against the converted floor: exact.
+
+**Transient in the observed cases**: the next frame (normal pace) stages the lagging column, LAST
+catches CAM, and the corner cell leaves the window — so one frame, 64 tiles from the centre, never in
+view. That is why the PAL whole-map tests see it once and the plain laps never.
+
+**It can persist, and it can come into view** (`probes/a1_corner.py`, PAL, the careless drive replayed
+to the frame after the event; the only intervention is the car moved back on the lagging axis — the
+stand-in for the window's centre stepping back one tile before the catch-up):
+
+| run | intervention | the corner cell (172,306) afterwards |
+|---|---|---|
+| `hop` | car 12 texels back on x, stopped | wrong (5 for 1) in **300 of 300** frames standing |
+| `hop` +40 | car 40 texels back on x and y, stopped | wrong in 60 of 60 frames standing |
+| `hop` +40, then reverse with right lock, turn, drive at it (record: `docs/audit/forge_gt-newtracks-p2-audit-1/a2_1_corner_in_view_pal.json`) | (as above) | **in the camera's visible floor while wrong for 162 frames** (the tree's `visible_tiles(camera())`), until the car was 6 tiles from it and RUNWAY 27's lost-car rescue reseeded the window |
+| `hop` +12 / +40 with left lock (and +12 right) | – | the window's centre stepped forward on an axis within 7..30 frames: the cell left the window (no harm) |
+| `hop` +12, then Y held (with and without lock) for 2,500 frames | the car did not move | wrong in all 2,560 frames, inside the window, never visible (the car never turned to it) |
+
+The natural trigger (the centre stepping back on exactly the lagging axis on the next frame) was NOT
+observed in any run (careless drive 2,400 PAL frames; laps; the scans): the cell is wrong at a window
+corner 64 tiles out for one frame, then gone. It needs a late or two-tick frame with a two-tile lag on one
+axis, a one-tile reversal of that axis on the next frame, and then a car that turns back toward that corner
+— the reversal is what a wrong-way spin or a three-point turn makes, and on RUNWAY 27 / GREYWALL DAM a long
+stay off the line is reseeded away, but on the other ten circuits nothing clears it until the cell leaves
+the window.
+
+Severity: **MEDIUM as a test defect** (two committed regression tests RED on PAL), **LOW for the player**
+(one 8-texel tile, a construction needed; latent since int29, not introduced by this sprint).
+Recommendation: **fix in the streamer** — stage each slice over the window LAST will hold after this
+frame's walk (walk both axes, then stage rows over the final `ST_LAST_TX` range and columns over the final
+`ST_LAST_TY` range), which makes VRAM equal the LAST window every frame and turns the PAL tests green with
+no change to them; or, if the streamer is not to be touched this sprint, give `map_errors` an explicit
+model of the hybrid (the trailing corner cells of a lagging axis excused for the frame) and file the
+persistence as a known defect.
 
 ## F4 — a battery restamped downward: NO REMEDIATION NEEDED IN THIS BUILD (verified); the hazard stays in the phase-1 image
 
@@ -279,27 +342,33 @@ tests/test_fgt_newtracks2.py::test_a_far_rescue_on_runway_27_fades_and_leaves_no
 
 - F1 by a steered edge-phase attack on the new kernel (audit-1's closed-loop
   controller): the put-back it raced against no longer exists; the whole-map
-  runs above stand in for it.
-- The full list's refusal on the emulator (A2-3: read only).
-- Whether A2-1's corner cell persists when the window stands still.
+  runs stand in for it.
+- The full list's refusal on the emulator (A2-3: read only; a list poked full
+  was not tried by either auditor).
+- A2-1 happening on its own: the persistence and the view were shown only
+  after a constructed one-tile step back of the car (the natural trigger needs
+  the window's centre to step back on exactly the lagging axis on the next
+  frame; not seen in 2,400 careless PAL frames or in any whole-window lap, PAL or
+  NTSC). Not tried on a second emulator — it is a reading of the streamer's
+  code confirmed byte for byte against the converted floor, not an emulator
+  claim.
 - F6 by driving; the VBlank's end line with the list's new whole-list sweep.
 - `make bare-check`.
 
-## Status of the deliverables (at the hand-over)
+## Status of the deliverables
 
 | brief item (A) | status |
 |---|---|
-| read each remediation diff against the finding's recommendation | **done** (F1, F2, F3, F4, F6) |
-| re-run the remediation's tests, NTSC | **done** (40 passed, whole module) |
-| re-run them on PAL | **done** — two RED (A2-1) |
-| F1: replay `f1_pads_ntsc.json` | **done** (green here; red on the phase-1 kernel) |
-| F1: show the driven test RED on the phase-1 kernel | **done** (3 of 3 red; the scratch worktree is removed — the patched test copy is `…/audit_p2/evidence/test_fgt_newtracks_HEAD_for_p1_kernel.py`) |
-| F1: PAL | **done** by the careless-drive record; the driven four-leg lap on PAL fails on A2-1's corner cell at frame 1449 before its second lap, so "stands again a lap on" is NOT shown on PAL |
-| F1: the full-list eviction rule (17+ cones; a refused cone) | **in progress** — two driven runs, no refusal reached, no eviction either (the list's most 14); the eviction's put-back is covered only by the tree's careless drive (NTSC green). A forced refusal (the list poked full) was not tried |
-| F2: far and near rescues on RUNWAY 27, first lit frame + 300 frames, driving back | **done** (NTSC). PAL: only the tree's test (green) |
-| F2: fish-outs on GREYWALL DAM, first lit frame + 300 frames | **done** NTSC (61 + 8 + 8 cases); PAL **in progress** (24 cases, three mis-timed by the probe; re-run pending) |
-| F2: knocked cones in view at a reseed | **done** (they stand again: A2-2) |
-| F4: phase-1 battery → this ROM → the phase-1 ROM → this ROM | **done** |
-| F4: this ROM under every mask | **done** (8 stamps) |
+| read each remediation diff against the finding's recommendation | **done** (F1, F2, F3, F4, F6) (inherited) |
+| re-run the remediation's tests, NTSC | **done** (40 passed, whole module) (inherited) |
+| re-run them on PAL | **done** — two RED (inherited); cause established: A2-1, the streamer (second auditor) |
+| F1: replay `f1_pads_ntsc.json` | **done** (green here; red on the phase-1 kernel) (inherited) |
+| F1: show the driven test RED on the phase-1 kernel | **done** (3 of 3 red) (inherited; the patched test copy is `…/audit_p2/evidence/test_fgt_newtracks_HEAD_for_p1_kernel.py`) |
+| F1: PAL | **done**: no phantom in the careless drive's record; the driven four-leg lap on PAL fails on A2-1's corner cell at frame 1449, so "stands again a lap on" is NOT shown on PAL (inherited) |
+| F1: the full-list eviction rule | **partial**: two driven runs, no refusal, no eviction (the list's most 14); the eviction is covered only by the tree's careless drive (inherited) |
+| F2: far and near rescues on RUNWAY 27, first lit frame + 300 frames, driving back | **done** NTSC (inherited); PAL: the tree's test (green) and the second auditor's reseeds with START pressed in the fade on PAL (first lit frame 0 wrong, 16 cases) |
+| F2: fish-outs on GREYWALL DAM, first lit frame + 300 frames | **done** NTSC (inherited); **done** PAL (re-run with the fixed probe: 24 of 24 clean, second auditor) |
+| F2: knocked cones in view at a reseed | **done** (they stand again: A2-2) (inherited) |
+| F4: the round trip; this ROM under every mask | **done** (inherited) |
 | F6 | read only; **not driven** |
-| aggregate verdict | **PARTIAL** as above; would become REMEDIATION VERIFIED once A2-1 is fixed or explained and the PAL re-runs are in |
+| aggregate verdict | **PARTIAL**: F1, F2 REMEDIATION VERIFIED; F3 REMEDIATION INCOMPLETE (PAL red; cause A2-1, a pre-existing streamer defect); F4 verified as argued; F6 not remediated by decision. No regression introduced |
