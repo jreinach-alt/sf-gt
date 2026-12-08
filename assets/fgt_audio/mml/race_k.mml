@@ -1,0 +1,33 @@
+#Title Race K - Setts and Marble (stand-in)
+#Game SUPERFORGE GT
+#Composer SuperForge (original; every sample synthesised)
+#ZenLen 192
+#Timer 65
+
+; A STAND-IN, not the song.  This project (the old voices) is no longer in the ROM; it is
+; kept as the source of the effects and of the song and effect ids
+; (export/tad_audio_enums.inc).  `race_k` is listed here, at the END of the song list, only
+; so that the id exists: Song::race_k = 16.  The song the game plays is
+; songs/race_k/mml/race_k.mml, in the race_k bank (banks.json).
+;
+; What is here: the first four bars of that song's theme and its bass cell, on the old
+; voices, looping.
+
+#EchoLength 96
+#EchoVolume 26
+#EchoFeedback 30
+#FirFilter 96 24 8 0 0 0 0 0
+
+@brs brass_round adsr 14 7 7 0
+@bass bass_finger adsr 15 7 7 14
+@k kick
+@s snare gain F116
+
+A @brs V60 p58 E1
+A L r4. o4 e8 b4. o5 c8 | ^2. r4 | r4. o4 e8 b4. a8 | ^2 ^8 r4.
+
+B @bass V120 p64
+B L [o1 a8 r16 a16 r8 o2 e8 g8 a8 r8 e16 g16]4
+
+C V104 p64
+C L [@k s0,8. s0,16 @s s0,8 @k s0,8 r8 @k s0,8 @s s0,4]4

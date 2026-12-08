@@ -1,0 +1,61 @@
+#Title Win - Setts and Marble
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 192
+#Timer 65
+
+; OLD TOWN COBBLESTONE's victory sting, in the race song's key and tempo (A, 153.8 BPM): a
+; quarter-note rest (the game brings a new song's level up over its first frames), a
+; rising unison pickup, two bars of the race's cell over Dmaj9 and E13sus, and the tonic
+; turned major with its ninth, pushed and held; the theme's call ends a major third up
+; instead of a minor one.  5.9 s with its closing rest.  No loop point.
+;
+; A trumpet lead   B bass   C kick, snare, cross-stick   D shaker, crash
+; E electric-piano chords   F muted guitar
+; G a second trumpet under the lead (ducked by effects)
+
+#EchoLength 96
+#EchoVolume 30
+#EchoFeedback 38
+#FirFilter 96 24 8 0 0 0 0 0
+
+@tp brass adsr 12 7 7 0
+@t2 brass adsr 12 7 7 0
+@hn lead_soft adsr 11 7 7 0
+@bs bass_finger adsr 15 7 7 13
+@gt guitar_mute adsr 15 7 5 18
+@st strings adsr 9 7 7 0
+@cm chord_m7 adsr 14 7 7 9
+@cj chord_maj7 adsr 14 7 6 13
+@ch chord_m7b5 adsr 13 7 7 7
+@vb bell adsr 15 7 5 15
+@k kick
+@s snare gain F116
+@sg snare gain F60
+@rm rim gain F90
+@t tom
+@sh shaker gain F100
+@sa shaker gain F127
+@cr cymbal adsr 15 7 7 14
+@cs cymbal adsr 12 7 7 12
+
+A @tp V68 p58 E1 MP14,9,29
+A r%48 o4e%24 f+%24 g+%24 a%96 b%24 o5c+%72 o4b%120 a%24 b%48 o5c+%144 r%72
+
+B @bs V150 p64
+B r%48 o2e%24 f+%24 g+%24 d%24 d%24 r%12 d%12 r%24 o2a%24 b%24 o3d%24 r%24 o2e%24 e%24 r%12 e%12 r%24 o2b%24 o3d%24 e%24 r%24 o1a%144 r%72
+
+C V120 p64
+C r%48 @s s0,%24 s0,%24 s0,%12 @sg s1,%12 @k s0,%24 s0,%36 s0,%12 @s s0,%24 @k s0,%12 @rm s0,%36 @k s0,%24 @s s0,%36 @rm s0,%12 @k s0,%36 s0,%12 @s s0,%24 @k s0,%12 @rm s0,%24 s0,%12 @k s0,%24 @s s0,%24 @k s0,%24 r%48 r%144
+
+D V200 p78
+D r%120 V125 @cr s1,%24 V200 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 V125 @cr s0,%168 r%48
+
+E V138 p84 E1
+E r%120 @cm o3f+%20 r%4 f+%20 r%16 f+%32 r%16 f+%32 r%4 f+%20 r%28 @cj o4d%20 r%4 d%20 r%16 d%32 r%16 d%32 r%4 d%20 r%28 @cm c+%140 r%76
+
+F V215 p40
+F r%48 @gt o3e%24 f+%24 g+%24 r%36 a%12 b%12 r%12 r%12 @gt o4f+%12 r%36 o3b%12 r%24 a%12 b%12 r%36 b%12 o4d%12 r%12 r%12 @gt o4e%12 r%36 d%12 r%24 o3b%12 o4d%12 o3a%48 r%24 r%144
+
+G V38 p76 E1 MP12,9,32
+G r%120 @t2 o4f+%96 g+%24 a%72 f+%192 e%144 r%72

@@ -1,0 +1,245 @@
+{
+ "_about": {
+  "file_type": "Terrific Audio Driver project file",
+  "version": "0.3.0"
+ },
+ "instruments": [
+  {
+   "name": "lead_soft",
+   "source": "../../library/french_horn.brr",
+   "freq": 500.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 10 1 6 6",
+   "comment": "french_horn (library): the lead, played as a flugelhorn"
+  },
+  {
+   "name": "brass",
+   "source": "../../library/trumpet.brr",
+   "freq": 463.768,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 12 2 6 6",
+   "comment": "trumpet (library): the horn stabs and answers"
+  },
+  {
+   "name": "bass_finger",
+   "source": "../../library/upright_bass.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 1,
+   "last_octave": 3,
+   "envelope": "adsr 14 3 5 13",
+   "comment": "upright_bass (library): the bass"
+  },
+  {
+   "name": "guitar_mute",
+   "source": "../../library/electric_guitar.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 15 6 1 24",
+   "comment": "electric_guitar (library): the muted rhythm guitar's riff"
+  },
+  {
+   "name": "strings",
+   "source": "../../library/violin.brr",
+   "freq": 1032.258,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 5,
+   "envelope": "adsr 8 1 6 4",
+   "comment": "violin (library): the plaza's pad"
+  },
+  {
+   "name": "chord_m7",
+   "source": "../../library/chord_m7.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7: electric_piano timbre transplanted to the voicing 10:12:15:18"
+  },
+  {
+   "name": "chord_maj7",
+   "source": "../../library/chord_maj7.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_maj7: electric_piano timbre transplanted to the voicing 8:10:12:15"
+  },
+  {
+   "name": "chord_m7b5",
+   "source": "../../library/chord_m7b5.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_m7b5: electric_piano timbre transplanted to the voicing 5:6:7:9 (a rootless dominant ninth on its third)"
+  },
+  {
+   "name": "chord_quartal",
+   "source": "../../library/chord_quartal.brr",
+   "freq": 250.0,
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 4,
+   "envelope": "adsr 13 2 4 13",
+   "comment": "chord_quartal: electric_piano timbre transplanted to the voicing 9:12:16:20"
+  },
+  {
+   "name": "bell",
+   "source": "../../samples/bell.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1024,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 2,
+   "last_octave": 6,
+   "envelope": "adsr 15 3 3 17",
+   "comment": "the game's vibraphone bar (resident with the effects): the answers"
+  }
+ ],
+ "samples": [
+  {
+   "name": "kick",
+   "source": "../../library/kick.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000
+   ],
+   "envelope": "gain F127",
+   "comment": "kick (library)"
+  },
+  {
+   "name": "snare",
+   "source": "../../library/snare.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    26000
+   ],
+   "envelope": "gain F127",
+   "comment": "snare (library)"
+  },
+  {
+   "name": "hat_closed",
+   "source": "../../library/closed_hat.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "closed_hat (library)"
+  },
+  {
+   "name": "shaker",
+   "source": "../../library/shaker.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    25000
+   ],
+   "envelope": "gain F127",
+   "comment": "shaker (library)"
+  },
+  {
+   "name": "cymbal",
+   "source": "../../library/crash_cymbal.brr",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    24000,
+    12000
+   ],
+   "envelope": "adsr 15 0 7 21",
+   "comment": "crash_cymbal (library)"
+  },
+  {
+   "name": "rim",
+   "source": "../../samples/rim.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    22000
+   ],
+   "envelope": "gain F127",
+   "comment": "the game's cross-stick (resident with the effects): the ghosted rim"
+  },
+  {
+   "name": "tom",
+   "source": "../../samples/tom.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    23000,
+    18000,
+    14000,
+    9000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised tom: s0 high, s1 mid, s2 low, s3 floor (also the impact thud in the sound effects)"
+  }
+ ],
+ "default_sfx_flags": {
+  "one_channel": true,
+  "interruptible": true
+ },
+ "high_priority_sound_effects": [],
+ "sound_effects": [],
+ "low_priority_sound_effects": [],
+ "songs": [
+  {
+   "name": "race_k",
+   "source": "mml/race_k.mml"
+  },
+  {
+   "name": "win_race_k",
+   "source": "mml/win_race_k.mml"
+  },
+  {
+   "name": "lose_race_k",
+   "source": "mml/lose_race_k.mml"
+  }
+ ]
+}

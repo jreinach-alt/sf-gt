@@ -29,7 +29,8 @@ library (`library/`):
   section (`songs/race_g/CHANGES.md`); `race_h`, MAPLE KNOT's riff-driven
   hard rock (`songs/race_h/CHANGES.md`); `race_i`, GREYWALL DAM's mechanical
   electronic pop (`songs/race_i/CHANGES.md`); `race_j`, ICE MIRROR's
-  atmospheric electronic dance-pop (`songs/race_j/CHANGES.md`).
+  atmospheric electronic dance-pop (`songs/race_j/CHANGES.md`); `race_k`,
+  SEVEN ARCHES' cinematic jazz-funk (`songs/race_k/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -286,6 +287,7 @@ ROM.
 | `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
 | `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
 | `race_j` | race | `race_j` / `win` / `lose` | 34,388 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,392 / 12,090 / 12,292 |
+| `race_k` | race | `race_k` / `win` / `lose` | 42,236 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 3,030 / 6,184 / 6,454 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -384,7 +386,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
   new `race_b` (9.25 ms), `race_g` (8.5 ms), `race_h` (10.375 ms),
-  `race_i` (9.125 ms) and `race_j` (8.875 ms) are written to the same rule.
+  `race_i` (9.125 ms), `race_j` (8.875 ms) and `race_k` (8.125 ms) are
+  written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -436,7 +439,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 7 | ICE MIRROR — frozen lake | `race_j` |
   | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_h` |
   | 9 | GREYWALL DAM — dam and reservoir | `race_i` |
-  | 10 | SEVEN ARCHES — old town, cobbles | `race_a` |
+  | 10 | SEVEN ARCHES — old town, cobbles | `race_k` |
 
   Layout 11 (GRAND CIRCUIT reversed) plays GRAND CIRCUIT's. The debug MUSIC
   TEST lists every race song once, under the first circuit that plays it,
@@ -467,6 +470,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
+| `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -685,6 +689,35 @@ bass rising F – G to A, the horn holding E while the fourth falls to the
 MAJOR third) and `lose` (the cell stops after a bar; a held E over a bass
 sinking A – G – F to an unresolved D minor) are in the same key and tempo on
 the same voices.
+
+**`race_k`** — SEVEN ARCHES (written as "OLD TOWN COBBLESTONE": the low-grip
+street circuit that opens onto a marble plaza), in the manner of 1970s–80s
+cinematic jazz-funk, with 1960s film-theme writing and medium-tempo bossa and
+samba ("Setts and Marble"; `songs/race_k/CHANGES.md`). 153.8, straight sixteenths, A dorian. The groove
+runs at the full tempo and never stops for the tune: a one-bar bass cell
+(root, the push before two, fifth, seventh, an octave pop, two approach
+notes), sixteenth shaker with the last of each beat accented, electric-piano
+chords pushed ahead of the beat (one voice: the four-note chord samples,
+played over the bass as ninth, sixth, suspended and altered chords), a muted
+guitar in the gaps. The tune moves at half that speed on a soft trumpet: a
+call up a fifth that lands early and is held, twice, over Am9 – Am6 on a
+held A; then F – Em – Dm6 – E7, a fourth held and resolved. The second time
+the chords under it are F/A and A9sus with a half-step side-step, a
+vibraphone answers in the held notes, and the last phrase climbs to D9. The
+plaza is fourteen bars in G major on the French horn, one phrase of six bars
+and eight: Gmaj9 – G6/9 – Cmaj9 with the raised fourth held – Bm7 – E7; then
+Am7 – D9 and a chain of ii–V cells falling by whole steps (C♯m7♭5 F♯7 –
+Bm7 E9 – Am7 D9 – Gm7 C9), one long note a bar over it, out onto Fmaj9 for
+two bars and E7; the bass in a samba cell, hats in eighths, a string pad,
+the echo turned up. Four bars of stop-time hits on the pushes with the bass
+cell and the shaker running on, six bars of the theme, and a four-bar
+turnaround (ii–V cells a beat each sliding down by half steps, the trumpet
+falling by semitones through them, B♭9, E7, a drum fill) send it round. Its
+`win` (a rising unison pickup, the cell over Dmaj9 and E13sus, the tonic
+turned major with its ninth) and `lose` (half-time: one bass note a bar, an
+inner line falling by semitones under a held horn note, an A minor sixth
+chord left unresolved) are written in the same key and tempo on the same
+voices.
 
 ### What the project's earlier audio research changed
 

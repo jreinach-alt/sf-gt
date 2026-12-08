@@ -156,8 +156,8 @@ def test_the_generated_song_rows_give_every_layout_its_circuits_race_song():
     rows = [eq[f"FGT_LAYOUT{t}_SONGC"] for t in range(12)]
     assert [CAT.RACE_SONGS[k] for k in rows] == [
         "race_a", "race_e", "race_b", "race_c", "race_f", "race_d",
-        "race_g", "race_j", "race_h", "race_i", "race_a", "race_d"], rows
-    assert eq["FGT_N_RACE_SONGS"] == len(CAT.RACE_SONGS) == 10
+        "race_g", "race_j", "race_h", "race_i", "race_k", "race_d"], rows
+    assert eq["FGT_N_RACE_SONGS"] == len(CAT.RACE_SONGS) == 11
 
 
 # =============================================================================
