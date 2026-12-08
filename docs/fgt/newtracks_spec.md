@@ -248,8 +248,17 @@ pace rows. Nothing else may claim a window.
   completes a lap quicker than the clean line (probe each corner); OFF
   COURSE shows; the rescue returns the car.
 - A7 Water: fish-out costs 3.0–4.0 s against a clean pass (measured, three
-  places on the lap), never gains ground, leaves no stale tile, and a rival
-  pushed in is reseated.
+  places on the lap), never gains ground, leaves no stale tile. (Amended in
+  phase 3a, the orchestrator after audit p2:) rivals are never fished out —
+  a rival SHOVED toward the water eases back to its line without stopping,
+  without being teleported and without the player gaining a place from it.
+  Pinned by `test_a_rival_shoved_toward_the_water_eases_back_to_its_line`:
+  the player's car put alongside a rival on the causeway and steered into it
+  for two seconds — 10 contacts; the rival's centre never on water, pushed at
+  most 7.2 texels off its line and back on it (0) within four seconds, its
+  least speed 643 (8.8; it never stopped), no move over 16 texels a frame,
+  the places unchanged. No fish-out starts after the flag, and the water-side
+  corners carry a margin in the advised speed (audit p2 G3).
 - A8 Profiles: ROM and Python model agree tick for tick on cobble and ice
   (the tuning test's method); a tyre upgrade is worth at least twice the lap
   time on ICE MIRROR and 1.3 times on SEVEN ARCHES that it is on a tarmac
