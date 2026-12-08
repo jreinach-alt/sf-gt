@@ -14,6 +14,7 @@ built on the layouts whose flags ask for it.
 from __future__ import annotations
 
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -35,6 +36,7 @@ EV_WALL, EV_CONTACT, EV_RESCUE = 1 << 5, 1 << 6, 1 << 9
 SURF_WATER = 8
 DAM, ICE, COBBLE, RUNWAY = 9, 10, 7, 6          # the events
 FISH_BLACK, FISH_END, FISH_TICKS = 8, 16, 120   # fgt_water.asm FGTW_BLACK / _END / _TICKS
+W1_SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots"
 COST = (3.0, 4.0)                               # s: the owner's window for a fish-out (spec D4, A7)
 
 
@@ -216,6 +218,55 @@ def test_the_fish_out_is_a_fade_a_reseeded_floor_and_a_held_car():
             held = ticks
     assert held is not None and FISH_TICKS - 2 <= held <= FISH_TICKS + 3, f"the car pulled away {held} ticks after the splash"
     assert stale == 0, f"{stale} cells of the stream window are not the world's after the fish-out"
+
+
+def test_start_in_the_fade_never_pauses_on_a_dark_picture():
+    """Audit W1 (phase 2): START pressed during a fish-out paused the race on
+    the fade's brightness — 9/15, 5/15, and on the black tick a forced-blank
+    screen: a paused game with nothing on it. Now the pause menu does not
+    take START while the fade runs (fgt_pause.asm: US_FISH non-zero — the
+    same sequence serves RUNWAY 27's reseeding rescues). The car is driven
+    into the dam's water and START is tapped on every other frame from the
+    splash to the end of the fade, then once more after it. READS: the
+    pause panel's OAM block (feature.toml fgt_pm_oam) as the PPU holds it
+    every frame, and screenshots. Holds: no tap during the fade opens the
+    panel; the tap after it does, on a picture as bright as the one before
+    the splash (mean within 10 %). Player-visible: a pause never shows a
+    dimmed or black screen; START in the fade simply does nothing."""
+    with N.Race(event=DAM) as r:
+        f = r.floor
+        r.green()
+        i, side, _d = water_places(f)[1]
+        x, y, h = f.waypoint(i)
+        r.put(x, y, (h + 64 * side) % 256, speed=0, wp=i - 1)
+        r.settle()
+        W1_SHOTS.mkdir(parents=True, exist_ok=True)
+        lit = float(np.asarray(r.s.screenshot(W1_SHOTS / "w1_before.png")).mean())
+        pm = r.g.sym("ES_O_FGT_PM_OAM", "race")
+
+        def panel_up() -> bool:
+            return any(o["y"] < 224 for o in r.s.oam()[pm["start"]:pm["start"] + pm["size"]])
+
+        assert not panel_up()
+        taps, began, fr = 0, False, 0
+        for fr in range(300):
+            fish = r.word("US_FISH")
+            began = began or fish != 0
+            if began and fish == 0:
+                break
+            tap = fish != 0 and fr % 2 == 0
+            taps += tap
+            r.step(1, b=True, start=tap)
+            assert not panel_up(), f"frame {fr}: START at fade tick {fish} opened the pause panel"
+        assert began and taps >= 6, (began, taps)
+        r.step(4)
+        r.step(1, start=True)
+        for _ in range(6):
+            r.step(1)
+        assert panel_up(), "START after the fade did not open the pause panel"
+        paused = float(np.asarray(r.s.screenshot(W1_SHOTS / "w1_paused.png")).mean())
+    print(f"\n{taps} taps in the fade ignored; picture mean before the splash {lit:.1f}, paused after it {paused:.1f}")
+    assert paused >= 0.9 * lit, f"the pause after the fade shows a dim picture: mean {paused:.1f} against {lit:.1f}"
 
 
 def test_a_rival_pushed_at_the_water_stays_on_its_line():
@@ -474,7 +525,8 @@ def test_every_tick_on_cobble_and_ice_follows_the_model(event, profile, model, p
         joy_at = s.at("ES_INP_CUR")
         after = s.g.cars()[0]
         assert after["BRAKE"] == T.brake
-        checked, trace = 0, []
+        checked, trace, twos = 0, [], 0
+        tk = s.g.race("US_TICKS")
         for frames, pad in EXERCISE:
             for _ in range(frames):
                 before = after
@@ -483,14 +535,26 @@ def test_every_tick_on_cobble_and_ice_follows_the_model(event, profile, model, p
                 joy = s.m.read_u16(W, joy_at)
                 ev = s.g.race("US_EV")
                 trace.append((after, joy))
+                # (PAL: a sixth race tick in every fifth frame — that frame is
+                # the model twice, on the same pad: a frame is compared with
+                # the ticks it ran, never one frame with one tick)
+                tk, dt = s.g.race("US_TICKS"), (s.g.race("US_TICKS") - tk) & 0xFFFF
+                assert dt in (1, 2), dt
                 if ev & (EV_WALL | EV_CONTACT | EV_RESCUE | N.EV_CONE) or s.u16("US_FISH", "race"):
                     continue
+                if dt == 2 and after["SURF"] != before["SURF"]:
+                    continue                # (the surface between the two ticks is not read)
                 got = {k: after[k] for k in ("SPD", "SPF", "H", "VD")}
                 wantt = mirror(before, joy, T)
+                if dt == 2:
+                    wantt = mirror(dict(before, **wantt), joy, T)
+                    twos += 1
                 assert got == wantt, (f"tick {len(trace)}: from SPD {before['SPD']} H {before['H']} VD {before['VD']} "
                                       f"SURF {before['SURF']} joy {joy:04x} the model gives {wantt}, the ROM {got}")
                 checked += 1
-    assert checked >= 300, f"only {checked} ticks were free of contact"
+    assert checked >= 300, f"only {checked} frames were free of contact"
+    pal = os.environ.get("SF_REGION", "").strip().lower() == "pal"
+    assert (twos > 0) == pal, f"{twos} two-tick frames compared ({'PAL' if pal else 'NTSC'})"
     slip = [abs(((a["H"] - a["VD"] + 32768) & 65535) - 32768) for a, _j in trace]
     hand = next((k for k, (_a, j) in enumerate(trace) if j & (1 << 7)), len(trace))   # (before the handbrake's slide)
     steer_only = [sl for sl, (a, j) in list(zip(slip, trace))[:hand] if a["SURF"] == 0]

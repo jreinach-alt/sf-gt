@@ -33,6 +33,7 @@ STREAM_WIN = 64            # tiles either way of the stream window's centre in V
                            # (fgt_stream.asm: rows ST_LAST_TY - 64 .. + 63)
 CONE_KEEP = 56             # fgt_cones.asm FGTN_KEEP
 CONE_LIST = 16             # ...FGTN_N
+CORNERS = {(a & 511, b & 511) for a in (-STREAM_WIN, STREAM_WIN - 1) for b in (-STREAM_WIN, STREAM_WIN - 1)}
 EV_CONE = 1 << 11          # forge_gt.inc
 
 
@@ -209,8 +210,27 @@ class Race:
             if i < 2 * n and j < 2 * n:
                 want[i, j] = f.plain
         pend = self.pending()
-        return [(int(cc[j]), int(rr[i]), int(got[i, j]), int(want[i, j])) for i, j in np.argwhere(want != got)
-                if map_word(int(cc[j]), int(rr[i])) not in pend]
+        bad = [(int(cc[j]), int(rr[i]), int(got[i, j]), int(want[i, j])) for i, j in np.argwhere(want != got)
+               if map_word(int(cc[j]), int(rr[i])) not in pend]
+        # (audit p2 A2-1, measured in phase 3a) on the frame after a PAL frame
+        # that ran two race ticks, the held window's outermost CORNER cell can
+        # be the one the streamer has not written yet (fgt_stream.asm under
+        # FGTS_ONE; its stated slack: the window reaches past the farthest
+        # texel shown). Measured on RUNWAY 27, PAL: two such cells in 2,962
+        # frames, each at a corner, (-64, +63) and (+63, -64), each gone from
+        # the window the next frame. Excused ONLY there and then, and only if
+        # the camera cannot see it (fgt_drive.visible_tiles, the projection of
+        # every screen pixel of the floor): a stale tile the player could see
+        # is still an error.
+        if getattr(self, "dt_before", 1) == 2 and bad:
+            corner = [e for e in bad if ((e[0] - tx) & 511, (e[1] - ty) & 511) in CORNERS]
+            if corner:
+                seen = D.visible_tiles(D.camera(self.s))
+                shown = [e for e in corner if (e[0], e[1]) in seen]
+                assert not shown, f"a stale corner cell of the stream window is in view: {shown}"
+                self.corner_excused = getattr(self, "corner_excused", 0) + len(corner)
+                bad = [e for e in bad if e not in corner]
+        return bad
 
     # ---- the pad and the car ---------------------------------------------------
     def green(self):
@@ -240,11 +260,21 @@ class Race:
         self.set(0, X=x, Y=y, OX=x, OY=y, FX=0, FY=0, H=h, VD=h, SPD=speed, SPF=0,
                  TURN=0, WP=wp, LOST=0, STUCK=0, HIT=1)
 
-    def step(self, n: int = 1, **pad):
-        if n > 1:
-            self.m.advance(n - 1, pad1=pad)
-        self.prev_window = self.window()            # (map_errors: the window the picture still holds)
+    def _frame(self, pad: dict):
+        """One frame; keeps the race ticks of this frame and the one before
+        (map_errors: a PAL frame that ran two)."""
+        t = self.g.race("US_TICKS")
         self.m.advance(1, pad1=pad)
+        self.dt_before = getattr(self, "dt_last", 1)
+        self.dt_last = (self.g.race("US_TICKS") - t) & 0xFFFF
+
+    def step(self, n: int = 1, **pad):
+        if n > 2:
+            self.m.advance(n - 2, pad1=pad)
+        if n > 1:
+            self._frame(pad)
+        self.prev_window = self.window()            # (map_errors: the window the picture still holds)
+        self._frame(pad)
 
     def settle(self, max_frames: int = 400):
         """Stand still until the stream window has caught the camera up and
@@ -255,6 +285,7 @@ class Race:
             ctx, cty = self.m.read_u16(W, cam + 0), self.m.read_u16(W, cam + 2)
             if (ctx, cty) == self.window() and not self.pending() and self.car()["SPD"] == 0:
                 self.m.advance(2)
+                self.prev_window = self.window()    # (the picture holds it now: map_errors)
                 return
         raise AssertionError("the stream window never settled")
 
@@ -282,7 +313,7 @@ class Race:
             cars = self.g.cars()
             pad, _ = FS.pad_for(self.g, cars, path, state)
             self.prev_window = self.window()
-            self.m.advance(1, pad1=pad)
+            self._frame(pad)
             if on_frame and on_frame(f, self.car()):
                 return f + 1
         return frames

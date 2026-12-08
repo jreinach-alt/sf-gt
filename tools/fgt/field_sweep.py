@@ -83,6 +83,7 @@ PASS_OFF = 24.0 - PASS_EDGE   # ...so, fixed, beside the line while passing: on 
 CUT_PER, CUT_MAX = 19 / 16, 24   # this driver's cut correction (the old steering AI's, kept
                                  # for the driver: the rivals now follow baked lines)
 EV_RESCUE = 1 << 9
+EV_WALL = 1 << 5          # forge_gt.inc: the player's car touched a wall this tick
 ROCKET_AT = 30           # --rocket: B pressed this many ticks before the green (in the window)
 # The bracket (audit-7 / audit-8's drivers, tools of their scratch, folded in
 # here so their results reproduce from the tree): name -> (braking share of
@@ -118,7 +119,19 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # the bracket's lines at higher grip (SEVEN ARCHES: at GRIP 10
            # sweep, late and brake all run wide into the Circus's sand and
            # the wall at waypoint 103, and lap slower than at GRIP 8)
-           "tidy": (0.8, 0.92, True)}
+           "tidy": (0.8, 0.92, True),
+           # (new tracks, phase 3a) the SUITED reference drivers (SUITED below):
+           # "careful" is sweep's braking and corner pace, but it passes only
+           # where the floor beside the line is road for the whole move (never
+           # by stepping onto water, sand, grass or into a wall) and otherwise
+           # sits behind the slower car at its speed; "corridor" is careful on
+           # a line that uses a wide course: out, in at the apex, out again
+           "careful": (0.8, 1.00, True), "corridor": (0.8, 1.00, True)}
+# driver -> its suited options: "room" (pass only with room; hold behind),
+# "wide" (the corridor line's swing, texels: at most the waypoint reach less
+# 16, and only where the floor under the moved aim is road)
+SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}}
+DRIVE_OK = (0, 1, 5, 6, 7, 9, 10)     # road, kerb, start line, paint, dirt, a cone's cell and its neighbours
 
 
 def wrap(d: float) -> float:
@@ -126,6 +139,33 @@ def wrap(d: float) -> float:
 
 
 _DIRT = {}
+_SURF = {}
+
+
+def surf_at(g, x: float, y: float) -> int:
+    """The floor's surface code at texel (x, y) of the layout the race runs
+    (the converted world and surface table the ROM includes: play.ASSETS)."""
+    t = g.g8("US_TRACK")
+    key = (t, str(play.ASSETS))
+    if key not in _SURF:
+        _SURF[key] = ((play.ASSETS / f"fgt_track{t}_map.bin").read_bytes(),
+                      (play.ASSETS / "fgt_surfaces.bin").read_bytes()[t * 256:(t + 1) * 256])
+    world, surf = _SURF[key]
+    return surf[world[((int(y) % 4096) >> 3) * 512 + ((int(x) % 4096) >> 3)]]
+
+
+def room_beside(g, path, wp: int, c, side: int, off: float) -> bool:
+    """(phase 3a, the suited drivers) is the floor road along the pass line
+    — `off` texels to `side` of the line and 10 more — over the next five
+    waypoints? The careful driver pulls out only then."""
+    n = len(path)
+    for k in range(1, 6):
+        x, y, h = path[(wp + k) % n][:3]
+        th = h * 2 * math.pi / 256
+        for d in (off * 0.5, off, off + 10):
+            if surf_at(g, x + math.cos(th) * d * side, y + math.sin(th) * d * side) not in DRIVE_OK:
+                return False
+    return True
 
 
 def dirt_at(g, path) -> list:
@@ -140,6 +180,25 @@ def dirt_at(g, path) -> list:
         surf = (play.ASSETS / "fgt_surfaces.bin").read_bytes()[t * 256:(t + 1) * 256]
         _DIRT[key] = [surf[world[((r[1] % 4096) >> 3) * 512 + ((r[0] % 4096) >> 3)]] == 7 for r in path]
     return _DIRT[key]
+
+
+def blunder_spots(g, path, kind: str) -> dict:
+    """(phase 3a) waypoint -> side (+1 right of travel, -1 left) where water
+    ("dunk") or a wall ("bank") lies 16..80 texels beside the line across
+    drivable floor only — the place a careless driver goes in."""
+    out = {}
+    for i, rec in enumerate(path):
+        x, y, h = rec[:3]
+        th = h * 2 * math.pi / 256
+        for side in (1, -1):
+            for d in range(16, 80, 4):
+                code = surf_at(g, x + math.cos(th) * d * side, y + math.sin(th) * d * side)
+                if code == (8 if kind == "dunk" else 4):
+                    out.setdefault(i, side)
+                    break
+                if code not in DRIVE_OK and not (kind == "bank" and code in (2, 3)):
+                    break
+    return out
 
 
 def pad_for(g, cars, path, state) -> tuple:
@@ -165,6 +224,18 @@ def pad_for(g, cars, path, state) -> tuple:
     cut = max(-CUT_MAX, min(CUT_MAX, turn)) * CUT_PER
     tx -= math.cos(th) * cut
     ty -= math.sin(th) * cut
+    opts = SUITED.get(state.get("driver"), {})
+    if opts.get("wide"):
+        # (phase 3a) the corridor: out before a bend, in at its apex, out after
+        tn = lambda a, b: ((path[(wp + b) % n][2] - path[(wp + a) % n][2] + 128) % 256) - 128   # noqa: E731
+        near, far = tn(1, 4), tn(4, 8)
+        wide = min(opts["wide"], max(0, g.race("US_WPREACH") - 16))
+        lat = wide * (max(-1.0, min(1.0, near / 16.0)) - max(-1.0, min(1.0, far / 16.0)))
+        lat = max(-wide, min(wide, lat))
+        mx, my = tx + math.cos(th) * lat, ty + math.sin(th) * lat
+        if lat and surf_at(g, mx + math.cos(th) * 12 * (1 if lat > 0 else -1),
+                           my + math.sin(th) * 12 * (1 if lat > 0 else -1)) in DRIVE_OK:
+            tx, ty = mx, my
     # ---- overtaking: a slower car close ahead on our line -> a line beside it
     h = c["H"] / 65536.0 * 2 * math.pi
     fx, fy = math.sin(h), -math.cos(h)
@@ -182,8 +253,20 @@ def pad_for(g, cars, path, state) -> tuple:
             if blocked is None or fwd < blocked[0]:
                 road = wrap(r["X"] - lx) * lrx + wrap(r["Y"] - ly) * lry
                 blocked = (fwd, lat, road)
+                behind = r["SPD"]
     if blocked and not passes:
         blocked = None                       # the pack driver: never pulls out
+    sit = None
+    if blocked and opts.get("room") and not state["side"]:
+        # (phase 3a) the careful driver: out only where the floor beside the
+        # line is road for the whole move; else it sits behind at that speed
+        want = -1 if blocked[2] > 0 else 1
+        if room_beside(g, path, wp, c, want, PASS_OFF + 6):
+            state["side"] = want
+        elif room_beside(g, path, wp, c, -want, PASS_OFF + 6):
+            state["side"] = -want
+        else:
+            sit, blocked = behind, None
     if blocked:
         if not state["side"]:
             # pass on the side of the road the other car is NOT on: a rival
@@ -194,6 +277,8 @@ def pad_for(g, cars, path, state) -> tuple:
         state["hold"] -= 1
         if not state["hold"]:
             state["side"] = 0
+    if state["side"] and opts.get("room") and not room_beside(g, path, wp, c, state["side"], PASS_OFF):
+        state["side"], state["hold"] = 0, 0  # (the careful driver: the room ran out — back on the line)
     if state["side"] and 2 <= c["SURF"] <= 4 and not state["flip"]:
         state["side"], state["flip"] = -state["side"], 40     # on the grass: the other side
     if state["flip"]:
@@ -221,6 +306,8 @@ def pad_for(g, cars, path, state) -> tuple:
         adv = path[(wp + k) % n][3] * 8 * scale / 128.0 * corner_k
         dist = 48.0 * max(k - 1, 0) + 10
         target = min(target, math.sqrt(adv * adv + 2.0 * brake * brake_k * dist * 256.0))
+    if sit is not None:
+        target = min(target, max(sit - 8, 0))
     if c["SPD"] > target + 24:
         pad["y"] = True
     elif c["SPD"] < target:
@@ -318,7 +405,7 @@ def parse_levels(text: str, event: int):
 def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo: bool = False,
          model: int | None = None, parts: int = 0, hard: bool = False, last: int = 0,
          rocket: bool = False, levels=None, stop_laps: int = 0, mistake: int = 0,
-         mistake_at: float = 0.5) -> str:
+         mistake_at: float = 0.5, blunder: str = "") -> str:
     """One race of `event` in its stock class car (or `model` with the
     `parts` mask) with `driver`; `solo`: the rivals parked away at the green
     (the driver's own clean laps; the race ends at its flag); `hard`: the
@@ -333,7 +420,12 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
     racing lap — at `mistake_at` of the lap's waypoints the driver brakes the
     car to rest (steering on as before), sits there `mistake` ticks, then
     races on: a spin, as far as the clock and the field are concerned (the
-    rivals behind go by). Printed as a `mistake` line."""
+    rivals behind go by). Printed as a `mistake` line.
+    `blunder` (new tracks, phase 3a: the mistakes table) "dunk:N" — on each
+    of the first N racing laps, at `mistake_at` of its waypoints, the driver
+    steers off the line toward the nearest water beside it until the car is
+    in (the fish-out) and then races on; "bank:N" the same toward the
+    nearest wall (a snowbank on ICE MIRROR) until it touches it."""
     car = CLASS_CAR[event] if model is None else model
     with Machine(str(play.ROM)) as m:
         size = m.get_memory_size(SR)
@@ -349,6 +441,8 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
         frames = off = rescues = 0
         spin = {"phase": "armed" if mistake else "none", "t0": None, "t1": None, "left": mistake}
         seg = [None, None]                       # race ticks at mistake_at and a quarter lap on (lap 1)
+        spots = blunder_spots(g, path, blunder.split(":")[0]) if blunder else {}
+        bl = {"n": int(blunder.split(":")[1]) if blunder else 0, "lap": 0, "on": None, "log": []}
         cars = g.cars()
         crossed = [[] for _ in cars]             # per car: the tick each lap began
         seen_lap = [c["LAP"] for c in cars]
@@ -406,6 +500,23 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
                     spin["left"] -= 1
                     if spin["left"] <= 0:
                         spin["phase"], spin["t1"] = "done", g.race("US_TICKS")
+                if bl["n"] and bl["on"] is None and bl["lap"] < bl["n"] and c["LAP"] == bl["lap"] + 1 \
+                        and c["WP"] >= int(mistake_at * len(path)):
+                    w = next((k for k in range(c["WP"], c["WP"] + len(path)) if k % len(path) in spots), None)
+                    bl["on"] = (w % len(path), spots[w % len(path)], g.race("US_TICKS"))
+                if bl["on"] is not None:
+                    w, side, t0 = bl["on"]
+                    x, y, h = path[w][:3]
+                    th = h * 2 * math.pi / 256
+                    tx2, ty2 = x + math.cos(th) * 70 * side, y + math.sin(th) * 70 * side
+                    want = math.degrees(math.atan2(wrap(tx2 - c["X"]), -wrap(ty2 - c["Y"]))) % 360.0
+                    err = ((want - c["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
+                    pad = {"b": True, ("right" if err > 0 else "left"): True}
+                    kind = blunder.split(":")[0]
+                    hit = g.race("US_FISH") if kind == "dunk" else (g.race("US_EV") & EV_WALL)
+                    if hit or g.race("US_TICKS") - t0 > 600:
+                        bl["log"].append((bl["lap"] + 1, w, side, g.race("US_TICKS") - t0, bool(hit)))
+                        bl["on"], bl["lap"] = None, bl["lap"] + 1
                 off += 2 <= c["SURF"] <= 4
                 rescues += bool(g.race("US_EV") & EV_RESCUE)
                 frames += 1
@@ -422,6 +533,8 @@ def race(event: int, trace: int, laps: bool = False, driver: str = "sweep", solo
             # lap 1 from `mistake_at` to a quarter lap on, in race ticks (with
             # or without a mistake: the mistake's cost is the difference)
             out += f"\n  segment {event} {seg[0]} {seg[1]}"
+        if blunder:
+            out += f"\n  blunder {event} {blunder} at {mistake_at:.2f}: (lap, waypoint, side, ticks to it, made) {bl['log']}"
         if mistake:
             out += (f"\n  mistake {event} ticks {mistake} at {mistake_at:.2f} of lap 1: race ticks "
                     f"{spin['t0']} to {spin['t1']} ({spin['phase']})")
@@ -621,6 +734,9 @@ def main() -> int:
                          "TICKS ticks sitting there (a spin), then racing on")
     ap.add_argument("--mistake-at", type=float, default=0.5,
                     help="with --mistake: where on lap 1, as a share of its waypoints")
+    ap.add_argument("--blunder", default="",
+                    help="dunk:N / bank:N — on each of the first N racing laps, at --mistake-at, "
+                         "steer into the water beside the line (or into a wall), then race on")
     ap.add_argument("--levels", default="",
                     help="A/T/G/B/H[@MODEL.SLOT[.FINAL]]: these five levels' rows, for that "
                          "car's engine and gearbox (default: the event's class car, its own box), "
@@ -650,7 +766,7 @@ def main() -> int:
             continue
         lv = parse_levels(a.levels, e) if a.levels else None
         print(race(e, a.trace, a.laps, a.driver, a.solo, a.car, mask, a.hard, a.last, a.rocket,
-                   lv, a.stop_laps, a.mistake, a.mistake_at)
+                   lv, a.stop_laps, a.mistake, a.mistake_at, a.blunder)
               + (f"\n  setup {e} car {a.car} parts {a.parts or '-'} hard {int(a.hard)}"
                  + (f" levels {a.levels}" if lv else "")
                  if (a.car is not None or mask or a.hard or lv) else ""), flush=True)

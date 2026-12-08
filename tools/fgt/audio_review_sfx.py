@@ -47,7 +47,7 @@ SURFACE_PERIOD = 10
 
 ONE_SHOTS = ["count_beep", "count_go", "lap_chime", "final_lap", "wall_hit", "car_contact",
              "gear_shift", "purchase", "menu_select", "menu_back", "menu_deny", "menu_move",
-             "credit_tick", "tyre_squeal", "kerb_rumble", "offroad_rumble"]
+             "credit_tick", "tyre_squeal", "kerb_rumble", "offroad_rumble", "splash", "cone_bonk"]
 
 
 def db(x):

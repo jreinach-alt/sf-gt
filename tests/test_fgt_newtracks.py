@@ -928,6 +928,7 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
         assert 34 <= r.car()["WP"] < 60 and not r.map_errors()
         knocks, seen, most, stood, pad, back = 0, set(), 0, 0, {}, 0
         was = r.car()
+        beat = None
         for fr in range(3000):
             wild = fr < 2400
             c = was
@@ -935,9 +936,14 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
                 back = True                             # half a second off the course: back to it
             elif c["LOST"] == 0:
                 back = False
+            # (the stick changes every 24 race TICKS, not frames: the same
+            # drive in race time on a PAL console, which runs six ticks in
+            # every five frames — phase 3a, audit p2 A2-1)
+            now_beat = r.g.race("US_TICKS") // 24
             if back:
                 pad = N.toward(f, c, c["WP"] + 1, speed=400)
-            elif fr % 24 == 0:
+            elif now_beat != beat:
+                beat = now_beat
                 pad = {"b": True}
                 k = rng.random()
                 if k < 0.4:
@@ -1260,8 +1266,22 @@ def test_no_line_through_the_cones_beats_the_best_line_that_touches_none(car, co
     def line(r, f, a, b, off, k, inside):
         n = len(f.path)
         mid, half = (a + b) / 2.0, (b - a) / 2.0
+        # every line meets the corner's cones STANDING and the floor whole:
+        # a rescue to the waypoint before the start (SELECT; on this strict
+        # layout it fades, reseeds the floor round the car and empties the
+        # cones' list — fgt_water.asm), the hold sat out, then the car put on
+        # the next waypoint at rest and the window settled
+        r.set(0, WP=(a - 7) % n, LOST=0)
+        r.step(1, select=True)
+        for _w in range(600):
+            if not (r.word("US_FISH") or r.word("US_RHOLD")):
+                break
+            r.step(1)
         x, y, h = f.waypoint(a - 6)
-        r.put(x, y, h, speed=int(f.path[(a - 6) % n][3] * 8 * 0.8), wp=a - 7)
+        r.put(x, y, h, speed=0, wp=a - 7)
+        r.settle()
+        assert not r.knocked() and not r.map_errors(), "a line would start with a cone of the corner down"
+        r.set(0, SPD=int(f.path[(a - 6) % n][3] * 8 * 0.8), SPF=0)
         r.step(2)
         t0 = t1 = None
         knocked, was = 0, set(r.knocked())

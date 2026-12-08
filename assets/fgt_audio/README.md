@@ -2,9 +2,11 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 44 sound effects (the ending's
+rivals' two-engine pack), eleven songs, 46 sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
-class), and its `ca65-export` (`export/`). Built and checked with
+class; the new tracks' `splash` — the water's fish-out — and `cone_bonk`,
+race-only, made of the tom and the snare's noise the race banks already
+hold), and its `ca65-export` (`export/`). Built and checked with
 `tad-compiler` at the vendored pin (`822164b`) **with SuperForge's three
 driver patches applied** — GT's driver is a marked fork of TAD, see
 `vendor/tad/README.md`.
@@ -28,7 +30,7 @@ library (`library/`):
 **What stays here, and what does not.**
 
 - This project (`fgt.terrificaudio`, `sound-effects.txt`, `samples/`) is still
-  the source of the 44 effects and their samples.
+  the source of the 46 effects and their samples.
 - `export/tad_audio_enums.inc` is the game's song and effect ids.
 - The old voices' songs (`mml/`) and `export/tad_audio_data.*` are no longer
   in the ROM.
@@ -145,7 +147,7 @@ driver reloads the common audio data when a song needs another bank.
   flag's sting never reloads.
 - **Building a bank.** `tools/fgt/audio_banks.py` writes each bank's TAD
   project under `build/fgt_banks/`. The project holds the songs'
-  instruments plus all 44 effects from `sound-effects.txt` with their own
+  instruments plus all 46 effects from `sound-effects.txt` with their own
   samples. An effect's sample that shares a name with a different song
   instrument is renamed `<name>_sfx`; two songs that tune one name
   differently get `<name>__<song>` on their `@` lines (no note changes).
@@ -285,7 +287,7 @@ compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,185 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B) |
+| `export/tad_audio_data.bin` | **51,233 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `splash` and `cone_bonk`, +48 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |
