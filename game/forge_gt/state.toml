@@ -305,6 +305,7 @@ wpoct   = "u16"          # the box's corners: a waypoint counts only with
                          # strict layout: 1 + reach * sqrt 2, an octagon)
 wpprog  = "u16"          # FGT_PROG_BIAS less it: a car's place along its
                          # stretch on the tick it reaches a waypoint
+                         # TICK: ok — a place along the stretch in texels, not a duration
 seekn   = "u16"          # a car that has lost the line looks this many
                          # waypoints ahead (FGT_SEEK_LOOK; a strict layout
                          # FGT_WP_LOOK: no seek)...
@@ -339,6 +340,7 @@ cnna    = "u16[2]"       # the VBlank's pokes (fgtn_nmi): map words...
 cnnt    = "u16[2]"       # ...tile ids...
 cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
                          # the tick, cleared by the VBlank
+                         # TICK: ok — a count of pokes, not a duration
 # (new tracks) the layout's road physics profile, copied at the arm from its
 # record (fgt_race.asm fgt_prof_tab / fgtr_prof; forge_gt.inc PF_*): the grip
 # table's and the pace row's offsets in the stats blob, the pull's and the
@@ -346,6 +348,7 @@ cnnn    = "u16"          # ...and how many (x 2; 0: none). Written last by
 # — hold, hold + 1, back, free, max — that were immediates in fgtr_grip;
 # then the slip that squeals, the slip that smokes, the road's rumble, and the effect the run-off throws
 phys    = "u16[14]"
+                         # TICK: ok — offsets, eighths, angles, slips, a rumble and an effect id (fgt_prof_tab): no duration
 mmul    = "u16"          # the minimap (fgt_hud.asm fgth_dot): a car's dot is at
 mmox    = "u16"          # ((x - mmox) * mmul >> 8, (y - mmoy) * mmul >> 8); the
 mmoy    = "u16"          # layout's record (3, 0, 0: the whole world)

@@ -216,7 +216,8 @@ fgpm_exit_far:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       US_PHASE 0 or 1 (fgtr_tick asks only then), US_SUB, the pad's
-;             presses, US_PAUSE, US_PMCUR, US_PMTIL, US_PMCLS, UP_ROWS
+;             presses, US_PAUSE, US_PMCUR, US_PMTIL, US_PMCLS, UP_ROWS,
+;             US_FISH (non-zero: the fade runs and START opens nothing)
 ;   out:      START opens the menu (US_PAUSE 1, EV_PAUSE, the text drawn,
 ;             the glass block staged and the panel's sprites shown — a frame
 ;             late if the upload stage was taken) or leaves it (the lights'
@@ -242,6 +243,10 @@ fgpm_tick_far:
     bne @out                            ; chosen: the fade is coming
     lda z:US_PAUSE
     bne @menu
+    lda a:US_FISH                       ; a fish-out's or a reseeding rescue's
+    bne @out                            ; fade (fgt_water.asm): START is not
+                                        ; taken — the panel would stand dimmed,
+                                        ; or on the black tick on nothing at all
     lda z:ES_INP_PRESS
     and #JOY_START
     beq @out

@@ -150,6 +150,7 @@ fgtw_arm:
     rts
 
 ; --- fgtw_tick: the sequence, a race tick at a time ----------------------------
+; TICK: ok — a step of one race tick (fgtn_tick_far, from fgtr_car), not of a frame
 ; CONTRACT fgtw_tick
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
