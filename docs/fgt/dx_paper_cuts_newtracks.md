@@ -771,3 +771,88 @@
   the stick's schedule;** moving that schedule from frames to race ticks
   (so PAL drives the same race time) changed which cones it met and once
   which rescue it met — its coverage floor (40 knocks) is a heuristic, now 30.
+
+## Music fold (2026-12-08)
+
+Six owner-approved songs folded into the new-circuits build
+(`claude/fgt-nt-music`, from b3bd245a): race_g RUNWAY 27, race_h MAPLE KNOT,
+race_i GREYWALL DAM, race_j ICE MIRROR, race_k SEVEN ARCHES, race_m NEON
+HARBOR (race_b kept, played by no circuit, "NEON HIGHWAY" on the music test).
+
+- **clunky / MEDIUM — six song branches, one shape of change, six copies of
+  it.** Every composer branch edited the same nine shared files (banks.json,
+  banks_export/*, export/*, the enums, menu_music.asm, main.asm's song table,
+  the README tables, four test modules), claimed song id 12 and hard-wired a
+  PREVIEW remap into main.asm and three test maps. Each merge was 19
+  conflicting files, every one resolved the same way. What made it cheap: a
+  per-fold script (take the fold's side of every shared file, append the
+  bank to banks.json and the stand-in to fgt.terrificaudio, regenerate the
+  export with the patched compiler, then the banks; the README rows copied
+  from the branch). Better for the next song: the song table and the music
+  test are DATA now (`gen_game_data.py` `RACE_SONGS` / `CIRCUIT_SONG_OF`;
+  menu_music.asm builds its pieces from the generated `FGT_MT_RACE<i>` rows;
+  the tests read banks.json and the README), so a new song's branch should
+  touch only its own `songs/<song>/`, one `banks.json` entry, one stand-in
+  and one row in each of those two lists — and a preview should be a
+  one-line `CIRCUIT_SONG_OF` change, not edits in four files.
+- **clunky / LOW — the stand-in convention drifted.** Five branches added an
+  id-only stand-in to the old-voice project (each saying "number it 12" in
+  its comment, each a different shape: one bar of rest, two bars of the
+  song's pulse, a one-note bass); the airport branch hand-edited
+  `tad_audio_enums.inc` instead and told the next person to "re-add it after
+  regenerating". The fold gave race_g a stand-in like the others and fixed
+  the ids in the comments. A stand-in template in the README would stop it.
+- **surprise / LOW — the enum ids are the project's song index + 1** (id 0
+  is the blank song). The fold script's first guess (the index) would have
+  written the wrong id into a comment; the compiler's enums are the truth,
+  read them back after every regeneration.
+- **surprise / LOW — ca65: a generated equate is not a constant inside the
+  menu's scope.** `.sprintf("%d", .ident("FGT_MT_RACE0_SONG"))` inside
+  `menu_music.asm` (included in the menu scene's scope) fails "Constant
+  expression expected" even though `fgt_game.inc` defines it globally — the
+  scoped lookup is deferred. `main.asm` (global scope) works the same
+  expression out into `FGT_MT_RSONG<i>` and the menu reads those.
+- **clunky / LOW — the music test's text column is 14 characters.** race_b
+  needed a name of its own once NEON HARBOR played race_m; "NEON HARBOR
+  (OLD)" does not fit. It is "NEON HIGHWAY" (the take's own name, the one
+  the owner used) — one string, `gen_game_data.py` `EXTRA_SONG_NAMES`, if
+  the owner wants another.
+- **clunky / LOW — the README's ARAM table was stale on the base**: every
+  figure was from before `splash` / `cone_bonk` (48 B off in every race
+  bank). Regenerated from `audio_banks.py report` on the folded tree; the
+  table is now generated text in all but name — a `report --markdown` would
+  keep it honest.
+- **clunky / LOW — the engine-audio module's `freeze()` rebuilds the TREE's
+  own build** (touches main.asm, `make FGT_DEFS=...`, copies, restores), so
+  no other test module may run in that tree while its whole-race tests
+  start: they would read a NOPITCH ROM. Same class as the phase 3a entry
+  above (two pytest processes colliding in `make`); the fold ran those
+  alone.
+- **easy / LOW — "is it the right song" from the audio itself.** The
+  composers' own emulator renders (`music5/<circuit>/song/renders/`) make a
+  reference: an 8 s in-race recording's onset envelope slid over each
+  reference picks its own song every time (r 0.79-0.96, the next best under
+  0.52). For a sparse sting under the engine the onset envelope is too weak
+  (LOSE 0.11); a log-spectrogram correlation separates WIN and LOSE
+  (0.485 / 0.476 against their own, 0.37 / 0.36 against the other). Script:
+  `~/gt_resume/newtracks/music_fold/tools/match_audio.py`.
+- **surprise / MEDIUM — race_g trips the audio driver's lag detector on
+  RUNWAY 27; the songs' own checks never looked.** The engine-audio
+  module's same-notes test (run on new layouts by adding them to its RACES
+  from a driver script; the module itself races only SUNSET BAY and NEON
+  HARBOR) passes on GREYWALL DAM NTSC and PAL outright, and on RUNWAY 27 its
+  note comparison is clean (10,053 / 10,137 note labels compared, 0
+  differing, ticks never drift) but its last assertion fails: the driver's
+  sticky lag bits are set. Clearing them each frame counts 22 frames of a
+  4.5-minute NTSC race (36 for the effects' timer), every one in the
+  racing phase, spaced in multiples of 98 frames — one bar of race_g at 147
+  BPM — so the S-SMP overruns a song tick on a few dense bars, with or
+  without the engine's and rivals' commands (the control build lags too).
+  The base ROM on the same layout (race_b) never lags; GREYWALL DAM
+  (race_i), ICE MIRROR (race_j), NEON HARBOR (race_m), and SEVEN ARCHES
+  (race_k) and MAPLE KNOT (race_h) over ~40,000 frames each (the pursuit
+  driver does not finish those two) never lag either.
+  The composers' "lockstep 0 cells" check is a different one (the RACE's
+  state, ROM against ROM) and cannot see this. Not changed here (the fold
+  does not touch notes); the owner's call whether a sub-tick slip on a few
+  bars matters (nothing audible was found in the recordings).
