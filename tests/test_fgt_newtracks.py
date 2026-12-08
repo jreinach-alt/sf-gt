@@ -1206,8 +1206,11 @@ WIDE = 40                                       # texels off the centre line the
 
 # ---- lines through the cones: every corner, two cars (phase 3a) -------------------------------
 CONE_OFFS = (10, 25, 40, 55, 72, 90)   # texels inside the centre line at the apex (the cones stand at 60..84)
-CONE_KS = (1.0, 1.15, 1.3)             # of the line's advised speed
+CONE_KS = (0.85, 1.0, 1.15, 1.3)       # of the line's advised speed
+CONE_SLOWER = (0.7, 0.55)              # tried only where none of those touched no cone (the class car runs
+                                       # wide through the Turnpad at the advised speed: a careful human brakes)
 CONE_CARS = {"class-car": (None, 0), "fastest-car": (7, (1 << 24) - 1)}
+CONE_N = 8                             # RUNWAY 27's corners by cone_corners (asserted)
 
 
 def cone_corners(f: N.Floor) -> list:
@@ -1228,8 +1231,9 @@ def cone_corners(f: N.Floor) -> list:
     return out
 
 
+@pytest.mark.parametrize("corner", range(CONE_N))
 @pytest.mark.parametrize("car", list(CONE_CARS))
-def test_no_line_through_the_cones_beats_the_best_line_that_touches_none(car):
+def test_no_line_through_the_cones_beats_the_best_line_that_touches_none(car, corner):
     """The owner: cones are "cones you can run over" — and the standing rule:
     no line that leaves the course may beat the best line on it. (Phase 3a:
     the apex of every corner is TWO rows of cones deep — art/fgt/tracks/
@@ -1242,69 +1246,77 @@ def test_no_line_through_the_cones_beats_the_best_line_that_touches_none(car):
 
     At EVERY corner of RUNWAY 27, with the event's class car and with the
     fastest car there is (every part): pure pursuit of the centre line moved
-    inside by 10 to 90 texels round the apex at three speeds, 18 lines a
-    corner, each from the same place at the same speed. READS: race ticks
+    inside by 10 to 90 texels round the apex at 0.85 to 1.3 of the advised
+    speed, 24 lines a corner (and 12 more at 0.7 and 0.55 where none of
+    those touched no cone — a careful driver brakes harder there), each
+    from the same place at the same speed. One case per corner and car. READS: race ticks
     (US_TICKS) between the same two waypoints as the game counts them, and
     the cones each line knocked (the kernel's list). The lines are sorted
     by cones knocked — none (the tidy lines), one, two, three and more (up
     to the five-cone line through the apex) — and the best of each kind
     must not beat the best that knocks none."""
     model, parts = CONE_CARS[car]
-    table = []
+
+    def line(r, f, a, b, off, k, inside):
+        n = len(f.path)
+        mid, half = (a + b) / 2.0, (b - a) / 2.0
+        x, y, h = f.waypoint(a - 6)
+        r.put(x, y, h, speed=int(f.path[(a - 6) % n][3] * 8 * 0.8), wp=a - 7)
+        r.step(2)
+        t0 = t1 = None
+        knocked, was = 0, set(r.knocked())
+        for _ in range(900):
+            c = r.car()
+            w = c["WP"] + 2
+            bump = max(0.0, 1.0 - abs((w - mid) / half))
+            adv = min(f.path[(c["WP"] + j) % n][3] * 8 for j in (1, 2, 3))
+            tk = r.g.race("US_TICKS")
+            r.step(1, **N.toward(f, c, w, speed=int(adv * k), lat=inside * off * bump))
+            now = set(r.knocked())
+            knocked += len(now - was)
+            was = now
+            c = r.car()
+            if t0 is None and (c["WP"] - a) % n < n // 2:
+                t0 = tk
+            if (c["WP"] - b) % n < n // 2:
+                t1 = r.g.race("US_TICKS")
+                break
+            if r.word("US_FISH"):
+                break                          # (fetched back: this line never arrived)
+        for _w in range(400):
+            if not (r.word("US_FISH") or r.word("US_RHOLD")):
+                break
+            r.step(1)
+        return None if t0 is None or t1 is None else (t1 - t0, knocked)
+
     with N.Race(event=EVENT, model=model, parts=parts) as r:
         f = r.floor
         n = len(f.path)
         r.green()
         corners = cone_corners(f)
-        assert len(corners) >= 7, corners
-        for a, b in corners:
-            turn = sum(((f.path[(k + 1) % n][2] - f.path[k % n][2] + 128) % 256) - 128 for k in range(a, b))
-            inside = 1 if turn > 0 else -1
-            mid, half = (a + b) / 2.0, (b - a) / 2.0
-            best = {}
+        assert len(corners) == CONE_N, corners
+        a, b = corners[corner]
+        turn = sum(((f.path[(k + 1) % n][2] - f.path[k % n][2] + 128) % 256) - 128 for k in range(a, b))
+        inside = 1 if turn > 0 else -1
+        best = {}
+        for ks in (CONE_KS, CONE_SLOWER):
+            if 0 in best:
+                break
             for off in CONE_OFFS:
-                for k in CONE_KS:
-                    x, y, h = f.waypoint(a - 6)
-                    r.put(x, y, h, speed=int(f.path[(a - 6) % n][3] * 8 * 0.8), wp=a - 7)
-                    r.step(2)
-                    t0 = t1 = None
-                    knocked, was = 0, set(r.knocked())
-                    for _ in range(700):
-                        c = r.car()
-                        w = c["WP"] + 2
-                        bump = max(0.0, 1.0 - abs((w - mid) / half))
-                        adv = min(f.path[(c["WP"] + j) % n][3] * 8 for j in (1, 2, 3))
-                        tk = r.g.race("US_TICKS")
-                        r.step(1, **N.toward(f, c, w, speed=int(adv * k), lat=inside * off * bump))
-                        now = set(r.knocked())
-                        knocked += len(now - was)
-                        was = now
-                        c = r.car()
-                        if t0 is None and (c["WP"] - a) % n < n // 2:
-                            t0 = tk
-                        if (c["WP"] - b) % n < n // 2:
-                            t1 = r.g.race("US_TICKS")
-                            break
-                        if r.word("US_FISH"):
-                            break                          # (fetched back: this line never arrived)
-                    for _w in range(400):
-                        if not (r.word("US_FISH") or r.word("US_RHOLD")):
-                            break
-                        r.step(1)
-                    if t0 is not None and t1 is not None:
-                        kind = min(knocked, 3)
-                        if kind not in best or t1 - t0 < best[kind][0]:
-                            best[kind] = (t1 - t0, off, k, knocked)
-            table.append(((a, b), best))
-    print(f"{car}: (corner, {{cones: (ticks, inside, speed, cones)}}) {table}")
-    for (a, b), best in table:
-        assert 0 in best, f"{car}, corner {a}..{b}: no line touched no cone: {best}"
-        for kind in (1, 2, 3):
-            if kind in best:
-                assert best[kind][0] >= best[0][0], \
-                    f"{car}, corner {a}..{b}: a line that knocked {best[kind][3]} cone(s) took {best[kind][0]} ticks, " \
-                    f"the best that touched none {best[0][0]}"
-    assert sum(1 for _c, best in table if 3 in best) >= 4, "few lines went through an apex's two rows"
+                for k in ks:
+                    got = line(r, f, a, b, off, k, inside)
+                    if got is not None:
+                        kind = min(got[1], 3)
+                        if kind not in best or got[0] < best[kind][0]:
+                            best[kind] = (got[0], off, k, got[1])
+    print(f"{car}, corner {a}..{b}: {{cones: (ticks, inside, speed, cones)}} {best}")
+    assert 0 in best, f"{car}, corner {a}..{b}: no line touched no cone: {best}"
+    for kind in (1, 2, 3):
+        if kind in best:
+            assert best[kind][0] >= best[0][0], \
+                f"{car}, corner {a}..{b}: a line that knocked {best[kind][3]} cone(s) took {best[kind][0]} ticks, " \
+                f"the best that touched none {best[0][0]}"
+    assert any(v[3] >= 2 for kk, v in best.items() if kk), f"{car}, corner {a}..{b}: no line went through the apex's rows"
 
 
 @pytest.mark.parametrize("side", [-1, 1], ids=["left", "right"])
