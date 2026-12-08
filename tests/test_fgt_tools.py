@@ -296,7 +296,7 @@ def test_every_field_is_the_designers_own():
             # leader to keep: int7's was its pole car on another floor. Its
             # pole car is the designer's own pick (field_design.design_field),
             # held to the window by the pole-car test below
-            new_circuit = track in CAT.NEW_LAYOUTS
+            new_circuit = track in FD.OWN_POLE         # (the four wired in phase 2; RUNWAY 27's leader rule is phase 1's)
             # (int10) a leader changed only where a target forced it, and
             # then its car and tune kept (FD.LEADER_CHANGES: the reason there)
             was = FD.LEADER_CHANGES.get((e, hard), FD.LEADERS[(e, hard)])

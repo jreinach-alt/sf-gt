@@ -246,6 +246,12 @@ LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2
                   (11, False): (6, 2, 30), (1, False): (1, 2, 5)}
 # (new tracks, phase 2: (10, False) — WORLD GP 2 on PINE RIDGE's revisit — went with it)
 LEADER_BY_RACE = {(11, False), (1, False)}
+# (new tracks, phase 2) the layouts whose events pick their OWN pole car where
+# LEADERS' entry does not fit the window: the four circuits wired in phase 2.
+# (RUNWAY 27's two fields were designed in phase 1 under the kept-leader rule
+# — the window's car of the old leader's model and tune — and raced; they
+# stand as they are.)
+OWN_POLE = (7, 8, 9, 10)
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
@@ -632,7 +638,7 @@ def design(e: int, laps: dict, hard: bool = False, keep_leader: bool = True, vet
         # window some rival fits: then the pole car the window picks,
         # preferring the leader's own car and tune (the owner's targets first)
         own = LEADERS[(e, hard)]
-        if tr in C.NEW_LAYOUTS and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005:
+        if tr in OWN_POLE and not r["lo"] - 0.005 <= flying(tr, *own, 0) <= r["hi"] + 0.005:
             # (new tracks, phase 2) a NEW circuit's event: LEADERS' entry was
             # its pole car on the revisit that layout used to be — kept only
             # if it happens to fit this circuit's window; else the pole car
