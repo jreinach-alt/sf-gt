@@ -437,3 +437,53 @@
   16)`) for shoulder, bank and the bank's long shadow: four half tiles per
   pair of materials, and the outline is lumpy at the scale piled snow is.
   The first shadow, a whole-tile fringe, stair-stepped along every diagonal.
+
+## Phase 1 — audit-1 (2026-12-07)
+
+> The audit's report is `docs/audit/forge_gt-newtracks-p1-audit-1.md`; its
+> probes are outside the repo (`~/gt_resume/newtracks/
+> audit1_p1/probes/`).
+
+- **surprise / MEDIUM — a streaming invariant that leaves out the window's
+  rim leaves out the bug.** `test_the_map_and_the_list_never_disagree…`
+  compares the window "four tiles inside its edges" and its car stays in one
+  place; the one defect the audit found in the cones (a cone put back by a
+  poke on the frame the streamer replaces its column: a phantom cone 128
+  tiles on, finding F1) lives exactly on the edge column, and only for a car
+  driving AWAY at speed. The audit's check compares all 128 x 128 cells and
+  reports a cell only when it has been wrong three frames running (a slice
+  staged this frame is written by the VBlank that ends it) — the rim costs
+  nothing that way. Suggest that form for every whole-window check.
+- **clunky / MEDIUM — the lockstep `Machine` cannot branch.** A race between
+  two per-tick schedules (the list's one-entry-a-tick poll against the
+  window's tile steps) needs many phases tried; each try is a fresh power-on
+  (about half a minute). A twenty-variant blind sweep found nothing in ten
+  minutes because the variants I chose did not move the phase at all (the
+  poll's index only runs while the list holds something). A closed loop —
+  read the poll index and the window's sub-tile position every frame, feather
+  the throttle so the two meet — hit it on the first run. Lesson: steer a
+  probe onto a phase; do not sweep for it. A save / restore on `Machine`
+  would have made the sweep cheap as well.
+- **surprise / MEDIUM — the sprint's base commit does not build.** `8cf228b8`
+  wires RUNWAY 27 as layout 6 before its floor exists (`make forge_gt` dies
+  in the lines bake), so a "red on the base" claim for a module whose
+  fixture builds the ROM cannot be re-run there. The two allocator tests
+  need no build (red on the base, confirmed); the lap-table test's body was
+  called directly (red on the base, the same assertion). A base that builds
+  would have made this a one-liner.
+- **surprise / LOW — three test modules in one pytest process dump core at
+  collection** (numpy loaded before the emulator core by the first module;
+  the engine lane's cut above, met again). HANDOFF §5 says "one module a
+  process"; the test-authoring skill still does not.
+- **clunky / LOW — `fgt_newtracks.Race.green()` runs 150 frames past the
+  green**, so a probe of the launch (the race's dearest frames) writes its
+  own loop; and `Race.put` is the only way to a far corner short of driving
+  a lap, which is the teleport the streamer's known defect punishes. A
+  `drive_to(wp)` that uses the sweep's driver would keep probes pad-only.
+- **easy (win) — the instruments were already there.** `US_LOAD_V` (lines of
+  work a frame), the FGT_PROFILE build's VBlank stamp, the read-before-write
+  `Watch` of `test_fgt_transitions.py`, `fgt_drive.visible_tiles`: frame
+  cost with a cone knock, the VBlank's end with pokes in it, power-on
+  fidelity on the new event and "what the camera can see" each took minutes.
+- The `superforge` and `fetch` MCP servers did not connect (as in the other
+  lanes); nothing needed them.
