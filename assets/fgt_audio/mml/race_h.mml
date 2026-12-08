@@ -1,0 +1,12 @@
+#Title Race H - Late Apex (id only)
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 144
+#Timer 83
+
+; race_h has no old-voice version.  This file only gives the song its place at the END
+; of this project's song list, so `tad-compiler ca65-enums` / `ca65-export` number it 13
+; and no earlier id moves.  The song the game plays is songs/race_h/mml/race_h.mml, in
+; the bank `race_h` of banks.json (README "Sample banks").  One bar of rest, no loop.
+
+A r1

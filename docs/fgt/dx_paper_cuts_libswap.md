@@ -758,6 +758,85 @@ scratch step became a file first. `git clone` of the audio driver for the
 offline renderer was refused outright; a tarball of the pinned commit plus
 `patch -p1` of the three vendored patches builds the same renderer. About 25
 minutes in all.
+## late apex song: race_h, a NEW bank and its stings, a preview (2026-12-07)
+
+AUTUMN RING FLATLANDS' race song, the first written into a bank that did not exist before
+(`assets/fgt_audio/songs/race_h/CHANGES.md`).
+
+### A ninth bank is a game-code change, and the brief did not know (surprise, MEDIUM)
+
+"Add your bank and songs at the end of the lists" reads as a data change. It is not:
+
+- `game/forge_gt/menu_music.asm` asserted `FGT_STING_BANKS = 8` and indexed the sting table by
+  OR-ing the bank's word into a base that is a multiple of 16 bytes only with eight banks. Nine
+  banks need an add (three lines), and the build stops on the assert until then.
+- `tests/test_fgt_audio_banks.py` lists the race banks by name and counts "nine songs + twelve
+  stings"; `tests/test_forge_gt_audio.py` and `tests/test_forge_gt_engine_audio.py` each hold a
+  copy of the circuit-to-song map.
+
+About 25 minutes to find and fix. A bank-count-free music test (the table already says how many
+banks it has) and one shared circuit-to-song map for the tests would make the next new bank a
+data change. Other composers are adding a bank each on separate branches at the same time: each
+will make these same edits, and they will conflict on merge.
+
+### A new song id needs an entry in the old-voice project (surprise, LOW)
+
+The game's song ids are `export/tad_audio_enums.inc`, generated from the OLD-VOICE project's
+song list, and `audio_banks_export.py` reads them from there. A song that never had an old-voice
+version still needs a line in that list and a file to point at, or it has no id. `race_h` got
+`mml/race_h.mml`, one bar of rest, and the three export files were regenerated (the `.bin` grew
+24 B; the compiler reproduced the committed export byte for byte before the change). `banks.json`
+could carry the ids instead.
+
+### The organ samples sound an octave below and a twelfth above (surprise, MEDIUM, recurring)
+
+Filed before as "two library voices do not sound where they are written"; this is the reason
+for the organ. `rock_organ.brr` and
+`lib_organ.wav` are a drawbar registration: partials 1, 2, 3, 4 and 6 of the octave BELOW the
+written note at 0, 0, −2, −4 and −5 dB. So the pitch a listener hears is ambiguous by an octave,
+and a written third carries the chord's major seventh at almost full level. A pitch check of the
+first render read every organ note 1,200 cents flat, and the first draft's organ part (thirds, as
+a style guide suggests for "the colour tone") had to be rewritten on roots and fifths. About 30
+minutes. `library/README.md` could give each pitched voice's strongest partials in one column.
+
+### A sting's first tick is played before the game gives the level back (surprise, MEDIUM)
+
+Recorded from the ROM, both new stings' first stab was 4 to 5 dB under the offline render's; the
+rest matched. The flag's path ramps the music's level down, loads the sting and ramps it up, but
+the driver takes no volume command while it loads, so the sting starts at nought and gets its
+level a frame and a song tick later. Every sting has this; the others start on softer notes, so
+it does not show. Five ticks of rest at the head of each sting fix it for these two (the ROM's
+stings then match the offline renders to 0.2 dB of peak). A sting written with a hard first
+attack will lose it unless the game sends the level before `Tad_LoadSong` returns to the song.
+
+Also: asked for through `US_SONG_NEXT` alone from the menu (the bank test's path), a sting comes
+in on the transitions' 15-frame curve and its first quarter second is faded. A recording made
+that way is not what the flag plays; `US_MSTING = 1` and the flag's 64 bytes a frame are needed.
+
+### The library snare has no body, so "drums alone" needs three voices (surprise, LOW)
+
+`snare.brr` peaks at −16.8 dBFS at the race songs' level but measures −33.8 dBFS RMS over its
+first 90 ms; the kick and the game's tom are about 10 dB stronger. Fine under a band. In a gap
+with the band silent, a fill on the drum channel alone left 100 ms holes at −40 to −60 dBFS. The
+bass's and the first guitar's voices now play the kick and the snare in the gaps.
+
+### No tool records a song from the ROM (clunky, MEDIUM, recurring)
+
+Filed before, and written again. Two things cost time beyond writing it: `import numpy` before
+`mesen_runner` segfaults inside the core's preload (no traceback without `-X faulthandler`), and
+a wall-clock recording on a busy host comes back short (156 s asked, 133 s of audio) because the
+emulator runs slow; the loop has to count emulated frames (`ppu_frame_count`). About 40 minutes.
+`tools/fgt/` could carry one recorder: song or sting, from a ROM, trimmed.
+
+### `fgt-render` has to be built from a fresh clone each time (clunky, LOW, recurring)
+
+As filed before: a clone at the pin, three patches, a two-minute cargo build, per composer.
+
+### The worktree guard refuses compound commands that name outside paths (clunky, MEDIUM, recurring)
+
+Fifth composer to file it. Every scratch script and every edit of a file outside the worktree
+went through a written file; a heredoc with `git` anywhere in its text is refused. About 20
+minutes.
 
 ### The superforge MCP server did not connect (clunky, LOW, recurring)
 
@@ -796,3 +875,8 @@ run of bytes two banks share once and this bank's drums, guitars and chord
 samples are other banks' too. `fgt_sting_frames.inc` grew its ninth column by
 itself. A clean build of the base commit reproduced the owner's ROM byte for
 byte, which made the lockstep comparison a comparison of two known things.
+### The bank tool took a ninth bank without a change (easy, LOW: a win)
+
+`check`, `report` and `export` as documented; the export found 34.6 KB of the new bank's 40.6 KB
+already in ROM and stored 6.0 KB; `fgt_sting_frames.inc` grew its ninth column by itself; the
+residency test's plan took the new bank as one more name.

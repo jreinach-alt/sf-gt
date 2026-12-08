@@ -1,0 +1,61 @@
+#Title Lose - Late Apex
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 144
+#Timer 83
+
+; AUTUMN RING FLATLANDS' consolation sting, in the race song's key and tempo: the band's
+; stab and a drum fill that stops a beat short; the band comes back on a held E flat chord
+; (the flat VI) instead of G, the bass sliding down a fourth under it, a French horn falling
+; from the fifth to the third.  No crash.  The tail is the notes dying away into the echo.
+; 3.5 bars, 5.2 s.  No loop point.
+;
+; A French horn   B bass   C kick, snare, toms   D hats   E first guitar   F organ
+; G second guitar (ducked by effects)
+
+#EchoLength 96
+#EchoVolume 36
+#EchoFeedback 44
+#FirFilter 58 38 18 8 4 2 0 0
+
+@horn french_horn adsr 12 7 7 0
+@gl gtr_power adsr 13 7 7 0
+@gt gtr_power adsr 15 7 6 18
+@gp gtr_power adsr 15 7 7 24
+@gh gtr_power adsr 15 7 7 12
+@bass bass_slap adsr 15 7 7 16
+@bh bass_slap adsr 15 7 7 10
+@org organ adsr 15 7 7 0
+@os organ adsr 12 7 7 0
+@k kick
+@s snare gain F116
+@t tom
+@h hat_closed gain F127
+@g shaker gain F110
+@oh cymbal adsr 15 7 7 27
+@cr cymbal adsr 15 7 7 16
+
+; ================= A: lead (in the riff section: the second guitar) =================
+A r%5 @horn V70 p56 E1 MP14,8,24 r1 | o4 b-2 g2 | ^2. r4 | r2
+
+; ================= B: bass =================
+B r%5 @bass V165 p64 o2 g8 r8 r4 r2 | @bh o2 e-1 & | {e- < b-}2 ^4 r4 | r2
+
+; ================= C: kick, snare, toms =================
+C r%5 V120 p64 V190 @k s0,8 s0,8 @s s0,8 @k s0,8 @t s0,16 s0,16 s1,16 s2,16 r4 V120 | [r1]2 | r2
+
+; ================= D: hats, crash, open hat =================
+D r%5 V180 p74 V255 @h s0,8 s1,8 s0,8 s1,8 r2 V180 | [r1]2 | r2
+
+; ================= E: first guitar =================
+E r%5 @gt V74 p42 E1 @gt o3 g8 r8 r4 r2 | @gh o3 e-1 | ^2 r2 | r2
+
+; ================= F: organ =================
+F r%5 @org V60 p88 E1 o4 g8 r8 r4 r2 | @os V50 o4 e-1 | ^2. r4 | r2
+
+; ================= G: second guitar; the second lead of the last section (ducked by sound effects) =================
+G r%5 @gt V40 p86 E1 @gt o4 d8 r8 r4 r2 | @gh o3 b-1 | ^2 r2 | r2
+
+; ================= H: tambourine (ducked by sound effects) =================
+H r%5 V130 p30 r1 | [r1]2 | r2
+

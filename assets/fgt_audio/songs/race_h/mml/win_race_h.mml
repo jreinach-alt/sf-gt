@@ -1,0 +1,60 @@
+#Title Win - Late Apex
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 144
+#Timer 83
+
+; AUTUMN RING FLATLANDS' victory sting, in the race song's key and tempo (G, 160.6 BPM):
+; the band's stab, a bar of drums alone, and the band back in on the hook's rising fourths
+; over E flat - F, landing on a held G chord with a crash; the lead holds the tonic on top.
+; 4 bars with the ring-out, 6.0 s.  No loop point.
+;
+; A guitar lead   B bass   C kick, snare, toms   D hats, crashes   E first guitar   F organ
+; G second guitar (ducked by effects)   H tambourine (ducked by effects)
+
+#EchoLength 96
+#EchoVolume 34
+#EchoFeedback 36
+#FirFilter 58 38 18 8 4 2 0 0
+
+@horn french_horn adsr 12 7 7 0
+@gl gtr_power adsr 13 7 7 0
+@gt gtr_power adsr 15 7 6 18
+@gp gtr_power adsr 15 7 7 24
+@gh gtr_power adsr 15 7 7 12
+@bass bass_slap adsr 15 7 7 16
+@bh bass_slap adsr 15 7 7 10
+@org organ adsr 15 7 7 0
+@os organ adsr 12 7 7 0
+@k kick
+@s snare gain F116
+@t tom
+@h hat_closed gain F127
+@g shaker gain F110
+@oh cymbal adsr 15 7 7 27
+@cr cymbal adsr 15 7 7 16
+
+; ================= A: lead (in the riff section: the second guitar) =================
+A r%5 @gl V46 p56 E1 MP14,7,22 o4 g8 r8 r4 r2 | o4 b-8 o5 e-4. c8 f4. | o5 d8 g2. ^8 | ^2 r2
+
+; ================= B: bass =================
+B r%5 @bass V165 p64 o2 g8 r8 r4 @k V170 s0,4 s0,4 @bass V165 | o2 e-8 e-8 e-8 e-8 f8 f8 f8 f8 | @bh o2 g1 | ^2 r2
+
+; ================= C: kick, snare, toms =================
+C r%5 V120 p64 V190 @k s0,8 s0,8 @s s0,8 @k s0,8 @t s0,16 s0,16 s0,16 s0,16 s1,16 s1,16 s2,16 s3,16 V120 | @k s0,8 r8 @s s0,8 @k s0,8 s0,8 r8 @s s0,8 s0,8 | @k s0,4 r2. | r1
+
+; ================= D: hats, crash, open hat =================
+D r%5 V180 p74 V255 @h s0,8 s1,8 s0,8 s1,8 r2 V180 | V129 @cr s1,4 V180 @h s0,8 s1,8 s0,8 s1,8 s0,8 s1,8 | V129 @cr s1,1 V180 | r1
+
+; ================= E: first guitar =================
+E r%5 @gt V74 p42 E1 @gt o3 g8 r8 E0 @t V190 s3,8 r8 @s s0,16 r16 s0,16 r16 s0,16 r16 s0,16 s0,16 @gt E1 V74 | @gt o3 e-8 e-8 e-8 e-8 f8 f8 f8 f8 | @gh o3 g1 | ^2 r2
+
+; ================= F: organ =================
+F r%5 @org V60 p88 E1 o4 g8 r8 r4 r2 | @os V52 o4 e-2 f2 | o4 g1 | ^2 r2
+
+; ================= G: second guitar; the second lead of the last section (ducked by sound effects) =================
+G r%5 @gt V40 p86 E1 @gt o4 d8 r8 r4 r2 | @gt o3 g8 g8 g8 g8 a8 a8 a8 a8 | @gh o3 b1 | ^2 r2
+
+; ================= H: tambourine (ducked by sound effects) =================
+H r%5 V130 p30 r1 | @g s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 | [r1]2
+

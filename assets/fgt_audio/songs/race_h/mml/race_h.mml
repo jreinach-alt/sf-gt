@@ -1,0 +1,176 @@
+#Title Race H - Late Apex
+#Game SUPERFORGE GT
+#Composer SuperForge (original)
+#ZenLen 144
+#Timer 83
+
+; AUTUMN RING FLATLANDS, the flat ring of hairpins: a race song in the manner of 1970s
+; riff-driven hard rock with late-1970s-80s progressive accents ("Late Apex").
+; 160.6 BPM (tick 10.375 ms), straight eighths, G mixolydian with E flat, F and B flat
+; borrowed.  The band stops at the end of a phrase, the drums alone carry the pulse
+; through the gap, and the band comes back in on the next downbeat.
+;
+; 4-bar intro (drums, then the riff built up a part at a time), then a 184-beat loop (68.7 s):
+;   A   8 bars            the riff in unison (bass, two guitars, organ on its accents) over a
+;                         G pedal; its third pass moves the last accents an eighth early and
+;                         ties the flat seventh over the bar line; bar 8: one stab, drums alone
+;   B1  8 bars            the tune on a French horn over the pedal, G - F/G - C/G, the organ
+;                         answering; bar 8: a held D (no third) over a triplet tom fill
+;   B2  7 bars + a 2/4    the tune again over the riff's SHIFTED accents; B flat - C, then a
+;                         2/4 bar: a stab on D and a one-beat fill
+;   C   7 bars + a 2/4    the hook on a guitar lead: rising fourths over E flat - F - G, the
+;                         riff under its long note; the second time G - B flat, a stab on C
+;   D   four 4/4 + 3/4    the riff a beat short each cycle, planed up by step: G - A - B flat -
+;                         C, the organ holding the roots, the horn the second above each; a
+;                         climb in quarters, E - F - F sharp
+;   A2  8 bars            the riff, two guitar leads in thirds over it; the flat seventh tied
+;                         into the last bar, then three beats of drums alone; back to A
+;
+; A lead (French horn; guitar in C and A2; the second guitar in A)   B bass
+; C kick, snare, toms   D hats, crash, open hat   E first guitar   F organ
+; G second guitar; second lead in A2   H tambourine
+; (G and H are ducked by sound effects -- the engine note holds one of them for the whole
+; race -- so nothing structural is on them.  Every fill and every gap's pulse is on A-F: C
+; and D, and in the gaps the bass's voice plays the kick on the beat and the first guitar's
+; the snare over the toms, both being silent there anyway.)
+;
+; The organ's sample sounds the octave below and the twelfth above that as loudly as the
+; written note, so it plays roots and fifths only (a third would bring a major seventh).
+;
+; Tick 10.375 ms, under one video frame (the game's music fades are applied on song ticks).
+; Echo: one sixteenth (96 ms against 93.4), on the lead, the organ and the band's stabs only;
+; bass, drums and the rhythm guitars are dry, so the stops are clean.
+
+#EchoLength 96
+#EchoVolume 30
+#EchoFeedback 26
+#FirFilter 58 38 18 8 4 2 0 0
+
+@horn french_horn adsr 12 7 7 0
+@gl gtr_power adsr 13 7 7 0
+@gt gtr_power adsr 15 7 6 18
+@gp gtr_power adsr 15 7 7 24
+@gh gtr_power adsr 15 7 7 12
+@bass bass_slap adsr 15 7 7 16
+@bh bass_slap adsr 15 7 7 10
+@org organ adsr 15 7 7 0
+@os organ adsr 12 7 7 0
+@k kick
+@s snare gain F116
+@t tom
+@h hat_closed gain F127
+@g shaker gain F110
+@oh cymbal adsr 15 7 7 27
+@cr cymbal adsr 15 7 7 16
+
+; ---- bars played more than once
+!b1 o2 g8 g8 g8 b8 g8 o3 c8 o2 g8 o3 d8
+!b2 o3 f4 d4 o2 g8 g8 g8 g8
+!b3 o2 g8 g8 g8 b8 g8 o3 c8 d8 f8 | ^4 o3 d4 o2 g8 g8 g8 g8
+!b4 o2 g8 g8 g8 g8 g8 g8 g8 g8
+!b5 o2 g8 g8 g8 g8 g8 g8 g8 a8
+!b6 o2 e-8 e-8 e-8 e-8 e-8 e-8 e-8 e-8
+!b7 o2 f8 f8 f8 f8 f8 f8 f8 f+8
+!b8 @k s0,8 r8 @s s0,8 @k s0,8 r8 s0,8 @s s0,8 @k s0,8
+!b9 @k s0,8 r8 @s s0,8 r8 @k s0,8 s0,8 @s s0,8 r8
+!b10 @k s0,8 r8 @s s0,8 @k s0,8 s0,8 r8 @s s0,8 @k s0,8
+!b11 @k s0,8 r8 @s s0,8 @k s0,8 s0,8 r8 @s s0,8 s0,8
+!b12 @k s0,8 r8 @s s0,8 r8 s0,8 @k s0,8
+!b13 @h s0,8 s1,8 s0,8 s1,8 s0,8 s1,8 s0,8 s1,8
+!b14 V255 @h s0,8 s1,8 s0,8 s1,8 r2 V180
+!b15 V129 @cr s1,4 V180 @h s0,8 s1,8 s0,8 s1,8 s0,8 s1,8
+!b16 V129 @cr s1,4 V180 @g s0,8 @h s1,8 s0,8 s1,8 @g s0,8 @h s1,8
+!b17 @h s0,8 s1,8 @g s0,8 @h s1,8 s0,8 s1,8 @g s0,8 @h s1,8
+!b18 V255 @h s0,8 s1,8 r4 V180
+!b19 V129 @cr s1,4 V180 @h s0,16 @g s1,16 @h s1,16 @g s1,16 @h s0,16 @g s1,16 @h s1,16 @g s1,16 @h s0,16 @g s1,16 @h s1,16 @g s1,16
+!b20 @h s0,16 @g s1,16 @h s1,16 @g s1,16 @h s0,16 @g s1,16 @h s1,16 @g s1,16 @h s0,16 @g s1,16 @h s1,16 @g s1,16 @h s0,16 @g s1,16 @h s1,16 @g s1,16
+!b21 V36 @oh N30,8 V180 @h s1,8 s0,8 s1,8 s0,8 s1,8
+!b22 @gt o4 f4 d4 @gp o3 g8 g8 g8 g8
+!b23 @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 @gp o3 g8 @gt o4 d8
+!b24 @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 d8 f8 | ^4 @gt o4 d4 @gp o3 g8 g8 g8 g8
+!b25 @gt o3 f8 f8 f8 f8 f8 f8 f8 f+8
+!b26 r4 r8 o5 d16 r16 r8 c16 r16 r8 d16 r16
+!b27 o5 f8. r16 d8. r16 r2
+!b28 r4 r8 o5 d16 r16 r8 c16 r16 d16 r16 f8 | ^8 r8 o5 d8. r16 r2
+!b29 r8 @g s1,8 r8 s1,8 r8 s1,8 r8 s1,8
+
+; ================= A: lead (in the riff section: the second guitar) =================
+A @gp V40 p86 E0 r1 | [r1]2 | @gt o3 a8 a8 b8 b8 o4 c8 c8 c+8 c+8
+A L
+A @gp V40 p86 E0 MP0 @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 @gp d8 @gt a8 | @gt o5 c4 o4 a4 @gp d8 d8 d8 d8 | @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 @gp d8 @gt a8 | @gt o5 c4 o4 a4 @gp d8 d8 d8 d8 | @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 a8 o5 c8 | ^4 @gt o4 a4 @gp d8 d8 d8 d8 | @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 @gp d8 @gt a8 | E1 @gt o5 c8 r8 r4 r2 E0
+A @horn V66 p56 E1 MP14,7,22 r4 o4 b4 o5 d4 e8 d8 | ^2 r2 | r4 o4 a4 o5 c4 d8 c8 | ^2 r2 | r4 o5 e4 e4 d8 c8 | ^4 r8 o5 c8 d4 e4 | ^4 o5 c4 d4 o4 b-4 | o4 a2 r2
+A r4 o4 b4 o5 d4 e8 d8 | ^2 r2 | r4 o4 a4 o5 c4 d8 f8 | ^2 r2 | r4 o5 e4 e4 d8 c8 | ^4 r8 o5 c8 d4 c4 | o5 d2 e2 | o5 f+8 r8 r4
+A @gl V40 MP14,7,22 o4 b-8 o5 e-2. r8 | o5 c8 f2. r8 | o5 d8 g2. ^8 | ^2 r2 | o4 b-8 o5 e-2. r8 | o5 c8 f2. r8 | o5 d1 | o5 e8 r8 r4
+A @horn V80 MP14,7,22 r4 o4 a2. | ^2 r4 | r4 o4 b2. | ^2 r4 | r4 o5 c2. | ^2 r4 | r4 o5 d2. | ^4 r2
+A @gl V49 MP14,7,22 r4 o4 b4 o5 d4 e8 d8 | ^2 r2 | r4 o5 d4 e4 g8 f8 | ^2 r2 | r4 o5 e4 d4 o4 b8 o5 d8 | ^2 r2 | r4 r8 o4 b8 r8 o5 c8 d8 f8 | ^4 r4 r2
+
+; ================= B: bass =================
+B @bass V165 p64 r1 | !b1 | !b2 | o2 d8 d8 e8 e8 f8 f8 f+8 f+8
+B L
+B !b1 | !b2 | !b1 | !b2 | !b3 | !b1 | o3 f8 r8 r4 @k V170 s0,4 s0,4 @bass V165
+B [!b4 ]5 | !b5 | o3 c8 c8 c8 c8 o2 b-8 b-8 b-8 b-8 | @bh o2 d2. r4 @bass
+B [!b4 ]5 | !b5 | o2 b-8 b-8 b-8 b-8 o3 c8 c8 c8 c8 | o3 d8 r8 @k V170 s0,4 @bass V165
+B !b6 | !b7 | !b1 | !b2 | !b6 | !b7 | o2 g8 g8 g8 g8 b-8 b-8 b-8 b-8 | o3 c8 r8 @k V170 s0,4 @bass V165
+B !b1 | o3 f4 d4 o2 g8 g8 | o2 a8 a8 a8 o3 c+8 o2 a8 o3 d8 o2 a8 o3 e8 | o3 g4 e4 o2 a8 a8 | o2 b-8 b-8 b-8 o3 d8 o2 b-8 o3 e-8 o2 b-8 o3 f8 | o3 a-4 f4 o2 b-8 b-8 | o3 c8 c8 c8 e8 c8 f8 c8 g8 | o2 e4 f4 f+4
+B !b1 | !b2 | !b3 | !b1 | !b2 | o2 g8 g8 g8 b8 g8 o3 c8 d8 f8 | ^4 @k V170 @k s0,4 s0,4 s0,4 @bass V165
+
+; ================= C: kick, snare, toms =================
+C V190 p64 @k s0,8 r8 @s s0,8 @k s0,8 r8 s0,8 @s s0,8 @k s0,8 V120 | !b8 | !b9 | @k s0,8 r8 @s s0,8 r8 @t s0,16 s0,16 s0,16 s0,16 s1,16 s1,16 s2,16 s2,16
+C L
+C !b8 | !b9 | !b8 | !b9 | !b8 | !b9 | !b8 | V190 @k s0,8 s0,8 @s s0,8 @k s0,8 @t s0,16 s0,16 s0,16 s0,16 s1,16 s1,16 s2,16 s3,16 V120
+C !b8 | !b9 | !b8 | !b9 | !b8 | !b9 | !b10 | V190 @k s0,8 r8 @s s0,8 @k s0,8 @t s0,12 s0,12 s1,12 s1,12 s2,12 s3,12 V120
+C !b8 | !b9 | !b8 | !b9 | !b8 | !b9 | !b10 | V190 @k s0,8 @s s0,8 @t s0,16 s1,16 s2,16 s3,16 V120
+C !b9 | !b11 | !b8 | [!b9 ]2 | !b11 | !b10 | V190 @k s0,8 @s s0,8 @t s0,16 s0,16 s2,16 s2,16 V120
+C !b8 | !b12 | !b8 | !b12 | !b8 | !b12 | !b8 | @k s0,8 @s s0,8 s0,16 s0,16 @t s0,16 s0,16 s1,16 s1,16 s2,16 s2,16
+C !b8 | !b9 | !b8 | !b9 | !b8 | !b9 | !b8 | V190 @k s0,8 r8 @s s0,8 @t s0,16 s0,16 s0,16 s0,16 s1,16 s1,16 s2,16 s2,16 s3,16 s3,16 V120
+
+; ================= D: hats, crash, open hat =================
+D V255 p74 @h s0,8 s1,8 s0,8 s1,8 s0,8 s1,8 s0,8 s1,8 V180 | [!b13 ]2 | !b14
+D L
+D !b15 | [!b13 ]6 | !b14
+D !b16 | [!b17 ]6 | !b14
+D !b16 | [!b17 ]6 | !b18
+D !b19 | !b20 | !b13 | @h s0,8 s1,8 s0,8 s1,8 s0,8 s1,8 s0,8 V36 @oh N30,8 V180 | !b19 | [!b20 ]2 | !b18
+D !b15 | !b21 | !b13 | !b21 | !b13 | !b21 | !b13 | @h s0,8 s1,8 r2
+D !b16 | [!b17 ]6 | V255 @h s0,8 s1,8 r2. V180
+
+; ================= E: first guitar =================
+E @gp V74 p42 E0 r1 | r1 | !b22 | @gt o3 d8 d8 e8 e8 f8 f8 f+8 f+8
+E L
+E !b23 | !b22 | !b23 | !b22 | !b24 | !b23 | E1 @gt o4 f8 r8 E0 @t V190 s3,8 r8 @s s0,16 r16 s0,16 r16 s0,16 r16 s0,16 s0,16 @gp V74
+E V58 @gp o3 g8 g8 g8 @gt g8 @gp g8 @gt g8 @gp g8 @gt g8 | @gt o3 g4 g4 @gp g8 g8 g8 g8 | @gp o3 f8 f8 f8 @gt f8 @gp f8 @gt f8 @gp f8 @gt f8 | @gt o3 f4 f4 @gp f8 f8 f8 f8 | @gp o4 c8 c8 c8 @gt c8 @gp c8 @gt c8 @gp c8 @gt c8 | @gt o4 c4 c4 @gp c8 c8 c8 c8 | @gt o4 c8 c8 c8 c8 o3 b-8 b-8 b-8 b-8 | @gh o4 d2. r4 @gp
+E @gp o3 g8 g8 g8 @gt g8 @gp g8 @gt g8 g8 g8 | ^4 @gt o3 g4 @gp g8 g8 g8 g8 | @gp o3 f8 f8 f8 @gt f8 @gp f8 @gt f8 f8 f8 | ^4 @gt o3 f4 @gp f8 f8 f8 f8 | @gp o4 c8 c8 c8 @gt c8 @gp c8 @gt c8 c8 c8 | ^4 @gt o4 c4 @gp c8 c8 c8 c8 | @gt o3 b-8 b-8 b-8 b-8 o4 c8 c8 c8 c8 | E1 @gt o4 d8 r8 E0 @s V190 s0,16 r16 s0,16 s0,16 @gp V58
+E V74 @gt o3 e-8 e-8 e-8 e-8 e-8 e-8 e-8 e-8 | !b25 | !b23 | !b22 | @gt o3 e-8 e-8 e-8 e-8 e-8 e-8 e-8 e-8 | !b25 | @gt o3 g8 g8 g8 g8 b-8 b-8 b-8 b-8 | E1 @gt o4 c8 r8 E0 @s V190 s0,16 s0,16 r16 s0,16 @gp V74
+E !b23 | @gt o4 f4 d4 @gp o3 g8 g8 | @gp o3 a8 a8 a8 @gt o4 c+8 @gp o3 a8 @gt o4 d8 @gp o3 a8 @gt o4 e8 | @gt o4 g4 e4 @gp o3 a8 a8 | @gp o3 b-8 b-8 b-8 @gt o4 d8 @gp o3 b-8 @gt o4 e-8 @gp o3 b-8 @gt o4 f8 | @gt o4 a-4 f4 @gp o3 b-8 b-8 | @gp o4 c8 c8 c8 @gt e8 @gp c8 @gt f8 @gp c8 @gt g8 | @gt o3 e4 f4 f+4
+E V86 @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 @gp o3 g8 @gt o4 d8 | !b22 | !b24 | !b23 | !b22 | @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 d8 f8 | ^4 E0 @s V190 @s s0,8 s0,16 s0,16 s0,16 r16 s0,16 r16 s0,16 r16 s0,16 s0,16 @gp V74
+
+; ================= F: organ =================
+F @org V60 p88 E1 r1 | [r1]2 | o4 d8 d8 e8 e8 f8 f8 f+8 f+8
+F L
+F !b26 | !b27 | !b26 | !b27 | !b28 | !b26 | o5 f8 r8 r4 r2
+F r2. r8 o4 g16 r16 | o4 g8. r16 d8. r16 r2 | r2. r8 o4 f16 r16 | o4 f8. r16 c8. r16 r2 | r2. r8 o5 c16 r16 | o5 c8. r16 o4 g8. r16 r2 | @os V44 o5 c2 o4 b-2 | o4 g2. r4 @org V60
+F r2. o4 g16 r16 g8 | ^8 r8 o4 d8. r16 r2 | r2. o4 f16 r16 f8 | ^8 r8 o4 c8. r16 r2 | r2. o5 c16 r16 c8 | ^8 r8 o4 g8. r16 r2 | @os V44 o4 b-2 o5 c2 | @org V60 o5 d8 r8 r4
+F @os V44 o4 e-1 | o4 f2. ^8 r8 | @org V60 r4 r8 o5 d16 r16 r8 c16 r16 r8 d16 r16 | !b27 | @os V44 o4 e-1 | o4 f2. ^8 r8 | o4 g2 b-2 | @org V60 o5 c8 r8 r4
+F @os V44 o4 g1 | ^2. | o4 a1 | ^2. | o4 b-1 | ^2. | o5 c1 | @org V60 o4 e8. r16 f8. r16 f+8. r16
+F !b26 | !b27 | !b28 | !b26 | !b27 | r4 r8 o5 d16 r16 r8 c16 r16 d16 r16 f8 | ^8 r8 r4 r2
+
+; ================= G: second guitar; the second lead of the last section (ducked by sound effects) =================
+G @gp V48 p86 E0 D+12 r1 | [r1]3
+G L
+G @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 @gp o3 g8 @gt o4 d8 | @gt o4 f4 d4 @gp o3 g8 g8 g8 g8 | @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 @gp o3 g8 @gt o4 d8 | @gt o4 f4 d4 @gp o3 g8 g8 g8 g8 | @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 d8 f8 | ^4 @gt o4 d4 @gp o3 g8 g8 g8 g8 | @gp o3 g8 g8 g8 @gt b8 @gp g8 @gt o4 c8 @gp o3 g8 @gt o4 d8 | @gt o4 f8 r8 r4 r2
+G V40 @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt d8 @gp d8 @gt d8 | @gt o4 d4 d4 @gp d8 d8 d8 d8 | @gp o4 c8 c8 c8 @gt c8 @gp c8 @gt c8 @gp c8 @gt c8 | @gt o4 c4 c4 @gp c8 c8 c8 c8 | @gp o4 g8 g8 g8 @gt g8 @gp g8 @gt g8 @gp g8 @gt g8 | @gt o4 g4 g4 @gp g8 g8 g8 g8 | @gt o4 g8 g8 g8 g8 f8 f8 f8 f8 | @gh o4 a2. r4 @gp
+G @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt d8 d8 d8 | ^4 @gt o4 d4 @gp d8 d8 d8 d8 | @gp o4 c8 c8 c8 @gt c8 @gp c8 @gt c8 c8 c8 | ^4 @gt o4 c4 @gp c8 c8 c8 c8 | @gp o4 g8 g8 g8 @gt g8 @gp g8 @gt g8 g8 g8 | ^4 @gt o4 g4 @gp g8 g8 g8 g8 | @gt o4 f8 f8 f8 f8 g8 g8 g8 g8 | @gt o4 a8 r8 r4
+G @gt o3 g8 g8 g8 g8 g8 g8 g8 g8 | @gt o3 a8 a8 a8 a8 a8 a8 a8 b-8 | @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 @gp d8 @gt a8 | @gt o5 c4 o4 a4 @gp d8 d8 d8 d8 | @gt o3 g8 g8 g8 g8 g8 g8 g8 g8 | @gt o3 a8 a8 a8 a8 a8 a8 a8 b-8 | @gt o3 b8 b8 b8 b8 o4 d8 d8 d8 d8 | @gt o4 e8 r8 r4
+G @gp o4 d8 d8 d8 @gt d8 @gp d8 @gt g8 @gp d8 @gt a8 | @gt o5 c4 o4 a4 @gp d8 d8 | @gp o4 e8 e8 e8 @gt e8 @gp e8 @gt a8 @gp e8 @gt b8 | @gt o5 d4 o4 b4 @gp e8 e8 | @gp o4 f8 f8 f8 @gt f8 @gp f8 @gt b-8 @gp f8 @gt o5 c8 | @gt o5 e-4 c4 @gp o4 f8 f8 | @gp o4 g8 g8 g8 @gt g8 @gp g8 @gt o5 c8 @gp o4 g8 @gt o5 d8 | @gt o3 b4 o4 c4 c+4
+G @gl V32 p74 E1 D0 MP14,7,22 r4 o4 g4 a4 o5 c8 o4 a8 | ^2 r2 | r4 o4 b4 o5 c4 e8 d8 | ^2 r2 | r4 o4 g4 a4 g8 a8 | ^2 r2 | r4 r8 o4 g8 r8 a8 b8 o5 d8 | ^4 r4 r2 @gp V48 p86 E0 MP0 D+12
+
+; ================= H: tambourine (ducked by sound effects) =================
+H V130 p30 r1 | [r1]3
+H L
+H [r1]8
+H [!b29 ]7 | r1
+H [!b29 ]7 | r2
+H [!b29 ]7 | r2
+H r1 | r2. | r1 | r2. | r1 | r2. | r1 | r2.
+H [@g s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16 s0,16 s1,16]7 | r1
+

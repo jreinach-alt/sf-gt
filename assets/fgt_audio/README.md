@@ -26,7 +26,8 @@ library (`library/`):
   `songs/race_b/CHANGES.md`); and, folded with the new circuits (the music
   fold, each in a NEW bank at the end of the list, each with its own two
   stings): `race_g`, RUNWAY 27's instrumental guitar rock over a funk rhythm
-  section (`songs/race_g/CHANGES.md`).
+  section (`songs/race_g/CHANGES.md`); `race_h`, MAPLE KNOT's riff-driven
+  hard rock (`songs/race_h/CHANGES.md`).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -280,6 +281,7 @@ ROM.
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
 | `race_g` | race | `race_g` / `win` / `lose` | 38,140 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,912 / 10,094 / 10,574 |
+| `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -377,7 +379,8 @@ song's figures moved by exactly that — the songs are unchanged.)
   and `results` are written with `#ZenLen 192` (9.5 and 8.6 ms ticks) for
   that reason; `title` (14.5 ms) only ever takes the sixteen-frame fade.
   `race_e` (8 ms; the first `race_e` 8.9 ms), `race_f` (14.25 ms), the
-  new `race_b` (9.25 ms) and `race_g` (8.5 ms) are written to the same rule.
+  new `race_b` (9.25 ms), `race_g` (8.5 ms) and `race_h` (10.375 ms) are
+  written to the same rule.
   Any song that can be playing when a scene changes should keep its tick
   under 16 ms.
 
@@ -427,7 +430,7 @@ song's figures moved by exactly that — the songs are unchanged.)
   | 5 | GRAND CIRCUIT — the final | `race_d` |
   | 6 | RUNWAY 27 — airfield, a cone course on open concrete | `race_g` |
   | 7 | ICE MIRROR — frozen lake | `race_f` |
-  | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_e` |
+  | 8 | MAPLE KNOT — autumn flatlands, hairpins and esses | `race_h` |
   | 9 | GREYWALL DAM — dam and reservoir | `race_c` |
   | 10 | SEVEN ARCHES — old town, cobbles | `race_a` |
 
@@ -457,6 +460,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 | `race_g` | 147, A minor | 4-bar intro + 68.5 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
+| `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
 form is in the head of `songs/title/mml/title.mml`: the hook on a
@@ -597,6 +601,31 @@ loop. Its `win` (the hook's first cell, a walk up, one hit on A major with
 the ninth, left to ring) and `lose` (one bare hit, then open G and F chords
 over a bass falling by semitones to A minor, the lead on one low line) are
 written in the same key and tempo on the same voices.
+
+**`race_h`** — MAPLE KNOT (written as "AUTUMN RING FLATLANDS": a flat ring
+of hairpins), in the manner of 1970s riff-driven hard rock with late-1970s–80s
+progressive accents ("Late Apex"; `songs/race_h/CHANGES.md`). 160.6, straight eighths, G mixolydian with E flat, F and B flat
+borrowed and no dominant seventh. One two-bar riff in unison, bass, two
+guitars and an overdriven organ: a G pedal in eighths with accents climbing
+off the beat (the third, the fourth, the fifth), then the flat seventh and
+the fifth ON the beat. The band stops at the end of a phrase — one stab, or
+one held chord — the drums alone carry the pulse through the gap (toms, a
+snare over them and the kick on the beat, on three voices the band has left
+free), and the band is back on the next downbeat with a crash: five times a
+loop, and the fifth is the loop's seam. Between the stops: the riff (its
+third pass with the last accents an eighth early, the flat seventh tied over
+the bar line); a tune on a French horn over the pedal, G – F/G – C/G, twice,
+the second time over the riff's shifted accents and cut short by a 2/4 bar;
+a hook on a guitar lead, fourths rising over E♭ – F – G, with the riff back
+under its long note; a bridge in bars of four and three beats, the riff a
+beat short each time and moved up by step, G – A – B♭ – C, the horn holding
+the second over each root; and the riff again under two guitar leads in
+thirds. Echo of one sixteenth (96 ms) on the leads, the organ and the stabs
+only, so a little of each stab rings into its gap; bass, drums and rhythm
+guitars are dry. Its `win` (the stab, a bar of drums, the hook's fourths over
+E♭ – F to a held G chord with a crash) and `lose` (the stab, a fill that
+stops a beat short, and a held E♭ chord in place of G, the bass sliding down
+a fourth under it) are in the same key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 
