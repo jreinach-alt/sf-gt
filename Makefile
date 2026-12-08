@@ -2047,17 +2047,30 @@ FGT_LINES  := $(FGT_A)/fgt_lines_st.bin $(FGT_A)/fgt_lines_cell.bin $(FGT_MAP)/f
 # so they follow any change to the fields, the lines or the stat tables
 FGT_RECS   := $(FGT_MAP)/fgt_records.inc
 
+# EVERY Python source a generated blob's script can import is a prerequisite
+# of its rule (phase 3a; docs/fgt/dx_paper_cuts_newtracks.md "Phase 3a").
+# The rules below used to list their script and a few of its imports by hand;
+# when tracks_convert.py and lines_bake.py began to read a layout's physics
+# profile from gen_game_data.py (trackgeom.ref_scale), a change of the cobble
+# and ice grip there re-made the stats blob and NOT the two layouts' path
+# speeds and baked lines — an incremental tree then built a ROM no clean
+# build gives, and a whole phase was measured on it. Listing the two
+# directories whole costs a re-bake when any tool changes; it cannot go
+# stale. tools/fgt/publish.py is the other half: no ROM leaves the tree
+# unless a clean build in a scratch directory has the same md5.
+FGT_PY := $(wildcard tools/fgt/*.py) $(wildcard art/fgt/tracks/*.py)
+
 $(FGT_TABLES) &: tools/fgt/gen_tables.py tools/fgt/geometry.py | $(BUILD)
 	$(PY) tools/fgt/gen_tables.py $(FGT_A) $(FGT_MAP)
 
-$(FGT_GAME) &: tools/fgt/gen_game_data.py tools/fgt/gearing.py art/fgt/tracks/track_defs.py | $(BUILD)
+$(FGT_GAME) &: tools/fgt/gen_game_data.py tools/fgt/gearing.py art/fgt/tracks/track_defs.py $(FGT_PY) | $(BUILD)
 	$(PY) tools/fgt/gen_game_data.py $(FGT_A) $(FGT_MAP)
 
 # the engine voice of each car (its pitch curve, its four effects, the part
 # masks of the TURBO and EXHAUST kinds): from the engine data and the
 # catalogue, so a change to either re-bakes it
 FGT_ENGINE := $(FGT_MAP)/fgt_engine.inc
-$(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py | $(BUILD)
+$(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py $(FGT_PY) | $(BUILD)
 	$(PY) tools/fgt/engine_voices.py inc $(FGT_MAP)
 
 # GT's audio driver is the SuperForge fork of TAD (vendor/tad/patches/0001,
@@ -2079,7 +2092,7 @@ FGT_CFG      := $(VROM)/exhirom_6m.cfg
 $(FGT_CFG): allocator/rom_maps.py
 	$(PY) allocator/rom_maps.py cfg exhirom_6m > $@.tmp && mv $@.tmp $@
 
-$(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
+$(FGT_TRACKS) &: $(FGT_PY) tools/fgt/pack.py tools/fgt/placeholder_track.py \
 		tools/fgt/placeholder_sky.py tools/fgt/placeholder_cars.py \
 		tools/fgt/stage_assets.py tools/gen_font.py \
 		$(wildcard tools/fgt/*_convert.py) tools/fgt/title_fx.py \
@@ -2097,7 +2110,7 @@ $(FGT_TRACKS) &: tools/fgt/pack.py tools/fgt/placeholder_track.py \
 # the rivals' baked lines, every circuit — from the circuit's geometry and
 # its floor (each line is kept off the floor's edge and checked on it), so a
 # floor change re-bakes them; a change here does not rebuild the floors
-$(FGT_LINES) &: tools/fgt/lines_bake.py tools/fgt/trackgeom.py \
+$(FGT_LINES) &: $(FGT_PY) tools/fgt/lines_bake.py tools/fgt/trackgeom.py \
 		tools/fgt/gen_tables.py art/fgt/tracks/track_defs.py $(FGT_TRACKS) | $(BUILD)
 	mkdir -p $(FGT_A) $(FGT_MAP)
 	$(PY) tools/fgt/lines_bake.py $(FGT_A) $(FGT_MAP)
@@ -2109,7 +2122,7 @@ $(FGT_ENDFX): tools/fgt/end_fx.py | $(BUILD)
 	mkdir -p $(FGT_MAP)
 	$(PY) tools/fgt/end_fx.py $@
 
-$(FGT_RECS): tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_model.py \
+$(FGT_RECS): $(FGT_PY) tools/fgt/rec_seeds.py tools/fgt/field_design.py tools/fgt/lines_model.py \
 		tools/fgt/gen_game_data.py tools/fgt/gearing.py engine/features/fgt_race/fgt_maxlv.asm \
 		$(FGT_LINES) $(FGT_GAME) | $(BUILD)
 	$(PY) tools/fgt/rec_seeds.py $(FGT_A) $(FGT_MAP)
