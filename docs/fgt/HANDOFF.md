@@ -2686,3 +2686,118 @@ are marked `old revisit`.
 5. **`test_forge_gt_lines.py`'s three shards, `test_forge_gt_round4.py`, the
    rubber-band, stopped, split and race-rules modules were not run** on this
    branch (hours; phase 3's technical pass).
+
+### 6.2 New tracks, phase 2 — the other four circuits, the profiles, the water (same branch)
+
+The game is **eleven circuits and one reverse** now: layouts 6..10 are RUNWAY
+27, ICE MIRROR, MAPLE KNOT, GREYWALL DAM and SEVEN ARCHES (events PRO TROPHY
+1, WORLD GP 2, PRO TROPHY 3, WORLD GP 1, PRO TROPHY 2); layout 11 is still
+GRAND CIRCUIT reversed, the one revisit left. Art from the four phase-2 art
+lanes is merged (`claude/fgt-newtracks` 23667d4b); audit-1 of phase 1
+(`docs/audit/forge_gt-newtracks-p1-audit-1.md`) is merged and its findings
+closed here (below).
+
+**What changed, by file.**
+
+- **Wiring 7..10** needed no kernel code: names, skies, songs, minimaps, the
+  battery's mask (`$80 | $1F`) and the record seeds all follow
+  `track_defs.WIRED`. A battery written by the phase-1 ROM keeps layout 6's
+  records and bests (they are RUNWAY 27's) and gives up 7..10's
+  (`tests/fixtures/fgt/battery_nt1.srm`, made with that ROM before the merge).
+- **Road physics profiles** (design.md §3.5): `fgt_prof_tab` / `fgtr_prof` /
+  `fgtr_pf_mul` in `fgt_race.asm` (far), `US_PHYS` (14 words, `forge_gt.inc`
+  `PF_*`), `gen_game_data.py` `PROFILE`, two grip tables and pace rows in
+  `fgt_stats` (18,785 B). `fgtr_grip`, `fgt_snd` and `fgt_fx` read the road's
+  angles and thresholds from RAM words where they had immediates (no ROM0).
+  The tools carry the profile: `trackgeom.ref_scale` (the converter's path
+  speeds and the bake), `field_design.Tables.car(track=)`, `rec_seeds`,
+  `lines_model.decel`, `field_sweep.level_rows(profile=)` (it had poked
+  tarmac's rows on every layout), `tests/fgt_model.py Rows(profile=)`.
+- **Water and the rescue that reseeds** (design.md §3.6):
+  `engine/features/fgt_floor/fgt_water.asm`; a gate at `fgtr_rescue_now`'s
+  head; `scene_mgr`'s `sm_dark_on_far` / `sm_dark_off_far` (far code behind
+  `SF_SM_DARK`: scene_mgr owns the brightness and the NMI's enable).
+- **The minimap** is the layout's own scale (`tracks_convert.mini_params`;
+  the record's `LP_MMUL` / `LP_MOX` / `LP_MOY`); `fgth_dots` is far code now
+  (ROM0 −80 B).
+- **Cones** (audit-1 F1): an entry leaves the list only once its cell has
+  left the stream window, with no poke; a full list gives way only an entry
+  within 48 tiles of the window's centre. A knock takes a QUARTER of the
+  car's speed (`FGTN_SCRUB`; it was a sixteenth).
+- **Events 7..10**: 68 solo laps measured on the four floors; NORMAL and
+  HARD fields the designer's (a new circuit's event picks its own pole car:
+  the revisits' `LEADERS` rows are kept only where they fit); WORLD GP 1 is
+  six laps; the revisits' designer rows (start and reach costs, flat tracks,
+  no-pass) are gone; `ALL_OUT_TRACKS` is NEON HARBOR alone.
+
+**Budgets, measured on the delivered ROM.**
+
+| | phase 1 | now |
+|---|---|---|
+| ROM0 free (normal / FGT_PROFILE; margin 512) | 1,177 / 787 | **1,194 / 804** (+48 B the four circuits' names took in the strings; +15 the rescue's gate and two thunks; −80 the minimap's dots moved to far code) |
+| FARCODE free | 10,249 | **9,543** |
+| ROM free: total / largest one claim | 48,078 / 15.3 KB | 45,966 / 13.1 KB (`fgt_stats` +2,112: the two grip tables and pace rows) |
+| Race scene's work RAM | 6,705 | 6,745; direct page 255 of 256 |
+| Rival lines: cell blob / station blob | 31,937 / 37,732 | **32,404 of 32,768 (364 B free)** / 42,496 of 65,536 |
+
+- **Tyres** (A8; a MERIDIAN GT stock and with RACE COMPOUND, flying laps):
+  RUNWAY 27 (tarmac) 55.57 → 54.12 with the `tidy` driver (2.61 %), 53.45 →
+  52.00 with sweep (2.71 %); SEVEN ARCHES 61.75 → 58.58 tidy (5.13 %: **1.97
+  times** tarmac's); ICE MIRROR 55.48 → 51.65 sweep (6.90 %: **2.55 times**).
+  With the spec's draft slopes cobble was 1.06 and ice 1.29: the slopes are
+  0.0117 + 0.0027 g and 0.0025 + 0.0019 g now (the ice as it was at GRIP 8,
+  the cobble 70 % of tarmac there). On SEVEN ARCHES the bracket's drivers run
+  wide at GRIP 10 (the Circus's sand, the wall at waypoint 103) and lap
+  SLOWER than at GRIP 8 — the `tidy` driver (8 % under the advised corner
+  speed) is the measuring stick there, and the bracket's laps on that floor
+  are the drivers' limit, not the car's.
+- **The fish-out**: 3.22 to 3.75 s against a clean pass at five places
+  (`test_falling_in_the_water_always_costs_seconds…`); the recovery is 120
+  ticks (the spec's 60 measured 2.05 to 2.8 s). The black tick is one frame
+  longer than a frame (the floor's 128 × 128 window uploaded under forced
+  blank, the NMI masked): one lag frame, in the dark.
+- **Frames** (`frame_scan.py --noline`, whole races): @@FRAMES2@@
+- **Races**: @@RACES2@@
+- **Cuts** (`test_no_corner_of_a_new_circuit_can_be_cut`, 17 corners; the
+  run-off lines: @@OFFPROBE@@). GREYWALL DAM: 245 of the lap's 394 sides are
+  water and 149 parapet; at two places (waypoints 66 and 169) a pocket of
+  water 12 texels deep stands in front of a wall where the two meet — a car
+  there is fished out.
+
+**Audit-1 of phase 1, closed.** F1 (the phantom cone): the list's new rule
+above; `test_a_knocked_cone_left_behind_in_every_direction…` (driven, the
+whole 128 × 128 map against world + list every frame, no rim, the longest
+west / east / north / south legs at 4 texels a tick and more, the cone
+standing again a lap on) and `test_the_audits_pad_script_leaves_no_phantom_cone`.
+F2 (the far rescue's wrong floor): the reseed; `test_a_far_rescue_on_runway_27…`
+and the careless drive's rescue phase (the whole map on every lit frame).
+F3: the stands-again cycle and the whole-window invariant are driven and
+rimless; `test_a_line_just_through_the_inside_cones_never_pays` (it found
+that a line through five cones DID pay with the class car at a sixteenth a
+cone — hence the quarter); `test_the_start_of_a_new_event_fits_its_frame`
+(events 6..10, PAL and NTSC); the song test and the surface test are named
+for what they read. F4: this build's mask is every bit there is (`$1F`), so
+its stamp cannot clear one; the phase-1 ROM on the owner's card restamps a
+later battery with `$81` (a battery taken back to it loses nothing but is
+re-reseeded for 7..10 when it comes forward again). F6 is not changed: OFF
+COURSE and the 4-s rescue still take a car that is inside the cones and
+not progressing (reversing, wrong way) — WRONG WAY shows first when the car
+faces back; open, for the play pass.
+
+**Not built.** The water's shimmer (two palette entries cycled from the
+NMI): the water is still. The VBlank's end line is measured
+(`vblank_probe.py`), not pinned by a committed test (it needs the profiling
+build).
+
+**Open, in the order I would take them.**
+
+1. **The scripted drivers on the new floors.** MAPLE KNOT: the bracket runs
+   2 to 15 % of a lap on the grass; SEVEN ARCHES: above. The fields are
+   designed against those laps: a human will lap quicker on both. The
+   balance pass should re-measure with a driver that holds the road.
+2. **The cell blob has 364 B.** Any longer lap breaks the bake.
+3. **The cone's cost is a quarter now**: a legal line that clips ONE cone at
+   the Threshold is still 6 ticks quicker than the best that touches none.
+4. **F6**, above.
+5. The phase-1 reds on the base are still red (`test_fgt_tools`
+   `the_lap_table…`, the two allocator tests).

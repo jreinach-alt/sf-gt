@@ -465,6 +465,87 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
 
 
 # =============================================================================
+# The owner's standing rule on the new floors: no cut pays
+# =============================================================================
+def corners(f: N.Floor, span: int = 5, least: int = 36) -> list:
+    """(a, b): the lap's corners — a run of waypoints over which the line
+    turns 50 degrees or more in five (36 of 256), to where it straightens."""
+    n = len(f.path)
+    turn = lambda a, b: ((f.path[b % n][2] - f.path[a % n][2] + 128) % 256) - 128   # noqa: E731
+    out, i = [], 0
+    while i < n:
+        if abs(turn(i, i + span)) >= least:
+            j = i + span
+            while abs(turn(j - 2, j + 1)) >= 10 and j - i < 16:
+                j += 1
+            out.append((i, j))
+            i = j + 2
+        else:
+            i += 1
+    return out
+
+
+def corner_ticks(r: N.Race, a: int, b: int, cut_to=None):
+    """Race ticks from waypoint a to waypoint b + 3 for the sweep's driver
+    started five waypoints before a at 80 % of the advised speed — with
+    `cut_to`, steered straight at that waypoint flat out from a - 2 until it
+    is 40 texels off, then left to the driver. None: it never arrived."""
+    f = r.floor
+    n = len(f.path)
+    x, y, h = f.waypoint(a - 5)
+    r.put(x, y, h, speed=int(f.path[(a - 5) % n][3] * 8 * 0.8), wp=a - 6)
+    r.step(2)
+    st = N.driver_state("sweep")
+    t0, cutting = None, cut_to is not None
+    for fr in range(1500):
+        cars = r.g.cars()
+        c = cars[0]
+        if cutting and (c["WP"] - (a - 2)) % n < n // 2:
+            cx, cy, _h = f.waypoint(cut_to)
+            if math.hypot(((cx - c["X"] + 2048) % 4096) - 2048, ((cy - c["Y"] + 2048) % 4096) - 2048) < 40 or fr > 700:
+                cutting = False
+            pad = N.toward(f, c, cut_to, speed=2000)
+        else:
+            pad, _b = N.FS.pad_for(r.g, cars, f.path, st)
+        tk = r.g.race("US_TICKS")
+        r.step(1, **pad)
+        c = r.car()
+        if t0 is None and (c["WP"] - a) % n < n // 2:
+            t0 = tk
+        if t0 is not None and (c["WP"] - (b + 3)) % n < n // 2 and not r.word("US_FISH"):
+            return r.g.race("US_TICKS") - t0
+    return None
+
+
+@pytest.mark.parametrize("event", [COBBLE, 8, ICE], ids=["seven-arches", "maple-knot", "ice-mirror"])
+def test_no_corner_of_a_new_circuit_can_be_cut(event):
+    """The owner's standing rule ("no line over run-off may beat the best
+    clean line"), at every corner of SEVEN ARCHES, MAPLE KNOT and ICE MIRROR
+    (GREYWALL DAM has nothing to cut across: water or a parapet): the tidy
+    line (the sweep's driver, the event's class car) and two cuts — straight
+    at the waypoint one and three past the corner's end, flat out, then on —
+    from the same place at the same speed. READS: race ticks (US_TICKS)
+    between the same two waypoints as the game counts them. Holds: no cut is
+    quicker than the tidy line (measured: every cut meets a wall, a hedge or
+    the snow and is slower by a second and more — the nearest is 5 ticks
+    slower, SEVEN ARCHES 92..107)."""
+    with N.Race(event=event) as r:
+        f = r.floor
+        r.green()
+        cs = corners(f)
+        assert len(cs) >= (1 if event == ICE else 6), cs
+        seen = []
+        for a, b in cs:
+            tidy = corner_ticks(r, a, b)
+            cuts = [corner_ticks(r, a, b, cut_to=b + k) for k in (1, 3)]
+            seen.append((a, b, tidy, cuts))
+            assert tidy is not None, f"corner {a}..{b}: the tidy line never arrived"
+            for k, t in zip((1, 3), cuts):
+                assert t is None or t >= tidy, f"corner {a}..{b}: the cut at waypoint {b + k} took {t} ticks, the tidy line {tidy}"
+    print(f"event {event}: (corner, tidy, cuts) {seen}")
+
+
+# =============================================================================
 # A3. The frame (audit-1 F3: no committed test pinned a new event's budget)
 # =============================================================================
 PAL_BAR = 296            # lines of 312: the spec's 95 % (§5)

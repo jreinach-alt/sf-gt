@@ -2752,10 +2752,19 @@ circuit is only its name, its sky and its song.
   words are sized by `FGT_N_FIRST` (6), not by the circuits. The tools key a
   second layout of a circuit by `<circuit> REVISIT`
   (`gen_game_data.TRACK_NAMES`).
-- **(new tracks, phase 1) Layout 6 is RUNWAY 27**, a circuit of its own, where
-  SUNSET BAY's revisit was (the row below is history; the sections "Strict
-  gates" and "Cones" after this one are its rules). Layouts 7..10 are still
-  the revisits until phase 2.
+- **(new tracks) Layouts 6..10 are five NEW circuits**, each its own (its own
+  name, sky, minimap, records at every level and personal best): 6 RUNWAY
+  27, 7 ICE MIRROR, 8 MAPLE KNOT, 9 GREYWALL DAM, 10 SEVEN ARCHES — the game
+  is eleven circuits and one reverse (layout 11, GRAND CIRCUIT reversed, the
+  one revisit left; the table below is the history of the other five). What
+  a layout tells the kernel is its eight-byte record (`fgt_lparam_tab`,
+  from `tracks_convert.py layout_params`): circuit, waypoint reach, flags
+  (strict gates, cones, water), road physics profile, plain tile, and the
+  minimap's multiplier and origin. The sections "Strict gates", "Cones",
+  "Road physics profiles" and "Water, and the rescue that reseeds" below
+  are what those turn on. A battery from an earlier build is migrated once
+  per new circuit (`fgt_save.asm`: the record block's version and the
+  revisit-bests magic carry a mask of the layouts that are new).
 - **Per layout:** the world, the 256-tile tileset, the 80 floor colours, the
   surface table, the path, the rivals' lines, the grid, the minimap, the
   course record and the personal best.
@@ -2907,24 +2916,40 @@ bytes); the file's head is the long form.
   and right read (its heading's nearest sixteenth; the centre's own cell is
   already known). A point on a cone cell that is not on the list knocks it:
   the cell goes on the list (16 cells), its map word in VRAM is queued to be
-  rewritten as the plain tile, the car loses a sixteenth of its speed, a
+  rewritten as the plain tile, the car loses a quarter of its speed, a
   cone tumbles away beside the car (the effects' fourth type: the sheet's
   CONE cells) and `car_contact` sounds (under the impact sounds' gap). A car
   under 3.25 texels a tick reads the side points every other tick.
 - **The pokes.** A queue of eight (map word, tile); the tick hands the
   VBlank two at most, and `fgtn_nmi` (ROM0, after the streamer's drains)
   writes them: the cell is plain in VRAM by the frame after the knock.
-- **Standing again.** One list entry is looked at a tick. A cell no longer
-  within 56 tiles of the stream window's centre is dropped; if it is still
-  inside the window (64) its map word is rewritten to its own tile, read
-  from the world in ROM. A cell that left the window is dropped with no
-  poke: the streamer brings the cone back with its row or column. A full
-  list gives a new knock its oldest entry (that cone stands again). So a
-  cell is plain in the picture while, and only while, the kernel holds it
-  knocked — held on the emulator through 2,400 frames of a car thrown about
-  the cone walls, every cell of the window against the world every frame
-  (`test_the_map_and_the_list_never_disagree_through_a_careless_drive`).
-  The streamer is not touched.
+- **Standing again.** A cell stays on the list while it is INSIDE the
+  stream window (64 tiles either way of its centre). On the tick after the
+  window has moved every entry is looked at, and one whose cell has left it
+  is dropped with no poke: its map word holds the cell the streamer brought
+  in 128 tiles away, and the cone comes back from ROM with its row or
+  column. A full list gives a new knock the oldest entry within 48 tiles of
+  the centre (its own tile is poked back: that cone stands again); if every
+  entry is nearer the edge, the new cone is not knocked. So a cell is plain
+  in the picture while, and only while, the kernel holds it knocked — held
+  on the emulator against the WHOLE 128 x 128 map, no rim, every frame of a
+  careless drive and of a driven lap that leaves knocked cones behind west,
+  east, north and south (`test_the_map_and_the_list_never_disagree…`,
+  `test_a_knocked_cone_left_behind_in_every_direction…`). (Phase 1 put a
+  cone back while its cell was still inside the window, 56 tiles off: a
+  poke queued from a race tick lands after that frame's stream slices, and
+  one for a cell on the trailing edge landed on the map word the entering
+  column had just taken — a cone 128 tiles on where the floor has none.
+  Audit-1 F1. The rule that binds anything else that pokes the map: **a
+  map-cell poke queued from a race tick lands after that frame's stream
+  slices.**) The streamer is not touched.
+- **What a knock costs: a quarter of the car's speed** (`FGTN_SCRUB`). The
+  spec's sixteenth is given back by the engine in a tick or two at a
+  corner's speed: with PRO TROPHY 1's class car a line 90 texels inside
+  Tower Corner's apex, through five cones and inside every waypoint's
+  reach, took 221 ticks against 237 for the best line that touches none.
+  At a quarter it takes 249 (and 44 more at a half, which made a single
+  clipped cone cost a third of a second).
 - **Can a wall of cones be crossed without a knock?** `tools/fgt/
   cone_check.py` restates the rule and crosses every link of the layout's
   cones (two that touch, or stand a cell apart along a row or a column) at
@@ -2941,11 +2966,98 @@ bytes); the file's head is the long form.
   (2.6 / 4.3 lines). A knock: 7,728 / 9,740 (5.7 / 7.1 lines). Rivals pay
   nothing. The whole-race frame scans with these in (NTSC 237 of 262
   lines, PAL 270 and HARD 288 of 312, none dropped): `docs/fgt/HANDOFF.md` §6.
-- **After a rescue** the list is not cleared: the window slides to the car
-  slice by slice and the entries leave it by the rule above. (During that
-  slide the streamer stages slices for the camera's span, not the window's:
-  its known stale-tiles defect, §8 — a far rescue can leave wrong tiles in
-  the window whether or not a cone was ever knocked.)
+- **After a rescue** on this layout the floor is uploaded again at black
+  and the list, the queue and the staged pokes are emptied with it
+  (`fgtn_arm`, from `fgt_water.asm`): §3.6.
+
+### 3.5 Road physics profiles (new tracks: SEVEN ARCHES, ICE MIRROR)
+
+A LAYOUT has a road physics profile — tarmac, cobble or ice
+(`track_defs` `physics`; the layout's record) — applied to every car at the
+race's arm, in far code, and costing the tick nothing but an absolute read
+where it had an immediate. `tools/fgt/gen_game_data.py` `PROFILE` is the
+source; `fgt_prof_tab` (fgt_race.asm) the fourteen words a profile is in
+the ROM; `US_PHYS` the copy the race reads.
+
+| | lateral grip a_lat(g) | pull | brakes | nose's lead (hold = free) | back | a slide's most | sound and spray |
+|---|---|---|---|---|---|---|---|
+| tarmac | 0.030 + 0.0022 g | 8/8 | 8/8 | 4° | 1.5°/tick | 28° | squeal 1° past the hold |
+| cobble | 0.0117 + 0.0027 g | 7/8 | 6/8 | 7° | 1.5°/tick | 28° | the same; the kerb's rumble every 20 ticks on the road |
+| ice | 0.0025 + 0.0019 g | 4/8 | 3/8 | 45° | 2.5°/tick | 45° | no squeal; the white puff from 10° of slip, and on the snow |
+
+- **What the arm does** (`fgtr_prof`, `fgtr_stats`): a car's GRIP level
+  picks its row from the profile's own grip table (two more 16 x 32 tables
+  in `fgt_stats`) and its pace scale from the profile's row; accel0 and the
+  launch's traction cap are taken at the pull's eighths before its
+  acceleration row is built; its brake word and the followers' braking
+  (`US_LNDEC`) at the brakes' eighths. `fgtr_grip` reads hold, back, free
+  and max from `US_PHYS`; the sound and the effects read the slip that
+  squeals, the slip that smokes and what the run-off throws.
+- **Ice.** The nose may lead the direction of travel by 45 degrees for no
+  speed; the direction of travel comes round only as fast as the ice lets
+  it (at 210 km/h, after 12 ticks of stick: tarmac has caught the nose in 5
+  ticks, ice in 37). `back` is larger than any car's steering rate, so a
+  held stick cannot wind the nose past 45: the car never spins. (The spec's
+  draft had 0.5 a tick; under it a held stick added steer − grip − back a
+  tick without end.) The snow shoulders are SAND.
+- **The numbers are not the spec's draft.** With the draft's tables a
+  tyre part was worth 1.06 times its tarmac lap time on SEVEN ARCHES and
+  1.29 times on ICE MIRROR; the owner's rule is 1.3 and 2. With these:
+  1.97 and 2.55 (the handoff's §6.2 has the laps). The cobble is 70 % of
+  tarmac's grip at GRIP 8 (the event's class car), the ice 37 %.
+- **The Python mirrors** carry the same record: `tests/fgt_model.py`
+  `Rows(profile=)` agrees with the ROM tick for tick on both (the tuning
+  test's exercise from each circuit's grid: `test_every_tick_on_cobble_and_
+  ice_follows_the_model`); the converter's path speeds and the rivals'
+  lines are baked for the reference car ON that road (`trackgeom.
+  ref_scale`); `field_design`, `rec_seeds`, `lines_model` and the scripted
+  drivers' level poke resolve a car's rows for the layout's profile.
+- A profile's layout has no dirt (the dirt row is tarmac's own; the
+  definitions test holds it).
+
+### 3.6 Water, and the rescue that reseeds (new tracks: GREYWALL DAM, RUNWAY 27)
+
+`engine/features/fgt_floor/fgt_water.asm` (far code but for a gate of seven
+bytes at `fgtr_rescue_now`'s head and two thunks).
+
+- **Water** is the floor's own code 8 (`SURF_WATER`); every car's physics
+  reads it as road (`fgtr_surface` folds it). When the centre of the
+  PLAYER's car is on it (`US_SRAW`, read in the player's own tick right
+  after its step) the fish-out begins: two white puffs and a thump, the car
+  stands; seven ticks down to brightness 1; at black the car is put at its
+  last waypoint not ahead of it (the rescue's own rule and code), the
+  camera behind it, the floor's 128 x 128 window uploaded again round the
+  new place under forced blank with the NMI masked and HDMA off
+  (`scene_mgr`'s `sm_dark_on_far` / `_off_far`: it owns the brightness and
+  the NMI's enable), the streamer armed on it, the cones' list emptied;
+  eight ticks back up; held at rest (no throttle) to tick 120, then
+  released. Measured against a clean pass at five places: 3.22 to 3.75 s
+  (the spec's 60-tick recovery: 2.05 to 2.8). The black tick is one frame
+  longer than a frame.
+- **The same serves every rescue of the player's car on a layout whose
+  flags say strict or water** — stuck, OFF COURSE's four seconds, SELECT:
+  the gate starts the fade and the rescue itself happens at black. A
+  strict-gate rescue can carry the car 70 tiles across open concrete; the
+  streamer, sliding its window there slice by slice, showed wrong floor for
+  half a second and left wrong cells for good if the car drove back
+  (audit-1 F2). Now not one cell of the window is stale on the first lit
+  frame. On every other layout the gate says "now" and a rescue is what it
+  always was.
+- **A rival is never on water**: it runs along its baked line; a way round
+  is refused where the floor across from it is water (`fgtl_froad`), and a
+  push moves it a bounded way and eases back
+  (`test_a_rival_pushed_at_the_water_stays_on_its_line`). No rival reads the
+  floor for this.
+- **Not built:** the water does not shimmer.
+
+### 3.7 The minimap's scale
+
+A car's dot is at ((x − ox) · m >> 8, (y − oy) · m >> 8) on the HUD's 48 x
+48 map (`fgth_dot`, far code; `US_MMUL` / `US_MMOX` / `US_MMOY` from the
+layout's record). The first circuits and layout 11 are (3, 0, 0): the whole
+4,096-texel world, as it always was, their minimap tiles byte for byte. A
+new circuit is drawn as large as fits (`tracks_convert.mini_params`: MAPLE
+KNOT x 6 — its legs were under 3 px apart — ICE MIRROR x 5, the others x 4).
 
 ## 4. Time: 60 ticks a second on either console
 
