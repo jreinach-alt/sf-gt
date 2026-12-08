@@ -338,13 +338,50 @@ def heading_u8(h):
     return int(round((h % (2 * math.pi)) * 256.0 / (2 * math.pi))) & 255
 
 
+# (phase 3a, audit p2 G3) a corner with water beside it gets a margin: the
+# advised speed there is the limit of WATER_MARGIN of the reference grip (so
+# 0.92 of the speed). At the limit a car that follows the line — the self-
+# driving car after the flag, the scripted drivers — ran wide over the kerb
+# into GREYWALL DAM's reservoir (waypoints 25, 108..110, 148); a wall beside
+# the road costs a scrape, the water a fish-out
+WATER_MARGIN = 0.85
+WATER_LOOK = 24                       # texels past the road's half width
+WATER_CORNER = 5.9                    # texels/frame: under this the line is in a corner (or braking for
+                                      # one): the straights at the cap (6.0) keep their speed
+
+
+def water_beside(cl, map_ids, flags) -> np.ndarray:
+    """Per centre-line sample: is there water across the floor from the line
+    within the road's half width + WATER_LOOK, on either side, before a wall?"""
+    sw, sw_wall = SURFACES.index("water"), SURFACES.index("wall")
+    out = np.zeros(len(cl.x), dtype=bool)
+    for j in range(len(cl.x)):
+        c, sn = math.cos(cl.h[j]), math.sin(cl.h[j])
+        for side in (-1, 1):
+            for d in range(4, int(cl.hw[j]) + WATER_LOOK, 4):
+                x, y = int(cl.x[j] + c * d * side) % 4096, int(cl.y[j] + sn * d * side) % 4096
+                code = flags[map_ids[y >> 3, x >> 3]]
+                if code == sw:
+                    out[j] = True
+                    break
+                if code == sw_wall:
+                    break
+            if out[j]:
+                break
+    return out
+
+
 def build_path(t, cl, map_ids, flags):
     # (int9) on a dirt stretch the reference car's dirt grip and brakes
     # (gen_game_data: the same reference the rivals' lines are baked for)
     import gen_game_data as GD
     kg, kb = TG.ref_scale(cl)                    # (new tracks: the road's profile)
-    v = TG.speed_profile(cl, np.where(cl.dirt, A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT, A_LAT * kg),
-                         np.where(cl.dirt, A_BRAKE * GD.DIRT_BRAKE, A_BRAKE * kb))
+    lat = np.where(cl.dirt, A_LAT * GD.REF_A_LAT_DIRT / GD.REF_A_LAT, A_LAT * kg)
+    brake = np.where(cl.dirt, A_BRAKE * GD.DIRT_BRAKE, A_BRAKE * kb)
+    v = TG.speed_profile(cl, lat, brake)
+    wet = water_beside(cl, map_ids, flags) & (v < WATER_CORNER)
+    if wet.any():
+        v = TG.speed_profile(cl, lat * np.where(wet, WATER_MARGIN, 1.0), brake)
     pts = cl.path_points()
     n = len(pts)
     rec = bytearray()

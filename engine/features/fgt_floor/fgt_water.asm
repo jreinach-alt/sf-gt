@@ -155,7 +155,8 @@ fgtw_arm:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       US_FISH, US_SRAW (the floor's code under the player's car,
-;             this tick: fgtr_surface)
+;             this tick: fgtr_surface), US_PHASE (2 or more: the flag has
+;             fallen — no new fish-out starts)
 ;   out:      US_FISH; the brightness shadow while the sequence runs; at
 ;             black the car, the camera, the floor's window and the streamer
 ;   clobbers: A, Y, N, Z, C, V, the RC scratch, the floor upload's scratch;
@@ -183,6 +184,9 @@ fgtw_tick:
     .i16
     lda a:US_FISH
     bne @run
+    lda z:US_PHASE                      ; (audit p2 G3) after the player's flag
+    cmp #2                              ; no fish-out: the car driving itself
+    bcs @out                            ; home must not fade the FINISH to black
     lda a:US_SRAW
     cmp #SURF_WATER
     bne @out
