@@ -251,6 +251,117 @@ def test_a_rival_pushed_at_the_water_stays_on_its_line():
     assert passed == {1, 2, 3, 4, 5}, f"only rivals {sorted(passed)} got past the parked car"
 
 
+def test_the_dams_water_shimmers_and_nothing_else_moves():
+    """(phase 3a) The water's two highlight colours — the floor-palette slots
+    the materials NAMED water_hi1 / water_hi2 were given (fgt_track9_meta.inc
+    SHIM, by name from the converter) — swap every 16 race ticks. READS: the
+    80 floor colours in CGRAM after every frame for 100 frames with the car
+    at rest on the causeway, and two screenshots 16 ticks apart. Holds: the
+    pair is seen in both orders and only those; each order lasts 16 ticks;
+    no other floor colour ever changes; the two pictures differ, and only in
+    pixels that are one of the two colours in both (water texels). On RUNWAY
+    27 (no water) nothing in the floor's palette moves."""
+    meta = D.equates(D.ASSETS / "fgt_track9_meta.inc")
+    slot = meta["FGT_TRACK9_SHIM"] - 1
+    assert slot >= 0, "the converter found no water_hi1 / water_hi2 on GREYWALL DAM"
+    mats = __import__("json").loads((SUPERFORGE / "art/fgt/tracks/track9_materials.json").read_text())["materials"]
+    by = {m["name"]: m["rgb555"][0] | (m["rgb555"][1] << 5) | (m["rgb555"][2] << 10) for m in mats}
+    pal = __import__("struct").unpack("<80H", (D.ASSETS / "fgt_floor_pals.bin").read_bytes()[9 * 160:10 * 160])
+    assert (pal[slot], pal[slot + 1]) == (by["water_hi1"], by["water_hi2"]), "SHIM is not the named materials' slot"
+    with N.Race(event=DAM) as r:
+        f = r.floor
+        r.green()
+        i, _side, _d = water_places(f)[1]
+        x, y, h = f.waypoint(i)
+        r.put(x, y, h, speed=0, wp=i - 1)
+        r.settle()
+        r.sync()
+        seen, shots = [], {}
+        for fr in range(100):
+            tk = r.g.race("US_TICKS")
+            r.step(1)
+            cg = r.s.cgram(48, 80)
+            seen.append((tk, cg))
+        a0 = seen[-1][1][slot]
+        shots[0] = np.asarray(r.s.screenshot(N.D.GEN / "shim_a.png")).astype(int)
+        for _ in range(40):
+            r.step(1)
+            if r.s.cgram(48 + slot, 1)[0] != a0:
+                break
+        shots[1] = np.asarray(r.s.screenshot(N.D.GEN / "shim_b.png")).astype(int)
+    pairs = [(cg[slot], cg[slot + 1]) for _t, cg in seen]
+    assert set(pairs) == {(pal[slot], pal[slot + 1]), (pal[slot + 1], pal[slot])}, set(pairs)
+    for k in range(80):
+        if k not in (slot, slot + 1):
+            assert len({cg[k] for _t, cg in seen}) == 1, f"floor colour {k} changed"
+    flips = [seen[k][0] for k in range(1, len(seen)) if pairs[k] != pairs[k - 1]]
+    assert len(flips) >= 4 and all(b - a == 16 for a, b in zip(flips, flips[1:])), f"the swaps came at ticks {flips}"
+    d = (shots[0] != shots[1]).any(axis=2)
+    d[:64] = False                                  # (the HUD's clock; the sky band)
+    assert d.sum() >= 50, "the two pictures do not differ: the water did not shimmer on the screen"
+    # ...and only the two colours swapped: on every line of the picture (a
+    # line has one fog add) the pixels that changed show exactly two colours,
+    # the same two in both pictures, each pixel the other one of the pair
+    near = {D.rgb555(pal[slot]), D.rgb555(pal[slot + 1])}
+    for y in np.nonzero(d.any(axis=1))[0]:
+        a = [tuple(int(c) for c in v) for v in shots[0][y][d[y]]]
+        b = [tuple(int(c) for c in v) for v in shots[1][y][d[y]]]
+        pair = set(a) | set(b)
+        assert len(pair) == 2 and all(u != v for u, v in zip(a, b)), \
+            f"line {y}: the changed pixels are {sorted(set(a))} then {sorted(set(b))}: not one pair swapped"
+        if y >= 200:                                # (the nearest lines: no fog — the palette's own colours)
+            assert pair == near, (y, pair, near)
+    with N.Race(event=RUNWAY) as r:
+        r.green()
+        first = r.s.cgram(48, 80)
+        for _ in range(60):
+            r.step(1)
+            assert r.s.cgram(48, 80) == first, "RUNWAY 27's floor palette moved"
+        assert r.word("US_SHIMA") == 0
+
+
+def test_a_car_turned_round_inside_the_cones_is_wrong_way_not_off_course():
+    """Audit-1 F6 (phase 3a). On RUNWAY 27 the car is turned round on the
+    runway and driven slowly back the way it came, inside the cones, for
+    three seconds; then, from the same place, driven straight out through
+    the cones across the open concrete. READS: CAR_LOST and US_WRONG every
+    tick, and the banner's sprites in OAM against the HUD sheet's cells.
+    Holds: inside the course — within reach of the waypoint it last reached
+    or the two before — no OFF COURSE time is counted while the car goes the
+    wrong way, and the banner shown is WRONG WAY; outside it the count runs,
+    OFF COURSE shows at 120 ticks and the rescue comes at 240, as before."""
+    import test_fgt_newtracks as T1
+    with N.Race(event=RUNWAY) as r:
+        f = r.floor
+        r.green()
+        x, y, h = f.waypoint(12)
+        r.put(x, y, (h + 128) % 256, speed=0, wp=11)
+        r.settle()
+        lost, wrong, off_shown = [], 0, 0
+        for fr in range(180):
+            c = r.car()
+            r.step(1, b=c["SPD"] < 150)              # under a texel a tick back up the runway
+            c = r.car()
+            lost.append(c["LOST"])
+            wrong = max(wrong, r.g.race("US_WRONG"))
+            off_shown += T1.banner_shown(r)
+        assert f.off_centre(c["X"], c["Y"]) < 40
+        assert max(lost) < 30, f"OFF COURSE time was counted inside the course: CAR_LOST reached {max(lost)}"
+        assert wrong > 0 and not off_shown, (wrong, off_shown)
+        # ...and out through the cones: counted, shown, fetched
+        r.put(x, y, (h + 64) % 256, speed=600, wp=11)
+        seen_off, fished = False, False
+        for fr in range(330):
+            r.step(1, b=True)
+            c = r.car()
+            if c["LOST"] >= 130 and T1.banner_shown(r):
+                seen_off = True
+            if r.word("US_FISH"):
+                fished = True
+                break
+        assert seen_off and fished and fr >= 235, (seen_off, fished, fr)
+
+
 # =============================================================================
 # The rescue that reseeds (spec §8): strict and water layouts only
 # =============================================================================

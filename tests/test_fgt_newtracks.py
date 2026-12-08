@@ -74,7 +74,7 @@ import tracks_convert as TC  # noqa: E402
 CC_ROAD, CC_START = TC.SURFACES.index("road"), TC.SURFACES.index("start")
 
 LAYOUT = 6                                     # RUNWAY 27
-SCRUB = 2                                      # fgt_cones.asm FGTN_SCRUB: a knock takes speed >> this (asserted below)
+SCRUB, SCRUB2 = 3, 4                           # fgt_cones.asm FGTN_SCRUB / _SCRUB2: a knock takes speed >> 3 + speed >> 4, 3/16 (asserted below)
 EVENT = 6                                      # PRO TROPHY 1
 SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots"
 FIXTURE = SUPERFORGE / "tests" / "fixtures" / "fgt" / "battery_int29.srm"
@@ -98,7 +98,7 @@ def built():
     D.build()
     SHOTS.mkdir(parents=True, exist_ok=True)
     src = (SUPERFORGE / "engine" / "features" / "fgt_floor" / "fgt_cones.asm").read_text()
-    assert f"FGTN_SCRUB = {SCRUB} " in src, "fgt_cones.asm's FGTN_SCRUB is not the tests' SCRUB"
+    assert f"FGTN_SCRUB = {SCRUB} " in src and f"FGTN_SCRUB2 = {SCRUB2} " in src, "fgt_cones.asm's FGTN_SCRUB / _SCRUB2 are not the tests'"
 
 
 def sym(name: str) -> dict:
@@ -646,7 +646,7 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
     tile stepping through the four tumbling-cone cells, four frames each;
     those cells' tiles in VRAM against the effects sheet); the car's speed
     against a control run one lane over with no cone in the way (equal until
-    the knock; on its tick less a quarter; and never lowered again while
+    the knock; on its tick less three sixteenths; and never lowered again while
     the car is still over the cone's cell)."""
     oam0, fx_tiles, fx_art = fx_frames()
     with N.Race(event=EVENT) as r:
@@ -706,7 +706,7 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
     box = b[ys.min():ys.max() + 1, xs.min():xs.max() + 1].reshape(-1, 3)
     left = [tuple(v) for v in box if tuple(v) in set(orange)]
     assert not left, f"{len(left)} pixels of the cone's colours are still in its patch"
-    # ---- the speed: a quarter (fgt_cones.asm FGTN_SCRUB), once --------------------
+    # ---- the speed: three sixteenths (fgt_cones.asm FGTN_SCRUB / _SCRUB2), once --------------------
     with N.Race(event=EVENT) as r:
         r.green()
         r.put(vx, vy + 24, HEAD_W)                 # a lane over: open slab all the way
@@ -720,16 +720,16 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
             ticks.append((r.g.race("US_TICKS") - t) & 0xFFFF)
         assert not r.knocked()
     assert spd[:n - 1] == ctrl[:n - 1], "the two runs differ before the cone"
-    exact = ctrl[n - 1] - (ctrl[n - 1] >> SCRUB)
+    exact = ctrl[n - 1] - (ctrl[n - 1] >> SCRUB) - (ctrl[n - 1] >> SCRUB2)
     if ticks[n - 1] == 1:
-        assert spd[n - 1] == exact, f"at the knock the speed is {spd[n - 1]}; a quarter off {ctrl[n - 1]} is {exact}"
+        assert spd[n - 1] == exact, f"at the knock the speed is {spd[n - 1]}; 3/16 off {ctrl[n - 1]} is {exact}"
     else:
         # (PAL: the knock's frame ran two ticks. Knocked on the second, the
-        # speed is the control's less a quarter; on the first, the
+        # speed is the control's less three sixteenths; on the first, the
         # quarter came off before the second tick's pull — a unit or two
-        # more, and never under a quarter off the frame before's)
+        # more, and never under 3/16 off the frame before's)
         assert ticks[n - 1] == 2 and n >= 2
-        assert ctrl[n - 2] - (ctrl[n - 2] >> SCRUB) <= spd[n - 1] <= exact + 4, \
+        assert ctrl[n - 2] - (ctrl[n - 2] >> SCRUB) - (ctrl[n - 2] >> SCRUB2) <= spd[n - 1] <= exact + 4, \
             f"at the knock (a two-tick frame) the speed is {spd[n - 1]}; the control's {ctrl[n - 2]}, {ctrl[n - 1]}"
     assert all(y >= x for x, y in zip(spd[n - 1:], spd[n:])), "the speed was lowered again after the knock"
 
@@ -1204,72 +1204,107 @@ def test_a_cut_is_never_quicker_than_the_tidy_line(course, name):
 WIDE = 40                                       # texels off the centre line the wide lap aims
 
 
-FINE_CUTS = {"tower-corner": (158, 178), "threshold": (211, 232)}
-LEGAL = (10, 25, 40, 50)        # texels inside the centre line at the apex: inside the cones (60..68)
-CUT = (72, 90)                  # ...through them
+# ---- lines through the cones: every corner, two cars (phase 3a) -------------------------------
+CONE_OFFS = (10, 25, 40, 55, 72, 90)   # texels inside the centre line at the apex (the cones stand at 60..84)
+CONE_KS = (1.0, 1.15, 1.3)             # of the line's advised speed
+CONE_CARS = {"class-car": (None, 0), "fastest-car": (7, (1 << 24) - 1)}
 
 
-@pytest.mark.parametrize("name", list(FINE_CUTS))
-def test_a_line_just_through_the_inside_cones_never_pays(name, course):
-    """Audit-1 F3 (its `b1_cuts.py`, restated): the gross cuts above aim far
-    past the corner; these differ from the tidy line only in how far INSIDE
-    the centre line they run at the apex — 10 to 50 texels (legal: the cones
-    stand at 60..68), and 72 and 90 (through the inside cones, still inside the
-    waypoints' reach, so every waypoint counts). The event's class car, pure
-    pursuit of the centre line moved inside by that much round the apex, the
-    best of four speed factors each; the same start, race ticks (US_TICKS)
-    between the same two waypoints as the game counts them. Holds: the
-    legal line is the quickest — a line through the cones never pays (each
-    cone knocked costs a quarter of the speed — FGTN_SCRUB, phase 2: at phase
-    1's sixteenth the line 90 texels inside Tower Corner was 16 ticks QUICKER
-    than the best line that touches no cone, with this event's class car) —
-    and the lines through the cones did knock cones."""
-    r = course
-    f = r.floor
-    a, b = FINE_CUTS[name]
+def cone_corners(f: N.Floor) -> list:
+    """RUNWAY 27's corners (the lap turning 50 degrees or more in five
+    waypoints), two waypoints either side."""
     n = len(f.path)
-    turn = sum(((f.path[(k + 1) % n][2] - f.path[k][2] + 128) % 256) - 128 for k in range(a, b))
-    inside = 1 if turn > 0 else -1
-    mid, half = (a + b) / 2.0, (b - a) / 2.0
-    best, cones = {}, {}
-    for off in LEGAL + CUT:
-        for k in (0.9, 1.0, 1.15, 1.3):
-            x, y, h = f.waypoint(a - 6)
-            r.put(x, y, h, speed=int(f.path[(a - 6) % n][3] * 8 * 0.8), wp=a - 7)
-            r.step(2)
-            t0 = t1 = None
-            kn0 = knocked = 0
-            was = set(r.knocked())
-            for _ in range(900):
-                c = r.car()
-                w = c["WP"] + 2
-                bump = max(0.0, 1.0 - abs((w - mid) / half))
-                adv = min(f.path[(c["WP"] + j) % n][3] * 8 for j in (1, 2, 3))
-                pad = N.toward(f, c, w, speed=int(adv * k), lat=inside * off * bump)
-                tk = r.g.race("US_TICKS")
-                r.step(1, **pad)
-                now = set(r.knocked())
-                knocked += len(now - was)
-                was = now
-                c = r.car()
-                if t0 is None and (c["WP"] - a) % n < n // 2:
-                    t0 = tk
-                if (c["WP"] - b) % n < n // 2:
-                    t1 = r.g.race("US_TICKS")
-                    break
-                if r.word("US_FISH"):
-                    break                              # (fetched back: this line never arrived)
-            while r.word("US_FISH") or r.word("US_RHOLD"):
-                r.step(1)
-            if t1 is not None and t0 is not None:
-                if off not in best or t1 - t0 < best[off]:
-                    best[off], cones[off] = t1 - t0, knocked
-    legal = min(best[o] for o in LEGAL if o in best)
-    print(f"{name}: ticks by inside offset {best}, cones knocked {cones}; the best legal line {legal}")
-    for off in CUT:
-        if off in best:
-            assert best[off] >= legal, f"{name}: {off} texels inside ({best[off]} ticks, {cones[off]} cones) beat the best legal line ({legal})"
-            assert cones[off] >= 1, f"{name}: the line {off} texels inside knocked no cone: it is not a cut"
+    turn = lambda a, b: ((f.path[b % n][2] - f.path[a % n][2] + 128) % 256) - 128   # noqa: E731
+    out, i = [], 0
+    while i < n:
+        if abs(turn(i, i + 5)) >= 36:
+            j = i + 5
+            while abs(turn(j - 2, j + 1)) >= 10 and j - i < 16:
+                j += 1
+            out.append((i - 2, j + 2))
+            i = j + 2
+        else:
+            i += 1
+    return out
+
+
+@pytest.mark.parametrize("car", list(CONE_CARS))
+def test_no_line_through_the_cones_beats_the_best_line_that_touches_none(car):
+    """The owner: cones are "cones you can run over" — and the standing rule:
+    no line that leaves the course may beat the best line on it. (Phase 3a:
+    the apex of every corner is TWO rows of cones deep — art/fgt/tracks/
+    airport_cones.py — and a knock takes 3/16 of the car's speed: the least
+    of 1/8, 3/16 and 1/4 at which nothing here pays. At 1/8 the class car's
+    one-cone clip of Tower Corner was 8 ticks quicker than its best clean
+    line and the fastest car's four-cone line through the Turnpad 12; at
+    phase 2's single row and a quarter a one-cone clip of the Threshold was
+    still 6 quicker.)
+
+    At EVERY corner of RUNWAY 27, with the event's class car and with the
+    fastest car there is (every part): pure pursuit of the centre line moved
+    inside by 10 to 90 texels round the apex at three speeds, 18 lines a
+    corner, each from the same place at the same speed. READS: race ticks
+    (US_TICKS) between the same two waypoints as the game counts them, and
+    the cones each line knocked (the kernel's list). The lines are sorted
+    by cones knocked — none (the tidy lines), one, two, three and more (up
+    to the five-cone line through the apex) — and the best of each kind
+    must not beat the best that knocks none."""
+    model, parts = CONE_CARS[car]
+    table = []
+    with N.Race(event=EVENT, model=model, parts=parts) as r:
+        f = r.floor
+        n = len(f.path)
+        r.green()
+        corners = cone_corners(f)
+        assert len(corners) >= 7, corners
+        for a, b in corners:
+            turn = sum(((f.path[(k + 1) % n][2] - f.path[k % n][2] + 128) % 256) - 128 for k in range(a, b))
+            inside = 1 if turn > 0 else -1
+            mid, half = (a + b) / 2.0, (b - a) / 2.0
+            best = {}
+            for off in CONE_OFFS:
+                for k in CONE_KS:
+                    x, y, h = f.waypoint(a - 6)
+                    r.put(x, y, h, speed=int(f.path[(a - 6) % n][3] * 8 * 0.8), wp=a - 7)
+                    r.step(2)
+                    t0 = t1 = None
+                    knocked, was = 0, set(r.knocked())
+                    for _ in range(700):
+                        c = r.car()
+                        w = c["WP"] + 2
+                        bump = max(0.0, 1.0 - abs((w - mid) / half))
+                        adv = min(f.path[(c["WP"] + j) % n][3] * 8 for j in (1, 2, 3))
+                        tk = r.g.race("US_TICKS")
+                        r.step(1, **N.toward(f, c, w, speed=int(adv * k), lat=inside * off * bump))
+                        now = set(r.knocked())
+                        knocked += len(now - was)
+                        was = now
+                        c = r.car()
+                        if t0 is None and (c["WP"] - a) % n < n // 2:
+                            t0 = tk
+                        if (c["WP"] - b) % n < n // 2:
+                            t1 = r.g.race("US_TICKS")
+                            break
+                        if r.word("US_FISH"):
+                            break                          # (fetched back: this line never arrived)
+                    for _w in range(400):
+                        if not (r.word("US_FISH") or r.word("US_RHOLD")):
+                            break
+                        r.step(1)
+                    if t0 is not None and t1 is not None:
+                        kind = min(knocked, 3)
+                        if kind not in best or t1 - t0 < best[kind][0]:
+                            best[kind] = (t1 - t0, off, k, knocked)
+            table.append(((a, b), best))
+    print(f"{car}: (corner, {{cones: (ticks, inside, speed, cones)}}) {table}")
+    for (a, b), best in table:
+        assert 0 in best, f"{car}, corner {a}..{b}: no line touched no cone: {best}"
+        for kind in (1, 2, 3):
+            if kind in best:
+                assert best[kind][0] >= best[0][0], \
+                    f"{car}, corner {a}..{b}: a line that knocked {best[kind][3]} cone(s) took {best[kind][0]} ticks, " \
+                    f"the best that touched none {best[0][0]}"
+    assert sum(1 for _c, best in table if 3 in best) >= 4, "few lines went through an apex's two rows"
 
 
 @pytest.mark.parametrize("side", [-1, 1], ids=["left", "right"])

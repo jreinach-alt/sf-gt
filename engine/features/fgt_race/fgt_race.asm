@@ -735,6 +735,124 @@ fgtr_pf_mul:
     ply                                 ; (drops the pushed word)
     rts
 
+; --- fgtr_incor_far: is a car that reached no waypoint still INSIDE the course? --
+; (audit-1 F6) A strict layout counts the ticks a moving car reaches no
+; waypoint: OFF COURSE at FGT_STRICT_WARN, the rescue at FGT_STRICT_TICKS.
+; But a car inside the cones that is not getting on — turned round, backing
+; out of a spin — is not off the course: it is within the reach of the
+; waypoint it last reached, of the next, or of the two before (FGTR_INCOR_BACK:
+; a hundred texels of the course behind it). Those ticks are not counted, so
+; WRONG WAY keeps its banner and its meaning there, as on every other layout.
+; A car beyond the reach of both is off the course, and counted.
+; WIDTH-RISK: stack balance — PHX, two PHA; two PLA, PLX: all 16-bit (2 bytes
+; each). @near reads the car through 7, s (its return address, the count and
+; the waypoint under it)
+;
+FGTR_INCOR_BACK = 2                     ; waypoints behind the last reached that still count as "inside"
+
+; CONTRACT fgtr_incor_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2; US_LFLAGS, US_WPREACH, the track's path
+;   out:      C set: do not count this tick (a strict layout, and the car is
+;             within the reach of its last waypoint or the next). C clear:
+;             count it (every other layout: always)
+;   clobbers: A, Y, N, Z, V; X kept
+;   assumes:  called with jsl from fgtr_track
+;   tail:     rtl
+fgtr_incor_far:
+    .a16
+    .i16
+    lda a:US_LFLAGS
+    and #LPF_STRICT
+    beq @count
+    phx                                 ; [the car]
+    lda a:CAR_WP, x
+    clc
+    adc z:RC_PATHN
+    sec
+    sbc #FGTR_INCOR_BACK
+    pha                                 ; [the waypoint tried]
+    lda #(FGTR_INCOR_BACK + 2)
+    pha                                 ; [how many are left]
+@each:
+    .a16
+    .i16
+    lda 3, s
+    jsr @near
+    bcs @in
+    lda 3, s
+    inc a
+    sta 3, s
+    lda 1, s
+    dec a
+    sta 1, s
+    bne @each
+    clc
+@in:
+    .a16
+    .i16
+    pla                                 ; (C kept)
+    pla
+    plx
+    rtl
+@count:
+    .a16
+    .i16
+    clc
+    rtl
+@near:                                  ; A = a waypoint (less than two laps of them)
+    .a16
+    .i16
+    cmp z:RC_PATHN
+    bcc :+
+    sbc z:RC_PATHN
+:   .a16
+    .i16
+    cmp z:RC_PATHN
+    bcc :+
+    sbc z:RC_PATHN
+:   .a16
+    .i16
+    asl
+    asl
+    asl
+    clc
+    adc z:RC_PATHB
+    tax
+    lda 7, s
+    tay                                 ; the car
+    lda a:CAR_X, y
+    sec
+    sbc f:fgt_paths_bin + 0, x
+    jsr @dist
+    cmp a:US_WPREACH
+    bcs @far
+    lda a:CAR_Y, y
+    sec
+    sbc f:fgt_paths_bin + 2, x
+    jsr @dist
+    cmp a:US_WPREACH
+    bcs @far
+    sec
+    rts
+@far:
+    .a16
+    .i16
+    clc
+    rts
+@dist:                                  ; A = a difference of texels -> its size round the world
+    .a16
+    .i16
+    and #FGT_WORLD_MASK
+    cmp #((FGT_WORLD_MASK + 1) / 2)
+    bcc :+
+    eor #FGT_WORLD_MASK
+    inc a
+:   .a16
+    .i16
+    rts
+
 ; --- fgtr_lparam: the layout's parameters -> the race's words (new tracks) ----
 ; From the layout's record in fgt_lparam_tab (main.asm; tools/fgt/
 ; tracks_convert.py layout_params): the waypoint reach, and what a strict
@@ -769,7 +887,9 @@ fgtr_lparam:
     lda f:fgt_lparam_tab + LP_FLAGS, x
     and #255
     sta a:US_LFLAGS
-    stz a:US_FISH                       ; (no fish-out on its way: fgt_water.asm)
+    phx
+    jsr fgtw_arm                        ; (no fish-out on its way; the water's
+    plx                                 ;  shimmer: fgt_water.asm)
     lda f:fgt_lparam_tab + LP_MMUL, x   ; the HUD's minimap: its multiplier
     and #255
     sta a:US_MMUL
@@ -2697,6 +2817,8 @@ fgtr_track:
     lda a:CAR_SPD, x
     cmp #(1 << 8)
     bcc @out
+    jsl fgtr_incor_far                  ; (audit-1 F6: on a strict layout, not
+    bcs @out                            ;  while it is still inside the course)
     lda a:CAR_LOST, x
     inc a
     sta a:CAR_LOST, x

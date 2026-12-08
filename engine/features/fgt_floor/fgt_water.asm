@@ -8,7 +8,7 @@
 ; folds it to road for every car's physics). When the centre of the PLAYER's
 ; car is on water the car is taken away and put back:
 ;
-;   tick 0        the splash (two white puffs, a thump); the car stands
+;   tick 0        the splash (two white puffs, the `splash` effect); the car stands
 ;   ticks 1..7    the picture goes dark, two brightness steps a tick
 ;   tick 8        black. The car goes to its last waypoint not ahead of it,
 ;                 at rest (fgtr_rescue_now's own rule and code); the camera is
@@ -40,6 +40,7 @@
 ; forced blank.
 ; =============================================================================
 
+FGTW_SHIM  = 16                         ; ticks between the water's swaps: TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 FGTW_BLACK = 8                          ; the tick the picture is black on
 FGTW_END   = 16                         ; the last tick of the fade back
 FGTW_TICKS = 120                        ; the whole recovery: TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
@@ -86,6 +87,68 @@ fgtw_gate_far:
     clc
     rtl
 
+; --- fgtw_arm: no fish-out on its way; the water's two colours ------------------
+; The shimmer (phase 3a): the layout's two water highlights (the materials
+; water_hi1 / water_hi2: fgt_shim_tab, their palette slot by name from the
+; converter) swap every FGTW_SHIM ticks. The tick swaps the pair in US_SHIMD
+; and hands its index to the VBlank (US_SHIMX), which writes the four bytes
+; to CGRAM (fgt_cones.asm fgtn_nmi's tail, 26 bytes of ROM0).
+; WIDTH-RISK: stack balance — one PHA and one PLA, both A16 (2 bytes)
+;
+; CONTRACT fgtw_arm
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       FGT_TRACK
+;   out:      US_FISH 0; US_SHIMA (0: no water), US_SHIMD the two colours as
+;             the palette has them, US_SHIMT, US_SHIMX 0
+;   clobbers: A, X, N, Z, C, V, RC_T
+;   assumes:  called with jsr from FARCODE (fgtr_lparam)
+;   tail:     rts
+fgtw_arm:
+    .a16
+    .i16
+    stz a:US_FISH
+    stz a:US_SHIMX
+    ldx z:FGT_TRACK
+    stz a:US_SHIMA
+    lda f:fgt_shim_tab, x               ; 1 + the first colour's slot in the
+    and #255                            ; layout's 80 (0: no water here)
+    beq @out
+    dec a
+    pha
+    clc
+    adc #ES_C_FGT_FLOOR_PAL
+    sta a:US_SHIMA                      ; its CGRAM index (never 0)
+    pla
+    asl
+    sta z:RC_T                          ; two bytes a colour
+    lda z:FGT_TRACK
+    asl
+    asl
+    asl
+    asl
+    asl                                 ; x 32
+    clc
+    adc z:RC_T
+    sta z:RC_T
+    lda z:FGT_TRACK
+    xba
+    lsr                                 ; x 128
+    clc
+    adc z:RC_T                          ; track x 160 + the colour x 2
+    .assert FGT_PAL_BYTES = 160, error, "fgtw_arm: a layout's palette is not 160 bytes"
+    tax
+    lda f:fgt_floor_pals_bin, x
+    sta a:US_SHIMD
+    lda f:fgt_floor_pals_bin + 2, x
+    sta a:US_SHIMD + 2
+    lda #FGTW_SHIM
+    sta a:US_SHIMT
+@out:
+    .a16
+    .i16
+    rts
+
 ; --- fgtw_tick: the sequence, a race tick at a time ----------------------------
 ; CONTRACT fgtw_tick
 ;   entry:    A16 I16 DB=0
@@ -99,6 +162,22 @@ fgtw_gate_far:
 ;   assumes:  called with jsr from fgtn_tick_far (FARCODE), X = 0
 ;   tail:     rts
 fgtw_tick:
+    .a16
+    .i16
+    ; ---- the water's shimmer: swap the pair every FGTW_SHIM ticks -------------
+    lda a:US_SHIMA
+    beq @still
+    dec a:US_SHIMT
+    bne @still
+    lda #FGTW_SHIM
+    sta a:US_SHIMT
+    lda a:US_SHIMD
+    ldy a:US_SHIMD + 2
+    sty a:US_SHIMD
+    sta a:US_SHIMD + 2
+    lda a:US_SHIMA
+    sta a:US_SHIMX                      ; (last: the VBlank may fall anywhere)
+@still:
     .a16
     .i16
     lda a:US_FISH
@@ -225,7 +304,7 @@ fgtw_splash:
     ; WIDTH-RISK: an A8 window for the effect's id, balanced sep/rep
     sep #$20
     .a8
-    lda #SFX::wall_hit
+    lda #SFX::splash
     jsl ::fgt_sfx_l
     rep #$20
     .a16

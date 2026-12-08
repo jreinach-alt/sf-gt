@@ -25,7 +25,7 @@
 ;              every tick — tools/fgt/cone_check.py holds the rule to that.)
 ;   a knock    A point on a cone cell that is not on the LIST: the cell goes
 ;              on it, its map cell in VRAM is rewritten to the layout's plain
-;              tile (the slab the cone stands on), the car loses a quarter
+;              tile (the slab the cone stands on), the car loses 3/16
 ;              of its speed, a cone tumbles away (the effects' fourth type)
 ;              and a knock sounds. Once per cone: a cell on the list is
 ;              skipped.
@@ -71,7 +71,20 @@ FGTN_SAFE  = 48                         ; tiles from the window's centre: an ent
                                         ; this near may be put back by a poke (the
                                         ; window is 64; a poke waits four frames at
                                         ; the most, the window moves three tiles a frame)
-FGTN_SCRUB = 2                          ; a knock takes speed >> this off the car: a
+FGTN_SCRUB = 3                          ; a knock takes speed >> this off the car...
+FGTN_SCRUB2 = 4                         ; ...and speed >> this more (0: nothing more):
+                                        ; 3/16 in all. (The spec's draft: 1/16 — the
+                                        ; engine gives that back in a tick or two at a
+                                        ; corner's speed, and a line through five cones
+                                        ; at Tower Corner beat every clean one. Phase 2:
+                                        ; 1/4, too harsh for "cones you can run over".
+                                        ; Phase 3a: the apex of every corner is two rows
+                                        ; deep (art/fgt/tracks/airport_cones.py), and of
+                                        ; 1/8, 3/16 and 1/4 this is the least at which no
+                                        ; line through the cones beats the best that
+                                        ; touches none, at every corner, for the class
+                                        ; car and the fastest: tests/test_fgt_newtracks.py
+                                        ; test_no_line_through_the_cones_beats…)
                                         ; quarter. (The spec's draft and phase 1: a
                                         ; sixteenth — at a corner's speed the engine
                                         ; gives that back in a tick or two, and with
@@ -135,6 +148,25 @@ fgtn_nmi:
     bne @nmi_poke
     sty a:US_CNNN
 @nmi_out:
+    .a8
+    .i16
+    ; ---- (phase 3a) the water's shimmer: its two colours, when the tick has
+    ; swapped them (fgt_water.asm; a CGRAM write — nothing of the map). US_SHIMX
+    ; is the pair's CGRAM index, a byte; 0: nothing to write
+    lda a:US_SHIMX
+    beq @nmi_done
+    sta a:$2121                         ; CGADD
+    ldx #0
+@nmi_col:
+    .a8
+    .i16
+    lda a:US_SHIMD, x
+    sta a:$2122                         ; CGDATA: low, high, low, high
+    inx
+    cpx #4
+    bne @nmi_col
+    stz a:US_SHIMX
+@nmi_done:
     .a8
     .i16
     rts
@@ -570,11 +602,20 @@ fgtn_knock:
     lda z:RC_T
     ldy a:US_CNPLAIN
     jsr fgtn_push
-    ; ---- a quarter of the car's speed (FGTN_SCRUB) -----------------------------
+    ; ---- 3/16 of the car's speed (FGTN_SCRUB, FGTN_SCRUB2) ---------------------
     lda a:CAR_SPD
     .repeat FGTN_SCRUB
         lsr
     .endrepeat
+    .if FGTN_SCRUB2
+        sta z:RC_ACC                    ; (the multiplier's scratch: free here)
+        lda a:CAR_SPD
+        .repeat FGTN_SCRUB2
+            lsr
+        .endrepeat
+        clc
+        adc z:RC_ACC
+    .endif
     eor #$FFFF
     sec
     adc a:CAR_SPD
@@ -602,7 +643,7 @@ fgtn_knock:
     sta z:SN_COOL
     sep #$20
     .a8
-    lda #SFX::car_contact
+    lda #SFX::cone_bonk
     jsl ::fgt_sfx_l
     rep #$20
     .a16

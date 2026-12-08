@@ -276,6 +276,14 @@ fgt_lparam_tab:
 .endrepeat
 .assert * - fgt_lparam_tab = FGT_N_TRACKS * LP_REC, error, "fgt_lparam_tab: LP_REC bytes a layout"
 
+; per layout: 1 + the floor-palette slot of the first of the water's two
+; shimmering colours (tracks_convert.py: the materials water_hi1 / water_hi2,
+; by name; 0: the layout has none) — fgt_water.asm fgtw_arm
+fgt_shim_tab:
+.repeat FGT_N_TRACKS, TI
+    .byte .ident(.sprintf("FGT_TRACK%d_SHIM", TI))
+.endrepeat
+
 ; per layout: racing-line waypoint count
 fgt_pathn_tab:
 .repeat FGT_N_TRACKS, TI

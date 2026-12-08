@@ -349,6 +349,13 @@ phys    = "u16[14]"
 mmul    = "u16"          # the minimap (fgt_hud.asm fgth_dot): a car's dot is at
 mmox    = "u16"          # ((x - mmox) * mmul >> 8, (y - mmoy) * mmul >> 8); the
 mmoy    = "u16"          # layout's record (3, 0, 0: the whole world)
+shima   = "u16"          # the water's shimmer (fgt_water.asm): the CGRAM index of
+                         # the first of its two colours (0: this layout has none)
+shimx   = "u16"          # ...the same, handed to the VBlank when the pair is to be
+                         # written (0: nothing to write; the NMI clears it)
+shimd   = "u16[2]"       # ...the two colours, in the order to write them
+shimt   = "u16"          # ...race ticks to the next swap
+                         # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
 fish    = "u16"          # the fish-out / reseeding rescue (fgt_floor/fgt_water.asm):
                          # 0 idle, else the tick of its sequence + 1
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)

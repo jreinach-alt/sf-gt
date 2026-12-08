@@ -246,6 +246,12 @@ def build_floor(t, idx, mats, log):
     surf_of_mat = np.array([SURFACES.index(m["surface"]) for m in mats], dtype=np.uint8)
     used = np.bincount(idx.reshape(-1), minlength=len(mats))
     palette, mat_slot, n_cols = reduce_colours(mats, used, FLOOR_COLOURS)
+    # (new tracks, phase 3a) the water's shimmer: the two colours the kernel
+    # swaps are the ones the materials NAMED water_hi1 / water_hi2 were given
+    # — found by name, never by number (fgt_water.asm; layout_params SHIM)
+    names = [m.get("name") for m in mats]
+    shim = [int(mat_slot[names.index(n)]) if n in names and used[names.index(n)] else None
+            for n in ("water_hi1", "water_hi2")]
     T = G.WORLD_TILES
     col = mat_slot[idx].reshape(T, 8, T, 8).transpose(0, 2, 1, 3).reshape(T * T, 64)
     srf = surf_of_mat[idx].reshape(T, 8, T, 8).transpose(0, 2, 1, 3).reshape(T * T, 64)
@@ -317,6 +323,7 @@ def build_floor(t, idx, mats, log):
         surface_px_changed=int(surf_px[inv].sum()),
         surface_px_changed_max=int(surf_px.max()),
         surface_tiles=[int((flags[:n_tiles] == s).sum()) for s in range(len(SURFACES))],
+        shimmer=shim,
     )
     pal = np.zeros(FLOOR_COLOURS, dtype="<u2")
     for i, c in enumerate(palette):
@@ -453,6 +460,12 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
     phys = PHYSICS.index(tdef.get("physics", "tarmac"))
     reach = cl.reach            # (trackgeom: 40, or the corridor's half width + 12)
     mm = mini_params(t, cl)
+    # the water's two shimmering colours: neighbours in the palette, or no shimmer
+    sh = stats.get("shimmer") or [None, None]
+    shim = sh[0] + 1 if None not in sh and sh[1] == sh[0] + 1 else 0
+    if None not in sh and not shim:
+        raise ConvertError(f"track {t}: water_hi1 and water_hi2 are palette slots {sh}: not neighbours "
+                           f"(the kernel writes them as one pair)")
     stats.update(cones=n_cones, reach=reach, lflags=lf, physics=phys, mini=list(mm))
     return [
         f"{P}CIRCUIT     = {tdef.get('circuit', t)}        ; its name and sky (layout 11: circuit 5)",
@@ -464,6 +477,7 @@ def layout_params(t, tdef, cl, map_ids, flags, stats):
         f"{P}MMUL        = {mm[0]}        ; the HUD's minimap: pixel = (texel - origin) x this >> 8",
         f"{P}MOX         = {mm[1]}       ; ...its origin, texels (a multiple of {MINI_GRID})",
         f"{P}MOY         = {mm[2]}",
+        f"{P}SHIM        = {shim}       ; the water's two shimmering colours: 1 + the floor-palette slot of the first (0: none)",
     ]
 
 
