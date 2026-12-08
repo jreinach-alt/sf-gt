@@ -111,7 +111,14 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
            # measured, 1.1 % quicker than late's 62.57. In the bracket for
            # the tuning redesign's fields (the NEON HARBOR fields are not
            # redesigned against it yet: the remediation-2 record)
-           "late10": (1.0, 1.10, True), "late15": (1.0, 1.15, True)}
+           "late10": (1.0, 1.10, True), "late15": (1.0, 1.15, True),
+           # (new tracks, phase 2) "tidy": sweep's braking, 8 % under the
+           # line's advised corner speed. Not a bracket driver: the measuring
+           # stick for what a part is WORTH on a layout whose walls punish
+           # the bracket's lines at higher grip (SEVEN ARCHES: at GRIP 10
+           # sweep, late and brake all run wide into the Circus's sand and
+           # the wall at waypoint 103, and lap slower than at GRIP 8)
+           "tidy": (0.8, 0.92, True)}
 
 
 def wrap(d: float) -> float:

@@ -216,15 +216,20 @@ def rec_block(s: Session) -> bytes:
     return s.m.read_bytes(W, p["start"], p["size"])
 
 
-def check_migrated(old: Battery, label: str, expect_rv=None):
+def check_migrated(old: Battery, label: str, expect_rv=None, was_new=(), version=None):
     """Power on a battery an earlier build wrote (once for each career it
     holds): the tables as loaded, the career as loaded, nothing written until
     a save, and the battery after one (the last career's). `expect_rv`:
     {slot: six bests} the careers' revisit blocks must show after the
-    migration (the new circuits' cleared). Returns the saved battery."""
+    migration (the new circuits' cleared). `was_new`, `version` (phase 2):
+    the layouts that were ALREADY new circuits in the build that wrote the
+    battery, and its record block's version (the phase-1 ROM: layout 6,
+    $80 | 1) — those layouts' records and bests are that circuit's own and
+    are kept. Returns the saved battery."""
     seeds = seed_tables()
     old_l = old.lblock()
-    had_l = lrec_believed(old_l, CAT.LREC_V1)
+    had_l = lrec_believed(old_l, CAT.LREC_V1 if version is None else version)
+    fresh = [t for t in NEW if t not in was_new]         # new circuits since the battery was written
     slots = [k for k in range(N_SLOTS) if old.career_valid(k)]
     assert slots, f"{label}: the battery holds no career"
     for k in slots:
@@ -235,7 +240,7 @@ def check_migrated(old: Battery, label: str, expect_rv=None):
             got = lrec_tables(rec_block(s))
             for lv in range(NL):
                 for t in range(NT):
-                    if t in NEW:
+                    if t in fresh:
                         want, why = seeds[lv][t], "this build's seed"
                     elif had_l:
                         want, why = lrec_tables(old_l)[lv][t], "the record the battery held"
@@ -253,7 +258,7 @@ def check_migrated(old: Battery, label: str, expect_rv=None):
             p = sym("US_RVPB")
             rv = words(s.m.read_bytes(W, p["start"] + RV_PB, CAT.N_FIRST * 2))
             ob = old.rv_bests(k)
-            want = tuple(0 if (6 + i) in NEW else v for i, v in enumerate(ob[1])) if ob else (0,) * 6
+            want = tuple(0 if (6 + i) in fresh else v for i, v in enumerate(ob[1])) if ob else (0,) * 6
             assert rv == want, f"{label}: career {k}'s revisit bests are {rv}, expected {want}"
             if expect_rv is not None:
                 assert rv == tuple(expect_rv[k]), (k, rv)
@@ -280,10 +285,11 @@ def check_migrated(old: Battery, label: str, expect_rv=None):
 def test_an_int29_battery_keeps_its_careers_and_gives_up_the_new_circuits_records():
     """The fixture (a battery the int29 ROM wrote: two careers, a best on
     every revisit layout, players' records on layouts 2, 6, 8, 11 / 6, 9 /
-    10 across three levels): powered on here, layout 6's records are this
-    build's seeds at all eleven levels and every other record is as it was;
-    both careers load byte for byte with layout 6's revisit best cleared and
-    the other five kept; nothing is written until a save; the save writes
+    10 across three levels): powered on here, the five new circuits' records
+    (layouts 6..10) are this build's seeds at all eleven levels and every
+    other record is as it was; both careers load byte for byte with their
+    bests on layouts 6..10 cleared and layout 11's kept; nothing is written
+    until a save; the save writes
     the record block under this build's version and the saved career's
     revisit block under its new magic, and no career block changes."""
     spec = json.loads(FIXTURE.with_suffix(".json").read_text())
@@ -295,7 +301,7 @@ def test_an_int29_battery_keeps_its_careers_and_gives_up_the_new_circuits_record
         assert was[lv][lay] == (ticks, who)
     expect = {int(k): tuple(0 if (6 + i) in NEW else v for i, v in enumerate(c["rv"]))
               for k, c in spec["careers"].items()}
-    assert expect[0][0] == 0 and expect[0][1:] == tuple(spec["careers"]["0"]["rv"][1:])
+    assert expect[0][:5] == (0,) * 5 and expect[0][5] == spec["careers"]["0"]["rv"][5] != 0
     new = check_migrated(old, "int29 fixture", expect_rv=expect)
     # ---- ...and the migration is ONCE: the saved battery powers on unchanged ----
     with Session(battery=new.data) as s:
@@ -347,6 +353,34 @@ def test_a_battery_from_before_the_level_tables_takes_no_old_record_for_a_new_ci
         assert got[lv][6] == seeds[lv][6], f"{CAT.LEVEL_NAMES[lv]}: layout 6 took a record from the old table"
     assert got[0][4] == (1404, "NTK"), f"the player's old record on layout 4 was not moved in: {got[0][4]}"
     assert all(got[lv][4] == seeds[lv][4] for lv in range(1, NL)), "it went to more than its career's level"
+
+
+def test_a_phase_1_battery_keeps_runway_27s_records_and_gives_up_the_other_fours():
+    """(phase 2) tests/fixtures/fgt/battery_nt1.srm was written by the
+    phase-1 ROM (7a416fcf: layout 6 RUNWAY 27, layouts 7..10 still the old
+    revisits; record block $80 | 1, revisit-bests magic $80 | 1), with the
+    int29 fixture's contents. Powered on here: layout 6's records and both
+    careers' bests there are RUNWAY 27's own and are KEPT (a play-tester's
+    lap on the new circuit is not thrown away); layouts 7..10's records are
+    this build's seeds at every level and the careers' bests there cleared;
+    every other record and layout 11's bests as they were; the careers byte
+    for byte; nothing written until a save."""
+    f = FIXTURE.with_name("battery_nt1.srm")
+    spec = json.loads(f.with_suffix(".json").read_text())
+    old = Battery(f.read_bytes())
+    v1 = 0x80 | 1
+    assert lrec_believed(old.lblock(), v1) and not lrec_believed(old.lblock(), CAT.LREC_VERSION)
+    assert old.rv_bests(0)[0] == v1, "the fixture's revisit block is not the phase-1 ROM's"
+    was = lrec_tables(old.lblock())
+    assert was[0][6] == tuple(spec["records"]["0,6"]) and was[1][6] == tuple(spec["records"]["1,6"])
+    expect = {int(k): tuple(v if i in (0, 5) else 0 for i, v in enumerate(c["rv"]))
+              for k, c in spec["careers"].items()}
+    assert expect[0][0] == 2106 and expect[0][5] == 2111 and expect[0][1:5] == (0,) * 4
+    new = check_migrated(old, "phase-1 fixture", expect_rv=expect, was_new=(6,), version=v1)
+    got = lrec_tables(new.lblock())
+    assert got[0][6] == (1506, "NTK") and got[1][6] == (1606, "QQQ"), "RUNWAY 27's records were not kept"
+    assert got[0][8] != (1508, "NTK") and got[3][10] != (1710, "NTK"), "an old revisit's record survived"
+    assert got[0][2] == (1502, "NTK") and got[0][11] == (1511, "NTK")
 
 
 @pytest.mark.parametrize("name", ["superforge_gt_int26_1dd7094b.srm", "superforge_gt_libswap3_4b48ef53.srm"])

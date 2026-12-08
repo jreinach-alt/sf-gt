@@ -771,9 +771,13 @@ assert all(len(r) == RB_N and all(0 <= e < 128 for e in r) and list(r) == sorted
 # on HARD (until int22 none: the record §7 "int22" 4). (Exempt, a
 # 4.3 s mistake cost the ceiling car STREET CUP 1 by 0.12 s; with HARD's row
 # it won by 3.15 and the quickest reach car was still 2nd: the record §7.)
-ALL_OUT_TRACKS = (2, 8)           # NEON HARBOR, both visits (revisits: layout 8).
-                                  # (new tracks: not RUNWAY 27 — its corridor is
-                                  # open concrete between cones, nothing to ride)
+ALL_OUT_TRACKS = (2,)             # NEON HARBOR (its revisit, layout 8, is MAPLE
+                                  # KNOT now). (new tracks: none of the five —
+                                  # RUNWAY 27's corridor is open concrete between
+                                  # cones, nothing to ride; on SEVEN ARCHES and
+                                  # MAPLE KNOT the bracket's drivers already lose
+                                  # time to the walls and hedges, they do not
+                                  # ride them; the dam's edge is water)
 
 # name, track LAYOUT (revisits: 0..5 a circuit's first visit, 6 + c circuit
 # c's revisit — art/fgt/tracks/track_defs.py; every circuit is held twice, the

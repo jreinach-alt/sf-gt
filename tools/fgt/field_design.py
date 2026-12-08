@@ -102,8 +102,7 @@ START_COST = {
     # corridor is 128 texels of open concrete: nobody is held up). The default
     # is kept: with 0.7 the window opens downward to 47.41 and the pole car in
     # it, 48.02, does not move — docs/fgt/design.md "new tracks, phase 1")
-    (5, False): 2.5, (7, False): 4.7, (8, False): 1.7, (9, False): 2.1,
-    (10, False): 4.1, (11, False): 4.55,
+    (5, False): 2.5, (11, False): 4.55,
     # HARD: the earnings model's build, by its quickest driver
     # (int10, the gearing's rows: HARD ROOKIE CUP 1, the plausible SPARRA RS 2nd by 0.85 s
     # to a 50.20 pole car: 2 x (50.20 - 47.53) + 0.85; ROOKIE CUP 2, 2nd by 0.72 s to
@@ -117,15 +116,16 @@ START_COST = {
     # behind it); 2.0 -> 35.48, won by 1.70, stock 3rd; 2.5 -> 35.65, won by
     # 2.90 (1.45 s of cost), the stock car 4th — the one that keeps both rows)
     (0, True): 6.2, (1, True): 4.5, (2, True): 2.2, (3, True): 2.8, (4, True): 6.5,
-    (5, True): 2.6, (7, True): 8.8, (8, True): 1.3, (9, True): 2.5,
-    (10, True): 3.9, (11, True): 2.6,
+    (5, True): 2.6, (11, True): 2.6,
+    # (new tracks, phase 2: events 6..10 race new circuits — the revisits'
+    # measured costs went with them; START_COST_DEFAULT until theirs are measured)
 }
 # ...and a reach car's (the class car's two-part build, or NEON HARBOR's
 # quickest reach car), by its quickest driver (int14: the GRAND FINAL's,
 # the AEGIR LM with QUALI MAP and VENTURI FLOOR (late), 2nd by 0.25 s to the
 # same 59.73 pole car: 6 x (59.73 - 59.05) + 0.25)
-REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2, 7: 1.4, 8: 1.2, 9: 3.4,
-              10: 5.6, 11: 4.33}       # (new tracks: 6, RUNWAY 27 — not measured: the default)
+REACH_COST = {0: 0.4, 1: 0.0, 2: 1.0, 3: 1.4, 4: 1.2, 5: 0.2,
+              11: 4.33}                # (new tracks: events 6..10 — not measured: the default)
 START_COST_DEFAULT = 3.5
 
 
@@ -140,7 +140,7 @@ LEAD_MIN = 0.008         # the pole car this much quicker a lap than the stock c
 TARGETS = (0.040, 0.065, 0.010, 0.035)
 SPACE = 0.012            # cars on the grid next to each other at least this far apart a lap
 PASSABLE = 0.97          # of the stock car's top speed, at most (int8: cars 3 and 4 on FLAT_TRACKS)
-FLAT_TRACKS = (3, 4, 9, 10)   # RED MESA, SAKURA RING (both visits): the pair rule's flat-out circuits (int6's measure)
+FLAT_TRACKS = (3, 4)          # RED MESA, SAKURA RING: the pair rule's flat-out circuits (int6's measure; new tracks: their revisits, layouts 9 and 10, are gone)
 PASSABLE_ALLOUT = 1.06   # ...on an ALL-OUT circuit, where every driver uses all of it (int8: everywhere)
 ALLOUT_WIN = 0.5        # NEON HARBOR: every reach car behind the pole car at the flag by this
 
@@ -243,8 +243,9 @@ LEADERS = {
 # designer's unchanged: raced, the mistake race won by 1.40, clean by 2.38,
 # the stock car 2nd with the leader +2.00 (the record §7 "int22" 5).
 LEADER_CHANGES = {(0, True): (2, 0, 19), (1, True): (1, 2, 5), (11, True): (6, 2, 30),
-                  (11, False): (6, 2, 30), (10, False): (7, 1, 11), (1, False): (1, 2, 5)}
-LEADER_BY_RACE = {(11, False), (10, False), (1, False)}
+                  (11, False): (6, 2, 30), (1, False): (1, 2, 5)}
+# (new tracks, phase 2: (10, False) — WORLD GP 2 on PINE RIDGE's revisit — went with it)
+LEADER_BY_RACE = {(11, False), (1, False)}
 PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace order
 # ...but where the designed passes do not happen the grid is the pace order
 # (car 4, car 3, car 2, car 1) and nobody is designed to pass: on SAKURA RING
@@ -258,7 +259,7 @@ PACE_CARS = (3, 4, 1, 2)        # the grid's cars 1..4 in their designed pace or
 # GP 1 (RED MESA, the dry wash on dirt: parked, car 1 — designed 40.85 a lap,
 # 4.3 % the quicker — sat behind car 2 all five laps and finished 0.3 s behind
 # it, its laps 42.80 against car 2's 42.53)
-NO_PASS = (4, 10)        # (revisits) SAKURA RING, both visits
+NO_PASS = (4,)           # SAKURA RING (new tracks: its revisit, layout 10, is gone)
 # (new tracks: NORMAL PRO TROPHY 1 on RUNWAY 27 — raced whole twice with the
 # pair field [(2, 3, 3, 27), (4, 2, 0, 11), (5, 1, 5, 24), (6, 0, 2, 17), (5, 2,
 # 7, 29)], the player 2nd and 1st: car 3, 2.5 % a lap the quicker alone
@@ -266,7 +267,8 @@ NO_PASS = (4, 10)        # (revisits) SAKURA RING, both visits
 # both races, lapping 55.03; MIDDLE and INSIDE are 15 texels apart for 20
 # cells on 12 % of this lap. Parked, it is past by the first line. HARD's
 # pairs both passed)
-NO_PASS_EVENTS = ((1, False), (3, False), (9, False), (6, False))
+# (phase 2: (9, False) was WORLD GP 1 on RED MESA's revisit — gone with it)
+NO_PASS_EVENTS = ((1, False), (3, False), (6, False))
 
 
 def no_pass(track: int, e=None, hard: bool = False) -> bool:
