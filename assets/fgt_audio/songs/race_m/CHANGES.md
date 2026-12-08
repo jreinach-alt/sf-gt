@@ -137,6 +137,91 @@ hook's sixteenths carried an onset). With one fast envelope every note was a plu
 1.00) and the slide was 7 dB down by the end of its beat. So the short notes take the fast one
 and the accent, the slide and the held notes the slow one.
 
+## The held notes' start (the owner's note on the guitar version)
+
+The owner chose the guitar version and added: "the long held lead synth now definitely starts a
+bit harsh." This is what was measured, what was found and what was changed. Only the start of
+the high notes that ring on changed; every other note of the song is the same sample, envelope
+and level.
+
+**What was measured.** The first 100 ms of every kind of note in a lead role, in the race song
+and both stings, each channel alone through the real driver: the level in 2 and 5 ms steps, whole
+band and in 2 to 5, 5 to 8 and 8 to 12 kHz, against the same note's level from 100 ms on.
+
+| note | 5 to 12 kHz, the loudest 5 ms of the first 50 | over the note's own sustain | |
+|---|---|---|---|
+| **the accent** (the high E, held 300 ms, the bright sample ringing on) | **−40.9 dBFS** | **+11.6 dB** | 30 ms of it, then gone within 6 ms |
+| **the win's held notes** (its accent, and the last high A, 0.95 s) | **−39.1 dBFS** | **+9.2 dB** | the same shape |
+| the slide's first note (E4, the bright sample ringing on) | −62.8 dBFS | +4.1 dB | nothing up there |
+| the slide on the damped colour, the lose's long notes | −68.0, −62.6 dBFS | −5.9, +3.2 dB | nothing up there |
+| the short bright notes (plucks, 140 ms) | −43.6 dBFS | +16.6 dB | a pluck: the note is over in 140 ms |
+| the quiet double on G | the hook's figures, 13.6 dB lower | | |
+| the chord stab (the acid tone, 134 ms; not changed since the first version) | −51.4 dBFS | +27.9 dB | short, not a lead, and as the owner first heard it |
+
+In no band does any held note's whole-band level jump at its start (the accent's first 2 ms are
+within 1.4 dB of its level 100 ms on), and none starts with a click. What the high ringing notes
+have and no other held note has is a burst at the top: on the accent, 5 to 8 kHz at −42 to
+−47 dBFS and 8 to 12 kHz at −44 to −48 dBFS for the note's first 28 ms, and then, within three
+2 ms steps, −53 and −66 dBFS for the rest of the note. The acid synth's accent had 7 to 20 dB
+less at 8 to 12 kHz in those 28 ms, and what it had fell away smoothly.
+
+**Why.** The library's guitar sample is a 47 ms picked attack followed by a loop. The attack
+carries upper partials for all of its length (4 to 8 kHz at the stored pitch, 24 to 29 dB under
+the sample's peak) and the loop has almost none (31 and 44 dB under): at the loop point the top
+of the tone stops. The accent plays the sample 1.32 times faster and the win's last note 1.76
+times, so there the attack's top lies at 5 to 14 kHz and lasts 36 and 27 ms. On a short note
+that is the pluck. On a note that is held, it is a bright start that switches to a round tone:
+"starts a bit harsh". Lower down (the slide starts on E4, 0.66 times the stored pitch) the same
+partials lie at 2.5 to 5 kHz and are part of how the note is found under an engine.
+
+**The change.** One more sample of the same tone, `gtr_ring` (`tools/fgt/guitar_voices.py`
+`soften`): `gtr_bright` with the top of its attack brought down onto the loop's own level. Above
+4.2 kHz at the stored pitch, what the attack has over the loop is cut to 15 % at the note's
+first instant and falls to nothing by the loop point; under 3.2 kHz nothing changes; the loop is
+the same loop and the level is the same. A bright note that rings on takes it if it is C5 or
+higher (`@gh`): the race's accent, and in the win the accent, the slide's E and the last held
+A. The slide in the race (from E4) and every short note keep the samples they had. With the
+softened sample on the low slide too, the detector lost the slide's first note more often under
+the busiest engine (5 of 7 against 3 of 7), so it was kept to the high notes. A slower attack
+on the envelope (6 and 10 ms) was tried as well and not used: the note's whole-band start was
+level already, so it had nothing to fix.
+
+**Before and after** (channel A alone, the real driver; 2 ms steps from the sample at which each
+note begins to sound):
+
+| the accent (the high E), 16 a pass | before | after |
+|---|---|---|
+| 5 to 8 kHz, the first 28 ms | −42 to −47 dBFS, then a 6 dB step down | −48 to −51 dBFS, easing to −53 |
+| 8 to 12 kHz, the first 28 ms | −44 to −48 dBFS, then an 18 dB step down | −57 to −66 dBFS, no step |
+| 5 to 12 kHz, the loudest 5 ms of the first 50 | −40.9 dBFS, +11.6 dB over the sustain | −48.4 dBFS, +4.2 dB |
+| the first 20 ms' share of energy in 5 to 12 kHz | −20.3 dB | −27.7 dB (the sustain: −30.6; the acid accent's start: −14.3) |
+| 2 to 5 kHz, the loudest 5 ms of the first 50 | −33.9 dBFS | −34.0 dBFS |
+| whole band, the loudest 2 ms over the sustain | +1.4 dB | +1.3 dB |
+| the note from 100 ms on: level, 2 to 5 kHz | −22.1, −36.9 dBFS | −22.1, −36.9 dBFS |
+
+| the win's last held note (the high A) | before | after |
+|---|---|---|
+| 8 to 12 kHz, its first 22 ms | −44 to −48 dBFS | −54 to −58 dBFS |
+| 5 to 12 kHz, the loudest 5 ms of the first 50 (its two held notes) | −39.1 dBFS, +9.2 dB over the sustain | −42.5 dBFS, +5.9 dB |
+
+**Against the engine, after** (the same audition; the level rows are unchanged):
+
+| | BISON V8 | SPARRA RS | HALCYON C | MERIDIAN GT | AEGIR LM |
+|---|---|---|---|---|---|
+| hook over engine while a note sounds, A-weighted dB | +7.5 | +3.5 | +5.5 | +2.7 | +4.1 |
+| hook notes found in hook + engine (recall / precision) | 0.98 / 0.95 | 0.92 / 0.98 | 0.93 / 0.96 | 1.00 / 0.95 | 0.93 / 0.99 |
+| ... before this change | 0.99 / 0.95 | 0.95 / 0.98 | 0.95 / 0.96 | 1.00 / 0.95 | 0.95 / 0.99 |
+| ... the acid synth | 0.99 / 0.94 | 0.88 / 0.99 | 0.96 / 0.98 | 1.00 / 0.95 | 0.90 / 0.98 |
+| recall with the hook at level 0 / 1 / 2 | 0.96 / 0.97 / 1.00 | 0.78 / 0.92 / 1.00 | 0.96 / 0.90 / 0.95 | 1.00 / 1.00 / 1.00 | 0.87 / 0.90 / 1.00 |
+
+The hook stands as far over each engine as it did. The recall figures are 0.00 to 0.03 lower
+than before the change and within 0.03 of the acid synth's under every engine (0.95 of the
+notes over the five, as the acid synth had). No accent is among the notes lost: the notes that
+changed sides are at steps 6, 16, 24 and 26, none of them an accent and none on the new sample;
+they are the same sample, envelope and level in both builds. The detector sets its threshold
+from the strongest onsets of the whole mix, so a change to the accents moves it for every note:
+a figure from it is good to about 0.03.
+
 ## The song
 
 137.8 BPM (`#ZenLen 208`, `#Timer 67`: a tick is 8.375 ms, a sixteenth 13 ticks), straight
@@ -160,9 +245,10 @@ same notes all the way round:
   slides through it, and both come home on the same downbeat (the next A). Nothing is
   synchronised to the car.
 
-**One guitar, two samples.** `@gm` is the guitar damped; `@go` and `@gs` are the bright sample,
-plucked and ringing on (`tools/fgt/guitar_voices.py`, `../../library/README.md`; above). Which
-notes take the bright sample is the hook's colour, and the form:
+**One guitar.** `@gm` is the guitar damped; `@go` and `@gs` are the bright sample, plucked and
+ringing on; `@gh` is the bright sample with its start softened, for the accent
+(`tools/fgt/guitar_voices.py`, `../../library/README.md`; above). Which notes take the bright
+tone is the hook's colour, and the form:
 
 | level | notes on the bright sample |
 |---|---|
@@ -195,15 +281,16 @@ turns through the flat third and the flat second (C, B flat) back to A.
 | voice | file | BRR bytes | used for |
 |---|---|---|---|
 | guitar, damped | `../../library/gtr_muted.wav` | 882 | the hook's damped notes and (ringing on) its slides; the lose's lead |
-| guitar, bright | `../../library/gtr_bright.wav` | 882 | the hook's bright notes, its accent and its slides; the win's lead |
+| guitar, bright | `../../library/gtr_bright.wav` | 882 | the hook's bright notes and its slides; the win's lead |
+| guitar, bright, a softened start | `../../library/gtr_ring.wav` | 882 | the high notes that ring on: the hook's accent; the win's accent, slide and last note |
 | acid synth, muted | `../../library/acid_muted.wav` | 324 | the bass |
 | chord stab | `../../library/acid_stab.wav` | 1,440 | a minor-seventh chord of the acid tone, written on its root |
 | kick | `../../library/acid_kick.wav` | 1,152 | four on the floor |
 | closed hat | `../../library/closed_hat.brr` | 1,530 | hats; its entry also carries the noise generator for the open hat |
 | the game's clap | `../../samples/clap.wav` | 0 | claps (resident with the effects) |
-| **total** | | **6,210** | with the instrument entries the tool counts 6,266 B |
+| **total** | | **7,092** | with the instrument entries the tool counts 7,156 B |
 
-The two `gtr_*.wav` are derived voices, made from one library sample (`electric_guitar.brr`) by
+The three `gtr_*.wav` are derived voices, made from one library sample (`electric_guitar.brr`) by
 `tools/fgt/guitar_voices.py`; the three `acid_*.wav` the song still loads are derived voices,
 made from two library samples (`synth_bass.brr`, `kick.brr`) by `tools/fgt/acid_voices.py`. Both
 scripts work the way `tools/fgt/library_voices.py` makes the title's: decoded, overdriven
@@ -216,7 +303,8 @@ in the library and is no longer loaded.)
 and no filter: either changes how loud a note is, never its spectrum. The two guitar samples are
 level with each other (a bright note is within a decibel of the same note damped) and differ in
 colour by 4 to 8 dB above 2 kHz; the damped voice's envelope then makes it short. The two cost
-1,764 B together, what the synth's bright sample alone cost.
+1,764 B together, what the synth's bright sample alone cost (`gtr_ring`, the bright sample
+with its start softened, is another 882 B).
 
 ## Channels
 
@@ -272,12 +360,12 @@ rest (the game brings a new song's level up over its first quarter of a second).
 ```
 $ python3 tools/fgt/audio_banks.py check songs/race_m songs/race_m:win_race_m songs/race_m:lose_race_m --effects race
 song         common      song    echo     free
-race_m        22465      1604   14336    22803
-win_race_m    22465       524   14336    23883
-lose_race_m    22465       224   14336    24183
+race_m        23355      1592   14336    21925
+win_race_m    23355       520   14336    22997
+lose_race_m    23355       224   14336    23293
 (free = 65536 - driver 4328 - common - song - echo; the least allowed is 512)
-the effects take 16199 B of common data; the bank's songs' own samples (with their instrument entries) take 6266 B
-with the bank's largest song data + echo (15940 B) and the 512 B margin there is room for 28557 B of the songs' own samples; +22291 B
+the effects take 16199 B of common data; the bank's songs' own samples (with their instrument entries) take 7156 B
+with the bank's largest song data + echo (15928 B) and the 512 B margin there is room for 28569 B of the songs' own samples; +21413 B
 tad-compiler check: Project is valid and will fit in audio-RAM
 FITS
 ```

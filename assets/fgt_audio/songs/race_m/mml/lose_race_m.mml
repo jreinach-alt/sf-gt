@@ -22,6 +22,7 @@
 @gc gtr_muted adsr 15 4 6 11
 @go gtr_bright adsr 15 4 5 15
 @gs gtr_bright adsr 15 4 6 11
+@gh gtr_ring adsr 15 4 6 11
 @bs acid_muted adsr 15 7 6 19
 @st acid_stab adsr 15 4 6 18
 @k kick

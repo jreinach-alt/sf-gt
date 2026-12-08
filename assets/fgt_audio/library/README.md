@@ -161,7 +161,7 @@ script's header says why each step.
 The owner found the acid synth's bright accent too sharp. In this version
 the hook is played on an electric guitar (the bass and the chord stab are
 still the acid tone above; `acid_bright.wav` is no longer loaded by the
-song and is kept for the comparison). The two voices are derived from one
+song and is kept for the comparison). The three voices are derived from one
 of the swap's files above, `electric_guitar.brr` (the same provenance:
 computed from numbers, nothing sampled), by `tools/fgt/guitar_voices.py`
 (numpy and the standard library, no random source; re-running it reproduces
@@ -176,12 +176,18 @@ onto the 500 Hz grid with its picked attack and a one-cycle loop, and puts
 it through a soft saturation (`tanh`, 8x oversampled, band-limited): the
 string picked hard. `gtr_bright` is that tone; `gtr_muted` is the same
 samples through one low-pass pole (the string damped). There is no filter
-sweep and no resonance in either. The script's header says why each step.
+sweep and no resonance in either. `gtr_ring` is `gtr_bright` with the top of
+its picked attack brought down onto the loop's level: the library's attack
+carries upper partials for its whole 47 ms and the loop has none, so a high
+note that is held started bright and switched to round 30 ms in (the owner:
+"starts a bit harsh"); the notes that ring on high take this sample. The
+script's header says why each step.
 
 | file | bytes | md5 | from | what was done | library confidence |
 |---|---|---|---|---|---|
 | `gtr_muted.wav` | 3,180 | `77b0453fe09ff1c7c71acc87d4f2f890` | `electric_guitar.brr` | re-pitched 250 to 500 Hz with its attack, one-cycle loop; soft saturation (`tanh`, drive 3); one low-pass pole at 1.5 kHz (882 B of BRR) | |
 | `gtr_bright.wav` | 3,180 | `ff39a4be1bae31e8a39809a1844e14c1` | `electric_guitar.brr` | the same, without the low-pass; stored 4 dB under the ceiling so the two are level (882 B of BRR) | |
+| `gtr_ring.wav` | 3,180 | `42c09f7368e338776c869f1c4bffc3ca` | `electric_guitar.brr` | `gtr_bright` with its attack softened above 3.2 to 4.2 kHz (at the stored pitch): what the attack has over the loop there is cut to 15 % at the first instant and to nothing by the loop point; the loop is the same (882 B of BRR) | |
 
 `tests/test_fgt_audio_banks.py` holds every file in the four tables to its
 checksum.

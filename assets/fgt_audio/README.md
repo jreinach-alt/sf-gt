@@ -280,7 +280,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
-| `race_m` | race | `race_m` / `win` / `lose` | 22,465 | 1,604 / 524 / 224 | 14,336 / 14,336 / 14,336 | 22,803 / 23,883 / 24,183 |
+| `race_m` | race | `race_m` / `win` / `lose` | 23,355 | 1,592 / 520 / 224 | 14,336 / 14,336 / 14,336 | 21,925 / 22,997 / 23,293 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -288,10 +288,10 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
-With the preview's ninth bank, `race_m`: 360,589 B compiled, 122,718 B in
-ROM (24.8 KB more compiled, 8.2 KB more of ROM: the bank's effects are
+With the preview's ninth bank, `race_m`: 361,463 B compiled, 123,592 B in
+ROM (25.7 KB more compiled, 9.0 KB more of ROM: the bank's effects are
 bytes the other race banks already hold). Windows 1-2 are full and 121-124
-hold 57,445 of their 131,072 B; no window, size or mapping changes.
+hold 58,319 of their 131,072 B; no window, size or mapping changes.
 
 
 | | |

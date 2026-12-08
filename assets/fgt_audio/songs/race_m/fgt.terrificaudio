@@ -54,7 +54,20 @@
    "first_octave": 3,
    "last_octave": 5,
    "envelope": "adsr 15 4 5 15",
-   "comment": "the same guitar left to ring: the accent and the hook's bright notes (tools/fgt/guitar_voices.py)"
+   "comment": "the same guitar, a pluck: the hook's short bright notes (tools/fgt/guitar_voices.py)"
+  },
+  {
+   "name": "gtr_ring",
+   "source": "../../library/gtr_ring.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 4 6 11",
+   "comment": "the same guitar ringing on, its start softened: the accent, the slides and the held notes (tools/fgt/guitar_voices.py)"
   }
  ],
  "samples": [

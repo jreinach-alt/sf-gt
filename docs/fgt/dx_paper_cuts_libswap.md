@@ -849,3 +849,39 @@ As before.
 Two new derived samples and a re-voiced lead: `check`, `report`, `export`
 and `make forge_gt` ran as documented; the library test wanted only the two
 README rows.
+
+## neon harbor acid song, variant v3b: the held notes' start (2026-12-07)
+
+The owner picked the guitar version and found its held lead note "starts a
+bit harsh". A third guitar sample with its attack's top softened, for the
+high notes that ring on (`songs/race_m/CHANGES.md`). Audio data only.
+
+### A library sample's attack and its loop can differ by 7 to 17 dB at the top (surprise, MEDIUM)
+
+The library guitar's 47 ms attack carries upper partials all the way through
+and its loop has almost none, so the tone's top switches off at the loop
+point. Nothing in the library's manifest or the swap's notes says so, and
+level measures do not show it: the note's level is flat. It took a band by
+band look at the first 50 ms in 2 ms steps to see it. Every derived voice
+that keeps a library attack and is held on a high note has this to check.
+A line in the library README ("the attack's spectrum is not the loop's:
+look at the join before holding a note") would have pointed at it.
+
+### The onset detector's recall is good to about 0.03 (surprise, LOW)
+
+The audition's detector sets its threshold from the strongest onsets of the
+whole mix. Softening sixteen accents moved the recall of notes that were
+sample for sample unchanged (0.95 to 0.92 under one engine). Worth knowing
+before reading a 0.02 difference between two builds as a loss.
+
+### Two renders of the same notes are not sample-identical (surprise, LOW)
+
+`fgt-render` of the same channel from two banks that differ in one sample
+keys some unchanged notes one output sample apart, so a subtraction of the
+two renders shows differences 16 dB under the notes on notes that did not
+change. Compare levels and spectra, not waveforms.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Again: a heredoc edit after any other command, and any line that both runs
+a script and names git.

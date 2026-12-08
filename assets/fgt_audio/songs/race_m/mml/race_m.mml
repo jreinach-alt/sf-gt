@@ -19,13 +19,15 @@
 ; and both come home on the same downbeat (the next A).  v1 and v2 alternate: the split
 ; and the merge.  The high E, pushed a sixteenth ahead of beat four, is the one accent.
 ;
-; ONE GUITAR, TWO SAMPLES.  The tone is the library's clean electric guitar picked
-; hard (a soft saturation).  @go is that tone, a pluck; @gs the same sample ringing on
-; (the accent, the slide); @gm is the same tone damped: one low-pass pole and a short
-; envelope, the heel of the hand on the strings (tools/fgt/guitar_voices.py).  @gc is
-; the damped sample ringing on, for the slides.  The hook's colour is which notes take
-; the bright sample:  level 0  the accent only;  level 1  the accent and the C;
-; level 2  every note but three.  The phrase never changes; its colour does.
+; ONE GUITAR.  The tone is the library's clean electric guitar picked hard (a soft
+; saturation).  @go is that tone, a pluck; @gs the same sample ringing on (the slide);
+; @gh the same tone with the top of its pick softened, ringing on: the accent, whose
+; high E would otherwise start harsh (the pick lands at 5 to 12 kHz up there).  @gm is
+; the tone damped: one low-pass pole and a short envelope, the heel of the hand on the
+; strings (tools/fgt/guitar_voices.py).  @gc is the damped sample ringing on, for the
+; slides.  The hook's colour is which notes take the bright tone:  level 0  the accent
+; only;  level 1  the accent and the C;  level 2  every note but three.  The phrase
+; never changes; its colour does.
 ;
 ;   bars  1- 4  A   kick, hook (level 0), off-beat hats; the bass from bar 3
 ;   bars  5- 8  A'  claps on two and four, the hats' sixteenth; hook level 1
@@ -58,6 +60,7 @@
 @gc gtr_muted adsr 15 4 6 11
 @go gtr_bright adsr 15 4 5 15
 @gs gtr_bright adsr 15 4 6 11
+@gh gtr_ring adsr 15 4 6 11
 @bs acid_muted adsr 15 7 6 19
 @st acid_stab adsr 15 4 6 18
 @k kick
@@ -67,15 +70,15 @@
 @oh hat_closed adsr 15 7 7 27
 
 ; ---- the hook: h<version><level>, two bars each
-!h10 @gm o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
-!h11 @gm o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
-!h12 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @go e%8 r%57
-!h20 @gm o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 @gc V-72 e%13 & {e a}%51 r%1 V+72
-!h21 @gm o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 @gc V-72 e%13 & {e a}%51 r%1 V+72
-!h22 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gs V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @gs V-23 e%13 & {e a}%51 r%1 V+23
+!h10 @gm o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
+!h11 @gm o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 e%8 r%57
+!h12 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @go e%8 r%57
+!h20 @gm o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 o5 c%10 r%3 o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 @gc V-72 e%13 & {e a}%51 r%1 V+72
+!h21 @gm o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 o4 a%20 r%19 @go o5 c%10 r%3 @gm o4 a%20 r%6 g%22 r%4 e%22 r%4 g%10 r%3 @gc V-72 e%13 & {e a}%51 r%1 V+72
+!h22 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gh V-23 V+12 o5 e%36 V-12 r%3 V+23 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @gs V-23 e%13 & {e a}%51 r%1 V+23
 ; ---- the same at level 2 for the quiet double on G (its accent and its ringing notes in proportion)
-!g12 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gs V-5 V+3 o5 e%36 V-3 r%3 V+5 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @go e%8 r%57
-!g22 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gs V-5 V+3 o5 e%36 V-3 r%3 V+5 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @gs V-5 e%13 & {e a}%51 r%1 V+5
+!g12 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gh V-5 V+3 o5 e%36 V-3 r%3 V+5 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @go e%8 r%57
+!g22 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%43 @gh V-5 V+3 o5 e%36 V-3 r%3 V+5 @gm d%10 r%3 c%10 r%3 @go o4 a%20 r%19 o5 c%10 r%3 @gm o4 a%20 r%6 @go g%22 r%4 e%22 r%4 @gm g%10 r%3 @gs V-5 e%13 & {e a}%51 r%1 V+5
 ; ---- the bass, one bar on A
 !bx @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%35 a%17 r%9
 !by @bs r%26 o2 a%17 r%35 a%10 r%3 o3 a%9 r%30 o2 a%17 r%22 g%10 r%3 a%17 r%9
