@@ -107,33 +107,46 @@ def words(b: bytes) -> tuple:
 # =============================================================================
 # The layouts, as the tools define them
 # =============================================================================
-def test_layout_6_is_a_new_circuit_and_7_to_10_are_still_revisits():
-    """The definitions: twelve layouts; 0..5 the first visits; 6 RUNWAY 27, its
-    own circuit; 7..10 old revisits of circuits 1..4 (until phase 2); 11
-    GRAND CIRCUIT reversed. Nothing is the sixth circuit's revisit."""
+def test_layouts_6_to_10_are_five_new_circuits_and_11_is_the_reverse():
+    """The definitions: twelve layouts; 0..5 the first circuits; 6..10 five
+    new circuits, each its own (RUNWAY 27, ICE MIRROR, MAPLE KNOT, GREYWALL
+    DAM, SEVEN ARCHES); 11 GRAND CIRCUIT reversed, the one revisit left. And
+    what each layout's record tells the kernel (fgt_track<t>_meta.inc, the
+    bytes main.asm's fgt_lparam_tab is built from): RUNWAY 27 strict gates,
+    cones and a reach of 76; GREYWALL DAM water; SEVEN ARCHES the cobble
+    profile; ICE MIRROR the ice profile and a reach of 56 (its 44-texel
+    corridor); every first circuit and layout 11 as they always were."""
     assert len(track_defs.TRACKS) == 12
-    assert CAT.LAYOUT_CIRCUIT == [0, 1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5]          # old revisit: 7..10
-    assert CAT.TRACK_NAMES[LAYOUT] == CAT.CIRCUIT_NAMES[6] == "RUNWAY 27"
-    assert CAT.TRACK_NAMES[7] == "PINE RIDGE REVISIT" and CAT.TRACK_NAMES[11] == "GRAND CIRCUIT REVISIT"
+    assert CAT.LAYOUT_CIRCUIT == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 5]
+    assert CAT.CIRCUIT_NAMES[6:] == ["RUNWAY 27", "ICE MIRROR", "MAPLE KNOT", "GREYWALL DAM", "SEVEN ARCHES"]
+    assert CAT.TRACK_NAMES[6:11] == CAT.CIRCUIT_NAMES[6:] and CAT.TRACK_NAMES[11] == "GRAND CIRCUIT REVISIT"
     assert len(CAT.CIRCUIT_NAMES) == CAT.N_CIRCUITS == 11 and len(set(CAT.CIRCUIT_NAMES)) == 11
-    assert CAT.N_FIRST == 6 and CAT.NEW_LAYOUTS == tuple(sorted(track_defs.WIRED)) == (6,)
+    assert CAT.N_FIRST == 6 and CAT.NEW_LAYOUTS == tuple(sorted(track_defs.WIRED)) == (6, 7, 8, 9, 10)
+    assert [CAT.EVENTS[e][1] for e in range(6, 12)] == [6, 10, 8, 9, 7, 11]
     t = track_defs.TRACKS[LAYOUT]
     assert t["strict"] and t["cones"] and t["half"] == 64.0 and not t["revisit"]
-    f = N.Floor(LAYOUT)
-    assert f.reach == 76 and f.lflags == 3 and f.circuit == 6, (f.reach, f.lflags, f.circuit)
+    S_, C_, W_ = 1, 2, 4                           # forge_gt.inc LPF_STRICT / _CONES / _WATER
+    want = {6: (76, S_ | C_, 0), 7: (56, 0, 2), 8: (40, 0, 0), 9: (40, W_, 0), 10: (40, 0, 1)}
     for lay in range(12):
-        if lay != LAYOUT:
-            g = N.Floor(lay)
-            assert g.reach == 40 and g.lflags == 0 and not g.cones(), lay
+        g = N.Floor(lay)
+        phys = g.eq[f"FGT_TRACK{lay}_PHYS"]
+        assert (g.reach, g.lflags, phys) == want.get(lay, (40, 0, 0)), (lay, g.reach, g.lflags, phys)
+        assert g.circuit == CAT.LAYOUT_CIRCUIT[lay]
+        assert bool(g.cones()) == (lay == 6)
+        assert bool((g.surf == 8).any()) == (lay == 9), f"layout {lay}: water on the floor"
+        if phys:                                   # a profile's road has no dirt: the dirt row is tarmac's
+            assert not (g.surf == 7).any(), f"layout {lay}: dirt on a {CAT.PROFILES[phys]} layout"
+    assert CAT.track_profile(7) == CAT.PROFILES.index("ice") and CAT.track_profile(10) == CAT.PROFILES.index("cobble")
 
 
 def test_every_layout_plays_one_of_the_six_race_songs():
-    """RUNWAY 27 races to NEON HARBOR's song; every other layout to its
-    circuit's (the generated FGT_LAYOUT<t>_SONGC rows main.asm builds
-    fgt_track_song from)."""
+    """The generated FGT_LAYOUT<t>_SONGC rows main.asm builds fgt_track_song
+    from: a first circuit and layout 11 their own; RUNWAY 27 NEON HARBOR's,
+    ICE MIRROR SAKURA RING's, MAPLE KNOT PINE RIDGE's, GREYWALL DAM RED
+    MESA's, SEVEN ARCHES SUNSET BAY's (docs/fgt/newtracks_spec.md §2)."""
     eq = D.equates(D.GEN / "fgt_game.inc")
     rows = [eq[f"FGT_LAYOUT{t}_SONGC"] for t in range(12)]
-    assert rows == [0, 1, 2, 3, 4, 5, 2, 1, 2, 3, 4, 5], rows                   # old revisit: 7..10
+    assert rows == [0, 1, 2, 3, 4, 5, 2, 4, 1, 3, 0, 5], rows
     assert eq["FGT_N_RACE_SONGS"] == 6
 
 
@@ -392,11 +405,12 @@ def test_the_owners_batteries_load_and_migrate(name):
     check_migrated(Battery(f.read_bytes()), name)
 
 
-def test_a_virgin_battery_saves_runway_27s_seed_at_every_level():
-    """A4: layout 6 has its own record row at all eleven levels — in the
-    battery, after a new career's first save: each the lap of the quickest
-    rival of that level's PRO TROPHY 1 field on RUNWAY 27's lines less the
-    model's three ticks (rec_seeds), and none the old revisit's seed."""
+def test_a_virgin_battery_saves_every_new_circuits_seed_at_every_level():
+    """A4: each new circuit (layouts 6..10) has its own record row at all
+    eleven levels — in the battery, after a new career's first save: each
+    the lap of the quickest rival of that level's field of the circuit's
+    event on its own baked lines less the model's three ticks (rec_seeds),
+    a plausible lap of that layout, and none a revisit's seed of old."""
     with Session() as s:
         s.g.boot_to_home(name="NTK")
         s.g.home_pick(5)
@@ -406,12 +420,19 @@ def test_a_virgin_battery_saves_runway_27s_seed_at_every_level():
     tabs, seeds = lrec_tables(bat.lblock()), seed_tables()
     assert tabs == seeds
     hows = rec_seeds.seeds()
-    for lv in range(NL):
-        ticks, who, how = hows[lv][LAYOUT]
-        assert "RUNWAY 27: PRO TROPHY 1" in how, how
-        assert 20 * 60 < ticks < 70 * 60, f"{CAT.LEVEL_NAMES[lv]}: a lap of {ticks} ticks on an 11,280-texel lap"
     old = {t: [v for v, _w in rec_seeds.PAST_SEEDS[t]] for t in rec_seeds.PAST_SEEDS}
-    assert tabs[0][LAYOUT][0] not in old[LAYOUT]
+    assert NEW == (6, 7, 8, 9, 10)
+    for lay in NEW:
+        name = CAT.CIRCUIT_NAMES[lay]
+        event = next(e for e, ev in enumerate(CAT.EVENTS) if ev[1] == lay)
+        for lv in range(NL):
+            ticks, who, how = hows[lv][lay]
+            assert f"{name}: {CAT.EVENTS[event][0]}" in how, how
+            assert 20 * 60 < ticks < 80 * 60, f"{CAT.LEVEL_NAMES[lv]}: a lap of {ticks} ticks on {name}"
+        assert tabs[0][lay][0] not in old.get(lay, []), f"{name}'s NORMAL seed is an old revisit's"
+        # quicker at each level up (the rivals are): the ladder is a ladder
+        laps = [tabs[lv][lay][0] for lv in range(NL)]
+        assert laps[-1] < laps[0], f"{name}: MAX 9X's seed is not quicker than NORMAL's: {laps}"
 
 
 # =============================================================================
@@ -421,10 +442,12 @@ def race_sym(name: str) -> dict:
     return next(p for p in play.load_map()["scenes"]["race"]["placements"] if p["sym"] == name)
 
 
-def test_the_events_page_names_runway_27():
-    """PRO TROPHY 1's detail strip on EVENTS — the BG3 text map in VRAM —
-    reads RUNWAY 27 (and ROOKIE CUP 1's still SUNSET BAY, WORLD GP 2's still
-    PINE RIDGE: an old revisit shows its circuit's name)."""
+def test_the_events_page_names_every_circuit():
+    """Each event's detail strip on EVENTS — the BG3 text map in VRAM — reads
+    its layout's circuit: the five new circuits by their own names (PRO
+    TROPHY 1 RUNWAY 27, PRO TROPHY 2 SEVEN ARCHES, PRO TROPHY 3 MAPLE KNOT,
+    WORLD GP 1 GREYWALL DAM, WORLD GP 2 ICE MIRROR) and none by the circuit
+    whose revisit its layout was; the GRAND FINAL still GRAND CIRCUIT."""
     with Session() as s:
         s.g.boot_to_home()
         s.g.poke_career(model=4, prog=11)
@@ -436,8 +459,11 @@ def test_the_events_page_names_runway_27():
     for e, text in enumerate(seen):
         name = CAT.CIRCUIT_NAMES[CAT.circuit(CAT.EVENTS[e][1])]
         assert name in text, f"event {e} ({CAT.EVENTS[e][0]}): {name!r} is not on its detail strip:\n{text}"
-    assert "RUNWAY 27" in seen[EVENT] and "SUNSET BAY" not in seen[EVENT]
-    assert "SUNSET BAY" in seen[0] and "PINE RIDGE" in seen[10]                 # old revisit: event 10
+    want = {6: "RUNWAY 27", 7: "SEVEN ARCHES", 8: "MAPLE KNOT", 9: "GREYWALL DAM", 10: "ICE MIRROR"}
+    was = {6: "SUNSET BAY", 7: "SAKURA RING", 8: "NEON HARBOR", 9: "RED MESA", 10: "PINE RIDGE"}
+    for e in want:
+        assert want[e] in seen[e] and was[e] not in seen[e], f"event {e}:\n{seen[e]}"
+    assert "SUNSET BAY" in seen[0] and "GRAND CIRCUIT" in seen[11]
 
 
 def sky_files(theme: int) -> tuple:
@@ -450,14 +476,15 @@ def sky_files(theme: int) -> tuple:
     return chr_, left, right, pal
 
 
-@pytest.mark.parametrize("event, theme", [(6, 6), (10, 1), (11, 5)],
-                         ids=["runway-27-its-own", "old-revisit-layout-7-pine-ridges", "the-final-grand-circuits"])
+@pytest.mark.parametrize("event, theme", [(6, 6), (7, 10), (8, 8), (9, 9), (10, 7), (11, 5)],
+                         ids=["runway-27", "seven-arches", "maple-knot", "greywall-dam", "ice-mirror",
+                              "the-final-grand-circuits"])
 def test_a_layout_shows_its_circuits_sky(event, theme):
     """The sky band as uploaded, against the converter's files for the
     layout's CIRCUIT: BG2's CHR and both halves of its map in VRAM, its two
-    palettes in CGRAM. RUNWAY 27 (layout 6) shows circuit 6's — not SUNSET
-    BAY's, which that layout showed as a revisit; layout 7 PINE RIDGE's
-    (an old revisit: until phase 2) and layout 11 GRAND CIRCUIT's."""
+    palettes in CGRAM. Each new circuit shows its own sky (themes 6..10, the
+    last three from the third sky window) and layout 11 GRAND CIRCUIT's;
+    and no new circuit's sky is another's."""
     layout = CAT.EVENTS[event][1]
     assert CAT.circuit(layout) == theme
     with N.Race(event=event, park=False) as r:
@@ -470,25 +497,50 @@ def test_a_layout_shows_its_circuits_sky(event, theme):
     assert got_chr == chr_, f"layout {layout}: the sky CHR in VRAM is not circuit {theme}'s"
     assert got_l == left and got_r == right, f"layout {layout}: the sky map in VRAM is not circuit {theme}'s"
     assert got_pal == pal, f"layout {layout}: the sky palettes in CGRAM are not circuit {theme}'s"
-    if event == EVENT:
-        assert got_chr != sky_files(0)[0][:len(got_chr)] or got_pal != sky_files(0)[3], \
-            "RUNWAY 27's sky is SUNSET BAY's"
+    for other in range(CAT.N_CIRCUITS):
+        if other != theme:
+            assert got_pal != sky_files(other)[3] or got_chr != sky_files(other)[0][:len(got_chr)], \
+                f"layout {layout}'s sky is circuit {other}'s"
 
 
-def test_runway_27s_minimap_is_its_own_line():
-    """The HUD's minimap tiles in the text layer's CHR (VRAM) are layout 6's
-    of the packed blob, and the picture they make is RUNWAY 27's centre line:
-    every waypoint's texel lands on a lit pixel or beside one (texel * 3 >> 8,
-    the place a car's dot takes), most of them on one."""
+@pytest.mark.parametrize("event", [6, 7, 8, 9, 10], ids=["runway-27", "seven-arches", "maple-knot",
+                                                         "greywall-dam", "ice-mirror"])
+def test_a_new_circuits_minimap_is_its_own_line_and_the_dots_ride_it(event):
+    """The HUD's minimap tiles in the text layer's CHR (VRAM) are the
+    layout's of the packed blob, and the picture they make is its centre
+    line at the layout's own scale (phase 2: (texel - origin) x multiplier
+    >> 8 — tracks_convert mini_params; MAPLE KNOT x 6, ICE MIRROR x 5, the
+    others x 4): every waypoint lands on a lit pixel or beside one, most on
+    one, and the line fills the map (36 px or more on its longer side — at
+    the world's scale MAPLE KNOT's was 20). And the DOT: the player's car
+    put at six waypoints round the lap, its minimap sprite (OAM entry 18)
+    is drawn over the pixel that waypoint has by the same rule — read from
+    OAM against the HUD's map origin."""
+    layout = CAT.EVENTS[event][1]
     eq = D.equates(D.GEN / "fgt_tracks.inc")
     slot, ntiles, cells = eq["FGT_MINI_SLOT"], eq["FGT_MINI_TILES"], eq["FGT_MINI_CELLS"]
+    meta = D.equates(D.ASSETS / f"fgt_track{layout}_meta.inc")
+    mul, ox, oy = (meta[f"FGT_TRACK{layout}_{k}"] for k in ("MMUL", "MOX", "MOY"))
+    assert mul > 3, f"layout {layout} is still drawn at the world's scale"
+
+    def px(v, o):
+        return min(cells * 8 - 1, (((v - o) & 4095) * mul) >> 8)
     blob = (D.ASSETS / "fgt_minis.bin").read_bytes()
-    mine = blob[LAYOUT * slot:(LAYOUT + 1) * slot]
-    with N.Race(event=EVENT, park=False) as r:
+    mine = blob[layout * slot:(layout + 1) * slot]
+    dots = []
+    with N.Race(event=event) as r:
         got = r.s.vram(race_sym("ES_V_FGT_TXT_CHR")["start"] + 96 * 8, ntiles * 16)
         path = r.floor.path
-    assert got == mine[:ntiles * 16], "the minimap tiles in VRAM are not layout 6's"
-    assert mine != blob[0:slot], "layout 6's minimap is SUNSET BAY's"
+        r.green()
+        base = None
+        for i in range(0, len(path), max(1, len(path) // 6)):
+            x, y, h = r.floor.waypoint(i)
+            r.put(x, y, h)
+            r.step(3)
+            o = r.s.oam()[18]
+            dots.append((i, o["x"], o["y"], px(x, ox), px(y, oy)))
+    assert got == mine[:ntiles * 16], f"the minimap tiles in VRAM are not layout {layout}'s"
+    assert all(mine != blob[t * slot:(t + 1) * slot] for t in range(12) if t != layout)
     cmap = mine[ntiles * 16:ntiles * 16 + cells * cells]
     img = np.zeros((cells * 8, cells * 8), dtype=bool)
     for i, c in enumerate(cmap):
@@ -502,10 +554,15 @@ def test_runway_27s_minimap_is_its_own_line():
     for dy in (-1, 0, 1):                          #  shrunk to 48: within a pixel of the dot)
         for dx in (-1, 0, 1):
             lit |= np.roll(np.roll(img, dy, axis=0), dx, axis=1)
-    off = [(x, y) for x, y, *_ in path if not lit[(y * 3) >> 8, (x * 3) >> 8]]
+    off = [(x, y) for x, y, *_ in path if not lit[px(y, oy), px(x, ox)]]
     assert not off, f"{len(off)} of {len(path)} waypoints are not on the minimap's line, first {off[:4]}"
-    on = sum(1 for x, y, *_ in path if img[(y * 3) >> 8, (x * 3) >> 8])
-    assert on > len(path) // 2 and 40 < int(img.sum()) < 400, (on, int(img.sum()))
+    on = sum(1 for x, y, *_ in path if img[px(y, oy), px(x, ox)])
+    assert on > len(path) // 2 and 40 < int(img.sum()) < 500, (on, int(img.sum()))
+    ys, xs = np.nonzero(img)
+    assert max(xs.max() - xs.min(), ys.max() - ys.min()) >= 36, "the line does not fill the map"
+    # ---- the dots: every one the same offset from its waypoint's pixel -------------
+    offs = {(dx - wx, dy - wy) for _i, dx, dy, wx, wy in dots}
+    assert len(offs) == 1, f"the player's dot is not on the line's pixel at every waypoint: {dots}"
 
 
 # =============================================================================

@@ -198,6 +198,10 @@
    "10/9/8/7/8@5.0": "41a99d2a3f0d",
    "7/7/8/7/8@5.0": "41a99d2a3f0d"
   },
+  "SEVEN ARCHES": {
+   "10/10/10/9/9@5.1": "4fc7963700e9",
+   "10/10/11/9/8@6.0": "4fc7963700e9"
+  },
   "SUNSET BAY": {
    "10/10/10/9/9@5.1": "98ca2ab58df3",
    "10/10/11/9/8@6.0": "98ca2ab58df3",
@@ -1043,6 +1047,18 @@
     "sweep": 44.18
    }
   },
+  "SEVEN ARCHES": {
+   "10/10/10/9/9@5.1": {
+    "brake": 55.85,
+    "late": 54.98,
+    "late3": 55.53,
+    "sweep": 56.33
+   },
+   "10/10/11/9/8@6.0": {
+    "brake": 54.3,
+    "late": 55.03
+   }
+  },
   "SUNSET BAY": {
    "10/10/10/9/9@5.1": {
     "late": 38.7,
@@ -1211,6 +1227,7 @@
   "RUNWAY 27": "6ba33ed6580a0d3b584972ec88c341d5",
   "SAKURA RING": "2b3f08fe4d9b1656770c0ded4082b240",
   "SAKURA RING REVISIT": "23338172303cdfd7c7f0a2313a3f5b66",
+  "SEVEN ARCHES": "325fc412ec971e2ae59f9aac59d1f8cb",
   "SUNSET BAY": "7e34af7fde54b3b9d8a7edb899749a68",
   "SUNSET BAY REVISIT": "23338172303cdfd7c7f0a2313a3f5b66"
  },
