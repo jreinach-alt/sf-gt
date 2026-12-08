@@ -365,7 +365,9 @@ def test_every_screen_and_every_circuit_plays_its_own_song():
             assert max(sounding(s, 120)) >= 3, f"circuit {track}: its song is loaded and nothing is heard"
     # (int21) keyed by LAYOUT since the revisits (events 6..11 race layouts
     # 6..11): every layout plays its circuit's song — its SONG circuit's
-    assert CAT.song_circuit(6) == 2 and [CAT.song_circuit(t) for t in (7, 8, 9, 10, 11)] == [1, 2, 3, 4, 5]
+    # (new tracks, phase 2: RUNWAY 27 NEON HARBOR's, ICE MIRROR SAKURA RING's, MAPLE KNOT PINE
+    # RIDGE's, GREYWALL DAM RED MESA's, SEVEN ARCHES SUNSET BAY's; layout 11 GRAND CIRCUIT's)
+    assert [CAT.song_circuit(t) for t in (6, 7, 8, 9, 10, 11)] == [2, 4, 1, 3, 0, 5]
     assert seen == {t: {CIRCUIT_SONG[CAT.song_circuit(t)]} for t in range(CAT.N_LAYOUTS)}, \
         f"songs in memory by layout: {seen}"
 
