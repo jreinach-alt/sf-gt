@@ -545,37 +545,18 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
 REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")]
 # Rows the fields cannot all hold, decided from the races (the record says why)
 REVISIT_ROW_EXCEPTIONS: dict = {
-    # (new tracks, phase 2) Events 7..10 race four NEW circuits on the
-    # designer's fields, each raced once per row with the scripted drivers
-    # (the engine lane's record: docs/fgt/HANDOFF.md §6.2; logs
-    # ~/gt_resume/newtracks/engine/meas/ and testlogs2/
-    # rows.log). Eight of the sixteen rows do not hold — on these floors the
-    # scripted driver's PASSING move (a fixed step sideways) puts it in the
-    # water or the wall, and on MAPLE KNOT it runs 7 to 12 % of the race on
-    # the grass: the results are the drivers', and the BALANCE PASS re-races
-    # them with a driver that holds the road. Until then, what was measured:
-    (7, "nstock"): "PRO TROPHY 2 on SEVEN ARCHES: the stock MERIDIAN GT (sweep) 4th, 2.80 s behind the "
-                   "winner, with four wall rescues while passing",
-    (7, "hplaus"): "HARD PRO TROPHY 2 on SEVEN ARCHES: the plausible build 4th (+2.27 s)",
-    (8, "nceil"): "PRO TROPHY 3 on MAPLE KNOT: the NOVALUX S at its ceiling (late) 2nd by 0.43 s, 12 % of "
-                  "the race off the road",
-    (8, "hstock"): "HARD PRO TROPHY 3 on MAPLE KNOT: the stock NOVALUX S (sweep) 2nd, 1.57 s behind",
-    (9, "nstock"): "WORLD GP 1 on GREYWALL DAM: the stock NOVALUX S (sweep) 3rd (+1.48 s) with eight "
-                   "fish-outs: its passing move steps off the causeway",
-    (9, "nceil"): "WORLD GP 1 on GREYWALL DAM: the ceiling car (late) 2nd (+1.18 s) with ten fish-outs",
-    (9, "hplaus"): "HARD WORLD GP 1 on GREYWALL DAM: the plausible build 4th (+2.18 s)",
-    (10, "hstock"): "HARD WORLD GP 2 on ICE MIRROR: the stock AEGIR LM (sweep) 2nd, 0.27 s behind — its "
-                    "class car is the top car and HARD's plausible build is slower than it (the window "
-                    "conflicts; the owner's accepted int11 exception, test_fgt_tools RULE_EXCEPTIONS (10, True))",
-    # (new tracks) PRO TROPHY 1 is RUNWAY 27's: its four rows were raced on the
-    # designer's fields (the engine lane's record, docs/fgt/HANDOFF.md §6):
-    # nceil 1st by 3.68 s, nstock 2nd (+2.25 s), hplaus 1st — and hstock 3rd
-    (6, "hstock"): "HARD PRO TROPHY 1 on RUNWAY 27: the stock MERIDIAN GT (sweep) 3rd, 1.57 s behind the "
-                   "winner — rival 4 (2.2 % a lap quicker than rival 1) sat behind rival 1 the whole race "
-                   "(it out-drags it off the line and is quicker down every straight), so only two rivals "
-                   "finished ahead of the stock car. The same place the event's HARD field gave on SUNSET "
-                   "BAY's revisit (the owner's accepted HARD stock-car exception since int11, HANDOFF §4); "
-                   "phase 2's balance pass re-designs events 6..10",
+    # (new tracks, phase 3a) Events 6..10 re-designed on the clean build against
+    # the suited drivers (careful passing, docs/fgt/HANDOFF.md §6.3) and raced
+    # whole on both consoles (NTSC and PAL agree to the place): 17 of the 20
+    # rows hold. The three that do not, with the reason:
+    (6, "hstock"): "HARD PRO TROPHY 1 on RUNWAY 27: the stock MERIDIAN GT 3rd, 1.57 s behind the winner "
+                   "(NTSC and PAL) — one of the four quicker rivals is held up behind a slower one: the "
+                   "owner's accepted HARD stock-car exception since int11 (HANDOFF §4)",
+    (8, "hstock"): "HARD PRO TROPHY 3 on MAPLE KNOT: the stock NOVALUX S (careful92) 3rd, 1.75 s behind "
+                   "(NTSC and PAL) — the same HARD stock-car exception",
+    (10, "hstock"): "HARD WORLD GP 2 on ICE MIRROR: the stock AEGIR LM WINS (NTSC and PAL) — its class car "
+                    "is the top car and HARD's plausible build is a slower model: the window conflicts "
+                    "(field_design 46.23..43.45; test_fgt_tools RULE_EXCEPTIONS (10, True), the int11 one)",
 }
 
 
@@ -620,6 +601,9 @@ def test_the_revisit_events_target_rows(ev, row):
     print(f"{C.EVENTS[ev][0]} {row}: {BB.describe(m, parts)}, {driver}: place {place}, flags {flag}")
     if (ev, row) in REVISIT_ROW_EXCEPTIONS:
         pytest.xfail(REVISIT_ROW_EXCEPTIONS[(ev, row)])
-    want = {"nceil": lambda p: p == 1, "nstock": lambda p: p == 2, "reach": lambda p: p >= 2,
+    # (phase 3a) nstock: on the podium and not first (A9: "top three, not running away"; the
+    # new events' NORMAL stock car is 2nd or 3rd)
+    want = {"nceil": lambda p: p == 1, "nstock": lambda p: p in ((2, 3) if ev in range(6, 11) else (2,)),
+            "reach": lambda p: p >= 2,
             "hplaus": lambda p: p == 1, "hstock": lambda p: p >= 4}[row]
     assert want(place), f"{C.EVENTS[ev][0]} {row}: place {place} ({flag})"
