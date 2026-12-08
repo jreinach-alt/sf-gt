@@ -47,6 +47,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -726,53 +728,169 @@ def test_a_knocked_cone_is_plain_slab_in_the_map_and_gone_from_the_picture():
     assert all(y >= x for x, y in zip(spd[n - 1:], spd[n:])), "the speed was lowered again after the knock"
 
 
-def test_a_cone_stands_again_when_it_is_out_of_sight_and_can_be_knocked_again():
-    """The whole cycle. A knocked cone's cell stays plain in the map while it
-    is within 56 tiles of the stream window's centre; with the car gone far
-    enough that it is not — the cell still inside the window's 64 — the map
-    cell in VRAM is the cone's own tile again. Farther still the cell leaves
-    the window (its map word then holds another cell); back at the cone the
-    streamer has brought the cone's tile from ROM, the picture is the one
-    first taken, and driving through it knocks it down again: plain within
-    two frames, a sixteenth of the speed."""
-    with N.Race(event=EVENT) as r:
+def aim_at(car: dict, x: float, y: float, speed: int = 700) -> dict:
+    """The pad that steers the car's nose at the texel (x, y), throttle on
+    under `speed` (8.8 texels a tick)."""
+    dx = ((x - car["X"] + 2048) % 4096) - 2048
+    dy = ((y - car["Y"] + 2048) % 4096) - 2048
+    want = math.degrees(math.atan2(dx, -dy)) % 360.0
+    err = ((want - car["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
+    pad = {"right": True} if err > 1.5 else {"left": True} if err < -1.5 else {}
+    if car["SPD"] < speed:
+        pad["b"] = True
+    return pad
+
+
+AXES = {"west": (-1, 0), "east": (1, 0), "north": (0, -1), "south": (0, 1)}
+
+
+def axis_legs(f: N.Floor, span: int = 13, least: float = 520.0) -> dict:
+    """For each axis direction, the waypoint from which the lap runs furthest
+    that way over the next `span` waypoints (64 tiles and more: a cone
+    knocked there leaves the stream window while the car drives on)."""
+    n = len(f.path)
+    out = {}
+    for name, (ax, ay) in AXES.items():
+        best = max(range(n), key=lambda i: (((f.path[(i + span) % n][0] - f.path[i][0] + 2048) % 4096) - 2048) * ax
+                   + (((f.path[(i + span) % n][1] - f.path[i][1] + 2048) % 4096) - 2048) * ay)
+        run = (((f.path[(best + span) % n][0] - f.path[best][0] + 2048) % 4096) - 2048) * ax \
+            + (((f.path[(best + span) % n][1] - f.path[best][1] + 2048) % 4096) - 2048) * ay
+        if run >= least:
+            out[name] = best
+    return out
+
+
+def test_a_knocked_cone_left_behind_in_every_direction_leaves_no_phantom_and_stands_again_a_lap_on():
+    """Audit-1 F1 and F3, DRIVEN (the car is never placed: pad only, from the
+    grid, the fastest car with every part). Round a lap of RUNWAY 27 the car
+    is steered into the cone wall at the start of the leg that runs furthest
+    west, east, north and south, knocks a cone there, and drives on down the
+    leg at racing pace; then a second lap as far as the first of those cones.
+    READS, after EVERY frame of both laps: the whole 128 x 128 Mode 7 map in
+    VRAM — no rim left out — against the world in ROM with the listed cells
+    plain (Race.map_errors); the list; the car's speed.
+
+    Holds: not one map cell is ever anything but the world's tile or a
+    listed cone's plain slab — so no cone tile appears 128 tiles on from a
+    knocked cone when its column or row is replaced (phase 1's phantom: its
+    put-back poke landed after the frame's stream slices), in any of the
+    four directions, at 4 texels a tick and more; every listed cell is
+    inside the window the picture holds; a knocked cone left 64 tiles behind
+    is off the list. And a lap later the first cone STANDS AGAIN — its own
+    tile in the map, brought back by the streamer, not on the list — and
+    driven into again is knocked again: plain within two frames. A11: "a
+    knocked cone is gone and stays gone while you can see where it was"."""
+    with N.Race(event=EVENT, model=7, parts=(1 << 24) - 1) as r:
         f = r.floor
-        col, row = runway_cone(f)
-        cone_tile = int(f.map[row, col])
-        vx, vy = col * 8 + 4 + 56, row * 8 + 4
+        n = len(f.path)
+        legs = axis_legs(f)
+        assert set(legs) == set(AXES), f"RUNWAY 27 has no long leg {sorted(set(AXES) - set(legs))}: {legs}"
+        cones = np.array(f.cones())
+        target = {}
+        for name, i in legs.items():
+            x, y, _h = f.waypoint(i + 2)
+            d = np.hypot(cones[:, 0] * 8 + 4 - x, cones[:, 1] * 8 + 4 - y)
+            c = cones[int(np.argmin(d))]
+            assert d.min() < 100, (name, i, float(d.min()))
+            target[i] = (name, int(c[0]), int(c[1]))
+        order = sorted(target)
         r.green()
-        r.put(vx, vy, HEAD_W)
-        r.settle()
-        first = np.asarray(r.s.screenshot(SHOTS / "cone_cycle_0.png")).astype(int)
-        knock_frame(r, col, row, b=True)
-        r.step(3)
-        assert r.cell(col, row) == f.plain and (col, row) in r.knocked()
-        # ---- 58 tiles from the window's centre: inside the window, out of the list
-        tx, _ty = r.window()
-        ahead = (col - tx) & 511                    # the centre runs this far ahead of the car
-        mid = f.waypoint(0)[1]                      # (the runway's centre line: no cone)
-        r.put((col - 58 + ahead) * 8 + 4, mid, HEAD_W)
-        r.settle()
-        tx, ty = r.window()
-        assert 56 < ((col - tx) & 511) < 64 and r.in_window(col, row), (col, tx)
-        r.step(12)                                  # (two entries a tick: the list is 16)
-        assert (col, row) not in r.knocked()
-        assert r.cell(col, row) == cone_tile, "56 tiles from the window's centre the cone is not back in the map"
-        # ---- out of the window altogether, and back ---------------------------------
-        r.put(col * 8 - 800, mid, HEAD_W)
-        r.settle()
-        assert not r.in_window(col, row)
-        r.put(vx, vy, HEAD_W)
-        r.settle()
-        assert r.cell(col, row) == cone_tile and not r.knocked()
-        again = np.asarray(r.s.screenshot(SHOTS / "cone_cycle_1.png")).astype(int)
-        d = (first != again).any(axis=2)
-        d[:64] = False
-        assert not d.any(), f"{int(d.sum())} floor pixels differ from the first look: the cone is not back as it was"
-        n, spd = knock_frame(r, col, row, b=True)
-        r.step(2, b=True)
-        assert r.cell(col, row) == f.plain, "the cone that stood again was not knocked down in the map"
-        assert spd[n - 1] < spd[n - 2], "...nor did it cost the car speed"
+        st = N.driver_state("sweep")
+        hit = {}                   # trigger waypoint -> (frame, the cell knocked, the car's place then)
+        fastest = {}
+        aiming = None
+        first_again = None
+        back = False
+        frames = 0
+        for fr in range(60 * 150):
+            cars = r.g.cars()
+            c = cars[0]
+            lap2 = len(hit) == len(order)
+            trig = next((i for i in order if i not in hit and (c["WP"] - (i - 1)) % n < 3), None) if not lap2 else None
+            if lap2 and first_again is None and (c["WP"] - (order[0] - 1)) % n < 3 and frames - hit[order[0]][0] > 600:
+                # the first cone, a lap on: standing again before the car touches it
+                _nm, cx, cy = target[order[0]]
+                cell0 = hit[order[0]][1]
+                assert cell0 not in r.knocked(), "a lap on, the first cone is still on the list"
+                assert r.cell(*cell0) == int(f.map[cell0[1], cell0[0]]) != f.plain, "a lap on, the first cone is not standing in the map"
+                first_again = "aim"
+            if trig is not None:
+                aiming = trig
+            if c["LOST"] >= 20:
+                back = True                             # a third of a second off the course: back to it
+            elif c["LOST"] == 0:
+                back = False
+            if aiming is not None or first_again == "aim":
+                _nm, cx, cy = target[aiming if aiming is not None else order[0]]
+                pad = aim_at(c, cx * 8 + 4, cy * 8 + 4)
+            elif back:
+                pad = N.toward(f, c, c["WP"] + 1, speed=500)
+            else:
+                pad, _b = N.FS.pad_for(r.g, cars, f.path, st)
+            before = set(r.knocked())
+            r.step(1, **pad)
+            frames += 1
+            kn = r.knocked()
+            new = [k for k in kn if k not in before]
+            if new and aiming is not None:
+                c2 = r.car()
+                hit[aiming] = (frames, new[0], (c2["X"], c2["Y"]))
+                aiming = None
+            elif new and first_again == "aim":
+                first_again = (frames, new[0])
+            assert not r.word("US_FISH"), f"frame {frames}: the car was rescued (CAR_LOST {c['LOST']}): this is a driven test"
+            bad = r.map_errors()
+            assert not bad, (f"frame {frames}: {len(bad)} map cell(s) are neither the world's tile nor a listed "
+                             f"cone's plain slab, first {bad[:4]} (col, row, got, want); list {kn}; hits {hit}")
+            for cell in kn:
+                assert r.in_window(*cell), f"frame {frames}: the listed cell {cell} is outside the window"
+            c2 = r.car()
+            for i, (f0, cell, (hx, hy)) in hit.items():
+                name = target[i][0]
+                ax, ay = AXES[name]
+                gone = (((c2["X"] - hx + 2048) % 4096) - 2048) * ax + (((c2["Y"] - hy + 2048) % 4096) - 2048) * ay
+                if 0 < gone and frames - f0 < 400:
+                    fastest[name] = max(fastest.get(name, 0), c2["SPD"])
+            if aiming is not None and (c["WP"] - aiming) % n > 8 and (c["WP"] - aiming) % n < n // 2:
+                raise AssertionError(f"the car never knocked a cone at the {target[aiming][0]} leg (waypoint {aiming})")
+            if isinstance(first_again, tuple) and frames - first_again[0] >= 3:
+                break
+        assert len(hit) == 4 and isinstance(first_again, tuple), (hit, first_again)
+        cell = first_again[1]
+        assert r.cell(*cell) == f.plain and cell in r.knocked(), "the cone knocked a second time is not plain in the map"
+    assert all(v >= 4 * 256 for v in fastest.values()) and set(fastest) == set(AXES), \
+        f"the car did not drive away at 4 texels a tick in every direction: {fastest}"
+
+
+def test_the_audits_pad_script_leaves_no_phantom_cone():
+    """Audit-1 F1's own reproduction (docs/audit/forge_gt-newtracks-p1-audit-1/
+    f1_pads_ntsc.json: 249 frames of held buttons from the green, the fastest
+    car — on the phase-1 ROM it knocked the marker cone at cell (325, 420)
+    and, 128 tiles down the runway, left a cone's tile at (197, 420) over
+    plain slab with the list empty). Replayed here on NTSC, then 200 frames
+    more on the throttle. READS: the whole map against the world and the
+    list after every frame, and cell (197, 420) itself. (The script was
+    timed against phase 1's kernel: here it is a fixed pad sequence that
+    knocks a cone beside the runway and drives on west — the same race of
+    the put-back against the streamer cannot happen, because nothing is put
+    back while its cell is near the window's edge.)"""
+    script = json.loads((SUPERFORGE / "docs" / "audit" / "forge_gt-newtracks-p1-audit-1" / "f1_pads_ntsc.json").read_text())
+    assert len(script) == 249
+    if os.environ.get("SF_REGION", "").lower() == "pal":
+        pytest.skip("the audit's script is an NTSC one")
+    with N.Race(event=EVENT, model=7, parts=(1 << 24) - 1) as r:
+        f = r.floor
+        r.green()
+        knocked = set()
+        for k, held in enumerate(script + [["b"]] * 200):
+            r.step(1, **{b: True for b in held})
+            knocked |= set(r.knocked())
+            bad = r.map_errors()
+            assert not bad, f"frame {k}: {bad[:4]} (col, row, got, want); list {r.knocked()}"
+            if r.in_window(197, 420):
+                assert r.cell(197, 420) == int(f.map[420, 197]), f"frame {k}: a cone's tile at (197, 420)"
+    assert knocked, "the script knocked no cone here"
+
 
 
 def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
@@ -780,7 +898,7 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
     walls: throttle down, the stick changed at random, and steered back
     toward the course only when it has been off it half a second (so the
     strict gates never have to fetch it). After every frame EVERY cell of the
-    stream window (four tiles inside its edges) in VRAM is the world's own
+    128 x 128 stream window in VRAM (audit-1 F3: no rim left out) is the world's own
     tile from ROM — except the cells on the knocked list, which are the
     plain tile — a poke still waiting excused. So a cone is plain in the
     picture exactly while the kernel holds it knocked, the streamer's slices
@@ -788,23 +906,20 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
     overflowing gives the oldest cone back.
 
     Then 600 frames with rescues (SELECT; the car left to stray): every
-    listed cell is still inside the window and plain in the map. (The whole
-    window is NOT compared there: while the window catches a rescued car up
-    a slice is staged for the CAMERA's span, so cells at the window's
-    trailing edge hold tiles from 128 cells away, and stay so if the car
-    turns back before they have left it — with or without cones: the
-    streamer's known stale-tiles defect, docs/fgt/HANDOFF.md §4, measured
-    here on frame 488 of an earlier form of this test. The streamer is not
-    touched by the new tracks.)"""
+    listed cell is still inside the window and plain in the map, and
+    (phase 2: a rescue on this layout fades and reseeds the floor —
+    fgt_water.asm) the whole window is the world's again on every frame the
+    picture is lit."""
     import random
     rng = random.Random(27)
     with N.Race(event=EVENT) as r:
         f = r.floor
         world = f.map
         r.green()
-        x0, y0, _h = f.waypoint(35)
-        r.put(x0, y0, HEAD_W, wp=34)
-        r.settle()
+        # (audit-1 F3: DRIVEN to the Turnpad from the grid — a car put there
+        # leaves the streamer's own stale tiles at the window's edge)
+        r.drive(N.driver_state("sweep"), 1500, on_frame=lambda _f, c: 34 <= c["WP"] < 60)
+        assert 34 <= r.car()["WP"] < 60 and not r.map_errors()
         knocks, seen, most, stood, pad, back = 0, set(), 0, 0, {}, 0
         was = r.car()
         for fr in range(3000):
@@ -839,24 +954,14 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
             stood += len([c for c in seen if c not in kn])
             seen = set(kn)
             assert len(kn) <= N.CONE_LIST
+            if r.word("US_FISH") or r.m.read_bytes(W, r.g.sym("ES_SM_NMI")["start"] + 1, 1)[0] != 15:
+                continue                                # (a rescue's fade: the floor is being put back —
+                                                        # the black tick is longer than a frame)
             for (c, rw) in kn:
                 assert r.in_window(c, rw), f"frame {fr}: the listed cell {(c, rw)} is outside the stream window"
                 if N.map_word(c, rw) not in pend:
                     assert r.cell(c, rw) == f.plain, f"frame {fr}: the listed cone {(c, rw)} is not plain in the map"
-            if not wild:
-                continue
-            vr = r.vram_map()
-            n = N.STREAM_WIN - 4
-            cc = (tx + np.arange(-n, n)) & 511
-            rr = (ty + np.arange(-n, n)) & 511
-            want = world[np.ix_(rr, cc)].copy()
-            got = vr[np.ix_(rr & 127, cc & 127)]
-            for (c, rw) in kn:
-                i, j = (rw - ty + n) & 511, (c - tx + n) & 511
-                if i < 2 * n and j < 2 * n:             # (a listed cell may be in the four-tile rim)
-                    want[i, j] = f.plain
-            bad = np.argwhere(want != got)
-            bad = [(int(cc[j]), int(rr[i])) for i, j in bad if N.map_word(int(cc[j]), int(rr[i])) not in pend]
+            bad = r.map_errors()                        # (audit-1 F3: the whole window, no rim left out)
             assert not bad, \
                 f"frame {fr}: {len(bad)} map cell(s) in VRAM are neither the world's tile nor a listed cone's " \
                 f"plain slab, first {bad[:4]} (window centre {(tx, ty)}, list {kn})"

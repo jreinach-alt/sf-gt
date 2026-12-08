@@ -327,8 +327,8 @@ cnkey   = "u16[16]"      # a knocked cone's cell: its map word in VRAM
 cntx    = "u16[16]"      # ...its tile column, 0..511
 cnty    = "u16[16]"      # ...and row
 cnnext  = "u16"          # the entry (x 2) the next knock takes when none is free
-cnpoll  = "u16"          # the entry (x 2) looked at next: is its cell still
-                         # near the stream window's centre?
+cnpoll  = "u16"          # the stream window's centre (tiles) when the list was
+cnpolly = "u16"          # last looked at whole (fgtn_poll): x, y
 cnlive  = "u16"          # entries in use
 cnplain = "u16"          # the layout's plain tile (a knocked cone's cell)
 cnqa    = "u16[8]"       # the pokes' queue: a map word in VRAM...

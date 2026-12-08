@@ -93,7 +93,7 @@ def pass_ticks(r: N.Race, i: int, side: int, dunk: bool) -> tuple:
     st = N.driver_state("sweep")
     t0 = t1 = None
     nf = was = 0
-    wp_in = wp_out = None
+    wp_in = wp_out = None            # (x, y) where it went in; (x, y, the line's heading) where it was put
     for _ in range(2400):
         cars = r.g.cars()
         pad, _b = N.FS.pad_for(r.g, cars, f.path, st)
@@ -107,9 +107,9 @@ def pass_ticks(r: N.Race, i: int, side: int, dunk: bool) -> tuple:
         c = r.car()
         if now and not was:
             nf += 1
-            wp_in = before["WP"]
+            wp_in = (before["X"], before["Y"])
         if was == FISH_BLACK and now != FISH_BLACK:
-            wp_out = c["WP"]
+            wp_out = (c["X"], c["Y"], f.path[f.nearest_wp(c["X"], c["Y"])][2])
         was = now
         if t0 is None and c["WP"] >= i - 3:
             t0 = tk
@@ -130,8 +130,8 @@ def test_falling_in_the_water_always_costs_seconds_and_never_gains_ground():
     water. READS: race ticks (US_TICKS) at the two waypoints; US_FISH; the
     car's waypoint. The fish-out costs between 3.0 and 4.0 s against the
     clean pass at every place (the owner's window: measured 3.05 .. 3.83);
-    it happens once; and the car is put back at a waypoint no further on
-    than the one it had reached when it went in (it never gains ground)."""
+    it happens once; and the car is put back no further along the line
+    than where it went in (it never gains ground)."""
     with N.Race(event=DAM) as r:
         f = r.floor
         assert f.lflags & 4 and (f.surf == SURF_WATER).any()
@@ -145,7 +145,11 @@ def test_falling_in_the_water_always_costs_seconds_and_never_gains_ground():
             seen.append((i, clean, wet, nf, wp_in, wp_out))
             assert nf0 == 0, f"waypoint {i}: the clean run fell in"
             assert nf == 1, f"waypoint {i}: {nf} fish-outs"
-            assert wp_out is not None and wp_out <= wp_in, f"waypoint {i}: put back at {wp_out}, went in at {wp_in}"
+            # never ahead: where it is put is not further along the line than where it went in
+            th = wp_out[2] * 2 * math.pi / 256
+            ahead = (((wp_out[0] - wp_in[0] + 2048) % 4096) - 2048) * math.sin(th) \
+                - (((wp_out[1] - wp_in[1] + 2048) % 4096) - 2048) * math.cos(th)
+            assert ahead <= 2.0, f"waypoint {i}: put back {ahead:.0f} texels AHEAD of where it went in ({wp_in} -> {wp_out})"
             cost = (wet - clean) / 60.0
             assert COST[0] <= cost <= COST[1], f"waypoint {i}: the fish-out cost {cost:.2f} s ({clean} -> {wet} ticks)"
     print("fish-out cost, s, by place:", [(i, round((w - c) / 60.0, 2)) for i, c, w, *_ in seen])
@@ -383,8 +387,8 @@ def test_every_tick_on_cobble_and_ice_follows_the_model(event, profile, model, p
         assert max(slip) <= 8192 + 400 and max(steer_only) >= 8192 * 20 // 45, max(steer_only)
     elif profile == 1:
         assert max(steer_only) <= 1274 + 300, max(steer_only)
-    else:
-        assert max(steer_only) <= 728 + 300, max(steer_only)
+    # (tarmac's own hold is the tuning test's: tests/test_forge_gt_tuning.py —
+    # here RUNWAY 27's row is the control for the arm's record and the model)
 
 
 def test_on_ice_the_car_goes_where_it_was_going_and_comes_round_late():

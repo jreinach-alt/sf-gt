@@ -29,21 +29,26 @@
 ;              of its speed, a cone tumbles away (the effects' fourth type)
 ;              and a knock sounds. Once per cone: a cell on the list is
 ;              skipped.
-;   the list   FGTN_N cells. A cell stays on it while it is within
-;              FGTN_KEEP tiles of the stream window's centre on both axes
-;              (one entry is looked at a tick, each every sixteenth). When
-;              it is not, it is dropped — and if it is still inside the
-;              window (64 tiles), its map cell is rewritten to its OWN tile,
-;              read from the world in ROM: the cone stands again. So the
-;              picture and the list do not disagree: a cell is "plain in
-;              VRAM" while it is on the list, and a cell that left the
-;              window and streams back in arrives from ROM, a cone, with no
-;              entry. FGTN_KEEP is 8 tiles inside the window's edge. A car
-;              moves a tile a tick at most, so an entry last seen 55 tiles
-;              off can be 71 off when it is next looked at: its cell has
-;              then left the window, its map word holds the cell the
-;              streamer brought in 128 away, and it is dropped with no poke
-;              (the cone comes back from ROM with its row or column). For
+;   the list   FGTN_N cells. A cell stays on it while it is INSIDE the
+;              stream window (64 tiles either way of its centre). On the
+;              tick after the window has moved every entry is looked at,
+;              and one whose cell has left it is dropped — with no poke:
+;              its map word holds the cell the streamer brought in 128
+;              tiles away, and the cone comes back from ROM, standing, with
+;              its row or column. So the picture and the list do not
+;              disagree: a cell is "plain in VRAM" while it is on the list,
+;              and a cell that left the window and streams back in arrives
+;              a cone, with no entry. (Phase 1 put a cone back while its
+;              cell was still inside the window, 56 tiles off — a poke
+;              queued from a race tick lands after that frame's stream
+;              slices, and one for a cell on the trailing edge landed on
+;              the map word the entering column had just taken: a cone 128
+;              tiles on, where the floor has none. Audit-1 F1.) A full list
+;              gives a new knock the oldest entry within FGTN_SAFE tiles of
+;              the centre — sixteen inside the edge: more than the window
+;              moves while a poke waits — and that cone stands again; if
+;              every entry is nearer the edge than that, the new cone is
+;              not knocked. For
 ;              those ticks its key names that other cell — which is 64 tiles
 ;              from the car, out of its reach. A list with no free entry
 ;              gives the next knock its oldest: that cone stands again,
@@ -62,8 +67,10 @@ FGTN_N     = 16                         ; the list
 FGTN_Q     = 8                          ; the pokes' queue
 FGTN_NMI   = 2                          ; pokes a VBlank
 FGTN_EMPTY = (1 << 16) - 1              ; a free entry's key
-FGTN_KEEP  = 56                         ; tiles: an entry is kept this near the
-                                        ; window's centre (the window is 64)
+FGTN_SAFE  = 48                         ; tiles from the window's centre: an entry
+                                        ; this near may be put back by a poke (the
+                                        ; window is 64; a poke waits four frames at
+                                        ; the most, the window moves three tiles a frame)
 FGTN_SIDE  = 5                          ; texels: the side points
 FGTN_PX    = 22                         ; a knocked cone is born this many pixels
                                         ; to the side of the car's middle (clear
@@ -82,7 +89,7 @@ FGTN_WIN    = 64                        ; tiles either way of it in VRAM
 .assert (FGTN_N & (FGTN_N - 1)) = 0 && (FGTN_Q & (FGTN_Q - 1)) = 0, error, "fgt_cones: the list and the queue wrap by a mask"
 .assert US_CNNN + 2 <= (1 << 13) && US_CNNA + 4 <= (1 << 13) && US_CNNT + 4 <= (1 << 13), error, "fgt_cones: the VBlank's pokes left low work RAM"
 .assert US_CNKEY + FGTN_N * 2 <= (1 << 13) && US_CNQA + FGTN_Q * 2 <= (1 << 13) && US_SRAW + 2 <= (1 << 13), error, "fgt_cones: the list left low work RAM (it is addressed with DB=0)"
-.assert FGTN_KEEP < FGTN_WIN, error, "fgt_cones: an entry must be dropped inside the window"
+.assert FGTN_SAFE + (FGTN_Q / FGTN_NMI + 1) * 3 < FGTN_WIN, error, "fgt_cones: a put-back poke could meet the window's edge"
 .assert FGTN_NMI = 2, error, "fgt_cones: fgtn_stage hands the VBlank two pokes"
 .assert SURF_CNEAR = SURF_CONE + 1, error, "fgt_cones: the gate is one compare (>= SURF_CONE)"
 
@@ -163,7 +170,9 @@ fgtn_arm:
     dex
     bpl :-
     stz a:US_CNNEXT
-    stz a:US_CNPOLL
+    lda #FGTN_EMPTY
+    sta a:US_CNPOLL                     ; (no window looked at yet)
+    sta a:US_CNPOLLY
     stz a:US_CNLIVE
     stz a:US_CNQH
     stz a:US_CNQN
@@ -483,7 +492,44 @@ fgtn_knock:
     dex
     dex
     bpl @find
+    ; none free: the oldest entry whose cell is well inside the window gives
+    ; way (its cone is put back by a poke that cannot meet the window's edge)
+    ldy #FGTN_N
     ldx a:US_CNNEXT
+@old:
+    .a16
+    .i16
+    lda a:US_CNTX, x
+    sec
+    sbc z:FGTN_WIN_TX
+    clc
+    adc #FGTN_SAFE
+    and #511
+    cmp #(2 * FGTN_SAFE)
+    bcs @skip
+    lda a:US_CNTY, x
+    sec
+    sbc z:FGTN_WIN_TY
+    clc
+    adc #FGTN_SAFE
+    and #511
+    cmp #(2 * FGTN_SAFE)
+    bcc @evict
+@skip:
+    .a16
+    .i16
+    txa
+    inc a
+    inc a
+    and #(FGTN_N * 2 - 2)
+    tax
+    dey
+    bne @old
+    rts                                 ; every listed cone is near the window's
+                                        ; edge: this one stands
+@evict:
+    .a16
+    .i16
     txa
     inc a
     inc a
@@ -556,43 +602,63 @@ fgtn_knock:
     .i16
     rts
 
-; fgtn_poll: look at the next entry of the list; a cell no longer within
-; FGTN_KEEP tiles of the stream window's centre is dropped (fgtn_drop). In/out
-; A16 I16. Clobbers A, X, Y, RC_STEPX, RC_STEPY, RC_PTR, RC_SGN.
+; fgtn_poll: has the stream window moved since the list was last looked at?
+; Then every entry is: one whose cell is no longer inside the window is
+; dropped, with no poke (the streamer has its map word). Called on a tick
+; with the list in use; the window moves once a frame at the most (fgts_tick,
+; after the frame's ticks), so the list is exact again before any point of
+; the car is tested against it. In/out A16 I16. Clobbers A, X.
 fgtn_poll:
     .a16
     .i16
-    ldx a:US_CNPOLL
-    txa
-    inc a
-    inc a
-    and #(FGTN_N * 2 - 2)
+    lda z:FGTN_WIN_TX
+    cmp a:US_CNPOLL
+    bne @sweep
+    lda z:FGTN_WIN_TY
+    cmp a:US_CNPOLLY
+    beq @out
+@sweep:
+    .a16
+    .i16
+    lda z:FGTN_WIN_TX
     sta a:US_CNPOLL
+    lda z:FGTN_WIN_TY
+    sta a:US_CNPOLLY
+    ldx #(FGTN_N * 2 - 2)
+@each:
+    .a16
+    .i16
     lda a:US_CNKEY, x
     cmp #FGTN_EMPTY
-    beq @out
+    beq @next
     lda a:US_CNTX, x
     sec
     sbc z:FGTN_WIN_TX
     clc
-    adc #FGTN_KEEP
+    adc #FGTN_WIN
     and #511
-    cmp #(2 * FGTN_KEEP)
-    bcs @far
+    cmp #(2 * FGTN_WIN)
+    bcs @gone
     lda a:US_CNTY, x
     sec
     sbc z:FGTN_WIN_TY
     clc
-    adc #FGTN_KEEP
+    adc #FGTN_WIN
     and #511
-    cmp #(2 * FGTN_KEEP)
-    bcc @out
-@far:
+    cmp #(2 * FGTN_WIN)
+    bcc @next
+@gone:
     .a16
     .i16
-    lda a:US_CNQN
-    cmp #FGTN_Q
-    bcc fgtn_drop                       ; (no room for its tile: the next time round)
+    lda #FGTN_EMPTY
+    sta a:US_CNKEY, x
+    dec a:US_CNLIVE
+@next:
+    .a16
+    .i16
+    dex
+    dex
+    bpl @each
 @out:
     .a16
     .i16

@@ -155,7 +155,9 @@ class Race:
         return self.m.read_u16(W, self.hot + 4), self.m.read_u16(W, self.hot + 6)
 
     def in_window(self, col: int, row: int, margin: int = 0) -> bool:
-        tx, ty = self.window()
+        # (the window the picture holds and the list was last looked at
+        # against: map_errors)
+        tx, ty = getattr(self, "prev_window", None) or self.window()
         n = STREAM_WIN - margin
         return ((col - tx + n) & 511) < 2 * n and ((row - ty + n) & 511) < 2 * n
 
@@ -182,6 +184,33 @@ class Race:
         na, nn = self.words("US_CNNA"), self.word("US_CNNN") // 2
         out |= {na[i] for i in range(nn)}
         return out
+
+    def map_errors(self) -> list:
+        """(audit-1 F1, F3) EVERY cell of the 128 x 128 stream window — no rim
+        left out — whose map byte in VRAM is neither the world's tile (the
+        layout's map in ROM) nor, for a cell on the cones' list, the plain
+        tile; a cell with a poke still to be written is excused. [(col, row,
+        got, want)]. The picture and the kernel agree exactly when this is
+        empty."""
+        f = self.floor
+        # the window the PICTURE holds: a frame read after the scene's frame
+        # (the race tick, then the streamer's own tick) and before its VBlank
+        # has the slices staged for the window's new centre not yet in VRAM —
+        # the map is still the window as it was before this frame (step()
+        # keeps it); the list was looked at against that same window
+        tx, ty = getattr(self, "prev_window", None) or self.window()
+        n = STREAM_WIN
+        cc = (tx + np.arange(-n, n)) & 511
+        rr = (ty + np.arange(-n, n)) & 511
+        want = f.map[np.ix_(rr, cc)].copy()
+        got = self.vram_map()[np.ix_(rr & 127, cc & 127)]
+        for (c, rw) in self.knocked():
+            i, j = (rw - ty + n) & 511, (c - tx + n) & 511
+            if i < 2 * n and j < 2 * n:
+                want[i, j] = f.plain
+        pend = self.pending()
+        return [(int(cc[j]), int(rr[i]), int(got[i, j]), int(want[i, j])) for i, j in np.argwhere(want != got)
+                if map_word(int(cc[j]), int(rr[i])) not in pend]
 
     # ---- the pad and the car ---------------------------------------------------
     def green(self):
@@ -212,7 +241,10 @@ class Race:
                  TURN=0, WP=wp, LOST=0, STUCK=0, HIT=1)
 
     def step(self, n: int = 1, **pad):
-        self.m.advance(n, pad1=pad)
+        if n > 1:
+            self.m.advance(n - 1, pad1=pad)
+        self.prev_window = self.window()            # (map_errors: the window the picture still holds)
+        self.m.advance(1, pad1=pad)
 
     def settle(self, max_frames: int = 400):
         """Stand still until the stream window has caught the camera up and
@@ -249,6 +281,7 @@ class Race:
         for f in range(frames):
             cars = self.g.cars()
             pad, _ = FS.pad_for(self.g, cars, path, state)
+            self.prev_window = self.window()
             self.m.advance(1, pad1=pad)
             if on_frame and on_frame(f, self.car()):
                 return f + 1
