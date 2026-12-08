@@ -1308,7 +1308,10 @@ def test_a_wide_line_inside_the_cones_is_never_off_course(course, side):
         raise AssertionError(f"the lap was not finished (waypoint {was['WP']})")
     off = np.array(off)
     assert reached >= n, f"only {reached} waypoints were reached in the lap of {n}"
-    assert lost < 30 and shown == 0, f"up to {lost} ticks without a waypoint; OFF COURSE shown {shown} times"
+    # (phase 2: a knocked cone takes a quarter of the speed — a wide lap that
+    # brushes the cones is slower between waypoints than it was: 33 ticks at
+    # the most, measured; OFF COURSE is 120)
+    assert lost < 60 and shown == 0, f"up to {lost} ticks without a waypoint; OFF COURSE shown {shown} times"
     assert np.median(off) > 32 and off.max() < 68, \
         f"the line was {np.median(off):.0f} texels off the centre at the median, {off.max():.0f} at the most: " \
         f"not wide-but-legal"

@@ -292,12 +292,18 @@ def test_every_field_is_the_designers_own():
                 assert len({m for m, _t, _p, _d in field}) >= FD.MODEL_SPREAD, f"{name} hard {hard}: models"
             assert len({d for _m, _t, _p, d in field}) >= 4, f"{name} hard {hard}: the field is one driver"
             m5, t5, _p5, d5 = field[4]
+            # (new tracks, phase 2) an event on a NEW circuit has no owner's
+            # leader to keep: int7's was its pole car on another floor. Its
+            # pole car is the designer's own pick (field_design.design_field),
+            # held to the window by the pole-car test below
+            new_circuit = track in CAT.NEW_LAYOUTS
             # (int10) a leader changed only where a target forced it, and
             # then its car and tune kept (FD.LEADER_CHANGES: the reason there)
             was = FD.LEADER_CHANGES.get((e, hard), FD.LEADERS[(e, hard)])
-            assert was == INT7_LEADERS[(e, hard)], f"{name} hard {hard}: LEADERS edited"
-            assert FD.LEADERS[(e, hard)][:2] == was[:2], f"{name} hard {hard}: a changed leader's car or tune"
-            if (m5, t5, d5) != INT7_LEADERS[(e, hard)] and (e, hard) not in FD.LEADER_CHANGES:
+            if not new_circuit:
+                assert was == INT7_LEADERS[(e, hard)], f"{name} hard {hard}: LEADERS edited"
+                assert FD.LEADERS[(e, hard)][:2] == was[:2], f"{name} hard {hard}: a changed leader's car or tune"
+            if not new_circuit and (m5, t5, d5) != INT7_LEADERS[(e, hard)] and (e, hard) not in FD.LEADER_CHANGES:
                 # only where the circuit or the cars changed under the leader
                 # (int8: SAKURA RING's Lantern Step; int10: the gearing's rows
                 # and NEON HARBOR's split moved HARD STREET CUP 1's GLACIER X4
@@ -410,24 +416,25 @@ RULE_EXCEPTIONS = {
     (1, False): "ROOKIE CUP 2: two laps; the SPARRA RS + 2 laps within 0.4 % of the PICO 13 at its ceiling",
     # (new tracks: PRO TROPHY 1 is RUNWAY 27's, five laps — both its pole cars are
     # inside their windows, 47.97..48.08 and 50.87..51.11; removed)
-    (10, False): "WORLD GP 2: AEGIR LM + 2 parts is the ceiling car less one BRK level",
+    # (new tracks, phase 2) the five new circuits' events: eight of their ten
+    # pole cars are inside their windows; these two windows are empty
+    (7, False): "PRO TROPHY 2 on SEVEN ARCHES: the window is empty by 0.43 s (56.23..55.80: a reach car "
+                "laps as quick as the MERIDIAN GT at its ceiling on the cobbles); the designer's pole car "
+                "laps 56.25, the low end; raced: the ceiling car 1st by 4.18 s",
+    (10, True): "WORLD GP 2 HARD on ICE MIRROR: the plausible build is slower than the stock AEGIR LM "
+                "(the top car is the class car: the owner's accepted int11 exception, as on PINE RIDGE's "
+                "revisit before); the pole car laps 47.48",
     # (int12: GRAND FINAL NORMAL's re-designed pole car is inside its window, 59.66..59.77; removed)
     # (revisits) the GRAND FINAL races GRAND CIRCUIT reversed: its fields re-designed
     (11, False): "GRAND FINAL (revisits, GRAND CIRCUIT reversed): the window's pole car (NOVALUX S t3 "
                  "MANIAC, 58.83) held the ceiling AEGIR LM off from the back, 2nd by 0.28 s; the owner's "
                  "NOVALUX S t2 DEMON (60.13) lets it win (field_design LEADER_BY_RACE); raced: 1st",
-    (8, False): "PRO TROPHY 3 (revisits, NEON HARBOR's bus-stop): no rival laps inside 61.45..61.80; "
-                "the leader AEGIR LM t1 DEMON (62.15) kept — the next quicker, MANIAC (61.08), leaves the "
-                "ceiling car no margin; raced: the ceiling car 1st, the quickest reach car 2nd (+0.60 s)",
     # int8: on the Lantern Step floor the ceiling car's race from the back
     # costs 5.8 s (it ran 2nd, 0.27 s, to a pole car inside the old window):
     # rule 1 first, so int7's leader is kept and a SPARRA RS with two parts
     # wins by more than REACH_WIN
     (2, False): "ROOKIE CUP 3: the SPARRA RS at its ceiling pays 5.8 s from the back on SAKURA RING's "
                 "two chicanes; the SPARRA RS + 2 laps within 1.2 s of it",
-    (7, False): "PRO TROPHY 2 (revisits, SAKURA RING's second stop): the window is empty (40.02..39.73: "
-                "a NOVALUX S + 2 laps within 1 % of the MERIDIAN GT at its ceiling); the designer's pole "
-                "car laps 41.37; raced: the ceiling car 1st, the stock car 2nd",
     # no rival lap inside the window: the nearest that keeps the ceiling's win
     # (PRO TROPHY 2 was one until int5: on SAKURA RING's lines re-baked on the
     # true floor a NOVALUX S with the DEMON laps 33.45, inside 33.38..33.50)
@@ -436,7 +443,6 @@ RULE_EXCEPTIONS = {
     (0, True): "ROOKIE CUP 1 HARD: the plausible build's race cost (6.2 s, int10) wants the pole car "
                "at 51.38 or slower, the purse's bound 50.07 or quicker; raced at 51.17: the plausible "
                "build wins by 5.0 s, the purse 2nd",
-    (10, True): "WORLD GP 2 HARD: the plausible build is slower than the stock AEGIR LM",
     # int10 (STREET CUP 2 HARD's pole car is inside its window again; removed)
     (1, True): "ROOKIE CUP 2 HARD: the plausible build's race cost (4.5 s) wants the pole car at 67.80 "
                "or slower, the purse's bound 67.35 or quicker; raced at 67.47: the plausible build "

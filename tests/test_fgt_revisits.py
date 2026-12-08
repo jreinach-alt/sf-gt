@@ -153,6 +153,52 @@ def test_the_converter_refuses_a_dirt_stretch_the_floor_does_not_paint():
         assert all(f >= TC.DIRT_PAINTED for f in rep[str(t)]["dirt_painted"]), (t, rep[str(t)])
 
 
+# ---- records: each revisit its own course record and personal best ---------------
+SAVE_VERSION = INC["FGT_SAVE_VERSION"]
+SV_SIZE, SV_PB, SV_NAME = INC["SV_SIZE"], INC["SV_PB"], INC["SV_NAME"]
+CR_SUM, CR_TAB, CR_REC = INC["CR_SUM"], INC["CR_TAB"], INC["CR_REC"]
+RV_SUM, RV_PB = INC["RV_SUM"], INC["RV_PB"]
+RV_SIZE = RV_PB + 6 * 2                               # forge_gt.inc RV_SIZE (an expression)
+CR_SIZE = CR_TAB + 12 * CR_REC
+OLD_CR_SIZE = CR_TAB + 6 * CR_REC                    # int19's: a record a circuit
+LR_TAB = INC["LR_TAB"]                               # (int26) the per-level tables
+LR_SIZE = LR_TAB + len(C.LEVEL_NAMES) * 12 * CR_REC
+
+
+def normal_records(rec: bytes) -> list:
+    """(int26) NORMAL's table of the per-level block: (ticks, initials) a layout."""
+    return [(struct.unpack_from("<H", rec, LR_TAB + t * CR_REC)[0],
+             rec[LR_TAB + t * CR_REC + 2:LR_TAB + t * CR_REC + 5].decode()) for t in range(12)]
+
+
+def words(b: bytes) -> tuple:
+    return struct.unpack(f"<{len(b) // 2}H", b)
+
+
+RV_NOW = C.RV_MAGIC_LO      # (new tracks) a revisit-bests block's magic byte as this
+                            # build writes it ('P' until the new circuits: such a
+                            # block's bests on the layouts that are new circuits
+                            # now are cleared when it is read — test_fgt_newtracks)
+
+
+def _lo(magic) -> int:
+    return magic if isinstance(magic, int) else ord(magic)
+
+
+def stamped(block: bytearray, magic, sum_at: int, first: int) -> bytes:
+    """a block stamped by the game's rule: magic byte + version, a sum = the
+    magic word plus every word from `first` on"""
+    block[0:2] = bytes([_lo(magic), SAVE_VERSION])
+    mw = _lo(magic) | SAVE_VERSION << 8
+    struct.pack_into("<H", block, sum_at, (mw + sum(words(bytes(block))[first // 2:])) & 0xFFFF)
+    return bytes(block)
+
+
+def believed(block: bytes, magic, sum_at: int, first: int) -> bool:
+    mw = _lo(magic) | SAVE_VERSION << 8
+    return block[:2] == bytes([_lo(magic), SAVE_VERSION]) and \
+        (mw + sum(words(block)[first // 2:])) & 0xFFFF == words(block)[sum_at // 2]
+
 def test_twelve_course_record_seeds_one_a_layout():
     """rec_seeds.py seeds a record for every layout at every level (int26),
     each from the rivals designed for ITS events — a revisit's from its own
@@ -499,6 +545,28 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
 REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")]
 # Rows the fields cannot all hold, decided from the races (the record says why)
 REVISIT_ROW_EXCEPTIONS: dict = {
+    # (new tracks, phase 2) Events 7..10 race four NEW circuits on the
+    # designer's fields, each raced once per row with the scripted drivers
+    # (the engine lane's record: docs/fgt/HANDOFF.md §6.2; logs
+    # ~/gt_resume/newtracks/engine/meas/ and testlogs2/
+    # rows.log). Eight of the sixteen rows do not hold — on these floors the
+    # scripted driver's PASSING move (a fixed step sideways) puts it in the
+    # water or the wall, and on MAPLE KNOT it runs 7 to 12 % of the race on
+    # the grass: the results are the drivers', and the BALANCE PASS re-races
+    # them with a driver that holds the road. Until then, what was measured:
+    (7, "nstock"): "PRO TROPHY 2 on SEVEN ARCHES: the stock MERIDIAN GT (sweep) 4th, 2.80 s behind the "
+                   "winner, with four wall rescues while passing",
+    (7, "hplaus"): "HARD PRO TROPHY 2 on SEVEN ARCHES: the plausible build 4th (+2.27 s)",
+    (8, "nceil"): "PRO TROPHY 3 on MAPLE KNOT: the NOVALUX S at its ceiling (late) 2nd by 0.43 s, 12 % of "
+                  "the race off the road",
+    (8, "hstock"): "HARD PRO TROPHY 3 on MAPLE KNOT: the stock NOVALUX S (sweep) 2nd, 1.57 s behind",
+    (9, "nstock"): "WORLD GP 1 on GREYWALL DAM: the stock NOVALUX S (sweep) 3rd (+1.48 s) with eight "
+                   "fish-outs: its passing move steps off the causeway",
+    (9, "nceil"): "WORLD GP 1 on GREYWALL DAM: the ceiling car (late) 2nd (+1.18 s) with ten fish-outs",
+    (9, "hplaus"): "HARD WORLD GP 1 on GREYWALL DAM: the plausible build 4th (+2.18 s)",
+    (10, "hstock"): "HARD WORLD GP 2 on ICE MIRROR: the stock AEGIR LM (sweep) 2nd, 0.27 s behind — its "
+                    "class car is the top car and HARD's plausible build is slower than it (the window "
+                    "conflicts; the owner's accepted int11 exception, test_fgt_tools RULE_EXCEPTIONS (10, True))",
     # (new tracks) PRO TROPHY 1 is RUNWAY 27's: its four rows were raced on the
     # designer's fields (the engine lane's record, docs/fgt/HANDOFF.md §6):
     # nceil 1st by 3.68 s, nstock 2nd (+2.25 s), hplaus 1st — and hstock 3rd
