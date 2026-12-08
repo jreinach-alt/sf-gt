@@ -2,7 +2,10 @@
 
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
-rivals' two-engine pack), eleven songs, 46 sound effects (the ending's
+rivals' two-engine pack), seventeen songs (the last six, `race_g` .. `race_k`
+and `race_m`, one- or two-bar stand-ins that only give the music fold's
+songs their ids: the songs play from `songs/<song>/`, "Sample banks"), 46
+sound effects (the ending's
 `firework` the 44th: a low-priority burst, before the rivals in their
 class; the new tracks' `splash` — the water's fish-out — and `cone_bonk`,
 race-only, made of the tom and the snare's noise the race banks already
@@ -272,27 +275,30 @@ make forge_gt_silent FGT_TAD_COMPILER=<the patched tad-compiler>
 ## Numbers
 
 The banks' audio RAM, per song (`python3 tools/fgt/audio_banks.py report`;
-free = 65,536 - 4,328 - common - song - echo). The figures after this table
+free = 65,536 - 4,328 - common - song - echo; measured on the music fold's
+tree, with `splash` and `cone_bonk` in every race bank: each bank's common
+data 48 B larger than its composer measured, every free figure 48 B
+smaller). The figures after this table
 are this project's own export (`export/`: the old voices), no longer in the
 ROM.
 
 | bank | effects | song | common | song data | echo | free |
 |---|---|---|---|---|---|---|
-| `title` | front | `title` | 19,299 (459 B of it `boot_pad`) | 2,398 | 10,240 | 29,271 |
-| `menu` | front | `garage` | 39,710 | 2,394 | 14,336 | 4,768 |
-| `menu` | front | `results` | 39,710 | 640 | 12,288 | 8,570 |
-| `race_a` | race | `race_a` / `win` / `lose` | 43,838 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,516 / 4,806 / 822 |
-| `race_b` | race | `race_b` / `win` / `lose` | 37,626 | 1,934 / 248 / 106 | 14,336 / 14,336 / 14,336 | 7,312 / 8,998 / 9,140 |
-| `race_c` | race | `race_c` / `win` / `lose` | 43,095 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,489 / 5,549 / 1,599 |
-| `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
-| `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
-| `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
-| `race_g` | race | `race_g` / `win` / `lose` | 38,140 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,912 / 10,094 / 10,574 |
-| `race_h` | race | `race_h` / `win` / `lose` | 35,769 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,995 / 12,705 / 12,917 |
-| `race_i` | race | `race_i` / `win` / `lose` | 27,363 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,201 / 4,773 / 5,001 |
-| `race_j` | race | `race_j` / `win` / `lose` | 34,388 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,392 / 12,090 / 12,292 |
-| `race_k` | race | `race_k` / `win` / `lose` | 42,236 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 3,030 / 6,184 / 6,454 |
-| `race_m` | race | `race_m` / `win` / `lose` | 23,355 | 1,592 / 520 / 224 | 14,336 / 14,336 / 14,336 | 21,925 / 22,997 / 23,293 |
+| `title` | front | `title` | 19,347 (459 B of it `boot_pad`) | 2,398 | 10,240 | 29,223 |
+| `menu` | front | `garage` | 39,758 | 2,394 | 14,336 | 4,720 |
+| `menu` | front | `results` | 39,758 | 640 | 12,288 | 8,522 |
+| `race_a` | race | `race_a` / `win` / `lose` | 43,886 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,468 / 4,758 / 774 |
+| `race_b` | race | `race_b` / `win` / `lose` | 37,674 | 1,934 / 248 / 106 | 14,336 / 14,336 / 14,336 | 7,264 / 8,950 / 9,092 |
+| `race_c` | race | `race_c` / `win` / `lose` | 43,143 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,441 / 5,501 / 1,551 |
+| `race_d` | race | `race_d` / `win` / `lose` | 43,792 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,134 / 4,852 / 868 |
+| `race_e` | race | `race_e` / `win` / `lose` | 41,831 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,935 / 6,801 / 6,887 |
+| `race_f` | race | `race_f` / `win` / `lose` | 43,333 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,805 / 5,311 / 1,365 |
+| `race_g` | race | `race_g` / `win` / `lose` | 38,188 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,864 / 10,046 / 10,526 |
+| `race_h` | race | `race_h` / `win` / `lose` | 35,817 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,947 / 12,657 / 12,869 |
+| `race_i` | race | `race_i` / `win` / `lose` | 27,411 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,153 / 4,725 / 4,953 |
+| `race_j` | race | `race_j` / `win` / `lose` | 34,436 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,344 / 12,042 / 12,244 |
+| `race_k` | race | `race_k` / `win` / `lose` | 42,284 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 2,982 / 6,136 / 6,406 |
+| `race_m` | race | `race_m` / `win` / `lose` | 23,403 | 1,592 / 520 / 224 | 14,336 / 14,336 / 14,336 | 21,877 / 22,949 / 23,245 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -300,16 +306,16 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
-With `race_g`'s bank, the ninth: 378,673 B compiled, 119,817 B in ROM (the
-new bank is 42,899 B compiled and adds 5,250 B of ROM, its drums, its
-electric guitars and the effects being bytes other banks already hold;
-windows 121-124 hold 54,544 of their 131,072 B, and the ROM's size and
-mapping are unchanged).
+With the music fold's six banks (`race_g` .. `race_k`, `race_m`; fourteen
+banks in all): 560,225 B compiled, 146,887 B in ROM. Windows 1-2 hold
+65,272 of 65,280 B, 121-124 81,615 of 131,072 B, and 190 + 126 and 188
+(65,280 and 32,768 B) are still empty: 147,513 B of the audio windows
+left. The ROM's size and mapping are unchanged.
 
 
 | | |
 |---|---|
-| `export/tad_audio_data.bin` | **51,233 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `splash` and `cone_bonk`, +48 B) |
+| `export/tad_audio_data.bin` | **51,579 B** (the forked driver 3,366 B of it; 51,138 before the ending's `firework`, +47 B; 51,185 before `splash` and `cone_bonk`, +48 B; 51,233 before the music fold's six id stand-ins, +346 B) |
 | common audio data (every sample + every effect) | 34,542 B, loaded at ARAM `$10E8` |
 | … of which BRR samples | 32,976 B (52 samples; the 20 engine voices 5,760 B, the rivals' pack 2,304 B) |
 | … the rest: sound effects, their tables, the directory, the pitch table | 1,566 B (43 effects; the ending's 44th added 47 B) |

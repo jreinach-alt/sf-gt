@@ -40,7 +40,12 @@ last purchase decision before the final. Songs: each new circuit plays the
 race song of the layout slot it replaces unless the mood is clearly wrong;
 proposed `fgt_track_song` rows 6..10 = NEON HARBOR's, SAKURA RING's,
 PINE RIDGE's, RED MESA's, SUNSET BAY's (airport, ice, autumn, dam, old town).
-No new songs.
+No new songs. **Superseded by the music fold (`claude/fgt-nt-music`,
+2026-12-08):** every new circuit plays the song written for it (RUNWAY 27
+`race_g`, ICE MIRROR `race_j`, MAPLE KNOT `race_h`, GREYWALL DAM `race_i`,
+SEVEN ARCHES `race_k`) and NEON HARBOR its acid song `race_m`; `race_b`
+stays in the ROM, played by no circuit (`assets/fgt_audio/README.md` "One
+song per circuit", `tools/fgt/gen_game_data.py` `RACE_SONGS`).
 
 ### Draft centre lines (v1, all pass `trackgeom` except where noted)
 
