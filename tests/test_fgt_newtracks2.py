@@ -317,37 +317,75 @@ def test_the_run_home_after_the_flag_stays_on_the_road(event):
     assert dropped == 0 and fades == 0, (dropped, fades)
 
 
-def test_a_rival_pushed_at_the_water_stays_on_its_line():
-    """A7's last clause, as the kernel is: a rival follows its baked line and
-    is never ON water — a way round is refused where the floor across from
-    it is water (fgtl_froad), and a push moves it a bounded way and eases
-    back. The player's car is parked across the causeway's lane, on the
-    water's side of the rivals' line, and the field races past it for 40 s.
-    READS: every rival's position every frame against the converted floor's
-    surface. Holds: no rival's centre is ever on water, none is rescued,
-    and all five go by (their waypoints pass the blocked place)."""
+def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
+    """A7 as amended (phase 3a, audit p2 T3's sibling: the old test parked the
+    player beside the line and pushed nothing): rivals are never fished out —
+    a rival SHOVED toward the water must ease back to its line without
+    stopping, without being teleported, and without the player gaining a
+    place from it. GREYWALL DAM, the field racing; when a rival reaches a
+    stretch with water beside it (water_places), the player's car is put
+    alongside it on the side away from the water, a few texels behind, at its
+    speed, and steers into it for two seconds (contacts must register: a
+    real shove), then drives on with the careful driver. READS, every frame:
+    every car's position, speed, lateral offset from its line (CF_LAT) and
+    race place, the floor's own code under the rival, and the race's contact
+    events. Holds: at least one contact; the rival's centre is never on
+    water; it never moves more than 16 texels in a frame (no teleport) and
+    never stops; within four seconds of the shove its offset from its line
+    is back within 8 texels of where it was before; and the player, behind
+    it before the shove, is not ahead of it 5 s after."""
     with N.Race(event=DAM, park=False) as r:
         f = r.floor
-        r.green()
-        i, side, d = water_places(f)[2]
-        x, y, h = f.waypoint(i)
-        th = h * 2 * math.pi / 256
-        # on the road's edge away from the water: rivals must go round on the water's side
-        bx, by = x - math.cos(th) * 10 * side, y - math.sin(th) * 10 * side
-        wet, passed = 0, set()
         n = len(f.path)
-        for fr in range(40 * 60):
-            r.set(0, X=bx, Y=by, OX=bx, OY=by, SPD=0, SPF=0, WP=(i - 1) % n, LOST=0, STUCK=0)
+        r.green()
+        wet = {i: side for i, side, _d in water_places(f, 40)}
+        target = None
+        for _ in range(60 * 60):
             r.step(1)
             for k, c in enumerate(r.g.cars()[1:], 1):
-                if f.code(c["X"], c["Y"]) == SURF_WATER:
-                    wet += 1
-                if (c["WP"] - i) % n < 10:
-                    passed.add(k)
-            if len(passed) == 5 and fr > 600:
+                if c["WP"] % n in wet and c["SPD"] > 300 and (c["WP"] - 30) % n < n - 40:
+                    target = (k, c["WP"] % n, wet[c["WP"] % n])
+                    break
+            if target:
                 break
-    assert wet == 0, f"a rival's centre was on water for {wet} car-frames"
-    assert passed == {1, 2, 3, 4, 5}, f"only rivals {sorted(passed)} got past the parked car"
+        assert target, "no rival came by a stretch of water"
+        k, w, side = target
+        c = r.g.cars()[k]
+        th = c["VD"] / 65536.0 * 2 * math.pi
+        fx, fy, rx, ry = math.sin(th), -math.cos(th), math.cos(th), math.sin(th)
+        px, py = c["X"] - rx * 18 * side - fx * 6, c["Y"] - ry * 18 * side - fy * 6
+        r.set(0, X=int(px), Y=int(py), OX=int(px), OY=int(py), H=c["H"], VD=c["VD"], SPD=c["SPD"], SPF=0,
+              WP=(c["WP"] - 1) % n, LOST=0, STUCK=0, HIT=1)
+        lat0 = c["LAT"]
+        log, contacts, prev = [], 0, (c["X"], c["Y"])
+        state = N.driver_state("careful")
+        for fr in range(60 * 10):
+            cars = r.g.cars()
+            if fr < 120:
+                me = cars[0]
+                pad = N.toward(f, me, me["WP"] + 2, speed=cars[k]["SPD"] + 40, lat=20 * side)
+                r.step(1, **pad)
+            else:
+                r.drive(state, 1)
+            contacts += bool(r.g.race("US_EV") & EV_CONTACT)
+            cars = r.g.cars()
+            rc = cars[k]
+            jump = math.hypot(((rc["X"] - prev[0] + 2048) % 4096) - 2048, ((rc["Y"] - prev[1] + 2048) % 4096) - 2048)
+            prev = (rc["X"], rc["Y"])
+            log.append(dict(fr=fr, spd=rc["SPD"], lat=rc["LAT"], code=f.code(rc["X"], rc["Y"]), jump=jump,
+                            me=cars[0]["PLACE"], it=rc["PLACE"]))
+    lats = [e["lat"] - 65536 if e["lat"] > 32767 else e["lat"] for e in log]
+    l0 = lat0 - 65536 if lat0 > 32767 else lat0
+    print(f"\nrival {k} at waypoint {w} (water on side {side}): contacts {contacts}, its lateral offset before "
+          f"{l0}, most {max(lats, key=abs)}, at 4 s {lats[120 + 240]}; least speed {min(e['spd'] for e in log)}; "
+          f"places (player, rival) before {(log[0]['me'], log[0]['it'])} after {(log[-1]['me'], log[-1]['it'])}")
+    assert contacts > 0, "the shove never touched the rival"
+    assert all(e["code"] != SURF_WATER for e in log), "the rival's centre was on water"
+    assert max(e["jump"] for e in log) <= 16, "the rival was moved more than a frame's driving (a teleport)"
+    assert min(e["spd"] for e in log) > 0, "the rival stopped"
+    assert abs(lats[120 + 240] - l0) <= 8 * 256, f"the rival was not back on its line 4 s after the shove: {lats[360]} vs {l0}"
+    assert not (log[0]["me"] > log[0]["it"] and log[-1]["me"] < log[-1]["it"]), \
+        "the player gained the rival's place from the shove"
 
 
 def test_the_dams_water_shimmers_and_nothing_else_moves():
@@ -660,31 +698,76 @@ def test_on_ice_the_car_goes_where_it_was_going_and_comes_round_late():
 
 
 def test_the_same_corner_needs_an_earlier_brake_on_cobble():
-    """A11: "on cobble the same corner needs an earlier brake than on tarmac".
-    The same car (a stock MERIDIAN GT) from 180 km/h, brakes held to a stop,
-    on SEVEN ARCHES' start straight and on RUNWAY 27's, and on ICE MIRROR's.
-    READS: the car's position each tick (the distance it takes to stop).
-    Cobble takes at least 1.25 times tarmac's distance (its brakes are six
-    eighths), ice at least 2.4 times (three eighths)."""
-    dist = {}
-    for event in (COBBLE, RUNWAY, ICE):
-        with N.Race(event=event, model=5) as r:
-            f = r.floor
-            r.green()
-            x, y, h = f.waypoint(1)
-            r.put(x, y, h, speed=768, wp=0)
-            r.step(1)
-            c0 = r.car()
-            for _ in range(400):
-                r.step(1, y=True)
+    """A11: "on cobble the same corner needs an earlier brake than on tarmac"
+    — measured ON A CORNER (audit p2 T3: this test used to stop on a straight).
+    SEVEN ARCHES' Arch Gate (the first turn after the colonnade straight),
+    the event's class car, two roads on the same geometry: the floor as built
+    (cobble) and the same floor with the car's rows and the road's words
+    (US_PHYS) poked to tarmac's (field_sweep.level_rows(profile=0), the
+    generator's tarmac record). For each road: the quickest corner speed the
+    car holds through the gate with no wall and no wheel on grass or sand
+    (from an early brake), then the LATEST point the brake can go on, flat
+    out from the straight, and still make it at that speed. READS: the car's
+    position, speed and wall events each tick and the floor's own code under
+    it. Holds: cobble's corner speed is at least 8 % lower and its brake
+    point at least 12 texels earlier (the audit measured 594 vs 700 and 100
+    vs 75 texels before the turn-in on the clean build of 5f7479df)."""
+    import struct as _st
+    model = 5
+    with N.Race(event=COBBLE, model=model) as r:
+        f, g, m = r.floor, r.g, r.m
+        n = len(f.path)
+        r.green()
+        H = [pp[2] for pp in f.path]
+        a = next(i for i in range(5, 40) if abs(((H[i + 1] - H[i] + 128) % 256) - 128) >= 3)
+        b = next(i for i in range(a + 1, a + 30)
+                 if ((H[i + 1] - H[i] + 128) % 256) - 128 == 0 and ((H[i + 2] - H[i + 1] + 128) % 256) - 128 == 0)
+        lv = levels(model, ())
+
+        def road(profile):
+            N.FS.put_levels(m, g, N.FS.level_rows(lv, model, slot(model, ()), 0, profile=profile))
+            w = CAT.profile_words(profile)
+            _b, off = CAT.tables()
+            key = CAT.profile_key(profile)
+            words = [off["GRIP" + key], off["AISPD" + key]] + [w[k] for k in (
+                "PULL", "BRAKE", "CAP", "HOLD", "HOLD1", "BACK", "FREE", "MAX", "SQUEAL", "SMOKE", "RUMBLE", "OFFFX")]
+            m.write_bytes(W, g.sym("US_PHYS", "race")["start"], _st.pack("<14H", *words))
+
+        def attempt(dist, vc):
+            x, y, h = f.waypoint(a - 12)
+            r.put(x, y, h, speed=0, wp=a - 13)
+            r.settle()
+            ax, ay, _h = f.waypoint(a)
+            braking = False
+            for _ in range(900):
                 c = r.car()
-                if c["SPD"] == 0:
-                    break
-            assert c["SPD"] == 0 and not r.word("US_FISH")
-            dist[event] = math.hypot(((c["X"] - c0["X"] + 2048) % 4096) - 2048, ((c["Y"] - c0["Y"] + 2048) % 4096) - 2048)
-    assert dist[COBBLE] >= 1.25 * dist[RUNWAY], dist
-    assert dist[ICE] >= 2.4 * dist[RUNWAY], dist
-    print("stopping distance from 180 km/h, texels:", {k: round(v) for k, v in dist.items()})
+                before = (c["WP"] - a) % n > n // 2
+                d = math.hypot(((ax - c["X"] + 2048) % 4096) - 2048, ((ay - c["Y"] + 2048) % 4096) - 2048)
+                braking = braking or not (before and d > dist)
+                r.step(1, **N.toward(f, c, c["WP"] + 2, speed=vc if braking else 4000))
+                c = r.car()
+                if g.race("US_EV") & EV_WALL or f.code(c["X"], c["Y"]) in (2, 3, 4):
+                    return False
+                if (c["WP"] - (b + 2)) % n < n // 2:
+                    return True
+            return False
+
+        got = {}
+        for name, profile in (("cobble", 1), ("tarmac", 0)):
+            road(profile)
+            lo, hi = 150, 900
+            while hi - lo > 12:
+                mid = (lo + hi) // 2
+                lo, hi = (mid, hi) if attempt(400, mid) else (lo, mid)
+            vc = lo
+            lo, hi = 0, 400
+            while hi - lo > 6:
+                mid = (lo + hi) // 2
+                lo, hi = (lo, mid) if attempt(mid, vc) else (mid, hi)
+            got[name] = (vc, hi)
+    print(f"\nthe Arch Gate (waypoints {a}..{b}): (corner speed, latest brake in texels before waypoint {a}) {got}")
+    assert got["cobble"][0] <= 0.92 * got["tarmac"][0], got
+    assert got["cobble"][1] >= got["tarmac"][1] + 12, got
 
 
 # =============================================================================

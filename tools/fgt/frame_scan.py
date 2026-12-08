@@ -49,6 +49,16 @@ sys.path.insert(0, str(ROOT / "vendor"))
 import field_sweep as FS  # noqa: E402
 import play  # noqa: E402
 from field_design import CLASS_CAR  # noqa: E402
+
+
+def _water_const(name: str) -> int:
+    """fgt_water.asm's own constant (the fade's black tick, its last tick)."""
+    import re
+    t = (Path(__file__).resolve().parents[2] / "engine/features/fgt_floor/fgt_water.asm").read_text()
+    return int(re.search(rf"^{name}\s*=\s*(\d+)", t, re.M).group(1))
+
+
+FGTW_BLACK, FGTW_END = _water_const("FGTW_BLACK"), _water_const("FGTW_END")
 from machine import Machine, MemoryType  # noqa: E402
 
 W = MemoryType.SnesWorkRam
@@ -128,6 +138,9 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
             m.write_bytes(W, g.sym("US_LAPS")["start"], bytes((laps,)))
         rows = {False: [], True: []}
         dropped = {False: [], True: []}
+        blank = {False: [], True: []}           # (audit p2 G1) designed blanks: the fish-out's / reseed's black tick
+        fish_at = g.sym("US_FISH", "race")["start"]
+        fish_prev = m.read_u16(W, fish_at)
         floors = []
         world = (play.ASSETS / f"fgt_track{g.g8('US_TRACK')}_map.bin").read_bytes() if floor else b""
         prev_f, t_prev, racing = m.read_u16(W, fr), g.race("US_TICKS"), 0
@@ -152,8 +165,17 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
                 m.write_bytes(W, palf, b"\x04\x00")      # the next frame is the fifth
             m.advance(1, pad1=pad)
             f = m.read_u16(W, fr)
+            fish_now = m.read_u16(W, fish_at)
             if f != (prev_f + 1) & 0xFFFF:
-                dropped[after].append(i)
+                # the fade's black tick masks the NMI for the floor's reseed
+                # (fgt_water.asm, scene_mgr sm_dark_on_far): by design one
+                # frame is not counted there. A drop on a frame whose tick took
+                # the sequence through black is that blank, not an overrun
+                if fish_prev and fish_prev <= FGTW_BLACK < (fish_now or FGTW_END + 1):
+                    blank[after].append(i)
+                else:
+                    dropped[after].append(i)
+            fish_prev = fish_now
             prev_f = f
             v = m.read_u16(W, load)
             t = g.race("US_TICKS")
@@ -166,7 +188,7 @@ def scan(event: int, seconds: float = 0.0, home: bool = True, two_ticks_home: bo
     for after, pre in ((False, ""), (True, "home_")):
         top = sorted(rows[after], key=lambda r: -r[1])[:8]
         out.update({pre + "frames": len(rows[after]), pre + "worst": top[0][1] if top else 0,
-                    pre + "top": top, pre + "dropped": dropped[after],
+                    pre + "top": top, pre + "dropped": dropped[after], pre + "blank": blank[after],
                     pre + "tick_counts": {n: sum(1 for r in rows[after] if r[2] == n)
                                           for n in sorted({r[2] for r in rows[after]})}})
     return out
@@ -238,7 +260,8 @@ def main() -> int:
         if pre and not r["home_frames"]:
             continue
         print(f"event {a.event}, {what}: {r[pre + 'frames']} frames, worst {r[pre + 'worst']} of {r['lines']} lines "
-              f"({100 * r[pre + 'worst'] / r['lines']:.1f} %), dropped {len(r[pre + 'dropped'])} {r[pre + 'dropped'][:5]}")
+              f"({100 * r[pre + 'worst'] / r['lines']:.1f} %), dropped {len(r[pre + 'dropped'])} {r[pre + 'dropped'][:5]}"
+              f", designed blanks {len(r[pre + 'blank'])} {r[pre + 'blank'][:5]}")
         print("  dearest (frame, lines, race ticks in it):", r[pre + "top"])
     fl = r["home_floor"]
     if a.floor:

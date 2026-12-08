@@ -13,6 +13,7 @@ the two traces frame by frame.
 
     python3 tools/fgt/ab_trace.py freeze DIR             # copy build/ outputs
     python3 tools/fgt/ab_trace.py record NEW script.json new.bin
+    python3 tools/fgt/ab_trace.py record_race NEW EVENT script.json new.bin   # one whole race
     python3 tools/fgt/ab_trace.py replay BASE script.json base.bin
     python3 tools/fgt/ab_trace.py compare base.bin new.bin
     python3 tools/fgt/ab_trace.py explain base.bin new.bin NEW
@@ -286,6 +287,30 @@ def record(frozen, script_p, trace_p):
     Path(script_p).write_text(json.dumps(ops))
 
 
+def record_race(frozen, event, script_p, trace_p):
+    """(phase 3a, audit p2 T1) one boot: a new career in the event's class car
+    and the WHOLE race of `event` (every lap), a pause and a SELECT rescue on
+    the way, driven to the flag and home to the menu — the streamer's every
+    frame on that layout, for a behaviour-identity check of a streamer change
+    (`record_race NEW EVENT script.json new.bin`, then `replay BASE ...`)."""
+    use(Path(frozen))
+    event = int(event)
+    ops = {"boot1": [], "sram1": None}
+    with open(trace_p, "wb") as out:
+        with Machine(str(play.ROM)) as m:
+            t = Tracer(m, out, ops["boot1"], True)
+            t.write_bytes(SR, 0, bytes((i * 167 + 13) & 255 for i in range(m.get_memory_size(SR))))
+            g = play.Career(t)
+            g.boot_to_home()
+            g.poke_career(credits=500000, model=CLASS_CAR[event], prog=11)
+            g.enter_event(event, settle=1)
+            drive_to_flag(g, t, {300: "pause", 1500: "select"})
+            leave_race(g, t)
+            ops["sram1"] = m.read_region(SR).hex()
+            print("boot1 frames", t.frame)
+    Path(script_p).write_text(json.dumps(ops))
+
+
 def replay(frozen, script_p, trace_p, max_frames=None):
     """The logged ops, exactly, on another build (`max_frames`: a smoke run)."""
     use(Path(frozen))
@@ -420,8 +445,8 @@ def main(argv=None):
         n = int(args[i + 1])
         del args[i:i + 2]
         return replay(*args, max_frames=n)
-    return {"freeze": freeze, "record": record, "replay": replay, "compare": compare,
-            "explain": explain}[cmd](*args)
+    return {"freeze": freeze, "record": record, "record_race": record_race, "replay": replay,
+            "compare": compare, "explain": explain}[cmd](*args)
 
 
 if __name__ == "__main__":
