@@ -38,10 +38,9 @@ import trackgeom as TG  # noqa: E402
 WORLD = 4096
 ROAD, KERB, GRASS, SAND, WALL = 0, 1, 2, 3, 4
 SUNSET = 0
-OLD_REVISITS = {7: 1, 8: 2, 9: 3, 10: 4}      # old revisit: layout -> its circuit (phase 2 empties this)
+OLD_REVISITS = {}                             # (phase 2: layouts 7..10 are new circuits)
 INC = D.equates(D.SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
-REVISIT_EVENT = {"WORLD GP 2": 1, "PRO TROPHY 3": 2,                       # old revisit
-                 "WORLD GP 1": 3, "PRO TROPHY 2": 4, "GRAND FINAL": 5}
+REVISIT_EVENT = {"GRAND FINAL": 5}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -63,32 +62,30 @@ def event_index(name: str) -> int:
 
 
 # ---- the data: which event races which layout ---------------------------------
-def test_every_layout_is_raced_once_and_a_revisit_is_its_circuits_second_event():
-    """Twelve layouts, twelve events, one each. Layouts 0..5 are the six
-    first visits and 6 is RUNWAY 27, each a circuit of its own; an old
-    revisit (7..10) is its circuit's second event and carries its name;
-    layout 11 is GRAND CIRCUIT's, reversed."""
+def test_every_layout_is_raced_once_and_only_grand_circuit_is_raced_twice():
+    """Twelve layouts, twelve events, one each. Layouts 0..5 are the six first
+    circuits and 6..10 the five new ones (new tracks, phase 2), each a
+    circuit of its own, raced once; layout 11 is GRAND CIRCUIT's, reversed —
+    the one revisit left, its circuit's second event, carrying its name."""
     assert len(track_defs.TRACKS) == 12 and track_defs.N_CIRCUITS == 6
+    assert tuple(sorted(track_defs.WIRED)) == (6, 7, 8, 9, 10)
     for t, d in enumerate(track_defs.TRACKS):
         own = t < 6 or t in track_defs.WIRED
         assert d["id"] == t and d["circuit"] == (t if own else t - 6) and d["revisit"] == (not own)
         if not own:
-            assert d["name"] == track_defs.TRACKS[t - 6]["name"]
+            assert t == 11 and d["name"] == track_defs.TRACKS[t - 6]["name"]
     assert sorted(layout for _n, layout, *_ in C.EVENTS) == list(range(12))
     seen = {}
     for name, layout, *_ in C.EVENTS:
         seen.setdefault(C.circuit(layout), []).append((name, layout))
     for c, evs in seen.items():
-        if len(evs) == 1:
-            assert c in (0, 6), f"circuit {c} is raced once: {evs}"       # SUNSET BAY, RUNWAY 27
+        if c != 5:
+            assert len(evs) == 1, f"circuit {c} is raced {len(evs)} times: {evs}"
             continue
         (first, l0), (second, l1) = evs
-        assert (l0, l1) == (c, 6 + c), f"circuit {c}: {evs}"
-        assert REVISIT_EVENT[second] == c, second
-    assert {t: C.circuit(t) for t in OLD_REVISITS} == OLD_REVISITS            # old revisit
-    # the in-game name is the circuit's on both
-    assert [C.CIRCUIT_NAMES[C.circuit(t)] for t in range(12)] == \
-        C.CIRCUIT_NAMES[:6] + ["RUNWAY 27"] + C.CIRCUIT_NAMES[1:6]            # old revisit: 7..10
+        assert (l0, l1) == (5, 11) and second == "GRAND FINAL", evs
+    assert OLD_REVISITS == {}
+    assert [C.CIRCUIT_NAMES[C.circuit(t)] for t in range(12)] == C.CIRCUIT_NAMES + ["GRAND CIRCUIT"]
 
 
 def test_the_event_table_the_menu_reads_names_the_revisit_layout():
@@ -107,9 +104,9 @@ def race(s: Session, event: int, model=4, credits=900000):
     D.on_grid(s, event=event, model=model, credits=credits)
 
 
-@pytest.mark.parametrize("event", [event_index("PRO TROPHY 1"), event_index("ROOKIE CUP 1"),
-                                   event_index("WORLD GP 2")],
-                         ids=["runway-27", "sunset-bay", "old-revisit-pine-ridge"])
+@pytest.mark.parametrize("event", [0, 6, 7, 8, 9, 10, 11],
+                         ids=["sunset-bay", "runway-27", "seven-arches", "maple-knot", "greywall-dam",
+                              "ice-mirror", "grand-circuit-reversed"])
 def test_an_event_uploads_its_own_layout(event):
     """Destination bytes: the menu puts the event's layout in US_TRACK, and
     the race uploads THAT layout's 80 colours to CGRAM, its 256 tiles to the
@@ -130,61 +127,13 @@ class Stop(Exception):
     pass
 
 
-# ---- RED MESA's and PINE RIDGE's revisits: more dirt (old revisit) ----------------------------
-MESA, MESA_REV, PINE, PINE_REV = 3, 9, 1, 7
+# ---- dirt (RED MESA's dry wash; the revisits that had more of it are gone) ----------------------
+# (new tracks, phase 2: RED MESA's and PINE RIDGE's revisits — layouts 9 and 7,
+# with their second dirt stretches — are GREYWALL DAM and ICE MIRROR now; the
+# five tests of those floors went with them. The first visit's dirt is held
+# by tests/test_forge_gt_dirt.py.)
+MESA, PINE = 3, 1
 SURF_DIRT = 7
-
-
-def floor_surface_at(sm: np.ndarray, x, y):
-    return sm[(np.floor(y).astype(int) % WORLD) >> 3, (np.floor(x).astype(int) % WORLD) >> 3]
-
-
-@pytest.mark.parametrize("t", [MESA_REV, PINE_REV])
-def test_the_revisits_dirt_is_on_their_floor(t):
-    """The built floor (map + surface table the ROM includes): across the road
-    (the centre and up to 12 texels inside each edge) every texel of each
-    declared dirt stretch, 16 texels in from its ends, is dirt; 16 texels
-    clear of every stretch none is. RED MESA's revisit has two stretches (the
-    first visit's wash, and the Sun Bowl's), PINE RIDGE's two (the logging
-    road's straights); the first visits are as they were."""
-    cl = TG.from_def(track_defs.TRACKS[t])
-    assert len(cl.dirt_ranges) == 2
-    sm = surf_map(t)
-    inside = np.zeros(cl.n, bool)
-    outside = np.ones(cl.n, bool)
-    for a, b in cl.dirt_ranges:
-        inside |= (cl.s >= a + 16) & (cl.s < b - 16)
-        outside &= (cl.s < a - 16) | (cl.s >= b + 16)
-    for lat_k in (-1.0, -0.5, 0.0, 0.5, 1.0):
-        lat = lat_k * (cl.hw - 12.0)
-        sv = floor_surface_at(sm, cl.x + np.cos(cl.h) * lat, cl.y + np.sin(cl.h) * lat)
-        bad = np.nonzero(inside & (sv != SURF_DIRT))[0]
-        assert len(bad) == 0, f"lat {lat_k}: not dirt at s {cl.s[bad[:5]]}"
-        bad = np.nonzero(outside & (sv == SURF_DIRT))[0]
-        assert len(bad) == 0, f"lat {lat_k}: dirt outside the stretches at s {cl.s[bad[:5]]}"
-    used = D.equates(D.ASSETS / f"fgt_track{t}_meta.inc")[f"FGT_TRACK{t}_TILES_USED"]
-    assert used <= 256
-    # the first visits: PINE RIDGE has no dirt, RED MESA its one wash
-    assert SURF_DIRT not in set(surf_map(PINE).ravel().tolist())
-    assert len(TG.from_def(track_defs.TRACKS[MESA]).dirt_ranges) == 1
-
-
-@pytest.mark.parametrize("t", [MESA_REV, PINE_REV])
-def test_the_kernels_two_dirt_runs_are_the_two_stretches(t):
-    """The two runs of dirt cells the kernel reads (fgt_lines.inc DF..DT and
-    DF2..DT2, copied into the race's lnb) each cover one stretch, no more than
-    two cells either side; every layout with one stretch has no second run."""
-    eq = D.equates(D.GEN / "fgt_lines.inc")
-    cl = TG.from_def(track_defs.TRACKS[t])
-    st = cl.length / eq[f"FGT_LN_T{t}_S"]
-    runs = sorted([(eq[f"FGT_LN_T{t}_DF"], eq[f"FGT_LN_T{t}_DT"]),
-                   (eq[f"FGT_LN_T{t}_DF2"], eq[f"FGT_LN_T{t}_DT2"])])
-    for (df, dt), (a, b) in zip(runs, sorted(cl.dirt_ranges)):
-        c_a, c_b = a / st / 2, b / st / 2
-        assert c_a - 2 <= df <= c_a and c_b <= dt <= c_b + 2, (t, df, dt, c_a, c_b)
-    for u in range(12):
-        if len(TG.from_def(track_defs.TRACKS[u]).dirt_ranges) < 2:
-            assert eq[f"FGT_LN_T{u}_DF2"] == eq[f"FGT_LN_T{u}_DT2"] == 0, u
 
 
 def test_the_converter_refuses_a_dirt_stretch_the_floor_does_not_paint():
@@ -199,130 +148,9 @@ def test_the_converter_refuses_a_dirt_stretch_the_floor_does_not_paint():
     with pytest.raises(TC.ConvertError, match="dirt on the floor under only 0%"):
         TC.convert_track(d, log=lambda *a: None)
     # ...and the shipping layouts all pass it, their stretches painted
-    for t in (MESA, MESA_REV, PINE_REV):
+    for t in (MESA,):
         rep = __import__("json").loads((HERE.parent / "art/fgt/tracks/tracks_report.json").read_text())
         assert all(f >= TC.DIRT_PAINTED for f in rep[str(t)]["dirt_painted"]), (t, rep[str(t)])
-
-
-def test_world_gp_1s_rivals_pace_both_washes_as_dirt():
-    """WORLD GP 1 (RED MESA's revisit), NORMAL, the player parked on the
-    grid: for 50 s every rival's line surface (CF_LSURF, set by fgtl_pace from
-    the two runs) is dirt exactly on the cells lines_model says are dirt, its
-    pace there the line's code times its DIRT scale (CF_TGT); rivals are seen
-    on dirt cells of BOTH runs; none is ever on grass, sand or a wall."""
-    import lines_model as LM
-    tr = LM.Data(D.ASSETS, D.GEN / "fgt_lines.inc").track(MESA_REV)
-    sm = surf_map(MESA_REV)
-    runs = sorted([(tr.df, tr.dt), (tr.df2, tr.dt2)])
-    assert all(a < b for a, b in runs)
-    with Session() as s:
-        race(s, event_index("WORLD GP 1"), model=3)
-        assert s.u8("US_TRACK") == MESA_REV
-        D.to_green(s)
-        seen, off = [0, 0], 0
-        for _ in range(50 * 60 // 4):
-            s.m.advance(4, pad1={})
-            for c in s.g.cars()[1:]:
-                cell, line = c["CELL"] & 511, c["CELL"] >> 9
-                if c["CELL"] == 0xFFFF or line >= 5:
-                    continue
-                off += GRASS <= floor_surface_at(sm, np.array([c["X"]]), np.array([c["Y"]]))[0] <= WALL
-                if not tr.dirt(cell):
-                    assert c["LSURF"] == ROAD, (cell, c["LSURF"])
-                    continue
-                seen[0 if runs[0][0] <= cell < runs[0][1] else 1] += 1
-                assert c["LSURF"] == SURF_DIRT
-                want = min((tr.code(line, cell) * c["AISPDD"]) >> 4, c["AITOP"])
-                assert c["TGT"] == want, (c["TGT"], want, cell, line)
-    print(f"rival samples on the two washes: {seen}; off the road {off}")
-    assert min(seen) > 60 and off == 0
-
-
-@pytest.mark.parametrize("event,t,shot", [("WORLD GP 2", PINE_REV, "pine_revisit_logging_road"),
-                                          ("WORLD GP 1", MESA_REV, "mesa_revisit_sun_bowl_wash")])
-def test_the_players_car_drives_the_revisits_dirt(event, t, shot):
-    """Driven (the scripted driver): the player's car reads dirt (CF_SURF)
-    under it on both of the layout's stretches and tarmac between them; the
-    Mode 7 map is the layout's world throughout; a driven screenshot on each
-    stretch is kept."""
-    cl = TG.from_def(track_defs.TRACKS[t])
-    out = Path.home() / "gt_resume" / "revisits_shots"
-    out.mkdir(parents=True, exist_ok=True)
-    seen = {}
-    with Session() as s:
-        race(s, event_index(event), model=4)
-
-        def on_frame(f, g):
-            if g.race("US_PHASE") != 1 or f % 15:
-                return
-            c = g.cars()[0]
-            if c["LAP"] >= 2:
-                raise Stop
-            j = int(np.argmin(np.hypot(((cl.x - c["X"] + 2048) % WORLD) - 2048,
-                                       ((cl.y - c["Y"] + 2048) % WORLD) - 2048)))
-            sv = cl.s[j]
-            for k, (a, b) in enumerate(cl.dirt_ranges):
-                if a + 40 <= sv < b - 40:
-                    seen.setdefault(k, []).append(c["SURF"])
-                    if len(seen[k]) == 6:
-                        D.assert_floor_matches_world(s, t, f"stretch {k}")
-                        s.screenshot(out / f"{shot}_{k}.png")
-                    return
-            if all(not (a - 40 <= sv < b + 40) for a, b in cl.dirt_ranges) and c["SURF"] == SURF_DIRT:
-                raise AssertionError(f"dirt under the car at s {sv:.0f}, off every stretch")
-
-        with pytest.raises(Stop):
-            s.g.drive(on_frame=on_frame)
-    assert sorted(seen) == [0, 1], seen
-    for k, v in seen.items():
-        assert v.count(SURF_DIRT) >= 0.9 * len(v), (k, v)
-
-
-# ---- records: each revisit its own course record and personal best ---------------
-SAVE_VERSION = INC["FGT_SAVE_VERSION"]
-SV_SIZE, SV_PB, SV_NAME = INC["SV_SIZE"], INC["SV_PB"], INC["SV_NAME"]
-CR_SUM, CR_TAB, CR_REC = INC["CR_SUM"], INC["CR_TAB"], INC["CR_REC"]
-RV_SUM, RV_PB = INC["RV_SUM"], INC["RV_PB"]
-RV_SIZE = RV_PB + 6 * 2                               # forge_gt.inc RV_SIZE (an expression)
-CR_SIZE = CR_TAB + 12 * CR_REC
-OLD_CR_SIZE = CR_TAB + 6 * CR_REC                    # int19's: a record a circuit
-LR_TAB = INC["LR_TAB"]                               # (int26) the per-level tables
-LR_SIZE = LR_TAB + len(C.LEVEL_NAMES) * 12 * CR_REC
-
-
-def normal_records(rec: bytes) -> list:
-    """(int26) NORMAL's table of the per-level block: (ticks, initials) a layout."""
-    return [(struct.unpack_from("<H", rec, LR_TAB + t * CR_REC)[0],
-             rec[LR_TAB + t * CR_REC + 2:LR_TAB + t * CR_REC + 5].decode()) for t in range(12)]
-
-
-def words(b: bytes) -> tuple:
-    return struct.unpack(f"<{len(b) // 2}H", b)
-
-
-RV_NOW = C.RV_MAGIC_LO      # (new tracks) a revisit-bests block's magic byte as this
-                            # build writes it ('P' until the new circuits: such a
-                            # block's bests on the layouts that are new circuits
-                            # now are cleared when it is read — test_fgt_newtracks)
-
-
-def _lo(magic) -> int:
-    return magic if isinstance(magic, int) else ord(magic)
-
-
-def stamped(block: bytearray, magic, sum_at: int, first: int) -> bytes:
-    """a block stamped by the game's rule: magic byte + version, a sum = the
-    magic word plus every word from `first` on"""
-    block[0:2] = bytes([_lo(magic), SAVE_VERSION])
-    mw = _lo(magic) | SAVE_VERSION << 8
-    struct.pack_into("<H", block, sum_at, (mw + sum(words(bytes(block))[first // 2:])) & 0xFFFF)
-    return bytes(block)
-
-
-def believed(block: bytes, magic, sum_at: int, first: int) -> bool:
-    mw = _lo(magic) | SAVE_VERSION << 8
-    return block[:2] == bytes([_lo(magic), SAVE_VERSION]) and \
-        (mw + sum(words(block)[first // 2:])) & 0xFFFF == words(block)[sum_at // 2]
 
 
 def test_twelve_course_record_seeds_one_a_layout():
@@ -609,6 +437,11 @@ except ImportError:
     pass
 
 
+# (new tracks, phase 2: the old revisits' complexes — NEON HARBOR's and SAKURA
+# RING's bus stops — went with their layouts; GRAND CIRCUIT reversed's stay)
+REVISIT_WALLED = {k: v for k, v in REVISIT_WALLED.items() if v[0] == 11}
+
+
 @pytest.mark.parametrize("which", sorted(REVISIT_WALLED))
 def test_the_revisits_new_corners_cannot_be_cut(which):
     """The owner's binding rule (as the brief states it: "No grass or
@@ -663,8 +496,7 @@ def test_the_revisits_new_corners_cannot_be_cut(which):
 # (new tracks: event 6 is RUNWAY 27's now — a new circuit's event, not a
 # revisit's; its rows are held here with the others' until phase 2 gives the
 # five new events a module of their own)
-REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")] \
-    + [(8, "reach")]
+REVISIT_ROWS = [(e, row) for e in range(6, 12) for row in ("nceil", "nstock", "hplaus", "hstock")]
 # Rows the fields cannot all hold, decided from the races (the record says why)
 REVISIT_ROW_EXCEPTIONS: dict = {
     # (new tracks) PRO TROPHY 1 is RUNWAY 27's: its four rows were raced on the
@@ -676,13 +508,6 @@ REVISIT_ROW_EXCEPTIONS: dict = {
                    "finished ahead of the stock car. The same place the event's HARD field gave on SUNSET "
                    "BAY's revisit (the owner's accepted HARD stock-car exception since int11, HANDOFF §4); "
                    "phase 2's balance pass re-designs events 6..10",
-    # (int21: HARD WORLD GP 1's stock car, 2nd on the revisits' field, is 4th
-    # since the pole car went quicker inside the plausible build's margin —
-    # field_design START_COST (9, True); the record §7 "int21")
-    (10, "hstock"): "HARD WORLD GP 2: the stock AEGIR LM (sweep, 52.18) WINS. Its class car is the top "
-                    "car and HARD's plausible build (52.50) is slower than it, so a pole car the "
-                    "plausible build beats is slower too (the window conflicts; int19's field the same): "
-                    "the owner's accepted int11 exception (test_fgt_tools RULE_EXCEPTIONS (10, True))",
 }
 
 
