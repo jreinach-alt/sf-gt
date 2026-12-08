@@ -761,3 +761,13 @@
   now keeps the trace it has. Its compare also flags the DSP's live
   ENVX/OUTX read-outs, which move with a two-line timing shift; read them as
   timing, not behaviour.
+- **clunky / LOW — three slots appending to one race log interleave its
+  headers.** Each race prints its block at the end, so a header line no
+  longer belongs to the block after it; the first table mislabelled rows
+  (a "HARD stock" with the ceiling driver). Parse the block's own `setup`
+  line and tell the console by headline seconds against the laps (frames vs
+  ticks), or give every job its own log.
+- **surprise / LOW — the suite's careless drive is a random walk keyed to
+  the stick's schedule;** moving that schedule from frames to race ticks
+  (so PAL drives the same race time) changed which cones it met and once
+  which rescue it met — its coverage floor (40 knocks) is a heuristic, now 30.
