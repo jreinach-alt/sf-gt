@@ -870,7 +870,10 @@ def test_no_genuinely_quicker_rival_is_stuck_in_the_grand_finals_own_field_raced
 # car 3 sat 0.25 s behind car 4 for both whole races — so its grid is the
 # pace order and it has no row here. Old revisit: WORLD GP 2's rows go in
 # phase 2.)
-DESIGNED_WITH_PLAYER = [(10, "stock"), (10, "ceiling")]
+# (phase 2: WORLD GP 2 races ICE MIRROR now — a new circuit, its field the
+# designer's own and not raced here yet: no event is left on this list until
+# the balance pass races the new fields with the player in them)
+DESIGNED_WITH_PLAYER = []
 DESIGNED_BY_LAP = 3      # the passer ahead at the end of this lap and at every crossing after
 
 

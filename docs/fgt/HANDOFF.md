@@ -2756,10 +2756,41 @@ closed here (below).
   ticks (the spec's 60 measured 2.05 to 2.8 s). The black tick is one frame
   longer than a frame (the floor's 128 × 128 window uploaded under forced
   blank, the NMI masked): one lag frame, in the dark.
-- **Frames** (`frame_scan.py --noline`, whole races): @@FRAMES2@@
-- **Races**: @@RACES2@@
+- **Frames** (`frame_scan.py --noline`, whole races): the pack driver, events
+  6..10, 20 whole races, **none dropped a frame**. Worst line, to the flag:
+
+  | event | NTSC NORMAL | NTSC HARD | PAL NORMAL | PAL HARD |
+  |---|---|---|---|---|
+  | 6 RUNWAY 27 | 239 of 262 | 238 | 271 of 312 | 289 |
+  | 7 SEVEN ARCHES | 233 | 235 | 260 | 263 |
+  | 8 MAPLE KNOT | 236 | 231 | 271 | 276 |
+  | 9 GREYWALL DAM | 234 | 234 | 278 | 269 |
+  | 10 ICE MIRROR | 233 | 240 | 289 | **295** |
+
+  ICE MIRROR on PAL HARD is one line under the bar (296). The pack driver
+  knocks few cones and never falls in the water: a cone's knock is 5.7 to
+  7.1 lines in its tick (phase 1's measure; the list's whole look on a tick
+  the window moved is not measured apart), and a fish-out's black tick is a
+  lag frame by design.
+- **Races**: NORMAL, the stock class car with the reference driver (sweep):
+  SEVEN ARCHES **4th** (254.5 s; four wall rescues while passing; 2.80 s
+  behind the winner), MAPLE KNOT 2nd (227.2 s, +1.05; 7 % of the race off
+  the road), GREYWALL DAM 3rd (269.9 s, +1.48, **eight fish-outs**), ICE
+  MIRROR 2nd (238.4 s, +1.43, clean). The class car at its ceiling (late):
+  SEVEN ARCHES 1st by 4.18 s, MAPLE KNOT 2nd (+0.43; 12 % off the road),
+  GREYWALL DAM 2nd (+1.18, ten fish-outs), ICE MIRROR 1st by 3.98 s. On the
+  dam and between the arches the scripted driver's PASSING move (a fixed
+  step sideways) puts it in the water or the wall: those four results are
+  the driver's, and the rubber band's catching it up afterwards — the
+  balance pass needs a driver that passes on those floors. Parked
+  (`--parked 5`), all five rivals of events 7..10 run five laps on PAL and
+  on NTSC. Race lengths: 4, 4, 6 and 5 laps (3.8 to 4.5 min for the stock
+  car).
 - **Cuts** (`test_no_corner_of_a_new_circuit_can_be_cut`, 17 corners; the
-  run-off lines: @@OFFPROBE@@). GREYWALL DAM: 245 of the lap's 394 sides are
+  run-off lines: the sand crescent outside the Circus 336 ticks against 306 on
+  the road, no line over the Fountain's marble apron arrived at all; MAPLE
+  KNOT's kerb pockets 344 and 524 against 252; ICE MIRROR's snow inside four
+  arcs 271 and 378 against 178 and 211 — nothing over run-off pays). GREYWALL DAM: 245 of the lap's 394 sides are
   water and 149 parapet; at two places (waypoints 66 and 169) a pocket of
   water 12 texels deep stands in front of a wall where the two meet — a car
   there is fished out.
@@ -2801,3 +2832,6 @@ build).
 4. **F6**, above.
 5. The phase-1 reds on the base are still red (`test_fgt_tools`
    `the_lap_table…`, the two allocator tests).
+6. `test_fgt_sky_convert[8]` is red: MAPLE KNOT's sky has 3 units of fog on
+   the seam line and the test asks 6 (`art/fgt/sky/grad8.json`: the art
+   lane's).
