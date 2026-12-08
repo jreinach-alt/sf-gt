@@ -368,7 +368,7 @@ def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
             cars = r.g.cars()
             if fr < 120:
                 me = cars[0]
-                pad = N.toward(f, me, me["WP"] + 2, speed=cars[k]["SPD"] + 40, lat=20 * side)
+                pad = N.toward(f, me, me["WP"] + 2, speed=cars[k]["SPD"], lat=20 * side)   # (its speed: a place gained is the shove's)
                 r.step(1, **pad)
             else:
                 r.drive(state, 1)
@@ -377,15 +377,17 @@ def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
             rc = cars[k]
             jump = math.hypot(((rc["X"] - prev[0] + 2048) % 4096) - 2048, ((rc["Y"] - prev[1] + 2048) % 4096) - 2048)
             prev = (rc["X"], rc["Y"])
-            # (the order on the road: laps then waypoints — CF_PLACE is not kept for every car)
-            prog = lambda cc: cc["LAP"] * n + cc["WP"]   # noqa: E731
+            # (the order on the road between the two: the player's waypoint against
+            # the rival's, round the lap — the player was put beside it, so its
+            # lap count is not the race's)
+            gap = ((cars[0]["WP"] - rc["WP"] + n // 2) % n) - n // 2
             log.append(dict(fr=fr, spd=rc["SPD"], lat=rc["LAT"], code=f.code(rc["X"], rc["Y"]), jump=jump,
-                            me=prog(cars[0]), it=prog(rc)))
+                            me=gap, it=0))
     lats = [e["lat"] - 65536 if e["lat"] > 32767 else e["lat"] for e in log]
     l0 = lat0 - 65536 if lat0 > 32767 else lat0
     print(f"\nrival {k} at waypoint {w} (water on side {side}): contacts {contacts}, its lateral offset before "
           f"{l0}, most {max(lats, key=abs)}, at 4 s {lats[120 + 240]}; least speed {min(e['spd'] for e in log)}; "
-          f"progress (player, rival) before {(log[0]['me'], log[0]['it'])} end of shove {(log[119]['me'], log[119]['it'])}")
+          f"player's waypoints ahead of the rival: before {log[0]['me']}, end of the shove {log[119]['me']}")
     assert contacts > 0, "the shove never touched the rival"
     assert all(e["code"] != SURF_WATER for e in log), "the rival's centre was on water"
     assert max(e["jump"] for e in log) <= 16, "the rival was moved more than a frame's driving (a teleport)"
@@ -713,8 +715,10 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
     (US_PHYS) poked to tarmac's (field_sweep.level_rows(profile=0), the
     generator's tarmac record). For each road: the quickest corner speed the
     car holds through the gate with no wall and no wheel on grass or sand
-    (from an early brake), then the LATEST point the brake can go on, flat
-    out from the straight, and still make it at that speed. READS: the car's
+    (from an early brake, pursuing the next waypoint), then how far before
+    the gate the brakes must go on to be down to that speed, from the same
+    approach speed on both roads (880, 8.8 texels a tick; full brakes on the
+    colonnade straight). READS: the car's
     position, speed and wall events each tick and the floor's own code under
     it. Holds: cobble's corner speed is at least 8 % lower and its brake
     point at least 12 texels earlier (the audit measured 594 vs 700 and 100
@@ -740,6 +744,8 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
                 "PULL", "BRAKE", "CAP", "HOLD", "HOLD1", "BACK", "FREE", "MAX", "SQUEAL", "SMOKE", "RUMBLE", "OFFFX")]
             m.write_bytes(W, g.sym("US_PHYS", "race")["start"], _st.pack("<14H", *words))
 
+        V_IN = 880                               # both roads arrive at the same speed (8.8): the same corner, entered alike
+
         def attempt(dist, vc):
             x, y, h = f.waypoint(a - 12)
             r.put(x, y, h, speed=0, wp=a - 13)
@@ -753,7 +759,7 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
                 braking = braking or not (before and d > dist)
                 # pure pursuit of the NEXT waypoint (aiming two on cut the gate's
                 # pillar at a crawl: slower was not safer)
-                r.step(1, **N.toward(f, c, c["WP"] + 1, speed=vc if braking else 4000))
+                r.step(1, **N.toward(f, c, c["WP"] + 1, speed=vc if braking else V_IN))
                 c = r.car()
                 if g.race("US_EV") & EV_WALL or f.code(c["X"], c["Y"]) in (2, 3, 4):
                     return False
@@ -766,12 +772,22 @@ def test_the_same_corner_needs_an_earlier_brake_on_cobble():
             road(profile)
             vc = next((v for v in range(900, 149, -24) if attempt(400, v)), None)
             assert vc is not None, f"{name}: no corner speed made the Arch Gate"
-            lo, hi = 0, 400
-            while hi - lo > 6:
-                mid = (lo + hi) // 2
-                lo, hi = (lo, mid) if attempt(mid, vc) else (mid, hi)
+            # the brake point: from V_IN on the colonnade straight, full brakes,
+            # the distance travelled until the car is down to this road's
+            # corner speed — how far before the gate the brake must go on
+            x, y, h = f.waypoint(a - 14)
+            r.put(x, y, h, speed=0, wp=a - 15)
+            r.settle()
+            r.set(0, SPD=V_IN, SPF=0)
+            c0 = r.car()
+            for _ in range(400):
+                r.step(1, y=True)
+                c = r.car()
+                if c["SPD"] <= vc:
+                    break
+            hi = int(math.hypot(((c["X"] - c0["X"] + 2048) % 4096) - 2048, ((c["Y"] - c0["Y"] + 2048) % 4096) - 2048))
             got[name] = (vc, hi)
-    print(f"\nthe Arch Gate (waypoints {a}..{b}): (corner speed, latest brake in texels before waypoint {a}) {got}")
+    print(f"\nthe Arch Gate (waypoints {a}..{b}): (corner speed, texels of braking from {880} down to it) {got}")
     assert got["cobble"][0] <= 0.92 * got["tarmac"][0], got
     assert got["cobble"][1] >= got["tarmac"][1] + 12, got
 
