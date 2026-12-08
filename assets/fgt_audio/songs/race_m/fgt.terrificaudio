@@ -15,20 +15,7 @@
    "first_octave": 2,
    "last_octave": 5,
    "envelope": "adsr 15 5 5 12",
-   "comment": "the acid synth, its filter nearly shut: library synth_bass, overdriven and low-passed (tools/fgt/acid_voices.py)"
-  },
-  {
-   "name": "acid_bright",
-   "source": "../../library/acid_bright.wav",
-   "freq": 500.0,
-   "loop": "loop_reset_filter",
-   "loop_setting": 3072,
-   "evaluator": "default",
-   "ignore_gaussian_overflow": false,
-   "first_octave": 3,
-   "last_octave": 5,
-   "envelope": "adsr 15 3 6 10",
-   "comment": "the same tone with its filter snapped open: the accent (tools/fgt/acid_voices.py)"
+   "comment": "the acid synth, its filter nearly shut: library synth_bass, overdriven and low-passed (tools/fgt/acid_voices.py): the bass"
   },
   {
    "name": "acid_stab",
@@ -42,6 +29,32 @@
    "last_octave": 4,
    "envelope": "adsr 15 6 3 22",
    "comment": "a minor-seventh chord of the same tone, written on its root: the chord stab (tools/fgt/acid_voices.py)"
+  },
+  {
+   "name": "gtr_muted",
+   "source": "../../library/gtr_muted.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 6 4 22",
+   "comment": "the hook: library electric_guitar picked hard, damped (one low-pass pole) (tools/fgt/guitar_voices.py)"
+  },
+  {
+   "name": "gtr_bright",
+   "source": "../../library/gtr_bright.wav",
+   "freq": 500.0,
+   "loop": "loop_reset_filter",
+   "loop_setting": 1504,
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "first_octave": 3,
+   "last_octave": 5,
+   "envelope": "adsr 15 4 5 15",
+   "comment": "the same guitar left to ring: the accent and the hook's bright notes (tools/fgt/guitar_voices.py)"
   }
  ],
  "samples": [

@@ -789,3 +789,63 @@ compiled, 7.9 KB of ROM), `fgt_sting_frames.inc` grew a column, and the
 bank test covers a new bank by adding its name to one list. The bank tool's
 own check found the bass an octave out of its instrument's range on the
 first compile.
+
+## neon harbor acid song, accent fix, variant v3_instrument: the hook on a guitar (2026-12-07)
+
+A fix for the acid synth's sharp accent by swapping the hook's instrument
+(`songs/race_m/CHANGES.md`). Audio data only; no game code.
+
+### A volume setting stops at 255, and a plucked sample's peak is its pick (surprise, MEDIUM)
+
+Every sample is stored at the same peak, and a channel's volume tops out at
+255. A picked or struck voice spends its peak on its first milliseconds, so
+at one setting its note is 6 dB under a sustained voice's: the library's
+clean guitar, low-passed, read well under an engine and needed the top
+setting just to match the old hook, with nothing left for an accent. It took several rounds of variants before the cause was
+plain. What worked: a soft saturation squares the strike off before the
+sample is normalised. A line in the audio README's level notes ("a voice
+whose peak is its attack has that much less room") would have saved it.
+
+### A music-test recording starts on the tail of the last sound (surprise, LOW)
+
+`record_rom.py pieces` starts recording ten frames before the press, and the
+first 0.2 s of every recording is the end of whatever the music test played
+last. "Trim to the first sound" then keeps 1.25 s of nothing before the
+song, and cutting bars by time from there lands 1.25 s early. The earlier
+recordings were cut the same way. Trim to the first sound after a silence
+instead (the variant's `tools/package.py`).
+
+### Playing the same notes, voices barely differ in the bands they share with an engine (surprise, LOW)
+
+"Measure the candidates against the engine and effects spectra" by
+third-octave overlap separates one voice (the organ, whose low drawbar sits
+in the engines' loudest band) and nothing else: the notes decide the bands.
+What did separate the candidates was whether an onset detector finds the
+hook's notes in hook + engine, and the share of energy above 3 kHz.
+
+### Sixteen candidate voices do not fit one bank with a 112 ms echo (clunky, LOW)
+
+The scan project (the race bank and every pitched library voice) was 2 KB
+over audio RAM; it was split in two. Expected, once seen.
+
+### `play.py`'s `drive` raises at its frame limit (clunky, LOW)
+
+Recording the first two minutes of a race with `max_frames` set ends in
+"the race never ended" before the recorder is stopped. The wav was whole
+anyway; a caller that wants an excerpt has to catch it.
+
+### The worktree guard refuses compound commands (clunky, MEDIUM, recurring)
+
+Sixth to file it. A heredoc of Python that names no git command is refused
+as "too complex" when it follows another command; every such edit became a
+script file and a one-line run.
+
+### The superforge MCP server did not connect (clunky, LOW, recurring)
+
+As before.
+
+### The bank tool, the export and the tests took a swapped voice without a change (easy, LOW: a win)
+
+Two new derived samples and a re-voiced lead: `check`, `report`, `export`
+and `make forge_gt` ran as documented; the library test wanted only the two
+README rows.

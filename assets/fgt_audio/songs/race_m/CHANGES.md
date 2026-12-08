@@ -16,13 +16,135 @@ preview ROM, NEON HARBOR (circuit 2) is pointed at it (`game/forge_gt/main.asm`
 own song, `race_b`, is still in the ROM, unchanged; the row goes back to it when the new
 circuit lands.
 
+## The hook's instrument: an electric guitar (the fix for the sharp accent)
+
+The first version played the hook on an acid synth in two samples, one with its filter nearly
+shut and one snapped open with a resonance (near 2.9 kHz on the accent). The owner liked the
+song and found that bright accent too sharp. **This version plays the hook on another
+instrument and changes nothing else**: every note, gate and rest of the hook, the form, the
+tempo, the two endings, the drop, the bass, the kick, the stab, the hats, the claps and the
+echo are as they were. The two stings' leads moved to the guitar with the hook.
+
+**How the instrument was chosen: by measurement against the game's own sounds.** Every pitched
+voice of the library (and the title's derived voices) played the hook's own notes on channel A
+through the real driver, from the race bank with all 44 effects in it. Each render was brought
+to the acid hook's A-weighted level, so the figures compare colour and shape and not loudness.
+The five engine families were rendered at racing speed as the game drives them, and each race
+effect on its own. "Notes found" is the share of the hook's written notes that an onset detector
+(spectral flux, 350 Hz to 5 kHz, no knowledge of the score) finds in hook + engine: the worst
+engine, then the mean of the five. "Engine overlap" is how much of the voice's third-octave
+energy distribution it shares with an engine's (0: no band in common; 1: the same), the worst
+engine.
+
+| voice | notes found under an engine, worst / mean | energy above 3 kHz | engine overlap | |
+|---|---|---|---|---|
+| the acid synth (before) | 0.88 / 0.95 | −16.2 dB | 0.21 | its accent: −9.6 dB above 3 kHz |
+| **`electric_guitar`** | **0.96 / 0.99** | **−20.0 dB** | 0.27 | chosen |
+| `slap_bass` | 1.00 / 1.00 | −17.0 dB | 0.28 | a bass two octaves above its range; its strike stands 7 dB over its note |
+| `distortion_guitar` (the title's `lib_gtr`: the same) | 1.00 / 1.00 | −14.1 dB | 0.17 | brighter than the acid hook; a square wave (odd harmonics) that holds its level the way an engine does |
+| `rock_organ` (the title's `lib_organ`) | 0.58 / 0.82 (0.75 / 0.91) | −29.4 dB (−27.1) | **0.44** (0.46) | its lowest drawbar lies in the engines' loudest band (160 to 250 Hz) |
+| `clarinet` | 0.65 / 0.83 | −7.5 dB | 0.22 | shrill |
+| `saxophone` (the title's `lib_sax`) | 0.60 / 0.81 (0.21 / 0.55) | −11.4 dB (−23.3) | 0.27 (0.24) | slow to speak; the title's lead |
+| `trumpet`, `brass_section` | 0.29 / 0.46, 0.02 / 0.19 | −11.8, −11.1 dB | 0.27, 0.26 | slow to speak: a sixteenth is over before the note is |
+| `french_horn`, `violin` | 0.00 / 0.16, 0.00 / 0.08 | −25.9, −17.0 dB | 0.25, 0.21 | the same |
+| `upright_bass`, `synth_bass` | 0.17 / 0.47, 0.10 / 0.48 | −36.4, −27.1 dB | 0.21, 0.20 | too dark to be found under an engine |
+| `tubular_bell` | not measured | | | a bell: the owner's taste, and the lap chime is one |
+
+(The slow voices were measured with the envelopes the other songs give them.) Two voices read
+better than the acid synth under every engine and are rounder than it: the clean electric guitar
+and the slap bass. The guitar was taken: it is the rounder of the two, its strike is the softer,
+the hook's register (E4 to E5) is its own, and a slide is something a guitar does.
+
+**What the measurement does not say.** Playing the same notes, no voice differs much from
+another in which bands it shares with an engine (0.17 to 0.28, the organ apart). By spectrum
+alone the finished guitar hook is as far from the engines as the acid hook was (0.15 to 0.23
+against 0.16 to 0.21) and nearer than it to the sounds that live at 1 to 1.3 kHz: the tyre
+squeal (0.25 against 0.13), the lap chime (0.25 against 0.12) and the countdown beep (0.26
+against 0.13). What sets it apart from them is its shape: an engine and a squeal hold their
+level; the hook's notes of 160 ms or longer fall 4 dB between their first 40 ms and 120 ms
+on (all but the accent, which rings on and holds, as the acid tone's notes did). The
+final-lap cue, a pulse-wave arpeggio from 650 Hz up, shares more with either hook than any
+other sound of the game does (0.47 with the guitar, 0.37 with the synth).
+
+**The two samples** (`tools/fgt/guitar_voices.py`, `../../library/README.md`). The song's form
+is the hook's colour, so the guitar is one tone in two samples, as the synth was:
+
+- the tone: the library's `electric_guitar` with its picked attack, on the 500 Hz grid, through
+  a soft saturation (`tanh`): the string picked hard. The library's guitar has three harmonics
+  and a pick; the saturation adds the fourth to the ninth, 13 to 31 dB under the second. There
+  is no filter sweep and no resonance;
+- `gtr_bright`: that tone. The hook's bright notes are plucks of it (`@go`: an envelope that
+  falls to a third in 0.6 s); the accent, the slide and a held note ring on (`@gs`: the same
+  sample, 1.5 s to a third, a little down in volume so that it is no louder), so they last
+  their beat;
+- `gtr_muted`: the same samples through one low-pass pole at the note's third harmonic, played
+  with a short envelope (`@gm`): the string damped. For a slide the damped sample rings on
+  (`@gc`, 5 dB down so that it is no louder than the notes around it): a slide cannot be
+  played short.
+
+The plain library guitar was tried as the damped voice first. Beside the saturated tone it was
+not darker (its pick is a larger part of a short note: a note's spectral centroid on the bright
+sample was 0.97 of the same note on it). Low-passed until it was, it was not found under an
+engine (0.38 to 0.75 of its notes under the worst), and with a gentler filter that was found
+(0.92) it needed the highest volume setting there is to be as loud as the synth's hook, with
+nothing left for an accent, because its pick is its peak. So both samples are the saturated
+tone: the saturation gives a filter something to close on, and squares the pick off enough for
+the level.
+
+**The accent, before and after** (channel A alone, the first pass, the real driver; the sixteen
+accents of a pass, the high E):
+
+| | acid synth | guitar |
+|---|---|---|
+| energy in 2 to 5 kHz | −29.0 dBFS | **−36.8 dBFS** (7.8 dB less) |
+| share of the note's energy above 3 kHz | −9.6 dB | **−17.5 dB** |
+| the loudest 5 ms of its 2 to 5 kHz in the first 50 ms | −27.2 dBFS | −33.9 dBFS |
+| peak-to-sustain over the first 50 ms (the loudest 5 ms against the rest of the note), whole band | +0.0 dB | +1.0 dB |
+| the same in 2 to 5 kHz alone | +1.6 dB | +3.0 dB |
+| level, A-weighted (RMS) | −22.2 (−21.7) dBFS | −22.6 (−22.4) dBFS |
+| a bright note against the same note muted: level | +0.0 to +0.2 dB | −0.9 to +1.0 dB |
+| ... energy above 2 kHz / above 3 kHz | +8 to +13 dB / +7 to +13 dB | +4 to +6 dB / +6 to +8 dB |
+
+In plain words: the accent has 8 dB less in the band where the ear is sharpest and no
+resonance in it; what brightness it has lies along its harmonics. It is a picked note, so its
+first 5 ms stand 1 dB over what follows (the synth's stood level: its sharpness was its
+spectrum), and that strike is 7 dB quieter in 2 to 5 kHz than the synth's accent was. The
+colour change between a damped and a ringing note is about half what the synth's was, and part
+of it is now the note's length.
+
+**Against the engine, before and after** (the owner's audition, the same script and the same
+five engines at racing speed; the hook's level was set so that it stands as far over each
+engine as the synth did):
+
+| | BISON V8 | SPARRA RS | HALCYON C | MERIDIAN GT | AEGIR LM |
+|---|---|---|---|---|---|
+| hook over engine while a note sounds, A-weighted dB: acid synth | +7.4 | +3.3 | +5.3 | +2.5 | +3.9 |
+| ... guitar | +7.5 | +3.5 | +5.5 | +2.7 | +4.1 |
+| hook notes found in hook + engine (recall / precision): acid synth | 0.99 / 0.94 | 0.88 / 0.99 | 0.96 / 0.98 | 1.00 / 0.95 | 0.90 / 0.98 |
+| ... guitar | 0.99 / 0.95 | 0.95 / 0.98 | 0.95 / 0.96 | 1.00 / 0.95 | 0.95 / 0.99 |
+| ... recall when the hook is at level 0 / 1 / 2: acid synth | 0.96 / 1.00 / 1.00 | 0.83 / 0.82 / 0.95 | 1.00 / 0.92 / 0.98 | 1.00 / 1.00 / 1.00 | 0.83 / 0.87 / 0.98 |
+| ... guitar | 0.96 / 1.00 / 1.00 | 0.87 / 0.95 / 1.00 | 0.96 / 0.92 / 0.98 | 1.00 / 1.00 / 1.00 | 0.96 / 0.90 / 1.00 |
+
+The hook reads over the engine as well as it did, and better under the two engines that are
+busiest from 1 to 2.5 kHz (0.95 of its notes found under each, against 0.88 and 0.90). Band by
+band it is less far over those two engines from 2.5 to 4 kHz than the synth was (−2 to +4 dB
+against +3 to +11): that band was the bright filter, and it is what was given up.
+
+Two envelopes on the bright sample, and why. With one slow envelope for every bright note the
+slide and the accent lasted their beat but the short notes were no longer plucks, and the
+detector found fewer of them (0.90 to 1.00 under an engine; in a recorded race 88 % of the
+hook's sixteenths carried an onset). With one fast envelope every note was a pluck (0.95 to
+1.00) and the slide was 7 dB down by the end of its beat. So the short notes take the fast one
+and the accent, the slide and the held notes the slow one.
+
 ## The song
 
 137.8 BPM (`#ZenLen 208`, `#Timer 67`: a tick is 8.375 ms, a sixteenth 13 ticks), straight
 sixteenths, A minor. One beat of pick-up, then a **32-bar loop of 55.7 s** with the kick and the
 hook in its first bar.
 
-**The hook** is one two-bar acid-synth figure, the same notes all the way round:
+**The hook** is one two-bar figure (written for an acid synth, played on an electric guitar), the
+same notes all the way round:
 
     bar 1   A . . C A . G .   (rest)  . . . E'- - . D C
     bar 2   A . . C A . G .   E . G E   and then one of
@@ -31,22 +153,22 @@ hook in its first bar.
 
 - **The rest**: beat three of bar 1 is empty (the kick is alone on it).
 - **The accent**: the high E, pushed a sixteenth ahead of beat four and held; always on the
-  bright sample, a step louder.
+  bright sample, ringing on, half a decibel louder.
 - **The slide**: v2's last beat, an upward portamento from E to A that arrives on the next
   downbeat. It is also the song's pick-up.
 - **The split and the merge**: v1 and v2 alternate every two bars. One takes the open road, one
   slides through it, and both come home on the same downbeat (the next A). Nothing is
   synchronised to the car.
 
-**One synth tone, two samples.** `@am` is the tone with its filter nearly shut, `@ab` the same
-tone with the filter snapped open (`tools/fgt/acid_voices.py`, `../../library/README.md`). Which
-notes take `@ab` is the hook's colour, and the form:
+**One guitar, two samples.** `@gm` is the guitar damped; `@go` and `@gs` are the bright sample,
+plucked and ringing on (`tools/fgt/guitar_voices.py`, `../../library/README.md`; above). Which
+notes take the bright sample is the hook's colour, and the form:
 
 | level | notes on the bright sample |
 |---|---|
 | 0 | the accent only |
 | 1 | the accent and the C on the "a" of one |
-| 2 | every note but three (the second A, and the D and C after the accent stay muted) |
+| 2 | every note but three (the second A, and the D and C after the accent stay damped) |
 
 | section | bars | starts at (first pass) | what happens |
 |---|---|---|---|
@@ -56,10 +178,10 @@ notes take `@ab` is the hook's colour, and the form:
 | B | 9–12 | 0:14.4 | the chord stabs (Am7, on the "and" of one and the "a" of two); hook level 1, then 2 |
 | C | 13–16 | 0:21.3 | the lift: the bass to F, then G (the stab is Am7 over F, Dm7 over G); hook level 2, open hats, the hook doubled a few cents sharp: the brightest the figure gets |
 | C' | 17–20 | 0:28.3 | home on A with everything; a third stab under the accent's tail |
-| D | 21–24 | 0:35.3 | the filter shut again: kick, bass, hook level 0; claps and stabs come back in bar 23 |
+| D | 21–24 | 0:35.3 | damped again: kick, bass, hook level 0; claps and stabs come back in bar 23 |
 | E | 25–28 | 0:42.2 | the climb: the bass on D, D, F, G (Dm7, Dm7, Am7 over F, Dm7 over G); hook level 1 |
 | F | 29–32 | 0:49.2 | everything, level 2 |
-| the drop | bar 32, beats 3–4 | 0:55.3 | kick, bass, hats, claps and stab stop; the acid figure alone (E . G E and the slide) |
+| the drop | bar 32, beats 3–4 | 0:55.3 | kick, bass, hats, claps and stab stop; the guitar figure alone (E . G E and the slide) |
 | (loop) | | 0:56.2 | bar 1: the kick lands with the hook's A |
 
 The brightest variation arrives at bar 13 and holds through bar 20, the middle of the loop. The
@@ -72,27 +194,29 @@ turns through the flat third and the flat second (C, B flat) back to A.
 
 | voice | file | BRR bytes | used for |
 |---|---|---|---|
-| acid synth, muted | `../../library/acid_muted.wav` | 324 | the hook's muted notes; the bass (two octaves down); the lose's lead |
-| acid synth, bright | `../../library/acid_bright.wav` | 1,764 | the hook's accent and its bright notes; the win's lead |
-| chord stab | `../../library/acid_stab.wav` | 1,440 | a minor-seventh chord of the same tone, written on its root |
+| guitar, damped | `../../library/gtr_muted.wav` | 882 | the hook's damped notes and (ringing on) its slides; the lose's lead |
+| guitar, bright | `../../library/gtr_bright.wav` | 882 | the hook's bright notes, its accent and its slides; the win's lead |
+| acid synth, muted | `../../library/acid_muted.wav` | 324 | the bass |
+| chord stab | `../../library/acid_stab.wav` | 1,440 | a minor-seventh chord of the acid tone, written on its root |
 | kick | `../../library/acid_kick.wav` | 1,152 | four on the floor |
 | closed hat | `../../library/closed_hat.brr` | 1,530 | hats; its entry also carries the noise generator for the open hat |
 | the game's clap | `../../samples/clap.wav` | 0 | claps (resident with the effects) |
-| **total** | | **6,210** | with the instrument entries the tool counts 6,258 B |
+| **total** | | **6,210** | with the instrument entries the tool counts 6,266 B |
 
-The four `acid_*.wav` are derived voices, made from two library samples (`synth_bass.brr`,
-`kick.brr`) by `tools/fgt/acid_voices.py` the way `tools/fgt/library_voices.py` makes the
-title's: decoded, overdriven (`tanh`), filtered, stored on the 250 Hz grid. Their provenance
-rows and checksums are in `../../library/README.md`. `closed_hat.brr` is a byte copy of the
-library's file. No recorded, sampled or downloaded audio is used.
+The two `gtr_*.wav` are derived voices, made from one library sample (`electric_guitar.brr`) by
+`tools/fgt/guitar_voices.py`; the three `acid_*.wav` the song still loads are derived voices,
+made from two library samples (`synth_bass.brr`, `kick.brr`) by `tools/fgt/acid_voices.py`. Both
+scripts work the way `tools/fgt/library_voices.py` makes the title's: decoded, overdriven
+(`tanh`), filtered, stored on the 250 Hz grid. Their provenance rows and checksums are in
+`../../library/README.md`. `closed_hat.brr` is a byte copy of the library's file. No recorded,
+sampled or downloaded audio is used. (`acid_bright.wav`, the first version's accent, is still
+in the library and is no longer loaded.)
 
-**Why two samples, and not an envelope or a gain.** The brief offered the choice. An S-DSP voice
-has an envelope and a gain and no filter: either changes how loud a note is, never its
-spectrum. Measured on the same written notes of the hook, once on each sample (channel A alone,
-the real driver): the bright sample is level with the muted one (0.0 to +0.2 dB), with 10 to
-16 dB more of its energy above 2 kHz and a spectral centroid 1.6 to 1.7 times higher. A gain
-accent on the muted sample moves the first figure and leaves the other two at zero. The two
-samples cost 2,088 B together.
+**Why two samples, and not an envelope or a gain.** An S-DSP voice has an envelope and a gain
+and no filter: either changes how loud a note is, never its spectrum. The two guitar samples are
+level with each other (a bright note is within a decibel of the same note damped) and differ in
+colour by 4 to 8 dB above 2 kHz; the damped voice's envelope then makes it short. The two cost
+1,764 B together, what the synth's bright sample alone cost.
 
 ## Channels
 
@@ -122,12 +246,12 @@ In the race song's key and tempo, on its voices, complete on A–F. Each starts 
 rest (the game brings a new song's level up over its first quarter of a second).
 
 - **`win_race_m`** (a beat's rest and 3 bars, 5.0 s to its last hit, no loop point): the hook's
-  first bar with its filter open; a climb, A C D E G, over the bass on F and then G, and the
+  first bar picked hard; a climb, A C D E G, over the bass on F and then G, and the
   hook's slide carried up to the high A; that A held over Am7 while the kick walks to a last hit
   on beat three. A cold stop.
-- **`lose_race_m`** (a beat's rest and 3 bars, 5.4 s, no loop point): half-time, the filter
-  shut. The hook's first cell, and where the race's hook slides up and home, this one slides
-  down, twice, a step lower each time; the bass falls A – G – F and settles through B flat (the
+- **`lose_race_m`** (a beat's rest and 3 bars, 5.4 s, no loop point): half-time, the guitar
+  damped and, where it slides, ringing on. The hook's first cell, and where the race's hook
+  slides up and home, this one slides down, twice, a step lower each time; the bass falls A – G – F and settles through B flat (the
   flat second) on A. Two soft chords, a kick a bar, one clap. The last note fades.
 
 ## Level ramp, loop seam and the music test's reading
@@ -148,12 +272,12 @@ rest (the game brings a new song's level up over its first quarter of a second).
 ```
 $ python3 tools/fgt/audio_banks.py check songs/race_m songs/race_m:win_race_m songs/race_m:lose_race_m --effects race
 song         common      song    echo     free
-race_m        22457      1370   14336    23045
-win_race_m    22457       504   14336    23911
-lose_race_m    22457       210   14336    24205
+race_m        22465      1604   14336    22803
+win_race_m    22465       524   14336    23883
+lose_race_m    22465       224   14336    24183
 (free = 65536 - driver 4328 - common - song - echo; the least allowed is 512)
-the effects take 16199 B of common data; the bank's songs' own samples (with their instrument entries) take 6258 B
-with the bank's largest song data + echo (15706 B) and the 512 B margin there is room for 28791 B of the songs' own samples; +22533 B
+the effects take 16199 B of common data; the bank's songs' own samples (with their instrument entries) take 6266 B
+with the bank's largest song data + echo (15940 B) and the 512 B margin there is room for 28557 B of the songs' own samples; +22291 B
 tad-compiler check: Project is valid and will fit in audio-RAM
 FITS
 ```
@@ -164,32 +288,41 @@ Mono sum, one loop. "Lead over band": channel A alone against channels B–H, A-
 
 | section | RMS dBFS | peak dBFS | A-weighted dBFS | lead, A-weighted dBFS | lead's energy above 3 kHz dB | lead over band, A-weighted dB |
 |---|---|---|---|---|---|---|
-| A (bars 1–4) | −20.1 | −8.2 | −26.8 | −27.4 | −16.6 | +9.1 |
-| A' (5–8) | −19.5 | −6.1 | −26.1 | −27.3 | −16.0 | +5.3 |
-| B (9–12) | −19.0 | −5.2 | −25.1 | −26.9 | −15.8 | +3.0 |
-| C (13–16) | −18.6 | −4.5 | −24.0 | −26.6 | −15.4 | +1.5 |
-| C' (17–20) | −18.5 | −4.5 | −23.8 | −26.6 | −15.4 | +0.8 |
-| D (21–24) | −19.2 | −5.3 | −26.0 | −27.4 | −16.6 | +4.3 |
-| E (25–28) | −19.1 | −4.7 | −25.2 | −27.3 | −16.0 | +2.1 |
-| F (29–32) | −18.9 | −4.5 | −24.1 | −26.6 | −15.4 | +1.5 |
-| the loop | −19.1 | −4.5 | −25.0 | −27.0 | −15.9 | +2.7 |
+| A (bars 1–4) | −20.2 | −7.3 | −26.6 | −27.1 | −23.5 | +9.3 |
+| A' (5–8) | −19.6 | −6.0 | −26.0 | −27.1 | −22.6 | +5.5 |
+| B (9–12) | −19.2 | −5.6 | −25.1 | −26.8 | −22.3 | +3.0 |
+| C (13–16) | −18.7 | −4.9 | −23.9 | −26.6 | −21.9 | +1.6 |
+| C' (17–20) | −18.5 | −5.2 | −23.7 | −26.6 | −21.9 | +0.9 |
+| D (21–24) | −19.3 | −5.7 | −25.7 | −27.1 | −23.5 | +4.6 |
+| E (25–28) | −19.3 | −5.5 | −25.1 | −27.1 | −22.6 | +2.2 |
+| F (29–32) | −19.0 | −5.2 | −23.9 | −26.6 | −21.9 | +1.6 |
+| the loop | −19.2 | −4.9 | −24.9 | −26.9 | −22.5 | +2.9 |
 
-The loop peaks at −4.5 dBFS (−4.5 in the ROM's recording), no clipped sample. The second pass
-measures the same RMS as the first to 0.01 dB (the echo does not build up). Every written hook
+(On the acid synth the loop measured −19.1, −4.5, −25.0, −27.0, −15.9, +2.7: the mix is where it
+was, and the lead's share of energy above 3 kHz is 6.6 dB lower.)
+
+The loop peaks at −4.9 dBFS (−4.8 in the ROM's recording, at 48 kHz), no clipped sample. The
+second pass measures the same RMS as the first to 0.01 dB (the echo does not build up). Every written hook
 and bass note of 9 ticks or longer was pitch-checked against the score in the render (216 hook
-notes, the worst 8 cents off; 168 bass notes, the worst 5 cents).
+notes, the worst 9 cents off; 168 bass notes, the worst 5 cents), and the slide traced: it
+leaves E4 110 ms after the E is struck and arrives on A4 with the bar line (the driver's
+portamento, as before).
 
 Against the six race songs of int29, measured the same way (80 s of each from its start): its
-RMS is 1 dB above the hottest of the six (−19.2 against −21.8 to −20.1: the kick's low end) and
-its peak 0.1 dB above the highest (−4.5 against −7.0 to −4.6), inside the −3 to −6 dBFS window;
-its A-weighted level is inside the six (−25.2 against −26.5 to −24.1). The lead's share of energy
-above 3 kHz is −15.9 dB against −21.6 to −6.3 (rounder than five of the six), and it sits
-+3.2 dB over the band, A-weighted, against −3.3 to +3.7.
+RMS is 0.8 dB above the hottest of the six (−19.3 against −21.8 to −20.1: the kick's low end) and
+its peak is inside theirs (−4.9 against −7.0 to −4.6), inside the −3 to −6 dBFS window; its
+A-weighted level is inside the six (−25.1 against −26.5 to −24.1). The lead's share of energy
+above 3 kHz is −22.5 dB against −21.6 to −6.3 (rounder than all six), and it sits +3.3 dB over
+the band, A-weighted, against −3.3 to +3.7.
 
 | sting | RMS dBFS | peak dBFS | A-weighted dBFS | lead's energy above 3 kHz dB | lead over band, A-weighted dB |
 |---|---|---|---|---|---|
-| `win_race_m` | −18.9 | −4.0 | −23.6 | −9.5 | +3.4 |
-| `lose_race_m` | −22.4 | −6.1 | −28.6 | −34.3 | +4.6 |
+| `win_race_m` | −19.0 | −4.3 | −23.6 | −16.9 | +3.5 |
+| `lose_race_m` | −22.8 | −6.0 | −28.5 | −31.6 | +4.7 |
+
+(On the acid synth: the win −18.9, −4.0, −23.6, −9.5, +3.4; the lose −22.4, −6.1, −28.6, −34.3,
++4.6. Each sting's lead has its own level, set so that it sits over its band where it sat. The
+win's held high A was the brightest note in the bank; it is the guitar's ringing sample now.)
 
 **Against the engine** (the owner's audition: the kick and the hook with the race's engine at
 racing speed; five engine families, each sent its pitch commands as the game sends them, measured
@@ -197,10 +330,14 @@ over the frames at rev step 11 or more):
 
 | | worst of five engines | best |
 |---|---|---|
-| the hook's level over the engine's while a note sounds, A-weighted | +2.5 dB | +7.4 dB |
+| the hook's level over the engine's while a note sounds, A-weighted | +2.7 dB | +7.5 dB |
 | the kick's level over the engine's in the 100 ms after each hit | +5.0 dB | +7.7 dB |
-| the hook's written notes found by an onset detector in hook + engine (F-measure; 0.91 with no engine, where the echo's repeats count against it) | 0.93 | 0.98 |
+| the hook's written notes found by an onset detector in hook + engine (F-measure; 0.86 with no engine, where the echo's repeats count against it) | 0.96 | 0.98 |
+
+(The acid synth's row by row: +2.5 and +7.4 dB; 0.93 and 0.98. The table engine by engine is
+above, in "The hook's instrument".)
 
 The first draft, on the library's own synth bass and kick, had the hook level with the engine
 (−0.5 dB at worst) and nothing of the kick above the engine's band (−7 to −11 dB against it above
-300 Hz); the derived voices, the hook's level and the kick's drive come from this measurement.
+300 Hz); the derived voices, the hook's level and the kick's drive come from this measurement. The
+guitar's level and its two samples were set by the same measurement.

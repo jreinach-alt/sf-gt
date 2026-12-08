@@ -11,7 +11,7 @@
   {
    "name": "hook, clipped ending (v1)",
    "part": "hook",
-   "voice": "acid synth",
+   "voice": "electric guitar",
    "where": "bars 1-2 of every four",
    "bars": 2,
    "beats_per_bar": 4,
@@ -180,7 +180,7 @@
   {
    "name": "hook, slide ending (v2)",
    "part": "hook",
-   "voice": "acid synth",
+   "voice": "electric guitar",
    "where": "bars 3-4 of every four",
    "bars": 2,
    "beats_per_bar": 4,
@@ -360,7 +360,7 @@
   {
    "name": "pick-up slide",
    "part": "hook",
-   "voice": "acid synth",
+   "voice": "electric guitar",
    "where": "the beat before the first bar 1",
    "bars": 1,
    "beats_per_bar": 4,

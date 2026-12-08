@@ -26,8 +26,10 @@ library (`library/`):
   `songs/race_b/CHANGES.md`). A seventh race song, `race_m`, is a PREVIEW:
   an early-1990s acid-techno song with its own two stings, in a ninth bank,
   written for a circuit that is not in the game yet and heard on NEON HARBOR
-  until it is (`songs/race_m/CHANGES.md`; four voices derived from the
-  library, `library/README.md`).
+  until it is (`songs/race_m/CHANGES.md`; its voices are derived from the
+  library, `library/README.md`: the bass, stab and kick of the acid tone, and
+  the hook on an electric guitar, the fix for the acid accent the owner found
+  too sharp).
 - `banks.json` says which songs share a set of samples.
 - `banks_export/` is what the ROM links.
 
@@ -278,7 +280,7 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,744 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,182 / 4,900 / 916 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,783 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,983 / 6,849 / 6,935 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,285 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,853 / 5,359 / 1,413 |
-| `race_m` | race | `race_m` / `win` / `lose` | 22,457 | 1,370 / 504 / 210 | 14,336 / 14,336 / 14,336 | 23,045 / 23,911 / 24,205 |
+| `race_m` | race | `race_m` / `win` / `lose` | 22,465 | 1,604 / 524 / 224 | 14,336 / 14,336 / 14,336 | 22,803 / 23,883 / 24,183 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
 derived voices are its own, shared with no other bank, so the ROM holds
@@ -286,10 +288,10 @@ derived voices are its own, shared with no other bank, so the ROM holds
 bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
-With the preview's ninth bank, `race_m`: 360,313 B compiled, 122,442 B in
-ROM (24.5 KB more compiled, 7.9 KB more of ROM: the bank's effects are
+With the preview's ninth bank, `race_m`: 360,589 B compiled, 122,718 B in
+ROM (24.8 KB more compiled, 8.2 KB more of ROM: the bank's effects are
 bytes the other race banks already hold). Windows 1-2 are full and 121-124
-hold 57,169 of their 131,072 B; no window, size or mapping changes.
+hold 57,445 of their 131,072 B; no window, size or mapping changes.
 
 
 | | |
@@ -579,26 +581,29 @@ song back to the riff's C.
 a circuit that is not in the game yet, heard on NEON HARBOR until it is;
 `songs/race_m/CHANGES.md`). 137.8, A minor: one beat of pick-up, then a
 32-bar loop with the kick and the hook in its first bar. The hook is one
-two-bar acid-synth figure, the same notes all the way round: A . . C A . G .,
+two-bar figure, the same notes all the way round: A . . C A . G .,
 a rest where beat three should be, a high E pushed a sixteenth ahead of beat
 four (the one accent), D C; then A . . C A . G . E . G E, which ends one of
 two ways, turn about: clipped, leaving a beat of open space, or with a slide
-from E up to A through that same beat. Both land on the same downbeat. The
-synth is one tone in two samples, its filter nearly shut or snapped open
-(`library/README.md`), and the form is which notes take the bright one: the
-accent only; the accent and the C; then nearly every note for the lift over
-F and G (bars 13-16) and the return to A (17-20); shut again; a climb over
-D - D - F - G; and everything for the last four. Under it a four-on-the-floor
-kick (the library's, overdriven), claps on two and four, off-beat hats with a
-sixteenth after each, a bass on the muted tone that never lands on a kick,
-and a short minor-seventh chord stab on the "and" of one and the "a" of two.
-In bar 32 everything but the acid figure stops for two beats, and the kick
-lands on bar 1. The echo is 112 ms, a sixteenth at this tempo, on the hook,
-the stabs and the claps. Its `win` (the hook's first bar with the filter
-open, a climb over F and G, the slide carried up to a held high A, a cold
-stop) and `lose` (half-time, the filter shut, the slide turned downward
-twice, the bass settling through the flat second) are written in the same
-key and tempo on the same voices.
+from E up to A through that same beat. Both land on the same downbeat. It
+was written for an acid synth whose bright accent the owner found too
+sharp; it is played now on an electric guitar, chosen by measurement
+against the engines and the effects (`songs/race_m/CHANGES.md`). The guitar
+is one tone in two samples, damped or left to ring (`library/README.md`),
+and the form is which notes ring: the accent only; the accent and the C;
+then nearly every note for the lift over F and G (bars 13-16) and the
+return to A (17-20); damped again; a climb over D - D - F - G; and
+everything for the last four. Under it a four-on-the-floor kick (the
+library's, overdriven), claps on two and four, off-beat hats with a
+sixteenth after each, a bass on the muted acid tone that never lands on a
+kick, and a short minor-seventh chord stab of that tone on the "and" of one
+and the "a" of two. In bar 32 everything but the guitar figure stops for
+two beats, and the kick lands on bar 1. The echo is 112 ms, a sixteenth at
+this tempo, on the hook, the stabs and the claps. Its `win` (the hook's
+first bar picked hard, a climb over F and G, the slide carried up to a held
+high A, a cold stop) and `lose` (half-time, the guitar damped, the slide
+turned downward twice, the bass settling through the flat second) are
+written in the same key and tempo on the same voices.
 
 ### What the project's earlier audio research changed
 

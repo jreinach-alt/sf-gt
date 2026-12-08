@@ -156,5 +156,32 @@ script's header says why each step.
 | `acid_stab.wav` | 5,164 | `811ca8623d7827a313e77d8be886393f` | `synth_bass.brr` | four notes of the same cycle at 10 : 12 : 15 : 18 (a minor seventh chord), the filter falling from harmonic 7 to 3.4 in 60 ms; a ten-cycle loop, root 500 Hz (1,440 B of BRR) | |
 | `acid_kick.wav` | 4,140 | `629d8b72e9a310a1d909f17598e4b9c8` | `kick.brr` | read 1.25 times faster, overdriven, kept to 25 Hz - 6 kHz, stored at 16 kHz (1,152 B of BRR) | |
 
-`tests/test_fgt_audio_banks.py` holds every file in the three tables to its
+### The hook's voices (`race_m`, the accent's fix on another instrument): `gtr_*.wav`
+
+The owner found the acid synth's bright accent too sharp. In this version
+the hook is played on an electric guitar (the bass and the chord stab are
+still the acid tone above; `acid_bright.wav` is no longer loaded by the
+song and is kept for the comparison). The two voices are derived from one
+of the swap's files above, `electric_guitar.brr` (the same provenance:
+computed from numbers, nothing sampled), by `tools/fgt/guitar_voices.py`
+(numpy and the standard library, no random source; re-running it reproduces
+them byte for byte):
+
+```bash
+python3 tools/fgt/guitar_voices.py assets/fgt_audio/library
+```
+
+It decodes the file (`library_voices.py`'s decoder and resampler), moves it
+onto the 500 Hz grid with its picked attack and a one-cycle loop, and puts
+it through a soft saturation (`tanh`, 8x oversampled, band-limited): the
+string picked hard. `gtr_bright` is that tone; `gtr_muted` is the same
+samples through one low-pass pole (the string damped). There is no filter
+sweep and no resonance in either. The script's header says why each step.
+
+| file | bytes | md5 | from | what was done | library confidence |
+|---|---|---|---|---|---|
+| `gtr_muted.wav` | 3,180 | `77b0453fe09ff1c7c71acc87d4f2f890` | `electric_guitar.brr` | re-pitched 250 to 500 Hz with its attack, one-cycle loop; soft saturation (`tanh`, drive 3); one low-pass pole at 1.5 kHz (882 B of BRR) | |
+| `gtr_bright.wav` | 3,180 | `ff39a4be1bae31e8a39809a1844e14c1` | `electric_guitar.brr` | the same, without the low-pass; stored 4 dB under the ceiling so the two are level (882 B of BRR) | |
+
+`tests/test_fgt_audio_banks.py` holds every file in the four tables to its
 checksum.
