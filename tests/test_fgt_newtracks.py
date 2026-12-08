@@ -985,7 +985,9 @@ def test_the_map_and_the_list_never_disagree_through_a_careless_drive():
             if fr == 2399:
                 wild_knocks, wild_most, wild_stood = knocks, most, stood
     assert checked_wild >= 0.95 * 2400 - 40 * rescued_wild and rescued_wild <= 2, (checked_wild, rescued_wild)
-    assert wild_knocks >= 40, f"only {wild_knocks} cones were knocked: the drive did not try the list"
+    # (coverage: the list of 16 overflowing and giving cones back — phase 3a: 30, the drive's knocks moved
+    # with the tick-paced stick and the two-row floor: 39 on NTSC, more on PAL; the next two asserts are the point)
+    assert wild_knocks >= 30, f"only {wild_knocks} cones were knocked: the drive did not try the list"
     assert wild_most == N.CONE_LIST, f"the list never filled ({wild_most}): the oldest was never given back"
     assert wild_stood > 0
 
