@@ -140,6 +140,11 @@ DRIVERS = {"sweep": (0.8, 1.00, True), "late": (1.0, 1.06, True), "late3": (1.0,
 # 16, and only where the floor under the moved aim is road)
 SUITED = {"careful": {"room": True}, "corridor": {"room": True, "wide": 32}, "careful_late": {"room": True},
           "careful_nocut": {"room": True, "nocut": True}, "careful92": {"room": True}, "careful3": {"room": True}, "careful88": {"room": True}}
+# (phase 3a) on the five new floors (layouts 6..10: water, walls close by, cones,
+# hedges) every driver of the bracket passes as the careful one does — only with
+# room, else it sits behind: the brief's "passes the way a careful human would"
+NEW_FLOORS = (6, 7, 8, 9, 10)
+ROOM = {"room": True}
 DRIVE_OK = (0, 1, 5, 6, 7, 9, 10)     # road, kerb, start line, paint, dirt, a cone's cell and its neighbours
 
 
@@ -231,6 +236,8 @@ def pad_for(g, cars, path, state) -> tuple:
     th = path[(wp + 2) % n][2] * 2 * math.pi / 256
     turn = ((path[(wp + 3) % n][2] - path[(wp + 1) % n][2] + 128) % 256) - 128
     opts = SUITED.get(state.get("driver"), {})
+    if not opts and g.g8("US_TRACK") in NEW_FLOORS:
+        opts = ROOM                          # (phase 3a) on a new floor every driver passes only with room
     cut = 0.0 if opts.get("nocut") else max(-CUT_MAX, min(CUT_MAX, turn)) * CUT_PER
     tx -= math.cos(th) * cut
     ty -= math.sin(th) * cut

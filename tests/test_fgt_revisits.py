@@ -587,7 +587,10 @@ def row_build(ev: int, kind: str) -> tuple:
     laps = FD.load_laps()
     cls = BB.CLASS_CAR[ev]
     if kind in ("nstock", "hstock"):
-        return cls, (), "sweep", kind == "hstock"
+        import solo_laps
+        # (phase 3a) the circuit's careful driver (sweep; on MAPLE KNOT careful92);
+        # on the new floors every driver passes only with room (field_sweep NEW_FLOORS)
+        return cls, (), solo_laps.careful(C.TRACK_NAMES[C.EVENTS[ev][1]]), kind == "hstock"
     if kind == "reach":
         (_t, driver), m, parts = FD.rules(ev, laps)["reach"]
         return m, tuple(parts), driver, False

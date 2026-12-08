@@ -33,7 +33,6 @@ STREAM_WIN = 64            # tiles either way of the stream window's centre in V
                            # (fgt_stream.asm: rows ST_LAST_TY - 64 .. + 63)
 CONE_KEEP = 56             # fgt_cones.asm FGTN_KEEP
 CONE_LIST = 16             # ...FGTN_N
-CORNERS = {(a & 511, b & 511) for a in (-STREAM_WIN, STREAM_WIN - 1) for b in (-STREAM_WIN, STREAM_WIN - 1)}
 EV_CONE = 1 << 11          # forge_gt.inc
 
 
@@ -212,24 +211,10 @@ class Race:
         pend = self.pending()
         bad = [(int(cc[j]), int(rr[i]), int(got[i, j]), int(want[i, j])) for i, j in np.argwhere(want != got)
                if map_word(int(cc[j]), int(rr[i])) not in pend]
-        # (audit p2 A2-1, measured in phase 3a) on the frame after a PAL frame
-        # that ran two race ticks, the held window's outermost CORNER cell can
-        # be the one the streamer has not written yet (fgt_stream.asm under
-        # FGTS_ONE; its stated slack: the window reaches past the farthest
-        # texel shown). Measured on RUNWAY 27, PAL: two such cells in 2,962
-        # frames, each at a corner, (-64, +63) and (+63, -64), each gone from
-        # the window the next frame. Excused ONLY there and then, and only if
-        # the camera cannot see it (fgt_drive.visible_tiles, the projection of
-        # every screen pixel of the floor): a stale tile the player could see
-        # is still an error.
-        if getattr(self, "dt_before", 1) == 2 and bad:
-            corner = [e for e in bad if ((e[0] - tx) & 511, (e[1] - ty) & 511) in CORNERS]
-            if corner:
-                seen = D.visible_tiles(D.camera(self.s))
-                shown = [e for e in corner if (e[0], e[1]) in seen]
-                assert not shown, f"a stale corner cell of the stream window is in view: {shown}"
-                self.corner_excused = getattr(self, "corner_excused", 0) + len(corner)
-                bad = [e for e in bad if e not in corner]
+        # (audit p2 A2-1: no excuse here. Before phase 3a's streamer fix the
+        # held window's corner could hold the tile 128 cells away after a
+        # slice-limited frame; fgt_stream.asm now stages every slice over the
+        # window itself, and this check holds on every frame on both consoles)
         return bad
 
     # ---- the pad and the car ---------------------------------------------------
