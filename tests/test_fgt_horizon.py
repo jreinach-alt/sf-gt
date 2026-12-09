@@ -24,6 +24,10 @@ twelve layouts, with the HUD's minimap and every sprite masked out:
            haze lines unfogged, or the fog leaking up the scenery) fails it.
   no band  the player-visible invariant: from the first haze line down to
            line 100, no three lines in a row are one colour end to end
+  solid    what stands IN the strip (a grandstand's foot, a hangar, a
+           lantern) keeps its own colours: BG2 is out of the math on the
+           strip's lines, so the haze is round it, never a band across it
+           (the model's pixels; GRAND CIRCUIT fogs no scenery at all)
   ramp     the haze has no edge: the strip's clear pixels step by a few
            units a line, the scenery's foot meets the haze under it, and the
            floor's first line meets the strip's last
@@ -127,13 +131,15 @@ def test_the_seam_haze_fogs_both_layers_and_leaves_no_band(event, tmp_path):
     pano = panorama(theme)
     bd = np.array([(bd_word >> s) & 31 for s in (0, 5, 10)])
     ok = mask_of(boxes)
+    ys = next(y for y in range(G.SEAM) if (pano[y:, :, 0] < 0).any(axis=1).all())
     haze = [y for y in range(G.SEAM) if math[y] & MATH_BG2]
-    assert haze and haze == list(range(haze[0], G.SEAM)), f"the haze lines are not one run to the seam: {haze}"
-    top = haze[0]
+    assert haze == list(range(ys - len(haze), ys)), \
+        f"BG2's haze lines {haze} are not one run ending over the strip (line {ys})"
+    top = haze[0] if haze else ys
 
     # ---- model: the sky band's lower lines, pixel for pixel ---------------
     xs = (np.arange(256) + hofs) & 511
-    hits = total = fogged = raw_hits = 0
+    hits = total = fogged = raw_hits = solid = standing = 0
     misses = []
     for y in range(top - 8, G.SEAM):
         p = pano[y, xs]
@@ -154,11 +160,17 @@ def test_the_seam_haze_fogs_both_layers_and_leaves_no_band(event, tmp_path):
                 # raw panorama colour must NOT be what the screen shows
                 fogged += 1
                 raw_hits += int((got[x] == base[x]).all())
+            if y >= ys and not clear[x]:
+                # standing IN the strip: its own colour, the haze round it
+                standing += 1
+                solid += int((got[x] == base[x]).all())
     assert total > 2000
     assert hits / total > 0.99, (f"only {hits}/{total} pixels of lines {top - 8}..{G.SEAM - 1} are the "
                                  f"panorama with its line's colour math; e.g. {misses}")
-    assert fogged > 500, f"only {fogged} scenery pixels on the haze lines take an add: the haze is not on BG2"
+    assert fogged > 500 or not haze, f"only {fogged} scenery pixels on the haze lines take an add: the haze is not on BG2"
     assert raw_hits == 0, f"{raw_hits} of {fogged} fogged scenery pixels show the raw panorama"
+    assert solid >= 0.99 * standing, \
+        f"only {solid} of {standing} pixels standing in the strip show their own colour: a band across them"
 
     # ---- no band: no three lines in a row one colour, end to end ---------
     flat = []
@@ -170,22 +182,25 @@ def test_the_seam_haze_fogs_both_layers_and_leaves_no_band(event, tmp_path):
             f"lines {top + k}..{top + k + 2} are all {list(flat[k])} end to end: a flat band"
 
     # ---- ramp: the haze has no edge --------------------------------------
+
     # the strip's haze (its clear pixels: what is not scenery standing in
     # it) steps by at most 4 units a line; the scenery's foot (the line over
     # the strip) is within 6 of the haze under it; and the floor's first
     # line is within 8 of the strip's last — the floor's far edge averages
     # whatever lies 556 texels ahead, which varies by a few units around the
     # theme's ground that the strip is drawn to meet
-    ys = next(y for y in range(G.SEAM) if (pano[y:, :, 0] < 0).any(axis=1).all())
     def haze_mean(y):
         clear = (pano[y, xs, 0] < 0) & ok[y]
         return img[y][clear].mean(axis=0)
     hz = [haze_mean(y) for y in range(ys, G.SEAM)]
     steps = [float(np.abs(b - a).max()) for a, b in zip(hz, hz[1:])]
     assert max(steps, default=0) <= 4, f"the strip's haze steps {steps} units line to line"
-    foot = img[ys - 1][ok[ys - 1]].mean(axis=0)
-    assert float(np.abs(foot - hz[0]).max()) <= 6, \
-        f"the scenery's foot {foot.round(1).tolist()} and the haze under it {hz[0].round(1).tolist()} are an edge"
+    if haze:
+        # (a theme that fogs no scenery — GRAND CIRCUIT — shows its stand as
+        # a solid thing over the haze: an edge by design)
+        foot = img[ys - 1][ok[ys - 1]].mean(axis=0)
+        assert float(np.abs(foot - hz[0]).max()) <= 6, \
+            f"the scenery's foot {foot.round(1).tolist()} and the haze under it {hz[0].round(1).tolist()} are an edge"
     floor = img[G.SEAM][ok[G.SEAM]].mean(axis=0)
     assert float(np.abs(floor - hz[-1]).max()) <= 8, \
         f"the strip's last line {hz[-1].round(1).tolist()} and the floor's first {floor.round(1).tolist()} are an edge"

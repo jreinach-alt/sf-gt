@@ -1492,7 +1492,9 @@ one haze instead:
 - **CGADSUB per line.** `fgt_gr` (the red plane's channel) is mode 1 and
   writes CGADSUB then COLDATA's red byte every line: $21 (add, BG1 +
   backdrop — what the static register held) everywhere, $23 (BG2 too) on
-  the **haze lines**, `top`..71. Still four sky channels, eight in the race;
+  the **scenery's haze lines**, `top` to the line over the strip (the
+  strip's own lines stay $21: what stands in the strip keeps its colours —
+  nt3h2, GRAND CIRCUIT's stand). Still four sky channels, eight in the race;
   one more HDMA byte a line (224 × 8 master clocks a frame, ~1.3 lines).
   A theme's gradient slot is 896 B: CGADSUB + red pairs, then green and blue
   (`tools/fgt/pack.py`, `tests/fgt_drive.py sky_lines`).

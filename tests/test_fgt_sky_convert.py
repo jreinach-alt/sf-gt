@@ -140,25 +140,29 @@ def _shown(img, y, add, bd):
 @pytest.mark.parametrize("t", THEMES)
 def test_the_seam_haze_puts_bg2_in_the_math_only_on_the_haze_lines(converted, t):
     """(playtest 1, the seam haze) CGADSUB per line: add, BG1 + backdrop on
-    every line — the sky's gradient, the floor's fog — and BG2 as well on
-    one run of lines that ends on the sky band's last line, the haze lines.
-    Above them the panorama keeps out of the math: a silhouette against the
-    glowing sky never takes the sky's add. Every haze line is opaque down to
-    the far-ground strip, and the strip is clear: it shows the haze."""
+    every line — the sky's gradient, the floor's fog, and the clear strip's
+    haze — and BG2 as well on one run of lines that ends right over the
+    strip: the scenery's feet. Above them the panorama keeps out of the
+    math (a silhouette against the glowing sky never takes the sky's add),
+    and so it does ON the strip's lines: whatever stands in the strip — a
+    grandstand's foot, a hangar, a lantern — keeps its own colours with the
+    haze round it, never a light band across it. The scenery's lines are
+    opaque; the strip is a clear run down to the seam (a theme may fog no
+    scenery at all: its haze starts on the strip)."""
     grad, math, spec, bd, ground = _lines(converted, t)
     assert not (math & 0xC0).any(), "the colour math must be an add, never halved"
     assert ((math & ~MATH_BG2) == MATH_BASE).all(), "every line adds to BG1 and the backdrop"
-    haze = [y for y in range(224) if math[y] & MATH_BG2]
-    assert haze, "no line puts BG2 in the math: the panorama's foot is not fogged"
-    top = haze[0]
-    assert haze == list(range(top, H)), f"the haze lines are not one run ending on line {H - 1}: {haze}"
     img = decode(converted, t)
-    clear = img[top:, :, 3] == 0
-    strip = [y for y in range(top, H) if clear[y - top].any()]
-    assert strip and strip == list(range(strip[0], H)) and clear[strip[0] - top:].any(axis=1).all(), \
-        "the far-ground strip is not a clear run down to the seam"
-    assert not clear[:strip[0] - top].any(), "a haze line above the strip has a clear pixel"
-    assert (img[H - 1, :, 3] == 0).all(), "the sky band's last line is not the clear strip"
+    clear = img[:, :, 3] == 0
+    strip = [y for y in range(H) if clear[y:].any(axis=1).all()]
+    assert strip and strip == list(range(strip[0], H)), "the far-ground strip is not a clear run down to the seam"
+    ys = strip[0]
+    haze = [y for y in range(224) if math[y] & MATH_BG2]
+    assert haze == list(range(ys - len(haze), ys)), \
+        f"BG2's haze lines {haze} are not one run ending right over the strip (line {ys})"
+    assert len(haze) or spec["haze"]["top"] == ys, "no scenery is fogged but the theme does not say so"
+    assert not clear[ys - len(haze):ys].any(), "a scenery haze line has a clear pixel"
+    assert grad[ys:H].any(axis=1).all(), "a strip line takes no haze"
 
 
 @pytest.mark.parametrize("t", THEMES)
@@ -203,6 +207,11 @@ def test_the_scenery_fogs_toward_the_strip(converted, t):
     img = decode(converted, t)
     haze = [y for y in range(224) if math[y] & MATH_BG2]
     ys = next(y for y in range(H) if (img[y:, :, 3] == 0).any(axis=1).all())
+    if not haze:
+        # (GRAND CIRCUIT) the theme fogs no scenery: what stands over and in
+        # its strip is a solid structure; the haze is the strip's alone
+        assert spec["haze"]["top"] == ys
+        return
     first = np.minimum(31, bd + grad[ys])
     luma = lambda c: 2 * c[0] + 5 * c[1] + c[2]   # noqa: E731
     target = luma(first)

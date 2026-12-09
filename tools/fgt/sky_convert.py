@@ -19,7 +19,8 @@ and writes, under build/assets/fgt/,
                              colour 0 of each is the transparent slot = 0)
     fgt_sky<t>_grad.bin      224 x 3 B: R, G, B (0..31) per scanline
     fgt_sky<t>_math.bin      224 B: CGADSUB per scanline ($21, or $23 on the
-                             haze lines: BG2 in the math too — add_haze)
+                             scenery's haze lines over the strip: BG2 in
+                             the math too — add_haze)
     fgt_sky<t>_backdrop.bin  one BGR555 word: CGRAM 0 in the race
 
 Deterministic (pure integer work, no clocks, no randomness); needs only numpy,
@@ -46,7 +47,9 @@ grad<t>.json
                                         takes "ground" to the horizon's sky)
      "haze": {"white": 0.4, "top": 54,  optional seam haze (add_haze): the
               "gamma": 2, "lift": 1.8}} panorama's lines top..71 (BG2 in the
-                                        math there) and the floor both fog
+                                        math over the strip; "top" on the
+                                        strip fogs no scenery) and the floor
+                                        both fog
                                         into one haze — the sky just above
                                         the horizon taken `white` of the way
                                         to white ("colour" names it instead).
@@ -254,12 +257,13 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
     """The seam haze (docs/fgt/design.md 2.1 "The seam haze"): one haze T that
     the sky's lowest lines and the floor's farthest lines both ramp into.
 
-      * the haze lines `top`..71: BG2 joins the math and the add rises from 0
-        under `top` to T − backdrop on line 71, a ** `gamma` of the way on each
-        line. The far-ground strip is CLEAR in the panorama, so it shows the
-        backdrop plus that add — the haze itself, a different colour on every
-        line — and the scenery standing in it (and above it, down from `top`)
-        takes the same add: its feet fog into the haze;
+      * the scenery's lines `top`..(strip − 1): BG2 joins the math and the
+        add draws each line toward the haze, lift x a ** gamma of the way —
+        its feet fog into the haze ("top" on the strip: none do);
+      * the strip's lines: the strip is CLEAR in the panorama, so it shows
+        the backdrop plus the add — the haze itself, a different colour on
+        every line — and BG2 stays out of the math there, so whatever stands
+        in it keeps its own colours;
       * the floor (line 72 down): the "fog" block's ramp, now to T − ground
         (k x of it on the seam line), so the far floor's average meets the
         haze's last line and its detail shows through the add.
@@ -296,9 +300,9 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
     # the add is its colour. Every haze line above it must be opaque (a clear
     # pixel there would show the backdrop plus a sliver of haze: a dark hole)
     ys = haze_strip_top(col)
-    if ys <= top:
-        raise SkyError(f"{tag}: the haze top {top} is at or under the clear strip (line {ys}): "
-                       f"the haze must start on the scenery above it")
+    if ys < top:
+        raise SkyError(f"{tag}: the haze top {top} is under the clear strip (line {ys}): the "
+                       f"haze must start on the strip or on the scenery above it")
     clear = col[top:ys] < 0
     if clear.any():
         y, x = np.argwhere(clear)[0]
@@ -333,19 +337,27 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
         math[y] = MATH_HAZE
     # the strip's lines, ys..71: ground nearer and nearer, so the haze thins
     # in a straight line from the scenery's foot as the picture shows it
-    # (the line over the strip, its mean, fogged) to the floor's seam line as the
-    # floor shows it on average (its ground plus its fog add): neither the
-    # strip's top edge nor the seam is a step, and no two lines far apart are
-    # one colour
+    # (the line over the strip, its mean, fogged) — or from the haze itself
+    # where no scenery line is fogged (`top` on the strip) — to the floor's
+    # seam line as the floor shows it on average (its ground plus its fog
+    # add): neither the strip's top edge nor the seam is a step, and no two
+    # lines far apart are one colour. BG2 stays OUT of the math on the strip's
+    # lines: their clear pixels (the backdrop, always in the math) are the
+    # haze, and anything standing in the strip — a grandstand's foot, a
+    # hangar's door, a lantern — keeps its own colours, a solid thing with
+    # the haze round it, not a light band across it (playtest 1, GRAND
+    # CIRCUIT's stand)
     near = [min(31, int(spec["ground"][c]) + int(out[PANO_H, c])) for c in range(3)]
-    above = col[ys - 1]
-    peak = [float(np.minimum(31, ((above >> (5 * c)) & 31) + int(out[ys - 1, c])).mean())
-            for c in range(3)]
+    if ys > top:
+        above = col[ys - 1]
+        peak = [float(np.minimum(31, ((above >> (5 * c)) & 31) + int(out[ys - 1, c])).mean())
+                for c in range(3)]
+    else:
+        peak = [float(v) for v in t]
     for y in range(ys, PANO_H):
         f = (y - ys + 1) / (PANO_H - ys + 1)
         want = [peak[c] + (near[c] - peak[c]) * f for c in range(3)]
         out[y] = [max(0, min(31, int(want[c] - int(backdrop[c]) + 0.5))) for c in range(3)]
-        math[y] = MATH_HAZE
     # a flat line of the haze — one colour end to end AS SHOWN: the clear
     # strip with nothing standing in it, or scenery whose add clips every
     # pixel to white — three such lines in a row must not be one colour, or
@@ -362,9 +374,10 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
     shown, run = None, 0
     for y in range(top, PANO_H):
         row = col[y]
-        px = np.where((row < 0)[:, None], bd[None, :],
-                      np.stack([(row >> (5 * k)) & 31 for k in range(3)], axis=1))
-        px = np.minimum(31, px + out[y].astype(int)[None, :])
+        rgb = np.stack([(row >> (5 * k)) & 31 for k in range(3)], axis=1)
+        add = out[y].astype(int)[None, :]
+        px = np.where((row < 0)[:, None], np.minimum(31, bd[None, :] + add),
+                      np.minimum(31, rgb + add) if math[y] != MATH_BASE else rgb)
         if not (px == px[0]).all():
             shown, run = None, 0
             continue

@@ -191,10 +191,10 @@ def paint1(c):
     c.el("cabin", 232, base=68, ramps={0: [(0.5, (20, 24, 31)), (2.0, (31, 31, 31))],
                                        1: [(0.5, (8, 5, 5)), (2.0, (13, 8, 5))],
                                        3: flat((31, 27, 12))})
-    c.strip("pines", 16, 144, 64, base=69, ramps=pn)
-    c.strip("pines", 304, 432, 64, base=69, ramps=pn)
-    c.el("pine_tall", 176, base=70, ramps=pn)
-    c.el("pine_tall", 472, base=70, ramps=pn, flip=True)
+    c.strip("pines", 16, 144, 64, base=68, ramps=pn)
+    c.strip("pines", 304, 432, 64, base=68, ramps=pn)
+    c.el("pine_tall", 176, base=68, ramps=pn)
+    c.el("pine_tall", 472, base=68, ramps=pn, flip=True)
 
 
 PAINT[1] = paint1
