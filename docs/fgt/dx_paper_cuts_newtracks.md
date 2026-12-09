@@ -895,3 +895,18 @@ single background color" between the floor and the sky.
   stops with "address drifted from its rom claim — run
   tools/fgt/blob_order.py --write". The message is the fix; it costs one
   rebuild.
+- **surprise / LOW — this lineage has no pytest.ini, so pytest takes the
+  MAIN checkout's.** Run from a worktree under `~/SuperForge/.claude/worktrees/`,
+  pytest walks up to `~/SuperForge/pytest.ini` (the dead Lua
+  lineage's): rootdir is the main checkout and its `pythonpath = .` puts
+  that tree on `sys.path`. The FGT test modules insert their own tree's
+  `tests/` and `tools/fgt/` first, so nothing here resolved to the wrong
+  file, but any bare import that only the main checkout provides would
+  silently come from it. A one-line `pytest.ini` (or `-c /dev/null`) in
+  this lineage would close it.
+- **surprise / LOW — a `-k` selection across modules can supersede a
+  module's Machine.** One pytest run of the horizon, converter, race-view
+  and `test_fgt_newtracks.py -k "sky or floor..."` reported three
+  newtracks cone tests red with `MachineError: this Machine was superseded
+  by a later load`; the same three alone: 3 passed. The selection, not the
+  ROM — run gameplay modules on their own, or by node id.
