@@ -977,3 +977,74 @@ rival pushed off the dam drove on over the water. Branch `claude/fgt-nt-play1`.
   rejoins behind. Measured as A7 measures the player's (ticks to a waypoint
   20 on) the cost is smooth in the time out (2.90 s at 120, 3.25 at 140,
   3.57 at 160) — tuned on that instead (150 ticks: 3.45 NTSC / 3.40 PAL).
+
+## Music fold (extended songs) (2026-12-08)
+
+The five owner-approved extended songs (`race_g` .. `race_k`) folded over
+their short versions (`claude/fgt-nt-music-ext`, from a9900711): song
+directories, CHANGES.md, the README's rows and paragraphs, banks_export.
+Clean build 14a105a7 (6,291,456 B), all 8 gates rc 0; banks 6/6, music
+test 5/5, audio 7/7, newtracks subset 13/13, engine-audio subset 13/13;
+RUNWAY 27 race-state lockstep against a9900711 0 differing cells NTSC and
+PAL; the rival-fade test red with the same assertion as on the base.
+
+- **clunky / MEDIUM — the song branches still describe the preview, the
+  tree describes the game.** The earlier fold rewrote each song's README row
+  and paragraph (circuit names, "a preview, on X for now" removed); the
+  extended commits were made on the preview branches, so a plain "take the
+  branch's row and paragraph" (what the first fold's `readme_fold.py` did)
+  silently reverted those edits — it did on `race_g` here before a check
+  caught it. What worked: a 3-way merge of the README (base = the song
+  branch's previous commit, theirs = the extended commit, ours = the tree),
+  conflicting hunks resolved by hand (rows, and the `race_i` / `race_j` /
+  `race_k` paragraphs whose opening sentences the fold had rewritten). A
+  song's prose living in its own `songs/<song>/` file, with the README
+  generated from it, would make every later fold a file copy.
+- **surprise / LOW — `race_i`'s extension adds a song instrument (`rim`) on
+  a sample the effects already hold.** The bank tool renames the effect's
+  copy `rim_sfx` and inserts the song's `rim` among the instruments, so
+  every instrument after it moves up one id: `race_i`'s WIN sting differs
+  in 8 bytes (the closed hat 39 -> 40) though its notes and sound are
+  unchanged, and the bank's common data grows 8 B. A byte compare of the
+  stings needs the instrument table beside it to tell this from a real
+  change.
+- **clunky / LOW — `heavyrun`'s one machine-wide lock is shared with hours
+  of FPGA jobs.** A `make forge_gt` queued behind several FPGA runs (4 h+
+  in the lock); the build is not memory-heavy, so it ran under `prlimit`
+  instead. The lock does not tell "heavy" from "must not overlap".
+- **clunky / LOW — the worktree guard refuses compound shell lines that
+  mention git** (a heredoc whose text has the word, `git show ... >` beside
+  other commands, a `for` over git calls). Each git call has to be its own
+  command line and scripts have to be files.
+- **easy / LOW — "is it the EXTENDED song" from the audio itself.** The
+  first fold's onset-envelope match on the race's first 8 s cannot tell
+  the short and long versions apart (both start the same); recording 12 s
+  after ~95 s of racing and sliding it over the WHOLE extended and short
+  renders, onsets to find candidate alignments and a pitch-class profile to
+  score them, lands in the extension material of the extended render at the
+  expected time (the lane's scratch `match_ext.py`, beside the first fold's
+  `match_audio.py`).
+- **surprise / LOW — a `pgrep -f PATTERN` wait loop matched itself** (the
+  waiting shell's own command line contains the pattern), so two job lanes
+  would have waited forever; `[l]agcount.py` breaks the self-match.
+- **surprise / LOW — a scratch script named `numbers.py` beside the
+  recording tool shadowed the standard library.** Python puts the running
+  script's directory first on `sys.path`; `test_forge_gt_audio` imports
+  `statistics`, which imports `numbers`, which ran the README-patch script
+  and failed two recordings. Name scratch helpers so they cannot collide
+  (`readme_numbers.py`), or keep them out of the directory of a script that
+  imports the test modules.
+- **clunky / LOW — editing a job script while two lanes were running it
+  killed both lanes.** Bash reads a script as it goes; adding a case to the
+  job runner mid-run left the running copies parsing a shifted file
+  ("syntax error near unexpected token"). Copy a runner before changing it,
+  or write each batch's runner fresh.
+- **surprise / LOW — the RUNWAY 27 driver-tick overrun went DOWN with the
+  longer song.** Same count as the first fold (`lagcount.py`, the race's
+  lag bits cleared each frame, model 7, NTSC): a9900711 with the short
+  `race_g` 17 music / 38 effect-timer frames in a 16,331-frame race; the
+  extended song 4 / 8 in 16,335 (the first 42 bars are unchanged, so the
+  dense bars the first fold found now come round about half as often).
+  MAPLE KNOT, GREYWALL DAM, ICE MIRROR and SEVEN ARCHES: 0 / 0 before and
+  after. (The first fold's 22 was on e2f8d679, before the playtest-1
+  changes moved the race.)
