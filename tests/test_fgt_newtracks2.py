@@ -295,8 +295,10 @@ def test_the_car_going_into_the_water_throws_up_spray_you_can_see(where):
             r.step(1, b=True)
             fish = r.word("US_FISH")
             log.append(dict(fr=fr, fish=fish, splash=splash_oam(r), br=brightness(r)))
-            if fish in (2, 6, 10, 14, 18) and fish not in pics:
-                pics[fish] = np.asarray(r.s.screenshot(shots / f"{where}_fish{fish:02d}.png")).astype(int)
+            due = [t for t in (2, 6, 10, 14, 18) if t <= fish < FISH_BLACK and t not in pics]
+            if due:                     # (a PAL frame may run two ticks: the first frame at or past each)
+                pics[due[-1]] = np.asarray(r.s.screenshot(shots / f"{where}_fish{due[-1]:02d}.png")).astype(int)
+                pics.update({t: pics[due[-1]] for t in due})
                 log.append(dict(fr=fr, fish=r.word("US_FISH"), splash=splash_oam(r), br=brightness(r)))
             if fish > FISH_BLACK + 2:
                 break
@@ -442,7 +444,7 @@ def test_the_run_home_after_the_flag_never_touches_a_wall_or_leaves_the_road(eve
                             wall=bool(r.g.race("US_EV") & EV_WALL)))
             if k % 30 == 0:
                 r.s.screenshot(shots / f"e{event:02d}_{k:04d}.png")
-                prev = (r.m.read_u16(W, fr_at) - 1) & 0xFFFF   # (a capture is a frame: test-authoring)
+                prev = r.m.read_u16(W, fr_at)       # (a capture is a frame: test-authoring)
             k += 1
     walls = [e for e in log if e["wall"]]
     off = [e for e in log if e["code"] in OFF_THE_ROAD]

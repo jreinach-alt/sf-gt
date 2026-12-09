@@ -856,3 +856,43 @@ HARBOR (race_b kept, played by no circuit, "NEON HIGHWAY" on the music test).
   state, ROM against ROM) and cannot see this. Not changed here (the fold
   does not touch notes); the owner's call whether a sub-tick slip on a few
   bars matters (nothing audible was found in the recordings).
+
+## Playtest 1 — gameplay (2026-12-08)
+
+The owner's first play of the five circuits: the run home after the flag hit
+walls (SEVEN ARCHES, MAPLE KNOT), no splash showed a car going in, and a
+rival pushed off the dam drove on over the water. Branch `claude/fgt-nt-play1`.
+
+- **surprise / HIGH — two indirect-evidence tests shipped both defects.**
+  `test_the_run_home_after_the_flag_stays_on_the_road` read the floor code
+  under the car's CENTRE: `fgtr_step` slides a car back off a wall tile, so a
+  car scraping a wall always has road under its centre — the test was green
+  while the probe counted 17 and 42 wall contacts on the two circuits the
+  owner named. `test_a_rival_shoved_toward_the_water_eases_back_to_its_line`
+  shoved with a pad script that never pushed a rival more than 6.5 texels
+  off a line 11-13 texels from the water — it could not reach the case it
+  was named for, and the spec was amended from its result ("rivals are never
+  fished out"). Reproducing the owner's case took a "lean on it" controller
+  (nose 12 degrees into the rival, held level with it) at a place chosen from
+  a measurement of where the lines run nearest the water (waypoint 19), not
+  from where the water is nearest the centre line. Lesson for the shove
+  class: find the place from the follower's own margin, and assert the
+  centre REACHED the hazard before asserting anything about what follows.
+- **clunky / MEDIUM — `pgrep -f` matches its own wait loop.** An `until !
+  pgrep -f 'python probe'` loop never ends (the loop's own command line holds
+  the pattern); two background waits had to be stopped by hand. Use `ps -eo
+  cmd | grep -q '^python probe'` (anchored on the process's own argv[0]).
+- **easy / LOW — a screenshot is a frame, also for a frame-step check.** The
+  new run-home test counts `US_FRAMES` steps every frame and takes a picture
+  every 30: each picture read as a dropped frame until the count was re-based
+  after it (test-authoring.md says so; easy to forget in a loop that does both).
+- **surprise / MEDIUM — after a rescue the scene freezes the effect sprites**
+  (`scenes/race.asm`: particles hold still for the ease frames), so sprites
+  freed at the fish-out's black tick came back with the picture at the old
+  place. Freeing is not enough there; the spray's OAM entries are parked
+  directly (`fgtw_dry`). Any effect tied to a reseat must do the same.
+- **clunky / LOW — OBJ VRAM and CGRAM are full in a race;** the only room was
+  sixteen blank tiles in the HUD's fixed strip, and the only water colours
+  are the pause panel's palette (OBJ 7, constant through a race). Recorded
+  in `tools/fgt/pack.py` ROBJ SPLASH and `fgt_fx.asm`'s asserts.
+- MCP `superforge` server disconnected for the whole session (bash fallbacks).
