@@ -486,7 +486,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 133.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor (lifts to C minor and to D minor) | 4-bar intro + 196.2 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 143.1 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
-| `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
+| `race_k` | 154, A dorian → G major | 4-bar intro + 131.0 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
 | `race_m` | 138, A minor | 1-beat pick-up + 55.7 s loop | NEON HARBOR, the night street circuit (the acid-techno song) |
 
 **`title`** (int24: the recomposed title the owner chose, "title_new"; its
@@ -753,18 +753,31 @@ chords pushed ahead of the beat (one voice: the four-note chord samples,
 played over the bass as ninth, sixth, suspended and altered chords), a muted
 guitar in the gaps. The tune moves at half that speed on a soft trumpet: a
 call up a fifth that lands early and is held, twice, over Am9 – Am6 on a
-held A; then F – Em – Dm6 – E7, a fourth held and resolved. The second time
+held A; then F – Em – Dm6 – E, a fourth held and resolved. The second time
 the chords under it are F/A and A9sus with a half-step side-step, a
 vibraphone answers in the held notes, and the last phrase climbs to D9. The
 plaza is fourteen bars in G major on the French horn, one phrase of six bars
-and eight: Gmaj9 – G6/9 – Cmaj9 with the raised fourth held – Bm7 – E7; then
+and eight: Gmaj9 – G6/9 – Cmaj9 with the raised fourth held – Bm7 – E9; then
 Am7 – D9 and a chain of ii–V cells falling by whole steps (C♯m7♭5 F♯7 –
 Bm7 E9 – Am7 D9 – Gm7 C9), one long note a bar over it, out onto Fmaj9 for
-two bars and E7; the bass in a samba cell, hats in eighths, a string pad,
-the echo turned up. Four bars of stop-time hits on the pushes with the bass
-cell and the shaker running on, six bars of the theme, and a four-bar
-turnaround (ii–V cells a beat each sliding down by half steps, the trumpet
-falling by semitones through them, B♭9, E7, a drum fill) send it round. Its
+two bars and E9; the bass in a samba cell, hats in eighths, a string pad,
+the echo turned up. Four bars of stop-time hits on the pushes follow, with
+the bass cell and the shaker running on. Then forty bars that the first
+version did not have (the owner asked for a loop of two minutes or more: a
+race there is four to six): the break's dominant falls to F and a second
+theme, a three-three-two figure on one note that steps down, is played by
+the vibraphone over F – Em – F – Em – Dm9 – G13sus – Cmaj9 with only the
+bass cell, the shaker, a kick and a cross-stick under it, then by the
+trumpet with the whole band; eight bars of a two-trumpet riff in D dorian
+(Dm9 – Dm6) and four on a held G lift into the first theme in C dorian on
+the French horn, a trumpet answering, which A♭ – Gm – F – E turn towards
+home; and four bars on a held E, the trumpet stepping up, bring the theme
+back in A. Six bars of the theme and a four-bar turnaround (ii–V cells a
+beat each sliding down by half steps, the trumpet falling by semitones
+through them, B♭9, E7, a drum fill) send it round: 84 bars. On the bass,
+chord and guitar channels a bar that is another bar's figure on a different
+root calls that bar's subroutine under the driver's transpose, which is
+what lets the longer song keep 1.3 KB of audio RAM free. Its
 `win` (a rising unison pickup, the cell over Dmaj9 and E13sus, the tonic
 turned major with its ninth) and `lose` (half-time: one bass note a bar, an
 inner line falling by semitones under a held horn note, an A minor sixth

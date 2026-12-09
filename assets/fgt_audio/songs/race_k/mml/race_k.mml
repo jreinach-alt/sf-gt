@@ -4,16 +4,20 @@
 #ZenLen 192
 #Timer 65
 
-; OLD TOWN COBBLESTONE, the low-grip street circuit that opens onto a marble plaza: a
-; race song in the manner of 1970s-80s cinematic jazz-funk, with 1960s film-theme
-; writing and medium-tempo bossa and samba.  153.8 BPM, straight sixteenths, A dorian;
-; the plaza is in G major.
+; SEVEN ARCHES (the old town: a low-grip cobblestone street circuit that opens onto a
+; marble plaza): a race song in the manner of 1970s-80s cinematic jazz-funk, with 1960s
+; film-theme writing and medium-tempo bossa and samba.  153.8 BPM, straight sixteenths,
+; A dorian; the plaza is in G major, the arcade on F and in C, the riff in D dorian, the
+; theme once in C dorian.
 ;
 ; The groove runs at the full tempo (a one-bar bass cell, sixteenth shaker, pushed
 ; electric-piano chords, a muted guitar in the gaps) and never stops for the tune; the
 ; tune moves at half that speed, one to four notes a bar, and lands early.
 ;
-; 4-bar intro (the cell alone, then the guitar and the chords), then a 44-bar loop (68.6 s):
+; 4-bar intro (the cell alone, then the guitar and the chords), then an 84-bar loop
+; (131.0 s).  The first version's loop was the 44 bars A1, A2, plaza, break, A3,
+; turnaround; the 40 bars from the arcade to the pedal were added between the break and
+; A3 (2026-12-08), and nothing of the 44 was changed.
 ;   A1          8 bars  the theme on a soft trumpet: a call up a fifth, twice, over
 ;                       Am9 - Am6 on a held A; then F - Em - Dm6 - E7 (sus4 to 3)
 ;   A2          8 bars  the theme again over F/A and A9sus (a half-step side-step in bar
@@ -27,11 +31,25 @@
 ;                       string pad, the chords in the echo and the echo turned up
 ;   break       4 bars  A dorian again: stop-time hits on the pushes, the bass cell and
 ;                       the shaker running on
+;   arcade 1    8 bars  a second theme, and a breakdown: the break's E7 falls to F.  A
+;                       three-three-two figure on one note, stepping down, four times,
+;                       on the vibraphone, over F - Em - F - Em - Dm9 - G13sus - Cmaj9 -
+;                       E7; bass cell, shaker, kick and cross-stick, one long chord a bar
+;   arcade 2    8 bars  the same theme on the trumpet with the whole band, the vibraphone
+;                       answering; its last chord is A9
+;   riff        8 bars  D dorian, Dm9 - Dm6: two trumpets a fourth apart on a two-bar
+;                       figure and its variations
+;   lift        4 bars  a held G under two suspended chords; the French horn climbs
+;   A4          8 bars  the theme in C dorian on the French horn, the trumpet answering;
+;                       Ab - Gm - F - E7 brings it home
+;   pedal       4 bars  a held E, A minor and the dominant over it in turn; the trumpet
+;                       steps up to the theme's first note
 ;   A3          6 bars  the theme, shortened, a second trumpet a third under it
 ;   turnaround  4 bars  ii-V cells a beat each, sliding down by half steps, the lead
 ;                       falling by semitones through them; Bb9, E7, a drum fill
 ;
-; A lead (trumpet; French horn in the plaza)   B bass   C kick, snare, cross-stick, toms
+; A lead (trumpet; French horn in the plaza, the lift and A4; vibraphone in arcade 1)
+; B bass   C kick, snare, cross-stick, toms
 ; D shaker, hats, open hat (noise), crash
 ; E electric-piano chords (one voice: four-note chord samples)
 ; F muted guitar; the string pad in the plaza
@@ -42,7 +60,9 @@
 ; Tick 8.125 ms, under one video frame (the game's music fades are applied on song
 ; ticks).  Every pitched part rests from the last bar's second beat, so no note or
 ; release tail is held over the jump back to A1; the drums' fill runs up to it.
-; Written out by the composer's score script; this file is the source.
+; Written out by the composer's score script; this file is the source.  On channels B,
+; E and F a bar that is another bar's figure on a different root calls that bar's
+; subroutine under the driver's transpose (_+3 !b2 ... _0): the notes are the same ones.
 
 #EchoLength 96
 #EchoVolume 26
@@ -78,23 +98,41 @@
 !b4 o1a%24 r%12 a%12 r%24 o2e%24 f+%24 a%24 r%24 d+%12 e%12
 !b5 o2f%24 r%12 f%12 r%24 o3c%24 d%24 f%24 r%24 o2d%12 d+%12
 !b6 o2e%24 r%12 e%12 r%24 b%24 o3d%24 e%24 r%24 o2c%12 c+%12
+!b7 o2d%24 r%12 d%12 r%24 a%24 o3c%24 d%24 r%24 o2f%12 f+%12
+!b8 o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2g%30 r%6 g%12 o3d%30 r%6 o2f+%12
+!b9 o2c%30 r%6 c%12 g%30 r%6 g%12 c%30 r%6 c%12 g%30 r%6 o1a+%12
+!b10 o1b%30 r%6 b%12 o2f+%30 r%6 f+%12 o1b%30 r%6 b%12 o2f+%30 r%6 d+%12
+!b11 o1b%30 r%6 b%12 o2f+%30 r%6 f+%12 e%30 r%6 e%12 b%30 r%6 g+%12
+!b12 o2e%24 r%12 e%12 r%24 b%24 o3d%24 e%24 r%24 o2d+%12 e%12
+!b13 o2g%24 r%12 g%12 r%24 o3d%24 f%24 g%24 r%24 o1a+%12 b%12
 !c1 @k s0,%36 s0,%12 @s s0,%24 @k s0,%12 @rm s0,%36 @k s0,%24 @s s0,%36 @rm s0,%12
 !c2 @k s0,%36 s0,%12 @s s0,%24 @k s0,%12 @rm s0,%24 s0,%12 @k s0,%24 @s s0,%24 @rm s0,%12 s0,%12
 !c3 @k s0,%36 s0,%12 @s s0,%24 @rm s0,%24 @k s0,%36 s0,%12 @s s0,%24 @rm s0,%24
 !c4 @k s0,%36 s0,%12 @s s0,%24 @rm s0,%24 @k s0,%36 s0,%12 @s s0,%24 @rm s0,%12 s0,%12
+!c5 @k s0,%36 s0,%12 @rm s0,%24 @k s0,%12 @rm s0,%36 @k s0,%24 @rm s0,%36 s0,%12
 !d1 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12
-!d2 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214
+!d2 @cr V150 s1,%48 V214 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12
+!d3 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214
 !e1 @ch o3b%20 r%16 b%32 r%16 g+%32 r%4 g+%20 r%28 @cj o4c%20 r%4
 !e2 @cj o4c%20 r%16 c%32 r%16 c%32 r%4 c%20 r%28 @ch o3f+%20 r%4
 !e3 @ch o3f+%20 r%16 f+%32 r%16 f+%32 r%4 f+%20 r%28 @cj o4c%20 r%4
 !e4 @ch o3f+%20 r%16 f+%32 r%16 f+%32 r%4 f+%20 r%28 @cm a%20 r%4
 !e5 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @cj g%20 r%4
+!e6 @cj o3g%20 r%16 g%32 r%16 g%32 r%4 g%20 r%28 @cm a%20 r%4
+!e7 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @ch f+%20 r%4
+!e8 @cm o4e%56 r%16 e%44 r%16 e%20 r%16 @cj c%20 r%4
+!e9 @cm o3b%56 r%16 @ch g+%44 r%16 g+%20 r%16 @cm a%20 r%4
+!e10 @cj o3g%138 r%54
+!e11 @cm o3a%138 r%54
+!e12 @cj o3f%20 r%16 f%32 r%16 f%32 r%4 f%20 r%28 @ch b%20 r%4
+!e13 @ch o3b%20 r%16 b%32 r%16 b%32 r%4 b%20 r%28 @cj f%20 r%4
+!e14 @cj o3f%20 r%16 f%32 r%16 f%32 r%4 f%20 r%28 @cm o4d%20 r%4
+!e15 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @ch b%20 r%4
 !f1 r%12 @gt o4e%12 f+%12 r%24 a%12 r%36 f+%12 r%24 e%12 f+%12 r%24
 !f2 r%12 @gt o4e%12 g%12 r%24 a%12 r%36 g%12 r%24 e%12 g%12 r%24
 !f3 r%12 @gt o3b%12 o4d%12 r%24 b%12 r%36 d%12 r%24 o3b%12 o4d%12 r%24
 !f4 r%12 @gt o4c%12 d%12 r%24 a%12 r%36 d%12 r%24 c%12 d%12 r%24
-!f5 r%12 @gt o3b%12 o4d%12 r%24 e%12 r%36 d%12 r%24 o3b%12 o4d%12 r%24
-!f6 r%12 @gt o3a%12 o4c%12 r%24 d%12 r%36 c%12 r%24 o3a%12 o4c%12 r%24
+!f5 @st o4e%186 r%6
 !h1 r%24 s1,%12 r%24 s1,%12 r%24 s1,%12 r%24 s1,%12 r%24 s1,%12 r%12
 !h2 r%12 s1,%12 r%24 s1,%12 r%36 s1,%12 r%12 s1,%12 r%24 s1,%12 r%24
 
@@ -112,6 +150,22 @@ A r%72 o4e%24 b%72 o5c%168 r%48 r%72 o4e%24 b%72 a%144 r%72 o4a%36 o5c%60 o4b%19
 A V48 @hn MP14,9,29 \evol 36 o5d%255 ^%33 e%96 o5f+%240 e%48 d%192 o4b%192 r%96 r%48 o4a%48 o5c%48 e%144 f+%72 g%192 f+%192 e%192 d%168 e%255 ^%81 d%48 o4b%48
 ; break
 A V50 @tp MP14,9,29 \evol 26 o4a%24 r%12 a%24 r%12 o5c%72 r%24 c%72 r%24 c%24 r%12 o4a%24 r%12 g+%24 r%12 a%36 r%12 a%24 r%12 o5c%72 r%24 d%72 r%24 d%24 r%12 o4b%24 r%12 g+%24 r%24
+; arcade 1
+A V110 @vb MP0 \evol 32 o6c%36 c%36 o5b%24 a%72 f+%96 r%120 o6c%36 c%36 o5b%24 a%48 o6c%24 d%96 r%120
+A o5a%36 a%36 g%24 e%192 r%96 o5g%36 g%36 a%24 b%168 r%120
+; arcade 2
+A V50 @tp MP14,9,29 \evol 26 o5c%36 c%36 o4b%24 a%72 f+%96 r%120 o5c%36 c%36 o4b%24 a%48 o5c%24 d%96 r%120
+A o4a%36 a%36 g%24 e%192 r%96 o4g%36 g%36 a%24 b%255 ^%9 r%24
+; riff
+A V54 MP0 o4d%24 r%12 a%24 r%12 o5c%36 r%12 o4a%24 r%12 d%12 a%72 r%24 b%24 a%48 r%48 o4d%24 r%12 a%24 r%12 o5c%36 r%12 o4a%24 r%12 d%12 a%72 r%24 b%24 a%48 r%48
+A o4d%24 r%12 a%24 r%12 o5c%36 r%12 o4a%24 r%12 d%12 a%72 r%24 a%24 b%24 o5d%72 o4d%24 r%12 a%24 r%12 o5c%36 r%12 o4a%24 r%12 d%12 a%72 r%24 b%24 a%24 g%48 r%24
+; lift
+A V48 @hn MP14,9,29 o5c%255 ^%81 r%24 d%192 f%168 r%48
+; A4
+A r%72 V54 o4g%24 o5d%72 d+%168 r%48 r%72 o4g%24 o5d%72 c%144 r%72 o5c%36 d+%60 d%192 c%36 o4a%180 g%24 e%24 r%24
+A o4a%84 g+%84 r%24
+; pedal
+A V50 @tp MP14,9,29 o4a%168 b%192 o5c%192 d%120 r%96
 ; A3
 A r%72 o4e%24 b%72 o5c%168 r%48 r%72 o4e%24 b%72 a%144 r%72 o4a%36 o5c%60 o4b%192 r%96
 ; turnaround
@@ -125,19 +179,26 @@ B L
 ; A1
 B !b1 !b2 !b1 !b4 !b5 !b6 o2d%24 r%12 d%12 r%24 a%24 b%24 o3d%24 r%24 o2d%12 d+%12 !b3
 ; A2
-B !b1 !b1 !b1 o1a%24 r%12 a%12 r%24 o2e%24 g%24 a+%24 r%24 d+%12 e%12 !b5 !b6 o2d%24 r%12 d%12 r%24 a%24 o3c%24 d%24 r%24 o2a%12 o3c%12
-B o2d%24 r%12 d%12 r%24 a%24 o3c%24 d%24 r%24 o2f%12 f+%12
+B !b1 !b1 !b1 o1a%24 r%12 a%12 r%24 o2e%24 g%24 a+%24 r%24 d+%12 e%12 !b5 !b6 _+5 !b1 _0 !b7
 ; plaza
-B o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2g%30 r%6 g%12 o3d%30 r%6 o2f+%12 o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2g%30 r%6 g%12 o3d%30 r%6 o1b%12
-B o2c%30 r%6 c%12 g%30 r%6 g%12 c%30 r%6 c%12 g%30 r%6 o1b%12 o2c%30 r%6 c%12 g%30 r%6 g%12 c%30 r%6 c%12 g%30 r%6 o1a+%12
-B o1b%30 r%6 b%12 o2f+%30 r%6 f+%12 o1b%30 r%6 b%12 o2f+%30 r%6 d+%12 o2e%30 r%6 e%12 b%30 r%6 b%12 e%30 r%6 e%12 b%30 r%6 g+%12
-B o1a%30 r%6 a%12 o2e%30 r%6 e%12 o1a%30 r%6 a%12 o2e%30 r%6 c+%12 o2d%30 r%6 d%12 a%30 r%6 a%12 d%30 r%6 d%12 a%30 r%6 c%12
-B o2c+%30 r%6 c+%12 g%30 r%6 g%12 f+%30 r%6 f+%12 f+%30 r%6 o1a+%12 o1b%30 r%6 b%12 o2f+%30 r%6 f+%12 e%30 r%6 e%12 b%30 r%6 g+%12
-B o1a%30 r%6 a%12 o2e%30 r%6 e%12 d%30 r%6 d%12 a%30 r%6 f+%12 o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2c%30 r%6 c%12 g%30 r%6 e%12
-B o2f%30 r%6 f%12 o3c%30 r%6 c%12 o2f%30 r%6 f%12 o3c%30 r%6 o2e%12 o2f%30 r%6 f%12 o3c%30 r%6 c%12 o2e%30 r%6 e%12 b%30 r%6 g+%12
+B !b8 o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2g%30 r%6 g%12 o3d%30 r%6 o1b%12 _-7 !b8 _0 !b9 !b10 _+5 !b10 _-2 !b10
+B _+2 !b9 _0 o2c+%30 r%6 c+%12 g%30 r%6 g%12 f+%30 r%6 f+%12 f+%30 r%6 o1a+%12 !b11 _-2 !b11 _0 o2g%30 r%6 g%12 o3d%30 r%6 d%12 o2c%30 r%6 c%12 g%30 r%6 e%12
+B _-2 !b8 _0 o2f%30 r%6 f%12 o3c%30 r%6 c%12 o2e%30 r%6 e%12 b%30 r%6 g+%12
 ; break
 B o1a%24 r%12 a%12 r%24 o2e%24 g%24 a%24 r%24 f%24 o2f%24 r%12 f%12 r%24 o3c%24 o2e%24 o3e%24 r%24 o2g+%12 a%12
 B o1a%24 r%12 a%12 r%24 o2e%24 g%24 a%24 r%24 d%24 o2d%24 r%12 d%12 r%24 a%24 e%24 o3e%24 r%24 o2b%12 g+%12
+; arcade 1
+B !b5 !b12 !b5 !b6 !b7 !b13 o2c%24 r%12 c%12 r%24 g%24 a%24 o3c%24 r%24 o2d%12 d+%12 o2e%24 r%12 e%12 r%24 b%24 e%24 o3e%24 r%24 o2d+%12 e%12
+; arcade 2
+B !b5 !b12 !b5 !b6 !b7 !b13 o2c%24 r%12 c%12 r%24 g%24 a%24 o3c%24 r%24 o2g%12 g+%12 _-5 !b7 _0
+; riff
+B _+5 !b1 !b2 !b1 !b2 !b1 !b2 !b1 _0 o2d%24 r%12 d%12 r%24 a%24 b%24 o3d%24 r%24 o2f%12 f+%12
+; lift
+B _+10 !b1 !b1 !b1 _0 o2g%24 r%12 g%12 r%24 o3d%24 o2g%24 o3g%24 r%24 o1a+%12 b%12
+; A4
+B _+3 !b1 !b2 !b1 !b4 !b5 !b6 _0 !b5 o2e%24 r%12 e%12 r%24 b%24 e%24 o3e%24 r%24 o2b%12 o3d%12
+; pedal
+B _+7 !b1 !b1 !b1 _+2 !b7 _0
 ; A3
 B !b1 !b2 !b1 !b4 !b5 !b6
 ; turnaround
@@ -158,6 +219,18 @@ C !c3 !c4 !c3 !c4 !c3 !c4 !c3 !c4 !c3 !c4 !c3 !c4 !c3 !c4
 ; break
 C @k s0,%36 s0,%36 @s s0,%48 @t s1,%24 s2,%24 @k s0,%24 r%48 @s s0,%24 @k s0,%36 s0,%36 @s s0,%36 @k s0,%12
 C r%36 @k s0,%36 @s s0,%48 @t s1,%24 s2,%24 @k s0,%24 r%48 @s s0,%24 @k s0,%36 s0,%36 @s s0,%24 @sg s1,%12 @s s0,%12
+; arcade 1
+C !c5 !c5 !c5 !c5 !c5 !c5 !c5 @k s0,%36 s0,%12 @rm s0,%24 @k s0,%48 @t s1,%24 s2,%24 @s s0,%12 s0,%12
+; arcade 2
+C !c1 !c2 !c1 !c2 !c1 !c2 !c1 !c2
+; riff
+C !c1 !c2 !c1 !c2 !c1 !c2 !c1 !c2
+; lift
+C !c1 !c2 !c1 @k s0,%36 s0,%12 @s s0,%24 @k s0,%12 @s s0,%36 @t s1,%24 s2,%24 @s s0,%12 s0,%12
+; A4
+C !c1 !c2 !c1 !c2 !c1 !c2 !c1 !c2
+; pedal
+C !c1 !c2 !c1 @k s0,%36 s0,%12 @s s0,%24 @k s0,%24 @s s0,%24 s0,%24 s0,%12 @sg s1,%12 @s s0,%12 s0,%12
 ; A3
 C !c1 !c2 !c1 !c2 !c1 !c2
 ; turnaround
@@ -169,14 +242,25 @@ D V214 p78
 D !d1 !d1 !d1 !d1
 D L
 ; A1
-D @cr V150 s1,%48 V214 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12 @sh s1,%12 s1,%12 s1,%12 @sa s0,%12
-D !d1 !d1 !d1 !d1 !d1 !d1 !d1
+D !d2 !d1 !d1 !d1 !d1 !d1 !d1 !d1
 ; A2
 D !d1 !d1 !d1 !d1 !d1 !d1 !d1 !d1
 ; plaza
 D @cr V150 s1,%48 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214 @hh s0,%24 @oh V26 N30,%24 V214
-D !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2 !d2
+D !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3 !d3
 ; break
+D !d1 !d1 !d1 !d1
+; arcade 1
+D !d1 !d1 !d1 !d1 !d1 !d1 !d1 !d1
+; arcade 2
+D !d2 !d1 !d1 !d1 !d1 !d1 !d1 !d1
+; riff
+D !d1 !d1 !d1 !d1 !d1 !d1 !d1 !d1
+; lift
+D !d1 !d1 !d1 !d1
+; A4
+D !d2 !d1 !d1 !d1 !d1 !d1 !d1 !d1
+; pedal
 D !d1 !d1 !d1 !d1
 ; A3
 D !d1 !d1 !d1 !d1 !d1 !d1
@@ -194,18 +278,30 @@ E !e1
 ; A2
 E @cj o4c%20 r%16 c%32 r%16 c%32 r%4 c%20 r%28 o3f%20 r%4 @cj o3f%20 r%16 f%32 r%16 f%32 r%4 f%20 r%28 o4c%20 r%4
 E @cj o4c%20 r%16 c%32 r%16 c%32 r%4 c%20 r%28 @cq o3a%20 r%4 @cq o3a%20 r%16 a%32 r%16 a%32 r%4 a+%20 r%28 @cm a%20 r%4
-E !e5 @cj o3g%20 r%16 g%32 r%16 g%32 r%4 g%20 r%28 @cm a%20 r%4 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @ch f+%20 r%4
-E @ch o3f+%20 r%16 f+%32 r%16 f+%32 r%4 f+%20 r%28 @cm b%20 r%4
+E !e5 !e6 !e7 @ch o3f+%20 r%16 f+%32 r%16 f+%32 r%4 f+%20 r%28 @cm b%20 r%4
 ; plaza
 E V110 E1 @cm o3b%56 r%16 b%44 r%16 b%20 r%16 @cq e%20 r%4 @cq o3e%56 r%16 e%44 r%16 e%20 r%16 @cm o4e%20 r%4
-E @cm o4e%56 r%16 e%44 r%16 e%20 r%16 @cj c%20 r%4 @cj o4c%56 r%16 c%44 r%16 c%20 r%16 @cm o3b%20 r%4
-E @cm o3b%56 r%16 b%44 r%16 b%20 r%16 @ch g+%20 r%4 @ch o3g+%56 r%16 g+%44 r%16 g+%20 r%16 @cm a%20 r%4
-E @cm o3a%56 r%16 a%44 r%16 a%20 r%16 @cj o4c%20 r%4 @cj o4c%56 r%16 @ch o3f+%44 r%16 f+%20 r%16 o4c+%20 r%4
-E @ch o4c+%56 r%16 e%44 r%16 e%20 r%16 @cm o3b%20 r%4 @cm o3b%56 r%16 @ch g+%44 r%16 g+%20 r%16 @cm a%20 r%4
-E @cm o3a%56 r%16 @ch f+%44 r%16 f+%20 r%16 @cm g%20 r%4 @cm o3g%56 r%16 @ch e%44 r%16 e%20 r%16 @cm a%20 r%4
-E @cm o3a%56 r%16 a%44 r%16 a%20 r%16 @cj f%20 r%4 @cj o3f%56 r%16 @ch g+%44 r%16 g+%20 r%16 @cj o4c%20 r%4
+E !e8 @cj o4c%56 r%16 c%44 r%16 c%20 r%16 @cm o3b%20 r%4 @cm o3b%56 r%16 b%44 r%16 b%20 r%16 @ch g+%20 r%4
+E @ch o3g+%56 r%16 g+%44 r%16 g+%20 r%16 @cm a%20 r%4 @cm o3a%56 r%16 a%44 r%16 a%20 r%16 @cj o4c%20 r%4
+E @cj o4c%56 r%16 @ch o3f+%44 r%16 f+%20 r%16 o4c+%20 r%4 @ch o4c+%56 r%16 e%44 r%16 e%20 r%16 @cm o3b%20 r%4
+E !e9 _-2 !e9 _0 @cm o3g%56 r%16 @ch e%44 r%16 e%20 r%16 @cm a%20 r%4 _-7 !e8 _0 @cj o3f%56 r%16 @ch g+%44 r%16 g+%20 r%16 @cj o4c%20 r%4
 ; break
 E V120 E0 @cj o4c%20 r%16 c%20 r%16 @ch o3f+%68 r%28 @cm a%68 r%28 a%20 r%16 a%20 r%16 @ch g+%20 r%16 @cj o4c%32 r%16 c%20 r%16 @ch o3f+%68 r%28 b%68 r%28 b%20 r%16 b%20 r%16 g+%20 r%28
+; arcade 1
+E V110 E1 @cm o3a%138 r%54 !e10 !e11 !e10 _-2 !e10 !e10 _+7 !e11 _0 @ch o3b%78 r%18 g+%66 r%30
+; arcade 2
+E V120 E0 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @cj g%20 r%4 !e6 !e5 @cj o3g%20 r%16 g%32 r%16 g%32 r%4 g%20 r%28 f%20 r%4
+E @cj o3f%20 r%16 f%32 r%16 f%32 r%4 f%20 r%28 f%20 r%4 @cj o3f%20 r%16 f%32 r%16 f%32 r%4 f%20 r%28 @cm o4e%20 r%4
+E _+7 !e7 _0 @ch o4c+%20 r%16 c+%32 r%16 c+%32 r%4 c+%20 r%28 @cj o3f%20 r%4
+; riff
+E !e12 !e13 !e12 !e13 !e12 !e13 !e12 !e13
+; lift
+E !e14 @cm o4d%20 r%16 d%32 r%16 d%32 r%4 d%20 r%28 @cj o3f%20 r%4 !e14 @cm o4d%20 r%16 d%32 r%16 @ch o3b%32 r%4 b%20 r%28 @cj o4d+%20 r%4
+; A4
+E _+3 !e2 !e3 !e2 !e4 !e5 _0 @cj o3a+%20 r%16 a+%32 r%16 a+%32 r%4 a+%20 r%28 @cm a%20 r%4 !e15 @ch o3b%20 r%16 b%32 r%16 g+%32 r%4 g+%20 r%28 @cm a%20 r%4
+; pedal
+E !e15 @ch o3b%20 r%16 b%32 r%16 b%32 r%4 b%20 r%28 @cm a%20 r%4 @cm o3a%20 r%16 a%32 r%16 a%32 r%4 a%20 r%28 @ch g+%20 r%4
+E @ch o3g+%20 r%16 g+%32 r%16 g+%32 r%4 g+%20 r%28 @cj o4c%20 r%4
 ; A3
 E !e2 !e3 !e2 !e4 !e5 @cj o3g%20 r%16 g%32 r%16 g%32 r%4 g%20 r%28 @cm o4d%20 r%4
 ; turnaround
@@ -218,17 +314,29 @@ F V200 p40
 F r%192 !f1 !f2 !f3
 F L
 ; A1
-F !f2 !f1 !f2 !f1 !f4 !f5 r%12 @gt o3a%12 b%12 r%24 o4d%12 r%36 o3b%12 r%24 a%12 b%12 r%24 !f3
+F !f2 !f1 !f2 !f1 !f4 _-5 !f2 _-7 !f1 _0 !f3
 ; A2
-F !f2 !f2 !f2 r%12 @gt o4e%12 g%12 r%24 a%12 r%36 g%12 r%24 f%12 g+%12 r%24 !f4 !f5 !f6 !f6
+F !f2 !f2 !f2 r%12 @gt o4e%12 g%12 r%24 a%12 r%36 g%12 r%24 f%12 g+%12 r%24 !f4 _-5 !f2 _-7 !f2 !f2 _0
 ; plaza
-F V40 E1 @st o4f+%186 r%6 @st o4e%255 ^%123 r%6 @st o4d%255 ^%255 ^%60 r%6 @st o4c%255 ^%99 r%30 @st o4e%186 r%6
-F @st o4d%186 r%6 @st o4c%186 r%6 @st o3a+%162 r%30 @st o3a%255 ^%3 r%6 g+%90 r%30
+F V40 E1 @st o4f+%186 r%6 @st o4e%255 ^%123 r%6 @st o4d%255 ^%255 ^%60 r%6 @st o4c%255 ^%99 r%30 !f5 _-2
+F !f5 _-4 !f5 _0 @st o3a+%162 r%30 @st o3a%255 ^%3 r%6 g+%90 r%30
 ; break
 F V200 E0 @gt o4a%24 r%12 a%24 r%12 a%24 r%72 a%24 r%72 @gt o4a%24 r%12 a%24 r%12 b%24 r%12 a%24 r%24 a%24 r%12 a%24 r%72 d%24
 F r%72 @gt o4d%24 r%12 d%24 r%12 b%24 r%24
+; arcade 1
+F r%192 r%192 r%192 r%192 r%192 r%192 r%192 r%192
+; arcade 2
+F !f4 _-5 !f2 _0 !f4 _-5 !f2 _-7 !f2 _-2 !f1 _+7 !f4 _0 !f2
+; riff
+F _-7 !f2 !f1 !f2 !f1 !f2 !f1 !f2 !f1 _0
+; lift
+F _-2 !f1 !f2 !f1 !f2 _0
+; A4
+F _+3 !f2 !f1 !f2 !f1 !f4 _-2 !f2 _0 !f4 !f3
+; pedal
+F !f2 !f3 !f2 !f3
 ; A3
-F !f2 !f1 !f2 !f1 !f4 !f5
+F !f2 !f1 !f2 !f1 !f4 _-5 !f2 _0
 ; turnaround
 F r%12 @gt o3a%12 o4c%12 r%24 g%12 r%36 b%12 o5c+%12 r%24 o4e%12 r%24 r%12 @gt o4g%12 a+%12 r%24 f%12 r%36 a%12 b%12 r%24 d%12 r%24
 F @gt o4a+%24 r%12 a+%24 r%12 a+%24 r%72 d%24 r%192
@@ -248,6 +356,20 @@ G r%192 r%24 V110 @vb o4b%24 a%24 f+%24 r%96 r%192 r%120 @vb o4b%24 g%24 e%24 r%
 G r%192 r%168 V30 MP12,9,32 @t2 o5e%190 r%2 d%190 r%2 c%190 r%2 o4a+%166 r%2 o5c%255 ^%55 r%2 o4b%70 r%2 g+%22 r%26
 ; break
 G V36 MP0 @t2 o4e%24 r%12 e%24 r%12 a%72 r%24 a%72 r%24 a%24 r%12 e%24 r%12 d%24 r%12 e%36 r%12 e%24 r%12 a%72 r%24 a%72 r%24 a%24 r%12 f%24 r%12 d%24 r%24
+; arcade 1
+G r%192 r%192 r%192 r%192 r%192 r%192 r%192 r%192
+; arcade 2
+G r%192 r%96 V110 @vb o4b%24 o5d%24 e%48 r%192 r%96 @vb o4b%24 a%24 f+%24 r%24 r%192 r%96 @vb o4a%24 o5c%24 d%48
+G r%192 r%192
+; riff
+G V34 @t2 o3a%24 r%12 o4e%24 r%12 g%36 r%12 e%24 r%12 o3a%12 o4d%72 r%24 f%24 d%48 r%48 @t2 o3a%24 r%12 o4e%24 r%12 g%36 r%12 e%24 r%12 o3a%12 o4d%72 r%24 f%24 d%48 r%48
+G @t2 o3a%24 r%12 o4e%24 r%12 g%36 r%12 e%24 r%12 o3a%12 o4d%72 r%24 d%24 f%24 a%72 @t2 o3a%24 r%12 o4e%24 r%12 g%36 r%12 e%24 r%12 o3a%12 o4d%72 r%24 f%24 d%72 r%24
+; lift
+G V30 MP12,9,32 @t2 o4a%255 ^%79 r%26 b%190 r%2 o5d%166 r%50
+; A4
+G r%192 r%48 V44 MP0 @t2 o4g%24 a%24 o5c%48 r%48 r%192 r%48 @t2 o4d+%24 f%24 g%48 r%48 r%192 r%192 r%192 r%192
+; pedal
+G V30 @t2 o4c%166 r%2 d%190 r%2 e%190 r%2 f+%118 r%98
 ; A3
 G r%72 V30 @t2 o4c%24 g%72 a%144 r%72 r%72 @t2 o4c%24 g%72 f+%144 r%72 r%192 r%192
 ; turnaround
@@ -265,6 +387,18 @@ H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
 ; plaza
 H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
 ; break
+H !h1 !h2 !h1 !h2
+; arcade 1
+H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
+; arcade 2
+H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
+; riff
+H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
+; lift
+H !h1 !h2 !h1 !h2
+; A4
+H !h1 !h2 !h1 !h2 !h1 !h2 !h1 !h2
+; pedal
 H !h1 !h2 !h1 !h2
 ; A3
 H !h1 !h2 !h1 !h2 !h1 !h2

@@ -372,9 +372,9 @@
     {
      "song": "race_k",
      "common": 42284,
-     "song_data": 3654,
+     "song_data": 5318,
      "echo": 12288,
-     "free": 2982
+     "free": 1318
     },
     {
      "song": "win",
@@ -425,7 +425,7 @@
    ]
   }
  ],
- "rom_bytes": 154712,
+ "rom_bytes": 156376,
  "items": [
   {
    "item": "bank title common",
@@ -664,7 +664,7 @@
   },
   {
    "item": "song race_k in bank race_k",
-   "bytes": 3654,
+   "bytes": 5318,
    "chunks": 1
   },
   {
@@ -701,7 +701,7 @@
   },
   {
    "region": "b",
-   "bytes": 89440,
+   "bytes": 91104,
    "size": 131072
   },
   {
