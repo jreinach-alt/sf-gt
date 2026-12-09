@@ -51,9 +51,12 @@ def pack_skies(src: Path) -> list[str]:
                          32-wide screens side by side in VRAM, so each half
                          uploads as one run
       fgt_sky_pal.bin    theme t at t * 64
-      fgt_sky_grad.bin   theme t at t * 672: three 224-B per-scanline planes
-                         (red, green, blue), each byte already carrying its
-                         COLDATA plane-select bit
+      fgt_sky_grad.bin   theme t at t * 896: the red plane as 224 PAIRS
+                         (CGADSUB, red) — one HDMA unit a line of the mode-1
+                         channel that writes $2131 then $2132 (the seam haze:
+                         sky_convert.add_haze) — then the green and the blue
+                         planes, 224 B each; every COLDATA byte already
+                         carries its plane-select bit
       fgt_sky_bd.bin     theme t at t * 2: the backdrop colour
     """
     chr_, map_, pal, grad, bd = (bytearray() for _ in range(5))
@@ -75,7 +78,13 @@ def pack_skies(src: Path) -> list[str]:
         g = (src / f"fgt_sky{t}_grad.bin").read_bytes()
         if len(g) != 224 * 3 or max(g) > 31:
             sys.exit(f"pack: fgt_sky{t}_grad.bin is not 224 x 3 bytes of 0..31")
-        for plane, bit in enumerate((0x20, 0x40, 0x80)):
+        mth = (src / f"fgt_sky{t}_math.bin").read_bytes()
+        if len(mth) != 224 or any(v & 0xC0 for v in mth):
+            sys.exit(f"pack: fgt_sky{t}_math.bin is not 224 CGADSUB bytes of add (no "
+                     f"subtract, no halve: the fog and the sky are both an add)")
+        for y in range(224):
+            grad += bytes((mth[y], 0x20 | g[y * 3]))
+        for plane, bit in ((1, 0x40), (2, 0x80)):
             grad += bytes(bit | g[y * 3 + plane] for y in range(224))
         b = (src / f"fgt_sky{t}_backdrop.bin").read_bytes()
         if len(b) != 2:
@@ -93,7 +102,7 @@ def pack_skies(src: Path) -> list[str]:
     return [f"FGT_SKY_CHR_SLOT = {SKY_CHR_SLOT}", f"FGT_SKY_CHR_FIRST = {SKY_CHR_FIRST}",
             f"FGT_SKY_MAP_SLOT = {SKY_MAP_SLOT}",
             f"FGT_SKY_GRAD_PLANE = {SKY_GRAD_PLANE}",
-            f"FGT_SKY_GRAD_SLOT = {SKY_GRAD_PLANE * 3}"]
+            f"FGT_SKY_GRAD_SLOT = {SKY_GRAD_PLANE * 4}"]
 
 
 N_MODELS = 8

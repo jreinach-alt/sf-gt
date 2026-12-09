@@ -127,6 +127,23 @@ class Canvas:
             m &= yy < clip_below
         self._solid(m, col, x0, y0)
 
+    def clear(self, x, y, m):
+        """Make the pixels of a boolean mask (top-left at (x, y)) CLEAR again:
+        the backdrop shows there (the seam haze's strip, themes.ground_strip)."""
+        m = np.asarray(m, bool)
+        h, w = m.shape
+        xs = (np.arange(w) + x) % W
+        ys = np.arange(h) + y
+        ok = (ys >= 0) & (ys < H)
+        sub = self.lo[ys[ok][:, None], xs[None, :]]
+        self.lo[ys[ok][:, None], xs[None, :]] = np.where(m[ok], -1, sub)
+        big = np.repeat(np.repeat(m[ok], SS, axis=0), SS, axis=1)
+        xh = (np.arange(w * SS) + x * SS) % (W * SS)
+        yh = np.arange(int(ok.sum()) * SS) + int(ys[ok][0]) * SS
+        hi = self.hi[yh[:, None], xh[None, :]]
+        hi[big] = 0.0
+        self.hi[yh[:, None], xh[None, :]] = hi
+
     def dither_row(self, y, col, phase=0, period=2, x0=0, x1=W):
         """Every `period`-th pixel of line y in colour col (a 1-line blend)."""
         m = ((np.arange(x0, x1) + phase) % period == 0)[None, :]

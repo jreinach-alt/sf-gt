@@ -10,6 +10,14 @@
 # to BG1: in the sky band BG1 is not shown, so what is tinted is the backdrop
 # behind the panorama — the sky itself; below the seam BG1 is the Mode 7
 # floor, and the same register fogs its far rows.
+#
+# (horizon haze, playtest 1) The red plane's channel also writes CGADSUB on
+# every line: BG2 joins the math on the HAZE LINES only — the panorama's
+# lowest lines, fully opaque, where the backdrop never shows — so the
+# scenery's feet and the far-ground strip fog by the same add the floor's far
+# rows get, into one haze that peaks at the seam. Everywhere else BG2 stays
+# out of the math (a silhouette against the glowing sky must not take the
+# sky's add: docs/fgt/dx_paper_cuts_sky.md). Still four channels.
 name = "fgt_sky"
 role = "feature"
 depends = ["fgt_tracks", "fgt_floor"]
@@ -45,8 +53,10 @@ mode = 1
 
 [[claims.hdma]]
 name = "fgt_gr"
-registers = ["COLDATA_R"]
-mode = 0
+registers = ["CGADSUB", "COLDATA_R"]
+mode = 1                 # (horizon haze) two bytes a line to two ports:
+                         # CGADSUB, then the red plane — the per-line colour
+                         # math enables that let the haze lines fog BG2 too
 indirect = true
 band = "scene"
 phase = "active"
@@ -97,4 +107,12 @@ registers = ["BG2SC", "BG12NBA", "BG2VOFS"]
 
 [[claims.reg]]
 name = "fgt_sky_math"
-registers = ["CGWSEL", "CGADSUB"]
+registers = ["CGWSEL"]
+
+# (horizon haze) CGADSUB is fgt_gr's from the first line on: the arm's write
+# is the base value the channel overwrites every line — and the value the
+# register keeps after the race's HDMA stops (the floor lines', $21)
+[[claims.reg]]
+name = "fgt_sky_adsub"
+registers = ["CGADSUB"]
+seed = true

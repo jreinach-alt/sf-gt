@@ -719,7 +719,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_save` | **feature** | unused | `sram`&times;4 | &mdash; |
 | `fgt_screen` | **feature** | unused | `vram`&times;6, `cgram`, `dp`&times;2, `wram`&times;2, `hdma`, `dma_init`, `reg`, `dma` | `fgt_ui_rom` |
 | `fgt_show` | **feature** | unused | `vram`, `cgram`&times;2, `oam`, `dp`, `hdma`, `dma_init`, `reg`, `dma` | `oam_sprites`, `fgt_cars_rom`, `fgt_ui_rom` |
-| `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;2 | `fgt_tracks`, `fgt_floor` |
+| `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;3 | `fgt_tracks`, `fgt_floor` |
 | `fgt_snd` | **consumer** | unused | `dp` | `audio`, `fgt_race`, `region` |
 | `fgt_stream` | **feature** | unused | `dp`&times;2, `wram`&times;3, `hdma`, `dma` | `fgt_tracks`, `fgt_floor`, `fgt_persp` |
 | `fgt_tad_rom` | **blob** | unused | `wram`, `rom`&times;8 | `tad_rom` |

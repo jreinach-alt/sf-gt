@@ -147,7 +147,8 @@ dma_source = false
 
 [[claims.rom]]
 name = "fgt_sky_grad"
-bytes = 7392             # 11 x 672 — HDMA indirect data: must sit in one bank
+bytes = 9856             # 11 x 896 — HDMA indirect data: must sit in one bank
+                         # (the red plane is CGADSUB + red pairs: the seam haze)
 
 [[claims.rom]]
 name = "fgt_minis"

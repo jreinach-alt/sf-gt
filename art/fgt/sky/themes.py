@@ -16,6 +16,8 @@ in the near layer's sky, painted first so the horizon scenery stands in front
 of them. The scenery itself kept its place against the horizon: every
 element is 24 lines higher than under the old camera, as the horizon is.
 """
+import numpy as np
+
 PAINT = {}
 HZ = 57                   # the geometric horizon (tools/fgt/geometry.py Y_H)
 SEAM = 72                 # the sky band's end (geometry.py SEAM)
@@ -35,14 +37,16 @@ def flat(col):
 
 
 def ground_strip(c, y0, blend=True):
-    """The far ground: the lowest lines take the floor's far-edge colour (the
-    theme's ground colour plus the haze of the seam line) so the Mode 7 seam has
-    nothing to show."""
-    g = c.far_ground()
-    c.rows(y0, [g] * (SEAM - y0))
-    if blend:
-        c.dither_row(y0 - 1, g, phase=0, period=2)
-    return g
+    """The far ground: the lowest lines are CLEAR (playtest 1, the seam haze).
+    The engine puts BG2 and the backdrop in colour math there and adds the
+    haze, so the strip is the haze itself, a different colour on every line
+    (tools/fgt/sky_convert.py add_haze), and whatever stands in it fogs with
+    it. It was one flat paint — the floor's far-edge colour — and read as a
+    painted stripe. (`blend` used to checker the line above into that paint;
+    the haze is continuous across the strip's top, so there is nothing to
+    dither into, and a checker of clear pixels would take the strip's add.)"""
+    c.clear(0, y0, np.ones((SEAM - y0, c.lo.shape[1]), bool))
+    return c.far_ground()
 
 
 def far_plain(c, bands=((2, 0.62), (4, 0.30))):

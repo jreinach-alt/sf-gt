@@ -88,6 +88,9 @@ def main() -> int:
             rgb = (int(18 * k), int(18 * k), int(20 * k))
         grad += bytes(rgb)
     (out / f"fgt_sky{tid}_grad.bin").write_bytes(bytes(grad))
+    # CGADSUB per line (sky_convert.py add_haze): no seam haze — add, BG1 +
+    # backdrop on every line, the picture the static register used to give
+    (out / f"fgt_sky{tid}_math.bin").write_bytes(bytes([(1 << 5) | (1 << 0)] * 224))
     (out / f"fgt_sky{tid}_backdrop.bin").write_bytes(bgr(2, 4, 10).to_bytes(2, "little"))
     print(f"placeholder sky {tid}: {len(tiles)} tiles")
     return 0

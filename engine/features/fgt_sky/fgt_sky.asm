@@ -15,7 +15,7 @@ FGTK_HOFS_TAB = ES_FGT_SKY_TABS + 24    ; the 7-byte BG2HOFS table
 
 FGTK_HALF_WORDS = 32 * 12               ; one 32-column half of the 12 rows
 .assert FGTK_HALF_WORDS * 4 = FGT_SKY_MAP_SLOT, error, "fgt_sky: a theme's map is not two 32x12 halves"
-.assert FGT_SKY_GRAD_SLOT = FGT_SKY_GRAD_PLANE * 3, error, "fgt_sky: a theme's gradient is not three planes"
+.assert FGT_SKY_GRAD_SLOT = FGT_SKY_GRAD_PLANE * 4, error, "fgt_sky: a theme's gradient is not the CGADSUB + red pairs and two planes"
 .assert FGT_SKY_GRAD_PLANE = 224, error, "fgt_sky: the gradient is not one byte per scanline"
 .assert ES_R_FGT_SKY_CHR_CHUNKS * 4 = FGT_SKY_CHR_FIRST, error, "fgt_sky: fgt_sky_chr is not the first FGT_SKY_CHR_FIRST themes"
 .assert FGT_SKY_CHR_FIRST + ES_R_FGT_SKY_CHR2_SIZE / FGT_SKY_CHR_SLOT >= FGT_N_CIRCUITS, error, "fgt_sky: the sky CHR blobs do not hold every theme"
@@ -67,18 +67,18 @@ fgtk_arm:
 .pushseg
 .segment "FARCODE"
 ; --- fgtk_grad_off: theme -> its offset in the gradient blob -------------------
-; In: A = theme (0..5). Out: A = theme * FGT_SKY_GRAD_SLOT (672 = 512+128+32).
+; In: A = theme (= FGT_TRACK). Out: A = theme * FGT_SKY_GRAD_SLOT
+; (896 = 512 + 256 + 128: the red plane's CGADSUB + red pairs, then green and
+; blue — tools/fgt/pack.py).
+.assert FGT_SKY_GRAD_SLOT = 512 + 256 + 128, error, "fgt_sky: fgtk_grad_off multiplies by 896"
 fgtk_grad_off:
     .a16
     .i16
-    asl
-    asl
-    asl
-    asl
-    asl                                 ; * 32
+    .repeat 7
+        asl
+    .endrepeat                          ; * 128
     sta z:FGTF_T
-    asl
-    asl                                 ; * 128
+    asl                                 ; * 256
     clc
     adc z:FGTF_T
     sta z:FGTF_T
@@ -258,25 +258,18 @@ fgtk_arm_body:
     lda #0
     sta a:$2130                         ; CGWSEL: fixed colour, never clipped
     lda #((1 << 0) | (1 << 5))
-    sta a:$2131                         ; CGADSUB: add; BG1 + backdrop
-    ; ---- gradient index tables: [repeat 127, p] [repeat 97, p+127] [0] ----
-    rep #$20
-    .a16
-    lda z:FGT_TRACK
-    jsr fgtk_grad_off
-    clc
-    adc #.loword(fgt_sky_grad_bin)
-    ldx #0
-@plane:
-    .a16
-    .i16
-    sta f:ES_FGT_SKY_TABS_LONG + 1, x
-    pha
-    clc
-    adc #127
-    sta f:ES_FGT_SKY_TABS_LONG + 4, x
+    sta a:$2131                         ; CGADSUB: add; BG1 + backdrop (a seed:
+                                        ; fgt_gr rewrites it every line, BG2
+                                        ; joining on the seam haze's lines)
+    ; ---- gradient index tables: [repeat 127, p] [repeat 97, p + 127 units]
+    ; [0] — a unit is one line's bytes: the red channel's a CGADSUB + red
+    ; pair (mode 1, $2131 then $2132), the green and blue channels' one byte
     sep #$20
     .a8
+    ldx #0
+@hdr:
+    .a8
+    .i16
     lda #255                            ; repeat | 127
     sta f:ES_FGT_SKY_TABS_LONG + 0, x
     lda #(128 | (FGT_SKY_GRAD_PLANE - 127))
@@ -287,17 +280,36 @@ fgtk_arm_body:
                                         ; terminator before it stops)
     rep #$20
     .a16
-    pla
-    clc
-    adc #FGT_SKY_GRAD_PLANE
-    pha
     txa
     clc
     adc #8
     tax
-    pla
+    sep #$20
+    .a8
     cpx #24
-    bcc @plane
+    bcc @hdr
+    rep #$20
+    .a16
+    lda z:FGT_TRACK
+    jsr fgtk_grad_off
+    clc
+    adc #.loword(fgt_sky_grad_bin)
+    sta f:ES_FGT_SKY_TABS_LONG + 1      ; red: the CGADSUB + red pairs
+    clc
+    adc #(127 * 2)
+    sta f:ES_FGT_SKY_TABS_LONG + 4
+    clc
+    adc #((FGT_SKY_GRAD_PLANE - 127) * 2)
+    sta f:ES_FGT_SKY_TABS_LONG + 9      ; green
+    clc
+    adc #127
+    sta f:ES_FGT_SKY_TABS_LONG + 12
+    clc
+    adc #(FGT_SKY_GRAD_PLANE - 127)
+    sta f:ES_FGT_SKY_TABS_LONG + 17     ; blue
+    clc
+    adc #127
+    sta f:ES_FGT_SKY_TABS_LONG + 20
     ; ---- the BG2HOFS table: [SKY_SPLIT, far] [1, near] [0] -----------------
     sep #$20
     .a8

@@ -18,6 +18,8 @@ and writes, under build/assets/fgt/,
     fgt_sky<t>_pal.bin       32 BGR555 words for CGRAM 16..47 (two palettes,
                              colour 0 of each is the transparent slot = 0)
     fgt_sky<t>_grad.bin      224 x 3 B: R, G, B (0..31) per scanline
+    fgt_sky<t>_math.bin      224 B: CGADSUB per scanline ($21, or $23 on the
+                             haze lines: BG2 in the math too — add_haze)
     fgt_sky<t>_backdrop.bin  one BGR555 word: CGRAM 0 in the race
 
 Deterministic (pure integer work, no clocks, no randomness); needs only numpy,
@@ -38,10 +40,18 @@ grad<t>.json
      "stops": [[line, r, g, b], ...],   5-bit key stops, lines ascending, the
                                         first at line 0 and the last at 223;
                                         linear interpolation, round half up
-     "fog": {"k": 0.85, "from": 0.15}}  optional distance fog on the floor lines
+     "fog": {"k": 0.85, "from": 0.15},  optional distance fog on the floor lines
                                         (add_fog); "colour": [r, g, b] overrides
                                         the add it ramps to (by default what
                                         takes "ground" to the horizon's sky)
+     "haze": {"white": 0.4, "top": 62}} optional seam haze (add_haze): the
+                                        panorama's lines top..71 and the
+                                        floor both fog into one haze, the
+                                        horizon sky taken `white` of the way
+                                        to white ("colour" names it instead;
+                                        "gamma" bends the sky-side ramp). The
+                                        floor fog then ramps to it, and its
+                                        "colour" is not used
     Any other key is ignored (the artist keeps notes there).
 
 The two palettes are solved from the picture: every tile's colours must sit
@@ -183,6 +193,158 @@ def add_fog(grad: np.ndarray, fog: dict, backdrop, ground, tag: str) -> np.ndarr
             add = int(k * f * hz[ch] + 0.5)
             out[y, ch] = max(int(out[y, ch]), add) if keep else add
     return out
+
+
+# --- the seam haze (playtest 1) ------------------------------------------------
+# CGADSUB per scanline, written by the red plane's HDMA channel beside its
+# COLDATA byte (engine/features/fgt_sky): add, BG1 + backdrop everywhere —
+# the sky's gradient on the backdrop, the fog on the floor — and on the HAZE
+# LINES add, BG1 + BG2 + backdrop, so the panorama's lowest lines take the
+# fixed colour too. Bits: b7 subtract (0), b5 backdrop, b1 BG2, b0 BG1.
+MATH_BASE = (1 << 5) | (1 << 0)          # $21: what the static CGADSUB was
+MATH_HAZE = MATH_BASE | (1 << 1)         # $23: ...and BG2
+HAZE_TOP_MIN = G.HUD_LINES               # 24: the haze lines may climb the scenery
+                                         # (they must be opaque: add_haze)
+
+
+def haze_colour(spec: dict, backdrop, grad: np.ndarray) -> list[int]:
+    """The seam haze T (5-bit): `colour`, or the sky's colour just above the
+    geometric horizon taken `white` of the way to white — and never darker
+    than the theme's ground, which is what the floor shows under it at the
+    seam (the fog is an add: it cannot take the floor below its own colour)."""
+    hz = spec["haze"]
+    if "colour" in hz:
+        t = [int(v) for v in hz["colour"]]
+    else:
+        w = float(hz["white"])
+        y = int(G.Y_H) - 1
+        sky = [min(31, int(backdrop[c]) + int(grad[y, c])) for c in range(3)]
+        t = [min(31, int(sky[c] + w * (31 - sky[c]) + 0.5)) for c in range(3)]
+    return [max(t[c], int(spec["ground"][c])) for c in range(3)]
+
+
+def haze_base(spec: dict, col: np.ndarray, top: int, ys: int, tag: str) -> list[float]:
+    """The colour the haze is added FROM: the mean of the panorama's opaque
+    pixels on the haze lines above the strip (or the haze's "base") — so the
+    add points from what the scenery there is, on average, toward the haze,
+    and fogs it without tinting it."""
+    hz = spec["haze"]
+    if "base" in hz:
+        return [float(v) for v in hz["base"]]
+    px = col[top:ys][col[top:ys] >= 0]
+    if not px.size:
+        raise SkyError(f"{tag}: the haze lines {top}..{ys - 1} above the strip hold no "
+                       f"scenery to take a base colour from; give the haze a 'base'")
+    return [float(((px >> (5 * c)) & 31).mean()) for c in range(3)]
+
+
+def haze_strip_top(col: np.ndarray) -> int:
+    """The first line of the far-ground strip: the run of lines down to the
+    seam that each have a clear pixel (PANO_H if line 71 is opaque)."""
+    y = PANO_H
+    while y > 0 and (col[y - 1] < 0).any():
+        y -= 1
+    return y
+
+
+def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
+    """The seam haze (docs/fgt/design.md 2.1 "The seam haze"): one haze T that
+    the sky's lowest lines and the floor's farthest lines both ramp into.
+
+      * the haze lines `top`..71: BG2 joins the math and the add rises from 0
+        under `top` to T − backdrop on line 71, a ** `gamma` of the way on each
+        line. The far-ground strip is CLEAR in the panorama, so it shows the
+        backdrop plus that add — the haze itself, a different colour on every
+        line — and the scenery standing in it (and above it, down from `top`)
+        takes the same add: its feet fog into the haze;
+      * the floor (line 72 down): the "fog" block's ramp, now to T − ground
+        (k x of it on the seam line), so the far floor's average meets the
+        haze's last line and its detail shows through the add.
+
+    Returns (grad, math): the COLDATA planes and the CGADSUB byte per line.
+    A theme without "haze" keeps the old picture: math is $21 on every line."""
+    math = np.full(G.SCREEN_H, MATH_BASE, dtype=np.uint8)
+    hz = spec.get("haze")
+    if hz is None:
+        return grad, math
+    try:
+        top = int(hz["top"])
+        gamma = float(hz.get("gamma", 1.0))
+        lift = float(hz.get("lift", 1.0))
+        if "colour" not in hz:
+            float(hz["white"])
+    except (KeyError, TypeError, ValueError) as e:
+        raise SkyError(f"{tag}: haze needs 'top' and 'white' (or 'colour') ({e})") from None
+    if not (HAZE_TOP_MIN <= top <= PANO_H - 2) or not (0.25 <= gamma <= 4.0):
+        raise SkyError(f"{tag}: haze top {top} must be in {HAZE_TOP_MIN}..{PANO_H - 2} "
+                       f"and gamma {gamma} in [0.25, 4]")
+    if not (1.0 <= lift <= 3.0):
+        raise SkyError(f"{tag}: haze lift {lift} must be in [1, 3]")
+    if "colour" not in hz and not (0.0 <= float(hz["white"]) <= 1.0):
+        raise SkyError(f"{tag}: haze white {hz['white']} must be in [0, 1]")
+    fog = spec.get("fog")
+    if fog is None or spec.get("ground") is None:
+        raise SkyError(f"{tag}: haze needs the floor's 'fog' block and the theme's 'ground'")
+    t = haze_colour(spec, backdrop, grad)
+    if not all(0 <= v <= 31 for v in t) or any(t[c] < int(backdrop[c]) for c in range(3)):
+        raise SkyError(f"{tag}: the haze {t} must be 0..31 and no darker than the backdrop "
+                       f"{list(backdrop)} it is added to")
+    # the far-ground strip is CLEAR: it shows the backdrop plus the add, so
+    # the add is its colour. Every haze line above it must be opaque (a clear
+    # pixel there would show the backdrop plus a sliver of haze: a dark hole)
+    ys = haze_strip_top(col)
+    if ys <= top:
+        raise SkyError(f"{tag}: the haze top {top} is at or under the clear strip (line {ys}): "
+                       f"the haze must start on the scenery above it")
+    clear = col[top:ys] < 0
+    if clear.any():
+        y, x = np.argwhere(clear)[0]
+        raise SkyError(f"{tag}: the haze lines {top}..{ys - 1} above the strip must be opaque "
+                       f"(BG2 is in the math there: a clear pixel would show the backdrop "
+                       f"plus the haze, not the sky); pixel ({x},{top + y}) is clear")
+    floor = dict(fog, colour=[max(0, t[c] - int(spec["ground"][c])) for c in range(3)], haze="replace")
+    out = add_fog(grad, floor, backdrop, spec["ground"], tag)
+    base = haze_base(spec, col, top, ys, tag)
+    # the scenery's lines, top..ys-1: the add that takes the scenery's mean
+    # colour (a ** gamma) of the way to the haze, all the way at the strip —
+    # `lift` times that, so the darker part of the scenery's feet reaches the
+    # haze too (the lighter clips to white: thick haze) —
+    # the haze is thickest where the ground meets the scenery, the farthest
+    # ground in the picture (an add: a channel already past it keeps its own)
+    for y in range(top, ys):
+        a = lift * ((y - top + 1) / (ys - top)) ** gamma
+        out[y] = [max(0, min(31, int((t[c] - base[c]) * a + 0.5))) for c in range(3)]
+        math[y] = MATH_HAZE
+    # the strip's lines, ys..71: ground nearer and nearer, so the haze thins
+    # in a straight line from the haze itself to the floor's seam line as the
+    # floor shows it on average (its ground plus its fog add): neither the
+    # strip's top edge nor the seam is a step, and no two lines far apart are
+    # one colour
+    near = [int(spec["ground"][c]) + int(out[PANO_H, c]) for c in range(3)]
+    for y in range(ys, PANO_H):
+        f = (y - ys + 1) / (PANO_H - ys + 1)
+        want = [t[c] + (near[c] - t[c]) * f for c in range(3)]
+        out[y] = [max(0, min(31, int(want[c] - int(backdrop[c]) + 0.5))) for c in range(3)]
+        math[y] = MATH_HAZE
+    # a flat line of the haze (one colour end to end — the clear strip with
+    # nothing standing in it) shows backdrop + add: three such lines in a row
+    # must not be one colour, or the band is back
+    shown, run = None, 0
+    for y in range(top, PANO_H):
+        row = col[y]
+        if not (row == row[0]).all():
+            shown, run = None, 0
+            continue
+        base = backdrop if row[0] < 0 else [(int(row[0]) >> (5 * k)) & 31 for k in range(3)]
+        c = tuple(min(31, int(base[k]) + int(out[y, k])) for k in range(3))
+        run = run + 1 if c == shown else 1
+        shown = c
+        if run >= 3:
+            raise SkyError(f"{tag}: lines {y - 2}..{y} of the haze are all {list(c)} end to "
+                           f"end — a flat band; lower the floor fog's 'k' (the strip thins from the haze "
+                           f"{t} to the floor's seam line: too few steps for these lines) or "
+                           f"raise the haze")
+    return out, math
 
 
 # --- the panorama ------------------------------------------------------------
@@ -360,6 +522,7 @@ def convert(t: int, src: Path):
         raise SkyError(f"{tag}: {js.name} is not valid JSON ({e})") from None
     grad, backdrop = build_gradient(spec, tag)
     col = load_panorama(png, tag)
+    grad, math = add_haze(grad, spec, backdrop, col, tag)
     pals = solve_palettes(col, tag)
     chr_blob, tmap, new_per_row, pal_use = build_tiles(col, pals, tag)
     pal_words = np.zeros(32, dtype="<u2")
@@ -370,11 +533,13 @@ def convert(t: int, src: Path):
         f"fgt_sky{t}_map.bin": tmap.astype("<u2").tobytes(),
         f"fgt_sky{t}_pal.bin": pal_words.tobytes(),
         f"fgt_sky{t}_grad.bin": grad.tobytes(),
+        f"fgt_sky{t}_math.bin": math.tobytes(),
         f"fgt_sky{t}_backdrop.bin": int(bgr555(backdrop)).to_bytes(2, "little"),
     }
     assert len(blobs[f"fgt_sky{t}_map.bin"]) == MAP_W * MAP_H * 2
     assert len(blobs[f"fgt_sky{t}_pal.bin"]) == 64
     assert len(blobs[f"fgt_sky{t}_grad.bin"]) == G.SCREEN_H * 3
+    assert len(blobs[f"fgt_sky{t}_math.bin"]) == G.SCREEN_H
     info = {
         "name": spec.get("theme", ""),
         "tiles": len(chr_blob) // 32,
