@@ -4,28 +4,40 @@
 #ZenLen 192
 #Timer 73
 
-; CONCRETE DAM & RESERVOIR, the road over long concrete slabs along a dam wall: a race song in
-; the manner of 1970s-80s mechanical electronic pop and 1990 dark synth-pop.  137.0 BPM,
-; straight sixteenths, A minor (natural minor; no major V anywhere), with one whole-key lift
-; to C minor, a minor third up, every pitched voice carried with it.
+; CONCRETE DAM & RESERVOIR (in the game: GREYWALL DAM), the road over long concrete slabs along
+; a dam wall: a race song in the manner of 1970s-80s mechanical electronic pop and 1990 dark
+; synth-pop.  137.0 BPM, straight sixteenths, A minor (natural minor; no major V anywhere).
 ;
-; 4-bar intro (the pulse alone, then hats, the kick, the figure), then a 40-bar loop (70.1 s):
+; 4-bar intro (the pulse alone, then hats, the kick, the figure), then a 112-bar loop (196.2 s).
+; A to E are the song as it was first written (40 bars); F to K were added when the owner asked
+; for a loop long enough for a four-to-six-minute race.
 ;   A   8 bars  the pulse and the figure with the drums: A minor, two bars on G (the flat VII)
-;   B   8 bars  the slow upper line enters over Am - F - G - Am, the pad holding fifths
+;   B   8 bars  THE FIRST THEME: the slow upper line over Am - F - G - Am, the pad holding fifths
 ;   C  12 bars  the lift: everything a minor third up, in C minor.  A four-bar pedal with the
 ;               colour moving above it, then A flat, C minor, E flat and B flat; the line in
 ;               two-bar notes, then one note for four bars
 ;   D   4 bars  the breakdown: the pulse goes on, the figure and the snare drop out; A with
 ;               no third, then B flat, the flat II
-;   E   8 bars  everything: Am - F - C - G and a one-bar turnaround, F then G, back to A
+;   E   8 bars  everything: Am - F - C - G and a one-bar turnaround, F then G
+;   F   8 bars  the second riff section: Am - C - G - Am, the pad's voice in off-beat stabs
+;   G  16 bars  THE SECOND THEME: a pickup on beat four into a long note, twice eight bars,
+;               over F - G - Am, then F - G - C - G; a rim click for the snare at first
+;   H  16 bars  the home root turned major.  Eight bars on an A pedal, the pad moving above it
+;               (D over A, G over A), the snare on beat three only; then G - D - A, full
+;   I  12 bars  the long breakdown and rebuild: the pulse and a pad on A, the first theme's two
+;               notes an octave down; the hats, the figure, the kick return; F, then C
+;   J  12 bars  the second lift, up a fourth: the second theme in D minor, over B flat - C - Dm,
+;               then F and B flat; the line's top note, then one note for four bars
+;   K   8 bars  the first theme again over Am - F - C - G with the stabs, and the turnaround,
+;               F then G, back to A
 ;
 ; ONE low pulse and ONE figure run the whole loop; they change only by moving to each
 ; chord's root.  What changes is around them.
 ;
 ; A the slow upper line (French horn)   B the low pulse, sixteenths (dry)
 ; C kick, four on the floor; the fills' toms (dry)
-; D hats, snare, the noise generator's open hat, crash and risers (dry)
-; E the pad (rock organ: the sample holds a root and its fifth)
+; D hats, snare, a rim click, the noise generator's open hat, crash and risers (dry)
+; E the pad (rock organ: the sample holds a root and its fifth); in F and K, off-beat stabs (dry)
 ; F the figure (the game's own 25 % pulse wave, plucked) (dry)
 ; G the rotating layer: the figure an octave up, a sine arpeggio in eighths, a second line
 ; H claps on two and four
@@ -34,8 +46,8 @@
 ;
 ; Tick 9.125 ms, under one video frame (the game's music fades are applied on song ticks).
 ; The echo is 224 ms, one eighth note at this tempo, through a low-pass filter, on the
-; upper line, the pad and the rotating layer only: the pulse, the figure and the drums
-; are dry.
+; upper line, the pad and the rotating layer only: the pulse, the figure, the stabs and the
+; drums are dry.
 
 #EchoLength 224
 #EchoVolume 34
@@ -45,10 +57,12 @@
 @horn french_horn adsr 11 7 7 0
 @bass bass_synth adsr 15 7 5 20
 @pad rock_organ adsr 6 7 7 0
+@stab rock_organ adsr 15 7 6 22
 @fig lead_pulse adsr 15 7 6 22
 @sine sine adsr 14 7 5 18
 @k kick
 @s snare gain F108
+@r rim gain F110
 @t tom
 @c clap gain F100
 @h hat_closed gain F127
@@ -71,6 +85,10 @@
 !un o4 a8 e16 a8^16 b8 a8 e16 a8^16 o5 c8
 !uj o4 a8 e16 a8^16 b8 a8 e16 a8^16 o5 c+8
 !uh o4 a8 e16 a8^16 b8
+; ---- the stabs on A (a bar, a half bar) and the arpeggio on A, for channels E and G
+!st r8 o4 a16 r16 r8 a16 r16 r8 a16 r16 r8 a16 r16
+!sh r8 o4 a16 r16 r8 a16 r16
+!ar q4 o4 e8 a8 o5 e8 o4 a8 e8 a8 o5 e8 o4 a8 q0
 ; ---- drums
 !k1 @k s0,4 s0,4 s0,4 s0,4
 !k2 @k s0,4 s0,4 s0,4 s0,8 s0,8
@@ -80,12 +98,22 @@
 !ha @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16
 !hb @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 V20 @oh N29,8 V194
 !hc V62 @cr N30,4 V194 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16
+; (seven bars of the plain pattern: a crash, an open hat at the end of bars 4 and 6)
+!h7 !hc !ha !ha !hb !ha !hb !ha
+; (the lifts: the noise open hat on every off-beat)
 !hl @g s0,16 s0,16 V20 @oh N29,8 V194 @s s0,8 V20 @oh N29,8 V194 @g s0,16 s0,16 V20 @oh N29,8 V194 @s s0,8 V20 @oh N29,8 V194
 !hk V62 @cr N30,4 V194 @s s0,8 V20 @oh N29,8 V194 @g s0,16 s0,16 V20 @oh N29,8 V194 @s s0,8 V20 @oh N29,8 V194
 !hn @g s0,16 s0,16 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16
 !he [@g s0,8 @h s0,8]4
+!hq V62 @cr N30,4 V194 @g s0,8 @h s0,8 [@g s0,8 @h s0,8]2
 !hf @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,16 s0,16 s0,16 s0,16
 !hr @nz V14 N12,8 V+6 N14,8 V+6 N16,8 V+6 N18,8 V+8 N20,8 V+8 N22,8 V+8 N24,8 V+10 N27,8 V194
+; (the second theme: a rim click on two and four; the pedal: the snare on three only)
+!ra @g s0,16 s0,16 @h s0,16 @g s0,16 @r s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @r s0,8 @h s0,16 @g s0,16
+!rc V62 @cr N30,4 V194 @r s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @r s0,8 @h s0,16 @g s0,16
+!xa @g s0,16 s0,16 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16
+!xc V62 @cr N30,4 V194 @g s0,16 s0,16 @h s0,16 @g s0,16 @s s0,8 @h s0,16 @g s0,16 @g s0,16 s0,16 @h s0,16 @g s0,16
+!cl r4 @c s0,4 r4 s0,4
 
 A @horn V46 p58 E1 MP16,7,26
 A r1^1^1^1
@@ -95,66 +123,114 @@ A r4 o5 e1^2^4 f1^2 d1^1 o4 b2 a1^2^4 r4
 A r4 o5 g1^2^4 f1^1 e-1^1 d1^2 e-2 f1^1^1^2^4 r4
 A o5 e1^1 r1^1
 A r4 o5 e1^2^4 f1^2 g1^1 e2 d1 r1
+A r1^1^1^1^1^1^1^2^4 o4 a4
+A o5 c1^2^4 c4 o4 b1^2^4 b4 o5 e1^2 d1 c2 o4 a2 r4 a4 o5 c1^2^4 c4 o4 b1^2^4 b4 o5 e1 g1 d1^2^4 r4
+A r4 o5 c+1^2^4 d1^1^1^1 c+1^1 r4 o4 b1^4 o5 d2 f+1^1 e1^1^1^2 r2
+A V73 o4 e1^1 f1^2^4 V46 r1^1^1^1^1^1^1^1 o5 d4
+A o5 f1^2^4 f4 e1^2^4 e4 a1^2 g1 f2 d2 r2 f1^1^1^2^4 r4
+A r4 o5 e1^2^4 f1^2 d2 e1^2 g1^2 r1
 
 B p64 E0
-B _0 !bp _0 !bp _0 !bp _0 !bp
+B _0 [!bp ]4
 B L
-B _0 !bp _0 !bp _0 !bp _0 !bp _-2 !bp _-2 !bp _0 !bp _0 !bp
-B _0 !bp _0 !bp _-4 !bp _-4 !bp _-2 !bp _-2 !bp _0 !bp _0 !bp
-B _+3 !bp _+3 !bp _+3 !bp _+3 !bp _-1 !bp _-1 !bp _+3 !bp _+3 !bp _+6 !bp _+6 !bp _+1 !bp _+1 !bp
-B _0 !bp _0 !bp _+1 !bp _+1 !bp
-B _0 !bp _0 !bp _-4 !bp _-4 !bp _+3 !bp _+3 !bp _-2 !bp _-4 !bh _-2 !bh
+B _0 [!bp ]4 _-2 !bp !bp _0 !bp !bp
+B _0 !bp !bp _-4 !bp !bp _-2 !bp !bp _0 !bp !bp
+B _+3 [!bp ]4 _-1 !bp !bp _+3 !bp !bp _+6 !bp !bp _+1 !bp !bp
+B _0 !bp !bp _+1 !bp !bp
+B _0 !bp !bp _-4 !bp !bp _+3 !bp !bp _-2 !bp _-4 !bh _-2 !bh
+B _0 !bp !bp _+3 !bp !bp _-2 !bp !bp _0 !bp !bp
+B _-4 !bp !bp _-2 !bp !bp _0 [!bp ]4 _-4 !bp !bp _-2 !bp !bp _+3 !bp !bp _-2 !bp !bp
+B _0 [!bp ]8 _-2 !bp !bp _+5 !bp !bp _0 [!bp ]4
+B _0 [!bp ]8 _-4 !bp !bp _+3 !bp !bp
+B _+1 !bp !bp _+3 !bp !bp _+5 [!bp ]4 _-4 !bp !bp _+1 !bp !bp
+B _0 !bp !bp _-4 !bp !bp _+3 !bp !bp _-2 !bp _-4 !bh _-2 !bh
 
 C V130 p64 E0
 C r1 r1 !k1 !k2
 C L
-C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !k2
+C [!k1 !k1 !k1 !k2 ]2
 C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !kt
-C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !k2 !k1 !k1 !k1 !k2
+C [!k1 !k1 !k1 !k2 ]3
 C @k s0,1 r1 !k1 !kb
+C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !ke
+C [!k1 !k1 !k1 !k2 ]2
+C [!k1 !k1 !k1 !k2 ]3 !k1 !k1 !k1 !kt
+C [!k1 !k1 !k1 !k2 ]3 !k1 !k1 !k1 !ke
+C @k s0,1 r1^1^1^1^1 [!k1 ]5 !kb
+C [!k1 !k1 !k1 !k2 ]2 !k1 !k1 !k1 !kt
 C !k1 !k1 !k1 !k2 !k1 !k1 !k1 !ke
 
 D V194 p76 E0
 D r1 !he !hn !hf
 D L
-D !hc !ha !ha !hb !ha !hb !ha !hf
-D !hc !ha !ha !hb !ha !hb !ha !hr
+D !h7 !hf
+D !h7 !hr
 D !hk [!hl ]10 !hf
-D V62 @cr N30,4 V194 @g s0,8 @h s0,8 [@g s0,8 @h s0,8]2 !he !hn !hr
-D !hc !ha !ha !hb !ha !hb !ha !hf
+D !hq !he !hn !hr
+D !h7 !hf
+D !h7 !hf
+D !rc [!ra ]7 !h7 !hf
+D !xc [!xa ]7 !hk [!hl ]6 !hf
+D !hq [!he ]3 [!hn ]4 [!ha ]3 !hr
+D !hk [!hl ]10 !hf
+D !h7 !hf
 
 E @pad V42 p44 E1
 E r1^1^1^1
 E L
-E r1^1^1^1 o4 g1^1 a1^1
+E _0 @pad V42 E1 r1^1^1^1 o4 g1^1 a1^1
 E o4 a1^1 f1^1 g1^1 a1^2^4 r4
 E o5 c1^1 o4 f1 b-1 a-1^1 g1 o5 c1 o4 b-1^1^1^2^4 r4
 E o4 e1^1 b-1^2^4 r4
 E o4 a1^1 f1^1 c1^1 g1 f2 g4^8 r8
+E @stab V180 E0 _0 !st !st _+3 !st !st _-2 !st !st _0 !st !st
+E _0 @pad V42 E1 o4 f1^1 g1^1 a1^1^1^1 f1^1 g1^1 c1^1 g1^2^4 r4
+E o4 a1^1 o5 d1^1 o4 g1^1 a1^1 g1^1 o5 d1^1 o4 a1^1^1^2^4 r4
+E o4 a1^1 f1^1 a1^1^1^1 f1^1 o5 c1^2^4 r4
+E o4 b-1^1 o5 c1^1 d1^1^1^1 o4 f1^1 b-1^2^4 r4
+E @stab V180 E0 _0 !st !st _-4 !st !st _+3 !st !st _-2 !st _-4 !sh _-2 !sh
 
 F @fig V196 p72 E0
-F r1 r1 r1 _0 !fn
+F r1^1^1 _0 !fn
 F L
-F _0 !fx _0 !fn _0 !fx _0 !fn _-2 !fx _-2 !fj _0 !fx _0 !fn
-F _0 !fx _0 !fn _-4 !fx _-4 !fj _-2 !fx _-2 !fj _0 !fx _0 !fn
-F _+3 !fx _+3 !fn _+3 !fx _+3 !fn _-1 !fx _-1 !fj _+3 !fx _+3 !fn _+6 !fx _+6 !fj _+1 !fx _+1 !fj
-F r1 r1 r1 r1
-F _0 !fx _0 !fn _-4 !fx _-4 !fj _+3 !fx _+3 !fj _-2 !fx _-4 !fh _-2 !fh
+F _0 [!fx !fn ]2 _-2 !fx !fj _0 !fx !fn
+F _0 !fx !fn _-4 !fx !fj _-2 !fx !fj _0 !fx !fn
+F _+3 [!fx !fn ]2 _-1 !fx !fj _+3 !fx !fn _+6 !fx !fj _+1 !fx !fj
+F r1^1^1^1
+F _0 !fx !fn _-4 !fx !fj _+3 !fx !fj _-2 !fx _-4 !fh _-2 !fh
+F _0 !fx !fn _+3 !fx !fj _-2 !fx !fj _0 !fx !fn
+F _-4 !fx !fj _-2 !fx !fj _0 [!fx !fn ]2 _-4 !fx !fj _-2 !fx !fj _+3 !fx !fj _-2 !fx !fj
+F _0 [!fx ]8 _-2 !fx !fj _+5 !fx !fj _0 [!fx !fj ]2
+F r1^1^1^1 _0 [!fx ]4 _-4 !fx !fj _+3 !fx !fj
+F _+1 !fx !fj _+3 !fx !fj _+5 [!fx !fn ]2 _-4 !fx !fj _+1 !fx !fj
+F _0 !fx !fn _-4 !fx !fj _+3 !fx !fj _-2 !fx _-4 !fh _-2 !fh
 
 G p36
-G r1 r1 r1 r1
+G r1^1^1^1
 G L
-G r1 r1 r1 r1 @fig V52 E0 p36 _-2 !ux _-2 !uj _0 !ux _0 !un
-G r1 r1 r1 r1 r1 r1 r1 r1
-G @fig V52 E0 p36 _+3 !ux _+3 !un _+3 !ux _+3 !un _0 @sine V26 E1 p36 q4 o4 e-8 a-8 o5 e-8 o4 a-8 e-8 a-8 o5 e-8 o4 a-8 o4 e-8 a-8 o5 e-8 o4 a-8 e-8 a-8 o5 e-8 o4 a-8 o4 g8 o5 c8 g8 c8 o4 g8 o5 c8 g8 c8 o4 g8 o5 c8 g8 c8 o4 g8 o5 c8 g8 c8 _0 q0 @horn V23 E1 p76 o4 b-1^1^1^2^4 r4
-G r1 r1 r1 r1
-G _0 @sine V26 E1 p36 q4 o4 e8 a8 o5 e8 o4 a8 e8 a8 o5 e8 o4 a8 o4 e8 a8 o5 e8 o4 a8 e8 a8 o5 e8 o4 a8 o4 c8 f8 o5 c8 o4 f8 c8 f8 o5 c8 o4 f8 o4 c8 f8 o5 c8 o4 f8 c8 f8 o5 c8 o4 f8 @fig V52 E0 p36 _+3 !ux _+3 !uj _-2 !ux _-4 !uh _-2 !uh
+G r1^1^1^1 @fig V52 E0 p36 _-2 !ux !uj _0 !ux !un
+G r1^1^1^1^1^1^1^1
+G @fig V52 E0 p36 _+3 [!ux !un ]2 @sine V26 E1 p36 _-1 !ar !ar _+3 !ar !ar _0 @horn V23 E1 p76 o4 b-1^1^1^2^4 r4
+G r1^1^1^1
+G @sine V26 E1 p36 _0 !ar !ar _-4 !ar !ar @fig V52 E0 p36 _+3 !ux !uj _-2 !ux _-4 !uh _-2 !uh
+G r1^1^1^1 @fig V52 E0 p36 _-2 !ux !uj _0 !ux !un
+G r1^1^1^1^1^1^1^1 @sine V26 E1 p36 _-4 !ar !ar _-2 !ar !ar _+3 !ar !ar _-2 !ar !ar
+G @sine V26 E1 p36 _0 [!ar ]8 @fig V52 E0 p36 _-2 !ux !uj _+5 !ux !uj _0 [!ux !uj ]2
+G r1^1^1^1^1^1^1^1 @sine V26 E1 p36 _-4 !ar !ar _+3 !ar !ar
+G @fig V52 E0 p36 _+1 !ux !uj _+3 !ux !uj @sine V26 E1 p36 _+5 [!ar ]4 _0 @horn V23 E1 p76 o5 c1^1^1^2^4 r4
+G @sine V26 E1 p36 _0 !ar !ar _-4 !ar !ar @fig V52 E0 p36 _+3 !ux !uj _-2 !ux _-4 !uh _-2 !uh
 
 H V56 p90 E0
-H r1 r1 r1 r1
+H r1^1^1^1
 H L
-H [r1]4 [r4 @c s0,4 r4 s0,4]4
-H [r4 @c s0,4 r4 s0,4]8
-H [r4 @c s0,4 r4 s0,4]12
-H [r1]4
-H [r4 @c s0,4 r4 s0,4]8
+H r1^1^1^1 [!cl ]4
+H [!cl ]8
+H [!cl ]12
+H r1^1^1^1
+H [!cl ]8
+H [!cl ]8
+H r1^1^1^1^1^1^1^1 [!cl ]8
+H r1^1^1^1^1^1^1^1 [!cl ]8
+H r1^1^1^1^1^1^1^1 [!cl ]4
+H [!cl ]12
+H [!cl ]8

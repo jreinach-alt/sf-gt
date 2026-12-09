@@ -307,24 +307,24 @@
    "rows": [
     {
      "song": "race_i",
-     "common": 27411,
-     "song_data": 1972,
+     "common": 27419,
+     "song_data": 3142,
      "echo": 28672,
-     "free": 3153
+     "free": 1975
     },
     {
      "song": "win",
-     "common": 27411,
+     "common": 27419,
      "song_data": 400,
      "echo": 28672,
-     "free": 4725
+     "free": 4717
     },
     {
      "song": "lose",
-     "common": 27411,
+     "common": 27419,
      "song_data": 172,
      "echo": 28672,
-     "free": 4953
+     "free": 4945
     }
    ]
   },
@@ -425,7 +425,7 @@
    ]
   }
  ],
- "rom_bytes": 151617,
+ "rom_bytes": 152795,
  "items": [
   {
    "item": "bank title common",
@@ -479,7 +479,7 @@
   },
   {
    "item": "bank race_i common",
-   "bytes": 27411,
+   "bytes": 27419,
    "chunks": 21
   },
   {
@@ -634,7 +634,7 @@
   },
   {
    "item": "song race_i in bank race_i",
-   "bytes": 1972,
+   "bytes": 3142,
    "chunks": 1
   },
   {
@@ -701,7 +701,7 @@
   },
   {
    "region": "b",
-   "bytes": 86345,
+   "bytes": 87523,
    "size": 131072
   },
   {

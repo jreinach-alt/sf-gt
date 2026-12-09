@@ -132,6 +132,19 @@
    ],
    "envelope": "gain F127",
    "comment": "synthesised hand clap, native 16 kHz"
+  },
+  {
+   "name": "rim",
+   "source": "../../samples/rim.wav",
+   "loop": "none",
+   "evaluator": "default",
+   "ignore_gaussian_overflow": false,
+   "sample_rates": [
+    32000,
+    22000
+   ],
+   "envelope": "gain F127",
+   "comment": "synthesised cross-stick / rim click (the game's own; resident with the effects): the second theme's back-beat"
   }
  ],
  "default_sfx_flags": {

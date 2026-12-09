@@ -484,7 +484,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 | `race_g` | 147, A minor (its last eight bars in B minor) | 4-bar intro + 133.8 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 133.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
-| `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
+| `race_i` | 137, A minor (lifts to C minor and to D minor) | 4-bar intro + 196.2 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
 | `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
 | `race_m` | 138, A minor | 1-beat pick-up + 55.7 s loop | NEON HARBOR, the night street circuit (the acid-techno song) |
@@ -679,19 +679,30 @@ bass, sixteen sixteenths a bar on the chord's root, the off-beat eighth the
 loud one) and one two-bar figure (the game's own pulse wave, plucked: root,
 the fifth below, root, the second) run the whole loop, dry, and change only
 by moving to each chord's root; a kick on every beat, a snare on two and
-four, sixteenth hats. What changes is around them. Eight bars of the pulse,
-the figure and the drums, with two bars on G; then a French horn in notes of
-one to two bars over Am – F – G – Am, an organ pad holding fifths. Then the lift:
-every pitched voice a minor third up, in C minor, with no chord preparing it;
-four bars on a C pedal while the pad moves above it, the horn falling by step
-in two-bar notes and then holding one note for four bars, and a layer that
-changes every four bars (the figure an octave up, a sine arpeggio in eighths,
-a second horn a fifth under the line). A four-bar breakdown keeps the pulse
-and drops the figure and the snare, on A with no third and then on B flat,
-the flat II; and the last eight bars bring everything back over Am – F – C –
-G, the horn climbing by step, and turn through F and G into the top of the
-loop. The echo is one EIGHTH note, 224 ms, the longest in the game, through
-a low-pass filter, on the horn, the pad and the layer only. Its `win` (the
+four, sixteenth hats. What changes is around them. The loop is 112 bars, the longest in the game, because a race on this
+circuit takes four to six minutes; its first 40 bars are the song as first
+written (70.1 s), the rest the extension the owner asked for. Eight bars of
+the pulse, the figure and the drums, with two bars on G; then the first theme,
+a French horn in notes of one to two bars over Am – F – G – Am, an organ pad
+holding fifths. Then the lift: every pitched voice a minor third up, in
+C minor, with no chord preparing it; four bars on a C pedal while the pad
+moves above it, the horn falling by step in two-bar notes and then holding one
+note for four bars, and a layer that changes every four bars (the figure an
+octave up, a sine arpeggio in eighths, a second horn a fifth under the line).
+A four-bar breakdown keeps the pulse and drops the figure and the snare, on A
+with no third and then on B flat, the flat II; eight bars bring everything
+back over Am – F – C – G, the horn climbing by step. From there the extension:
+eight bars over Am – C – G with the organ in off-beat stabs; the second theme,
+sixteen bars, a pickup on beat four into a long note, over F – G – Am and then
+F – G – C – G, a rim click for the snare at first; sixteen bars with the home
+root turned major, eight of them on an A pedal with the pad moving above it
+and the snare on beat three only, then G – D – A; a twelve-bar breakdown that
+rebuilds one thing at a time, the first theme's two notes an octave down over
+it; the second lift, up a fourth, the second theme in D minor reaching the
+line's top note, left through B flat as the first lift was; and the first
+theme again with the stabs, turning through F and G into the top of the loop.
+The echo is one EIGHTH note, 224 ms, the longest in the game, through a
+low-pass filter, on the horn, the pad and the layer only. Its `win` (the
 pulse and the figure on A, then both lifted a fourth onto D, then A held with
 no third and its ninth on top) and `lose` (the figure once, then the bass
 falling to B flat and to A under one held horn note) are written in the same
