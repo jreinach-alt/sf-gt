@@ -19,6 +19,7 @@
     [223, 0, 0, 0]
   ],
   "camera_note": "stops redrawn for camera d (2026-11-23): the old sky's lines 0..48 squeezed into the HUD strip 0..24, lines 48..95 moved up 24 with the horizon (81 -> 57), the floor haze kept at the same ground distance",
-  "fog": {"k": 0.6, "from": 0.15, "gamma": 0.8, "colour": [9, 2, 11], "note": "the night floor is dark: the harbour's magenta glow is stronger than what only takes the asphalt to the sky's colour, so the far floor reads as lit haze"},
-  "haze": {"white": 0.12, "top": 60, "gamma": 2.0, "lift": 1.8}
+  "fog": {"k": 0.6, "from": 0.15, "gamma": 0.8},
+  "haze_note": "the night city hazes cool: a dim violet-blue over the harbour, not the magenta glow the old fog carried (that was the far floor's own colour) - and no whiter than the night allows",
+  "haze": {"colour": [12, 9, 21], "top": 60, "gamma": 2.0, "lift": 1.2}
 }

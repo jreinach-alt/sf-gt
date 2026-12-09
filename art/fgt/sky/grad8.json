@@ -23,6 +23,7 @@
     [135, 0, 0, 0],
     [223, 0, 0, 0]
   ],
-  "fog": {"k": 0.4, "from": 0.15, "gamma": 0.8, "colour": [5, 2, 1], "note": "the gold fields are already brighter than the crimson horizon they meet, so the computed fog was 2, 0, 1 on the seam line - under the 6 units it needs to carry (tests/test_fgt_sky_convert.py). The far fields take a little of the sunset red instead: 4, 2, 1 (phase 3a)"},
-  "haze": {"white": 0.35, "top": 54, "gamma": 2.0, "lift": 1.8}
+  "fog": {"k": 0.4, "from": 0.15, "gamma": 0.8},
+  "haze_note": "the gold fields are brighter than the crimson horizon: the haze is the sky taken a third of the way to white, a warm cream over the far fields",
+  "haze": {"white": 0.35, "top": 54, "gamma": 2.0, "lift": 1.3}
 }

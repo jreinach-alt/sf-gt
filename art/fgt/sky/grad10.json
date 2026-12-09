@@ -22,5 +22,5 @@
   ],
   "ground_note": "ground is the countryside's dry field (theme_oldtown.py `field` #b4a45c), the floor's dominant off-road colour beyond the town's walls",
   "fog": {"k": 0.6, "from": 0.15, "gamma": 0.8},
-  "haze": {"white": 0.4, "top": 57, "gamma": 2.0, "lift": 1.8}
+  "haze": {"white": 0.4, "top": 57, "gamma": 2.0, "lift": 1.3}
 }
