@@ -627,8 +627,6 @@ FGT_STING_SLICE = 1 << 6        ; ...while the race runs on after the flag: the
 FGT_RESCUE_BACK = 6             ; a rescue steps back at most this many waypoints
                                 ; to find one that is not ahead of the car
 FGT_WP_LOOK    = 3              ; ...and the next three are tried each frame
-FGT_AI_LOOK    = 2              ; the player's car home after the flag aims this
-                                ; many waypoints ahead (fgtr_ai)
 FGT_PATH_MAX   = 320            ; the longest racing line, in waypoints (tools/fgt/trackgeom.py PATH_MAX)
 FGT_CAR_RADIUS = 9              ; texels: two cars closer than this collide
 ; TICK: ok — counted in race ticks, and a race tick is 1/60 s on either console (scenes/race.asm)

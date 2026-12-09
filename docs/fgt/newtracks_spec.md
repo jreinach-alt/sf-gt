@@ -265,6 +265,40 @@ pace rows. Nothing else may claim a window.
   a frame, the player no waypoint ahead of it at the shove's end (NTSC; PAL:
   10 contacts, 7.2 texels, back on its line). No fish-out starts after the flag, and the water-side
   corners carry a margin in the advised speed (audit p2 G3).
+  (Amended again after the owner's playtest 1, 2026-12-08: "we arent checking
+  for when the player pushes a rival off the edge. They just keep driving
+  along as if the surface is there.") A rival KNOCKED off its line until its
+  centre is over water goes in: the splash (the item-2 spray where it is on
+  the picture, the `splash` effect), it is not drawn and is out of every
+  car's way and reach, and after FGTL_RHIDE (150 ticks from the splash) it
+  is put back on its own line at its last waypoint's station — never ahead
+  of where it went in — at rest, and drives on; no fade. Going in costs the
+  rival 3.0-4.0 s, measured as the player's is (race ticks to a waypoint 20
+  on, against the same race unshoved: 3.45 s NTSC, 3.40 s PAL; FGTL_RHIDE
+  tuned to it — 120 ticks gave 2.90 / 3.02, 160 gave 3.57). Its loss at the
+  flag is larger (4.9 s NTSC, 5.7 s PAL), not from the water: it rejoins
+  behind slower rivals it had been ahead of and is held up behind them for
+  the rest of the lap (the rivals' passing rules), and cutting the hidden
+  time does not change that steadily (60 ticks: 4.98 s at the flag, 30
+  ticks on PAL: 5.57). The places follow it honestly (its lap and waypoint stand while it is
+  out), and no rival goes in by its own driving (only a contact's push and
+  the rejoin after it put a rival's centre off its line far enough; a rival
+  going round the player's car is not taken unless a contact holds it).
+  Pinned by `test_a_rival_knocked_into_the_water_goes_in_and_loses_seconds`
+  (the owner's case reproduced first on ROM d2faee8b: a rival leaned on at
+  GREYWALL DAM waypoint 19 drove 72 frames of the shove and 33 after it with
+  its centre over the water). A gentle shove that never reaches the water
+  still eases back to its line (the test above, unchanged). The player's
+  own fish-out now shows a splash (four effect sprites round the car, a
+  12-tick pre-roll before the fade, the recovery's 120 ticks unchanged):
+  `test_the_car_going_into_the_water_throws_up_spray_you_can_see`.
+  (Playtest 1 follow-up.) A rival shoved into a WALL is never inside it: off
+  its line with a wall under its centre, its offset comes back toward its
+  line a texel at a time until it is off it (`fgtl_rwall_far`). Pinned by
+  `test_a_rival_shoved_into_a_wall_is_never_inside_it` (the dam's parapet
+  and SEVEN ARCHES' street wall: on ROM d2faee8b a rival's centre was on
+  the wall 100 and 41 frames of the shove; now never two frames running).
+
 - A8 Profiles: ROM and Python model agree tick for tick on cobble and ice
   (the tuning test's method); a tyre upgrade is worth at least twice the lap
   time on ICE MIRROR and 1.3 times on SEVEN ARCHES that it is on a tarmac

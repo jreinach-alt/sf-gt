@@ -1,0 +1,32 @@
+{
+ "sprites": {
+  "SPLASH_0": {
+   "group": "splash",
+   "h": 16,
+   "note": "(playtest 1) water thrown up round a car that went in; OBJ palette 7",
+   "tile": 0,
+   "w": 16
+  },
+  "SPLASH_1": {
+   "group": "splash",
+   "h": 16,
+   "note": "(playtest 1) water thrown up round a car that went in; OBJ palette 7",
+   "tile": 2,
+   "w": 16
+  },
+  "SPLASH_2": {
+   "group": "splash",
+   "h": 16,
+   "note": "(playtest 1) water thrown up round a car that went in; OBJ palette 7",
+   "tile": 4,
+   "w": 16
+  },
+  "SPLASH_3": {
+   "group": "splash",
+   "h": 16,
+   "note": "(playtest 1) water thrown up round a car that went in; OBJ palette 7",
+   "tile": 6,
+   "w": 16
+  }
+ }
+}

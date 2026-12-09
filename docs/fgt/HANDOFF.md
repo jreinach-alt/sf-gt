@@ -3212,3 +3212,65 @@ tiles). Checked at four moments on every layout
 (now also: 99 % of the pixels standing in the strip show their own colour),
 `test_fgt_sky_convert.py` 69/69, gates clean. No table-structure change:
 budgets not re-run.
+
+### 6.4 Playtest 1 — the run home, the splash, a rival in the water (branch `claude/fgt-nt-play1`, from `e2f8d679`)
+
+The owner's first play of the five circuits (verbatim in the branch's brief):
+the car hit walls after the flag on SEVEN ARCHES and MAPLE KNOT, nothing on
+screen showed the car going into the dam's water, and a rival pushed off
+the edge "just keeps driving along as if the surface is there".
+
+- **The run home follows a baked line** (`fgt_lines.asm` `fgtl_home_far`,
+  far code; `fgtr_ai` deleted from ROM0). The old self-drive aimed at the
+  centre line two waypoints ahead with the car's own steering and grip: on a
+  24-texel street through R80-R110 hairpins it cut in and ran wide into the
+  walls (17 wall-contact frames on SEVEN ARCHES and 42 on MAPLE KNOT in the
+  ~5 s run, NTSC; GREYWALL DAM one frame on the water). Now, once home and
+  out of any fish-out, car 0 is seated on the line it is nearest (its
+  station, fraction and offset are the follower fields `fgtl_ptrack` kept),
+  eased onto it by the rivals' S-curve, at 7/8 of the line's pace for the
+  car (a lap of honour), held behind a slower car in its way as a rival is
+  (`fgtl_hseek`), and keeps CF_D16 where it is across the road for the
+  rivals. All twelve layouts, NTSC and PAL: 0 wall contacts, never off the
+  road, never wider than the road, never stopped (nearest the edge 10.6
+  texels). On the old circuits it changes nothing a player sees except a
+  steadier line (no wall contacts there before either).
+- **The splash** (`fgt_water.asm` `fgtw_spray` / `fgtw_dry`; art
+  `art/fgt/ui/gen_fx.py` `SPRAY` → `src/splash.png`, packed by
+  `tools/fgt/pack.py` as ROBJ SPLASH into the sixteen blank OBJ tiles beside
+  digits 8/9; `fgt_fx.asm` FX_SPLASH, a fifth type whose base word carries
+  OBJ palette 7 — the race's panel palette, unchanged, which has the white,
+  pale blue and blues). All four effect sprites (OAM 24..27) flank the car
+  from the splash; a 12-tick lit pre-roll (FGTW_PRE) shows the spray rise
+  before the fade (black at tick 20, back by 28); the recovery is 120 ticks
+  from the splash as before, so the fish-out costs what it cost. A rescue's
+  reseeding fade starts past the pre-roll, with no spray.
+- **A rival knocked into the water goes in** (`fgtl_rsplash_far`,
+  `fgtl_rfish_far`; a compare in `fgtl_place`'s floor-read path, a branch
+  at `fgtl_tick`'s head, a far cull in `fgt_cars.asm`). Its splash where it
+  is on screen, then it is out of the race (not drawn; its station
+  `FGTL_GONE` so no car follows, passes or measures against it; 24 texels
+  further into the water, out of reach) until FGTW_TICKS from the splash,
+  then back on its own line at its last waypoint's station, at rest. Spec
+  A7 amended. The old premise ("a push moves it a bounded way and it eases
+  back") held for the gentle shove its test made; a rival leaned on at
+  waypoint 19 (its line 13 texels from the centre, the water 11-13 beyond)
+  was over the water for 72 frames of the shove and 33 after it on ROM
+  d2faee8b. Cost against the un-shoved race: 4.9 s (NTSC) — the player's
+  own 120-tick recovery and launch, plus the shove's contacts.
+- Other "as if the surface were there" cases a rival can be knocked into:
+  see the final report of this branch (walls, ICE MIRROR's snow); not
+  changed.
+- **Follow-up (same branch).** (a) A rival shoved into a wall is never
+  inside it (`fgtl_rwall_far`: off its line with WALL under its centre, its
+  offset comes back a texel toward the line and it is placed again; its
+  maneuver is dropped so the curve cannot carry it back in; ROM0 +10 B, a
+  compare a tick for a rival off its line). The dam's parapet (waypoint 38)
+  and SEVEN ARCHES' street wall (196): before, 100 / 41 frames with the
+  rival's centre on the wall; now 0, at most 2.1 texels sideways a frame.
+  MAPLE KNOT's hedges: the lines keep 13 texels or more from them and the
+  scripted lean never pushed a rival there (11.3 texels at waypoint 90). (b)
+  The rival's time out is FGTL_RHIDE = 150 ticks, tuned to spec A7's 3-4 s
+  on the player's measure (3.45 NTSC / 3.40 PAL). Its loss at the flag is
+  ~5 s because it rejoins behind slower rivals — not a function of the
+  hidden time (see spec A7).

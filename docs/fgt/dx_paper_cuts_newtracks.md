@@ -915,3 +915,65 @@ single background color" between the floor and the sky.
   contains never ends (the shell running the loop matches); three such waits
   sat ~10 minutes before anyone noticed. Wait on an output file's line
   count, or on the PID you launched.
+
+## Playtest 1 — gameplay (2026-12-08)
+
+The owner's first play of the five circuits: the run home after the flag hit
+walls (SEVEN ARCHES, MAPLE KNOT), no splash showed a car going in, and a
+rival pushed off the dam drove on over the water. Branch `claude/fgt-nt-play1`.
+
+- **surprise / HIGH — two indirect-evidence tests shipped both defects.**
+  `test_the_run_home_after_the_flag_stays_on_the_road` read the floor code
+  under the car's CENTRE: `fgtr_step` slides a car back off a wall tile, so a
+  car scraping a wall always has road under its centre — the test was green
+  while the probe counted 17 and 42 wall contacts on the two circuits the
+  owner named. `test_a_rival_shoved_toward_the_water_eases_back_to_its_line`
+  shoved with a pad script that never pushed a rival more than 6.5 texels
+  off a line 11-13 texels from the water — it could not reach the case it
+  was named for, and the spec was amended from its result ("rivals are never
+  fished out"). Reproducing the owner's case took a "lean on it" controller
+  (nose 12 degrees into the rival, held level with it) at a place chosen from
+  a measurement of where the lines run nearest the water (waypoint 19), not
+  from where the water is nearest the centre line. Lesson for the shove
+  class: find the place from the follower's own margin, and assert the
+  centre REACHED the hazard before asserting anything about what follows.
+- **clunky / MEDIUM — `pgrep -f` matches its own wait loop.** An `until !
+  pgrep -f 'python probe'` loop never ends (the loop's own command line holds
+  the pattern); two background waits had to be stopped by hand. Use `ps -eo
+  cmd | grep -q '^python probe'` (anchored on the process's own argv[0]).
+- **easy / LOW — a screenshot is a frame, also for a frame-step check.** The
+  new run-home test counts `US_FRAMES` steps every frame and takes a picture
+  every 30: each picture read as a dropped frame until the count was re-based
+  after it (test-authoring.md says so; easy to forget in a loop that does both).
+- **surprise / MEDIUM — after a rescue the scene freezes the effect sprites**
+  (`scenes/race.asm`: particles hold still for the ease frames), so sprites
+  freed at the fish-out's black tick came back with the picture at the old
+  place. Freeing is not enough there; the spray's OAM entries are parked
+  directly (`fgtw_dry`). Any effect tied to a reseat must do the same.
+- **clunky / LOW — OBJ VRAM and CGRAM are full in a race;** the only room was
+  sixteen blank tiles in the HUD's fixed strip, and the only water colours
+  are the pause panel's palette (OBJ 7, constant through a race). Recorded
+  in `tools/fgt/pack.py` ROBJ SPLASH and `fgt_fx.asm`'s asserts.
+- MCP `superforge` server disconnected for the whole session (bash fallbacks).
+- **surprise / MEDIUM — three cone tests go red only in a whole-module run.**
+  `test_fgt_newtracks.py` on NTSC, whole (54 min): `test_a_wide_line_inside_
+  the_cones_is_never_off_course[left/right]` and `test_the_surface_code_the_
+  race_holds_under_the_car_on_and_round_a_cone` failed with `MachineError:
+  this Machine was superseded by a later load` (a harness-state failure, not
+  an assertion); the same three re-run alone on the same ROM (88ff564f)
+  passed. Not investigated (no cone code changed on this branch); whether it
+  is pre-existing needs a whole-module run on the base ROM.
+  **Classified (follow-up): harness, pre-existing.** The same three fail the
+  same way in a whole-module run on the base ROM d2faee8b (3 failed, 48
+  passed, 5 xfailed, `Machine superseded` 9 times in the log), and pass when
+  the three are run together alone, on the base ROM and on 659c4800. An
+  earlier test in the module leaves the emulator core in a state these three
+  trip on — an ordering dependency in the test module, not the ROM.
+- **surprise / MEDIUM — "time lost at the flag" is not a measure of a
+  penalty for a rival.** The follow-up asked to shorten the rival's time out
+  of the race until it lost 3-4 s at the flag; the loss at the flag stayed
+  ~5 s for 30, 60, 120 and 160 ticks out (2.6 s at 40 on one console, 5.6 s
+  at 30 on the other): it is dominated by which slower rivals the car
+  rejoins behind. Measured as A7 measures the player's (ticks to a waypoint
+  20 on) the cost is smooth in the time out (2.90 s at 120, 3.25 at 140,
+  3.57 at 160) — tuned on that instead (150 ticks: 3.45 NTSC / 3.40 PAL).

@@ -29,13 +29,15 @@ from fgt_drive import Session, W  # noqa: E402
 import numpy as np  # noqa: E402
 import fgt_newtracks as N  # noqa: E402
 import gen_game_data as CAT  # noqa: E402
+import play  # noqa: E402
 from fgt_model import Rows, levels, slot, mirror  # noqa: E402
 
 INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
 EV_WALL, EV_CONTACT, EV_RESCUE = 1 << 5, 1 << 6, 1 << 9
 SURF_WATER = 8
 DAM, ICE, COBBLE, RUNWAY = 9, 10, 7, 6          # the events
-FISH_BLACK, FISH_END, FISH_TICKS = 8, 16, 120   # fgt_water.asm FGTW_BLACK / _END / _TICKS
+FISH_BLACK, FISH_END, FISH_TICKS = 20, 28, 120  # fgt_water.asm FGTW_BLACK / _END / _TICKS
+FISH_PRE = 12                                   # ...FGTW_PRE (playtest 1: the spray, lit, before the fade)
 W1_SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots"
 COST = (3.0, 4.0)                               # s: the owner's window for a fish-out (spec D4, A7)
 
@@ -44,7 +46,8 @@ COST = (3.0, 4.0)                               # s: the owner's window for a fi
 def built():
     D.build()
     src = (SUPERFORGE / "engine" / "features" / "fgt_floor" / "fgt_water.asm").read_text()
-    for name, v in (("FGTW_BLACK", FISH_BLACK), ("FGTW_END", FISH_END), ("FGTW_TICKS", FISH_TICKS)):
+    for name, v in (("FGTW_BLACK", FISH_BLACK), ("FGTW_END", FISH_END), ("FGTW_TICKS", FISH_TICKS),
+                    ("FGTW_PRE", FISH_PRE)):
         assert f"{name} = {v}" in " ".join(src.replace("=", " = ").split()), f"fgt_water.asm's {name} is not {v}"
 
 
@@ -169,7 +172,8 @@ def test_the_fish_out_is_a_fade_a_reseeded_floor_and_a_held_car():
     window in VRAM against the world, plus the visible floor
     (assert_floor_matches_world). Holds: it starts on the tick the car's
     centre is on water and not before; the car stands from then on; the
-    picture goes down 13, 11 .. 1 and is forced blank at black; the car is
+    picture stays lit for the spray's pre-roll (playtest 1: FGTW_PRE ticks),
+    then goes down 13, 11 .. 1 and is forced blank at black; the car is
     then on the road at rest on the centre line; the picture comes back 1,
     3 .. 15; throttle does nothing until 120 ticks from the splash, and then
     the car pulls away; no cell of the window is stale. A11: the user sees a
@@ -201,7 +205,10 @@ def test_the_fish_out_is_a_fade_a_reseeded_floor_and_a_held_car():
     run = log[first:]
     # (the black tick is longer than a frame: a frame read in the middle of it
     # shows US_FISH still at black with the screen already blanked)
-    down = [e["br"] for e in run if 1 < e["fish"] <= FISH_BLACK and not e["br"] & 0x80]
+    # (US_FISH is read after its tick has counted on: a frame reading n ran tick n - 1)
+    lit = [e["br"] for e in run if 1 < e["fish"] <= FISH_PRE + 1]
+    assert lit and set(lit) == {15}, f"the picture dimmed in the spray's pre-roll: {lit}"
+    down = [e["br"] for e in run if FISH_PRE + 1 < e["fish"] <= FISH_BLACK and not e["br"] & 0x80]
     assert down == sorted(down, reverse=True) and down[-1] == 1 and set(down) <= {13, 11, 9, 7, 5, 3, 1}, down
     black = [e for e in run if e["br"] & 0x80]
     assert black, "the picture was never forced blank"
@@ -222,6 +229,106 @@ def test_the_fish_out_is_a_fade_a_reseeded_floor_and_a_held_car():
             held = ticks
     assert held is not None and FISH_TICKS - 2 <= held <= FISH_TICKS + 3, f"the car pulled away {held} ticks after the splash"
     assert stale == 0, f"{stale} cells of the stream window are not the world's after the fish-out"
+
+
+def splash_places(f: N.Floor) -> dict:
+    """Two places for the spray's pictures: on the BRIDGE (a straight with
+    water on both sides within 40 texels and no wall) and on the ARCH (the
+    crest, R600, the reservoir outside: the waypoint nearest its control
+    point, art/fgt/tracks/track_defs.py (1708, 1902)), each with the side the
+    car is driven in on."""
+    def wet_sides(i):
+        x, y, h = f.waypoint(i)
+        th = h * 2 * math.pi / 256
+        out = []
+        for side in (1, -1):
+            for d in range(20, 40, 2):
+                c = f.code(x + math.cos(th) * d * side, y + math.sin(th) * d * side)
+                if c == SURF_WATER:
+                    out.append(side)
+                    break
+                if c == 4:
+                    break
+        return out
+    both = next((i, 1) for i in range(10, len(f.path) - 10) if len(wet_sides(i)) == 2)
+    arch = f.nearest_wp(1708, 1902)
+    side = wet_sides(arch)
+    assert side, f"no water beside the Arch's waypoint {arch}"
+    return {"bridge": both, "arch": (arch, side[0])}
+
+
+@pytest.mark.parametrize("where", ["bridge", "arch"])
+def test_the_car_going_into_the_water_throws_up_spray_you_can_see(where):
+    """Playtest 1 (the owner: "do we have room in the sprite layer to show the
+    car going into water? Just a simple wave/mist sprite covering the sides").
+    The four effect sprites (OAM 24..27) carry the splash — four 16 x 16
+    pictures in the sixteen OBJ tiles that were blank beside digits 8/9
+    (tools/fgt/pack.py ROBJ SPLASH), in OBJ palette 7, the race's panel
+    palette (white, pale blue and three blues; no colour changed) — from the
+    tick the car's centre reaches the water, held through the fade, gone at
+    black. GREYWALL DAM, on the bridge (water both sides) and on the Arch
+    (the reservoir outside). READS: the effect block's OAM every frame (on
+    the picture, palette 7, the splash's tiles, round the car); the OBJ CHR
+    in VRAM at those tiles against the converter's fgt_splash.bin; CGRAM
+    240..255 against the panels' palette the splash was drawn in; and the
+    picture: screenshots at five ticks of the sequence (saved, build/fgt/
+    newtracks_shots/water), the splash's own colours counted in the sprites'
+    boxes against the frame before the splash. Holds: all four on the
+    picture from the splash to black, flanking the car, the pictures 0, 1, 2
+    rising then 3 held; none after black; the tiles and the palette are the
+    art's; the picture shows the spray (its colours in its boxes, which the
+    frame before did not have)."""
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    shots = SPLASH_SHOTS / region
+    shots.mkdir(parents=True, exist_ok=True)
+    car_line = D.equates(D.GEN / "fgt_camera.inc")["FGT_CAR_LINE"]
+    with N.Race(event=DAM) as r:
+        f = r.floor
+        r.green()
+        i, side = splash_places(f)[where]
+        x, y, h = f.waypoint(i)
+        r.put(x, y, (h + 64 * side) % 256, speed=0, wp=i - 1)
+        r.settle()
+        before = np.asarray(r.s.screenshot(shots / f"{where}_before.png")).astype(int)
+        log, pics = [], {}
+        for fr in range(80):
+            r.step(1, b=True)
+            fish = r.word("US_FISH")
+            log.append(dict(fr=fr, fish=fish, splash=splash_oam(r), br=brightness(r)))
+            due = [t for t in (2, 6, 10, 14, 18) if t <= fish < FISH_BLACK and t not in pics]
+            if due:                     # (a PAL frame may run two ticks: the first frame at or past each)
+                pics[due[-1]] = np.asarray(r.s.screenshot(shots / f"{where}_fish{due[-1]:02d}.png")).astype(int)
+                pics.update({t: pics[due[-1]] for t in due})
+                log.append(dict(fr=fr, fish=r.word("US_FISH"), splash=splash_oam(r), br=brightness(r)))
+            if fish > FISH_BLACK + 2:
+                break
+        sp = D.equates(D.GEN / "fgt_tracks.inc")["FGT_ROBJ_SPLASH"]
+        chr0 = r.g.sym("ES_V_FGT_OBJ_CHR", "race")["start"]
+        art = (D.ASSETS / "fgt_splash.bin").read_bytes()
+        rows = [r.s.vram(chr0 + (sp + 16 * k) * 16, 8 * 32) for k in range(2)]
+        pal7 = r.s.cgram(240, 16)
+    want_pal = __import__("struct").unpack("<16H", (D.ASSETS / "fgt_ui_panels_pal.bin").read_bytes())
+    assert rows[0] == art[0:256] and rows[1] == art[16 * 32:16 * 32 + 256], "the splash's tiles in VRAM are not the art's"
+    assert pal7[1:] == want_pal[1:], "OBJ palette 7 is not the panels' palette the splash is drawn in"
+    wet = [e for e in log if 0 < e["fish"] < FISH_BLACK]
+    assert wet, "the car never went in"
+    for e in wet[2:]:                   # (OAM is one advance behind: test-authoring)
+        assert len(e["splash"]) == 4, f"fish tick {e['fish']}: {len(e['splash'])} splash sprites on the picture"
+        for (_o, sx, sy, _p) in e["splash"]:
+            assert 128 - 48 <= sx <= 128 + 32 and car_line - 40 <= sy <= car_line, (e["fish"], sx, sy)
+        assert {sx < 120 for (_o, sx, _sy, _p) in e["splash"]} == {True, False}, "the spray does not flank both sides"
+    order = [max(p for (*_r, p) in e["splash"]) for e in wet[2:]]
+    assert order == sorted(order) and set(order) == {0, 1, 2, 3}, order
+    assert all(max(p for (*_r, p) in e["splash"]) == 3 for e in wet if e["fish"] > FISH_PRE + 1), "the mist was not held through the fade"
+    gone = [e for e in log if e["fish"] > FISH_BLACK and not e["br"] & 0x80]   # (lit: a blanked frame shows nothing)
+    assert gone and all(not e["splash"] for e in gone), "the splash outlived the black"
+    cols = {D.rgb555(w) for w in pal7[4:11]}
+    def count(img):
+        box = img[car_line - 40:car_line + 2, 128 - 48:128 + 48]
+        return sum(int((np.abs(box - np.array(c)).sum(axis=-1) == 0).sum()) for c in cols)
+    n0, n1 = count(before), count(pics[10])
+    print(f"\n{where} ({region}): waypoint {i}; splash colours in the spray's boxes: before {n0}, at fish tick 10 {n1}")
+    assert n1 >= n0 + 150, f"the picture does not show the spray: {n0} -> {n1} pixels of its colours"
 
 
 def test_start_in_the_fade_never_pauses_on_a_dark_picture():
@@ -273,52 +380,84 @@ def test_start_in_the_fade_never_pauses_on_a_dark_picture():
     assert paused >= 0.9 * lit, f"the pause after the fade shows a dim picture: mean {paused:.1f} against {lit:.1f}"
 
 
-@pytest.mark.parametrize("event", [6, 7, 8, 9, 10], ids=D.event_id)
-def test_the_run_home_after_the_flag_stays_on_the_road(event):
-    """Audit p2 G3: after the flag the player's car drives itself home
-    (fgt_race.asm fgtr_ai, on the path's advised speeds) — on GREYWALL DAM
-    it ran over the kerb into the reservoir under the FINISH banner: a fade
-    to black, a reseed, a lost NMI. Two fixes, both held here: no fish-out
-    starts after the flag (fgt_water.asm), and the dam's water-side corners
-    carry a margin in the advised speed (tools/fgt/tracks_convert.py
-    WATER_MARGIN) so a car on the line stays out of the water. The race is
-    cut to one lap at the green and driven by the suited careful driver to
-    the flag; then nothing is pressed until the scene begins to leave.
-    READS, every frame after the flag: the floor's own surface code under the
-    player's car (the converted floor), US_FRAMES (it steps by one: no
-    frame dropped), US_FISH, and INIDISP's shadow. Holds: the car is on
-    road, kerb, paint, dirt or a cone's cell on every frame; no frame is
-    dropped; no fade starts. Player-visible: the victory run never ends in
-    the water or on a black screen."""
+RUN_HOME_SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots" / "run_home"
+OFF_THE_ROAD = {2: "GRASS", 3: "SAND", 4: "WALL", SURF_WATER: "WATER", 9: "CONE"}
+
+
+@pytest.mark.parametrize("event", list(range(12)), ids=D.event_id)
+def test_the_run_home_after_the_flag_never_touches_a_wall_or_leaves_the_road(event):
+    """Playtest 1 (the owner: "after you win ... you drift into the walls
+    instead", SEVEN ARCHES and MAPLE KNOT). After the flag the player's car
+    drives itself home while the results come up: it now FOLLOWS a baked line
+    as a rival does (fgt_lines.asm fgtl_home_far; it steered itself on the
+    centre line before, fgtr_ai, and scraped the new circuits' walls). The
+    test it replaces read only the floor under the car's centre — a car
+    sliding along a wall has road under its centre, so it passed while the
+    car hit the walls on both circuits. Every layout, twelve: the race cut to
+    one lap at the green, the player put eight waypoints before the line at
+    nine tenths of the advised speed on its last lap, the suited careful driver
+    to the flag (crossing the line at the event's speed); then nothing is
+    pressed until the scene begins to leave. READS, every frame after the
+    flag: the race's events (EV_WALL: the barrier stopped the car's step —
+    fgtr_step, any tick of the frame), the floor's own code under the car's
+    centre (the converted floor), the car's distance from the centre line
+    against the road's half width at its waypoint (the path record), its
+    speed; a screenshot every 30 frames (build/fgt/newtracks_shots/run_home,
+    looked at for SEVEN ARCHES and MAPLE KNOT). Holds: no wall contact, never
+    on grass, sand, wall, water or a cone, never further from the centre line
+    than the road's half width, never stopped; and (audit p2 G3, kept from the
+    old test) no frame dropped (US_FRAMES steps by one), no fade (US_FISH,
+    INIDISP's shadow). Player-visible: a calm lap of
+    honour on the road, whatever the circuit, on either console."""
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    shots = RUN_HOME_SHOTS / region
+    shots.mkdir(parents=True, exist_ok=True)
     with N.Race(event=event, park=False) as r:
         f = r.floor
-        while r.g.race("US_PHASE") == 0:
-            r.m.advance(1)
+        n = len(f.path)
+        r.green()
         r.m.write_bytes(W, r.g.sym("US_LAPS")["start"], bytes((1,)))
-        state = N.driver_state("careful92" if event == 8 else "careful")
-        for _ in range(6000):
+        i = n - 8
+        x, y, h = f.waypoint(i)
+        r.put(x, y, h, speed=int(f.path[i][3] * 8 * 0.9), wp=i - 1)
+        r.set(0, LAP=1)
+        state = N.driver_state("careful92" if CAT.EVENTS[event][1] == 8 else "careful")
+        for _ in range(3000):
             if r.g.race("US_PHASE") >= 2:
                 break
             r.drive(state, 1)
-        assert r.g.race("US_PHASE") >= 2, "no flag in 6,000 frames"
-        fr_at = r.g.sym("US_FRAMES", "race")["start"]
+        assert r.g.race("US_PHASE") >= 2, "no flag in 3,000 frames"
+        at_flag = r.car()["SPD"]
         sm_phase = r.g.sym("ES_SM_CTL")["start"] + 2
-        prev, n, off, dropped, fades = r.m.read_u16(W, fr_at), 0, [], 0, 0
-        while r.g.scene() == 2 and r.m.read_bytes(W, sm_phase, 1)[0] == 0 and n < 2000:
+        fr_at = r.g.sym("US_FRAMES", "race")["start"]
+        prev, dropped, fades = r.m.read_u16(W, fr_at), 0, 0
+        log, k = [], 0
+        while r.g.scene() == 2 and r.m.read_bytes(W, sm_phase, 1)[0] == 0 and k < 2000:
             r.m.advance(1)
-            c = r.car()
-            code = f.code(c["X"], c["Y"])
-            if code not in (0, 1, 5, 6, 7, 9, 10):
-                off.append((n, c["WP"], code))
             now = r.m.read_u16(W, fr_at)
             dropped += now != (prev + 1) & 0xFFFF
             prev = now
             fades += bool(r.word("US_FISH")) or brightness(r) != 15
-            n += 1
-    print(f"\nevent {event}: {n} frames after the flag, off the road {len(off)}, dropped {dropped}, faded {fades}")
-    assert n > 120, n
-    assert not off, f"the car left the road after the flag: (frame, waypoint, surface) {off[:6]}"
-    assert dropped == 0 and fades == 0, (dropped, fades)
+            c = r.car()
+            log.append(dict(k=k, wp=c["WP"] % n, spd=c["SPD"], code=f.code(c["X"], c["Y"]),
+                            off=f.off_centre(c["X"], c["Y"]), hw=f.path[c["WP"] % n][4],
+                            wall=bool(r.g.race("US_EV") & EV_WALL)))
+            if k % 30 == 0:
+                r.s.screenshot(shots / f"e{event:02d}_{k:04d}.png")
+                prev = r.m.read_u16(W, fr_at)       # (a capture is a frame: test-authoring)
+            k += 1
+    walls = [e for e in log if e["wall"]]
+    off = [e for e in log if e["code"] in OFF_THE_ROAD]
+    wide = [e for e in log if e["off"] > e["hw"]]
+    print(f"\nevent {event} ({region}): {len(log)} frames from the flag (at speed {at_flag}), wall contacts "
+          f"{len(walls)}, off the road {len(off)}, beyond the half width {len(wide)}, least speed "
+          f"{min(e['spd'] for e in log)}, nearest the edge {min(e['hw'] - e['off'] for e in log):.1f} texels")
+    assert len(log) > 120 and at_flag > 256, (len(log), at_flag)
+    assert not walls, f"the car touched a wall after the flag: {walls[:4]}"
+    assert not off, f"the car left the road after the flag: {[(e['k'], e['wp'], OFF_THE_ROAD[e['code']]) for e in off[:6]]}"
+    assert not wide, f"the car ran wider than the road after the flag: {wide[:4]}"
+    assert min(e["spd"] for e in log) > 0, "the car stopped on its way home"
+    assert dropped == 0 and fades == 0, f"after the flag: {dropped} frame(s) dropped, {fades} faded"
 
 
 def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
@@ -395,6 +534,302 @@ def test_a_rival_shoved_toward_the_water_eases_back_to_its_line():
     assert abs(lats[120 + 240] - l0) <= 8 * 256, f"the rival was not back on its line 4 s after the shove: {lats[360]} vs {l0}"
     assert log[0]["me"] <= log[0]["it"], "the shove did not start from alongside or behind"
     assert log[119]["me"] <= log[119]["it"], "the player was ahead of the rival at the end of the shove: it gained the place"
+
+
+# =============================================================================
+# Playtest 1: a rival knocked into the water goes in; the splash you can see
+# =============================================================================
+# Where a rival's line runs nearest the reservoir on a straight (margin_probe:
+# the line ~13 texels left of the centre, the water 11-13 beyond it, for six
+# waypoints): the owner's case — a rival leaned on toward the water there,
+# its centre over it — reproduced on the int29-lineage ROM d2faee8b (the
+# rival's centre on water for 72 frames of the shove and 33 after it, driving
+# on: "as if the surface is there").
+SHOVE_AT, SHOVE_SIDE = 19, -1          # GREYWALL DAM: the rival at waypoint 19, the water on its left
+SPLASH_SHOTS = SUPERFORGE / "build" / "fgt" / "newtracks_shots" / "water"
+
+
+def lean(me: dict, rv: dict, side: int, angle: float = 12.0) -> dict:
+    """The pad of a player leaning on a rival: the nose held `angle` degrees
+    into it (toward `side`), level with it along the road."""
+    th = rv["VD"] / 65536.0 * 2 * math.pi
+    fx, fy = math.sin(th), -math.cos(th)
+    want = (rv["VD"] / 65536.0 * 360.0 + angle * side) % 360.0
+    err = ((want - me["H"] / 65536.0 * 360.0 + 180.0) % 360.0) - 180.0
+    pad = {}
+    if err > 1.0:
+        pad["right"] = True
+    elif err < -1.0:
+        pad["left"] = True
+    along = (((me["X"] - rv["X"] + 2048) % 4096) - 2048) * fx + (((me["Y"] - rv["Y"] + 2048) % 4096) - 2048) * fy
+    if along < 1.0:
+        pad["b"] = True
+    elif along > 4.0:
+        pad["y"] = True
+    return pad
+
+
+def signed(v: int) -> int:
+    return v - 65536 if v > 32767 else v
+
+
+def splash_oam(r: N.Race) -> list:
+    """The effect block's sprites on the picture that show a splash frame:
+    (oam index, x, y, frame 0..3) — tile in the splash's cells, OBJ palette 7."""
+    base = r.g.sym("ES_O_FGT_FX_OAM", "race")["start"]
+    sp = D.equates(D.GEN / "fgt_tracks.inc")["FGT_ROBJ_SPLASH"]
+    out = []
+    for o in r.s.oam()[base:base + 4]:
+        if o["y"] < 224 and o["pal"] == 7 and o["tile"] in (sp, sp + 2, sp + 4, sp + 6):
+            out.append((o["i"], o["x"], o["y"], (o["tile"] - sp) // 2))
+    return out
+
+
+def rival_race(shove: bool, region: str, shots=None) -> dict:
+    """GREYWALL DAM, one lap, no rubber band (US_NOCATCH: the player's place
+    then moves no rival); the first rival to reach SHOVE_AT on lap 1 is the
+    target. With `shove`, the player's car is put beside it on the road side
+    at its speed and leans on it (`lean`) until it goes in (or 150 frames),
+    then brakes beside the place for 45 frames (the picture); either way the
+    player's car is then parked half a world away and the field runs until
+    every rival is home. Returns the log."""
+    out = dict(contacts=0, wet_free=0, frames=[], fin={}, track=[])
+    with N.Race(event=DAM, park=False) as r:
+        f, g = r.floor, r.g
+        n = len(f.path)
+        r.green()
+        r.m.write_bytes(W, g.sym("US_LAPS")["start"], bytes((1,)))
+        r.m.write_bytes(W, g.sym("US_NOCATCH", "race")["start"], bytes((1, 0)))
+        k = None
+        for _ in range(60 * 60):
+            r.step(1)
+            for j, c in enumerate(g.cars()[1:], 1):
+                if c["WP"] == SHOVE_AT and c["LAP"] == 1 and c["SPD"] > 300:
+                    k = j
+                    break
+            if k:
+                break
+        assert k, f"no rival reached waypoint {SHOVE_AT}"
+        out["k"] = k
+        want_at = g.sym("ES_FGT_CS", "race")["start"] + play.STRIDE     # fgt_cars.asm FGTC_WANT
+        out["lap"] = r.m.read_u16(W, g.sym("US_LNB", "race")["start"] + 32)    # fgt_lines.asm LB_S
+        if shove:
+            c = g.cars()[k]
+            th = c["VD"] / 65536.0 * 2 * math.pi
+            rx, ry, fx, fy = math.cos(th), math.sin(th), math.sin(th), -math.cos(th)
+            px, py = c["X"] - rx * 13 * SHOVE_SIDE - fx * 3, c["Y"] - ry * 13 * SHOVE_SIDE - fy * 3
+            r.set(0, X=int(px), Y=int(py), OX=int(px), OY=int(py), H=c["H"], VD=c["VD"], SPD=c["SPD"] + 80,
+                  SPF=0, WP=(c["WP"] - 1) % n, LOST=0, STUCK=0, HIT=1)
+            went = None
+            for fr in range(150 + 45):
+                cars = g.cars()
+                if went is None:
+                    pad = lean(cars[0], cars[k], SHOVE_SIDE)
+                else:
+                    pad = {"y": True}
+                r.step(1, **pad)
+                out["contacts"] += bool(g.race("US_EV") & EV_CONTACT)
+                rc = g.cars()[k]
+                out["track"].append((g.race("US_TICKS"), rc["LAP"], rc["WP"]))
+                hidden = bool(rc["HIT"] & 0x8000)
+                if hidden and went is None:
+                    went = fr
+                out["frames"].append(dict(
+                    fr=fr, hidden=hidden, st=rc["ST"], cell=rc["CELL"], code=f.code(rc["X"], rc["Y"]), lat=signed(rc["LAT"]),
+                    want=r.m.read_u16(W, want_at + 2 * k), splash=splash_oam(r), wp=rc["WP"]))
+                if shots and went is not None and (fr - went) in (0, 2, 4, 8, 12, 16, 24, 40):
+                    r.s.screenshot(shots / f"rival_{fr - went:02d}.png")
+                if went is not None and fr - went >= 45:
+                    break
+            out["went"] = went
+        me = g.cars()[0]
+        x2, y2 = (me["X"] + 2048) % 4096, (me["Y"] + 2048) % 4096
+        r.set(0, X=x2, Y=y2, OX=x2, OY=y2, SPD=0, SPF=0)
+        back = None
+        for fr in range(60 * 150):
+            r.step(1)
+            cars = g.cars()
+            rc = cars[k]
+            out["track"].append((g.race("US_TICKS"), rc["LAP"], rc["WP"]))
+            if not rc["HIT"] & 0x8000:
+                out["wet_free"] += f.code(rc["X"], rc["Y"]) == SURF_WATER
+            if shove and back is None and out["frames"] and not rc["HIT"] & 0x8000 and \
+                    (out["frames"][-1]["hidden"] or rc["ST"] != out["frames"][-1]["st"]):
+                back = dict(st=rc["ST"], lat=signed(rc["LAT"]), spd=rc["SPD"], code=f.code(rc["X"], rc["Y"]),
+                            off=f.off_centre(rc["X"], rc["Y"]), hw=f.path[rc["WP"] % n][4],
+                            ticks=g.race("US_TICKS"), later=None)
+                out["back"] = back
+            if back and back["later"] is None and rc["SPD"] > 0:
+                back["later"] = g.race("US_TICKS")
+            for j in range(1, 6):
+                if j not in out["fin"] and cars[j]["PLACE"]:
+                    out["fin"][j] = (g.race("US_TICKS"), cars[j]["PLACE"])
+            if len(out["fin"]) == 5:
+                break
+        out["rfishn"] = r.word("US_RFISHN")
+    return out
+
+
+def test_a_rival_knocked_into_the_water_goes_in_and_loses_seconds():
+    """Playtest 1 (the owner: "we arent checking for when the player pushes a
+    rival off the edge. They just keep driving along as if the surface is
+    there"). Spec A7 as amended now: a rival KNOCKED onto the water goes in.
+    GREYWALL DAM, where a rival's line runs nearest the reservoir; the
+    player's car leans on the rival (contacts registered) until its centre
+    is over the water — the case reproduced first on the shipped ROM. READS,
+    every frame: the rival's fields (its in-the-water clock CF_HIT bit 15,
+    station, offset, the floor's code under its centre), the projection's
+    verdict on it (fgt_cars FGTC_WANT: drawn or culled), the effect block's
+    OAM (splash frames, OBJ palette 7, at its place), screenshots; then, the
+    player parked away, every frame to the last rival home: where and how
+    the rival is put back, every car's flag tick and place; and the same race
+    un-shoved (the player parked away at the same frame) as the control.
+    Holds: contacts; the rival goes in on the frame its centre reaches water
+    (never drives on over it, then or after); its splash is on the picture
+    (for 5 frames or more, two of its pictures or more: it is born at the
+    rival's place and the road carries it down the screen) and the rival is
+    not drawn while it is out;
+    it comes back on its own line (offset 0, on the road, inside the road's
+    half width) at a station not ahead of where it went in (CF_CELL holds
+    that station while it is out), at rest, and then pulls away; going in
+    costs it 3.0 to 4.0 s as spec A7 measures the player's (race ticks to a
+    waypoint 20 on, against the control: playtest 1 follow-up — its loss
+    at the flag is larger, 5 s, being held up behind the slower cars it fell
+    behind, and is only required not to shrink);
+    every rival is home and the places follow the flags' order; nothing went
+    in in the control (no rival goes in by its own driving)."""
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    shots = SPLASH_SHOTS / region
+    shots.mkdir(parents=True, exist_ok=True)
+    a = rival_race(True, region, shots)
+    b = rival_race(False, region)
+    k = a["k"]
+    assert b["k"] == k, "the control raced another rival to the place"
+    fr = a["frames"]
+    went = a["went"]
+    print(f"\n{region}: rival {k}: contacts {a['contacts']}, in the water at shove frame {went}; "
+          f"back {a.get('back')}; finish shoved {a['fin'].get(k)} control {b['fin'].get(k)}; "
+          f"in the water this race {a['rfishn']} (control {b['rfishn']})")
+    assert a["contacts"] >= 5, f"the shove registered {a['contacts']} contacts"
+    assert went is not None, "the rival never went in: its centre never reached the water, or it drove on over it"
+    assert all(e["code"] != SURF_WATER for e in fr[:went]), "the rival drove on over the water before it went in"
+    assert a["wet_free"] == 0 and all(not (e["code"] == SURF_WATER and not e["hidden"]) for e in fr), \
+        "the rival was over the water and not in it"
+    after = fr[went:]
+    on = [e for e in after[:20] if e["splash"]]
+    seen = {s[3] for e in on for s in e["splash"]}
+    assert len(on) >= 5 and len(seen) >= 2, f"the splash on the screen: {len(on)} frames, pictures {sorted(seen)}"
+    assert all(e["want"] == 0xFFFF for e in after if e["hidden"]), "the rival was drawn while it was in the water"
+    back = a["back"]
+    assert back["lat"] == 0 and back["spd"] == 0 and back["code"] in (0, 1, 5, 6, 7) and back["off"] <= back["hw"], back
+    st_in = fr[went]["cell"]                # (its station as it went in: kept in CF_CELL while it is out)
+    lap = a["lap"]
+    ahead = ((back["st"] - st_in + lap // 2) % lap) - lap // 2
+    assert ahead <= 0, f"put back {ahead} stations AHEAD of where it went in ({st_in} -> {back['st']})"
+    assert back["later"] is not None and back["later"] > back["ticks"], "it never pulled away"
+    # the cost as spec A7 measures the player's: race ticks to a waypoint 20
+    # on from where it went in, against the same race unshoved
+    n_wp = len(N.Floor(CAT.EVENTS[DAM][1]).path)
+    lap_in, wp_in = [(l, w) for (_t, l, w) in a["track"]][went]
+    key = lap_in * 512 + wp_in + 20 if wp_in + 20 < n_wp else (lap_in + 1) * 512 + wp_in + 20 - n_wp
+    def reach(track):
+        return next(t for (t, l, w) in track if l * 512 + w >= key)
+    cost = (reach(a["track"]) - reach(b["track"])) / 60.0
+    finish = (a["fin"][k][0] - b["fin"][k][0]) / 60.0
+    print(f"cost to waypoint {wp_in}+20: {cost:.2f} s; at the flag {finish:.2f} s")
+    assert 3.0 <= cost <= 4.0, f"going in cost the rival {cost:.2f} s to waypoint {wp_in}+20 (the player's window: 3-4 s)"
+    assert finish >= cost - 0.5, f"it got back more than half a second by the flag ({cost:.2f} -> {finish:.2f} s)"
+    for run in (a, b):
+        assert len(run["fin"]) == 5, f"rivals home: {sorted(run['fin'])}"
+        order = sorted(run["fin"], key=lambda j: run["fin"][j][0])
+        assert [run["fin"][j][1] for j in order] == sorted(run["fin"][j][1] for j in order), run["fin"]
+    assert b["rfishn"] == 0 and b["wet_free"] == 0, "a rival went in (or over the water) by its own driving"
+
+
+WALL_PLACES = {"greywall-dam-parapet": (DAM, 38, 1), "seven-arches-street": (COBBLE, 196, -1)}
+
+
+@pytest.mark.parametrize("where", sorted(WALL_PLACES))
+def test_a_rival_shoved_into_a_wall_is_never_inside_it(where):
+    """Playtest 1 follow-up (the same "as if the surface is there" class as
+    the water): a rival leaned on toward a barrier beside its line drove on
+    INSIDE it — on ROM d2faee8b the dam's parapet at waypoint 38 held its
+    centre on wall tiles for 100 frames of the shove and 20 after it, SEVEN
+    ARCHES' street wall at 196 for 41 and 28. Now a rival off its line whose
+    centre is on a wall comes back toward its line a texel at a time until
+    it is off it (fgt_lines.asm fgtl_rwall_far). The player's car leans on
+    the rival (`lean`) toward the wall until it has been at the wall a while
+    or 150 frames, then is parked away; 120 frames more. READS, every frame:
+    the rival's position against the floor's code (its centre, and 3 texels
+    beyond it toward the wall), its offset from its line, its pass state, the
+    race's contacts; a screenshot at the push's deepest frame (build/fgt/
+    newtracks_shots/wall). Holds: contacts; the rival reached the wall
+    (a wall tile 3 texels beyond its centre); its centre is never on a wall
+    tile two frames running (the contact that pushes it is resolved after it
+    is placed, so one frame may be); it never moves more than 3 texels
+    sideways in a frame (no bounce) unless it is going round the player's car
+    (that maneuver's own step)."""
+    event, at, side = WALL_PLACES[where]
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    shots = SUPERFORGE / "build" / "fgt" / "newtracks_shots" / "wall" / region
+    shots.mkdir(parents=True, exist_ok=True)
+    log, contacts = [], 0
+    with N.Race(event=event, park=False) as r:
+        f, g = r.floor, r.g
+        n = len(f.path)
+        r.green()
+        r.m.write_bytes(W, g.sym("US_NOCATCH", "race")["start"], bytes((1, 0)))
+        k = None
+        for _ in range(60 * 90):
+            r.step(1)
+            k = next((j for j, c in enumerate(g.cars()[1:], 1) if c["WP"] == at and c["SPD"] > 300), None)
+            if k:
+                break
+        assert k, f"no rival reached waypoint {at}"
+        c = g.cars()[k]
+        th = c["VD"] / 65536.0 * 2 * math.pi
+        rx, ry, fx, fy = math.cos(th), math.sin(th), math.sin(th), -math.cos(th)
+        px, py = c["X"] - rx * 13 * side - fx * 3, c["Y"] - ry * 13 * side - fy * 3
+        r.set(0, X=int(px), Y=int(py), OX=int(px), OY=int(py), H=c["H"], VD=c["VD"], SPD=c["SPD"] + 80,
+              SPF=0, WP=(c["WP"] - 1) % n, LOST=0, STUCK=0, HIT=1)
+        deepest, at_wall, shot = -1.0, 0, False
+        for fr in range(150 + 120):
+            cars = g.cars()
+            if fr == 150 or (fr < 150 and at_wall >= 30):
+                me = cars[0]
+                x2, y2 = (me["X"] + 2048) % 4096, (me["Y"] + 2048) % 4096
+                r.set(0, X=x2, Y=y2, OX=x2, OY=y2, SPD=0, SPF=0)
+                at_wall = -10 ** 6
+            pad = lean(cars[0], cars[k], side) if at_wall >= 0 else {}
+            r.step(1, **pad)
+            contacts += bool(g.race("US_EV") & EV_CONTACT)
+            rc = g.cars()[k]
+            vt = rc["VD"] / 65536.0 * 2 * math.pi
+            near = f.code(rc["X"] + math.cos(vt) * 3 * side, rc["Y"] + math.sin(vt) * 3 * side) == 4
+            at_wall += near
+            lat = abs(signed(rc["LAT"])) / 256
+            if near and lat > deepest:
+                deepest = lat
+                r.s.screenshot(shots / f"{where}_deepest.png")
+                shot = True
+            log.append(dict(fr=fr, x=rc["X"], y=rc["Y"], vd=rc["VD"], code=f.code(rc["X"], rc["Y"]), near=near,
+                            rnd=bool(rc["PASS"] & (1 << 10)), lat=lat))
+    runs, cur = [], 0
+    for e in log:
+        cur = cur + 1 if e["code"] == 4 else 0
+        runs.append(cur)
+    def step(a, b):
+        t = a["vd"] / 65536.0 * 2 * math.pi
+        dx, dy = ((b["x"] - a["x"] + 2048) % 4096) - 2048, ((b["y"] - a["y"] + 2048) % 4096) - 2048
+        return abs(dx * math.cos(t) + dy * math.sin(t))
+    steps = [step(a, b) for a, b in zip(log, log[1:]) if not (a["rnd"] or b["rnd"])]
+    print(f"\n{where} ({region}): rival {k}, contacts {contacts}, frames at the wall {sum(e['near'] for e in log)}, "
+          f"frames with its centre on the wall {sum(e['code'] == 4 for e in log)} (most in a row {max(runs)}), "
+          f"most sideways a frame {max(steps):.1f} texels, deepest offset at the wall {deepest:.1f}")
+    assert contacts >= 5, f"the shove registered {contacts} contacts"
+    assert shot, "the rival never reached the wall: the shove proves nothing"
+    assert max(runs) <= 1, f"the rival's centre was on the wall {max(runs)} frames running"
+    assert max(steps) <= 3.0, f"the rival moved {max(steps):.1f} texels sideways in a frame (a bounce)"
 
 
 def test_the_dams_water_shimmers_and_nothing_else_moves():

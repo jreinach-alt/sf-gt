@@ -12,6 +12,15 @@ sheet format, same names).
 Soft things have no outline: their edges are an ordered dither that thins as
 the puff ages. Writes art/fgt/ui/src/fx.png + fx.json (a 16-tile-wide sheet;
 frames of one effect are consecutive 16x16 cells).
+
+(playtest 1) And the water splash (GREYWALL DAM: a car in the reservoir — the
+player's, and a rival knocked off its line): src/splash.png + splash.json, its
+own sheet because it is drawn in OBJ palette 7 — the race's panel palette
+(uipal.PANEL, the pause panel's: in CGRAM for the whole race, unchanged) has
+the white, pale blue and three blues water needs, the HUD palette has one blue.
+Four 16x16 frames: the hit (a foam crest), the sheet of spray rising, its
+peak breaking into drops, and the mist the engine holds through the fade.
+tools/fgt/pack.py puts them in the sixteen blank OBJ tiles beside digits 8/9.
 """
 from __future__ import annotations
 
@@ -118,6 +127,97 @@ def cone(frame):
     return a
 
 
+# the race panel palette's indices (uipal.PANEL): OBJ palette 7 in a race
+P_DK, P_DB, P_BM, P_BL, P_PALE, P_W = 4, 8, 9, 10, 6, 7
+
+
+SPRAY = (
+    ["................"] * 6 + [
+        "......W....W....",
+        "..W..W.W..W.W.W.",
+        ".WpW.WpW..WpWWp.",
+        ".WplWpplWWpplpl.",
+        "WpllpplllpplllpW"],
+    ["................"] * 2 + [
+        ".....W.....W....",
+        "....WpW...WpW...",
+        "..W.WplW.WpllW..",
+        "..WpWplWWpllpW..",
+        ".WpplpllWplllpW.",
+        ".Wppllpllpllllp.",
+        "WpplllpllpplllpW",
+        "WpllllplllplllpW",
+        "WplllllllllllllW"],
+    [
+        "...W......W.....",
+        ".W...WW.......W.",
+        "....WppW..WW....",
+        "..WWpppW.WppWW..",
+        ".WpppplpWppplpW.",
+        ".Wppllllppllllp.",
+        "WpplllllpplllllW",
+        "Wpplllllpplllllp",
+        ".pplllmlllllmllp",
+        "Wpllllmllllmlllp",
+        "WpllmmllllmmlllW"],
+    [],
+)
+
+
+def splash(frame):
+    """(playtest 1) water thrown up beside a car that went in, seen from the
+    chase camera: a foam crest at the waterline (white over light, mid and a
+    dark-blue rim, so it reads on the dam's pale concrete AND its dark water),
+    a sheet of spray climbing out of it, its top breaking into drops, then a
+    mist. Chunky — two-pixel drops, no lone pixels: it must survive a TV."""
+    a = pix.new(16, 16)
+    yy, xx = np.mgrid[0:16, 0:16].astype(float)
+    th = np.tile(BAYER, (4, 4))
+    # ---- the foam at the waterline: a low mound across the cell ----------
+    half = [5.5, 7.0, 7.5, 7.0][frame]
+    top = [11.0, 11.5, 12.0, 12.5][frame]
+    foam = (np.abs(xx - 7.5) <= half) & (yy >= top + 0.9 * ((xx - 7.5) / half) ** 2)
+    a[foam] = P_BM
+    a[foam & (yy >= 15)] = P_DB
+    a[foam & (np.abs(xx - 7.5) > half - 1.0)] = P_DB
+    crest = foam & ~np.roll(foam, 1, axis=0)
+    a[crest] = P_W
+    a[np.roll(crest, 1, axis=0) & foam & (a == P_BM)] = P_BL
+    # ---- the spray above the foam, drawn by hand (W white, p pale blue, l
+    # light blue, m mid blue): a low burst, the sheet climbing, its peak
+    # breaking into drops. Lit from the left; no fine dither (a TV smears it)
+    rows = SPRAY[frame]
+    leg = {"W": P_W, "p": P_PALE, "l": P_BL, "m": P_BM}
+    for y, row in enumerate(rows):
+        assert len(row) == 16, (frame, y, row)
+        for x, ch in enumerate(row):
+            if ch in leg and not foam[y, x]:
+                a[y, x] = leg[ch]
+    # ---- drops: two-pixel blobs over the peak, falling in the mist ---------
+    drops = {2: [(1, 2), (5, 0), (10, 1), (13, 3), (3, 6), (12, 7)],
+             3: [(2, 7), (6, 4), (10, 5), (13, 8), (4, 10), (11, 10)]}.get(frame, [])
+    for (dx, dy) in drops:
+        a[dy:dy + 2, dx:dx + 2] = P_W if frame == 2 else P_PALE
+        if dy + 2 < 16:
+            a[dy + 2, dx:dx + 2] = np.where(a[dy + 2, dx:dx + 2] == 0, P_BL, a[dy + 2, dx:dx + 2])
+    # ---- the mist the fade holds: a dithered veil over the foam -----------
+    if frame == 3:
+        cy = 6.5
+        dens = np.clip(1.15 - (((xx - 7.5) / 7.2) ** 2 + ((yy - cy) / 5.0) ** 2), 0, 1)
+        on = (dens > th * 0.75) & (a == 0)
+        a[on] = P_BL
+        a[on & (dens > 0.55) & (th < 0.5)] = P_PALE
+    return a
+
+
+def build_splash():
+    sh = pix.Sheet(1)
+    for f in range(4):
+        sh.put(f"SPLASH_{f}", f, 0, splash(f), group="splash",
+               note="(playtest 1) water thrown up round a car that went in; OBJ palette 7")
+    return sh
+
+
 def build():
     sh = pix.Sheet(2)
     for f in range(4):
@@ -136,6 +236,10 @@ def main() -> int:
     pix.save_indexed(sh.a, uipal.flat(uipal.HUD), out / "fx.png")
     pix.save_json({"sprites": sh.names}, out / "fx.json")
     print(f"wrote {out / 'fx.png'} ({len(sh.names)} frames)")
+    sp = build_splash()
+    pix.save_indexed(sp.a, uipal.flat(uipal.PANEL), out / "splash.png")
+    pix.save_json({"sprites": sp.names}, out / "splash.json")
+    print(f"wrote {out / 'splash.png'} ({len(sp.names)} frames)")
     return 0
 
 
