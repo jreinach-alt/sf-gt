@@ -276,9 +276,9 @@
     {
      "song": "race_h",
      "common": 35817,
-     "song_data": 4156,
+     "song_data": 6252,
      "echo": 12288,
-     "free": 8947
+     "free": 6851
     },
     {
      "song": "win",
@@ -425,7 +425,7 @@
    ]
   }
  ],
- "rom_bytes": 149521,
+ "rom_bytes": 151617,
  "items": [
   {
    "item": "bank title common",
@@ -619,7 +619,7 @@
   },
   {
    "item": "song race_h in bank race_h",
-   "bytes": 4156,
+   "bytes": 6252,
    "chunks": 1
   },
   {
@@ -701,7 +701,7 @@
   },
   {
    "region": "b",
-   "bytes": 84249,
+   "bytes": 86345,
    "size": 131072
   },
   {

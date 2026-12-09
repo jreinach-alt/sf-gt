@@ -483,7 +483,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
 | `race_g` | 147, A minor (its last eight bars in B minor) | 4-bar intro + 133.8 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
-| `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
+| `race_h` | 160.6, G mixolydian | 4-bar intro + 133.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
 | `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
@@ -645,8 +645,9 @@ off the beat (the third, the fourth, the fifth), then the flat seventh and
 the fifth ON the beat. The band stops at the end of a phrase — one stab, or
 one held chord — the drums alone carry the pulse through the gap (toms, a
 snare over them and the kick on the beat, on three voices the band has left
-free), and the band is back on the next downbeat with a crash: five times a
-loop, and the fifth is the loop's seam. Between the stops: the riff (its
+free), and the band is back on the next downbeat with a crash: eight times
+a loop, and the eighth is the loop's seam. Between the stops, in the loop's
+first half: the riff (its
 third pass with the last accents an eighth early, the flat seventh tied over
 the bar line); a tune on a French horn over the pedal, G – F/G – C/G, twice,
 the second time over the riff's shifted accents and cut short by a 2/4 bar;
@@ -654,7 +655,15 @@ a hook on a guitar lead, fourths rising over E♭ – F – G, with the riff bac
 under its long note; a bridge in bars of four and three beats, the riff a
 beat short each time and moved up by step, G – A – B♭ – C, the horn holding
 the second over each root; and the riff again under two guitar leads in
-thirds. Echo of one sixteenth (96 ms) on the leads, the organ and the stabs
+thirds. The second half (the extension: a race here is four to six minutes,
+and the loop was 68.7 s) is new: a second riff in G dorian (two pedal
+eighths, a hole, a long note off the beat, two notes down), built up from
+the bass alone; a second tune, on the horn and then on two guitar leads,
+over a bass that walks down an octave a bar at a time, G – F – C/E – E♭ –
+G/D – C – B♭ – F, the guitar in broken fifths; the second riff by the whole
+band with a guitar lead and then the horn riding its accents; four bars of
+half-time over a D pedal; and the hook once more, on two guitars, the organ
+answering each leap, into the seam. Echo of one sixteenth (96 ms) on the leads, the organ and the stabs
 only, so a little of each stab rings into its gap; bass, drums and rhythm
 guitars are dry. Its `win` (the stab, a bar of drums, the hook's fourths over
 E♭ – F to a held G chord with a crash) and `lose` (the stab, a fill that
