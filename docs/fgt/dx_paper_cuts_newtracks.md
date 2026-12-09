@@ -910,3 +910,8 @@ single background color" between the floor and the sky.
   newtracks cone tests red with `MachineError: this Machine was superseded
   by a later load`; the same three alone: 3 passed. The selection, not the
   ROM — run gameplay modules on their own, or by node id.
+- **clunky / LOW — `until ! pgrep -f "<pattern>"` waits on itself.** A wait
+  loop that greps the process table for a pattern its OWN command line
+  contains never ends (the shell running the loop matches); three such waits
+  sat ~10 minutes before anyone noticed. Wait on an output file's line
+  count, or on the PID you launched.
