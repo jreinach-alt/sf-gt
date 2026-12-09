@@ -20,6 +20,7 @@ SOURCES (art/fgt/ui/src/)
   hud_obj.png    16-tile-wide OBJ sheet       + hud_obj.json
   digits.png     16-tile-wide OBJ sheet       + digits.json
   fx.png         16-tile-wide OBJ sheet       + fx.json
+  splash.png     16-tile-wide OBJ sheet       + splash.json (the panels' palette)
 
 OUTPUTS (build/assets/fgt/)
   fgt_ui_<screen>_chr.bin   4bpp tiles, 32 B each (H/V-flip duplicates removed)
@@ -38,6 +39,8 @@ OUTPUTS (build/assets/fgt/)
   fgt_digits.bin/.inc       4bpp OBJ sheet of the 16x16 HUD digits
   fgt_fx.bin/.inc           4bpp OBJ sheet of the effects (smoke, dust, sparks,
                             flame; 4 frames each) in the same OBJ palette 6
+  fgt_splash.bin/.inc       (playtest 1) 4bpp OBJ sheet of the water splash, 4
+                            frames, in the panels' palette (a race's OBJ palette 7)
   fgt_ui_pal.bin/.inc       text + panel + icon + HUD palettes, 64 words
 
 OBJ sheets are 16 tiles wide and stored row-major, so tile N of the file is
@@ -322,6 +325,8 @@ def convert_all(skip_missing=False):
              "16x16 HUD digits (OBJ palette 6)"),
             ("fx.png", "fx.json", "fgt_fx", "FGT_FX", "FGT_FX",
              "race effects, 4 frames each (OBJ palette 6)"),
+            ("splash.png", "splash.json", "fgt_splash", "FGT_FX", "FGT_SPLASH",
+             "(playtest 1) the water splash, 4 frames (OBJ palette 7: the race's panel palette)"),
             ("class_badges.png", "class_badges.json", "fgt_badges", "FGT_TAG", "FGT_BADGES",
              "class badges, 32x32 and 16x16, and the works parts' pictures (menu OBJ palettes 1 and 2)"),
             ("part_icons.png", "part_icons.json", "fgt_parts", "FGT_TAG", "FGT_PARTS",
@@ -363,6 +368,10 @@ def convert_all(skip_missing=False):
     for other in ("fgt_digits", "fgt_fx"):
         if not np.array_equal(obj_pals[other], obj_pals["fgt_hud_obj"]):
             raise ConvertError(f"{other[4:]}.png and hud_obj.png must share one palette (OBJ palette 6)")
+    # (playtest 1) the splash is drawn in OBJ palette 7, which a race fills
+    # with the panels' palette (fgt_pause.asm fgpm_arm_far) and never changes
+    if not np.array_equal(obj_pals["fgt_splash"], panel_pal):
+        raise ConvertError("splash.png must be drawn in the panels' palette (the race's OBJ palette 7)")
     files["fgt_icons_pal.bin"] = obj_pals["fgt_icons"].tobytes()
     files["fgt_hud_obj_pal.bin"] = obj_pals["fgt_hud_obj"].tobytes()
     # the tuning sprites' four OBJ palettes, in CGRAM order: the badges, the
@@ -445,7 +454,8 @@ def roundtrip(files: dict, outdir: Path) -> list:
                                          ("fgt_icons", 4, "fgt_icons_pal.bin", "icons.png", 16),
                                          ("fgt_hud_obj", 4, "fgt_hud_obj_pal.bin", "hud_obj.png", 16),
                                          ("fgt_digits", 4, "fgt_hud_obj_pal.bin", "digits.png", 16),
-                                         ("fgt_fx", 4, "fgt_hud_obj_pal.bin", "fx.png", 16)):
+                                         ("fgt_fx", 4, "fgt_hud_obj_pal.bin", "fx.png", 16),
+                                         ("fgt_splash", 4, "fgt_ui_panels_pal.bin", "splash.png", 16)):
         tiles = decode_tiles(files[f"{stem}.bin"], bpp)
         pad = (-tiles.shape[0]) % cols
         if pad:

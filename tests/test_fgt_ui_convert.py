@@ -153,6 +153,7 @@ def test_font_is_96_glyphs_and_decodes_to_source(built):
     ("fgt_hud_obj", "hud_obj.png", "hud_obj.json", "FGT_HUD_"),
     ("fgt_digits", "digits.png", "digits.json", "FGT_"),
     ("fgt_fx", "fx.png", "fx.json", "FGT_FX_"),
+    ("fgt_splash", "splash.png", "splash.json", "FGT_FX_"),     # (playtest 1) the water splash
 ])
 def test_obj_sheet_sprites_are_addressed_the_snes_way(built, stem, png, js, prefix):
     tiles = planar_decode((built / f"{stem}.bin").read_bytes(), 4)
@@ -171,6 +172,17 @@ def test_obj_sheet_sprites_are_addressed_the_snes_way(built, stem, png, js, pref
         x0, y0 = (n % 16) * 8, (n // 16) * 8
         assert np.array_equal(art, a[y0:y0 + h, x0:x0 + w]), name
         assert art.any(), f"{name} is empty"
+
+
+def test_the_splash_is_drawn_in_the_panels_palette(built):
+    """(playtest 1) The water splash is OBJ palette 7 in a race, which the
+    pause menu fills with the panels' palette (fgt_pause.asm fgpm_arm_far)
+    and nothing changes: the sheet must be drawn in exactly that palette, and
+    use only its water colours (white, pale blue, the three blues, the dark
+    border blue) — the emulator test reads it back from CGRAM."""
+    assert Image.open(SRC / "splash.png").getpalette()[:48] == Image.open(SRC / "panels.png").getpalette()[:48]
+    a, _ = source_as_shown("splash.png")
+    assert set(np.unique(a)) <= {0, 4, 6, 7, 8, 9, 10}, sorted(set(np.unique(a)))
 
 
 def test_hud_and_digits_share_obj_palette_6_and_panels_have_their_equates(built):

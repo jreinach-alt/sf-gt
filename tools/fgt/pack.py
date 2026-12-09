@@ -208,6 +208,9 @@ ROBJ = {
     "DIGITS_89": ROBJ_FIX_TILE + 2 * 16,
     "DOT_PLAYER": ROBJ_FIX_TILE + 2 * 16 + 4,
     "DOT_RIVAL": ROBJ_FIX_TILE + 2 * 16 + 6,
+    "SPLASH": ROBJ_FIX_TILE + 2 * 16 + 8,   # (playtest 1) the water splash: four
+                                            # 16x16 frames in the cells beside
+                                            # digits 8/9 and the dots, blank before
     "FX": ROBJ_FIX_TILE + 4 * 16,           # the 64-tile effects sheet
     "HUD14": ROBJ_FIX_TILE + 8 * 16,        # the HUD sheet's rows 14 and 15
 }
@@ -278,9 +281,10 @@ def pack_race_obj(src: Path) -> list[str]:
     hud = (src / "fgt_hud_obj.bin").read_bytes()
     dig = (src / "fgt_digits.bin").read_bytes()
     fx = (src / "fgt_fx.bin").read_bytes()
+    spl = (src / "fgt_splash.bin").read_bytes()
     # (new tracks: the HUD sheet has a ninth cell row, the OFF COURSE banner)
-    if len(hud) != 288 * 32 or len(dig) != 96 * 32 or len(fx) != 64 * 32:
-        sys.exit("pack: the HUD, digit or effect sheet is not its stated size")
+    if len(hud) != 288 * 32 or len(dig) != 96 * 32 or len(fx) != 64 * 32 or len(spl) != 32 * 32:
+        sys.exit("pack: the HUD, digit, effect or splash sheet is not its stated size")
     hinc = (src / "fgt_hud_obj.inc").read_text()
 
     def tile(name):
@@ -299,8 +303,9 @@ def pack_race_obj(src: Path) -> list[str]:
     fix += dig[0:32 * 32]                                   # digits 0..7
     dots = sheet_tiles(hud, tile("DOT_PLAYER"), 4, 2)       # both dots
     d89 = sheet_tiles(dig, 32, 4, 2)                        # digits 8 and 9
-    for r in range(2):
-        fix += d89[r] + dots[r] + blank * 8
+    spr = sheet_tiles(spl, 0, 8, 2)                         # (playtest 1) the splash's
+    for r in range(2):                                      # four frames, where eight
+        fix += d89[r] + dots[r] + spr[r]                    # blank tiles a row were
     fix += fx
     fix += hud[224 * 32:256 * 32]
     assert len(dyn) == 2048 and len(fix) == 5120
