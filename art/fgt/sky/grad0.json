@@ -2,8 +2,8 @@
   "theme": "SUNSET BAY",
   "note": "evening coast: indigo zenith, rose mid-sky, gold on the sea horizon; warm haze over the far floor",
   "backdrop": [3, 2, 8],
-  "ground": [13, 20, 8],
-  "ground_note": "the grass of the track artist's checkpoint-1 SUNSET BAY (a daylight palette); re-set when the track palette is final",
+  "ground": [12, 19, 15],
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
   "stops": [
     [0, 0, 0, 1],
     [10, 2, 0, 4],

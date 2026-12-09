@@ -178,7 +178,10 @@ def test_the_strip_and_the_floor_meet_in_one_haze(converted, t):
     steps = [max(abs(a - b) for a, b in zip(u, v)) for u, v in zip(shown, shown[1:])]
     assert max(steps, default=0) <= 4, f"the strip changes by {max(steps)} units from one line to the next"
     luma = [2 * r + 5 * g + b for r, g, b in shown]
-    assert all(b <= a for a, b in zip(luma, luma[1:])), f"the strip's haze does not thin toward the floor: {luma}"
+    # (+2: each channel steps on its own line, so the weighted sum can tick
+    # up by a rounding where one channel falls and another rises)
+    assert all(b <= a + 2 for a, b in zip(luma, luma[1:])) and luma[-1] < luma[0], \
+        f"the strip's haze does not thin toward the floor: {luma}"
     floor = np.minimum(31, ground + grad[G.SEAM])
     seam = max(abs(int(a) - int(b)) for a, b in zip(shown[-1], floor))
     assert seam <= max(steps, default=0) + 1, \

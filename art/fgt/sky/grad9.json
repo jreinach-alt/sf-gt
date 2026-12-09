@@ -2,7 +2,7 @@
   "theme": "GREYWALL DAM",
   "note": "cold bright mountain light: a clean deep blue overhead going to a pale grey-white mist on the horizon; a cold haze over the far water and rock",
   "backdrop": [4, 10, 21],
-  "ground": [8, 11, 15],
+  "ground": [8, 12, 15],
   "stops": [
     [0, 0, 0, 0],
     [12, 1, 1, 1],
@@ -19,7 +19,7 @@
     [135, 0, 0, 0],
     [223, 0, 0, 0]
   ],
-  "ground_note": "every view on this lap is half water and half wall, so ground is midway between the reservoir (theme_dam.py `water` #184878) and the rock (`rock` #666a72): the seam at line 72 is half as wrong on either side as it would be with one of them",
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
   "fog": {"k": 0.85, "from": 0.15, "gamma": 1.2},
   "haze": {"white": 0.5, "top": 54, "gamma": 2.0, "lift": 1.8}
 }

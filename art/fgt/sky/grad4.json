@@ -2,7 +2,8 @@
   "theme": "SAKURA RING",
   "note": "dusk: indigo above, lavender mid-sky, peach-pink afterglow; rosy haze over the far floor",
   "backdrop": [5, 4, 13],
-  "ground": [6, 11, 7],
+  "ground": [15, 21, 12],
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
   "stops": [
     [0, 0, 0, 0],
     [12, 3, 1, 4],

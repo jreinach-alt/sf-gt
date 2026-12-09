@@ -2,7 +2,7 @@
   "theme": "RUNWAY 27",
   "note": "a clear noon over an airfield, the game's big sky: deep azure overhead paling to a white-blue horizon, two faint bands of high thin cloud in the gradient (lines 30 and 42); a light haze over the far concrete",
   "backdrop": [6, 13, 26],
-  "ground": [15, 18, 8],
+  "ground": [18, 20, 14],
   "stops": [
     [0, 0, 0, 0],
     [12, 1, 1, 0],
@@ -24,7 +24,7 @@
     [135, 0, 0, 0],
     [223, 0, 0, 0]
   ],
-  "ground_note": "ground is the airfield's grass (theme_airport.py `grass` #7c9440), the floor's dominant off-course colour",
-  "fog": {"k": 0.75, "from": 0.15, "gamma": 1.2},
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
+  "fog": {"k": 0.7, "from": 0.15, "gamma": 1.2},
   "haze": {"white": 0.5, "top": 54, "gamma": 2.0, "lift": 1.8}
 }

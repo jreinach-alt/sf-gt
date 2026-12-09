@@ -2,7 +2,7 @@
   "theme": "ICE MIRROR",
   "note": "crisp twilight over a frozen lake: indigo overhead, a long cold blue, and only in the last few lines above the horizon a thin band of rose and apricot afterglow; the far ice takes a little of that rose",
   "backdrop": [3, 4, 11],
-  "ground": [21, 22, 27],
+  "ground": [20, 21, 25],
   "stops": [
     [0, 0, 0, 0],
     [24, 1, 2, 4],
@@ -20,7 +20,7 @@
     [135, 0, 0, 0],
     [223, 0, 0, 0]
   ],
-  "ground_note": "ground is the lake's snow cover (glacier_art.py `snow` #a8b4dc), the floor's dominant off-course colour",
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
   "fog": {"k": 0.6, "from": 0.15, "gamma": 1.2},
   "haze_note": "twilight on ice: the haze is the afterglow's pink a little under white, so the far ice takes a blush and does not turn milky; the ice is already pale, so the haze stays near it",
   "haze": {"colour": [29, 22, 28], "top": 54, "gamma": 2.0, "lift": 1.2}

@@ -2,8 +2,8 @@
   "theme": "MAPLE KNOT",
   "note": "the end of an autumn day over flat farmland: deep teal overhead, a pale gold band, amber, then crimson on the horizon where the sun has gone down behind the trees; a hot haze over the far fields",
   "backdrop": [2, 5, 7],
-  "ground": [26, 19, 6],
-  "ground_note": "ground is the floor's grass (theme_autumn.py `grass` #d09830), its dominant off-road colour",
+  "ground": [22, 16, 7],
+  "ground_note": "the mean colour of the floor within 450 texels of the racing line, measured from the converted track (the seam haze, 2026-12-08): what the floor's far edge shows on average, so the strip's last line meets it",
   "stops": [
     [0, 0, 1, 2],
     [12, 0, 3, 4],
