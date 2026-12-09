@@ -485,7 +485,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `race_g` | 147, A minor (its last eight bars in B minor) | 4-bar intro + 133.8 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 133.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor (lifts to C minor and to D minor) | 4-bar intro + 196.2 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
-| `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
+| `race_j` | 141, A minor | 4-bar intro + 143.1 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
 | `race_k` | 154, A dorian → G major | 4-bar intro + 68.6 s loop | SEVEN ARCHES, the old town's cobbled street circuit (the cinematic jazz-funk song) |
 | `race_m` | 138, A minor | 1-beat pick-up + 55.7 s loop | NEON HARBOR, the night street circuit (the acid-techno song) |
 
@@ -715,24 +715,32 @@ music ("Sideslip Meridian"; `songs/race_j/CHANGES.md`). 140.8, straight sixteent
 fast surface over a floor that turns slowly. One sixteenth-note motion cell
 on a plucked pulse wave runs in every bar with the same rhythm, its low note
 coming round every third sixteenth against a kick on every beat; the bass
-plays off the beat and lands on each bar's root an eighth early. First the
-bass holds A for eight bars while the chord above it changes every two (A
+plays off the beat and lands on each bar's root an eighth early. The loop
+is 84 bars (the owner liked the first, 40-bar loop and asked for one a race
+hears about twice: its sections are all here, in their order, with 44 new
+bars between the slide and the last section). First the bass holds A for eight bars while the chord above it changes every two (A
 minor with a ninth, F, G, D minor) and one high string note, E, belongs to
 all four. Then the bass moves, F – C – D minor – G, under a French horn's
 main phrase. The long slide is twelve bars, twice six: the horn and the pad
 hold one note for four bars while the bass steps down under it (D over F – E –
 D – C, then, a minor third up with no preparation, F over A flat – G – F –
-E flat), each time ending on G with the fourth held and resolved; the
-back-beat drops out for the first six. The last twelve bars bring the pedal
-and the phrase back over a snare, open hats and off-beat electric-piano
-chords in fourths, then sit four bars on E with no third under a
-repeated-note pulse, and the bass pushes into bar 1. The echo is 112 ms,
-about one sixteenth, through a low-pass filter, on the horn, the pads, the
-cell and the back-beat; wetter through the slide. Its `win` (the cell over a
-bass rising F – G to A, the horn holding E while the fourth falls to the
-MAJOR third) and `lose` (the cell stops after a bar; a held E over a bass
-sinking A – G – F to an unresolved D minor) are in the same key and tempo on
-the same voices.
+E flat), each time ending on G with the fourth held and resolved. The new
+bars: a second phrase for the horn, starting on the beat with its long note,
+over a two-chord vamp (D minor and A minor), then again with the tag's pulse
+voice answering in its rests; eight bars of open water, the kick gone for
+four of them and the bass holding F under F – G – A minor; the main phrase
+note for note over other chords (A minor – E minor – F – G), answered; and a
+twelve-bar climb, the bass stepping UP D – E – F – G under the held E while
+the horn rises with it in notes of two bars, ending on the slide's G with its
+fourth and a snare roll. The last twelve bars are the first loop's: the pedal
+and the phrase over a snare, open hats and off-beat electric-piano chords in
+fourths, four bars on E with no third under a repeated-note pulse, and the
+bass pushing into bar 1. The echo is 112 ms, about one sixteenth, through a
+low-pass filter, on the horn, the pads, the cell and the back-beat; wetter
+through the slide and the open water. Its `win` (the cell over a bass rising
+F – G to A, the horn holding E while the fourth falls to the MAJOR third) and
+`lose` (the cell stops after a bar; a held E over a bass sinking A – G – F to
+an unresolved D minor) are in the same key and tempo on the same voices.
 
 **`race_k`** — SEVEN ARCHES (written as "OLD TOWN COBBLESTONE": the low-grip
 street circuit that opens onto a marble plaza), in the manner of 1970s–80s
@@ -815,7 +823,7 @@ built. It was used for technique only; no note of any analysed piece is used.
   volume 34, feedback 50, through the same low-pass and only on its slow
   parts; its `CHANGES.md` says why and what the one-line way back is.
   `race_j` (ICE MIRROR) follows the rule: 112 ms, volume 30, 40 through its
-  long slide, feedback 56, a low-pass filter.)
+  long slide and its open water, feedback 56, a low-pass filter.)
 - **Vibrato is small, slow and late.** On every lead of the nine looping
   songs: 16 cents, starting 228–238 ms into the note, at 3.4–4.0 Hz (a whole
   number of driver ticks, so it follows the song) — after the reference lead

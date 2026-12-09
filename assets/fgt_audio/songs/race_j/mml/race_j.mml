@@ -4,9 +4,10 @@
 #ZenLen 192
 #Timer 71
 
-; GLACIER ICE LAKE, the frozen lake: long sweeping turns taken sideways.  A race song in
-; the manner of late-1990s atmospheric electronic dance-pop and electronic instrumental
-; film music.  140.8 BPM, straight sixteenths, A natural minor.
+; ICE MIRROR (GLACIER ICE LAKE while it was being built), the frozen lake: long sweeping
+; turns taken sideways.  A race song in the manner of late-1990s atmospheric electronic
+; dance-pop and electronic instrumental film music.  140.8 BPM, straight sixteenths, A
+; natural minor.
 ;
 ; The idea: a fast surface over a floor that turns slowly.  One sixteenth-note motion
 ; cell runs in every bar with the same rhythm (its low note comes round every third
@@ -14,8 +15,9 @@
 ; and pushes into each bar an eighth early; the harmony moves once every one to eight
 ; bars.
 ;
-; 4-bar intro (the cell, the bass and a pad on the A pedal; kick from bar 3), then a
-; 40-bar loop (68.2 s):
+; 4-bar intro (the cell, the bass and a pad on the A pedal; kick from bar 3), then an
+; 84-bar loop (143.1 s).  A, B, C and D with its tag are the first version's 40-bar loop;
+; E to H were written between C and D when the loop was extended:
 ;   A   8 bars  "glide": the bass holds A; above it Am(add9) - F/A - G/A - Dm/A, two
 ;               bars each, one pad note (E) common to all four.  The horn enters in
 ;               bar 5, low and sparse
@@ -26,19 +28,33 @@
 ;               note is a sixth, a seventh, the root and a ninth in turn; then G with
 ;               the fourth held and resolved.  The second six are the same a minor
 ;               third up (A flat - G - F - E flat under a held F), unprepared, and
-;               land on the same G, which falls home to A minor.  A wetter echo; no
-;               back-beat in the first six, the clap back for the second, a snare
-;               roll in the last bar
+;               land on the same G.  A wetter echo; no back-beat in the first six,
+;               the clap back for the second, a snare roll in the last bar
+;   E   8 bars  "second line": a two-chord vamp, Dm(9) and Am(7), two bars each, a
+;               snare on two and four.  The horn's second phrase starts ON the beat
+;               with its long note: the first half falls, the second rises
+;   E2  8 bars  the second line again, answered in its rests by the tag's pulse
+;               voice; its second half a step lower over F and G; open hats
+;   F   8 bars  "open water": the kick stops for four bars.  The bass holds F under
+;               F - G/F - Am/F - G/F, a wetter echo; then the kick, and two long horn
+;               notes a step apart
+;   G   8 bars  "carve again": the main phrase, note for note, over other chords
+;               (Am - Em - F - G), each half answered by the pulse
+;   H  12 bars  "climb": the bass steps UP, D - E - F - G, two bars each, under the
+;               held pad note; the horn climbs with it in notes of two bars, each
+;               arriving a beat early; then G with the fourth held and resolved, as
+;               the slide ends, and a snare roll
 ;   D  12 bars  "pull out": the pedal again (Am - Dm/A - F/A - G/A) and the main
 ;               phrase, its second half reaching a fifth, over a snare, open hats
 ;               and off-beat chord stabs; then four bars on E with no third, a
 ;               repeated-note pulse, and the bass pushing into bar 1
 ;
-; A lead (French horn; the pulse tag of the last four bars)   B bass, off the beat (dry)
+; A lead (French horn; the pulse voice of the answers and the tag)   B bass, off the beat (dry)
 ; C kick, four on the floor (dry)   D hats, clap / snare, short crashes
 ; E pad: the held colour note   F the motion cell (the game's pulse wave, plucked)
-; G a second pad note a fourth, fifth or ninth from E's (through the slide it glides
-; from each note to the next); in D the chord stabs   H shaker, claps, long crashes
+; G a second pad note a fourth, fifth or ninth from E's (through the slide and the
+; climb it glides from each note to the next); in D the chord stabs
+; H shaker, claps, long crashes
 ; (G and H are ducked by sound effects -- the engine note holds one of them for the
 ; whole race -- so nothing structural is on them: the cell and channel E's pad note
 ; spell every chord without G.)
@@ -89,6 +105,15 @@
 !mGm7 @pl o3 g16 o4 d16 g16 o3 g16 o4 d16 g16 o3 g16 o4 d16 b-16 o3 g16 o4 d16 g16 o3 g16 o4 d16 g16 b-16
 !mFm @pl o3 f16 o4 c16 f16 o3 f16 o4 c16 f16 o3 f16 o4 c16 a-16 o3 f16 o4 c16 f16 o3 f16 o4 c16 f16 a-16
 !mEb @pl o3 e-16 b-16 o4 e-16 o3 e-16 b-16 o4 e-16 o3 e-16 b-16 o4 g16 o3 e-16 b-16 o4 e-16 o3 e-16 b-16 o4 e-16 g16
+!mDm9 @pl o3 a16 o4 f16 a16 o3 a16 o4 f16 a16 o3 a16 o4 f16 o5 e16 o3 a16 o4 f16 a16 o3 a16 o4 f16 a16 o5 e16
+!mAm7 @pl o3 g16 o4 e16 g16 o3 g16 o4 e16 g16 o3 g16 o4 e16 o5 c16 o3 g16 o4 e16 g16 o3 g16 o4 e16 g16 o5 c16
+!mGF @pl o3 f16 o4 d16 g16 o3 f16 o4 d16 g16 o3 f16 o4 d16 b16 o3 f16 o4 d16 g16 o3 f16 o4 d16 g16 b16
+!mAmF @pl o3 f16 o4 e16 a16 o3 f16 o4 e16 a16 o3 f16 o4 e16 o5 c16 o3 f16 o4 e16 a16 o3 f16 o4 e16 a16 o5 c16
+!mEm7b @pl o3 g16 o4 e16 g16 o3 g16 o4 e16 g16 o3 g16 o4 e16 b16 o3 g16 o4 e16 g16 o3 g16 o4 e16 g16 b16
+!mEm @pl o3 b16 o4 e16 g16 o3 b16 o4 e16 g16 o3 b16 o4 e16 b16 o3 b16 o4 e16 g16 o3 b16 o4 e16 g16 b16
+!mFh @pl o4 c16 f16 a16 c16 f16 a16 c16 f16 o5 c16 o4 c16 f16 a16 c16 f16 a16 o5 c16
+!mGh @pl o4 d16 g16 b16 d16 g16 b16 d16 g16 o5 d16 o4 d16 g16 b16 d16 g16 b16 o5 d16
+!mGs4h @pl o4 d16 g16 o5 c16 o4 d16 g16 o5 c16 o4 d16 g16 o5 d16 o4 d16 g16 o5 c16 o4 d16 g16 o5 c16 d16
 !mAm @pl o3 a16 o4 e16 a16 o3 a16 o4 e16 a16 o3 a16 o4 e16 o5 c16 o3 a16 o4 e16 a16 o3 a16 o4 e16 a16 o5 c16
 !mEs4 @pl o4 e16 a16 b16 e16 a16 b16 e16 a16 o5 e16 o4 e16 a16 b16 e16 a16 b16 o5 e16
 !mE7s4 @pl o4 e16 a16 b16 e16 a16 b16 e16 a16 o5 d16 o4 e16 a16 b16 e16 a16 b16 o5 d16
@@ -100,6 +125,9 @@
 !ha @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16
 !hb V152 @cr s1,4 V248 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16
 !hf @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @c s0,8 @s s0,16 s0,16 E0
+; the same with the snare (E, the climb)
+!hn @g s0,8 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16
+!hm V152 @cr s1,4 V248 E1 @s s0,8 E0 @h s0,16 @g s0,16 @g s0,8 @h s0,16 @g s0,16 E1 @s s0,8 E0 @h s0,16 @g s0,16
 ; the slide: no back-beat, eighths only
 !hs [@g s0,8 @h s0,8]4
 !ht V152 @cr s1,4 V248 [@g s0,8 @h s0,8]3
@@ -119,12 +147,22 @@
 A V72 p58 E1
 A r1 r1 r1 r1
 A L
-A @horn V72 Q8 MP16,8,26
-A r1 r1 r1 r1 r2^8 o4 e8 g8 a2.^8 g4 f1^2 r2
+A @horn V72 Q8 MP16,8,26 r1 r1 r1 r1 r2^8 o4 e8 g8 a2.^8 g4 f1^2 r2
 A V54 r4 a4. o5 c2.^8 o4 b4 g1^2 r2. r4 a4. o5 d2.^8 c4 o4 b1^2 r2.
 A V44 o5 d1^1^1^2 e4 d4 c1 o4 b2^8 r4.
 A o5 f1^1^1^2 g4 f4 {f d}8 & d4. c2 o4 b2^8 r4.
-A V54 r4 a4. o5 c2.^8 o4 b4 a1^2 r2. r4 a4. o5 e2.^8 d4 o4 b1^2 r2.
+A V52 o5 e2.^8 d8 c4 o4 a1^4 r1 r2 o5 d2.^8 e8 f4 e1^4 r1 r2
+A @horn V52 Q8 MP16,8,26 o5 e2.^8 d8 c4 o4 a1^4 r4
+A MP0 @tag V84 Q6 o5 e8 e8 e8 d8 c4 r2
+A @horn V52 Q8 MP16,8,26 o5 c2.^8 d8 e4 d1^4 r4
+A MP0 @tag V84 Q6 o5 d8 d8 d8 c8 o4 b4 r2
+A @horn V54 Q8 MP16,8,26 r1 r1 r1 r1 r2 o5 c1 d1^2. r2.
+A @horn V54 Q8 MP16,8,26 r4 o4 a4. o5 c2.^8 o4 b4 g1^2 r8
+A MP0 @tag V84 Q6 o4 b8 b8 b8 o5 d8 r8
+A @horn V54 Q8 MP16,8,26 r4 o4 a4. o5 d2.^8 c4 o4 b1^2 r8
+A MP0 @tag V84 Q6 o5 d8 d8 d8 o4 b8 r8
+A @horn V48 Q8 MP16,8,26 o4 a1^2. b1^1 o5 c1^1 d1^1^4 c1^1 o4 b1^2 r2
+A V54 r4 o4 a4. o5 c2.^8 o4 b4 a1^2 r2. r4 a4. o5 e2.^8 d4 o4 b1^2 r2.
 A MP0 @tag V100 Q6
 A o4 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 b8 o5 d8 d8 d8 d8 d8 d8 d8 d8 d8 d8 d8 d8 r2
 
@@ -152,6 +190,40 @@ B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 g16 f8
 B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 f16 e-8
 B r8 o2 e-16 e-16 r8 o3 e-16 o2 e-16 r8 e-8 r16 f16 g8
 B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 f16 g8
+B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 e16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 e16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 f16 g8
+B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 f16 g8
+B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 g16 f8
+B [r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 e16 f8]7
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 a8
+B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 f16 e8
+B r8 o2 e16 e16 r8 o3 e16 o2 e16 r8 e8 r16 d16 e8
+B r8 o2 e16 e16 r8 o3 e16 o2 e16 r8 e8 r16 e16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 e16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 f16 g8
+B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 f16 g8
+B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 e16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 c16 d8
+B r8 o2 d16 d16 r8 o3 d16 o2 d16 r8 d8 r16 d16 e8
+B r8 o2 e16 e16 r8 o3 e16 o2 e16 r8 e8 r16 d16 e8
+B r8 o2 e16 e16 r8 o3 e16 o2 e16 r8 e8 r16 e16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 e16 f8
+B r8 o2 f16 f16 r8 o3 f16 o2 f16 r8 f8 r16 f16 g8
+B [r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 f16 g8]5
 B r8 o2 g16 g16 r8 o3 g16 o2 g16 r8 g8 r16 g16 a8
 B [r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 g16 a8]7
 B r8 o2 a16 a16 r8 o3 a16 o2 a16 r8 a8 r16 f16 e8
@@ -164,6 +236,10 @@ C L
 C [!k1 !k1 !k1 !k2 ]2
 C [!k1 !k1 !k1 !k2 ]2
 C [!k1 ]5 !k2 [!k1 ]5 !k2
+C [!k1 !k1 !k1 !k2 ]4
+C r1 r1 r1 r1 !k1 !k1 !k1 !k2
+C [!k1 !k1 !k1 !k2 ]2
+C [!k1 ]11 !k2
 C [!k1 !k1 !k1 !k2 ]3
 
 D V248 p76
@@ -172,6 +248,11 @@ D L
 D !hb [!ha ]6 !hf
 D [!ha ]7 !hf
 D !ht [!hs ]5 !hb [!ha ]4 !hr
+D !hm [!hn ]7
+D [!ho ]7 !hq
+D [!hi ]4 [!hs ]3 !hj
+D !hb [!ha ]6 !hf
+D !hb [!ha ]3 [!hn ]4 [!ho ]3 !hr
 D !hp [!ho ]6 !hq !hp !ho !ho !hq
 
 E @pad V32 p86 E1
@@ -183,6 +264,13 @@ E \evol 40
 E o4 d1^1^1^1 & d1^1
 E o4 f1^1^1^1 & d1^1
 E \evol 30
+E o5 c1^1^1^1 & c1^1^1^1
+E o5 c1^1^1^1 & c1^1 & d1^1
+E \evol 40
+E o4 g1^1^1^1^1^1^1^1
+E \evol 30
+E V32 o5 e1^1^1^1 & e1^1^1^1
+E o5 e1^1^1^1^1^1^1^1 & e1^1^1^1
 E V32 o5 e1^1^1^1 & e1^1^1^1
 E V40 o4 a1^1^1^1
 
@@ -192,6 +280,11 @@ F L
 F [!mAm9 ]2 [!mFA ]2 [!mGA ]2 [!mDmA ]2
 F [!mF9 ]2 [!mC ]2 !mDm !mDm6 [!mG ]2
 F !mF !mEm7 !mDml !mCl !mGs4 !mGl !mAb !mGm7 !mFm !mEb !mGs4 !mGl
+F [!mDm9 ]2 [!mAm7 ]2 [!mDm9 ]2 [!mAm7 ]2
+F [!mDm9 ]2 [!mAm7 ]2 [!mF9 ]2 [!mG ]2
+F [!mF9 ]2 [!mGF ]2 [!mAmF ]2 [!mGF ]2
+F [!mAm7 ]2 [!mEm7b ]2 [!mF9 ]2 [!mG ]2
+F [!mDm ]2 [!mEm ]2 [!mFh ]2 [!mGh ]2 [!mGs4h ]2 [!mGh ]2
 F [!mAm ]2 [!mDmA ]2 [!mFA ]2 [!mGA ]2 [!mEs4 ]2 [!mE7s4 ]2
 
 G @pad V26 p30 E1
@@ -201,6 +294,11 @@ G @pad V26 o4 b1^1 & o5 c1^1 & o4 b1^1 & a1^1
 G o5 d1^1^1^1 & d1^1^1^1
 G o4 a2. & {a g}4 & g2. & {g f}4 & f2. & {f e}4 & e1 & o5 c1 & o4 b1
 G o5 c2. & {c < b-}4 & b-2. & {b- a-}4 & a-2. & {a- g}4 & g1 & o5 c1 & o4 b1
+G o4 a1^1 & g1^1 & a1^1 & g1^1
+G o4 a1^1 & g1^1 & a1^1 & g1^1
+G o5 c1^1 & d1^1 & e1^1 & d1^1
+G o4 a1^1 & b1^1 & a1^1 & b1^1
+G o4 f1^2. & {f g}4 & g1^2. & {g a}4 & a1^2. & {a b}4 & b1^1 & o5 c1^1 & o4 b1^1
 G @q V130
 G r8. o3 d8 r16 d8 r8. d8 r16 d8 r8. o3 d8 r16 d8 r8. d8 r16 d8
 G r8. o4 d8 r16 d8 r8. d8 r16 d8 r8. o4 d8 r16 d8 r8. d8 r16 d8
@@ -215,4 +313,9 @@ H L
 H V96 @cr s2,1 V120 r1 r1 r1 [!sh ]4
 H [!sh ]8
 H V96 @cr s2,1 V120 [r1]5 [!sh ]6
+H V96 @cr s2,1 V120 [!sh ]7
+H [!sc ]8
+H [r1]4 [!sh ]4
+H V96 @cr s2,1 V120 [!sh ]7
+H [!sh ]4 [!sc ]8
 H V96 @cr s2,1 V120 [!sc ]7 [!sh ]4
