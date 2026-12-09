@@ -12,8 +12,12 @@ bass line, drum pattern or progression-with-melody of any existing piece is used
 riff, bass-ostinato and counter-line phrases are exported as scale degrees and durations in
 `mml/*.melody.json`, for a melody and riff similarity check.
 
-**A preview. Nobody has listened to it.** Everything below is a measurement made with the real
-driver or the emulator, or what the writing is meant to do.
+**A preview.** The owner has played the first version (a 42-bar loop of 68.5 s, preview ROM
+`1abd9d5b`) on the circuit, which the game calls Runway 27, and likes it; a race there takes four
+to six minutes, so the loop is now **82 bars, 133.8 s**: the 42 bars the owner approved, then 40
+bars of new material ("The extension" below). Nobody has listened to the extension. Everything
+below is a measurement made with the real driver or the emulator, or what the writing is meant
+to do.
 
 **The circuit is not in the game yet.** For the preview ROM only, circuit 3, RED MESA, plays
 `race_g` (`fgt_track_song`, `game/forge_gt/main.asm`), so the song is heard in a real race under
@@ -24,7 +28,8 @@ back to `race_c`.
 ## The song
 
 147.06 BPM (tick 8.5 ms), straight sixteenths, A minor: dorian in the cones (the D9 chord and the
-lead's F sharp), the flat VI and flat VII in the lift. A 4-bar intro, then a 42-bar loop (68.5 s).
+lead's F sharp), the flat VI and flat VII in the lift; the last eight bars are in B minor. A 4-bar
+intro, then an 82-bar loop (133.8 s).
 
 | section | bars | starts at (first pass) | what happens |
 |---|---|---|---|
@@ -34,12 +39,41 @@ lead's F sharp), the flat VI and flat VII in the lift. A 4-bar intro, then a 42-
 | A2 runway | 8 | 0:33 | the hook again; the bass in a gallop, the arpeggio in sixteenths, the chug with an octave on the fourth beat, a second guitar a third to a sixth under the lead |
 | C lift | 6 | 0:46 | F – G – Am – F(♯11) – G – E7 altered: the lead in long notes climbing in thirds, the guitar's roots left to ring, held electric-piano chords, open hats off the beat; the sixth bar is three hits (3 + 3 + 2) and a walk up |
 | D break | 4 | 0:55 | the riff again, thinned: bass and drums, then the guitar and the chords; four short lead phrases, bent notes, no runs |
-| A3 runway | 8 | 1:02 | the hook with everything; the last bar walks up E – F♯ – G – G♯ under a one-bar fill |
-| (loop) | | 1:15 | back to A1 on a crash |
+| A3 runway | 8 | 1:02 | the hook with everything; in its last bar the bass walks down A – G – F – E to the next section's D |
+| E second theme | 8 | 1:15 | NEW. A second tune for the lead, lower and on the beat (a dotted long–short–long figure, where the hook is pick-ups into a long note), over Dm7 – G6 – C6 – Fmaj9 – Dm7 – G6 – Bm7♭5/E – E7 altered; the bass in root-and-octave eighths, a muted guitar on single notes off the beat, electric-piano comping, open hats off the beat, a second guitar under the tune |
+| F cones, the hook's cells | 8 | 1:28 | NEW. The riff; the lead plays the hook's own cells clipped short (the first three notes, then the answer two beats late), and the electric piano answers in the gaps with D9 and Am7; the bass breaks into a fill in bar 4 and walks up A – B – C to D in bar 8 |
+| E2 second theme | 8 | 1:41 | NEW. The second theme again; its second half is new, climbing in thirds over F – G – Am and coming home to A |
+| G breakdown | 8 | 1:54 | NEW. The bass alone on the riff with kick and hats (two bars); the muted guitar and the snare join; then the chords and the lead, in new short cells; the last bar is three hits on F♯7 altered and a chromatic walk G♯ – A – A♯ |
+| A4 runway, in B minor | 8 | 2:07 | NEW. The hook a tone higher with everything (its top note is A5); its last bar is on E, the bass and rhythm guitar walking up E – F♯ – G – G♯ under a one-bar fill |
+| (loop) | | 2:20 | back to A1, in A minor, on a crash |
 
-The loop ends on the dominant's walk-up and restarts on the hook's downbeat with the whole band.
-The lead, the arpeggio and the hats are out by the third beat of the last bar; the bass and the
-rhythm guitar walk up to the bar line and the fill runs to it.
+The loop ends on the dominant's walk-up and restarts on the hook's downbeat with the whole band:
+from the B minor statement the last bar's E is the way down a tone (B minor – E – A minor). The
+lead, the arpeggio and the hats are out by the third beat of the last bar; the bass and the rhythm
+guitar walk up to the bar line and the fill runs to it.
+
+### The extension (bars 43 to 82 of the loop)
+
+Kept, note for note: the intro and the first 41 bars (A1, B, A2, C, D, A3), their sounds, tempo,
+key and voice plan, and both stings (which quote the hook's first cell, unchanged). Changed in the
+old material: A3's last bar only. It was the loop's turnaround; it now leads on, and the same
+turnaround closes the new last section.
+
+New:
+
+- **a second theme** (E, E2), in the chords the first half never visits (iv – ♭VII – ♭III – ♭VI,
+  then ii – V back), a third groove beside the runway's and the cones': octave bass, off-beat
+  open hats, comping. It is the contrast, so the hook is fresh when it returns;
+- **the hook's cells as funk calls** (F), over the riff, with the piano answering;
+- **a breakdown and rebuild** on the slap bass (G);
+- **a key move**: the last statement of the hook is a tone up, in B minor, set up by its own
+  altered dominant and left through E. The style's own habit for a final statement; the lead's
+  top note there is A5, the cap the style guide gives.
+
+The hook is still what carries the loop: four full statements (32 bars) and the eight bars built
+from its cells, of 82. The bass, rhythm-guitar, arpeggio and pad bars of the B minor statement are
+the A minor bars played through the driver's transpose, so they cost no song data; the lead and
+the second guitar are written out (the driver's vibrato cannot be transposed).
 
 What comes from the style guide's data and what was supplied from genre practice: the guide gives
 the hook-led form, the long lead notes over a sixteenth-note engine, the minor-modal vamp over a
@@ -47,7 +81,9 @@ pedal with open chords, the stop bar, the altered turnaround, the six-bar lift. 
 no drums, no bass under the guitar-rock scores, no pads and no effects. Supplied here: both drum
 grooves (a straight back-beat with pushed kicks on the runway; a kick locked to the riff's
 syncopation in the cones) and their fills; the slap bass's pedal, gallop and riff; the chug, the
-arpeggio and the electric-piano stabs; the organ pad; the echo.
+arpeggio and the electric-piano stabs; the organ pad; the echo. In the extension, the same again:
+the second theme's drum groove, octave bass, muted-guitar figure and comping, the bass's fills, and
+the breakdown's order of entries.
 
 ## The voices
 
@@ -79,10 +115,10 @@ define them, so the bank stores them once.
 | B | slap bass |
 | C | kick, snare, toms |
 | D | hats, crashes, the noise open hat |
-| E | rhythm guitar: the chug (runway), the riff (cones, break), ringing roots (lift) |
-| F | the clean arpeggio (runway); electric-piano chords (intro, cones, lift, break) |
-| G | a second guitar under the lead (A2, lift, A3) |
-| H | organ pad (runway, lift); claps on two and four (cones, break) |
+| E | rhythm guitar: the chug (runway), the riff (cones, break, breakdown), ringing roots (lift), muted single notes off the beat (second theme) |
+| F | the clean arpeggio (runway); electric-piano chords (intro, cones, lift, break, the second theme's comping) |
+| G | a second guitar under the lead (A2, lift, A3, the second theme, A4) |
+| H | organ pad (runway, lift, second theme); claps on two and four (cones, break, breakdown) |
 
 Sound effects take H first and then G, and mute the song there; the engine holds one of them for
 the whole race, and events, surface loops and the rivals' voice share the other. So **nothing
@@ -117,18 +153,21 @@ tempo change (the bank tool times a sting from its ticks).
 ```
 $ python3 tools/fgt/audio_banks.py check songs/race_g songs/race_g:win_race_g songs/race_g:lose_race_g --effects race
 song         common      song    echo     free
-race_g        38140      3868   12288     6912
+race_g        38140      6502   12288     4278
 win_race_g    38140       686   12288    10094
 lose_race_g    38140       206   12288    10574
 (free = 65536 - driver 4328 - common - song - echo; the least allowed is 512)
 the effects take 16199 B of common data; the bank's songs' own samples (with their instrument entries) take 21941 B
-with the bank's largest song data + echo (16156 B) and the 512 B margin there is room for 28341 B of the songs' own samples; +6400 B
+with the bank's largest song data + echo (18790 B) and the 512 B margin there is room for 25707 B of the songs' own samples; +3766 B
 tad-compiler check: Project is valid and will fit in audio-RAM
 FITS
 ```
 
-In ROM the new bank adds 5,250 B (42,899 B compiled: its drums, its guitars, its chord samples and
-the effects are bytes other banks already hold). The export is 119,817 B in ROM; the cartridge's
+The extension is 2,634 B of song data (3,868 B to 6,502 B; the 42-bar loop left 6,912 B free, the
+82-bar loop leaves 4,278 B). Nothing was traded for it: no sample dropped, the echo as it was.
+
+In ROM the new bank adds 7,884 B (45,533 B compiled: its drums, its guitars, its chord samples and
+the effects are bytes other banks already hold). The export is 122,451 B in ROM; the cartridge's
 size and mapping are unchanged.
 
 ## Measured (the real driver, `fgt-render`, from the bank project the tool builds)
@@ -142,8 +181,13 @@ Mono sum, one loop. "Lead over band": channel A alone against channels B–H, A-
 | A2 runway | −19.9 | −24.3 | −27.5 | −12.3 | −0.5 |
 | C lift | −19.4 | −24.5 | −26.9 | −12.0 | +1.3 |
 | D break | −21.4 | −26.6 | −28.8 | −11.7 | +2.0 |
-| A3 runway | −20.0 | −24.4 | −27.6 | −12.3 | −0.4 |
-| the loop | −20.4 | −25.2 | −28.1 | −12.2 | +0.2 |
+| A3 runway | −19.9 | −24.3 | −27.6 | −12.3 | −0.5 |
+| E second theme | −19.6 | −24.5 | −27.0 | −13.4 | +1.3 |
+| F cones, the hook's cells | −21.5 | −27.1 | −31.0 | −12.4 | −1.4 |
+| E2 second theme | −19.7 | −24.5 | −26.9 | −13.1 | +1.1 |
+| G breakdown | −21.9 | −28.5 | −33.0 | −11.6 | −2.6 |
+| A4 runway, in B minor | −20.1 | −23.9 | −26.9 | −11.7 | 0.0 |
+| the loop | −20.4 | −25.3 | −28.2 | −12.4 | +0.2 |
 
 Against the six race songs of int29, measured the same way (channel A against the rest, one
 loop):
@@ -156,17 +200,18 @@ loop):
 | race_d | −20.1 | −5.6 | −26.4 | −28.1 | −6.3 | −7.6 / +3.3 |
 | race_e | −20.8 | −4.6 | −26.4 | −29.3 | −11.5 | −8.1 / +0.1 |
 | race_f | −21.5 | −5.3 | −25.1 | −27.6 | −7.2 | −5.2 / +1.0 |
-| **race_g** | **−20.4** | **−5.0** | **−25.2** | **−28.1** | **−12.2** | **−4.9 / +0.2** |
+| **race_g** | **−20.4** | **−4.6** | **−25.3** | **−28.2** | **−12.4** | **−4.8 / +0.2** |
 
 The lead guitar has less of its energy above 3 kHz than any other guitar, trumpet or saxophone
 lead in the game (only `race_b`'s French horn is rounder), and it sits level with the band,
 A-weighted, where the others' leads are 1.0 to 3.3 dB over it (`race_e`'s +0.1). Its top note is
-G5: an eighth and a quarter note in the hook, one half note in the lift.
+G5 (an eighth and a quarter note in the hook, one half note in the lift) until the B minor
+statement, where the same two notes are A5; the second theme sits lower, F4 to E5.
 
-The loop peaks at −5.0 dBFS, no clipped sample. The second pass measures the same RMS as the first
+The loop peaks at −4.6 dBFS, no clipped sample. The second pass measures the same RMS as the first
 to 0.01 dB (the echo does not build up). Every written note of a sixteenth or longer in the lead,
 the bass, both guitars, the arpeggio and the pad was pitch-checked against the score in the render
-(1,273 notes read, the worst 7 cents off).
+(2,213 notes read, the worst 8 cents off), the transposed bars at their sounding pitch.
 
 A music voice always has a live envelope, the stop bars included (the bass, the chord and a crash
 ring through them): the game's tests find "the driver stopped the song" by all six music voices

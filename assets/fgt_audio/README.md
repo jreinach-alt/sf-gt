@@ -482,7 +482,7 @@ All original. Tempo is in quarter-note beats per minute.
 | `results` | 145, C mixolydian | 19.9 s loop | rock tally loop |
 | `race_e` | 156, D major | 4-bar intro + 79.9 s loop | forest and mountain road (the guitar-pop song) |
 | `race_f` | 176, G major → A major | 4-bar intro + 82.1 s loop | short fast ring (the J-pop song) |
-| `race_g` | 147, A minor | 4-bar intro + 68.5 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
+| `race_g` | 147, A minor (its last eight bars in B minor) | 4-bar intro + 133.8 s loop | runway straights and cone weaving (the guitar-rock-over-funk song) |
 | `race_h` | 160.6, G mixolydian | 4-bar intro + 68.7 s loop | MAPLE KNOT, the flat autumn ring of hairpins (the riff-rock song) |
 | `race_i` | 137, A minor → C minor | 4-bar intro + 70.1 s loop | GREYWALL DAM, a dam road beside a reservoir (the mechanical-pop song) |
 | `race_j` | 141, A minor | 4-bar intro + 68.2 s loop | ICE MIRROR, the frozen lake (the atmospheric electronic song) |
@@ -623,8 +623,15 @@ and electric-piano chords in its gaps, its eighth bar a stop. Then the hook
 again with a second guitar under it; a six-bar lift, F – G – Am – F(♯11) –
 G – E7 altered, in long notes with open hats off the beat; four bars of the
 riff thinned to bass and drums under a few lead phrases; and the hook with
-everything, its last bar a walk up under a one-bar fill onto the top of the
-loop. Its `win` (the hook's first cell, a walk up, one hit on A major with
+everything. That is the 42 bars the owner approved; the loop was then
+extended to 82 bars (133.8 s) for races of four to six minutes, with new
+material: a second theme, lower and on the beat, over Dm7 – G6 – C6 – Fmaj9
+and a ii – V home, the bass in octaves and the hats open off the beat; the
+riff again with the hook's own cells clipped short and the piano answering;
+the second theme with a new second half; a breakdown to the slap bass alone
+and a rebuild that ends on F♯7 altered; and the hook a tone up, in B minor,
+whose last bar is E, a walk up under a one-bar fill onto the top of the loop
+in A minor. Its `win` (the hook's first cell, a walk up, one hit on A major with
 the ninth, left to ring) and `lose` (one bare hit, then open G and F chords
 over a bass falling by semitones to A minor, the lead on one low line) are
 written in the same key and tempo on the same voices.
