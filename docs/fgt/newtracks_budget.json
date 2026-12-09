@@ -70,76 +70,6 @@
   "rom": "c661784c7ad849bf7268108888225872"
  },
  {
-  "event": 10,
-  "hard": true,
-  "lines": 262,
-  "frames": 14173,
-  "dropped": [],
-  "blank": [],
-  "worst": 237,
-  "nmi_last": 255,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 256,
-    "lines": 237,
-    "ticks": 1,
-    "start": 31,
-    "ticks+sound": 76,
-    "camera+stream": 20,
-    "hud+cars": 85,
-    "scroll+hud": 17,
-    "effects": 4
-   },
-   {
-    "frame": 1298,
-    "lines": 236,
-    "ticks": 1,
-    "start": 33,
-    "ticks+sound": 67,
-    "camera+stream": 46,
-    "hud+cars": 70,
-    "scroll+hud": 14,
-    "effects": 2
-   },
-   {
-    "frame": 255,
-    "lines": 232,
-    "ticks": 1,
-    "start": 31,
-    "ticks+sound": 87,
-    "camera+stream": 2,
-    "hud+cars": 85,
-    "scroll+hud": 17,
-    "effects": 6
-   },
-   {
-    "frame": 708,
-    "lines": 232,
-    "ticks": 1,
-    "start": 32,
-    "ticks+sound": 75,
-    "camera+stream": 28,
-    "hud+cars": 72,
-    "scroll+hud": 17,
-    "effects": 4
-   },
-   {
-    "frame": 1134,
-    "lines": 232,
-    "ticks": 1,
-    "start": 33,
-    "ticks+sound": 76,
-    "camera+stream": 28,
-    "hud+cars": 71,
-    "scroll+hud": 17,
-    "effects": 3
-   }
-  ],
-  "kind": "prof",
-  "rom": "c661784c7ad849bf7268108888225872"
- },
- {
   "event": 6,
   "hard": false,
   "lines": 262,
@@ -490,76 +420,6 @@
   "rom": "c661784c7ad849bf7268108888225872"
  },
  {
-  "event": 8,
-  "hard": true,
-  "lines": 262,
-  "frames": 13709,
-  "dropped": [],
-  "blank": [],
-  "worst": 236,
-  "nmi_last": 255,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 273,
-    "lines": 236,
-    "ticks": 1,
-    "start": 19,
-    "ticks+sound": 117,
-    "camera+stream": 1,
-    "hud+cars": 77,
-    "scroll+hud": 12,
-    "effects": 5
-   },
-   {
-    "frame": 236,
-    "lines": 235,
-    "ticks": 1,
-    "start": 31,
-    "ticks+sound": 94,
-    "camera+stream": 2,
-    "hud+cars": 84,
-    "scroll+hud": 16,
-    "effects": 4
-   },
-   {
-    "frame": 253,
-    "lines": 233,
-    "ticks": 1,
-    "start": 19,
-    "ticks+sound": 86,
-    "camera+stream": 19,
-    "hud+cars": 82,
-    "scroll+hud": 18,
-    "effects": 5
-   },
-   {
-    "frame": 7215,
-    "lines": 232,
-    "ticks": 1,
-    "start": 22,
-    "ticks+sound": 82,
-    "camera+stream": 28,
-    "hud+cars": 77,
-    "scroll+hud": 16,
-    "effects": 2
-   },
-   {
-    "frame": 311,
-    "lines": 231,
-    "ticks": 1,
-    "start": 25,
-    "ticks+sound": 110,
-    "camera+stream": 1,
-    "hud+cars": 73,
-    "scroll+hud": 17,
-    "effects": 2
-   }
-  ],
-  "kind": "prof",
-  "rom": "c661784c7ad849bf7268108888225872"
- },
- {
   "event": 9,
   "hard": false,
   "lines": 262,
@@ -770,76 +630,6 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 10,
-  "hard": true,
-  "lines": 262,
-  "frames": 14173,
-  "dropped": [],
-  "blank": [],
-  "worst": 233,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 256,
-    "lines": 233,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 1298,
-    "lines": 232,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 1134,
-    "lines": 229,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 255,
-    "lines": 228,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 708,
-    "lines": 228,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
   "event": 6,
   "hard": false,
   "lines": 262,
@@ -897,76 +687,6 @@
    {
     "frame": 309,
     "lines": 230,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
-  "event": 6,
-  "hard": true,
-  "lines": 262,
-  "frames": 16692,
-  "dropped": [],
-  "blank": [],
-  "worst": 236,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 333,
-    "lines": 236,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 255,
-    "lines": 233,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 249,
-    "lines": 232,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 251,
-    "lines": 230,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 244,
-    "lines": 229,
     "ticks": 1,
     "start": 4854,
     "ticks+sound": 1426,
@@ -1050,76 +770,6 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 7,
-  "hard": true,
-  "lines": 262,
-  "frames": 15202,
-  "dropped": [],
-  "blank": [],
-  "worst": 235,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 240,
-    "lines": 235,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 359,
-    "lines": 231,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 2585,
-    "lines": 226,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 349,
-    "lines": 225,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 490,
-    "lines": 225,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
   "event": 8,
   "hard": false,
   "lines": 262,
@@ -1177,76 +827,6 @@
    {
     "frame": 237,
     "lines": 227,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
-  "event": 8,
-  "hard": true,
-  "lines": 262,
-  "frames": 13709,
-  "dropped": [],
-  "blank": [],
-  "worst": 237,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 237,
-    "lines": 237,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 236,
-    "lines": 232,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 273,
-    "lines": 232,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 253,
-    "lines": 229,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 7215,
-    "lines": 229,
     "ticks": 1,
     "start": 4854,
     "ticks+sound": 1426,
@@ -1330,76 +910,6 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 9,
-  "hard": true,
-  "lines": 262,
-  "frames": 16423,
-  "dropped": [],
-  "blank": [],
-  "worst": 234,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 252,
-    "lines": 234,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 236,
-    "lines": 231,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 2289,
-    "lines": 229,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 248,
-    "lines": 228,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 825,
-    "lines": 228,
-    "ticks": 1,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
   "event": 10,
   "hard": false,
   "lines": 312,
@@ -1457,76 +967,6 @@
    {
     "frame": 1008,
     "lines": 261,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
-  "event": 10,
-  "hard": true,
-  "lines": 312,
-  "frames": 11814,
-  "dropped": [],
-  "blank": [],
-  "worst": 289,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 298,
-    "lines": 289,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 213,
-    "lines": 272,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 1108,
-    "lines": 259,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 223,
-    "lines": 258,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 228,
-    "lines": 258,
     "ticks": 2,
     "start": 4854,
     "ticks+sound": 1426,
@@ -1610,76 +1050,6 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 6,
-  "hard": true,
-  "lines": 312,
-  "frames": 13917,
-  "dropped": [],
-  "blank": [],
-  "worst": 280,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 278,
-    "lines": 280,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 408,
-    "lines": 273,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 508,
-    "lines": 271,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 208,
-    "lines": 268,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 438,
-    "lines": 268,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
   "event": 7,
   "hard": false,
   "lines": 312,
@@ -1750,76 +1120,6 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 7,
-  "hard": true,
-  "lines": 312,
-  "frames": 12680,
-  "dropped": [],
-  "blank": [],
-  "worst": 257,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 198,
-    "lines": 257,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 208,
-    "lines": 257,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 308,
-    "lines": 255,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 203,
-    "lines": 253,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 348,
-    "lines": 251,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
   "event": 8,
   "hard": false,
   "lines": 312,
@@ -1876,76 +1176,6 @@
    },
    {
     "frame": 953,
-    "lines": 257,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   }
-  ],
-  "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
- },
- {
-  "event": 8,
-  "hard": true,
-  "lines": 312,
-  "frames": 11439,
-  "dropped": [],
-  "blank": [],
-  "worst": 281,
-  "nmi_last": 19600,
-  "nmi_in_picture": 0,
-  "top": [
-   {
-    "frame": 228,
-    "lines": 281,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 268,
-    "lines": 273,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 198,
-    "lines": 268,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 263,
-    "lines": 267,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 358,
     "lines": 257,
     "ticks": 2,
     "start": 4854,
@@ -2030,19 +1260,19 @@
   "rom": "89a6c329f05bf82a28946a45c54cca27"
  },
  {
-  "event": 9,
+  "event": 10,
   "hard": true,
   "lines": 312,
-  "frames": 13690,
+  "frames": 11814,
   "dropped": [],
   "blank": [],
-  "worst": 272,
+  "worst": 291,
   "nmi_last": 19600,
   "nmi_in_picture": 0,
   "top": [
    {
-    "frame": 278,
-    "lines": 272,
+    "frame": 298,
+    "lines": 291,
     "ticks": 2,
     "start": 4854,
     "ticks+sound": 1426,
@@ -2052,8 +1282,30 @@
     "effects": -15271
    },
    {
-    "frame": 198,
-    "lines": 270,
+    "frame": 213,
+    "lines": 273,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 1108,
+    "lines": 260,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 223,
+    "lines": 259,
     "ticks": 2,
     "start": 4854,
     "ticks+sound": 1426,
@@ -2064,29 +1316,7 @@
    },
    {
     "frame": 228,
-    "lines": 263,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 273,
-    "lines": 263,
-    "ticks": 2,
-    "start": 4854,
-    "ticks+sound": 1426,
-    "camera+stream": -2174,
-    "hud+cars": 223,
-    "scroll+hud": 46519,
-    "effects": -15271
-   },
-   {
-    "frame": 263,
-    "lines": 262,
+    "lines": 259,
     "ticks": 2,
     "start": 4854,
     "ticks+sound": 1426,
@@ -2097,6 +1327,776 @@
    }
   ],
   "kind": "ship",
-  "rom": "89a6c329f05bf82a28946a45c54cca27"
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 6,
+  "hard": true,
+  "lines": 312,
+  "frames": 13917,
+  "dropped": [],
+  "blank": [],
+  "worst": 281,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 278,
+    "lines": 281,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 408,
+    "lines": 274,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 508,
+    "lines": 272,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 208,
+    "lines": 269,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 438,
+    "lines": 269,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 8,
+  "hard": true,
+  "lines": 312,
+  "frames": 11439,
+  "dropped": [],
+  "blank": [],
+  "worst": 282,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 228,
+    "lines": 282,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 268,
+    "lines": 275,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 198,
+    "lines": 269,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 263,
+    "lines": 268,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 358,
+    "lines": 258,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 9,
+  "hard": true,
+  "lines": 312,
+  "frames": 13690,
+  "dropped": [],
+  "blank": [],
+  "worst": 273,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 278,
+    "lines": 273,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 198,
+    "lines": 271,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 273,
+    "lines": 265,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 228,
+    "lines": 264,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 263,
+    "lines": 263,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 7,
+  "hard": true,
+  "lines": 312,
+  "frames": 12680,
+  "dropped": [],
+  "blank": [],
+  "worst": 258,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 198,
+    "lines": 258,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 208,
+    "lines": 258,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 308,
+    "lines": 256,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 203,
+    "lines": 254,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 253,
+    "lines": 252,
+    "ticks": 2,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 10,
+  "hard": true,
+  "lines": 262,
+  "frames": 14173,
+  "dropped": [],
+  "blank": [],
+  "worst": 235,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 256,
+    "lines": 235,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 1298,
+    "lines": 234,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 1134,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 255,
+    "lines": 229,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 708,
+    "lines": 229,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 8,
+  "hard": true,
+  "lines": 262,
+  "frames": 13709,
+  "dropped": [],
+  "blank": [],
+  "worst": 238,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 237,
+    "lines": 238,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 236,
+    "lines": 233,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 273,
+    "lines": 233,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 253,
+    "lines": 231,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 7215,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 6,
+  "hard": true,
+  "lines": 262,
+  "frames": 16692,
+  "dropped": [],
+  "blank": [],
+  "worst": 237,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 333,
+    "lines": 237,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 249,
+    "lines": 234,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 255,
+    "lines": 234,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 251,
+    "lines": 231,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 244,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 9,
+  "hard": true,
+  "lines": 262,
+  "frames": 16423,
+  "dropped": [],
+  "blank": [],
+  "worst": 236,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 252,
+    "lines": 236,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 236,
+    "lines": 233,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 248,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 825,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 2289,
+    "lines": 230,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 7,
+  "hard": true,
+  "lines": 262,
+  "frames": 15202,
+  "dropped": [],
+  "blank": [],
+  "worst": 237,
+  "nmi_last": 19600,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 240,
+    "lines": 237,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 359,
+    "lines": 232,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 2585,
+    "lines": 227,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 349,
+    "lines": 226,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   },
+   {
+    "frame": 490,
+    "lines": 226,
+    "ticks": 1,
+    "start": 4854,
+    "ticks+sound": 1426,
+    "camera+stream": -2174,
+    "hud+cars": 223,
+    "scroll+hud": 46519,
+    "effects": -15271
+   }
+  ],
+  "kind": "ship",
+  "rom": "d93f4b41b626ede2a506e90945173ab5"
+ },
+ {
+  "event": 10,
+  "hard": true,
+  "lines": 262,
+  "frames": 14173,
+  "dropped": [],
+  "blank": [],
+  "worst": 238,
+  "nmi_last": 255,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 256,
+    "lines": 238,
+    "ticks": 1,
+    "start": 31,
+    "ticks+sound": 76,
+    "camera+stream": 20,
+    "hud+cars": 87,
+    "scroll+hud": 16,
+    "effects": 4
+   },
+   {
+    "frame": 1298,
+    "lines": 237,
+    "ticks": 1,
+    "start": 33,
+    "ticks+sound": 67,
+    "camera+stream": 47,
+    "hud+cars": 70,
+    "scroll+hud": 14,
+    "effects": 2
+   },
+   {
+    "frame": 1134,
+    "lines": 234,
+    "ticks": 1,
+    "start": 33,
+    "ticks+sound": 76,
+    "camera+stream": 28,
+    "hud+cars": 72,
+    "scroll+hud": 18,
+    "effects": 3
+   },
+   {
+    "frame": 255,
+    "lines": 233,
+    "ticks": 1,
+    "start": 31,
+    "ticks+sound": 88,
+    "camera+stream": 1,
+    "hud+cars": 86,
+    "scroll+hud": 18,
+    "effects": 5
+   },
+   {
+    "frame": 708,
+    "lines": 233,
+    "ticks": 1,
+    "start": 32,
+    "ticks+sound": 76,
+    "camera+stream": 28,
+    "hud+cars": 73,
+    "scroll+hud": 16,
+    "effects": 4
+   }
+  ],
+  "kind": "prof",
+  "rom": "53b98ca17afc9a963fddfcb75c4270b7"
+ },
+ {
+  "event": 8,
+  "hard": true,
+  "lines": 262,
+  "frames": 13709,
+  "dropped": [],
+  "blank": [],
+  "worst": 237,
+  "nmi_last": 255,
+  "nmi_in_picture": 0,
+  "top": [
+   {
+    "frame": 236,
+    "lines": 237,
+    "ticks": 1,
+    "start": 31,
+    "ticks+sound": 95,
+    "camera+stream": 2,
+    "hud+cars": 84,
+    "scroll+hud": 17,
+    "effects": 4
+   },
+   {
+    "frame": 273,
+    "lines": 237,
+    "ticks": 1,
+    "start": 19,
+    "ticks+sound": 117,
+    "camera+stream": 2,
+    "hud+cars": 77,
+    "scroll+hud": 13,
+    "effects": 4
+   },
+   {
+    "frame": 253,
+    "lines": 234,
+    "ticks": 1,
+    "start": 19,
+    "ticks+sound": 86,
+    "camera+stream": 20,
+    "hud+cars": 82,
+    "scroll+hud": 19,
+    "effects": 4
+   },
+   {
+    "frame": 311,
+    "lines": 233,
+    "ticks": 1,
+    "start": 25,
+    "ticks+sound": 110,
+    "camera+stream": 2,
+    "hud+cars": 73,
+    "scroll+hud": 18,
+    "effects": 1
+   },
+   {
+    "frame": 7215,
+    "lines": 233,
+    "ticks": 1,
+    "start": 22,
+    "ticks+sound": 82,
+    "camera+stream": 28,
+    "hud+cars": 78,
+    "scroll+hud": 17,
+    "effects": 1
+   }
+  ],
+  "kind": "prof",
+  "rom": "53b98ca17afc9a963fddfcb75c4270b7"
  }
 ]

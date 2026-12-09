@@ -3144,3 +3144,54 @@ strip's last; ten far floor lines each with ≥ 3 colours). The negative
 control: the same no-band measurement on the play-test ROM's captures
 (`<resume>/newtracks/horizon/scripts/stats.py`, 24 frames, 12 layouts)
 finds three flat lines running on every one of them.
+
+**Frame budget** (HARD, whole races through the run home, the pack driver;
+ROM `d93f4b41` = the published one but for the gradient blob's bytes —
+the CPU and HDMA work are identical; `docs/fgt/newtracks_budget.json` holds
+6..10, `--check` ok on all 30 records):
+
+| event | PAL HARD (before) | NTSC HARD (before) |
+|---|---|---|
+| 0 ROOKIE CUP 1 (SUNSET BAY) | 270 (269) | 230 |
+| 1 ROOKIE CUP 2 (PINE RIDGE) | 269 | 233 |
+| 2 ROOKIE CUP 3 (SAKURA RING) | 277 | 237 |
+| 3 STREET CUP 1 (NEON HARBOR) | 269 | 238 |
+| 4 STREET CUP 2 (RED MESA) | 281 (280) | 237 |
+| 5 STREET CUP 3 (GRAND CIRCUIT) | 279 | 238 |
+| 6 PRO TROPHY 1 (RUNWAY 27) | 281 (280) | 237 (236) |
+| 7 PRO TROPHY 2 (SEVEN ARCHES) | 258 (257) | 237 (235) |
+| 8 PRO TROPHY 3 (MAPLE KNOT) | 282 (281) | 238 (237) |
+| 9 WORLD GP 1 (GREYWALL DAM) | 273 (272) | 236 (234) |
+| 10 WORLD GP 2 (ICE MIRROR) | **291** (289) | 235 (233) |
+| 11 GRAND FINAL (GRAND CIRCUIT reversed) | 271 | 232 |
+
+None dropped on either console (frame counts per race identical to the
+recorded ones: the races are the same). After the flag PAL 238–260, NTSC
+176–211. VBlank work ends by line 255 (profiling `53b98ca1`, ICE MIRROR and
+MAPLE KNOT NTSC: unchanged). ROM0 1,151 B free (761 profiling) unchanged;
+FARCODE 9,275 → 9,101 B free (the arm's table loop); the gradient blob
+7,392 → 9,856 B.
+
+**Also checked:** the menus after a race — a forced finish on GREYWALL DAM:
+the RESULTS page and HOME after CONTINUE are pixel-identical to the
+play-test ROM's; the finish orbit's frames differ only on lines 55..147 (the
+haze and the fog), the haze turning with the panorama.
+`test_forge_gt_race_view.py` floor-band (3), sky tiles, floor palette (6);
+`test_fgt_newtracks.py` sky (6) and the rest of its `-k` selection; three
+cone tests that read "superseded Machine" inside that selection pass alone.
+
+**Not run here:** the ending (`test_forge_gt_ending.py`, ~15 min — the
+ending writes its own colour math, and the menus it follows are unchanged),
+the orbit module (its floor model was moved to the new blob layout),
+pause menu, round 4, lines, the long shortcut tests, `make bare-check`.
+
+**Open:** (1) the owner's eye, on composite: the haze strength per circuit
+is one json number a theme (`white` / `colour`, `lift`); ICE MIRROR's
+afterglow pink (29, 22, 28) and RED MESA's near-white heat haze are the two
+most visible changes. (2) The floor's far edge averages whatever lies 556
+texels ahead: on a heading where that is all water or all field the strip
+meets it within 8 units, not exactly. (3) GRAND CIRCUIT's grandstand stands
+in the strip: its foot takes the strip's add and reads as lit by the haze.
+
+Contact sheets (clean + composite, two frames a circuit, before | after):
+`<resume>/newtracks/horizon/sheets/` (`all_circuits.png` and one per event).
