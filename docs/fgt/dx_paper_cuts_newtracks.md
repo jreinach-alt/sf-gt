@@ -904,3 +904,17 @@ rival pushed off the dam drove on over the water. Branch `claude/fgt-nt-play1`.
   an assertion); the same three re-run alone on the same ROM (88ff564f)
   passed. Not investigated (no cone code changed on this branch); whether it
   is pre-existing needs a whole-module run on the base ROM.
+  **Classified (follow-up): harness, pre-existing.** The same three fail the
+  same way in a whole-module run on the base ROM d2faee8b (3 failed, 48
+  passed, 5 xfailed, `Machine superseded` 9 times in the log), and pass when
+  the three are run together alone, on the base ROM and on 659c4800. An
+  earlier test in the module leaves the emulator core in a state these three
+  trip on — an ordering dependency in the test module, not the ROM.
+- **surprise / MEDIUM — "time lost at the flag" is not a measure of a
+  penalty for a rival.** The follow-up asked to shorten the rival's time out
+  of the race until it lost 3-4 s at the flag; the loss at the flag stayed
+  ~5 s for 30, 60, 120 and 160 ticks out (2.6 s at 40 on one console, 5.6 s
+  at 30 on the other): it is dominated by which slower rivals the car
+  rejoins behind. Measured as A7 measures the player's (ticks to a waypoint
+  20 on) the cost is smooth in the time out (2.90 s at 120, 3.25 at 140,
+  3.57 at 160) — tuned on that instead (150 ticks: 3.45 NTSC / 3.40 PAL).
