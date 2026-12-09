@@ -596,6 +596,19 @@ def ground(cam, sx, sy):
     return cx + v * f[0] + u * r[0], cy + v * f[1] + u * r[1]
 
 
+def sky_lines(theme: int) -> tuple[list, list]:
+    """A theme's per-line colour maths as the ROM streams it: the packed
+    gradient blob (tools/fgt/pack.py) — per line the COLDATA add (r, g, b)
+    and the CGADSUB byte. The red plane is CGADSUB + red PAIRS (the seam
+    haze: one mode-1 HDMA unit a line), then the green and blue planes."""
+    slot = equates(GEN / "fgt_tracks.inc")["FGT_SKY_GRAD_SLOT"]
+    blob = (ASSETS / "fgt_sky_grad.bin").read_bytes()[theme * slot:(theme + 1) * slot]
+    assert len(blob) == 224 * 4, "the gradient slot is not 224 lines of CGADSUB + three planes"
+    math = [blob[2 * y] for y in range(224)]
+    add = [(blob[2 * y + 1] & 31, blob[448 + y] & 31, blob[672 + y] & 31) for y in range(224)]
+    return add, math
+
+
 def world_map(track: int) -> bytes:
     return (ASSETS / f"fgt_track{track}_map.bin").read_bytes()
 

@@ -30,7 +30,8 @@ import geometry as G  # noqa: E402
 
 H = G.SEAM                # the panorama's height: the sky band (camera d: 72)
 HAZE_END = int(G.line_of(0.15 * G.FAR_FWD)) + 2   # where the fog has ended
-KINDS = ("chr", "map", "pal", "grad", "backdrop")
+KINDS = ("chr", "map", "pal", "grad", "math", "backdrop")
+MATH_BASE, MATH_BG2 = 0x21, 0x02   # CGADSUB: add, BG1 + backdrop; BG2's enable bit
 
 
 def run(*args):
@@ -87,7 +88,7 @@ def test_sources_present():
 def test_blob_sizes_and_fields(converted, t):
     sizes = {k: (converted / f"fgt_sky{t}_{k}.bin").stat().st_size for k in KINDS}
     assert sizes["map"] == 64 * 12 * 2 and sizes["pal"] == 64
-    assert sizes["grad"] == 224 * 3 and sizes["backdrop"] == 2
+    assert sizes["grad"] == 224 * 3 and sizes["backdrop"] == 2 and sizes["math"] == 224
     assert sizes["chr"] % 32 == 0 and 32 <= sizes["chr"] <= 224 * 32
     chr_blob = (converted / f"fgt_sky{t}_chr.bin").read_bytes()
     assert chr_blob[:32] == bytes(32), "tile 0 must be the empty tile"
@@ -117,17 +118,89 @@ def test_decodes_back_to_the_source(converted, t):
     assert not diff.any(), f"{int(diff.sum())} pixels differ, first at {np.argwhere(diff)[0][::-1].tolist()}"
 
 
-@pytest.mark.parametrize("t", THEMES)
-def test_far_ground_matches_the_floor_edge(converted, t):
-    """The panorama's last line is the theme's ground colour plus the fog of
-    the seam line — what the Mode 7 floor's far edge shows over that ground."""
+def _lines(converted, t):
+    grad = np.frombuffer((converted / f"fgt_sky{t}_grad.bin").read_bytes(), dtype=np.uint8).reshape(224, 3).astype(int)
+    math = np.frombuffer((converted / f"fgt_sky{t}_math.bin").read_bytes(), dtype=np.uint8).astype(int)
     spec = json.loads((SRC / f"grad{t}.json").read_text())
-    grad = np.frombuffer((converted / f"fgt_sky{t}_grad.bin").read_bytes(), dtype=np.uint8).reshape(224, 3)
-    want = [min(31, spec["ground"][i] + int(grad[G.SEAM, i])) for i in range(3)]
-    want8 = [(v << 3) | (v >> 2) for v in want]
-    row = decode(converted, t)[H - 1]
-    assert (row[:, 3] == 255).all(), f"line {H - 1} must be opaque end to end"
-    assert (row[:, :3] == want8).all(axis=-1).all(), f"line {H - 1} is not uniformly {want8}"
+    return grad, math, spec, np.array(spec["backdrop"]), np.array(spec["ground"])
+
+
+def _shown(img, y, add, bd):
+    """Line y of the sky band as the PPU shows it where BG2 is in the math:
+    each pixel (the backdrop where the panorama is clear) plus the add, 5-bit."""
+    px = img[y, :, :3].astype(int) >> 3
+    px[img[y, :, 3] == 0] = bd
+    return np.minimum(31, px + add)
+
+
+@pytest.mark.parametrize("t", THEMES)
+def test_the_seam_haze_puts_bg2_in_the_math_only_on_the_haze_lines(converted, t):
+    """(playtest 1, the seam haze) CGADSUB per line: add, BG1 + backdrop on
+    every line — the sky's gradient, the floor's fog — and BG2 as well on
+    one run of lines that ends on the sky band's last line, the haze lines.
+    Above them the panorama keeps out of the math: a silhouette against the
+    glowing sky never takes the sky's add. Every haze line is opaque down to
+    the far-ground strip, and the strip is clear: it shows the haze."""
+    grad, math, spec, bd, ground = _lines(converted, t)
+    assert not (math & 0xC0).any(), "the colour math must be an add, never halved"
+    assert ((math & ~MATH_BG2) == MATH_BASE).all(), "every line adds to BG1 and the backdrop"
+    haze = [y for y in range(224) if math[y] & MATH_BG2]
+    assert haze, "no line puts BG2 in the math: the panorama's foot is not fogged"
+    top = haze[0]
+    assert haze == list(range(top, H)), f"the haze lines are not one run ending on line {H - 1}: {haze}"
+    img = decode(converted, t)
+    clear = img[top:, :, 3] == 0
+    strip = [y for y in range(top, H) if clear[y - top].any()]
+    assert strip and strip == list(range(strip[0], H)) and clear[strip[0] - top:].any(axis=1).all(), \
+        "the far-ground strip is not a clear run down to the seam"
+    assert not clear[:strip[0] - top].any(), "a haze line above the strip has a clear pixel"
+    assert (img[H - 1, :, 3] == 0).all(), "the sky band's last line is not the clear strip"
+
+
+@pytest.mark.parametrize("t", THEMES)
+def test_the_strip_and_the_floor_meet_in_one_haze(converted, t):
+    """What a player sees between the scenery and the floor: the clear strip
+    shows the backdrop plus each line's add — no three lines in a row one
+    colour (the flat band the owner saw), every line within a small step of
+    the next, thinning from its brightest at the scenery's foot to the
+    floor's seam line as the floor shows it on average (the ground plus the
+    line-72 fog add) — the strip's last line and the floor's first meet."""
+    grad, math, spec, bd, ground = _lines(converted, t)
+    img = decode(converted, t)
+    ys = next(y for y in range(H) if (img[y:, :, 3] == 0).any(axis=1).all())
+    shown = [tuple(int(v) for v in np.minimum(31, bd + grad[y])) for y in range(ys, H)]
+    runs = [shown[k:k + 3] for k in range(len(shown) - 2)]
+    assert not any(len(set(r)) == 1 for r in runs), f"three strip lines are one colour: {shown}"
+    steps = [max(abs(a - b) for a, b in zip(u, v)) for u, v in zip(shown, shown[1:])]
+    assert max(steps, default=0) <= 4, f"the strip changes by {max(steps)} units from one line to the next"
+    luma = [2 * r + 5 * g + b for r, g, b in shown]
+    assert all(b <= a for a, b in zip(luma, luma[1:])), f"the strip's haze does not thin toward the floor: {luma}"
+    floor = np.minimum(31, ground + grad[G.SEAM])
+    seam = max(abs(int(a) - int(b)) for a, b in zip(shown[-1], floor))
+    assert seam <= max(steps, default=0) + 1, \
+        f"the strip's last line {shown[-1]} and the floor's first {floor.tolist()} are {seam} " \
+        f"units apart, more than a step of the strip's own ramp {steps}"
+    # and the haze is a haze: brighter than the floor it fades into
+    assert luma[0] > 2 * floor[0] + 5 * floor[1] + floor[2], "the strip's haze is no brighter than the floor"
+
+
+@pytest.mark.parametrize("t", THEMES)
+def test_the_scenery_fogs_toward_the_strip(converted, t):
+    """On the haze lines above the strip the panorama takes an add that grows
+    line by line toward the strip — its feet fog, its tops do not; and the
+    line just above the strip is as bright, on average, as the strip's first
+    line within a step (the scenery stands IN the haze, not on top of a stripe)."""
+    grad, math, spec, bd, ground = _lines(converted, t)
+    img = decode(converted, t)
+    haze = [y for y in range(224) if math[y] & MATH_BG2]
+    ys = next(y for y in range(H) if (img[y:, :, 3] == 0).any(axis=1).all())
+    adds = [int(grad[y].sum()) for y in range(haze[0], ys)]
+    assert all(b >= a for a, b in zip(adds, adds[1:])) and adds[-1] > adds[0], \
+        f"the scenery's add does not grow toward the strip: {adds}"
+    above = _shown(img, ys - 1, grad[ys - 1], bd).mean(axis=0)
+    first = np.minimum(31, bd + grad[ys])
+    assert np.abs(above - first).max() <= 6, \
+        f"the line over the strip {above.round(1).tolist()} and the strip {first.tolist()} are a step apart"
 
 
 def test_deterministic_and_check_mode(converted, tmp_path):
@@ -171,6 +244,21 @@ def _noise(px):
     px[24:H, :, 3] = 255
 
 
+def _ground_foot(px):
+    # the line over the strip painted in the ground colour (the strip starts
+    # on line 69 in sky0) ...
+    g = np.array(json.loads((SRC / "grad0.json").read_text())["ground"], dtype=np.uint8)
+    px[68, :, :3] = (g << 3) | (g >> 2)
+    px[68, :, 3] = 255
+
+
+def _no_haze_colour(spec):
+    # ... and a haze that IS the ground, added from the ground: nothing to
+    # ramp from the foot to the floor, so the clear strip is one colour
+    spec["haze"].update(colour=list(spec["ground"]), base=list(spec["ground"]))
+    spec["haze"].pop("white", None)
+
+
 def _many_colours(px):
     for i in range(20):
         c5 = np.array([i, 31 - i, (i * 7) % 32], dtype=np.uint8)
@@ -186,6 +274,8 @@ def _many_colours(px):
     ("haze too long", None, lambda s: (s["fog"].__setitem__("haze", "keep"),
                                        s["stops"].__setitem__(-1, [223, 1, 0, 0])), "haze"),
     ("fog too near", None, lambda s: s["fog"].__setitem__("from", 0.1), "fog"),
+    ("haze over a clear sky", None, lambda s: s["haze"].__setitem__("top", 30), "opaque"),
+    ("haze strip a flat band", _ground_foot, _no_haze_colour, "flat band"),
     ("stop range", None, lambda s: s["stops"].__setitem__(0, [0, 40, 0, 0]), "0..31"),
     ("no line 0", None, lambda s: s["stops"].pop(0), "line 0"),
 ])

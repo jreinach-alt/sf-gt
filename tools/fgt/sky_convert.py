@@ -44,14 +44,20 @@ grad<t>.json
                                         (add_fog); "colour": [r, g, b] overrides
                                         the add it ramps to (by default what
                                         takes "ground" to the horizon's sky)
-     "haze": {"white": 0.4, "top": 62}} optional seam haze (add_haze): the
-                                        panorama's lines top..71 and the
-                                        floor both fog into one haze, the
-                                        horizon sky taken `white` of the way
-                                        to white ("colour" names it instead;
-                                        "gamma" bends the sky-side ramp). The
-                                        floor fog then ramps to it, and its
-                                        "colour" is not used
+     "haze": {"white": 0.4, "top": 54,  optional seam haze (add_haze): the
+              "gamma": 2, "lift": 1.8}} panorama's lines top..71 (BG2 in the
+                                        math there) and the floor both fog
+                                        into one haze — the sky just above
+                                        the horizon taken `white` of the way
+                                        to white ("colour" names it instead).
+                                        "gamma" bends the scenery's ramp,
+                                        "lift" pushes its dark feet further
+                                        into the haze, "base" overrides the
+                                        colour the add is measured from (the
+                                        scenery's mean). The floor's fog then
+                                        ramps to the haze and its "colour" is
+                                        not used. The panorama's far-ground
+                                        strip must be CLEAR: it shows the haze
     Any other key is ignored (the artist keeps notes there).
 
 The two palettes are solved from the picture: every tile's colours must sit
@@ -304,6 +310,19 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
                        f"plus the haze, not the sky); pixel ({x},{top + y}) is clear")
     floor = dict(fog, colour=[max(0, t[c] - int(spec["ground"][c])) for c in range(3)], haze="replace")
     out = add_fog(grad, floor, backdrop, spec["ground"], tag)
+    # the clear strip shows at least the backdrop, so the floor's seam line
+    # must reach it on average or the two cannot meet: a channel whose fog
+    # stops short of the backdrop has its whole floor ramp scaled up to it
+    for c in range(3):
+        need = int(backdrop[c]) - int(spec["ground"][c])
+        have = int(out[G.SEAM, c])
+        if need > have:
+            if have <= 0:
+                raise SkyError(f"{tag}: the floor's fog adds nothing to channel {c} at the seam, "
+                               f"but the ground is {need} under the backdrop there; give the "
+                               f"haze more of that channel")
+            for y in range(G.SEAM, G.SCREEN_H):
+                out[y, c] = min(31, int(int(out[y, c]) * need / have + 0.5))
     base = haze_base(spec, col, top, ys, tag)
     # the scenery's lines, top..ys-1: the add that takes the scenery's mean
     # colour (a ** gamma) of the way to the haze, all the way at the strip —
@@ -316,14 +335,18 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
         out[y] = [max(0, min(31, int((t[c] - base[c]) * a + 0.5))) for c in range(3)]
         math[y] = MATH_HAZE
     # the strip's lines, ys..71: ground nearer and nearer, so the haze thins
-    # in a straight line from the haze itself to the floor's seam line as the
+    # in a straight line from the scenery's foot as the picture shows it
+    # (the line over the strip, its mean, fogged) to the floor's seam line as the
     # floor shows it on average (its ground plus its fog add): neither the
     # strip's top edge nor the seam is a step, and no two lines far apart are
     # one colour
-    near = [int(spec["ground"][c]) + int(out[PANO_H, c]) for c in range(3)]
+    near = [min(31, int(spec["ground"][c]) + int(out[PANO_H, c])) for c in range(3)]
+    above = col[ys - 1]
+    peak = [float(np.minimum(31, ((above >> (5 * c)) & 31) + int(out[ys - 1, c])).mean())
+            for c in range(3)]
     for y in range(ys, PANO_H):
         f = (y - ys + 1) / (PANO_H - ys + 1)
-        want = [t[c] + (near[c] - t[c]) * f for c in range(3)]
+        want = [peak[c] + (near[c] - peak[c]) * f for c in range(3)]
         out[y] = [max(0, min(31, int(want[c] - int(backdrop[c]) + 0.5))) for c in range(3)]
         math[y] = MATH_HAZE
     # a flat line of the haze (one colour end to end — the clear strip with

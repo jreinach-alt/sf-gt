@@ -53,6 +53,7 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 
 import fgt_drive as D  # noqa: E402
+import gen_game_data as CAT  # noqa: E402
 import geometry as G  # noqa: E402
 import play  # noqa: E402
 import test_forge_gt_pause_menu as PM  # noqa: E402
@@ -257,7 +258,7 @@ def test_the_picture_is_the_floor_seen_from_the_side_and_the_front(hold):
     tiles = (D.ASSETS / "fgt_tiles.bin").read_bytes()[track * 16384:(track + 1) * 16384]
     pals = (D.ASSETS / "fgt_floor_pals.bin").read_bytes()[track * 160:(track + 1) * 160]
     cg = [0] * 48 + list(struct.unpack("<80H", pals)) + [0] * 128
-    grad = (D.ASSETS / "fgt_sky_grad.bin").read_bytes()[track * 672:(track + 1) * 672]
+    add, _math = D.sky_lines(CAT.LAYOUT_CIRCUIT[track])
     assert [p[0] for p in hold["pictures"]] == ["quarter", "half", "three quarters"]
 
     def colour(wx, wy, sy):
@@ -265,7 +266,7 @@ def test_the_picture_is_the_floor_seen_from_the_side_and_the_front(hold):
         t = world[(wy >> 3) * 512 + (wx >> 3)]
         c = cg[tiles[t * 64 + (wy & 7) * 8 + (wx & 7)]]
         ch = [(c >> k) & 31 for k in (0, 5, 10)]
-        ch = [min(31, v + (grad[p * 224 + sy] & 31)) for p, v in enumerate(ch)]
+        ch = [min(31, v + add[sy][p]) for p, v in enumerate(ch)]
         return tuple((v << 3) | (v >> 2) for v in ch)
 
     for name, cam, img, boxes in hold["pictures"]:

@@ -168,7 +168,7 @@ def test_the_floor_band_of_the_screenshot_is_the_world_seen_through_the_camera(e
         world = world_map(track)
         tiles = (D.ASSETS / "fgt_tiles.bin").read_bytes()[track * 16384:(track + 1) * 16384]
         cg = s.cgram()
-        grad = (D.ASSETS / "fgt_sky_grad.bin").read_bytes()[track * 672:(track + 1) * 672]
+        add, _math = D.sky_lines(track)          # (layouts 0, 2, 5: their own circuit's sky)
         boxes = [(o["x"], o["y"] + 1, 32 if o["large"] else 16) for o in s.shown()]
 
         def colour(wx, wy, sy):
@@ -176,7 +176,7 @@ def test_the_floor_band_of_the_screenshot_is_the_world_seen_through_the_camera(e
             t = world[(wy >> 3) * 512 + (wx >> 3)]
             c = cg[tiles[t * 64 + (wy & 7) * 8 + (wx & 7)]]
             ch = [(c >> k) & 31 for k in (0, 5, 10)]
-            ch = [min(31, v + (grad[p * 224 + sy] & 31)) for p, v in enumerate(ch)]
+            ch = [min(31, v + add[sy][p]) for p, v in enumerate(ch)]
             return tuple((v << 3) | (v >> 2) for v in ch)
 
         total = hits = 0

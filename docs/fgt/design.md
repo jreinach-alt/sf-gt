@@ -1341,7 +1341,8 @@ first three HARD events; on NEON HARBOR no reach car wins.
 ```
 
 All eight HDMA channels are in use in the race: two for the mode/layer
-split, two for the Mode 7 matrix, three COLDATA planes, one BG2HOFS.
+split, two for the Mode 7 matrix, three COLDATA planes (the red one writes
+CGADSUB with it: the seam haze, §2.1), one BG2HOFS.
 
 ### 2.1 The camera — one source
 
@@ -1478,6 +1479,48 @@ same data on the same three channels as the haze it replaces: no CPU, no
 channel. 54–68 of the 152 floor lines carry an add of 2 or more (the old
 haze: 26–32 of 128). Additive colour only brightens, and the cars (OBJ)
 are outside colour math, so a far car is not fogged.
+
+**The seam haze** (playtest 1, the owner: "a flat single background color
+here when this should be a using color math to create a fog towards white";
+branch `claude/fgt-nt-horizon`). The band he saw was the panorama's own
+far-ground strip: 2–9 lines of one paint colour (the floor's far edge
+colour) under the scenery, outside colour math. The floor (Mode 7, lines
+72+) and the sky (Mode 1, BG2) never share a scanline, so they cannot be
+mixed pixel for pixel; both are now fogged by the same per-line add into
+one haze instead:
+
+- **CGADSUB per line.** `fgt_gr` (the red plane's channel) is mode 1 and
+  writes CGADSUB then COLDATA's red byte every line: $21 (add, BG1 +
+  backdrop — what the static register held) everywhere, $23 (BG2 too) on
+  the **haze lines**, `top`..71. Still four sky channels, eight in the race;
+  one more HDMA byte a line (224 × 8 master clocks a frame, ~1.3 lines).
+  A theme's gradient slot is 896 B: CGADSUB + red pairs, then green and blue
+  (`tools/fgt/pack.py`, `tests/fgt_drive.py sky_lines`).
+- **The scenery's feet** (haze lines above the strip, all opaque): the add
+  that takes the scenery's mean colour toward the haze, `lift` × (line
+  fraction) ** `gamma` of the way at the strip — the dark feet fog, the
+  light ones clip to white, the tops stay untouched (a silhouette against
+  the glowing sky above `top` keeps its colour: BG2 is out of the math there).
+- **The strip** is CLEAR in the panorama (`themes.ground_strip`), so it
+  shows the backdrop plus the line's add: the haze itself, a straight ramp
+  from the scenery's foot as the picture shows it (that line's mean, fogged)
+  down to the floor's seam line as the floor shows it on average (ground +
+  its line-72 add). No line of it is the line before it twice over
+  (`sky_convert` refuses a three-line flat run).
+- **The floor** fogs as before (`"fog"`: from, gamma, k), now toward the
+  haze: the seam line's add is k × (haze − ground), each channel at least
+  enough to reach the backdrop (the strip cannot go below it). An add keeps
+  the floor's own detail: its far rows show through the fog.
+- **The haze** (`grad<t>.json "haze"`): the sky's colour just above the
+  horizon taken `white` of the way to white (or a `colour`), never darker
+  than the ground. Per theme in HANDOFF §3 "seam haze".
+
+Cost: no CPU (all ROM tables), no new channel, ROM +2,464 B (the gradient
+blob 7,392 → 9,856), FARCODE ±0 (the arm's table loop). Tests:
+`tests/test_fgt_sky_convert.py` (the per-line math, the strip's ramp, the
+scenery's ramp, three refusals) and `tests/test_fgt_horizon.py` (every
+layout's screenshot: the panorama + each line's math pixel for pixel, no
+three flat lines, the seam's mean steps, the far floor's detail).
 
 ### 2.2 Cars: 1.3 MB of frames through 16 KB of video RAM
 
