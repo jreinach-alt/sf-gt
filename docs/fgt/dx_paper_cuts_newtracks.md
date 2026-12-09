@@ -896,3 +896,11 @@ rival pushed off the dam drove on over the water. Branch `claude/fgt-nt-play1`.
   are the pause panel's palette (OBJ 7, constant through a race). Recorded
   in `tools/fgt/pack.py` ROBJ SPLASH and `fgt_fx.asm`'s asserts.
 - MCP `superforge` server disconnected for the whole session (bash fallbacks).
+- **surprise / MEDIUM — three cone tests go red only in a whole-module run.**
+  `test_fgt_newtracks.py` on NTSC, whole (54 min): `test_a_wide_line_inside_
+  the_cones_is_never_off_course[left/right]` and `test_the_surface_code_the_
+  race_holds_under_the_car_on_and_round_a_cone` failed with `MachineError:
+  this Machine was superseded by a later load` (a harness-state failure, not
+  an assertion); the same three re-run alone on the same ROM (88ff564f)
+  passed. Not investigated (no cone code changed on this branch); whether it
+  is pre-existing needs a whole-module run on the base ROM.
