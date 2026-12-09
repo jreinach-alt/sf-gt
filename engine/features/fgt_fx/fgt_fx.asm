@@ -27,6 +27,9 @@ FX_SMOKE  = 0
 FX_DUST   = 1
 FX_SPARK  = 2
 FX_CONE   = 3                           ; (new tracks) a knocked cone, tumbling
+FX_SPLASH = 4                           ; (playtest 1) water thrown up round a car
+                                        ; that went in (fgt_water.asm), in OBJ
+                                        ; palette 7 (fgtx_base's palette bit)
 FX_WHEEL  = 11                          ; the rear wheels, pixels off the centre line
 FX_BORN_Y = FGT_CAR_LINE - 6
 FX_SLOW   = 1 << 7                      ; half a texel a frame: slower makes nothing
@@ -225,7 +228,7 @@ fgtx_tick:
     sta a:XD_SIDE + 0                   ; (scratch: restored below)
     lda a:FX_AGE, x
     xba
-    and #3
+    and #7                              ; (the type: 0..FX_SPLASH)
     asl
     phx
     tax
@@ -294,3 +297,10 @@ fgtx_base:
     ; (new tracks) the fourth type is the tumbling cone (fgt_cones.asm bears
     ; it): the sheet's CONE cells (the unused exhaust FLAME's, redrawn)
     .word FGT_ROBJ_FX + FGT_FX_SPARKS_0, FGT_ROBJ_FX + FGT_FX_CONE_0
+    ; (playtest 1) the fifth, the water splash: its frames in the blank cells
+    ; beside digits 8/9 (tools/fgt/pack.py ROBJ SPLASH), and bit 9 — the
+    ; palette field's low bit — which FX_ATTR's palette 6 ORs up to 7
+    .word FGT_ROBJ_SPLASH + FGT_FX_SPLASH_0 + (1 << 9)
+.assert FGT_FX_SPLASH_1 = FGT_FX_SPLASH_0 + 2 && FGT_FX_SPLASH_3 = FGT_FX_SPLASH_0 + 6, error, "fgt_fx: the splash's four frames are not consecutive 16x16 cells"
+.assert (FX_ATTR | (1 << 9)) = ((7 << 9) | (2 << 12)), error, "fgt_fx: the splash's palette is not OBJ palette 7"
+.assert ES_C_FGT_PM_PAL = 128 + 7 * 16, error, "fgt_fx: OBJ palette 7 is not the panels' palette the splash is drawn in"

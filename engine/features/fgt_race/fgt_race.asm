@@ -1801,14 +1801,19 @@ fgtr_car:
     .i16
     ; ---- a rival FOLLOWS a baked line (fgt_lines.asm): no steering, pedals
     ; or slide — its run along the line is its position. The player's car,
-    ; driving itself home after the flag, steers (fgtr_ai).
+    ; home after the flag, follows one too (fgtl_home_far: playtest 1 — it
+    ; steered itself on the centre line and ran into the walls of the new
+    ; circuits' narrow streets); C clear: not yet (a fish-out still under
+    ; way), and the physics run with the pedals off
     cpx #0
     beq @home
     jmp fgtl_car
 @home:
     .a16
     .i16
-    jsr fgtr_ai
+    jsl fgtl_home_far
+    bcc @drive
+    rts
 @drive:
     .a16
     .i16
@@ -1977,190 +1982,8 @@ fgtr_wp_rec:
     pla
     rts
 
-; --- fgtr_ai: the player's car driving itself home after the flag ----------
-; (The rivals follow baked lines: fgt_lines.asm.) Aim FGT_AI_LOOK waypoints
-; ahead at the centre line: the cross product of the travel direction with
-; the offset to that point is the lateral miss, and the heading turns toward
-; it in proportion, capped at the car's own steering rate. Throttle and
-; brake hold the racing line's advised speed, scaled to this car's grip.
-; In: RC_CAR = car * 2. In/out A16 I16. Clobbers A, X, Y.
-fgtr_ai:
-    .a16
-    .i16
-    ldx z:RC_CAR
-    ; it re-aims on alternate ticks; between them it keeps the turn and the
-    ; pedals it last chose
-    txa
-    lsr
-    eor z:US_TICKS
-    and #1
-    beq @aim
-    lda a:CAR_TURN, x
-    clc
-    adc a:CAR_H, x
-    sta a:CAR_H, x
-    rts
-@aim:
-    .a16
-    .i16
-    lda a:CAR_WP, x
-    clc
-    adc #FGT_AI_LOOK
-    jsr fgtr_wp_rec
-    ldy z:RC_CAR
-    lda f:fgt_paths_bin + 5, x
-    and #255
-    pha                                 ; [the advised speed code]
-    jsl fgtr_wp_pt_far                  ; the point (on the car's branch, in a
-    lda z:RC_D0                         ;  split: int9)
-    sec
-    sbc a:CAR_X, y
-    jsr fgtr_wrap
-    sta z:RC_D0                         ; dx
-    lda z:RC_D1
-    sec
-    sbc a:CAR_Y, y
-    jsr fgtr_wrap
-    sta z:RC_D1                         ; dy
-    pla
-    sta z:RC_D2                         ; the advised speed code
-    tyx
-    ; ---- lateral miss = sin * dy + cos * dx (forward = (sin, -cos)) --------
-    lda a:CAR_VD, x
-    jsr fgtr_unit                       ; RC_STEPX = sin, RC_STEPY = -cos
-    lda z:RC_D1
-    ldy z:RC_STEPX
-    jsr fgtr_smul
-    pha
-    lda #0
-    sec
-    sbc z:RC_STEPY
-    tay
-    lda z:RC_D0
-    jsr fgtr_smul
-    sta z:RC_D0
-    pla
-    clc
-    adc z:RC_D0                         ; + = the point is to the right
-    ; ---- turn = miss * 32, capped at the steering rate ---------------------
-    ldx z:RC_CAR
-    pha
-    lda a:CAR_STEERROW, x
-    clc
-    adc z:RC_BAND
-    tax
-    lda f:fgt_stats_bin, x
-    sta z:RC_T                          ; the rate cap
-    ldx z:RC_CAR
-    pla
-    bmi @left
-    cmp #(1 << 10)
-    bcs @rcap
-    asl
-    asl
-    asl
-    asl
-    asl
-    cmp z:RC_T
-    bcc @radd
-@rcap:
-    .a16
-    .i16
-    lda z:RC_T
-@radd:
-    .a16
-    .i16
-    sta a:CAR_TURN, x
-    clc
-    adc a:CAR_H, x
-    sta a:CAR_H, x
-    bra @pace
-@left:
-    .a16
-    .i16
-    eor #$FFFF
-    inc a
-    cmp #(1 << 10)
-    bcs @lcap
-    asl
-    asl
-    asl
-    asl
-    asl
-    cmp z:RC_T
-    bcc @lsub
-@lcap:
-    .a16
-    .i16
-    lda z:RC_T
-@lsub:
-    .a16
-    .i16
-    eor #$FFFF
-    inc a
-    sta a:CAR_TURN, x
-    clc
-    adc a:CAR_H, x
-    sta a:CAR_H, x
-@pace:
-    .a16
-    .i16
-    ; ---- target speed = code * pace >> 4 (code: 255 = 8 texels/frame) ------
-    sep #$20
-    .a8
-    lda z:RC_D2
-    sta a:$4202
-    lda a:CAR_AISPD, x
-    sta a:$4203
-    xba                                 ; eight cycles before RDMPY is valid
-    xba
-    nop
-    rep #$20
-    .a16
-    lda a:$4216
-    lsr
-    lsr
-    lsr
-    lsr
-    ; (phase 3a, audit p2 G3) the victory run at 7/8 of it: at the line's own
-    ; pace the car ran wide over GREYWALL DAM's kerb onto the water
-    sta z:RC_T
-    lsr
-    lsr
-    lsr
-    eor #$FFFF
-    sec
-    adc z:RC_T                          ; t - t / 8
-    ; ---- ...and never more than this driver takes the car to on a straight ----
-    cmp a:CAR_AITOP, x
-    bcc :+
-    lda a:CAR_AITOP, x
-:   .a16
-    .i16
-    sta z:RC_T
-    sta z:RC_D1                         ; (the pace before any easing: the brake's)
-    ; (no rubber band here: fgtr_ai drives only the player's own car, home
-    ; after its flag — the rivals' is fgt_lines.asm fgtl_pace)
-@paced:
-    .a16
-    .i16
-    ldy #CTL_GAS
-    lda a:CAR_SPD, x
-    cmp z:RC_T
-    bcc @set                            ; under the pace: throttle
-    ldy #0
-    sec
-    sbc z:RC_D1                         ; well over the UNEASED pace: brake.
-    bcc @set                            ; Over the eased one only, it coasts
-    cmp #40                             ; down (the easing used to brake a
-    bcc @set                            ; rival on a straight — audit-5 A5-4)
-    ldy #CTL_BRAKE
-@set:
-    .a16
-    .i16
-    tya
-    sta a:CAR_CTL, x
-    rts
+; (fgtr_ai, the player's car steering itself home after the flag, is gone:
+; playtest 1 — it follows a baked line home, fgt_lines.asm fgtl_home_far)
 
 ; fgtr_wrap: a world-coordinate difference -> the short signed way round the
 ; torus. In/out A16 I16. Preserves X, Y.
@@ -2610,6 +2433,15 @@ fgtr_step:
 ; In/out A16 I16. Clobbers Y; X kept.
 ; WIDTH-RISK: one A8 window for the bank byte and the tile fetch, a balanced
 ; sep/rep; the tile id is masked to a byte in A16 before it becomes an index.
+;
+; CONTRACT fgtr_surface
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2 (its CF_X, CF_Y), the layout's world and surface table
+;   out:      A = CF_SURF = the code its physics takes; US_SRAW = the floor's own
+;   clobbers: A, Y, N, Z, C, V, RC_D0, RC_D1, RC_PTR; X kept
+;   assumes:  fgtr_arm has set FGT_WBASE, FGT_WBANK, RC_SURFB
+;   tail:     rts
 fgtr_surface:
     .a16
     .i16

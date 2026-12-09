@@ -362,6 +362,16 @@ shimt   = "u16"          # ...race ticks to the next swap
 fish    = "u16"          # the fish-out / reseeding rescue (fgt_floor/fgt_water.asm):
                          # 0 idle, else the tick of its sequence + 1
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
+fspray  = "u16"          # (playtest 1) non-zero: the fish-out began with a splash
+                         # (fgt_water.asm fgtw_spray holds the effect sprites as
+                         # water round the car until black); a rescue's fade: 0
+home    = "u16"          # (playtest 1) the player's car after its flag follows a
+                         # baked line home (fgt_lines.asm fgtl_home_far): 0 not
+                         # yet seated on it, else seated. Cleared at the arm
+rfany   = "u16"          # (playtest 1) rivals in the water now (fgtl_rsplash_far:
+                         # hidden, waiting to be put back on their lines)
+rfishn  = "u16"          # ...and how many times a rival went in this race (a count
+                         # the tests read: never by a rival's own driving)
 rumble  = "u16"          # ticks to the road's next rumble (fgt_cones.asm
                          # fgtn_tick_far; counted only on a rumbling road)
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)

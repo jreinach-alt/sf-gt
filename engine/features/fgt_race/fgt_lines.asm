@@ -1503,6 +1503,13 @@ fgtl_car:
     FGT_PROF5 12
     rts
 
+; fgtl_tfish: (playtest 1) fgtl_tick's way out for a rival in the water (CF_HIT
+; bit 15): its own clock until it is put back on its line (fgtl_rsplash_far).
+fgtl_tfish:                             ; (playtest 1) a rival in the water (CF_HIT
+    .a16                                ;  bit 15): its own clock until it is put
+    .i16                                ;  back on its line — fgtl_rsplash_far
+    jsl fgtl_rfish_far
+    rts
 ; TICK: ok — one race tick is 1/60 s on either console: a PAL machine runs a sixth tick in every fifth frame (scenes/race.asm)
 ; --- fgtl_tick: a follower's tick --------------------------------------------
 ; Its speed toward its pace (CAR_TGTE, set once a station by fgtl_pace), the
@@ -1518,12 +1525,13 @@ fgtl_car:
 ;   out:      the car's speed, controls, run, offset, position, heading and surface
 ;   clobbers: A, Y, N, Z, C, V, US_LS, RC_T, RC_D2, the RC multiply scratch; X kept
 ;   assumes:  fgtl_arm has set the car up
-;   tail:     jmp fgtl_place
+;   tail:     jmp fgtl_place (in the water: fgtl_rfish_far's, then rts)
 fgtl_tick:
     .a16
     .i16
     lda a:CAR_HIT, x
     beq :+
+    bmi fgtl_tfish
     dec a
     sta a:CAR_HIT, x
 :   .a16
@@ -2082,7 +2090,18 @@ fgtl_place:
     rts
 :   .a16
     .i16
-    jmp fgtr_surface
+    jsr fgtr_surface
+    ; ---- (playtest 1) knocked onto the water: it goes in (fgtl_rsplash_far:
+    ; the splash, then out of the race until it is put back on its line).
+    ; Only off its line, where the floor is read: a rival on its line never
+    ; is (the owner pushed one off the dam and it drove on over the water)
+    lda a:US_SRAW
+    cmp #SURF_WATER
+    bne :+
+    jsl fgtl_rsplash_far
+:   .a16
+    .i16
+    rts
 
 ; --- fgtl_rejoin: begin the maneuver back onto the line ----------------------
 ; The library is one S-curve, (1 + cos pi x) / 2, run over 64, 128, 256 or
@@ -5959,3 +5978,681 @@ fgtl_pass:
     sta a:CAR_PASS, x
     lda a:CAR_HOME, x
     jmp fgtl_switch
+
+; =============================================================================
+; (playtest 1) the player's car home after its flag, on a baked line
+; =============================================================================
+; The owner: "the new tracks seem to lack proper navigation to keep your car
+; on the road after you win and you drift into the walls instead" (SEVEN
+; ARCHES, MAPLE KNOT). The car steered itself on the centre line (fgtr_ai:
+; two waypoints ahead, its own grip and steering) — on a narrow walled street
+; and through a tight hairpin it cut and ran wide into the walls, and on
+; cobble and ice it slid. Now, once home, it FOLLOWS a baked line as a rival
+; does (rivals never touch a wall: every line and six texels either side of
+; it is the circuit's own tarmac): seated on the line nearest it, its offset
+; from that line eased away by the rivals' own S-curve, at seven eighths of
+; the line's pace for this car (a lap of honour, not a crawl), held behind a
+; slower car in its way as a rival is. Its station, fraction, line and
+; offset are the follower fields fgtl_ptrack kept for it (the rivals see it
+; there as before); CF_D16 stays where it is across the road (fgtl_pacr).
+
+; --- the far code's thunks into $80 (fgtl_home_far, fgtl_rfish_far) ---------
+; name_l: jsr name / rtl, the same registers and widths in and out.
+fgtl_pline_l:
+    .a16
+    .i16
+    jsr fgtl_pline
+    rtl
+fgtl_pfind_l:
+    .a16
+    .i16
+    jsr fgtl_pfind
+    rtl
+fgtl_station_l:
+    .a16
+    .i16
+    jsr fgtl_station
+    rtl
+fgtl_step_l:
+    .a16
+    .i16
+    jsr fgtl_step
+    rtl
+fgtl_maneuver_l:
+    .a16
+    .i16
+    jsr fgtl_maneuver
+    rtl
+fgtl_place_l:
+    .a16
+    .i16
+    jsr fgtl_place
+    rtl
+fgtl_inway_l:
+    .a16
+    .i16
+    jsr fgtl_inway
+    rtl
+fgtr_pull_l:
+    .a16
+    .i16
+    jsr fgtr_pull
+    rtl
+fgtl_rescued_l:
+    .a16
+    .i16
+    jsr fgtl_rescued
+    rtl
+
+.pushseg
+.segment "FARCODE"
+; --- fgtl_home_far: the player's car home, a tick ----------------------------
+; CONTRACT fgtl_home_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = RC_CAR = 0 (the player's car, its flag fallen), RC_BAND
+;   out:      C set: the car followed its line this tick (speed, controls,
+;             run, offset, position, heading, surface; CF_D16 across the
+;             road). C clear: a fish-out is still under way — the pedals are
+;             off and the caller runs the physics (fgt_water.asm finishes it)
+;   clobbers: A, X, Y, N, Z, C, V, US_LS, RC_T, RC_D1, RC_D2, the multiply
+;             scratch; X = 0 on exit
+;   assumes:  fgtl_arm has seated car 0 and fgtl_ptrack has tracked it
+;   tail:     rtl
+fgtl_home_far:
+    .a16
+    .i16
+    lda a:US_FISH
+    beq :+
+    stz a:CAR_CTL                       ; (in the water at the flag: it stands)
+    clc
+    rtl
+:   .a16
+    .i16
+    stz z:US_SLIP                       ; (nothing slides: no smoke, no squeal)
+    lda a:US_HOME
+    bne :+
+    jsr fgtl_hseat
+:   .a16
+    .i16
+    ldx #0
+    lda z:US_TICKS                      ; on its turn (a tick in four), who is
+    and #3                              ; in its way
+    bne :+
+    jsr fgtl_hseek
+:   .a16
+    .i16
+    ; ---- the speed (fgtl_tick's): toward its pace, under a car it follows --
+    lda a:CAR_TGTE
+    sta z:RC_D1
+    lda a:CAR_FOL
+    beq @tgt
+    pha
+    and #$0E
+    tay
+    pla
+    and #(FL_CLOSE | FL_BACK)
+    beq @fsame
+    and #FL_BACK
+    bne @fback
+    lda a:CAR_SPD, y                    ; a station behind it: a little under
+    sec
+    sbc #FGT_LN_CLOSE
+    bcs @fcap
+    lda #0
+    bra @fcap
+@fback:
+    .a16
+    .i16
+    lda a:CAR_SPD, y                    ; level with it: three quarters
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc a:CAR_SPD, y
+    bra @fcap
+@fsame:
+    .a16
+    .i16
+    lda a:CAR_SPD, y
+@fcap:
+    .a16
+    .i16
+    cmp z:RC_D1
+    bcs @tgt
+    sta z:RC_D1
+@tgt:
+    .a16
+    .i16
+    lda a:CAR_SPD
+    cmp z:RC_D1
+    bcs @over
+    lda a:CAR_ACCROW
+    clc
+    adc z:RC_BAND
+    tax
+    lda a:US_ACCROW, x                  ; its own pull for its speed band
+    ldx #0
+    ldy a:CAR_SURF
+    jsl fgtr_pull_l
+    clc
+    adc a:CAR_SPF
+    tay
+    and #255
+    sta a:CAR_SPF
+    tya
+    xba
+    and #255
+    clc
+    adc a:CAR_SPD
+    cmp z:RC_D1
+    bcc :+
+    lda z:RC_D1
+:   .a16
+    .i16
+    sta a:CAR_SPD
+    lda #CTL_GAS
+    sta a:CAR_CTL
+    bra @run
+@over:
+    .a16
+    .i16
+    ldy #0                              ; (the brake lamps well over the pace)
+    sec
+    sbc a:CAR_TGT
+    bcc :+
+    cmp #40
+    bcc :+
+    ldy #CTL_BRAKE
+:   .a16
+    .i16
+    sty a:CAR_CTL
+    ldy a:US_LNDEC
+    lda a:CAR_FOL
+    beq :+
+    ldy a:US_LNDEC2                     ; (behind a car: twice as hard)
+:   .a16
+    .i16
+    sty a:LN_T1
+    lda a:CAR_SPD
+    sec
+    sbc a:LN_T1
+    bcc :+
+    cmp z:RC_D1
+    bcs :++
+:   .a16
+    .i16
+    lda z:RC_D1
+:   .a16
+    .i16
+    sta a:CAR_SPD
+@run:
+    .a16
+    .i16
+    ; ---- the run along its line ---------------------------------------------
+    ldx #0
+    lda a:CAR_SF
+    clc
+    adc a:CAR_SPD
+    cmp #FGT_LN_SF_ONE
+    bcc @same
+    sbc #FGT_LN_SF_ONE
+    sta a:CAR_SF
+    lda a:CAR_ST
+    inc a
+    cmp a:LB_S
+    bcc :+
+    lda #0
+:   .a16
+    .i16
+    sta a:CAR_ST
+    jsl fgtl_step_l
+    bra @moved
+@same:
+    .a16
+    .i16
+    sta a:CAR_SF
+@moved:
+    .a16
+    .i16
+    ; ---- back onto its line (the S-curve), and put where its run says ------
+    ldx #0
+    stz z:RC_D2
+    lda a:CAR_MK
+    bne @man
+    lda a:CAR_LAT
+    beq @put
+    jsl fgtl_rejoin_l
+@man:
+    .a16
+    .i16
+    jsr fgtl_hf
+    jsl fgtl_maneuver_l
+@put:
+    .a16
+    .i16
+    jsr fgtl_hf
+    jsl fgtl_place_l
+    jsr fgtl_hacross
+    ldx #0
+    sec
+    rtl
+
+; fgtl_hf: RC_T = car 0's fraction of its station (fgtl_f). In/out A16 I16.
+; Clobbers A; X = 0.
+fgtl_hf:
+    .a16
+    .i16
+    ldx #0
+    lda a:CAR_SF
+    lsr
+    lsr
+    lsr
+    lsr
+    sta z:RC_T
+    rts
+
+; fgtl_hacross: CF_D16 of car 0 = its line's offset where it is plus its own
+; off the line (1/16 texel): where the rivals see it across the road
+; (fgtl_pacr), as fgtl_ptrack measured it before. In/out A16 I16. Clobbers
+; A, Y, LN_T0, LN_T1, RC_ACC; X = 0.
+fgtl_hacross:
+    .a16
+    .i16
+    jsr fgtl_hf
+    lda a:CAR_LN
+    jsl fgtl_dat_l
+    sta a:LN_T0
+    lda a:CAR_LAT
+    .repeat 4
+        cmp #$8000
+        ror
+    .endrepeat
+    clc
+    adc a:LN_T0
+    sta a:CAR_D16
+    rts
+
+; fgtl_hseat: car 0 onto the line it is nearest, where it is: its offset
+; from that line the difference (the S-curve eases it away), its pace seven
+; eighths of its own, nothing running. In/out A16 I16. Clobbers A, X, Y, the
+; scratch; X = 0.
+FGTL_HLAT = 28 * 16                     ; 1/16 texel: the most offset it starts at
+fgtl_hseat:
+    .a16
+    .i16
+    ldx #0
+    lda a:CAR_HIT                       ; (its station lost: from its waypoint's)
+    beq :+
+    jsl fgtl_pfind_l
+:   .a16
+    .i16
+    ldx #0
+    jsl fgtl_pline_l                    ; A = CF_LN: the line it is nearest
+    sta a:CAR_HOME
+    lda a:CAR_D16
+    sta a:LN_U1X                        ; where it is across (fgtl_ptrack's)
+    jsr fgtl_hf
+    lda a:CAR_LN
+    jsl fgtl_dat_l                      ; the line's offset there
+    eor #$FFFF
+    sec
+    adc a:LN_U1X                        ; across less the line's, 1/16 texel
+    bmi @neg
+    cmp #FGTL_HLAT
+    bcc @lat
+    lda #FGTL_HLAT
+    bra @lat
+@neg:
+    .a16
+    .i16
+    cmp #.loword(-FGTL_HLAT)
+    bcs @lat
+    lda #.loword(-FGTL_HLAT)
+@lat:
+    .a16
+    .i16
+    .repeat 4
+        asl                             ; -> 8.8
+    .endrepeat
+    sta a:CAR_LAT
+    ; ---- seven eighths of its pace ------------------------------------------
+    lda a:CAR_AISPD
+    jsr fgtl_h78
+    sta a:CAR_AISPD
+    lda a:CAR_AISPDD
+    jsr fgtl_h78
+    sta a:CAR_AISPDD
+    lda a:CAR_AITOP
+    jsr fgtl_h78
+    sta a:CAR_AITOP
+    ldx #0
+    stz a:CAR_MK
+    stz a:CAR_MP
+    stz a:CAR_MFROM
+    stz a:CAR_PASS
+    stz a:CAR_FOL
+    stz a:CAR_HIT
+    stz a:CAR_HELD
+    stz a:CAR_LET
+    stz a:CAR_PCAR
+    stz a:CAR_PACC
+    stz a:CAR_ABRT
+    stz a:CAR_PGAP
+    lda #$FFFF
+    sta a:CAR_CELL
+    jsl fgtl_station_l                  ; its line's point here, its heading,
+    lda #1                              ; its pace, its waypoint
+    sta a:US_HOME
+    ldx #0
+    rts
+; fgtl_h78: A = A - A / 8. In/out A16 I16. Clobbers Y.
+; WIDTH-RISK: stack balance — one PHA and one PLY, both A16/I16 (2 bytes)
+fgtl_h78:
+    .a16
+    .i16
+    pha
+    lsr
+    lsr
+    lsr
+    eor #$FFFF
+    sec
+    adc 1, s
+    ply
+    rts
+
+; fgtl_hseek: who is in car 0's way — fgtl_seek's rivals' look, from car 0
+; (the player's own test, fgtl_pway, is not its own). CAR_FOL as fgtl_seek
+; sets it. In/out A16 I16. Clobbers A, Y, the scratch fgtl_inway takes; X = 0.
+fgtl_hseek:
+    .a16
+    .i16
+    ldx #0
+    lda #4
+    sta a:LN_T0                         ; the nearest gap so far (0..3)
+    stz a:LN_U0X                        ; ...whose
+    stz a:LN_CX0
+    stz a:LN_CAR
+    lda a:CAR_D16
+    sta a:LN_U0Y                        ; car 0 across the road
+    ldy #2
+@sj:
+    .a16
+    .i16
+    jsl fgtl_inway_l
+    bcc @snj
+    sta a:LN_CX0
+    lda a:LN_T1
+    sta a:LN_T0
+    sty a:LN_U0X
+@snj:
+    .a16
+    .i16
+    iny
+    iny
+    cpy #FGT_CAR_STRIDE
+    bcc @sj
+    ldy a:LN_U0X
+    bne :+
+    stz a:CAR_FOL
+    rts
+:   .a16
+    .i16
+    tya
+    ora #FL_ON
+    ora a:LN_CX0
+    ldy a:LN_T0
+    beq @fb
+    cpy #1
+    bne @fs
+    bit #FL_CONV
+    bne @fb
+    ora #FL_CLOSE
+    bra @fs
+@fb:
+    .a16
+    .i16
+    ora #FL_BACK
+@fs:
+    .a16
+    .i16
+    sta a:CAR_FOL
+    rts
+.popseg
+
+; =============================================================================
+; (playtest 1) a rival knocked into the water goes in
+; =============================================================================
+; The owner: "we arent checking for when the player pushes a rival off the
+; edge. They just keep driving along as if the surface is there." A rival on
+; its line never reads the floor (fgtl_place: within FGT_LN_TARMAC of it, the
+; bake's own tarmac); a push (fgtl_bump: up to FGT_LN_ROOM from the centre
+; line) or the rejoin after it can carry its centre over the dam's edge. Then,
+; as the player's car does (fgt_water.asm) but without a fade: the splash (the
+; spray's sprites where it is on the screen, and the `splash` effect), and it
+; is out of the race — not drawn (fgt_cars.asm fgtc_cull_far), out of every
+; car's way (its station far behind all of them: fgtl_gap, so nobody follows,
+; passes or measures against it), out of reach (a little further into the
+; water) — until FGTW_TICKS from the splash; then it is put back on its own
+; line at its last waypoint's station (fgtl_rescued: never ahead of where it
+; went in), at rest, and drives on. Its lap and waypoint stand meanwhile: the
+; place order moves past it honestly. A car going round the player's car
+; (CAR_PASS PS_ROUND, its own maneuver) is not taken unless a contact holds
+; it (CF_HIT): a rival never goes in by its own driving.
+; State: CF_HIT bit 15 (the clock in the low bits), US_RFANY, US_RFISHN.
+; Cost: nothing on the line; a compare a tick off it (fgtl_place).
+FGTL_GONE  = $C000                      ; a station no car is near: behind every
+                                        ; one (fgtl_gap: -16384 the short way)
+FGTL_SINK  = 24 * 4                     ; quarter texels further into the water it
+                                        ; is put while it is out (beyond any road
+                                        ; car's reach: FGT_CAR_RADIUS)
+.assert FGTL_SINK < 256, error, "fgt_lines: the sink is not a byte for fgtl_dnf"
+.pushseg
+.segment "FARCODE"
+; --- fgtl_rsplash_far: rival X's centre is on water ---------------------------
+; CONTRACT fgtl_rsplash_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2 (just placed by fgtl_place, the floor under it water)
+;   out:      a knocked rival: the splash, CF_HIT $8001, hidden and out of the
+;             race (see above); the player's car or a rival going round it on
+;             its own: nothing
+;   clobbers: A, Y, N, Z, C, V, RC_MAG, RC_SGN, LN_T0; X kept
+;   assumes:  called with jsl from fgtl_place
+;   tail:     rtl
+fgtl_rsplash_far:
+    .a16
+    .i16
+    cpx #0
+    beq @out                            ; (the player's car home on its line)
+    lda a:CAR_HIT, x
+    bne @in                             ; (held where a contact put it)
+    lda a:CAR_PASS, x
+    and #PS_ROUND
+    beq @in
+@out:
+    .a16
+    .i16
+    rtl
+@in:
+    .a16
+    .i16
+    jsr fgtl_rspray
+    ; ---- a little further into the water: along its right of travel, the
+    ; side it is off its line ---------------------------------------------------
+    lda #FGTL_SINK
+    ldy a:CAR_LAT, x
+    bpl :+
+    lda #.loword(-FGTL_SINK)
+:   .a16
+    .i16
+    sta a:LN_T0
+    ldy a:CAR_NX, x
+    jsr fgtl_dnf                        ; 1/16 texel
+    .repeat 4
+        cmp #$8000
+        ror
+    .endrepeat
+    clc
+    adc a:CAR_X, x
+    and #FGT_WORLD_MASK
+    sta a:CAR_X, x
+    sta a:CAR_OX, x
+    lda a:LN_T0
+    ldy a:CAR_NY, x
+    jsr fgtl_dnf
+    .repeat 4
+        cmp #$8000
+        ror
+    .endrepeat
+    clc
+    adc a:CAR_Y, x
+    and #FGT_WORLD_MASK
+    sta a:CAR_Y, x
+    sta a:CAR_OY, x
+    ; ---- out of the race until it is put back ------------------------------
+    lda #$8001
+    sta a:CAR_HIT, x                    ; (fgtl_tick: fgtl_rfish_far's tick)
+    lda #FGTL_GONE
+    sta a:CAR_ST, x
+    stz a:CAR_SPD, x
+    stz a:CAR_SPF, x
+    stz a:CAR_CTL, x
+    stz a:CAR_MK, x
+    stz a:CAR_MFROM, x
+    stz a:CAR_PASS, x
+    stz a:CAR_FOL, x
+    stz a:CAR_LET, x
+    ; ---- nobody follows it any more (each looks again on its turn: until
+    ; then it held to its speed, 0) -------------------------------------------
+    txa
+    ora #FL_ON
+    sta a:LN_T0
+    ldy #2
+@fo:
+    .a16
+    .i16
+    lda a:CAR_FOL, y
+    and #$0F
+    cmp a:LN_T0
+    bne :+
+    lda #0
+    sta a:CAR_FOL, y
+:   .a16
+    .i16
+    iny
+    iny
+    cpy #FGT_CAR_STRIDE
+    bcc @fo
+    inc a:US_RFANY
+    inc a:US_RFISHN
+    rtl
+
+; --- fgtl_rfish_far: a rival in the water, a tick -------------------------------
+; CONTRACT fgtl_rfish_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2, CF_HIT bit 15 (the ticks since its splash + 1 below)
+;   out:      the clock on; at FGTW_TICKS the car back on its own line at its
+;             last waypoint's station, at rest, its position there
+;   clobbers: A, Y, N, Z, C, V, the scratch, the multiply scratch; X kept
+;   assumes:  called with jsl from fgtl_tick (fgtl_tfish)
+;   tail:     rtl
+fgtl_rfish_far:
+    .a16
+    .i16
+    lda a:CAR_HIT, x
+    inc a
+    sta a:CAR_HIT, x
+    and #$7FFF
+    cmp #FGTW_TICKS
+    bcs @back
+    stz a:CAR_SPD, x
+    stz a:CAR_CTL, x
+    rtl
+@back:
+    .a16
+    .i16
+    jsl fgtl_rescued_l                  ; its own line, its last waypoint's
+    stz a:CAR_SPD, x                    ; station, nothing running (CF_HIT 0)
+    stz a:CAR_SPF, x
+    stz a:CAR_CTL, x
+    stz a:CAR_STUCK, x
+    stz a:CAR_LOST, x
+    lda #FGT_PROG_BIAS                  ; (fgtr_rescue_go's: at its waypoint)
+    sta a:CAR_PROG, x
+    stz z:RC_D2
+    lda a:CAR_SF, x
+    lsr
+    lsr
+    lsr
+    lsr
+    sta z:RC_T
+    jsl fgtl_place_l                    ; there now, and no move from the water
+    lda a:CAR_X, x
+    sta a:CAR_OX, x
+    lda a:CAR_Y, x
+    sta a:CAR_OY, x
+    dec a:US_RFANY
+    rtl
+
+; fgtl_rspray: the splash where rival X is on the screen (fgtc_project's last
+; ground point for it), two of the effect sprites (fgt_fx.asm's round robin)
+; and the thump — unless it is not on the screen, or the player's own spray
+; holds the sprites. In/out A16 I16. Clobbers A, Y; X kept.
+fgtl_rspray:
+    .a16
+    .i16
+    lda a:US_FSPRAY
+    bne @out
+    lda a:FGTC_WANT, x
+    cmp #FGTC_NONE
+    beq @out
+    lda a:FGTC_SX, x
+    sec
+    sbc #16
+    sta a:LN_T0                         ; the left one's x (the right's: + 16)
+    phx
+    ldy #2
+@one:
+    .a16
+    .i16
+    lda 1, s
+    tax
+    lda a:FGTC_SY, x
+    sec
+    sbc #14
+    pha                                 ; [y]
+    ldx a:XD_NEXT
+    lda #(FX_SPLASH << 8)
+    sta a:FX_AGE, x
+    pla
+    sta a:FX_Y, x
+    lda a:LN_T0
+    and #$01FF
+    sta a:FX_X, x
+    clc
+    adc #16
+    sta a:LN_T0
+    txa
+    inc a
+    inc a
+    and #((FX_N - 1) * 2)
+    sta a:XD_NEXT
+    dey
+    bne @one
+    plx
+    ; WIDTH-RISK: an A8 window for the effect's id, balanced sep/rep
+    sep #$20
+    .a8
+    lda #SFX::splash
+    jsl ::fgt_sfx_l
+    rep #$20
+    .a16
+@out:
+    .a16
+    .i16
+    rts
+; WIDTH-RISK: stack balance in fgtl_rspray — PHX once, PLX once (I16, 2 bytes);
+; each slot's PHA / PLA (A16, 2 bytes) pair inside the loop nets zero
+.popseg

@@ -25,6 +25,7 @@ SF_HDR_MAP_MODE = SF_LD_MAP_MODE
 .include "forge_gt.inc"
 .include "fgt_hud_obj.inc"              ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_fx.inc"                   ; GENERATED (tools/fgt/ui_convert.py)
+.include "fgt_splash.inc"               ; GENERATED (tools/fgt/ui_convert.py; playtest 1)
 .include "fgt_badges.inc"               ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_parts.inc"                ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_title_fx.inc"             ; GENERATED (tools/fgt/title_fx.py)

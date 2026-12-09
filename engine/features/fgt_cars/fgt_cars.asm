@@ -282,6 +282,38 @@ fgtc_orbit_far:
     .i16
     clc
     rtl
+
+; --- fgtc_cull_far: a rival not to draw (playtest 1) --------------------------
+; A rival in the water (CF_HIT bit 15: fgt_lines.asm fgtl_rsplash_far) is not
+; drawn until it is put back on its line; after the flag, fgtc_orbit_far's
+; rule. Only the picture.
+; CONTRACT fgtc_cull_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       P_CAR (a rival), P_RX, P_RY, CAR_PLACE, US_ORBX
+;   out:      C set: cull it; C clear: draw it as usual
+;   clobbers: A, X, N, Z, C
+;   assumes:  called with jsl from fgtc_project
+;   tail:     rtl (or fgtc_orbit_far's)
+fgtc_cull_far:
+    .a16
+    .i16
+    ldx z:P_CAR
+    lda a:CAR_HIT, x
+    bmi @cull
+    lda a:CAR_PLACE
+    beq @draw
+    jmp fgtc_orbit_far
+@cull:
+    .a16
+    .i16
+    sec
+    rtl
+@draw:
+    .a16
+    .i16
+    clc
+    rtl
 .popseg
 
 ; --- fgtc_tick: project, sort, pick an upload, build the OAM block ----------
@@ -449,10 +481,13 @@ fgtc_project:
     bcs @cull
     sta z:P_RY
     ; ---- after the flag the camera orbits the player's car: a rival near it
-    ; is not drawn (fgtc_orbit_far). (The player's place: the flag fell) ------
+    ; is not drawn (fgtc_orbit_far); (playtest 1) nor a rival in the water
+    ; (fgtc_cull_far). Either: the player's place (the flag fell), or a count
+    ; of rivals in the water — a far call only then ---------------------------
     lda a:CAR_PLACE
+    ora a:US_RFANY
     beq :+
-    jsl fgtc_orbit_far
+    jsl fgtc_cull_far
     bcs @cull
 :   .a16
     .i16
