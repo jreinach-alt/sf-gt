@@ -21,7 +21,7 @@
     [223, 0, 0, 0]
   ],
   "ground_note": "ground is the lake's snow cover (glacier_art.py `snow` #a8b4dc), the floor's dominant off-course colour",
-  "fog": {"k": 0.4, "from": 0.15, "gamma": 0.8},
+  "fog": {"k": 0.6, "from": 0.15, "gamma": 1.2},
   "haze_note": "twilight on ice: the haze is the afterglow's pink a little under white, so the far ice takes a blush and does not turn milky; the ice is already pale, so the haze stays near it",
   "haze": {"colour": [29, 22, 28], "top": 54, "gamma": 2.0, "lift": 1.2}
 }

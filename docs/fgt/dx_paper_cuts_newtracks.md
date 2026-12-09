@@ -856,3 +856,42 @@ HARBOR (race_b kept, played by no circuit, "NEON HIGHWAY" on the music test).
   state, ROM against ROM) and cannot see this. Not changed here (the fold
   does not touch notes); the owner's call whether a sub-tick slip on a few
   bars matters (nothing audible was found in the recordings).
+
+## Playtest 1 — horizon (2026-12-08)
+
+The seam haze (`claude/fgt-nt-horizon`, from e2f8d679): the owner's "flat
+single background color" between the floor and the sky.
+
+- **surprise / MEDIUM — a test pinned the look the owner rejected.**
+  `tests/test_fgt_sky_convert.py::test_far_ground_matches_the_floor_edge`
+  required the panorama's last line to be ONE colour end to end (the ground
+  plus the seam's fog) — i.e. it asserted the flat band as an invariant.
+  It was the right check of a design decision and the wrong kind of test to
+  keep once the decision is the owner's to judge: an aesthetic written as a
+  pixel-equality rule reads as "the contract" to the next agent. Replaced
+  by properties of the picture (no three lines one colour, small steps,
+  the strip and the floor meet).
+- **surprise / MEDIUM — the band was in the SKY's art, not the engine.** The
+  brief (rightly cautious) pointed at the floor's far clip and the gradient
+  tables; one screenshot read row by row (std 0.0, one colour, picture lines
+  65..71 — PNG rows are picture + 7) put it in the panorama's own
+  far-ground strip, painted by `themes.ground_strip`. Read the rendered rows
+  before reading the HDMA code.
+- **easy / MEDIUM — iterate on colour data without a rebuild.** The
+  gradient blob's file offset is in the allocator's globals include
+  (`ES_R_FGT_SKY_GRAD_FILE`), so a ROM copy can be re-patched from the
+  converter in a second (`<resume>/newtracks/horizon/scripts/tune.py`;
+  byte-identical to a full build bar the header checksum). A full
+  `make forge_gt` is 1-2 min; a capture of twelve events ~10 min. Worth a
+  committed tool if anyone tunes the sky again.
+- **clunky / LOW — the superforge MCP server was down all session** (connection
+  closed at start): everything went through bash and the Machine API.
+- **clunky / LOW — the Mesen2 source tree is not on disk** (`/tmp/Mesen2`
+  holds only the built core), so CLAUDE.md rule 7's "read the PPU source"
+  could not be followed for the HDMA mode-1 / CGADSUB-per-line question; the
+  emulator's own pixels (the converter's tables composited exactly, 99 %+ of
+  pixels) were the evidence instead.
+- **clunky / LOW — growing a rom claim moves every blob after it**: the build
+  stops with "address drifted from its rom claim — run
+  tools/fgt/blob_order.py --write". The message is the fix; it costs one
+  rebuild.

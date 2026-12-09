@@ -351,6 +351,14 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
     # pixel to white — three such lines in a row must not be one colour, or
     # the band is back
     bd = np.array([int(v) for v in backdrop])
+    # ...and the strip itself, where it is clear (the haze as it is, whether
+    # or not something stands in the line): no three lines one colour
+    haze = [tuple(min(31, int(bd[k]) + int(out[y, k])) for k in range(3)) for y in range(ys, PANO_H)]
+    for k in range(len(haze) - 2):
+        if haze[k] == haze[k + 1] == haze[k + 2]:
+            raise SkyError(f"{tag}: the clear strip's lines {ys + k}..{ys + k + 2} are all "
+                           f"{list(haze[k])} — a flat band; lower the floor fog's 'k' (the strip "
+                           f"thins from the scenery's foot to the floor's seam line: too few steps)")
     shown, run = None, 0
     for y in range(top, PANO_H):
         row = col[y]

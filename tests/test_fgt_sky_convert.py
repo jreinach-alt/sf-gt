@@ -107,6 +107,10 @@ def test_blob_sizes_and_fields(converted, t):
     floor = grad[G.SEAM:HAZE_END].astype(int).sum(axis=1)
     assert (np.diff(floor) <= 0).all(), "the fog does not thin out with nearness"
     assert floor[0] >= 6, f"the seam line's fog is too faint: {grad[G.SEAM].tolist()}"
+    # (the seam haze) the fog is a FAR-field effect: from line 120 down (130
+    # texels and nearer: the braking boards, the rivals one or two lengths
+    # ahead) it adds at most 2 units in any channel
+    assert grad[120:].max() <= 2, f"the fog reaches the near field: {grad[120].tolist()} on line 120"
 
 
 @pytest.mark.parametrize("t", THEMES)

@@ -22,6 +22,6 @@
     [223, 0, 0, 0]
   ],
   "camera_note": "stops redrawn for camera d (2026-11-23): the old sky's lines 0..48 squeezed into the HUD strip 0..24, lines 48..95 moved up 24 with the horizon (81 -> 57), the floor haze kept at the same ground distance",
-  "fog": {"k": 0.6, "from": 0.15, "gamma": 0.8},
+  "fog": {"k": 0.85, "from": 0.15, "gamma": 1.2},
   "haze": {"white": 0.4, "top": 60, "gamma": 2.0, "lift": 1.3}
 }

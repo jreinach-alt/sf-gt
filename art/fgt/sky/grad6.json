@@ -25,6 +25,6 @@
     [223, 0, 0, 0]
   ],
   "ground_note": "ground is the airfield's grass (theme_airport.py `grass` #7c9440), the floor's dominant off-course colour",
-  "fog": {"k": 0.6, "from": 0.15, "gamma": 0.8},
+  "fog": {"k": 0.75, "from": 0.15, "gamma": 1.2},
   "haze": {"white": 0.5, "top": 54, "gamma": 2.0, "lift": 1.8}
 }
