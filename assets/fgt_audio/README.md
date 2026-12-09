@@ -293,11 +293,11 @@ ROM.
 | `race_d` | race | `race_d` / `win` / `lose` | 43,792 | 1,042 / 276 / 164 | 10,240 / 12,288 / 16,384 | 6,134 / 4,852 / 868 |
 | `race_e` | race | `race_e` / `win` / `lose` | 41,831 | 2,154 / 288 / 202 | 12,288 / 12,288 / 12,288 | 4,935 / 6,801 / 6,887 |
 | `race_f` | race | `race_f` / `win` / `lose` | 43,333 | 3,830 / 276 / 126 | 10,240 / 12,288 / 16,384 | 3,805 / 5,311 / 1,365 |
-| `race_g` | race | `race_g` / `win` / `lose` | 38,188 | 3,868 / 686 / 206 | 12,288 / 12,288 / 12,288 | 6,864 / 10,046 / 10,526 |
-| `race_h` | race | `race_h` / `win` / `lose` | 35,817 | 4,156 / 446 / 234 | 12,288 / 12,288 / 12,288 | 8,947 / 12,657 / 12,869 |
-| `race_i` | race | `race_i` / `win` / `lose` | 27,411 | 1,972 / 400 / 172 | 28,672 / 28,672 / 28,672 | 3,153 / 4,725 / 4,953 |
-| `race_j` | race | `race_j` / `win` / `lose` | 34,436 | 3,092 / 394 / 192 | 14,336 / 14,336 / 14,336 | 9,344 / 12,042 / 12,244 |
-| `race_k` | race | `race_k` / `win` / `lose` | 42,284 | 3,654 / 500 / 230 | 12,288 / 12,288 / 12,288 | 2,982 / 6,136 / 6,406 |
+| `race_g` | race | `race_g` / `win` / `lose` | 38,188 | 6,502 / 686 / 206 | 12,288 / 12,288 / 12,288 | 4,230 / 10,046 / 10,526 |
+| `race_h` | race | `race_h` / `win` / `lose` | 35,817 | 6,252 / 446 / 234 | 12,288 / 12,288 / 12,288 | 6,851 / 12,657 / 12,869 |
+| `race_i` | race | `race_i` / `win` / `lose` | 27,419 | 3,142 / 400 / 172 | 28,672 / 28,672 / 28,672 | 1,975 / 4,717 / 4,945 |
+| `race_j` | race | `race_j` / `win` / `lose` | 34,436 | 5,008 / 394 / 192 | 14,336 / 14,336 / 14,336 | 7,428 / 12,042 / 12,244 |
+| `race_k` | race | `race_k` / `win` / `lose` | 42,284 | 5,318 / 500 / 230 | 12,288 / 12,288 / 12,288 | 1,318 / 6,136 / 6,406 |
 | `race_m` | race | `race_m` / `win` / `lose` | 23,403 | 1,592 / 520 / 224 | 14,336 / 14,336 / 14,336 | 21,877 / 22,949 / 23,245 |
 
 The export: 335,774 B compiled, 114,567 B in ROM (int24: the title's
@@ -307,10 +307,13 @@ bank is 1.6 KB smaller compiled and takes 1.2 KB more of ROM, sharing less
 with the other race banks; NEON HARBOR's new bank is 4.6 KB smaller
 compiled and takes 2.2 KB less of ROM: 340,359 and 116,788 B before it).
 With the music fold's six banks (`race_g` .. `race_k`, `race_m`; fourteen
-banks in all): 560,225 B compiled, 146,887 B in ROM. Windows 1-2 hold
-65,272 of 65,280 B, 121-124 81,615 of 131,072 B, and 190 + 126 and 188
-(65,280 and 32,768 B) are still empty: 147,513 B of the audio windows
-left. The ROM's size and mapping are unchanged.
+banks in all): 560,225 B compiled, 146,887 B in ROM. With the five extended
+songs folded after it (`race_g` .. `race_k`; `race_i`'s bank also gives its
+song a `rim` instrument on the resident rim sample, +8 B common): 569,714 B
+compiled, 156,376 B in ROM. Windows 1-2 hold 65,272 of 65,280 B, 121-124
+91,104 of 131,072 B, and 190 + 126 and 188 (65,280 and 32,768 B) are still
+empty: 138,024 B of the audio windows left. The ROM's size and mapping are
+unchanged.
 
 
 | | |
