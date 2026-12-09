@@ -265,6 +265,28 @@ pace rows. Nothing else may claim a window.
   a frame, the player no waypoint ahead of it at the shove's end (NTSC; PAL:
   10 contacts, 7.2 texels, back on its line). No fish-out starts after the flag, and the water-side
   corners carry a margin in the advised speed (audit p2 G3).
+  (Amended again after the owner's playtest 1, 2026-12-08: "we arent checking
+  for when the player pushes a rival off the edge. They just keep driving
+  along as if the surface is there.") A rival KNOCKED off its line until its
+  centre is over water goes in: the splash (the item-2 spray where it is on
+  the picture, the `splash` effect), it is not drawn and is out of every
+  car's way and reach, and after the player's recovery time (FGTW_TICKS, 120
+  ticks from the splash) it is put back on its own line at its last
+  waypoint's station — never ahead of where it went in — at rest, and drives
+  on; no fade. It costs the rival 3 s or more against an un-shoved control
+  race, the places follow it honestly (its lap and waypoint stand while it is
+  out), and no rival goes in by its own driving (only a contact's push and
+  the rejoin after it put a rival's centre off its line far enough; a rival
+  going round the player's car is not taken unless a contact holds it).
+  Pinned by `test_a_rival_knocked_into_the_water_goes_in_and_loses_seconds`
+  (the owner's case reproduced first on ROM d2faee8b: a rival leaned on at
+  GREYWALL DAM waypoint 19 drove 72 frames of the shove and 33 after it with
+  its centre over the water). A gentle shove that never reaches the water
+  still eases back to its line (the test above, unchanged). The player's
+  own fish-out now shows a splash (four effect sprites round the car, a
+  12-tick pre-roll before the fade, the recovery's 120 ticks unchanged):
+  `test_the_car_going_into_the_water_throws_up_spray_you_can_see`.
+
 - A8 Profiles: ROM and Python model agree tick for tick on cobble and ice
   (the tuning test's method); a tyre upgrade is worth at least twice the lap
   time on ICE MIRROR and 1.3 times on SEVEN ARCHES that it is on a tarmac
