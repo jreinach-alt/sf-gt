@@ -2091,6 +2091,14 @@ fgtl_place:
 :   .a16
     .i16
     jsr fgtr_surface
+    ; ---- (playtest 1, follow-up) pushed into a wall: back out of it toward
+    ; its line (fgtl_rwall_far) — a car is never drawn inside a barrier ------
+    cmp #SURF_WALL
+    bne :+
+    jsl fgtl_rwall_far
+    rts
+:   .a16
+    .i16
     ; ---- (playtest 1) knocked onto the water: it goes in (fgtl_rsplash_far:
     ; the splash, then out of the race until it is put back on its line).
     ; Only off its line, where the floor is read: a rival on its line never
@@ -6433,7 +6441,7 @@ fgtl_hseek:
 ; is out of the race — not drawn (fgt_cars.asm fgtc_cull_far), out of every
 ; car's way (its station far behind all of them: fgtl_gap, so nobody follows,
 ; passes or measures against it), out of reach (a little further into the
-; water) — until FGTW_TICKS from the splash; then it is put back on its own
+; water) — until FGTL_RHIDE from the splash; then it is put back on its own
 ; line at its last waypoint's station (fgtl_rescued: never ahead of where it
 ; went in), at rest, and drives on. Its lap and waypoint stand meanwhile: the
 ; place order moves past it honestly. A car going round the player's car
@@ -6443,6 +6451,12 @@ fgtl_hseek:
 ; Cost: nothing on the line; a compare a tick off it (fgtl_place).
 FGTL_GONE  = $C000                      ; a station no car is near: behind every
                                         ; one (fgtl_gap: -16384 the short way)
+FGTL_RHIDE = 150                        ; TICK: ok — race ticks, 1/60 s on either console: how long a
+                                        ; rival is out of the race after it went in. Tuned so going in
+                                        ; costs it what it costs the player (spec A7: 3-4 s, measured as
+                                        ; A7 measures the player's — race ticks to a waypoint 20 on,
+                                        ; against the same race unshoved): GREYWALL DAM waypoint 23,
+                                        ; 120 ticks 2.90 s NTSC / 3.02 PAL, 140 3.25, 160 3.57
 FGTL_SINK  = 24 * 4                     ; quarter texels further into the water it
                                         ; is put while it is out (beyond any road
                                         ; car's reach: FGT_CAR_RADIUS)
@@ -6513,6 +6527,8 @@ fgtl_rsplash_far:
     ; ---- out of the race until it is put back ------------------------------
     lda #$8001
     sta a:CAR_HIT, x                    ; (fgtl_tick: fgtl_rfish_far's tick)
+    lda a:CAR_ST, x                     ; (where it went in, kept while it is out:
+    sta a:CAR_CELL, x                   ;  a test reads it; fgtl_rescued resets it)
     lda #FGTL_GONE
     sta a:CAR_ST, x
     stz a:CAR_SPD, x
@@ -6553,7 +6569,7 @@ fgtl_rsplash_far:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   in:       X = car * 2, CF_HIT bit 15 (the ticks since its splash + 1 below)
-;   out:      the clock on; at FGTW_TICKS the car back on its own line at its
+;   out:      the clock on; at FGTL_RHIDE the car back on its own line at its
 ;             last waypoint's station, at rest, its position there
 ;   clobbers: A, Y, N, Z, C, V, the scratch, the multiply scratch; X kept
 ;   assumes:  called with jsl from fgtl_tick (fgtl_tfish)
@@ -6565,7 +6581,7 @@ fgtl_rfish_far:
     inc a
     sta a:CAR_HIT, x
     and #$7FFF
-    cmp #FGTW_TICKS
+    cmp #FGTL_RHIDE
     bcs @back
     stz a:CAR_SPD, x
     stz a:CAR_CTL, x
@@ -6655,4 +6671,65 @@ fgtl_rspray:
     rts
 ; WIDTH-RISK: stack balance in fgtl_rspray — PHX once, PLX once (I16, 2 bytes);
 ; each slot's PHA / PLA (A16, 2 bytes) pair inside the loop nets zero
+.popseg
+
+; --- fgtl_rwall_far: rival X's centre is in a wall (playtest 1, follow-up) ----
+; A push (fgtl_bump: up to FGT_LN_ROOM from the centre line) or the rejoin
+; after it can carry a rival's centre into a barrier beside the road — the
+; dam's parapet, a street's wall, a hedge — and it drove on inside it (as
+; over the water: the owner's "as if the surface is there"). Here its offset
+; from its line comes back a texel toward the line and it is put again, until
+; its centre is off the wall (or within FGT_LN_TARMAC of the line, the bake's
+; own tarmac: the floor is not read there). Its maneuver is dropped (a rejoin
+; is begun again from where it now is, on its next free tick — fgtl_tick),
+; so the curve cannot carry it back in. The player's car (home on its line)
+; never is. Recursive through fgtl_place (a texel a level, at most 22 —
+; FGT_LN_ROOM less FGT_LN_TARMAC; one or two in practice: a push is a texel).
+.pushseg
+.segment "FARCODE"
+; CONTRACT fgtl_rwall_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       X = car * 2 (just placed by fgtl_place, the floor under it WALL)
+;   out:      a rival: CAR_LAT nearer its line, CAR_MK / CAR_MFROM 0, put again
+;             (fgtl_place: position, heading, surface); the player's car: nothing
+;   clobbers: A, Y, N, Z, C, V, RC_T, the scratch; X kept
+;   assumes:  called with jsl from fgtl_place
+;   tail:     rtl
+fgtl_rwall_far:
+    .a16
+    .i16
+    cpx #0
+    beq @out
+    stz a:CAR_MK, x
+    stz a:CAR_MFROM, x
+    lda a:CAR_LAT, x
+    bmi @neg
+    sec
+    sbc #256
+    bcs @set
+    lda #0
+    bra @set
+@neg:
+    .a16
+    .i16
+    clc
+    adc #256
+    bcc @set
+    lda #0
+@set:
+    .a16
+    .i16
+    sta a:CAR_LAT, x
+    lda a:CAR_SF, x
+    lsr
+    lsr
+    lsr
+    lsr
+    sta z:RC_T
+    jsl fgtl_place_l
+@out:
+    .a16
+    .i16
+    rtl
 .popseg

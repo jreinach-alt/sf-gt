@@ -3134,3 +3134,16 @@ the edge "just keeps driving along as if the surface is there".
 - Other "as if the surface were there" cases a rival can be knocked into:
   see the final report of this branch (walls, ICE MIRROR's snow); not
   changed.
+- **Follow-up (same branch).** (a) A rival shoved into a wall is never
+  inside it (`fgtl_rwall_far`: off its line with WALL under its centre, its
+  offset comes back a texel toward the line and it is placed again; its
+  maneuver is dropped so the curve cannot carry it back in; ROM0 +10 B, a
+  compare a tick for a rival off its line). The dam's parapet (waypoint 38)
+  and SEVEN ARCHES' street wall (196): before, 100 / 41 frames with the
+  rival's centre on the wall; now 0, at most 2.1 texels sideways a frame.
+  MAPLE KNOT's hedges: the lines keep 13 texels or more from them and the
+  scripted lean never pushed a rival there (11.3 texels at waypoint 90). (b)
+  The rival's time out is FGTL_RHIDE = 150 ticks, tuned to spec A7's 3-4 s
+  on the player's measure (3.45 NTSC / 3.40 PAL). Its loss at the flag is
+  ~5 s because it rejoins behind slower rivals — not a function of the
+  hidden time (see spec A7).

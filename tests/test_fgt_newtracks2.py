@@ -593,7 +593,7 @@ def rival_race(shove: bool, region: str, shots=None) -> dict:
     then brakes beside the place for 45 frames (the picture); either way the
     player's car is then parked half a world away and the field runs until
     every rival is home. Returns the log."""
-    out = dict(contacts=0, wet_free=0, frames=[], fin={})
+    out = dict(contacts=0, wet_free=0, frames=[], fin={}, track=[])
     with N.Race(event=DAM, park=False) as r:
         f, g = r.floor, r.g
         n = len(f.path)
@@ -630,11 +630,12 @@ def rival_race(shove: bool, region: str, shots=None) -> dict:
                 r.step(1, **pad)
                 out["contacts"] += bool(g.race("US_EV") & EV_CONTACT)
                 rc = g.cars()[k]
+                out["track"].append((g.race("US_TICKS"), rc["LAP"], rc["WP"]))
                 hidden = bool(rc["HIT"] & 0x8000)
                 if hidden and went is None:
                     went = fr
                 out["frames"].append(dict(
-                    fr=fr, hidden=hidden, st=rc["ST"], code=f.code(rc["X"], rc["Y"]), lat=signed(rc["LAT"]),
+                    fr=fr, hidden=hidden, st=rc["ST"], cell=rc["CELL"], code=f.code(rc["X"], rc["Y"]), lat=signed(rc["LAT"]),
                     want=r.m.read_u16(W, want_at + 2 * k), splash=splash_oam(r), wp=rc["WP"]))
                 if shots and went is not None and (fr - went) in (0, 2, 4, 8, 12, 16, 24, 40):
                     r.s.screenshot(shots / f"rival_{fr - went:02d}.png")
@@ -649,6 +650,7 @@ def rival_race(shove: bool, region: str, shots=None) -> dict:
             r.step(1)
             cars = g.cars()
             rc = cars[k]
+            out["track"].append((g.race("US_TICKS"), rc["LAP"], rc["WP"]))
             if not rc["HIT"] & 0x8000:
                 out["wet_free"] += f.code(rc["X"], rc["Y"]) == SURF_WATER
             if shove and back is None and out["frames"] and not rc["HIT"] & 0x8000 and \
@@ -688,8 +690,12 @@ def test_a_rival_knocked_into_the_water_goes_in_and_loses_seconds():
     rival's place and the road carries it down the screen) and the rival is
     not drawn while it is out;
     it comes back on its own line (offset 0, on the road, inside the road's
-    half width) at a station not ahead of where it went in, at rest, and then
-    pulls away; it crosses the line at least 3.0 s later than in the control;
+    half width) at a station not ahead of where it went in (CF_CELL holds
+    that station while it is out), at rest, and then pulls away; going in
+    costs it 3.0 to 4.0 s as spec A7 measures the player's (race ticks to a
+    waypoint 20 on, against the control: playtest 1 follow-up — its loss
+    at the flag is larger, 5 s, being held up behind the slower cars it fell
+    behind, and is only required not to shrink);
     every rival is home and the places follow the flags' order; nothing went
     in in the control (no rival goes in by its own driving)."""
     region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
@@ -716,19 +722,114 @@ def test_a_rival_knocked_into_the_water_goes_in_and_loses_seconds():
     assert all(e["want"] == 0xFFFF for e in after if e["hidden"]), "the rival was drawn while it was in the water"
     back = a["back"]
     assert back["lat"] == 0 and back["spd"] == 0 and back["code"] in (0, 1, 5, 6, 7) and back["off"] <= back["hw"], back
-    st_in = fr[went - 1]["st"]
+    st_in = fr[went]["cell"]                # (its station as it went in: kept in CF_CELL while it is out)
     lap = a["lap"]
     ahead = ((back["st"] - st_in + lap // 2) % lap) - lap // 2
     assert ahead <= 0, f"put back {ahead} stations AHEAD of where it went in ({st_in} -> {back['st']})"
     assert back["later"] is not None and back["later"] > back["ticks"], "it never pulled away"
-    cost = (a["fin"][k][0] - b["fin"][k][0]) / 60.0
-    assert cost >= 3.0, f"going in cost the rival {cost:.2f} s"
+    # the cost as spec A7 measures the player's: race ticks to a waypoint 20
+    # on from where it went in, against the same race unshoved
+    n_wp = len(N.Floor(CAT.EVENTS[DAM][1]).path)
+    lap_in, wp_in = [(l, w) for (_t, l, w) in a["track"]][went]
+    key = lap_in * 512 + wp_in + 20 if wp_in + 20 < n_wp else (lap_in + 1) * 512 + wp_in + 20 - n_wp
+    def reach(track):
+        return next(t for (t, l, w) in track if l * 512 + w >= key)
+    cost = (reach(a["track"]) - reach(b["track"])) / 60.0
+    finish = (a["fin"][k][0] - b["fin"][k][0]) / 60.0
+    print(f"cost to waypoint {wp_in}+20: {cost:.2f} s; at the flag {finish:.2f} s")
+    assert 3.0 <= cost <= 4.0, f"going in cost the rival {cost:.2f} s to waypoint {wp_in}+20 (the player's window: 3-4 s)"
+    assert finish >= cost - 0.5, f"it got back more than half a second by the flag ({cost:.2f} -> {finish:.2f} s)"
     for run in (a, b):
         assert len(run["fin"]) == 5, f"rivals home: {sorted(run['fin'])}"
         order = sorted(run["fin"], key=lambda j: run["fin"][j][0])
         assert [run["fin"][j][1] for j in order] == sorted(run["fin"][j][1] for j in order), run["fin"]
     assert b["rfishn"] == 0 and b["wet_free"] == 0, "a rival went in (or over the water) by its own driving"
-    print(f"cost {cost:.2f} s")
+
+
+WALL_PLACES = {"greywall-dam-parapet": (DAM, 38, 1), "seven-arches-street": (COBBLE, 196, -1)}
+
+
+@pytest.mark.parametrize("where", sorted(WALL_PLACES))
+def test_a_rival_shoved_into_a_wall_is_never_inside_it(where):
+    """Playtest 1 follow-up (the same "as if the surface is there" class as
+    the water): a rival leaned on toward a barrier beside its line drove on
+    INSIDE it — on ROM d2faee8b the dam's parapet at waypoint 38 held its
+    centre on wall tiles for 100 frames of the shove and 20 after it, SEVEN
+    ARCHES' street wall at 196 for 41 and 28. Now a rival off its line whose
+    centre is on a wall comes back toward its line a texel at a time until
+    it is off it (fgt_lines.asm fgtl_rwall_far). The player's car leans on
+    the rival (`lean`) toward the wall until it has been at the wall a while
+    or 150 frames, then is parked away; 120 frames more. READS, every frame:
+    the rival's position against the floor's code (its centre, and 3 texels
+    beyond it toward the wall), its offset from its line, its pass state, the
+    race's contacts; a screenshot at the push's deepest frame (build/fgt/
+    newtracks_shots/wall). Holds: contacts; the rival reached the wall
+    (a wall tile 3 texels beyond its centre); its centre is never on a wall
+    tile two frames running (the contact that pushes it is resolved after it
+    is placed, so one frame may be); it never moves more than 3 texels
+    sideways in a frame (no bounce) unless it is going round the player's car
+    (that maneuver's own step)."""
+    event, at, side = WALL_PLACES[where]
+    region = os.environ.get("SF_REGION", "ntsc").strip().lower() or "ntsc"
+    shots = SUPERFORGE / "build" / "fgt" / "newtracks_shots" / "wall" / region
+    shots.mkdir(parents=True, exist_ok=True)
+    log, contacts = [], 0
+    with N.Race(event=event, park=False) as r:
+        f, g = r.floor, r.g
+        n = len(f.path)
+        r.green()
+        r.m.write_bytes(W, g.sym("US_NOCATCH", "race")["start"], bytes((1, 0)))
+        k = None
+        for _ in range(60 * 90):
+            r.step(1)
+            k = next((j for j, c in enumerate(g.cars()[1:], 1) if c["WP"] == at and c["SPD"] > 300), None)
+            if k:
+                break
+        assert k, f"no rival reached waypoint {at}"
+        c = g.cars()[k]
+        th = c["VD"] / 65536.0 * 2 * math.pi
+        rx, ry, fx, fy = math.cos(th), math.sin(th), math.sin(th), -math.cos(th)
+        px, py = c["X"] - rx * 13 * side - fx * 3, c["Y"] - ry * 13 * side - fy * 3
+        r.set(0, X=int(px), Y=int(py), OX=int(px), OY=int(py), H=c["H"], VD=c["VD"], SPD=c["SPD"] + 80,
+              SPF=0, WP=(c["WP"] - 1) % n, LOST=0, STUCK=0, HIT=1)
+        deepest, at_wall, shot = -1.0, 0, False
+        for fr in range(150 + 120):
+            cars = g.cars()
+            if fr == 150 or (fr < 150 and at_wall >= 30):
+                me = cars[0]
+                x2, y2 = (me["X"] + 2048) % 4096, (me["Y"] + 2048) % 4096
+                r.set(0, X=x2, Y=y2, OX=x2, OY=y2, SPD=0, SPF=0)
+                at_wall = -10 ** 6
+            pad = lean(cars[0], cars[k], side) if at_wall >= 0 else {}
+            r.step(1, **pad)
+            contacts += bool(g.race("US_EV") & EV_CONTACT)
+            rc = g.cars()[k]
+            vt = rc["VD"] / 65536.0 * 2 * math.pi
+            near = f.code(rc["X"] + math.cos(vt) * 3 * side, rc["Y"] + math.sin(vt) * 3 * side) == 4
+            at_wall += near
+            lat = abs(signed(rc["LAT"])) / 256
+            if near and lat > deepest:
+                deepest = lat
+                r.s.screenshot(shots / f"{where}_deepest.png")
+                shot = True
+            log.append(dict(fr=fr, x=rc["X"], y=rc["Y"], vd=rc["VD"], code=f.code(rc["X"], rc["Y"]), near=near,
+                            rnd=bool(rc["PASS"] & (1 << 10)), lat=lat))
+    runs, cur = [], 0
+    for e in log:
+        cur = cur + 1 if e["code"] == 4 else 0
+        runs.append(cur)
+    def step(a, b):
+        t = a["vd"] / 65536.0 * 2 * math.pi
+        dx, dy = ((b["x"] - a["x"] + 2048) % 4096) - 2048, ((b["y"] - a["y"] + 2048) % 4096) - 2048
+        return abs(dx * math.cos(t) + dy * math.sin(t))
+    steps = [step(a, b) for a, b in zip(log, log[1:]) if not (a["rnd"] or b["rnd"])]
+    print(f"\n{where} ({region}): rival {k}, contacts {contacts}, frames at the wall {sum(e['near'] for e in log)}, "
+          f"frames with its centre on the wall {sum(e['code'] == 4 for e in log)} (most in a row {max(runs)}), "
+          f"most sideways a frame {max(steps):.1f} texels, deepest offset at the wall {deepest:.1f}")
+    assert contacts >= 5, f"the shove registered {contacts} contacts"
+    assert shot, "the rival never reached the wall: the shove proves nothing"
+    assert max(runs) <= 1, f"the rival's centre was on the wall {max(runs)} frames running"
+    assert max(steps) <= 3.0, f"the rival moved {max(steps):.1f} texels sideways in a frame (a bounce)"
 
 
 def test_the_dams_water_shimmers_and_nothing_else_moves():
