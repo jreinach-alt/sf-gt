@@ -53,8 +53,8 @@ grad<t>.json
                                         "gamma" bends the scenery's ramp,
                                         "lift" pushes its dark feet further
                                         into the haze, "base" overrides the
-                                        colour the add is measured from (the
-                                        scenery's mean). The floor's fog then
+                                        colour the add is measured from (each
+                                        haze line's own mean). The floor's fog then
                                         ramps to the haze and its "colour" is
                                         not used. The panorama's far-ground
                                         strip must be CLEAR: it shows the haze
@@ -229,18 +229,15 @@ def haze_colour(spec: dict, backdrop, grad: np.ndarray) -> list[int]:
     return [max(t[c], int(spec["ground"][c])) for c in range(3)]
 
 
-def haze_base(spec: dict, col: np.ndarray, top: int, ys: int, tag: str) -> list[float]:
-    """The colour the haze is added FROM: the mean of the panorama's opaque
-    pixels on the haze lines above the strip (or the haze's "base") — so the
-    add points from what the scenery there is, on average, toward the haze,
-    and fogs it without tinting it."""
+def haze_base(spec: dict, col: np.ndarray, y: int) -> list[float]:
+    """The colour line y's haze is added FROM: the mean of the panorama's
+    pixels on that line (or the haze's "base") — so the add points from what
+    the line, on average, is toward the haze: a line of pale far plain takes
+    a little, a line of dark mountain feet a lot, and neither is tinted."""
     hz = spec["haze"]
     if "base" in hz:
         return [float(v) for v in hz["base"]]
-    px = col[top:ys][col[top:ys] >= 0]
-    if not px.size:
-        raise SkyError(f"{tag}: the haze lines {top}..{ys - 1} above the strip hold no "
-                       f"scenery to take a base colour from; give the haze a 'base'")
+    px = col[y][col[y] >= 0]
     return [float(((px >> (5 * c)) & 31).mean()) for c in range(3)]
 
 
@@ -323,15 +320,15 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
                                f"haze more of that channel")
             for y in range(G.SEAM, G.SCREEN_H):
                 out[y, c] = min(31, int(int(out[y, c]) * need / have + 0.5))
-    base = haze_base(spec, col, top, ys, tag)
-    # the scenery's lines, top..ys-1: the add that takes the scenery's mean
+    # the scenery's lines, top..ys-1: the add that takes the line's mean
     # colour (a ** gamma) of the way to the haze, all the way at the strip —
     # `lift` times that, so the darker part of the scenery's feet reaches the
-    # haze too (the lighter clips to white: thick haze) —
+    # haze too (the lighter clips toward white: thick haze) —
     # the haze is thickest where the ground meets the scenery, the farthest
     # ground in the picture (an add: a channel already past it keeps its own)
     for y in range(top, ys):
         a = lift * ((y - top + 1) / (ys - top)) ** gamma
+        base = haze_base(spec, col, y)
         out[y] = [max(0, min(31, int((t[c] - base[c]) * a + 0.5))) for c in range(3)]
         math[y] = MATH_HAZE
     # the strip's lines, ys..71: ground nearer and nearer, so the haze thins
@@ -349,24 +346,28 @@ def add_haze(grad: np.ndarray, spec: dict, backdrop, col: np.ndarray, tag: str):
         want = [peak[c] + (near[c] - peak[c]) * f for c in range(3)]
         out[y] = [max(0, min(31, int(want[c] - int(backdrop[c]) + 0.5))) for c in range(3)]
         math[y] = MATH_HAZE
-    # a flat line of the haze (one colour end to end — the clear strip with
-    # nothing standing in it) shows backdrop + add: three such lines in a row
-    # must not be one colour, or the band is back
+    # a flat line of the haze — one colour end to end AS SHOWN: the clear
+    # strip with nothing standing in it, or scenery whose add clips every
+    # pixel to white — three such lines in a row must not be one colour, or
+    # the band is back
+    bd = np.array([int(v) for v in backdrop])
     shown, run = None, 0
     for y in range(top, PANO_H):
         row = col[y]
-        if not (row == row[0]).all():
+        px = np.where((row < 0)[:, None], bd[None, :],
+                      np.stack([(row >> (5 * k)) & 31 for k in range(3)], axis=1))
+        px = np.minimum(31, px + out[y].astype(int)[None, :])
+        if not (px == px[0]).all():
             shown, run = None, 0
             continue
-        base = backdrop if row[0] < 0 else [(int(row[0]) >> (5 * k)) & 31 for k in range(3)]
-        c = tuple(min(31, int(base[k]) + int(out[y, k])) for k in range(3))
+        c = tuple(int(v) for v in px[0])
         run = run + 1 if c == shown else 1
         shown = c
         if run >= 3:
-            raise SkyError(f"{tag}: lines {y - 2}..{y} of the haze are all {list(c)} end to "
-                           f"end — a flat band; lower the floor fog's 'k' (the strip thins from the haze "
-                           f"{t} to the floor's seam line: too few steps for these lines) or "
-                           f"raise the haze")
+            raise SkyError(f"{tag}: lines {y - 2}..{y} of the haze show {list(c)} end to end — "
+                           f"a flat band; if it is white the scenery's feet clip (lower 'lift' "
+                           f"or 'gamma'), else the strip has too few steps from its foot to "
+                           f"the floor (lower the floor fog's 'k')")
     return out, math
 
 

@@ -186,19 +186,32 @@ def test_the_strip_and_the_floor_meet_in_one_haze(converted, t):
 
 @pytest.mark.parametrize("t", THEMES)
 def test_the_scenery_fogs_toward_the_strip(converted, t):
-    """On the haze lines above the strip the panorama takes an add that grows
-    line by line toward the strip — its feet fog, its tops do not; and the
-    line just above the strip is as bright, on average, as the strip's first
-    line within a step (the scenery stands IN the haze, not on top of a stripe)."""
+    """On the haze lines above the strip each line, as shown (its pixels plus
+    the line's add, clipped), is drawn toward the haze: hardly at all on the
+    first haze line, more on every line down, and most of the way on the
+    line over the strip — its feet fog, its tops do not; and that line is,
+    on average, within a few units of the strip's first line (the scenery
+    stands IN the haze, not on top of a stripe)."""
     grad, math, spec, bd, ground = _lines(converted, t)
     img = decode(converted, t)
     haze = [y for y in range(224) if math[y] & MATH_BG2]
     ys = next(y for y in range(H) if (img[y:, :, 3] == 0).any(axis=1).all())
-    adds = [int(grad[y].sum()) for y in range(haze[0], ys)]
-    assert all(b >= a for a, b in zip(adds, adds[1:])) and adds[-1] > adds[0], \
-        f"the scenery's add does not grow toward the strip: {adds}"
-    above = _shown(img, ys - 1, grad[ys - 1], bd).mean(axis=0)
     first = np.minimum(31, bd + grad[ys])
+    luma = lambda c: 2 * c[0] + 5 * c[1] + c[2]   # noqa: E731
+    target = luma(first)
+    moved = []
+    for y in range(haze[0], ys):
+        raw = luma((img[y, :, :3].astype(int) >> 3).mean(axis=0))
+        shown = luma(_shown(img, y, grad[y], bd).mean(axis=0))
+        # how far the line is drawn toward the strip's haze, as a fraction of
+        # the way (past 1: further still — its light parts clip toward white)
+        moved.append((shown - raw) / max(1.0, abs(target - raw)) * (1 if target >= raw else -1))
+    assert moved[0] <= 0.2, f"the first haze line is already fogged: {moved[0]:.2f} of the way"
+    # (0.15: a line of light pixels clips at white before it has moved as far)
+    assert all(b >= a - 0.15 for a, b in zip(moved, moved[1:])), \
+        f"the scenery does not fog more line by line toward the strip: {[round(v, 2) for v in moved]}"
+    assert moved[-1] >= 0.65, f"the line over the strip is only {moved[-1]:.0%} of the way into the haze"
+    above = _shown(img, ys - 1, grad[ys - 1], bd).mean(axis=0)
     assert np.abs(above - first).max() <= 6, \
         f"the line over the strip {above.round(1).tolist()} and the strip {first.tolist()} are a step apart"
 
