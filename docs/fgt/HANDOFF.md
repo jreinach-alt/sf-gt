@@ -3085,3 +3085,62 @@ is RED — and red on the tree before this phase's kernel changes too
 (`95017cef`): pre-existing, not investigated. (4) HARD stock-car exceptions on
 RUNWAY 27, MAPLE KNOT (3rd) and ICE MIRROR (wins). (5) MAPLE KNOT's careful
 driver still puts a wheel on the grass 1 % of a lap.
+
+### 6.4 Playtest 1 — the seam haze (branch `claude/fgt-nt-horizon`, from `e2f8d679`)
+
+The owner, after a session on the console: "the horizon edge, between mode 7
+track surface and the sky behind it ... a flat single background color here
+when this should be a using color math to create a fog towards white
+instead that combines/blends colors from both layers."
+
+**What the band was.** Read off a race screenshot row by row: picture lines
+65..71 on GREYWALL DAM were ONE colour end to end (std 0) — not the floor
+and not the backdrop but the sky panorama's own far-ground strip, 2..9
+lines of one paint colour (`themes.ground_strip`, the floor's far-edge
+colour) under the scenery, outside colour math (CGADSUB was a static $21:
+BG1 + backdrop). The panorama is fully opaque from line ~57 down, so the
+gradient's COLDATA on those lines reached no pixel. Diagnosis and the three
+designs weighed: `<resume>/newtracks/horizon/DIAGNOSIS.md`.
+
+**The hardware limit, for the owner:** above line 72 the screen is Mode 1
+with the sky picture and below it Mode 7 with the track, and the SNES cannot
+show both on one scanline, so the two can never be mixed pixel for pixel —
+colour math fogs both sides with the same haze so they meet in it.
+
+**What changed** (design.md §2.1 "The seam haze"): CGADSUB per line on the
+red plane's channel (mode 1, CGADSUB + red; still 8 channels) puts BG2 in
+the math on the haze lines; the strip is clear and shows the haze itself, a
+ramp from the scenery's fogged foot to the floor's average seam colour; the
+scenery's feet fog line by line (each line's add measured from its own
+mean); the floor's fog ramps to the same haze, harder at the seam (k up to
+0.85) and steeper (gamma 1.2: lines 120+ take at most 2 units). Each
+theme's `ground` is now measured (its floor's mean within 450 texels of the
+racing line) — four of the first six still held checkpoint-1 colours.
+
+| theme | haze | T (5-bit) | scenery lines | lift | strip shows | ground | fog k | floor add, line 72 |
+|---|---|---|---|---|---|---|---|---|
+| 0 SUNSET BAY | white 0.4 | 31,25,18 | 60..68 | 1.3 | 69..71: 30,29,19 → 29,26,18 | 12,19,15 | 0.85 | 16,5,3 |
+| 1 PINE RIDGE | white 0.5 | 26,29,31 | 59..67 | 1.8 | 68..71: 29,30,30 → 25,28,29 | 9,16,10 | 0.85 | 14,11,18 |
+| 2 NEON HARBOR | colour 12,9,21 (cool) | 12,9,21 | 60..68 | 1.2 | 69..71: 13,10,23 → 12,9,20 | 6,7,9 | 0.85 | 5,2,10 |
+| 3 RED MESA | white 0.5 | 28,30,31 | 54..62 | 1.4 | 63..71 → 27,26,26 | 23,14,8 | 0.75 | 4,12,18 |
+| 4 SAKURA RING | white 0.4 | 31,25,25 | 54..62 | 1.3 | 63..71: 29,27,26 → 29,24,23 | 15,21,12 | 0.85 | 14,3,11 |
+| 5 GRAND CIRCUIT (+ layout 11) | white 0.4 | 31,27,22 | 54..62 | 1.3 | 63..71: 28,27,23 → 25,25,19 | 10,20,10 | 0.7 | 15,5,8 |
+| 6 RUNWAY 27 | white 0.5 | 27,30,31 | 54..62 | 1.8 | 63..71: 28,29,29 → 24,27,26 | 18,20,14 | 0.7 | 6,7,12 |
+| 7 ICE MIRROR | colour 29,22,28 (afterglow) | 29,22,28 | 54..62 | 1.2 | 63..71: 30,22,29 → 26,22,27 | 20,21,25 | 0.6 | 5,1,2 |
+| 8 MAPLE KNOT | white 0.35 | 30,17,15 | 54..62 | 1.3 | 63..71: 31,22,18 → 29,18,14 | 22,16,7 | 0.85 | 7,1,7 |
+| 9 GREYWALL DAM | white 0.5 | 27,28,29 | 54..62 | 1.8 | 63..71: 30,31,31 → 25,27,27 | 8,12,15 | 0.85 | 16,14,12 |
+| 10 SEVEN ARCHES | white 0.4 | 31,28,21 | 57..62 | 1.3 | 63..71: 29,28,23 → 30,26,20 | 21,17,11 | 0.85 | 9,9,9 |
+
+**Verified** (tree build = the published clean build, see below):
+`tests/test_fgt_sky_convert.py` 69/69 (the per-line math, the strip's and
+the scenery's ramps, the far-field bound, five refusals);
+`tests/test_fgt_horizon.py` 12/12 (one stopped race frame per layout: the
+sky band's lower lines pixel for pixel against the panorama plus each line's
+math — BG2 fogged on the haze lines and NOT above them, 99 %+ of unmasked
+pixels, 500+ fogged scenery pixels none showing the raw colour; no three
+lines one colour from the haze down to line 100; the strip's haze steps ≤ 4
+a line, the foot within 6 of it, the floor's first line within 8 of the
+strip's last; ten far floor lines each with ≥ 3 colours). The negative
+control: the same no-band measurement on the play-test ROM's captures
+(`<resume>/newtracks/horizon/scripts/stats.py`, 24 frames, 12 layouts)
+finds three flat lines running on every one of them.
