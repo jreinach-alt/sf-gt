@@ -3195,3 +3195,20 @@ in the strip: its foot takes the strip's add and reads as lit by the haze.
 
 Contact sheets (clean + composite, two frames a circuit, before | after):
 `<resume>/newtracks/horizon/sheets/` (`all_circuits.png` and one per event).
+
+**nt3h2 — what stands in the haze stays solid** (`3a45abdb`; ROM
+`dfe95ac4`, published from `17726d5a`). The orchestrator's look at nt3h:
+GRAND CIRCUIT's grandstand foot (lines 63..66, inside the strip) took the
+strip's backdrop-sized add — a white stripe across the stand. BG2 is now out
+of the math on the strip's lines (the strip's clear pixels still take the
+haze; anything standing there keeps its colours). Per theme: GRAND CIRCUIT
+(layouts 5, 11) fogs no scenery (`top` 63, on the strip); RUNWAY 27 and
+GREYWALL DAM gamma 3 with lift 1.4 / 1.3 (RUNWAY fog k 0.6) so the hangar
+doors and the dam wall keep their faces and only the feet fog; PINE RIDGE's
+pines stand on line 68 instead of poking trunks into the strip (219/224
+tiles). Checked at four moments on every layout
+(`<resume>/newtracks/horizon/fleet_h2c/`); sheets
+`<resume>/newtracks/horizon/sheets_nt3h2/`. `test_fgt_horizon.py` 12/12
+(now also: 99 % of the pixels standing in the strip show their own colour),
+`test_fgt_sky_convert.py` 69/69, gates clean. No table-structure change:
+budgets not re-run.
