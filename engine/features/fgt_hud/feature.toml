@@ -38,14 +38,24 @@ sprites = 24
 at = 0
 
 # THE PAUSE MENU's glass panel (fgt_pause.asm): the front end's panel tiles as
-# 16x16 sprites behind the menu's BG3 text. Its colours, loaded at the scene's
-# enter from the HOME screen palette's panel slot (what CGRAM held here is
-# written back at the exit), and its sprites, behind the cars' in OAM: the
-# panel ends above every line a car is drawn on.
+# 16x16 sprites, (nt6u) at the picture's centre with the menu's words drawn
+# into them. Its colours, loaded at the scene's enter from the HOME screen
+# palette's panel slot and the font's inks (what CGRAM held here is written
+# back at the exit), and its sprites, in front of the cars' in OAM.
 [[claims.cgram]]
 name = "fgt_pm_pal"
 words = 16
 at = 240                 # OBJ palette 7
+
+# (nt6u) the panel over the floor, centred: its words drawn into its top two
+# sprite rows' tiles (BG3 is not drawn below the seam), 64 OBJ tiles composed
+# here and staged into the FX sheet's cells while paused. Long-addressed, so
+# above the low-RAM mirror the race's state fills
+[[claims.wram]]
+name = "fgt_pm_buf"
+bytes = 2048
+at = 0x5C40
+dma_source = true        # the upload stage DMAs from it: not across a bank
 
 [[claims.oam]]
 name = "fgt_pm_oam"

@@ -13,10 +13,12 @@ on the lockstep Machine, read from the output regions:
             BG2 map, panel CHR and CGRAM in VRAM, its picture) against the
             pause panel as the race draws it — every cell's OBJ tile in
             VRAM under the sprite OAM puts there, the OBJ palette's
-            colours, and the corners' and edges' screenshot pixels; its
-            three labels and the cursor read from the BG3 map, the cursor's
-            row gold, one screenshot per highlighted option; no sprite
-            pixel dropped under it
+            colours, and the corners' and edges' screenshot pixels; (nt6u)
+            the panel's box at the picture's centre; its three labels and
+            the cursor read from its OBJ tiles in VRAM and OBJ palette 7
+            against the font in the race's text colours, the cursor's row
+            gold, one screenshot per highlighted option; no sprite pixel
+            dropped under it
   restored  after RESUME what the panel touched is as it was: the lights'
             cell it borrows, the HUD's tiles, the text CHR and surface,
             CGRAM; on the grid ALL of the OBJ tiles, CGRAM and the text
@@ -94,7 +96,7 @@ _SFX = {m.group(1): int(m.group(2)) for m in re.finditer(
 ENGINE_IDS = range(_SFX["engine_four"], _SFX["engine_proto_tx"] + 1)
 RIVAL_IDS = range(_SFX["rival_four"], _SFX["rival_pack"] + 1)
 MENU_MOVE, MENU_SELECT = _SFX["menu_move"], _SFX["menu_select"]
-assert (ENGINE_IDS, MENU_MOVE, MENU_SELECT) == (range(14, 34), 12, 9)
+assert (ENGINE_IDS, MENU_MOVE, MENU_SELECT) == (range(16, 36), 14, 11)   # (the music fold moved them)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -120,34 +122,74 @@ def geo() -> dict:
 
 
 # --- reading the menu off the PPU ---------------------------------------------------
+def text_cell_colours(s: Session, g: dict) -> tuple:
+    """What a text cell of the panel may show, from sources that are not the
+    pause code's: the glass (the C piece of the front end's panel tiles, in
+    the panel palette's colours as the race's CGRAM holds them), and the
+    font's colours of each text set (the race's text palette in CGRAM: set
+    k's colours 1..3 at 4 k + 1..3)."""
+    pan = s.rom_blob("ES_R_FGT_UI_PANELS")
+    c = g["FGT_PANEL_GLASS_C"]
+    obj7 = s.cgram(s.sym("ES_C_FGT_PM_PAL", "race")["start"], 16)
+    glass = [[obj7[i] for i in row] for row in opaque(pan[c * 32:c * 32 + 32])]
+    txt = s.cgram(0, 16)
+    sets = {k: (None, txt[4 * k + 1], txt[4 * k + 2], txt[4 * k + 3]) for k in (TEXT_WHITE, TEXT_GOLD)}
+    return glass, sets
+
+
+def read_cell(s: Session, tile: bytes, glass, sets, font: bytes):
+    """One text cell of the panel AS THE PPU WILL DRAW IT (its OBJ tile in
+    VRAM, its colours from OBJ palette 7 in CGRAM) read back as (glyph,
+    text set): the font glyph and set whose ink — the set's colour for each
+    pixel the glyph sets, the glass's elsewhere — is exactly those colours.
+    (" ", None) for the bare glass; None if no glyph matches."""
+    obj7 = s.cgram(s.sym("ES_C_FGT_PM_PAL", "race")["start"], 16)
+    got = [[obj7[i] for i in row] for row in opaque(tile)]
+    if got == glass:
+        return " ", None
+    for gl in range(1, 96):
+        f = font[gl * 16:gl * 16 + 16]
+        v = [[((f[2 * r] >> (7 - x)) & 1) | (((f[2 * r + 1] >> (7 - x)) & 1) << 1) for x in range(8)]
+             for r in range(8)]
+        for k, cols in sets.items():
+            if all(got[y][x] == (cols[v[y][x]] if v[y][x] else glass[y][x]) for y in range(8) for x in range(8)):
+                return chr(gl + 32), k
+    return None
+
+
 def panel(s: Session):
-    """(labels, cursor row, gold rows) as the BG3 map in VRAM holds them: the
-    ordinary font's glyphs (tile = ASCII - 32) on the panel's text rows, the
-    cursor's '>' in the cell after the panel's left edge."""
+    """(labels, cursor row, gold rows) as the panel shows them: (nt6u) the
+    panel is at the picture's centre, over the floor where BG3 is not drawn,
+    so its words are in its sprites' tiles — each text cell (rows 1..3, the
+    cursor's cell after the left edge, then the label's twelve) read from
+    the OBJ tile its sprite shows there and OBJ palette 7, and matched
+    against the font's glyphs in the race's own text colours. None when the
+    panel is not up."""
     g = geo()
-    base = s.at("ES_V_FGT_TXT_MAP", "race")
-    row0, col0 = g["FGPM_ROW"] + 1, g["FGPM_COL"] + 1
+    if not any(o["y"] < 224 for o in panel_sprites(s)):
+        return None
+    cells = pause_cells(s, g)
+    glass, sets = text_cell_colours(s, g)
+    font = s.rom_blob("ES_R_FGT_FONT")
     labels, cursor, gold = [], None, []
     for i in range(3):
-        row = s.vram_words(base + (row0 + i) * 32 + col0, g["FGPM_LEN"] + 1)
-        tiles = [w & 0x3FF for w in row]
-        if tiles[0] == ord(">") - 32:
+        row = [read_cell(s, cells[(1 + k, 1 + i)][1], glass, sets, font) for k in range(g["FGPM_LEN"] + 1)]
+        assert all(row), f"row {i}: a cell that is not a glyph of the font: {row}"
+        ch, k0 = row[0]
+        if ch == ">":
             cursor = i
+            assert k0 == TEXT_GOLD, "the cursor is not gold"
         else:
-            assert tiles[0] == 0, f"row {i}: cursor cell {tiles[0]}"
-        text = "".join(chr(t + 32) for t in tiles[1:])
-        if not text.strip():
-            return None
-        assert all(t == 0 or ord("A") - 32 <= t <= ord("Z") - 32 for t in tiles[1:]), tiles
+            assert ch == " ", f"row {i}: cursor cell {ch!r}"
+        text = "".join(c for c, _k in row[1:])
+        assert all(c == " " or "A" <= c <= "Z" for c in text), text
         labels.append(text.rstrip())
-        assert all(w & TEXT_PRIO for w in row), f"row {i}: a cell without priority"
-        pals = {(w >> 10) & 7 for w in row[1:]}
-        assert len(pals) == 1, f"row {i} mixes colour sets {pals}"
-        if pals == {TEXT_GOLD}:
+        kinds = {k for c, k in row[1:] if c != " "}
+        assert len(kinds) == 1, f"row {i} mixes colour sets {kinds}"
+        if kinds == {TEXT_GOLD}:
             gold.append(i)
-            assert (row[0] >> 10) & 7 == TEXT_GOLD, "the cursor is not gold"
         else:
-            assert pals == {TEXT_WHITE}, pals
+            assert kinds == {TEXT_WHITE}, kinds
     return labels, cursor, gold
 
 
@@ -158,12 +200,19 @@ def panel_sprites(s: Session) -> list:
 
 
 def panel_cleared(s: Session) -> bool:
-    g = geo()
-    base = s.at("ES_V_FGT_TXT_MAP", "race")
-    row0, col0 = g["FGPM_ROW"] + 1, g["FGPM_COL"] + 1
-    text = all(w == TEXT_PRIO for r in range(3)
-               for w in s.vram_words(base + (row0 + r) * 32 + col0, g["FGPM_LEN"] + 1))
-    return text and not any(o["y"] < 224 for o in panel_sprites(s))
+    return not any(o["y"] < 224 for o in panel_sprites(s))
+
+
+def resume(s: Session, button="start", most=4):
+    """START (or A on RESUME) and the frames the close takes: its uploads,
+    one a VBlank (the FX sheet's rows back, then the lights' cell), then the
+    race goes on — within `most` frames of the press."""
+    s.m.advance(1, pad1={button: True})
+    for k in range(most + 1):
+        if s.g.race("US_PAUSE") == 0:
+            return k
+        s.m.advance(1, pad1={button: True} if k == 0 else None)
+    raise AssertionError(f"the race did not go on within {most} frames of {button.upper()}")
 
 
 def sram_writes(s: Session) -> list:
@@ -307,7 +356,7 @@ def pause_cells(s: Session, g: dict) -> dict:
     out = {}
     for cy in range(g["FGPM_H"]):
         for cx in range(g["FGPM_W"]):
-            px, py = (g["FGPM_COL"] + cx) * 8, (g["FGPM_ROW"] + cy) * 8
+            px, py = g["FGPM_X"] + cx * 8, g["FGPM_Y"] + cy * 8
             cover = [o for o in spr if o["x"] <= px < o["x"] + 16 and o["y"] <= py < o["y"] + 16]
             assert cover, f"panel cell ({cx}, {cy}) has no sprite"
             o = min(cover, key=lambda o: o["i"])
@@ -360,8 +409,11 @@ def assert_restored(s: Session, g: dict, before: dict, after: dict, grid: bool):
         assert obj_tiles(b, g["FGT_ROBJ_BANNER"], 8, 2) == \
             sheet_tiles(s, "ES_R_FGT_HUD_OBJ", g["FGT_HUD_BANNER_PAUSE"], 8, 2)
     assert after["txt"] == before["txt"], "the text CHR changed"
-    rows = slice(g["FGPM_ROW"] * 64, (g["FGPM_ROW"] + g["FGPM_H"]) * 64)
-    assert after["map"][rows] == before["map"][rows], "the text surface under the panel changed"
+    # (nt6u) the panel writes nothing on the text surface now: on the grid
+    # it is all as it was; racing, all but the HUD's rows over the minimap
+    # (the race's clock runs again after the resume)
+    rows = slice(g["HD_MAP_ROW"] * 64, None)
+    assert after["map"][rows] == before["map"][rows], "a pause changed the text surface"
     if grid:
         assert after["map"] == before["map"], "a pause on the grid changed the text surface"
     cars = s.sym("ES_C_FGT_CAR_PALS", "race")
@@ -392,28 +444,50 @@ def test_the_panel_is_the_front_ends_glass_and_each_option_highlighted():
         # ---- the text is the font's own glyphs: none borrowed or reworked --
         assert s.vram(s.at("ES_V_FGT_TXT_CHR", "race"), 96 * 16) == s.rom_blob("ES_R_FGT_FONT"), \
             "the race's text CHR is not the font"
-        # ---- the tiles: every cell of the panel shows the front end's piece -
+        # ---- the tiles: every cell of the panel shows the front end's piece
+        # (a text cell: the C piece with a glyph's ink on it, read by panel())
         cells = pause_cells(s, g)
+        texts = {(1 + k, 1 + i) for k in range(g["FGPM_LEN"] + 1) for i in range(3)}
         for (cx, cy), (o, got) in cells.items():
             pc = piece_at(cx, cy, g["FGPM_W"], g["FGPM_H"])
-            assert got == home_tiles[pc], f"cell ({cx}, {cy}): not the front end's {pc}"
+            if (cx, cy) not in texts:
+                assert got == home_tiles[pc], f"cell ({cx}, {cy}): not the front end's {pc}"
             assert o["prio"] == 3, o
-        # ---- (camera d) its last rows are over the far floor: no car may be
-        # drawn over it, so every panel sprite comes before every car sprite
-        # in OAM (index is priority), and the menu's text rows end in the sky
-        # band (BG3 is not drawn below the seam) -----------------------------
+        # ---- (nt6u) the panel at the picture's centre, over the floor: no
+        # car may be drawn over it, so every panel sprite comes before every
+        # car sprite in OAM (index is priority); its words are in its own
+        # tiles (BG3 is not drawn below the seam). Its box — every opaque
+        # pixel its sprites draw, from OAM and the tiles in VRAM — has equal
+        # margins left and right, top and bottom, on the 256 x 224 picture -
         pm, cars = s.sym("ES_O_FGT_PM_OAM", "race"), s.sym("ES_O_FGT_CAR_OAM", "race")
         assert pm["start"] + pm["size"] <= cars["start"], "the panel is behind the cars in OAM"
-        assert (g["FGPM_ROW"] + 4) * 8 <= G.SEAM, "the menu's last row is below the seam"
-        oam = s.oam()
-        on_floor = [i for i in range(pm["start"], pm["start"] + pm["size"]) if G.SEAM <= oam[i]["y"] + 16 and oam[i]["y"] < 224]
-        assert on_floor, "the panel no longer reaches the floor: this check is moot"
+        xs, ys = [], []
+        for (cx, cy), (_o, t) in cells.items():
+            for y, row in enumerate(opaque(t)):
+                for x, ci in enumerate(row):
+                    if ci:
+                        xs.append(g["FGPM_X"] + cx * 8 + x)
+                        ys.append(g["FGPM_Y"] + cy * 8 + y)
+        box = (min(xs), 255 - max(xs), min(ys), 223 - max(ys))
+        print(f"pause panel box margins: left {box[0]} right {box[1]} top {box[2]} bottom {box[3]}")
+        assert box[0] == box[1] and box[2] == box[3], f"the panel is not centred: margins {box}"
+        assert min(ys) >= G.SEAM, "the panel is not over the floor: the words need not be in its tiles"
         # ---- the colours: its OBJ palette holds the front end's panel colours
         pals = {o["pal"] for o, _t in cells.values()}
         assert len(pals) == 1, pals
         pal = pals.pop()
         assert s.sym("ES_C_FGT_PM_PAL", "race")["start"] == 128 + 16 * pal
-        assert s.cgram(128 + pal * 16, 16)[1:] == home_pal[1:], "the panel's colours are not the front end's"
+        # (nt6u: but the four slots the glass and the splash leave free, which
+        # hold the words' inks — the race's own text colours, white and gold)
+        obj7 = s.cgram(128 + pal * 16, 16)
+        ink = {g["FGPM_INK_W1"]: (TEXT_WHITE, 1), g["FGPM_INK_W3"]: (TEXT_WHITE, 3),
+               g["FGPM_INK_G1"]: (TEXT_GOLD, 1), g["FGPM_INK_G3"]: (TEXT_GOLD, 3)}
+        assert [obj7[i] for i in range(1, 16) if i not in ink] == \
+            [home_pal[i] for i in range(1, 16) if i not in ink], "the panel's colours are not the front end's"
+        txt = s.cgram(0, 16)
+        for i, (k, c) in ink.items():
+            assert obj7[i] == txt[4 * k + c], f"ink slot {i} is not text set {k}'s colour {c}"
+        assert obj7[g["FGPM_INK_SH"]] == txt[2] == txt[6], "the glass's 14 is not the font's shadow"
         # ---- one picture per highlighted option: the pieces' pixels against
         # HOME's, wherever the tile is not clear (its clear pixels show the sky
         # here and the backdrop there) ----------------------------------------
@@ -437,7 +511,7 @@ def test_the_panel_is_the_front_ends_glass_and_each_option_highlighted():
             for pc in PIECES:
                 ix = opaque(home_tiles[pc])
                 hx, hy = (bx + home_at[pc][0]) * 8, (by + home_at[pc][1]) * 8
-                rx, ry = (g["FGPM_COL"] + race_at[pc][0]) * 8, (g["FGPM_ROW"] + race_at[pc][1]) * 8
+                rx, ry = g["FGPM_X"] + race_at[pc][0] * 8, g["FGPM_Y"] + race_at[pc][1] * 8
                 n = 0
                 for y in range(8):
                     for x in range(8):
@@ -448,22 +522,21 @@ def test_the_panel_is_the_front_ends_glass_and_each_option_highlighted():
                 assert n >= 8, pc
             # the cursor's cell holds gold ink, the other rows' cursor cells none
             for i in range(3):
-                y0, x0 = (g["FGPM_ROW"] + 1 + i) * 8, (g["FGPM_COL"] + 1) * 8
+                y0, x0 = g["FGPM_Y"] + (1 + i) * 8, g["FGPM_X"] + 8
                 px = {img.getpixel((x0 + dx, y0 + dy)) for dx in range(8) for dy in range(8)}
                 assert bool(px & gold_ink) == (i == item), f"row {i}: cursor ink {px}"
         # ---- side by side for the owner: HOME's list panel and the pause's ----
         from PIL import Image
         side = Image.new("RGB", (2 * 152 + 8, 152), (0, 0, 0))
         side.paste(home_img.crop((bx * 8 - 8, by * 8 - 8, bx * 8 + 144, by * 8 + 144)), (0, 0))
-        side.paste(shots[0].crop((g["FGPM_COL"] * 8 - 8, g["FGPM_ROW"] * 8 - 24,
-                                  g["FGPM_COL"] * 8 + 144, g["FGPM_ROW"] * 8 + 128)), (160, 0))
+        side.paste(shots[0].crop((g["FGPM_X"] - 8, g["FGPM_Y"] - 24,
+                                  g["FGPM_X"] + 144, g["FGPM_Y"] + 128)), (160, 0))
         side.resize((side.width * 2, side.height * 2), Image.NEAREST).save(SHOTS / "pause_side_by_side.png")
         # ---- the sprite budget: the panel costs no other sprite a pixel ------
         _w, lost = D.dropped_sprite_pixels(s, s.at("ES_V_FGT_OBJ_CHR", "race"))
         assert lost == 0, f"{lost} opaque sprite pixels dropped under the panel"
         # ---- START leaves it: the panel gone, and what it touched as it was -
-        tap(s, "start", settle=0)
-        assert s.g.race("US_PAUSE") == 0
+        resume(s)
         s.m.advance(2)
         assert panel_cleared(s), "the panel stayed on the screen after the pause"
         assert_restored(s, g, before, snapshot(s), grid=False)
@@ -490,12 +563,12 @@ def test_a_pause_on_the_grid_holds_the_countdown_and_leaves_every_tile_as_it_was
         assert not any(o["large"] and o["y"] < 224 for o in oam[0:3]), "the lights hid the banner"
         banner = [o for o in oam[0:6] if o["y"] < 224]
         assert len(banner) == 4 and {o["y"] for o in banner} == {g["HD_PAUSE_Y"]}, banner
-        assert g["HD_PAUSE_Y"] + 16 == g["FGPM_ROW"] * 8, "the banner is not on the panel's top edge"
+        assert g["HD_PAUSE_Y"] + 16 == g["FGPM_Y"], "the banner is not on the panel's top edge"
         assert oam[17]["y"] >= 224, "the corner arrow is up under the banner"
         _w, lost = D.dropped_sprite_pixels(s, obj)
         assert lost == 0
         s.screenshot(SHOTS / "pause_menu_on_the_grid.png")
-        tap(s, "start", settle=0)
+        resume(s)
         s.m.advance(4)
         assert s.g.race("US_TIMER") < t and s.g.race("US_PAUSE") == 0
         assert any(o["large"] and o["y"] < 224 for o in s.oam()[0:3]), "the lights did not come back"
@@ -518,7 +591,7 @@ def test_a_pause_on_the_grid_holds_the_countdown_and_leaves_every_tile_as_it_was
             sheet_tiles(s, "ES_R_FGT_HUD_OBJ", g["FGT_HUD_LIGHTS_GREEN"], 4, 4), "no green fetched"
         open_menu(s)
         s.m.advance(20)
-        tap(s, "start", settle=0)
+        resume(s)
         s.m.advance(3)
         assert s.g.race("US_PHASE") == 0 and s.g.race("US_PAUSE") == 0
         assert_restored(s, g, before, snapshot(s), grid=True)
@@ -745,7 +818,8 @@ def test_ten_restarts_in_a_row_leave_no_drift():
 
 # the race's declared scratch: written before it is read on every call, so its
 # bytes at any instant are the last call's leftovers (state.toml / feature.toml)
-SCRATCH = {"ES_FGT_RC", "US_LS", "ES_FGT_ST_COLS", "ES_FGT_ST_ROWS", "ES_FGT_ST_META", "ES_FGT_HD"}
+SCRATCH = {"ES_FGT_RC", "US_LS", "ES_FGT_ST_COLS", "ES_FGT_ST_ROWS", "ES_FGT_ST_META", "ES_FGT_HD",
+           "ES_FGT_PM_BUF"}   # (nt6u: the pause panel's tiles, composed whole at each open)
 AUDIO_GLOBALS = ["US_ENG_MODE", "US_ENG_SFX", "US_ENG_KICK", "US_ENG_CAR", "US_ENG_PAT",
                  "US_RIV_MODE", "US_RIV_ON", "US_RIV_KICK", "US_SONG_NEXT", "US_MLEV", "US_MVOL"]
 

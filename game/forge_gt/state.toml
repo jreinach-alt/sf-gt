@@ -391,11 +391,15 @@ pmsnd   = "u16"          # ...the audio driver's state for its sounds: 0 held
                          # 2 PAUSE_MUSIC_PLAY_SFX to send, 3 effects play
                          # (the music still held) — fgt_snd.asm fgsn_menu
 pmsfx   = "u16"          # ...a menu sound it wants played: SFX id + 1 (0: none)
-pmtil   = "u16"          # ...non-zero: its glass block is staged into the
-                         # start lights' cell A and its panel sprites are up
-pmcls   = "u16"          # ...non-zero: a resume waits for the upload stage
-                         # to be free (the lights' cell is restored before the
-                         # race goes on)
+pmtil   = "u16"          # ...its uploads as it opens (nt6u): 0 none, 1 the
+                         # glass block in the start lights' cell A, 2 and the
+                         # panel's top row, 3 and its three list rows, the
+                         # panel's sprites up (a cursor move: back to 2)
+pmcls   = "u16"          # ...its uploads as it closes (nt6u): 0 not closing,
+                         # 1..3 the next of: the FX sheet's first three rows
+                         # back (the panel's sprites parked), its last row,
+                         # the lights' cell — then the race goes on. Each
+                         # waits for the upload stage to be free
 pmcg    = "u16[16]"      # ...CGRAM 240..255 as the scene's enter found them
                          # (the panel's colours go there; the exit writes
                          # these back)

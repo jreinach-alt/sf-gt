@@ -1048,3 +1048,37 @@ PAL; the rival-fade test red with the same assertion as on the base.
   MAPLE KNOT, GREYWALL DAM, ICE MIRROR and SEVEN ARCHES: 0 / 0 before and
   after. (The first fold's 22 was on e2f8d679, before the playtest-1
   changes moved the race.)
+
+## UI tweaks (nt6u) (2026-12-11)
+
+- **surprise / MEDIUM — `test_forge_gt_pause_menu.py` no longer collected.**
+  Its module-level guard `(ENGINE_IDS, MENU_MOVE, MENU_SELECT) == (range(14, 34),
+  12, 9)` went stale when the music fold added songs and moved every effect id
+  by two. The ids themselves are read from the export, so only the guard was
+  wrong, but the whole file errored at collection: the pause menu went
+  untested through the fold. Updated to `(range(16, 36), 14, 11)`. A guard
+  that restates values read a line above is a tripwire for the next shift.
+- **surprise / MEDIUM — a 2 KB race buffer cannot go in `state.toml`.** The
+  allocator sorts the race's user state, it does not keep the file's order, and
+  the race's state already nearly fills the low-RAM mirror: adding
+  `pmbuf = "u8[2048]"` pushed `US_CARS`, `US_LS` and a dozen DB=0 arrays past
+  $2000 (their asserts caught it). The way out is a feature `[[claims.wram]]`
+  pinned with `at =` above the mirror (`fgt_pm_buf`, $7E:5C40).
+- **surprise / LOW — the no-literals gate rejects a WRAM claim at a round
+  address.** Pinned at $8000, every `#$8000` immediate in the engine (bit
+  masks) became "an allocated address" — 44 findings. Pick an address no code
+  uses as a constant.
+- **surprise / LOW — VRAM read-back needs a dummy read.** Reading the BG2
+  panel map with VMAIN $80 after setting VMADD, the first word came back
+  twice and every saved row was one word late (the latch refills before the
+  address steps). One dummy `$2139` read after each VMADD write fixed it; the
+  exit window's byte-identical restore test caught it.
+- **clunky / LOW — `compose.py title` cannot make a local change.** It
+  re-quantizes the whole picture, so brightening one rim moved all eight
+  palettes (12,484 pixels changed), and a Blender re-render is not
+  bit-identical either. The rear-rim fix was pasted into the render round the
+  rear wheel only, and only the 14 tiles there were re-mapped to the
+  existing palettes (`ui_tweaks/tools/rim_local.py`).
+- **clunky / LOW — `[init] zero` does not clear a WRAM claim on a restart.**
+  The ten-restarts drift test saw the pause buffer from the last pause. It is
+  composed whole at each open, so it is in the test's SCRATCH set.
