@@ -41,3 +41,10 @@ style = "fade"
 from = "race"
 to = "menu"
 style = "fade"
+
+# (nt6u) DRIVERS' exit window: "ARE YOU SURE YOU WANT TO EXIT?", A back to the
+# title (where the code can be entered); scenes/menu.asm mx_*
+[[edge]]
+from = "menu"
+to = "title"
+style = "fade"

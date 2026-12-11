@@ -234,6 +234,15 @@ fgin_tick:
     rts
 
 ; fgin_skip: straight to the settled title. In/out A16 I16; C set.
+; CONTRACT fgin_skip
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      the emblem parked, the picture staged at full level and the
+;             title's layers staged back; IN_F = FGIN_FRAMES; C set
+;   clobbers: A, X, Y, N, Z, C, the fgt_scr scratch
+;   assumes:  the title's tick (a press skipped the intro), or (nt6u) the
+;             title's enter, back from the menu's exit window (forced blank)
+;   tail:     rts
 fgin_skip:
     .a16
     .i16

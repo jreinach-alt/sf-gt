@@ -32,8 +32,23 @@ enter_far:
     jsl fgtb_arm_l
     jsr fgti_arm
     jsr fgin_arm                        ; the intro from its first frame
+    ; (nt6u) back from the menu's exit window (scenes/menu.asm mx_*): the
+    ; title as a skip of the intro leaves it — settled, the code from its
+    ; first press — not the intro again
     sep #$20
     .a8
+    lda f:US_TBACK_LONG
+    beq @boot
+    lda #0
+    sta f:US_TBACK_LONG
+    rep #$20
+    .a16
+    jsr fgin_skip
+    jsr title_settle
+    sep #$20
+@boot:
+    .a8
+    .i16
     .repeat 4                           ; the (blank) text surface, now, while
         jsl ::fgtt_nmi_l                ; the screen is: power-on VRAM is noise
     .endrepeat

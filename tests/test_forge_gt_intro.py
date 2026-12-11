@@ -613,13 +613,16 @@ def test_the_code_works_after_a_skip_and_after_the_whole_intro_but_not_during_it
 
 
 def test_the_intro_plays_only_at_power_on():
-    """The title is the scene the console powers on into and no edge of the
-    scene graph leads back to it (game.toml): the title — and the intro its
-    enter arms — is never entered again until a power-on or reset."""
+    """The title is the scene the console powers on into. (nt6u) One edge of
+    the scene graph leads back to it (game.toml): DRIVERS' exit window, and
+    that way in the intro is skipped (US_TBACK; tests/
+    test_forge_gt_exit_window.py reads the intro's frame there) — the intro
+    plays only at a power-on or reset."""
     import tomllib
     g = tomllib.loads((SUPERFORGE / "game" / "forge_gt" / "game.toml").read_text())
     assert g["scene"][0]["id"] == "title"
-    assert not [e for e in g["edge"] if e["to"] == "title"], "an edge leads back to the title"
+    back = [e["from"] for e in g["edge"] if e["to"] == "title"]
+    assert back == ["menu"], f"edges back to the title: {back}"
     with Session() as s:
         wait_title(s)
         assert s.g.intro_frame() < 8, "the console does not power on into the intro"

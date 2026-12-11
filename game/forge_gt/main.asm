@@ -378,6 +378,7 @@ sm_nmi_hook:
     .i16
     jsr menu::fgsh_nmi
     jsr menu::fgtb_vofs_nmi             ; (the ending's credits roll)
+    jsl menu::mx_nmi_far                ; (nt6u) DRIVERS' exit window
     jmp menu::fgsc_bars_nmi
 :   .a8
     .i16
@@ -1834,6 +1835,7 @@ MAIN:
     lda #0
     sta f:US_TRACK_LONG
     sta f:US_CODE_LONG                  ; the title's code: not entered
+    sta f:US_TBACK_LONG                 ; (nt6u) the title from power-on: the intro
     sta f:US_RES_PLACE_LONG
     sta f:US_PAGE_LONG
     sta f:US_LAPN_LONG                  ; (no race's laps yet)

@@ -99,6 +99,8 @@ MT_ARROW = '~'
 enter:
     .a16
     .i16
+    lda #0
+    sta f:US_MXST_LONG                  ; (nt6u) the exit window shut
     jsr mn_debug_enter                  ; (a DEBUG session: HOME, not DRIVERS)
     sep #$20
     .a8
@@ -609,6 +611,12 @@ tick:
     rts
 :   .a16
     .i16
+    lda f:US_MXST_LONG                  ; (nt6u) DRIVERS' exit window: its
+    beq :+                              ; own keys while it is there
+    jsl mx_tick_far
+    rts
+:   .a16
+    .i16
     ; a sale waits for a SECOND press of Y: any other press takes it back
     lda z:ES_INP_PRESS
     and #(JOY_UP | JOY_DOWN | JOY_LEFT | JOY_RIGHT | JOY_A | JOY_B | JOY_X | JOY_START | JOY_SELECT | JOY_L | JOY_R)
@@ -699,7 +707,14 @@ tick:
     lda a:mp_back, x
     and #255
     cmp #MP_COUNT
-    bcs @none                           ; this page has no way back
+    bcc @way                            ; this page has no way back: DRIVERS
+    cpx #MP_FILE                        ; asks "ARE YOU SURE YOU WANT TO EXIT?"
+    bne @none                           ; (nt6u: back to the title, where the
+    jsl mx_open_far                     ; code can be entered); RESULTS nothing
+    rts
+@way:
+    .a16
+    .i16
     pha
     cmp #MP_FILE                        ; back to DRIVERS (from HOME, or NEW
     bne @put                            ; DRIVER) in a DEBUG session: there is
@@ -4353,6 +4368,346 @@ mp_ok:
     .word .loword(shop_ok), .loword(events_ok), .loword(results_ok)
     .word .loword(file_ok), .loword(name_ok), .loword(options_ok)
 .assert * - mp_ok = MP_COUNT * 2, error, "menu: a page table is short"
+
+; =============================================================================
+; (nt6u) DRIVERS' exit window
+; =============================================================================
+; The owner: "After you press start and get into the game, there's no way to
+; back out to the start so you can enter our cheat code ... add the option to
+; go back, then pop up a confirm window here? 'Are you sure you want to
+; exit?', with pressing B again returning you to the menu." B on DRIVERS (the
+; first page after the title's START; it had no way back) opens a glass panel
+; at the screen's centre — the front end's own panel tiles on BG2, the words
+; on BG3 over it as every page's are:
+;
+;   ARE YOU SURE YOU
+;    WANT TO EXIT?
+;
+;    A:EXIT  B:BACK
+;
+; A (or START) goes back to the title: the confirm sound, the title's song
+; asked for (it loads as the menu's fades, or at the menu's exit: blank), the
+; fade, and the title settled as a skip of its intro leaves it (US_TBACK:
+; PRESS START from the top of its blink, the code from its first press). B
+; closes it, with the back sound: the cells it covered back as they were and
+; the page's text redrawn, the cursor where it was. A DEBUG session never
+; shows DRIVERS (its HOME's B stays refused: mn_debug_enter). Every other
+; page's B is as it was.
+;
+; The panel map is written in VBlank (mx_nmi_far), the cells under it read
+; back first so closing puts the page's own panels back exactly: open = save
+; (one VBlank), then the panel (the next); close = the saved cells (one).
+MX_COL = 5                              ; the panel: its first column and row
+MX_ROW = 10                             ; (cells), its width and height
+MX_W   = 22
+MX_H   = 8
+.assert 2 * MX_COL + MX_W = 32 && 2 * MX_ROW + MX_H = 28, error, "menu: the exit window is not at the centre of the 256 x 224 picture"
+.assert MX_W * MX_H = 176, error, "menu: state.toml's mxmap / mxsav are 176 cells"
+.assert ::FGT_PANEL_GLASS_T = ::FGT_PANEL_GLASS_TL + 1 && ::FGT_PANEL_GLASS_BR = ::FGT_PANEL_GLASS_TL + 8, error, "menu: the glass tiles are not TL T TR L C R BL B BR in order"
+MX_SAVING = 1
+MX_DRAWING = 2
+MX_UP = 3
+MX_CLOSING = 4
+MX_LEAVING = 5
+
+; the near side: the page's whole text (menu_draw) and the switch, for the
+; far code. WIDTH-RISK: mx_switch_l is entered A8 I16 (SM_SWITCH's contract)
+mx_draw_l:
+    .a16
+    .i16
+    jsr menu_draw
+    rtl
+mx_switch_l:
+    .a8
+    .i16
+    SM_SWITCH "MENU", "TITLE"
+    rtl
+
+.pushseg
+.segment "FARCODE"
+mx_strs:
+mx_s_q1:   .asciiz "ARE YOU SURE YOU"
+mx_s_q2:   .asciiz "WANT TO EXIT?"
+mx_s_keys: .asciiz "A:EXIT  B:BACK"
+
+; --- mx_open_far: the panel built, the words drawn, the save asked for ------
+; In/out A16 I16 (jsl). Clobbers A, X, Y.
+mx_open_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "mx_open_far"
+    ; ---- the panel's cells: the glass, nine-sliced -------------------------
+    ldx #0
+    ldy #0                              ; the row
+@row:
+    .a16
+    .i16
+    lda #3                              ; a middle row: L C R
+    cpy #0
+    bne :+
+    lda #0                              ; the top: TL T TR
+:   .a16
+    .i16
+    cpy #(MX_H - 1)
+    bne :+
+    lda #6                              ; the bottom: BL B BR
+:   .a16
+    .i16
+    clc
+    adc #(::FGT_PANEL_GLASS_TL | FGSC_PANEL_ATTR)
+    sta f:US_MXMAP_LONG, x              ; the left edge
+    inx
+    inx
+    inc a
+    phy
+    ldy #(MX_W - 2)
+:   sta f:US_MXMAP_LONG, x              ; the middle
+    inx
+    inx
+    dey
+    bne :-
+    ply
+    inc a
+    sta f:US_MXMAP_LONG, x              ; the right edge
+    inx
+    inx
+    iny
+    cpy #MX_H
+    bcc @row
+    ; ---- the words: the page's text under the panel cleared first ----------
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    lda #(MX_ROW * 32 + MX_COL)
+@crow:
+    .a16
+    .i16
+    pha
+    tax
+    ldy #MX_W
+:   phy
+    lda #' '
+    jsl ::fgtt_putc_l
+    ply
+    dey
+    bne :-
+    pla
+    clc
+    adc #32
+    cmp #((MX_ROW + MX_H) * 32 + MX_COL)
+    bcc @crow
+    ldx #((MX_ROW + 2) * 32 + MX_COL + 3)
+    ldy #(mx_s_q1 - mx_strs)
+    jsr mx_puts
+    ldx #((MX_ROW + 3) * 32 + MX_COL + 4)
+    ldy #(mx_s_q2 - mx_strs)
+    jsr mx_puts
+    lda #MT_GOLD
+    sta z:FGTT_ATTR
+    ldx #((MX_ROW + 5) * 32 + MX_COL + 4)
+    ldy #(mx_s_keys - mx_strs)
+    jsr mx_puts
+    lda #MT_WHITE
+    sta z:FGTT_ATTR
+    sep #$20
+    .a8
+    lda #SFX::menu_back
+    jsl ::fgt_sfx_l
+    rep #$20
+    .a16
+    lda #MX_SAVING                      ; last: the VBlank takes it from here
+    sta f:US_MXST_LONG
+    rtl
+
+; mx_puts: the string at mx_strs + Y from cell X, in FGTT_ATTR. In/out A16
+; I16. Clobbers A, X, Y.
+mx_puts:
+    .a16
+    .i16
+    phx
+    tyx
+    lda f:mx_strs, x                    ; (no long,Y mode: the index in X)
+    plx
+    and #255
+    beq @done
+    phy
+    jsl ::fgtt_putc_l
+    ply
+    iny
+    bra mx_puts
+@done:
+    .a16
+    .i16
+    rts
+
+; --- mx_tick_far: the window's keys (US_MXST non-zero) ------------------------
+; A or START: to the title; B: shut. Nothing while it opens, shuts or leaves.
+; In/out A16 I16 (jsl). Clobbers A, X, Y.
+mx_tick_far:
+    .a16
+    .i16
+    SF_ASSERT_WIDTH 16, 16, "mx_tick_far"
+    lda f:US_MXST_LONG
+    cmp #MX_UP
+    bne @out
+    lda z:ES_INP_PRESS
+    bit #JOY_B
+    bne @shut
+    bit #(JOY_A | JOY_START)
+    beq @out
+    ; ---- the title: as its own START goes to the menu, the other way -------
+    lda #MX_LEAVING
+    sta f:US_MXST_LONG
+    sep #$20
+    .a8
+    lda #SFX::menu_select
+    jsl ::fgt_sfx_l
+    lda #1
+    sta f:US_TBACK_LONG                 ; (title.asm: settled, no intro)
+    lda #(Song::title + 1)              ; US_SONG_NEXT holds the id + 1
+    sta f:US_SONG_NEXT_LONG
+    lda #FGT_CONFIRM                    ; the confirm plays out before the
+    sta f:US_MDLY_LONG                  ; music's fade starts (main.asm)
+    jsl mx_switch_l
+    rep #$20
+    .a16
+    rtl
+@shut:
+    .a16
+    .i16
+    sep #$20
+    .a8
+    lda #SFX::menu_back
+    jsl ::fgt_sfx_l
+    rep #$20
+    .a16
+    lda #MX_CLOSING                     ; the cells back in the next VBlank...
+    sta f:US_MXST_LONG
+    jsl mx_draw_l                       ; ...and the page's text as it was
+@out:
+    .a16
+    .i16
+    rtl
+
+; --- mx_nmi_far: the window's VBlank work (from sm_nmi_hook, the menu's) -----
+; MX_SAVING: the panel map's cells under the window read into US_MXSAV;
+; MX_DRAWING: the window's cells written; MX_CLOSING: the saved ones written
+; back. One of them a VBlank: 176 words.
+; WIDTH-RISK: entered and left A8 I16 (the NMI hook's width); one A16 window
+; for the word ports, a balanced rep/sep on every path.
+; CONTRACT mx_nmi_far
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       US_MXST, US_MXMAP, US_MXSAV
+;   out:      as above; US_MXST stepped (SAVING -> DRAWING -> UP, CLOSING -> 0)
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  VBlank. It programs its own VMAIN and VMADD
+;   tail:     rtl
+mx_nmi_far:
+    .a8
+    .i16
+    lda f:US_MXST_LONG
+    cmp #MX_SAVING
+    beq @mxsave
+    cmp #MX_DRAWING
+    beq @mxdraw
+    cmp #MX_CLOSING
+    beq @mxput
+    rtl
+@mxsave:
+    .a8
+    .i16
+    lda #$80
+    sta a:$2115                         ; VMAIN: +1 word after the high byte
+    rep #$20
+    .a16
+    ldx #0
+    lda #(ES_V_FGT_PAN_MAP + MX_ROW * 32 + MX_COL)
+@mxsrow:
+    .a16
+    .i16
+    sta a:$2116                         ; (the read latch fills from here)
+    ldy a:$2139                         ; a dummy read: the PPU refills its
+                                        ; latch BEFORE the address steps, so
+                                        ; the first word read comes twice
+                                        ; (measured: every row one word late)
+    ldy #MX_W
+:   pha
+    lda a:$2139                         ; VMDATALREAD, VMDATAHREAD
+    sta f:US_MXSAV_LONG, x
+    pla
+    inx
+    inx
+    dey
+    bne :-
+    clc
+    adc #32
+    cpx #(MX_W * MX_H * 2)
+    bcc @mxsrow
+    lda #MX_DRAWING
+    bra @mxstep
+@mxdraw:
+    .a8
+    .i16
+    lda #$80
+    sta a:$2115
+    rep #$20
+    .a16
+    ldx #0
+    lda #(ES_V_FGT_PAN_MAP + MX_ROW * 32 + MX_COL)
+@mxdrow:
+    .a16
+    .i16
+    sta a:$2116
+    pha
+    ldy #MX_W
+:   lda f:US_MXMAP_LONG, x
+    sta a:$2118
+    inx
+    inx
+    dey
+    bne :-
+    pla
+    clc
+    adc #32
+    cpx #(MX_W * MX_H * 2)
+    bcc @mxdrow
+    lda #MX_UP
+    bra @mxstep
+@mxput:
+    .a8
+    .i16
+    lda #$80
+    sta a:$2115
+    rep #$20
+    .a16
+    ldx #0
+    lda #(ES_V_FGT_PAN_MAP + MX_ROW * 32 + MX_COL)
+@mxprow:
+    .a16
+    .i16
+    sta a:$2116
+    pha
+    ldy #MX_W
+:   lda f:US_MXSAV_LONG, x
+    sta a:$2118
+    inx
+    inx
+    dey
+    bne :-
+    pla
+    clc
+    adc #32
+    cpx #(MX_W * MX_H * 2)
+    bcc @mxprow
+    lda #0
+@mxstep:
+    .a16
+    .i16
+    sta f:US_MXST_LONG
+    sep #$20
+    .a8
+    rtl
+.popseg
 
     .include "fgt_end.asm"              ; the ending (MP_END): far code, its thunks
     .include "menu_music.asm"           ; the music test (MP_MUSIC): far code, its thunks

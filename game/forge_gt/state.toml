@@ -138,6 +138,10 @@ code = "u8"             # non-zero: the title's code was entered this power-on
                          # The menu opens on HOME on a fresh DBG career made in
                          # RAM (scenes/menu.asm mn_debug_enter, mn_open) and the
                          # battery is never written (fgt_save)
+tback = "u8"             # (nt6u) non-zero: the title is entered from the menu's
+                         # "ARE YOU SURE YOU WANT TO EXIT?" window (scenes/
+                         # menu.asm mx_*), not at power-on: it opens settled,
+                         # the intro skipped, and clears this. Zeroed at power-on
 res_place = "u8"         # the last race's result: the player's place (1..6)
 res_time = "u16[3]"      # ...and race time: frames (0..59), seconds, minutes
                          # TICK: ok — race ticks, 1/60 s on either console (scenes/race.asm)
@@ -460,3 +464,12 @@ mtarm   = "u16"          # a sting asked for: its replay count, started when
 mtwait  = "u16"          # the sting sounding: frames to its replay (0: none)
                          # TICK: ok — frames of picture, a table per console (fgt_sting_frames.inc)
 mtloop  = "u16"          # 1: the replay is loading (the status stays PLAYING)
+# (nt6u) the exit window: B on DRIVERS asks "ARE YOU SURE YOU WANT TO EXIT?"
+# in a glass panel at the screen's centre (scenes/menu.asm mx_*); A goes back
+# to the title, B again closes it. The panel is on BG2, written in VBlank:
+mxst    = "u16"          # 0 shut; 1 the cells under it to save (VBlank); 2 the
+                         # panel to write (VBlank); 3 up, taking keys; 4 the
+                         # saved cells to put back (VBlank); 5 leaving for the
+                         # title (no keys)
+mxmap   = "u16[176]"     # ...the panel's 22 x 8 map cells, row by row
+mxsav   = "u16[176]"     # ...and the panel map's cells it covers, as they were
