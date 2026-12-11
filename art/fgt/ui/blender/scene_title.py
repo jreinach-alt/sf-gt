@@ -132,6 +132,26 @@ nosekey = B.area(scene, "nosekey", (-2.6, 6.4, 3.4), (0.0, 1.55, 0.55), (1.0, 0.
 lit = bpy.data.collections.new("nosekey_lit")
 lit.objects.link(bpy.data.objects["body"])
 nosekey.light_linking.receiver_collection = lit
+# (nt6u) the owner: "we made the front rim super bright and shiny but the back
+# rim is darker. Can we synch those up and make the back match the front?" The
+# front rim's shine is the dusk it mirrors toward the camera; the rear rim,
+# seen far more obliquely, mirrors dark ground and its dark well. A soft pink
+# key at the rear rim's mirror direction (camera ray reflected in the rim's
+# face), linked to that rim's metal parts ALONE (the visible rear-left wheel,
+# ui_car's wheel 3), brings it to the front rim's level and tint: measured on
+# the render through rim mattes, front lum mean 175 (rgb 195/163/179), rear
+# 57 before, 176 (187/169/181) with it. Nothing else receives it.
+# The checked-in renders/title_render.png takes this render's pixels only
+# round the rear wheel (a re-render is not bit-identical elsewhere), and
+# src/title.png only its 14 tiles there, each re-mapped to the best of the
+# picture's existing 8 palettes: no palette entry moved, the rest of the
+# title byte-identical. (compose.py title on this render re-quantises the
+# whole picture: its palettes all shift a little.)
+rearkey = B.area(scene, "rearkey", (-2.04, -4.09, 0.5), (-0.96, -1.30, 0.345), (1.0, 0.6, 0.78), 70.0, size=2.5)
+rim_lit = bpy.data.collections.new("rearkey_lit")
+for n in ["rimlip3", "disc3", "hub3"] + [f"spoke3_{k}" for k in range(5)]:
+    rim_lit.objects.link(bpy.data.objects[n])
+rearkey.light_linking.receiver_collection = rim_lit
 
 # ---- camera: low, off the front-left corner
 B.camera(scene, (-3.55, 5.35, 0.60), (0.35, 0.05, 0.50), lens=41.0, shift_y=0.035)
