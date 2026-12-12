@@ -1023,12 +1023,19 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
             # the next (the driver reports a command's result before it
             # acknowledges it), a channel plays a rival effect it did not
             # play the frame before, or plays it again from the start (its
-            # ticks left went UP: the unpause's restart in place)
+            # ticks left went UP: the unpause's restart in place). The next
+            # frame is looked at only when it sent no PLAY_SFX of its own:
+            # an effect the driver takes no channel for (two of the street
+            # race's, ntsc frames 3985 / 4005, both builds) followed by a
+            # rival's start the next frame is otherwise counted as a second
+            # rival start (nt6r: the rivals heard out to 256 texels made
+            # that pairing common enough to show)
+            nxt = (i,) if i + 1 >= len(rows) or tx[i + 1][0] == PLAY_SFX else (i, i + 1)
             rival_start = sent == PLAY_SFX and i > 0 and any(
                 rows[j]["sfx"][ch] in RIVAL_IDS
                 and (rows[j]["sfx"][ch] != rows[i - 1]["sfx"][ch]
                      or rows[j]["sfx"][2 + ch] > rows[i - 1]["sfx"][2 + ch])
-                for j in (i, min(i + 1, len(rows) - 1)) for ch in (0, 1))
+                for j in nxt for ch in (0, 1))
             if sent == PLAY_SFX:
                 if rival_start:
                     rival_fx += 1
