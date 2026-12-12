@@ -1173,9 +1173,11 @@ at a lower volume on the other sfx channel … If there's more than one car
 present, lets just go with a generic 2 engine noise."* So:
 
 * **Near** is a square around the player's car: a rival whose larger of
-  |dx| and |dy| (world texels) is under **160** (`FGSN_RIV_FAR`; about nine
-  car lengths — the cars collide inside 18) — ahead, behind, alongside, or
-  across a hairpin, where a real car would be heard too.
+  |dx| and |dy| (world texels) is under **256** (`FGSN_RIV_FAR`; about
+  fourteen car lengths — the cars collide inside 18; a car ahead that far is
+  a third of the way up the floor) — ahead, behind, alongside, or across a
+  hairpin, where a real car would be heard too. (Until 2026-12 it was 160:
+  in the owner's playtest cars in plain view up the screen were silent.)
 * **One rival near**: its model's family loop, stock (`rival_<family>`: the
   same sample the player's voice of that family plays, already in audio RAM;
   the effect is its own so the driver's report can tell it from the
@@ -1193,16 +1195,25 @@ present, lets just go with a generic 2 engine noise."* So:
   being the race's — then `fgtr_rev_tab`, four steps lower off the
   throttle): so a rival shifts gear as it accelerates, as the player's
   engine does. **Doppler**: once the nearest rival's distance has fallen by
-  3 texels since the last turn it is closing and sounds 1/64 (27 cents)
-  high; once it has grown by 3 it is going away and sounds 27 cents low —
-  passing the player it drops 54 cents.
-* **Volume**: (160 − d) / 2 of channel volume, at most **56** (full at 48
-  texels and nearer): the player's engine plays at 110 … 132, so a rival
-  alongside is about 6 dB under the player's engine; silent at 160. Faded
-  with the forked driver's `SET_SFX_VOLUME` (patch 0003): a step of at most 8
-  a command, sent only when the wanted volume differs from the sent one by 4
-  or more (or is 0), so a fade in from silence is seven commands (~0.12 s
-  NTSC at one a frame).
+  3 texels since the last turn it is closing and sounds 1/32 (54 cents)
+  high; once it has grown by 3 it is going away and sounds 54 cents low —
+  passing the player it drops 108 cents (a semitone: until 2026-12 it was
+  1/64, 54 cents, which nobody noticed).
+* **Volume**: (256 − d) × 3/4 of channel volume, at most the effect's own
+  loudest (`fgsn_riv_vmax`: four 90, V8 67, flat 77, six 74, proto 87, pack
+  102 — the loops are not equally loud), so full at 120–166 texels and
+  nearer; silent at 256. Each loudest is set so a rival alongside sits
+  about **3 dB under the player's engine** (110 … 132), measured on the
+  S-DSP — each voice's OUTX × VOL, rival against engine, every player car
+  against every rival family: −1.7 to −5.0 dB, mean −3.2; never above it
+  (`test_a_rival_alongside_is_heard_within_6_db_of_the_players_engine`).
+  Until 2026-12 it was (160 − d) / 2, at most 56: 8–12 dB under the engine
+  and 12–18 dB under the whole mix in a race, inaudible (the owner's
+  playtest; `newtracks/rival_audio/STATUS.md`). Faded with the forked
+  driver's `SET_SFX_VOLUME` (patch 0003): a step of at most 16 a command,
+  sent only when the wanted volume differs from the sent one by 4 or more
+  (or is 0), so a fade in from silence is up to seven commands (~0.12 s NTSC
+  at one a frame).
 * **Events keep priority.** The rivals' effects are LOW priority, and the
   forked driver gives a channel playing a low-priority effect to any new
   effect when both channels are busy — so every event (an impact, the

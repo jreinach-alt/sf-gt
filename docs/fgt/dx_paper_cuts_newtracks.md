@@ -1106,3 +1106,66 @@ PAL; the rival-fade test red with the same assertion as on the base.
   arrivals of fgpm_tiles' `@glass` ("annotation-contradicts-arrival"). The
   fix was a rename (`@gbyte`). This is the second time in this lane; a
   unique local name per file avoids it.
+
+## Rival engine audio status (2026-12-11)
+
+- **surprise / HIGH — a test red for weeks was the test reading the music,
+  and nobody looked at the rows.** `test_a_rival_fades_with_distance_and_drops_as_it_passes`
+  fails with "the rival was heard further out than FGSN_RIV_FAR"; its
+  `drone()` helper takes ANY sounding voice on G/H that is not the player's
+  engine as the rival. With nobody near, the rival effect is released and the
+  race song takes G back (driver effect channel 8 reports `$ff`, voice G plays
+  song sources 1 / 5). The feature is fine at that distance; the helper needs
+  to require the driver's channel to report a rival id (40..45). Treating it
+  as "pre-existing red" hid that the test had stopped checking anything past
+  that line — the real problem (the voice is 9-15 dB under the mix) was never
+  under test, because the only level assertion is "quieter than the engine".
+- **clunky / MEDIUM — no way to solo one S-DSP voice in the harness.** Mesen
+  has no per-voice mute in the lockstep core; the rival-only render was made
+  by pointing every other source's DIR entry at an existing silent BRR end
+  block every frame (`newtracks/rival_audio/scripts/race_probe.py --mute`),
+  verified by 0 differing frames in car positions and effect ids. A
+  `Machine.mute_voices(mask)` would make audio-level checks a one-liner.
+- **clunky / LOW — a published build has no symbol map beside it.**
+  `builds/superforge_gt_nt5m_14a105a7.sfc` cannot drive `play.Career` on its
+  own; rebuilt 0dd7a28c (md5 matched) to get `build/fgt/symbol_map.json`.
+  Shipping the map next to each published ROM would save the rebuild.
+- **clunky / LOW — the worktree guard refuses compound shell lines** (`&&`
+  chains with heredocs or `git` with `..` ranges); scripts had to be written
+  with the Write tool and run in separate calls. Also: the superforge MCP
+  server was down this session.
+
+## Rival engine audio fix (nt6r) (2026-12-12)
+
+- **surprise / MEDIUM — two processes importing the engine-audio test (or
+  anything calling `audio_banks.bank_srcn`) at once collide.** `make_bank`
+  does `os.makedirs(<build>/fgt_banks/srcn/<bank>/src)` without
+  `exist_ok`, so the second process dies at collection with FileExistsError
+  (a pytest run) or before its first frame (a measurement run: one of ten
+  race recordings was empty and had to be redone). Stagger starts by ~20 s,
+  or make the srcn cache atomic (build in a temp dir, rename).
+- **surprise / LOW — one loudness cap cannot fit five engine loops.** The
+  rival loops differ by ~4 dB in level (V8 loudest, the two-engine pack
+  quietest); a single VMAX that put the V8 rival under the player's engine
+  dropped the pack more than 6 dB under it. Measured per family on the
+  S-DSP (OUTX x VOL) and set a per-effect cap table instead. Any future
+  "same channel volume, different sample" mix needs the sample's own level
+  measured, not assumed.
+- **clunky / LOW — the driver's channel report leads the S-DSP by a key-on.**
+  On the frame the driver takes the rival effect, voice G can still be
+  sounding the song's last note; a "which voice is the rival" helper must
+  also check the voice's source number.
+- **easy / LOW — the gain-ramp test is red on nt6u already**
+  (`test_the_engine_restarts_on_a_gain_ramp_then_the_fixed_level`: GAIN
+  `[127, 127, 218, 218, 127 ...]`); reproduced on the untouched cc39c4db
+  tree, so it is not this change. Not investigated here.
+- **surprise / MEDIUM — `test_no_music_command_waits_for_the_engine_or_the_rivals[ntsc-street]`
+  went red on a test heuristic, not a sound change.** Its "is this PLAY_SFX
+  a rival's start" check looked one frame ahead. An ordinary effect the
+  driver takes no channel for (street race, NTSC frames 3985 and 4005), with
+  a rival starting the next frame, was counted as a rival start too:
+  effects 1113 / 1115. Traced both builds: every effect goes out on the same
+  frame and the channel state matches apart from the rival filling a free
+  channel. The look-ahead is now used only when the next frame sends no
+  PLAY_SFX of its own. Since nt6r hears rivals out to 256 texels, rival
+  starts are frequent enough for the coincidence to show.

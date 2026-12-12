@@ -107,13 +107,21 @@ SRCN.update({n[:-len(AB.SFX_SUFFIX)]: v for n, v in list(SRCN.items()) if n.ends
 SFX_ID = {n: i for i, n in enumerate(PROJECT["high_priority_sound_effects"] + PROJECT["sound_effects"]
                                      + PROJECT["low_priority_sound_effects"])}
 RIVAL_IDS = {SFX_ID[n] for n in EV.rival_names()}
+ENGINE_IDS = {i for n, i in SFX_ID.items() if n.startswith("engine_")}
+# the samples a rival's effect plays: each family's stock loop and the pack
+RIVAL_SRCS = {SRCN[EV.sfx_name(f, "")] for f in list(EV.FAMILY_ORDER) + [EV.PACK]}
 CMD_MASK = 0x1E                  # TadIO_ToDriver::COMMAND_MASK
 PAUSE, UNPAUSE, PLAY_SFX, MUSIC_VOL, SET_SFX_PITCH, SET_SFX_VOLUME = 0, 4, 6, 16, 24, 26
 MUSIC_CMDS = (PAUSE, UNPAUSE, MUSIC_VOL)
 # the driver's sound-effect state in audio RAM (zero page: tests/fgt_engine_probe.py)
 DRV_SFX_REMAIN, DRV_SFX_IDS = 0x0010, 0x0014
-# the rivals' voice as fgt_snd.asm states it (the test's own copy of the design)
-RIV_FAR, RIV_VMAX = 160, 56
+# the rivals' voice: its constants read from fgt_snd.asm (the LAW they feed —
+# (FAR - d) * 3 / 4 of channel volume, at most VMAX; the doppler a 1/32 turn —
+# is the test's own copy of the design)
+_SND = (SUPERFORGE / "engine" / "features" / "fgt_snd" / "fgt_snd.asm").read_text()
+RIV_FAR, RIV_VMAX, RIV_DOPSH = (int(re.search(rf"^{k}\s*=\s*(\d+)", _SND, re.M).group(1))
+                                for k in ("FGSN_RIV_FAR", "FGSN_RIV_VMAX", "FGSN_RIV_DOPSH"))
+RIV_FULL = RIV_FAR - (RIV_VMAX * 4 + 2) // 3      # texels: full volume this near and nearer
 TICKS_A_FRAME = {"ntsc": 125 / 60.0988, "pal": 125 / 50.007}   # the driver's 8 ms sfx tick
 # an effect's ticks left (sfx_remainingTicks) count 32 past its end:
 # tad-compiler adds SFX_HEADER_DURATION_OFFSET to every effect's duration so
@@ -253,12 +261,42 @@ def to_racing_still(s: Session, model=0):
 
 
 def drone(s: Session, engine_src: int):
-    """The effect voice NOT playing the player's engine, if it sounds."""
-    for v in SFX_VOICES:
-        vv = voices(s)[v]
-        if vv["env"] > 0 and vv["src"] != engine_src:
-            return vv
+    """The voice playing the RIVALS' effect, if it sounds: the effect
+    channel the driver reports playing a rival effect (ids FGT_RIV_FIRST ..
+    FGT_RIV_PACK), read as its S-DSP voice (channel 8 -> G, 9 -> H). (Not
+    "any voice on G / H but the engine's": with the rivals' effect released
+    the race song takes G / H back, and its notes are not a rival — the
+    fade test read the music as one until 2026-12.) `engine_src` is kept
+    for the callers."""
+    ids = [c for c, _r in sfx_state(s)]
+    vs = voices(s)
+    for k, v in enumerate(SFX_VOICES):
+        # (and the voice already on a rival's sample: the driver's channel
+        # state leads the S-DSP by its key-on — on the frame it takes the
+        # rival effect, G can still be sounding the song's last note)
+        if ids[k] in RIVAL_IDS and vs[v]["env"] > 0 and vs[v]["src"] in RIVAL_SRCS:
+            return vs[v]
     return None
+
+
+def s8(b: int) -> int:
+    return b - 256 if b > 127 else b
+
+
+def sfx_power(s: Session) -> dict:
+    """This frame's output of each effect voice by what the driver says it
+    plays ("rival" / "engine"): OUTX (the voice after its envelope, before
+    its volume) times VOL_L and VOL_R, squared and summed — the power the
+    voice puts into the mix at this sample."""
+    ids = [c for c, _r in sfx_state(s)]
+    r = s.m.read_bytes(DSP, 0, 128)
+    out = {}
+    for k, v in enumerate(SFX_VOICES):
+        role = "rival" if ids[k] in RIVAL_IDS else "engine" if ids[k] in ENGINE_IDS else None
+        if role:
+            o = s8(r[v * 16 + 9])
+            out[role] = (o * s8(r[v * 16])) ** 2 + (o * s8(r[v * 16 + 1])) ** 2
+    return out
 
 
 def cents(a: int, b: int) -> float:
@@ -564,12 +602,12 @@ def test_a_rival_near_is_heard_in_its_own_family_at_its_own_speed(rival_model):
 
 def test_a_rival_fades_with_distance_and_drops_as_it_passes():
     """One rival at a steady speed is walked past the player's standing car
-    along its heading, from 220 texels behind to 220 ahead, a texel a frame.
+    along its heading, from FAR + 60 texels behind to as far ahead, a texel a frame.
     The voice must be silent (or not playing) further out than FGSN_RIV_FAR,
     rise as the rival comes (the channel volume (FAR - d) / 2 up to its
     loudest, never higher where it is further), fall as it goes and be given
-    back; and while it closes its pitch is its curve's point raised by 1/64,
-    while it goes away lowered by 1/64 — a drop of 54 cents as it passes."""
+    back; and while it closes its pitch is its curve's point raised by 1/32,
+    while it goes away lowered by 1/32 — a drop of 108 cents as it passes."""
     player, rival_model = 0, 3
     eng_src, want_src = SRCN[expected_sample(player, 0)], SRCN[family_sample(rival_model)]
     with Session() as s:
@@ -580,7 +618,7 @@ def test_a_rival_fades_with_distance_and_drops_as_it_passes():
         vmax = car_field(s, 1, "VMAX")
         spd = vmax // 2
         rows = []
-        for t in range(-220, 221):
+        for t in range(-(RIV_FAR + 60), RIV_FAR + 61):
             # along the player's heading, 25 texels to its right (never close
             # enough to touch: two cars collide inside 18)
             rx, ry = round(x0 + ux * t - uy * 25), round(y0 + uy * t + ux * 25)
@@ -593,7 +631,7 @@ def test_a_rival_fades_with_distance_and_drops_as_it_passes():
     far = [r for r in rows if r[1] >= RIV_FAR + 12]
     assert far and all(dv is None or dv["vol"] == 0 for _t, _d, _b, dv in far), \
         "the rival was heard further out than FGSN_RIV_FAR"
-    near = [r for r in rows if r[1] <= RIV_FAR - 2 * RIV_VMAX and r[3] is not None]
+    near = [r for r in rows if r[1] <= RIV_FULL and r[3] is not None]
     assert near and all(dv["src"] == want_src for _t, _d, _b, dv in near), "the rival's family is not heard"
     loud = max(dv["vol"] for _t, _d, _b, dv in near)
     # louder the nearer: with the send's steps and one or two frames' lag, the
@@ -606,24 +644,76 @@ def test_a_rival_fades_with_distance_and_drops_as_it_passes():
     worse = [(t, v) for (t, _d, v), (_t2, _d2, v2) in zip(down[3:], down) if v > v2 + 2]
     assert not worse, f"the voice got louder as the rival went: {worse[:5]}"
     assert loud > 0 and up[0][2] < loud and down[-1][2] < loud
-    # ...and by the distance's law: near the edge of hearing (130..150
-    # texels, a channel volume of 5..15 of 56) well under its loudest
-    edge = [dv["vol"] for _t, d, _b, dv in rows if dv is not None and 130 <= d < 150]
+    # ...and by the distance's law: near the edge of hearing (FAR - 30 ..
+    # FAR - 10 texels, a channel volume of 7..22 of VMAX) well under its loudest
+    edge = [dv["vol"] for _t, d, _b, dv in rows if dv is not None and RIV_FAR - 30 <= d < RIV_FAR - 10]
     assert edge and max(edge) * 2 < loud, f"near the edge of hearing the voice was at {edge[:8]} (loudest {loud})"
-    # the doppler: closing = base + base / 64, going away = base - base / 64
+    # the doppler: closing = base + base / 32, going away = base - base / 32
     # (the turn comes once the distance has moved FGSN_RIV_DOP texels past
     # its nearest, a few frames after the pass)
-    closing = [(t, b, dv["pitch"]) for t, d, b, dv in rows if dv and -120 < t < -30]
-    going = [(t, b, dv["pitch"]) for t, d, b, dv in rows if dv and 30 < t < 120]
+    closing = [(t, b, dv["pitch"]) for t, d, b, dv in rows if dv and -RIV_FAR + 40 < t < -30]
+    going = [(t, b, dv["pitch"]) for t, d, b, dv in rows if dv and 30 < t < RIV_FAR - 40]
     assert closing and going
-    c_ok = sum(1 for _t, b, p in closing if p == b + (b >> 6))
-    g_ok = sum(1 for _t, b, p in going if p == b - (b >> 6))
+    c_ok = sum(1 for _t, b, p in closing if p == b + (b >> RIV_DOPSH))
+    g_ok = sum(1 for _t, b, p in going if p == b - (b >> RIV_DOPSH))
     assert c_ok >= len(closing) - 3 and g_ok >= len(going) - 3, \
-        f"doppler: closing {c_ok}/{len(closing)} at +1/64, going {g_ok}/{len(going)} at -1/64 " \
+        f"doppler: closing {c_ok}/{len(closing)} at +1/32, going {g_ok}/{len(going)} at -1/32 " \
         f"{closing[:3]} {going[:3]}"
     drop = cents(sorted(p for _t, _b, p in closing)[len(closing) // 2],
                  sorted(p for _t, _b, p in going)[len(going) // 2])
-    assert 45 < drop < 60, f"the drop as it passed: {drop:.1f} cents"
+    assert 100 < drop < 116, f"the drop as it passed: {drop:.1f} cents"
+
+
+# the rival alongside, against the player's engine, in dB of the power each
+# voice puts into the mix: within RIV_AUDIBLE of it, never above it
+RIV_AUDIBLE = 6.0
+
+
+@pytest.mark.parametrize("player", [7, 3])
+def test_a_rival_alongside_is_heard_within_6_db_of_the_players_engine(player):
+    """The owner's playtest (2026-12): a rival alongside could not be heard —
+    it was 8-12 dB under the player's engine and silent past 160 texels
+    (newtracks/rival_audio/STATUS.md). Racing, the player's car standing, the
+    field away; each rival family in turn (and the pack: a second rival 60
+    texels to the other side) parked 40 texels to the side, its speed swept
+    across half its range. Once it has faded in (2 s), every frame for 4 s:
+    the power each effect voice puts into the mix — OUTX, the S-DSP's own
+    output of the voice after its envelope, times VOL_L and VOL_R, squared —
+    for the voice the DRIVER reports playing the rival's effect and the one
+    playing the player's engine. Their ratio over the 4 s (OUTX read once a
+    frame at a phase the pitches keep moving) must be within RIV_AUDIBLE dB
+    of the engine and under it. AEGIR LM's engine is the quietest of the
+    five (110), BISON V8's the loudest (118)."""
+    eng_id = SFX_ID[expected_sample(player, 0)]
+    out = {}
+    with Session() as s:
+        to_racing_still(s, model=player)
+        x, y = car_field(s, 0, "X"), car_field(s, 0, "Y")
+        vmax = car_field(s, 1, "VMAX")
+        for rv in (0, 2, 3, 5, 7, "pack"):
+            m = 3 if rv == "pack" else rv
+            pw = {"rival": 0, "engine": 0}
+            n = 0
+            for f in range(360):
+                spd = vmax // 4 + (vmax // 2) * (f % 240) // 240
+                park(s, 1, x + 40, y, spd=spd, model=m)
+                park(s, 2, x - 60 if rv == "pack" else x - 1500, y, spd=spd if rv == "pack" else 0, model=0)
+                s.m.advance(1)
+                p = sfx_power(s)
+                if f >= 120 and "rival" in p and "engine" in p:
+                    assert eng_id in [c for c, _r in sfx_state(s)]
+                    pw["rival"] += p["rival"]
+                    pw["engine"] += p["engine"]
+                    n += 1
+            name = rv if rv == "pack" else CAT.CARS[m][0]
+            assert n >= 200 and pw["rival"] and pw["engine"], f"{name}: heard on {n} of 240 frames"
+            out[name] = 10 * math.log10(pw["rival"] / pw["engine"])
+            park(s, 1, x - 1500, y, model=m)          # away: faded out and given back
+            park(s, 2, x - 1600, y, model=0)
+            s.m.advance(90)
+    report = ", ".join(f"{k} {v:+.1f}" for k, v in out.items())
+    assert all(-RIV_AUDIBLE < v < 0 for v in out.values()), \
+        f"{CAT.CARS[player][0]}'s engine: the rival alongside, dB against it: {report}"
 
 
 def test_two_rivals_near_are_heard_as_the_pack():
@@ -713,7 +803,7 @@ def test_the_rivals_voice_is_at_its_pitch_from_its_first_audible_frame():
     the literal pitch while it rises. Read twice: at the rival's start (it
     parks 40 texels to the side of the standing player), and at its fade back
     in after an event has taken its channel — the rival first moved further
-    off (70, then 90 texels: the doppler's turn and two volume steps), so the
+    off (150, then 170 texels: the doppler's turn and two volume steps), so the
     last command sent before the event was a volume, the case the inverted
     alternation got wrong. AEGIR LM's proto loop: its literal pitch is about
     two thirds of its curve's point at half its top speed."""
@@ -726,7 +816,7 @@ def test_the_rivals_voice_is_at_its_pitch_from_its_first_audible_frame():
         vmax = car_field(s, 1, "VMAX")
         rows = []
         for f in range(200):
-            park(s, 1, x + (40 if f < 60 else 70 if f < 80 else 90), y, spd=vmax // 2, model=rival_model)
+            park(s, 1, x + (40 if f < 60 else 150 if f < 80 else 170), y, spd=vmax // 2, model=rival_model)
             if f == 100:
                 queue_effect(s, event)
             s.m.advance(1)
@@ -743,7 +833,7 @@ def test_the_rivals_voice_is_at_its_pitch_from_its_first_audible_frame():
         """(frame, pitches it may be at, the voice) for every frame of lo..hi
         the rival's loop sounds: its curve's point at a speed of the last
         five frames (the send and the driver's tick lag), raised or lowered
-        by 1/64 once the doppler has turned."""
+        by 1/32 once the doppler has turned."""
         out = []
         for i in range(lo, min(hi, len(rows))):
             f, _b, _st, dv = rows[i]
@@ -751,7 +841,7 @@ def test_the_rivals_voice_is_at_its_pitch_from_its_first_audible_frame():
                 continue
             ok = set()
             for b in (r[1] for r in rows[max(0, i - 4):i + 1]):
-                ok |= {b, b + (b >> 6), b - (b >> 6)} if doppler else {b}
+                ok |= {b, b + (b >> RIV_DOPSH), b - (b >> RIV_DOPSH)} if doppler else {b}
             out.append((f, ok, dv))
         return out
 
@@ -933,12 +1023,19 @@ def test_no_music_command_waits_for_the_engine_or_the_rivals(frozen, region, rac
             # the next (the driver reports a command's result before it
             # acknowledges it), a channel plays a rival effect it did not
             # play the frame before, or plays it again from the start (its
-            # ticks left went UP: the unpause's restart in place)
+            # ticks left went UP: the unpause's restart in place). The next
+            # frame is looked at only when it sent no PLAY_SFX of its own:
+            # an effect the driver takes no channel for (two of the street
+            # race's, ntsc frames 3985 / 4005, both builds) followed by a
+            # rival's start the next frame is otherwise counted as a second
+            # rival start (nt6r: the rivals heard out to 256 texels made
+            # that pairing common enough to show)
+            nxt = (i,) if i + 1 >= len(rows) or tx[i + 1][0] == PLAY_SFX else (i, i + 1)
             rival_start = sent == PLAY_SFX and i > 0 and any(
                 rows[j]["sfx"][ch] in RIVAL_IDS
                 and (rows[j]["sfx"][ch] != rows[i - 1]["sfx"][ch]
                      or rows[j]["sfx"][2 + ch] > rows[i - 1]["sfx"][2 + ch])
-                for j in (i, min(i + 1, len(rows) - 1)) for ch in (0, 1))
+                for j in nxt for ch in (0, 1))
             if sent == PLAY_SFX:
                 if rival_start:
                     rival_fx += 1

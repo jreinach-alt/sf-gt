@@ -1327,7 +1327,8 @@ fgt_sfx_ids:
 ; The report is read when something is due, or every FGT_ENG_POLL + 1
 ; frames while the voice should sound (to see it come back after an event).
 FGT_RIV_VSTEP = 4                       ; volume units worth a command
-FGT_RIV_VMOVE = 8                       ; the most one command moves it
+FGT_RIV_VMOVE = 16                      ; the most one command moves it (a fade in to
+                                        ; FGSN_RIV_VMAX in about seven commands)
 ; WIDTH-RISK: entered and left A8 I16 (fgt_engine_send's window); two A16
 ; islands (the pitch arithmetic, the parameter words), each closed before
 ; the A8 code after it.
