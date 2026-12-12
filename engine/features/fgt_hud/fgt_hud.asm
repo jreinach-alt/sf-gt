@@ -90,10 +90,9 @@ HD_LIGHT_Y  = HD_REV_Y + 16 + 1         ; 33: the gantries (lines 34..65) share
                                         ; rev bar and six dots on one line
                                         ; were 36 slivers (race_rules' grid)
 HD_BANNER_Y = 50
-HD_PAUSE_Y  = 72                        ; ...the PAUSE banner's: lines 72..87,
+HD_PAUSE_Y  = 24                        ; ...the PAUSE banner's: lines 24..39,
                                         ; on the pause panel's top edge (line
-                                        ; 88: nt6u, the panel at the picture's
-                                        ; centre), under the minimap (to 71)
+                                        ; 40), under the rev bar's art (to 23)
 HD_MAP_COL  = 25                        ; the minimap's top-left text cell: a
 HD_MAP_ROW  = 3                         ; 6 x 6-cell map on lines 24..71, the
                                         ; sky band under the HUD (camera d)

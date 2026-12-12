@@ -1082,3 +1082,27 @@ PAL; the rival-fade test red with the same assertion as on the base.
 - **clunky / LOW — `[init] zero` does not clear a WRAM claim on a restart.**
   The ten-restarts drift test saw the pause buffer from the last pause. It is
   composed whole at each open, so it is in the test's SCRATCH set.
+- **surprise / MEDIUM — "centred" meant the words inside the frame, not the
+  panel on the screen (nt6u -> nt6v).** nt6u moved the whole pause panel to
+  the picture's centre; the owner wanted the window where it was and the
+  text centred inside it. Measuring the nt5m panel first would have shown
+  the real defect: inside the frame the words sat 2 px from the top and 15
+  from the bottom. The horizontal complaint came from the labels: the block
+  with its cursor was already 7 | 7 px, but the labels alone were 14 | 7.
+  For a layout request, measure and report the current gaps before changing
+  anything, and confirm which box "centred" refers to.
+- **surprise / LOW — the words could not go back on BG3 at the old place.**
+  The panel crosses the sky band's seam (line 72), BG3 is not drawn under
+  it, and nt5m's text already ended on line 71. So no BG3 placement could
+  move the list down. The nt6u sprite-tile words stayed. The worded rows
+  were moved under a plain top row on a grid half a cell left of the panel's,
+  with the glass under them shifted by 4 px to match. That gave centring
+  with no extra sprites on any line.
+- **clunky / LOW — `fgt_drive.equates` skips negative equates.** It parses
+  only `NAME = 123 | $hex`, so the test's `geo()` lost `FGPM_TXT_X = -4`
+  (KeyError). The pause test parses negatives itself now.
+- **clunky / LOW — width-lint treats same-named cheap locals in one file as
+  one label.** A new `@glass` in fgpm_compose was charged with the A16
+  arrivals of fgpm_tiles' `@glass` ("annotation-contradicts-arrival"). The
+  fix was a rename (`@gbyte`). This is the second time in this lane; a
+  unique local name per file avoids it.

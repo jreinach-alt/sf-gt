@@ -6,20 +6,27 @@
 ; menu opens in a GLASS PANEL, the front end's own (the owner: "place that
 ; inside a blue/black panel that is identical to the main race/garage/dealer
 ; menu"), under the PAUSE banner, the list in white and the item under the
-; cursor in gold behind a '>'. (nt6u) The owner: "can we make that centered
-; horizontally and vertically?" — the panel is at the picture's centre:
+; cursor in gold behind a '>':
 ;
-;   lines 72..87  the PAUSE banner (fgt_hud.asm HD_PAUSE_Y: it sits on the
-;                 panel's top edge, centred across as every banner is)
-;   lines 88..135 the panel, x 68..187: 120 x 48, margins 68 and 88
-;   its rows      the top edge; >RESUME, RESTART RACE, EXIT TO MENU; the
-;                 interior under the last (as the front end's list leaves
-;                 room); the bottom edge
+;   lines 24..39  the PAUSE banner (fgt_hud.asm HD_PAUSE_Y: it sits on the
+;                 panel's top edge, where the start lights hang; its art is
+;                 lines 25..38)
+;   lines 40..87  the panel, x 64..183 (120 x 48): its top edge, the
+;                 interior (x 66..181, lines 46..85), its bottom edge
+;   the words     (nt6v) CENTRED IN THE INTERIOR. The owner: "It's the text
+;                 inside the frame that isn't centered either horizontally
+;                 or vertically" — the list had sat at the interior's top
+;                 (2 lines over it, 15 under). Across: the labels' longest
+;                 line (RESTART RACE, EXIT TO MENU: 12 cells) is centred, 10
+;                 pixels of interior to either side of its cells, the cursor
+;                 a cell to its left as ever. Down: the three items on lines
+;                 56..79 (panel lines 16..39), as near the middle as the
+;                 panel's 16-line sprite rows let them sit (asserted below)
 ;
-; The panel is over the floor (the sky band ends on line 71), where BG3 is
-; not drawn, so its words are drawn INTO its sprites' tiles (fgpm_compose),
-; and its sprites are IN FRONT of the cars' in OAM (OAM 28..51, the cars
-; 52..87): no car is drawn over it.
+; Under camera d the sky band is lines 0..71 and BG3 is not drawn below it:
+; the panel crosses that seam, and its words reach under it, so they are
+; drawn INTO its sprites' tiles (fgpm_compose), and its sprites are IN FRONT
+; of the cars' in OAM (OAM 28..51, the cars 52..87): no car is drawn over it.
 ;
 ; Up / down move the cursor (round, as every list in the front end does) with
 ; the menu's move sound; A chooses, with its select sound; START resumes.
@@ -48,12 +55,14 @@
 ;
 ;   tiles    the nine glass tiles as one 4x4 block (fgpm_glass: TL T T TR /
 ;            L C C R / L C C R / BL B B BR), whose 16x16 windows are the
-;            pieces a panel is cut from: the bottom sprite row's. While the
-;            race is paused the start lights' cell A of the HUD's dynamic
-;            strip is out of sight (the PAUSE banner holds OAM 0..5), so the
-;            block borrows it. The top two sprite rows (the top edge and the
-;            three items) are a WORDED block of 4 x 16 tiles composed in
-;            work RAM (fgt_pm_buf) and staged into the FX sheet's cells
+;            pieces a panel is cut from: the top sprite row's (the top edge
+;            and the interior under it). While the race is paused the start
+;            lights' cell A of the HUD's dynamic strip is out of sight (the
+;            PAUSE banner holds OAM 0..5), so the block borrows it. The
+;            bottom two sprite rows (the three items, the bottom edge) are a
+;            WORDED block of 4 x 16 tiles composed in work RAM (fgt_pm_buf)
+;            on a grid half a cell left of the panel's (FGPM_TXT_X: the glass
+;            under it shifted to match) and staged into the FX sheet's cells
 ;            (FGT_ROBJ_FX: the puffs are parked while paused). Both go
 ;            through fgt_cars' one-upload-a-VBlank stage as the panel opens
 ;            (fgpm_tiles: three VBlanks), and come back the same way as it
@@ -65,27 +74,32 @@
 ;            highlight — in four slots nothing else uses; what CGRAM held
 ;            there is kept and written back at the scene's exit
 ;   sprites  OAM 28..51 (claimed here): three rows of eight 16x16 — the top
-;            edge and RESUME, RESTART and EXIT, the spare row and the bottom
-;            edge — 15 cells across, the last sprite overlapping its
-;            neighbour by a cell. Sixteen slivers a line; on the grid, the
-;            five rivals ahead bring the fullest panel line to 34, the PPU's
-;            limit, with nothing dropped (measured on every event's grid);
-;            the panel shares no line with the banner (see fgt_hud.asm)
+;            edge; RESUME and RESTART; EXIT and the bottom edge. The top row
+;            is 15 cells across, its last sprite overlapping its neighbour
+;            by a cell; the worded rows' eight abut, x 60..187, their outer
+;            half cells clear. Sixteen slivers a line (with five far cars at
+;            two each, 26 of the PPU's 34 on its floor rows); the panel
+;            shares no line with the banner (see fgt_hud.asm)
 ;
 ; The sounds: the pause keys the whole driver off (fgt_snd.asm), which also
 ; stops it playing effects; the menu's first sound asks it to stop the race's
 ; effects and play effects again with the music still held (fgsn_menu).
 FGPM_W     = 15                         ; cells across
 FGPM_H     = 6                          ; cells down: three 16-line sprite rows
-FGPM_X     = 68                         ; (nt6u) the panel at the picture's
-FGPM_Y     = 88                         ; centre: x 68..187, lines 88..135
-                                        ; (asserted below)
+FGPM_X     = 64                         ; the panel: x 64..183, lines 40..87
+FGPM_Y     = 40                         ; (where the start lights hang)
+FGPM_EDGE  = 2                          ; the glass's frame at the sides and
+                                        ; the bottom (6 lines at the top)
+FGPM_TXT_X = -4                         ; (nt6v) the worded rows' grid on the
+FGPM_TXT_Y = 16                         ; panel: the cursor's cell at x 4, the
+                                        ; labels' at 12..107; the items on
+                                        ; panel lines 16..39
 FGPM_ITEMS = 3
 FGPM_LEN   = 12                         ; an item's label, padded
 FGPM_RESTART = 1                        ; US_PMACT
 FGPM_EXIT    = 2
 FGPM_TILE  = FGT_ROBJ_LIGHTS_A          ; the glass block: the lights' cell A
-FGPM_BLK   = FGT_ROBJ_FX                ; (nt6u) the worded block: the FX sheet
+FGPM_BLK   = FGT_ROBJ_FX                ; the worded block: the FX sheet
 FGPM_FXSRC = FGT_ROBJ_DYN_BYTES + (FGT_ROBJ_FX - FGT_ROBJ_FIX_TILE) * 32
                                         ; ...whose tiles' place in the race's
                                         ; OBJ image (fgth_arm's fixed part)
@@ -108,9 +122,15 @@ FGPM_INK_SH = 14
 .assert ES_O_FGT_PM_OAM + FGPM_SPR <= ES_O_FGT_CAR_OAM, error, "fgt_pause: the panel's sprites are not in front of the cars' in OAM"
 .assert ES_C_FGT_PM_PAL = 128 + 7 * 16 && ES_C_FGT_PM_PAL_WORDS = 16, error, "fgt_pause: the panel palette is not OBJ palette 7"
 .assert FGPM_H * 8 = 3 * 16 && FGPM_W > 2 * 7 && FGPM_W <= 2 * 8, error, "fgt_pause: the panel is not three rows of eight 16x16 sprites"
-.assert 2 * FGPM_X + FGPM_W * 8 = 256 && 2 * FGPM_Y + FGPM_H * 8 = 224, error, "fgt_pause: the panel is not at the picture's centre"
-.assert FGPM_Y >= (HD_MAP_ROW + FGT_MINI_CELLS) * 8, error, "fgt_pause: the panel reaches the minimap"
 .assert HD_PAUSE_Y + 16 = FGPM_Y, error, "fgt_pause: the PAUSE banner does not sit on the panel's top edge"
+.assert FGPM_X + FGPM_TXT_X + 8 * 16 <= HD_MAP_COL * 8 && FGPM_X + FGPM_TXT_X >= 0, error, "fgt_pause: the worded rows reach the minimap or the picture's left edge"
+; (nt6v) the words in the interior: the labels' cells as far from its left
+; as from its right; the cursor's cell inside it; the items on the worded
+; rows' first three tile rows (they start a sprite row down: the top row is
+; the glass block's, which carries no words)
+.assert (FGPM_TXT_X + 16) - FGPM_EDGE = (FGPM_W * 8 - FGPM_EDGE) - (FGPM_TXT_X + 16 + FGPM_LEN * 8), error, "fgt_pause: the labels are not centred across the interior"
+.assert FGPM_TXT_X + 8 >= FGPM_EDGE && FGPM_TXT_X = -4, error, "fgt_pause: the cursor's cell is not in the interior, or the grid is not half a cell left (fgpm_compose shifts the glass by 4 pixels only)"
+.assert FGPM_TXT_Y = 16 && FGPM_TXT_Y + FGPM_ITEMS * 8 <= FGPM_H * 8 - FGPM_EDGE, error, "fgt_pause: the items are not on the worded rows' first three tile rows"
 .assert FGPM_BLK .mod 16 = 0 && FGPM_BLK + 4 * 16 = FGT_ROBJ_HUD14, error, "fgt_pause: the worded block is not the FX sheet's four rows"
 .assert ES_O_FGT_FX_OAM_SPRITES = 4 && ES_O_FGT_FX_OAM + 4 <= ES_O_FGT_PM_OAM, error, "fgt_pause: fgpm_open parks four FX sprites"
 .assert .loword(ES_FGT_PM_BUF_LONG) + 4 * FGPM_ROWB <= $10000, error, "fgt_pause: the worded block's buffer crosses a bank (the stage's source is one bank)"
@@ -132,7 +152,8 @@ fgpm_s_items:
 .assert * - fgpm_s_items = FGPM_ITEMS * FGPM_LEN, error, "fgt_pause: the labels are not padded to FGPM_LEN"
 
 ; the glass block: the front end's own panel tiles, one row of the block
-; (four tiles, 128 B) after another
+; (four tiles, 128 B) after another; then a clear tile (fgpm_compose's "no
+; glass" past the panel's sides, in the worded rows' outer half cells)
 .macro FGPM_GLASS t0, t1, t2, t3
     .incbin "fgt/fgt_ui_panels.bin", (t0) * 32, 32
     .incbin "fgt/fgt_ui_panels.bin", (t1) * 32, 32
@@ -145,40 +166,60 @@ fgpm_glass:
     FGPM_GLASS ::FGT_PANEL_GLASS_L, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_C, ::FGT_PANEL_GLASS_R
     FGPM_GLASS ::FGT_PANEL_GLASS_BL, ::FGT_PANEL_GLASS_B, ::FGT_PANEL_GLASS_B, ::FGT_PANEL_GLASS_BR
 .assert * - fgpm_glass = 16 * 32, error, "fgt_pause: the glass block is not 4 x 4 tiles"
+    .res 32, 0                          ; (piece 16: clear)
+.assert ^(* - 1) = ^fgpm_glass, error, "fgt_pause: the glass pieces cross a bank (fgpm_compose reads them through DB)"
+FGPM_P_L  = 4                           ; the pieces fgpm_compose shifts, by
+FGPM_P_C  = 5                           ; their place in the block (x 32 B):
+FGPM_P_R  = 7                           ; the side edges and the interior,
+FGPM_P_BL = 12                          ; and the bottom row's
+FGPM_P_B  = 13
+FGPM_P_BR = 15
+FGPM_P_NO = 16                          ; the clear tile
 
-;  the panel's sprites (nt6u): the top two rows show the worded block (the
-; FX sheet's cells while paused: fgpm_compose writes the glass with the
-; list's words in it, 4 x 16 tiles, block tile (r, c) the panel's cell (r, c),
-; c past 13 one cell back), the bottom row the glass block's window row 2
-; (the interior and the bottom edge); across, the left edge, six of interior,
-; and the right edge one cell back so the panel is FGPM_W wide. A sprite's
-; first line is its OAM Y on the picture.
-.macro FGPM_SPRITE R, K, TILE
-        .byte (K < 7) * (FGPM_X + K * 16) + (K = 7) * (FGPM_X + (FGPM_W - 2) * 8)
-        .byte FGPM_Y + R * 16
+; the panel's sprites: the top row the glass block's top two rows (the top
+; edge and the interior under it): across, the left edge, six of interior,
+; and the right edge one cell back so the panel is FGPM_W wide. The two rows
+; under it show the worded block (the FX sheet's cells while paused), eight
+; sprites abutting on its grid, block tile (r, j) at panel x FGPM_TXT_X +
+; 8 j, line FGPM_TXT_Y + 8 r. A sprite's first line is its OAM Y on the
+; picture.
+.macro FGPM_SPRITE SX, SY, TILE
+        .byte SX
+        .byte SY
         .byte (TILE) & 255
         .byte ((TILE) >> 8) | (FGPM_PAL << 1) | (3 << 4)  ; palette 7, priority 3
 .endmacro
 fgpm_oam:
+.repeat 8, K
+    FGPM_SPRITE (K < 7) * (FGPM_X + K * 16) + (K = 7) * (FGPM_X + (FGPM_W - 2) * 8), FGPM_Y, FGPM_TILE + (K > 0) + (K = 7)
+.endrepeat
 .repeat 2, R
     .repeat 8, K
-        FGPM_SPRITE R, K, FGPM_BLK + R * 32 + (K < 7) * K * 2 + (K = 7) * 14
+        FGPM_SPRITE FGPM_X + FGPM_TXT_X + K * 16, FGPM_Y + FGPM_TXT_Y + R * 16, FGPM_BLK + R * 32 + K * 2
     .endrepeat
-.endrepeat
-.repeat 8, K
-    FGPM_SPRITE 2, K, FGPM_TILE + 2 * 16 + (K > 0) + (K = 7)
 .endrepeat
 .assert * - fgpm_oam = FGPM_SPR * 4, error, "fgt_pause: the sprite table is not 24 entries"
 
-; the worded block, tile by tile: the glass piece under it (its byte offset
-; in fgpm_glass: TL 0, T 32, TR 96 / L 128, C 160, R 224), then its text
-; cell (item * 16 + the cell after the left edge: 0 the cursor's, 1..12 the
-; label's) or 255 (no text: the edges)
+; the worded block, tile by tile (r = N / 16, j = N mod 16), four bytes: the
+; glass under it, half a cell left of the panel's grid — the right half of
+; the panel's cell j - 1 and the left half of its cell j (bytes 0, 1: their
+; pieces; the clear tile past either side) — then its text cell (item * 16
+; + 0 the cursor's, 1..12 the label's) or 255 (none: the outer cells, the
+; bottom edge's row), and a pad byte
+.macro FGPM_PIECE R, C
+    .byte (((C) < 0) || ((C) >= FGPM_W)) * FGPM_P_NO + ((C) = 0) * ((R) < 3) * FGPM_P_L + ((C) = 0) * ((R) = 3) * FGPM_P_BL + (((C) >= 1) && ((C) <= FGPM_W - 2)) * ((R) < 3) * FGPM_P_C + (((C) >= 1) && ((C) <= FGPM_W - 2)) * ((R) = 3) * FGPM_P_B + ((C) = FGPM_W - 1) * ((R) < 3) * FGPM_P_R + ((C) = FGPM_W - 1) * ((R) = 3) * FGPM_P_BR
+.endmacro
+.macro FGPM_WORDED R, J
+    .byte (((R) < 3) && ((J) >= 1) && ((J) <= FGPM_LEN + 1)) * ((R) * 16 + (J) - 1) + (1 - (((R) < 3) && ((J) >= 1) && ((J) <= FGPM_LEN + 1))) * 255
+.endmacro
 fgpm_map:
 .repeat 64, N
-    .byte (N >= 16) * 128 + ((N .mod 16 - (N .mod 16 >= 14)) > 0) * ((N .mod 16 - (N .mod 16 >= 14)) < FGPM_W - 1) * 32 + ((N .mod 16 - (N .mod 16 >= 14)) = FGPM_W - 1) * 96
-    .byte ((N >= 16) && ((N .mod 16 - (N .mod 16 >= 14)) >= 1) && ((N .mod 16 - (N .mod 16 >= 14)) <= FGPM_W - 2)) * ((N / 16 - 1) * 16 + (N .mod 16 - (N .mod 16 >= 14)) - 1) + (1 - ((N >= 16) && ((N .mod 16 - (N .mod 16 >= 14)) >= 1) && ((N .mod 16 - (N .mod 16 >= 14)) <= FGPM_W - 2))) * 255
+    FGPM_PIECE {N / 16}, {N .mod 16 - 1}
+    FGPM_PIECE {N / 16}, {N .mod 16}
+    FGPM_WORDED {N / 16}, {N .mod 16}
+    .byte 0
 .endrepeat
+.assert * - fgpm_map = 64 * 4, error, "fgt_pause: the block's map is not 64 entries of four bytes"
 
 ; --- fgpm_arm_far: a closed menu, and the panel's colours (scene enter) -----
 ; WIDTH-RISK: A8 windows for the CGRAM ports, each a balanced sep/rep.
@@ -384,8 +425,9 @@ fgpm_tick_far:
     sta a:US_PMCUR
     lda #(SFX::menu_move + 1)
     sta a:US_PMSFX
-    lda #16
-    jsr fgpm_compose                    ; the list's rows again
+    lda #0
+    jsr fgpm_compose                    ; the block again (the list's rows
+                                        ; are its first three)
     lda a:US_PMTIL
     cmp #3
     bcc :+                              ; (not all up yet: they go as staged)
@@ -414,9 +456,10 @@ fgpm_tick_far:
 ; --- fgpm_tiles: the panel's uploads as it opens, one a frame (US_PMTIL) ---
 ; When the upload stage is free (it is, at the top of a tick, but on a frame
 ; that ran late): 0 -> the glass block into the lights' cell A; 1 -> the
-; worded block's top row into the FX sheet's; 2 -> its three list rows, and
-; the panel's sprites drawn, so they land in the same VBlank as the last of
-; its tiles. In/out A16 I16. Clobbers A, X.
+; worded block's last row (the bottom edge) into the FX sheet's; 2 -> its
+; three list rows, and the panel's sprites drawn, so they land in the same
+; VBlank as the last of its tiles (a cursor move: back to 2).
+; In/out A16 I16. Clobbers A, X.
 fgpm_tiles:
     .a16
     .i16
@@ -434,9 +477,9 @@ fgpm_tiles:
     beq @glass
     cmp #1
     bne @list
-    lda #.loword(ES_FGT_PM_BUF_LONG)
+    lda #(.loword(ES_FGT_PM_BUF_LONG) + FGPM_ITEMS * FGPM_ROWB)
     sta z:UP_SRC
-    lda #(ES_V_FGT_OBJ_CHR + FGPM_BLK * 16)
+    lda #(ES_V_FGT_OBJ_CHR + (FGPM_BLK + FGPM_ITEMS * 16) * 16)
     sta z:UP_VADDR
     lda #1
     sta z:UP_ROWS
@@ -446,9 +489,9 @@ fgpm_tiles:
 @list:
     .a16
     .i16
-    lda #(.loword(ES_FGT_PM_BUF_LONG) + FGPM_ROWB)
+    lda #.loword(ES_FGT_PM_BUF_LONG)
     sta z:UP_SRC
-    lda #(ES_V_FGT_OBJ_CHR + (FGPM_BLK + 16) * 16)
+    lda #(ES_V_FGT_OBJ_CHR + FGPM_BLK * 16)
     sta z:UP_VADDR
     lda #3
     sta z:UP_ROWS
@@ -668,9 +711,12 @@ fgpm_leave:
     rts
 
 ; --- fgpm_compose: the worded block in US_PMBUF, from tile A on ------------
-; (nt6u) The panel is over the floor now, where BG3 is not drawn, so its
-; words are drawn INTO its tiles: each of the block's 64 tiles is its glass
-; piece (fgpm_map), and on a text cell the font's glyph over it — the
+; The panel crosses the sky band's seam, under which BG3 is not drawn, so
+; its words are drawn INTO its tiles: each of the block's 64 tiles is the
+; glass under it (fgpm_map: nt6v, half a cell left of the panel's grid, so
+; each byte of its planes is the right nibble of the panel's piece j - 1
+; and the left nibble of its piece j — four pixels of each, the clear tile
+; past the sides), and on a text cell the font's glyph over it — the
 ; cursor's '>' and its row in the gold set, the others in white, each in
 ; its own slots of OBJ palette 7 (fgpm_arm_far). Per 8-pixel row, the
 ; glyph's planes p0 p1 (1 fill, 2 shadow, 3 highlight) and its mask m =
@@ -679,13 +725,17 @@ fgpm_leave:
 ;   g1 = g1 & ~m | p1 & (~p0 | gold)     gold:  fill 4,  highlight 15,
 ;   g2 = g2 | m                          both:  shadow 14 (the glass's own)
 ;   g3 = g3 & ~m | m & (p1 | ~gold)
-; A = 0: all four rows (the panel opens); 16: the list's three (a move).
+; A = the first tile (0: the whole block, as the panel opens and on a move).
 ; In/out A16 I16. Clobbers A, X, Y, HD_T, HD_T1, HD_T2, HD_T3: HD_T3 the
-; tile, HD_T the glyph's planes (low p0, high p1), HD_T1..HD_T1+2 a long
-; pointer (the glass piece, then the glyph), HD_T2+1 the gold mask.
-; WIDTH-RISK: the plane rows are A8 (one sep/rep pair round them); its pha /
-; pla pairs are A8 bytes inside that window, the A16 pha / pla of the map
-; word outside it — each pair in one width.
+; tile; while the glass goes in, HD_T1 and HD_T its pieces' addresses (bank
+; ^fgpm_glass, read through DB) and HD_T2 a byte; then HD_T the glyph's
+; planes (low p0, high p1), HD_T1..HD_T1+2 a long pointer to the glyph,
+; HD_T2+1 the gold mask.
+; WIDTH-RISK: the glass bytes and the plane rows are A8 (a sep/rep pair round
+; each); in the glass's window phb + pha (A8: 1 byte) + plb then plb is a
+; balanced DB swap; the plane rows' pha / pla pairs are A8 bytes inside
+; their window, the A16 pha / pla of the text cell outside both — each pair
+; in one width.
 fgpm_compose:
     .a16
     .i16
@@ -695,33 +745,71 @@ fgpm_compose:
     .i16
     lda z:HD_T3
     asl
+    asl
     tax
-    lda f:fgpm_map, x                   ; low: the glass piece; high: the text
-    pha                                 ; (A16: the word)
+    lda f:fgpm_map + 2, x               ; the text cell (255: none)
+    pha                                 ; (A16: a word)
+    lda f:fgpm_map, x                   ; low: the left piece; high: the right
+    pha
     and #255
+    asl
+    asl
+    asl
+    asl
+    asl
     clc
-    ; FAR-LINT: ok — a long pointer's low word, its bank byte beside it
-    ; (HD_T2 = ^fgpm_glass), read with [dp],y, never through DB
+    ; FAR-LINT: ok — a piece's address in fgpm_glass's bank, read with
+    ; (dp),y while DB = ^fgpm_glass (set just below, restored after)
     adc #.loword(fgpm_glass)
     sta z:HD_T1
-    lda #(^fgpm_glass)
-    sta z:HD_T2                         ; (its high byte: no gold yet)
-    jsr fgpm_dest
-    ldy #0
-:   lda [HD_T1], y                      ; the glass piece, word by word
-    sta f:ES_FGT_PM_BUF_LONG, x
-    inx
-    inx
-    iny
-    iny
-    cpy #32
-    bcc :-
     pla
     xba
     and #255
+    asl
+    asl
+    asl
+    asl
+    asl
+    clc
+    ; FAR-LINT: ok — as above: the right piece, read through DB
+    adc #.loword(fgpm_glass)
+    sta z:HD_T
+    jsr fgpm_dest
+    ldy #0
+    sep #$20
+    .a8
+    phb
+    lda #(^fgpm_glass)
+    pha
+    plb                                 ; (DB: the pieces' bank)
+@gbyte:
+    .a8
+    .i16
+    lda (HD_T1), y                      ; the left piece's right four pixels
+    asl
+    asl
+    asl
+    asl
+    sta z:HD_T2
+    lda (HD_T), y                       ; ...the right piece's left four
+    lsr
+    lsr
+    lsr
+    lsr
+    ora z:HD_T2
+    sta f:ES_FGT_PM_BUF_LONG, x
+    inx
+    iny
+    cpy #32
+    bcc @gbyte
+    plb                                 ; (DB as it was)
+    rep #$20
+    .a16
+    pla
+    and #255
     cmp #255
     bne :+
-    jmp @next                           ; (an edge: no text)
+    jmp @next                           ; (no text)
 :   .a16
     .i16
     sta z:HD_T                          ; the text cell: item * 16 + cell
