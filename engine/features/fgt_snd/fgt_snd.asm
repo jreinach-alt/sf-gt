@@ -19,7 +19,7 @@
 ; channel should play — the nearest one's engine family (rival_<family>), or,
 ; with two or more near, rival_pack (two engines at once) — at what pitch (the
 ; nearest rival's own curve at the rev step its speed gives, the player's
-; automatic box's map, and a doppler turn of 27 cents either way) and how loud
+; automatic box's map, and a doppler turn of 54 cents either way) and how loud
 ; (louder the nearer, quieter than the player's engine). main.asm
 ; fgt_rival_send plays it, after the engine, with what IO is left.
 ; TICK: ok — a lift-off flourish counted in frames: an ornament on a sound, not a game rate
@@ -594,8 +594,12 @@ fgsn_pitch:
 ;   * the effect: one rival near, its model's family loop (fgt_riv_sfx); two
 ;     or more, rival_pack (two engines at once). A change waits until the new
 ;     count has held FGSN_RIV_SWITCH frames, unless the voice is silent;
-;   * the volume: (FGSN_RIV_FAR - d) / 2, at most FGSN_RIV_VMAX — full at
-;     FGSN_RIV_FAR - 2 * FGSN_RIV_VMAX texels and nearer, silent at FGSN_RIV_FAR;
+;   * the volume: (FGSN_RIV_FAR - d) * 3 / 4, at most the effect's own loudest
+;     (fgsn_riv_vmax) — full at FGSN_RIV_FAR - 4 / 3 of it texels and nearer
+;     (90 .. 120), silent at
+;     FGSN_RIV_FAR (2026-12 the owner's playtest: at / 2, at most 56, to 160
+;     texels, the rival was 8-12 dB under the engine and silent for cars in
+;     plain view up the screen);
 ;   * the pitch: the nearest rival's OWN curve (fgt_eng_curve, fgt_eng_pitch)
 ;     at the rev step its speed gives through a generic automatic box
 ;     (speed in 64ths of its top speed, then fgtr_rev_tab: only the player's
@@ -603,8 +607,8 @@ fgsn_pitch:
 ;     throttle;
 ;   * the doppler: when the nearest rival's distance has fallen by
 ;     FGSN_RIV_DOP texels since the last turn it is closing (the pitch up by
-;     1/64, 27 cents), when it has grown by as much it is going away (down
-;     27 cents): passing the player it drops 54 cents.
+;     1/32, 54 cents), when it has grown by as much it is going away (down
+;     54 cents): passing the player it drops 108 cents.
 ; Nothing near: the volume wanted is 0 (fgt_rival_send fades it out and gives
 ; the channel back). The work is split over two frames — even frames who is
 ; near (the effect, the volume, the nearest car), odd frames that car's pitch
@@ -614,11 +618,25 @@ fgsn_pitch:
 ; with two A8 windows (the u8 state), each closed before A16 code runs.
 ; TICK: ok — a hysteresis counted in frames: how long a new count of the field must hold, not a rate anything is heard at
 FGSN_RIV_SWITCH = 30                    ; even frames (fgsn_rival's near half) a new count must hold: ~1 s
-FGSN_RIV_FAR    = 160                   ; texels: a rival further than this is not heard
-FGSN_RIV_VMAX   = 56                    ; its loudest (the channel volume; the player's engine
-                                        ; plays at 110 .. 132: -6 dB and more under it)
+FGSN_RIV_FAR    = 256                   ; texels: a rival further than this is not heard
+                                        ; (a car about a third of the way up the floor)
+; its loudest, by effect (the channel volume; the player's engine plays at
+; 110 .. 132): each measured on the S-DSP about 3 dB under the player's
+; engine alongside, never above (tests/test_forge_gt_engine_audio.py, the
+; audibility test). The V8's loop is the loudest, the pack the quietest.
+FGSN_RIV_V_FOUR  = 90
+FGSN_RIV_V_V8    = 67
+FGSN_RIV_V_FLAT  = 77
+FGSN_RIV_V_SIX   = 74
+FGSN_RIV_V_PROTO = 87
+FGSN_RIV_V_PACK  = 102
+FGSN_RIV_VMAX   = 102                   ; the largest of them
 FGSN_RIV_DOP    = 3                     ; texels the distance must move to turn the doppler
-.assert FGSN_RIV_FAR - 2 * FGSN_RIV_VMAX > FGT_CAR_RADIUS * 2, error, "fgsn_rival: full volume must start further out than two cars touching"
+FGSN_RIV_DOPSH  = 5                     ; the doppler's turn: pitch >> 5, 1/32 (54 cents)
+.assert FGSN_RIV_FAR - (FGSN_RIV_VMAX * 4 + 2) / 3 > FGT_CAR_RADIUS * 2, error, "fgsn_rival: full volume must start further out than two cars touching"
+.assert FGSN_RIV_FAR <= 256, error, "fgsn_rival: (FAR - d) * 3 / 4 must fit a byte"
+.assert FGSN_RIV_VMAX >= FGSN_RIV_V_FOUR && FGSN_RIV_VMAX >= FGSN_RIV_V_V8 && FGSN_RIV_VMAX >= FGSN_RIV_V_FLAT && FGSN_RIV_VMAX >= FGSN_RIV_V_SIX && FGSN_RIV_VMAX >= FGSN_RIV_V_PROTO && FGSN_RIV_VMAX >= FGSN_RIV_V_PACK, error, "fgsn_rival: FGSN_RIV_VMAX is the largest loudest"
+.assert FGSN_RIV_VMAX < 110, error, "fgsn_rival: a rival's channel volume stays under the player's quietest engine (110)"
 ; CONTRACT fgsn_rival
 ;   entry:    A8 I16 DB=0
 ;   exit:     A8 I16
@@ -711,16 +729,16 @@ fgsn_rival:
     .a16
     .i16
     ; ---- how loud -------------------------------------------------------------
-    lda #FGSN_RIV_FAR
+    lda #FGSN_RIV_FAR                   ; t = FAR - d (1 .. FAR)
     sec
     sbc a:US_RIV_D
+    sta a:US_RIV_T                      ; (|dx|'s scratch: spent)
     lsr
-    cmp #FGSN_RIV_VMAX
-    bcc :+
-    lda #FGSN_RIV_VMAX
-:   .a16
-    .i16
-    sep #$20
+    lsr
+    eor #$FFFF                          ; t - t / 4: 3/4 of a channel-volume
+    sec                                 ; unit a texel
+    adc a:US_RIV_T                      ; (at most FAR * 3 / 4: a byte; capped
+    sep #$20                            ; by the effect's own loudest at @keep)
     .a8
     sta a:US_RIV_VOL
     ; ---- which effect: the pack, or the nearest one's family -------------------
@@ -766,6 +784,24 @@ fgsn_rival:
     sta a:US_RIV_HOLD
 @keep:
     .a8
+    .i16
+    ; ---- at most the effect's own loudest (the one that plays) -----------------
+    rep #$20
+    .a16
+    lda a:US_RIV_SFX
+    and #$00FF
+    sec
+    sbc #SFX::rival_four
+    and #$0007                          ; (a rival id: 0 .. 5)
+    tax
+    sep #$20
+    .a8
+    lda a:US_RIV_VOL
+    cmp a:fgsn_riv_vmax, x
+    bcc :+
+    lda a:fgsn_riv_vmax, x
+    sta a:US_RIV_VOL
+:   .a8
     .i16
     tya
     sta a:US_RIV_NEAR                   ; (the odd frame's car)
@@ -882,8 +918,8 @@ fgsn_rival:
     .a16
     .i16
     lda a:US_RIV_T
-    .repeat 6
-        lsr                             ; 1/64 of the pitch: 27 cents
+    .repeat FGSN_RIV_DOPSH
+        lsr                             ; 1/32 of the pitch: 54 cents
     .endrepeat
     sta a:US_RIV_N                      ; (the count is not needed here)
     sep #$20
@@ -916,5 +952,16 @@ fgsn_rival:
     .a8
     FGT_HPROF 7, 8
     rts
+
+; fgsn_riv_vmax: each rival effect's loudest channel volume, by effect
+; (SFX::rival_four ..): the families' loops are not equally loud, so each is
+; set to sit about 3 dB under the player's engine alongside, measured on the
+; S-DSP (OUTX x VOL, rival against engine, the rival 40 texels to the side,
+; the mean over the five player cars: newtracks/rival_audio/after/STATUS.md);
+; FGSN_RIV_VMAX is the largest.
+fgsn_riv_vmax:
+    .byte FGSN_RIV_V_FOUR, FGSN_RIV_V_V8, FGSN_RIV_V_FLAT, FGSN_RIV_V_SIX, FGSN_RIV_V_PROTO, FGSN_RIV_V_PACK
+    .byte 0, 0                          ; (not rival ids)
+.assert SFX::rival_v8 = SFX::rival_four + 1 && SFX::rival_flat = SFX::rival_four + 2 && SFX::rival_six = SFX::rival_four + 3 && SFX::rival_proto = SFX::rival_four + 4 && SFX::rival_pack = SFX::rival_four + 5, error, "fgsn_riv_vmax: the rival effects' order"
 
 .include "fgt_engine.inc"               ; GENERATED (tools/fgt/engine_voices.py)

@@ -1867,11 +1867,14 @@ the frames that set the game's margin (audit-1 A1-1). Its note starts on a
 12 ms GAIN rise, not an instant key-on (A1-12).
 
 **The rivals are heard.** A rival near the player — the larger of |dx| and
-|dy| under 160 texels — is heard on the other effect channel, quieter
-(at most about 6 dB under the player's engine, louder the nearer: `fgsn_rival`,
-one pass over the five rivals' positions, no multiply): one near, its own
+|dy| under 256 texels — is heard on the other effect channel, louder the
+nearer and alongside about 3 dB under the player's engine, never above it
+(measured on the S-DSP; each rival effect has its own loudest, the loops not
+being equally loud: `fgsn_rival`, one pass over the five rivals' positions,
+no multiply; until 2026-12 it was 160 texels and 8–12 dB under, which the
+owner could not hear): one near, its own
 family's loop at the pitch its own curve gives for the speed it is doing
-(the automatic box's map), dropping 54 cents as it passes (a 27-cent doppler
+(the automatic box's map), dropping 108 cents as it passes (a 54-cent doppler
 turn either way); two or more, a two-engine loop (`rival_pack`), pitched from
 the nearest. `fgt_rival_send` plays it with what IO the engine leaves —
 music, then the player's engine, then the rivals; a start only into a free
