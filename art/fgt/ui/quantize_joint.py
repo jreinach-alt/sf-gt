@@ -101,14 +101,17 @@ def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None,
         palv[s * 16 + 1:s * 16 + 1 + len(S)] = m_lab[S]
         for i, c in enumerate(unjoint(m_lab[S], weights)):
             pal[i, s * 16 + 1:s * 16 + 1 + len(S)] = c
-    # each tile again, dithered straight into the palette it got
+    # each tile again, dithered straight into the palette it got (the edges are
+    # the whole picture's: a tile's own border is not an edge)
+    lum = np.stack([lab[..., 3 * i] for i in range(T)], -1)
+    g = np.maximum(np.abs(np.diff(lum, axis=0, prepend=lum[:1])).max(-1), np.abs(np.diff(lum, axis=1, prepend=lum[:, :1])).max(-1))
+    g = np.maximum(g, np.maximum(np.roll(g, -1, 0), np.roll(g, -1, 1)))
+    hard = tiles_of((g > edge_limit) | pin | flat)
+    thr = tiles_of(np.tile(Q.BAYER4, (56, 64)))
     for j, s in enumerate(slots):
         sel = np.nonzero(assign == j)[0]
-        im = untile_like(lt, sel)
-        got = Q.dither_to(im, m_lab[subs[j]], untile_like(tiles_of((pin | flat)[..., None]), sel)[..., 0] > 0,
-                          dither_span * 1.3, 1.0, edge_limit)
-        g = got.reshape(-1, 8, got.shape[1] // 8, 8).swapaxes(1, 2).reshape(-1, 64)[:len(sel)]
-        out[sel] = s * 16 + 1 + g
+        out[sel] = s * 16 + 1 + mix_into(lt[sel].reshape(-1, 3 * T), m_lab[subs[j]], thr[sel].ravel(), hard[sel].ravel(),
+                                         dither_span * 2.2).reshape(-1, 64)
     for i, c in enumerate(fx):                                      # pinned pixels, exact
         for j, s in enumerate(slots):
             if i in subs[j]:
@@ -122,12 +125,25 @@ def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None,
     return untile(out), pal, untile(sl)
 
 
-def untile_like(t, sel):
-    """the chosen tiles in one 8-high strip (dither_to wants a picture)."""
-    n = len(sel)
-    if n == 0:
-        return np.zeros((8, 8, t.shape[-1]))
-    return t[sel].reshape(n, 8, 8, -1).swapaxes(0, 1).reshape(8, n * 8, -1)
+def mix_into(px, P, thr, hard, span):
+    """each pixel to its nearest entry, or by the ordered pattern to that
+    entry's best partner within `span` (never on a hard edge)."""
+    out = np.zeros(len(px), np.int64)
+    seg = P[None] - P[:, None]                                      # (from, to, D)
+    seg2 = (seg ** 2).sum(-1)
+    for part in np.array_split(np.arange(len(px)), max(1, len(px) // 4000)):
+        x = px[part]
+        d = ((x[:, None] - P[None]) ** 2).sum(-1)
+        c1 = d.argmin(1)
+        ar = np.arange(len(x))
+        pr = np.clip(((x[:, None] - P[c1][:, None]) * seg[c1]).sum(-1) / np.maximum(seg2[c1], 1e-12), 0, 0.5)
+        e = ((x[:, None] - (P[c1][:, None] + pr[..., None] * seg[c1])) ** 2).sum(-1)
+        e = e + 0.06 * pr * (1 - pr) * seg2[c1]                     # a wide pair must earn its grain
+        e = np.where(seg2[c1] > span ** 2, np.inf, e)
+        e[ar, c1] = d[ar, c1]
+        c2 = e.argmin(1)
+        out[part] = np.where((thr[part] < pr[ar, c2]) & ~hard[part], c2, c1)
+    return out
 
 
 def kmeans_fixed(pts, k, fxl):

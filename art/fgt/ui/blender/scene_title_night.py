@@ -103,7 +103,6 @@ for i in range(24):
     y = 40 - i * 22.0
     B.box(f"mast_{i}", (RX + 4.0, y, RZ + 3.3), (0.22, 0.22, 6.6), m_dark)
     B.box(f"arm_{i}", (RX + 2.0, y, RZ + 6.0), (4.4, 0.14, 0.14), m_dark)
-B.box("wire", (RX - 0.2, -390, RZ + 5.2), (0.05, 1020, 0.07), m_dark)
 
 for i in range(260):                                    # (the old crowd's draws: the trees stay where they were)
     rnd.randrange(4); rnd.uniform(0, 1); rnd.uniform(0, 1.4); rnd.randrange(5)
@@ -208,17 +207,18 @@ def train(t):
     x = -TW / 2 - 0.03
     B.box("tr_stripe", (x, LB / 2, 1.45), (0.06, LB, 0.42), m_blue, parent=root)
     n = 0
-    y = 1.5
-    while y < LB - 1.0:                                   # windows, a gap at each door
-        if (y % CARL) > 3.0:
-            B.box(f"tr_w{n}", (x, y, 2.35), (0.07, 1.35, 0.72), m_glass, parent=root); n += 1
-        else:
-            B.box(f"tr_d{n}", (x, y, 1.9), (0.05, 0.25, 3.0), m_black, parent=root); n += 1
-        y += 2.0
+    for c in range(NCARS):                                # every car the same: the film repeats a car length at a time
+        y0 = c * CARL - nose                              # this car's front in the body's own run
+        if c:
+            B.box(f"tr_gap{c}", (x, y0, 2.05), (0.07, 0.40, 3.1), m_black, parent=root)
+        for k in range(10):
+            y = y0 + 3.5 + k * 2.0
+            if 3.0 < y < LB - 3.0:
+                B.box(f"tr_w{n}", (x, y, 2.35), (0.07, 1.35, 0.72), m_glass, parent=root); n += 1
     for end, sg, m_l in ((0.0, 1, m_head), (LB, -1, m_tail)):
-        B.box(f"tr_cab{end}", (0, end - sg * 3.4, 2.75), (1.9, 1.9, 0.5), m_black, rot=(sg * math.radians(20), 0, 0), parent=root)
+        B.box(f"tr_cab{end}", (0, end - sg * 2.9, 2.62), (2.9, 2.6, 0.75), m_black, rot=(sg * math.radians(17), 0, 0), parent=root)
         for sx in (-1, 1):
-            B.ball(f"tr_l{end}{sx}", (sx * 0.95, end - sg * 6.4, 1.55), (0.38, 0.7, 0.26), m_l, parent=root)
+            B.ball(f"tr_l{end}{sx}", (sx * 1.05, end - sg * 6.0, 1.55), (0.45, 1.0, 0.34), m_l, parent=root)
     root.location = (RX - 1.6, 0, RZ + 0.2)
     return root, LB, nose
 
@@ -230,7 +230,7 @@ def set_time(t):
                  strength=1.0, band_rgb=k["band"][0], band_strength=k["band"][1], lobes=k["lobes"])
     scene.view_settings.exposure = k["exposure"]
     key_sun.data.energy = {"sunset": 5.0, "dusk": 0.35, "night": 0.0, "dawn": 1.6}[t]
-    key_moon.data.energy = {"sunset": 0.0, "dusk": 0.15, "night": 1.15, "dawn": 0.1}[t]
+    key_moon.data.energy = {"sunset": 0.0, "dusk": 0.0, "night": 0.45, "dawn": 0.0}[t]
     sunball.hide_render = t != "sunset"
     fill.data.energy = {"sunset": 900.0, "dusk": 520.0, "night": 420.0, "dawn": 760.0}[t]
     kick.data.energy = {"sunset": 260.0, "dusk": 130.0, "night": 60.0, "dawn": 200.0}[t]
@@ -267,7 +267,7 @@ for job in JOBS:
         scene.render.border_min_x, scene.render.border_max_x = 0.0, 1.0
         scene.render.border_min_y, scene.render.border_max_y = 0.50, 0.78
         # frame f: the leading nose at y = Y0 - f * STEP (left to right = away, -y)
-        Y0, STEP = -10.0, 83.0 / 30.0
+        Y0, STEP = -10.0, 25.0 / 9.0          # 300 km/h: a car length every nine film frames
         for f in range(int(j[2]), int(j[3]) + 1):
             root.location.y = Y0 - f * STEP + nose
             B.render(scene, f"{out}/train_{j[1]}_{f:03d}.png")
