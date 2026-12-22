@@ -2326,7 +2326,7 @@ One loop of the title's song, 61.25 s, is one evening:
   list. So one set of tiles is right at all four, and only CGRAM changes. The
   way between two times is taken in Oklab keeping its chroma (night's blue to
   dawn's pink is grey half way otherwise), worked out offline, and written as a
-  **script**: every CGRAM word and star cell that changes, 6,061 entries of
+  **script**: every CGRAM word and star cell that changes, 6,028 entries of
   three bytes, due by eighths of a second. No channel of the picture moves by
   more than one step of 31 at a time. At most 16 entries a VBlank, 4 while a
   train's tiles go too. Its last entries bring every colour home.
@@ -2350,8 +2350,8 @@ One loop of the title's song, 61.25 s, is one evening:
   lamp its colour: red going, white coming.
 
 Cost: the two whole ROM windows 126 and 188 (given back by the audio export,
-with the owner's leave), 1,016 B less than full between them; 3.2 KB of
-FARCODE with the sky's map; 8 B of ROM0. The settled title ends 39 lines into
+with the owner's leave; 990 B of them left between them); 3.5 KB of FARCODE,
+the sky's map in it; 8 B of ROM0. The settled title ends 39 lines into
 the frame at most, on either console, and its busiest line holds 30 of the 34
 slivers the PPU draws. `tests/test_forge_gt_title_night.py` holds all of this
 to the PPU's own memory, every frame of a loop, on both consoles.
