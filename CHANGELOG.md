@@ -4,6 +4,33 @@ Each release has its ROM attached on the
 [releases page](https://github.com/jreinach-alt/sf-gt/releases). Dates are
 when that build was made.
 
+## v0.14.0 (2026-12-22)
+
+- Five new circuits replace the second visits to five of the old ones, each
+  with its own song:
+  - RUNWAY 27, an airport course with cones you can knock over
+  - ICE MIRROR, a frozen lake with very little grip
+  - MAPLE KNOT, a twisting autumn road
+  - GREYWALL DAM, a road over open water that you can fall into
+  - SEVEN ARCHES, cobbled streets through an old town
+- GRAND CIRCUIT's second visit is still the circuit run backwards.
+- A new song for NEON HARBOR. The old one stays in the MUSIC TEST.
+- The title screen now goes through an evening in step with its song: the
+  sun sets, stars come out, the moon rises, and dawn comes round to sunset
+  again, while a high-speed train passes behind the car.
+- You can hear rival cars as they come near and go by.
+- The track and sky now meet in haze instead of a hard band.
+- After the flag, your car follows the road instead of drifting into walls.
+  Rivals pushed into walls or water recover.
+- B on the first menu asks whether you want to go back to the title.
+
+**Saves from 0.13.** Your whole career carries over: money, cars, parts and
+events. Rename the save file to match the new ROM, or the game starts empty.
+Records and best laps start fresh on the five new circuits and are kept on
+the others. The EVENTS page still shows your best finishing place from the
+old circuit for those five events. Keep a copy of your save if you may go
+back to 0.13: it resets some records when it loads a newer save.
+
 ## v0.13.0 (2026-12-07)
 
 - Three new race songs, each with its own win and lose sting: a J-pop song

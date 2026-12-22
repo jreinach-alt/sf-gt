@@ -12,7 +12,7 @@ cars and parts that change how the car drives. It is written in 65816
 assembly and builds to a 6 MB cartridge image with battery saves.
 
 **Try it:** download `forge_gt.sfc` from the
-[latest release (v0.13.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)
+[latest release (v0.14.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)
 and open it in an accurate SNES emulator such as Mesen2, or copy it to a
 flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 
@@ -113,8 +113,8 @@ bash tools/setup.sh      # installs cc65, SDL2, Pillow and pytest, builds the Me
 make forge_gt            # writes build/forge_gt.sfc (6,291,456 bytes)
 ```
 
-The build is deterministic. `make forge_gt` on the `v0.13.0` tag produces
-the release ROM byte for byte (md5 `86cff7d62b807dbcc8a528c82e1746b8`).
+The build is deterministic. `make forge_gt` on the `v0.14.0` tag produces
+the release ROM byte for byte (md5 `5dd1abb51cd078ca8510eac52fef1b66`).
 
 The game's tests (`tests/test_forge_gt_*.py`, `tests/test_fgt_*.py`) drive
 the ROM on a patched Mesen2 core; `vendor/mesen_patches/apply.sh` builds it.
