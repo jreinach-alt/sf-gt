@@ -46,6 +46,7 @@ sys.path.insert(0, str(ROOT / "tools" / "fgt"))
 sys.path.insert(0, str(ROOT / "art" / "fgt" / "ui"))
 import ui_convert as U  # noqa: E402
 import logo  # noqa: E402
+import title_night as TN  # noqa: E402  (the sun's and the moon's colours share the glints' palette)
 
 LOGO_TOP = 7                    # compose.py draws the logo at top=7
 # --- the shine -----------------------------------------------------------------
@@ -200,19 +201,29 @@ def win_word(left: int, width: int) -> int:
     return max(left, 0) | (min(right, 255) << 8)
 
 
+MOON_LINES = ((31, 24), (35, 30), (47, 37))     # (first line, right edge): see band_rows
+
+
 def band_rows(lines: int):
-    """The band blob: the 4-byte record for lines outside the logo (window 1
-    the whole line, window 2 none: nothing hidden), then one 8-byte record
-    (the same 4 bytes for two lines) per band position q from QMAX down to
-    QMIN. The top line pair at position p reads the run starting at record
-    QMAX - p: its pair j gets q = p - j, a pixel left every two lines."""
+    """The band blob, read by two indirect HDMA channels, one a window.
+
+    First five words: outside the logo's lines window 1 is the whole line and
+    window 2 none (nothing hidden); then window 2 as a box over the moon
+    (title_night.py), for the lines from each of MOON_LINES' three on: while
+    the moon is up a sweep has its wide band only below line 31, and the box
+    keeps the moon on screen beside it. The boxes clear every lit letter.
+    Then window 1's runs, then window 2's: for each band position q from QMAX
+    down to QMIN, the band's word twice (two lines). The top line pair at
+    position p reads the run starting at record QMAX - p: its pair j gets
+    q = p - j, a pixel left every two lines."""
     qmax = SWEEP_FROM + (SWEEP_FRAMES - 1) * SWEEP_STEP
     qmin = SWEEP_FROM - (lines // BAND_SLOPE - 1)
-    out = bytearray(WIN_FULL.to_bytes(2, "little") + WIN_EMPTY.to_bytes(2, "little"))
-    for q in range(qmax, qmin - 1, -1):
-        rec = (win_word(q, BAND_W1).to_bytes(2, "little")
-               + win_word(q + BAND_W1 + BAND_GAP, BAND_W2).to_bytes(2, "little"))
-        out += rec + rec
+    out = bytearray()
+    for w in [WIN_FULL, WIN_EMPTY] + [r << 8 for _y, r in MOON_LINES]:
+        out += w.to_bytes(2, "little")
+    for left, width in ((0, BAND_W1), (BAND_W1 + BAND_GAP, BAND_W2)):
+        for q in range(qmax, qmin - 1, -1):
+            out += win_word(q + left, width).to_bytes(2, "little") * 2
     return bytes(out), qmax, qmin
 
 
@@ -245,7 +256,8 @@ def build(adir: Path):
     tiles = U.cut_tiles(sheet)
     chr_bin = U.encode_tiles(tiles, 4)
     assert len(chr_bin) == 8192
-    star_pal = [0] + [w555(c) for c in STAR_COLOURS] + [0] * 10
+    star_pal = ([0] + [w555(c) for c in STAR_COLOURS] + [0] * 4 + [int(TN.w555(c)) for c in TN.SUN]
+                + [int(w) for w in TN.moon_first()] + [0] * 2)
     glow_pal = [0] + [w555(c) for c in GLOW_COLOURS] + [0] * 7
     pal = np.array(shine_pal + star_pal + glow_pal, dtype="<u2")
     assert len(pal) == 48
@@ -271,6 +283,9 @@ def inc_text(meta) -> str:
          f"FGTI_STEP = {SWEEP_STEP}             ; px a frame", f"FGTI_SWEEP = {SWEEP_FRAMES}           ; frames the bands take to cross",
          f"FGTI_QMAX = {meta['qmax']}           ; fgt_title_band.bin: record 0 is position QMAX",
          f"FGTI_BAND_BYTES = {len(meta['band'])}",
+         f"FGTI_BAND_POS = {meta['qmax'] - meta['qmin'] + 1}         ; band positions a window's runs hold",
+         *[f"FGTI_MOON_L{i} = {b - a}" for i, (a, b) in enumerate(zip([meta['top']] + [y for y, _r in MOON_LINES],
+                                                                        [y for y, _r in MOON_LINES] + [meta['top'] + meta['lines']]))],
          f"FGTI_STAR_L = {T_STAR_L}            ; 32x32", f"FGTI_STAR_M = {T_STAR_M}            ; 16x16",
          f"FGTI_STAR_S = {T_STAR_S}            ; 16x16",
          f"FGTI_GLINTS = {len(GLINT_SPOTS)}",

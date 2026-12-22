@@ -14,8 +14,8 @@
 ;                Both layers' tiles are the card's, after the panel tiles
 ;                (BG12NBA points BG1 at them too). At enter BG1SC / BG2SC /
 ;                BG12NBA point at the card; when it has gone dark they go
-;                back to the title's — the picture on BG1, the (cleared)
-;                panel map on BG2, unscrolled — in one VBlank
+;                back to the title's — the picture on BG1, its sky (in the
+;                panel map: fgt_evening.asm) on BG2, unscrolled — in one VBlank
 ;   the levels   the BG palettes at a level 0..16 — the card's palette alone
 ;                (everything else black), or the title picture's — built in
 ;                the frame into fgt_scr_pbuf and copied to CGRAM 0..127 in
@@ -245,7 +245,14 @@ fgsc_fade_image:
     inc z:FS_DIRTY
     rts
 
-; fgsc_level: A = level 0..16 -> FS_L = level * 32. In/out A16 I16.
+; CONTRACT fgsc_level
+;   entry:    A16 I16
+;   exit:     A16 I16
+;   in:       A = a level, 0..16 (more: 16)
+;   out:      FS_L = level * 32, fgsc_scale's
+;   clobbers: A, N, Z, C
+;   assumes:  nothing
+;   tail:     rts
 fgsc_level:
     .a16
     .i16
@@ -262,11 +269,15 @@ fgsc_level:
     sta z:FS_L
     rts
 
-; fgsc_scale: A = a BGR555 colour -> A = each channel * level / 16, rounded
-; (FS_L = level * 32). In/out A16 I16; X kept. Clobbers Y, FS_C, FS_O.
-; DB = ^fgsc_lvl_tab: the table is in the scene's code bank, which may be the
-; far one (its two callers set DB around their loops; it touches only the
-; direct page besides).
+; CONTRACT fgsc_scale
+;   entry:    A16 I16 DB=^fgsc_lvl_tab
+;   exit:     A16 I16
+;   in:       A = a BGR555 colour; FS_L = the level * 32 (fgsc_level)
+;   out:      A = each channel * level / 16, rounded; X kept
+;   clobbers: Y, N, Z, C, FS_C, FS_O
+;   assumes:  the table is in the scene's code bank, which may be the far
+;             one: the callers set DB round their loops
+;   tail:     rts
 fgsc_scale:
     .a16
     .i16
@@ -353,9 +364,9 @@ fgsc_fade_nmi:
     lda #ES_V_FGT_SCR_MAP_SC_BASE
     sta a:$2107                         ; BG1SC: the picture (as fgsc_load)
     lda #ES_V_FGT_PAN_MAP_SC_BASE
-    sta a:$2108                         ; BG2SC: the empty panel map
-    lda #(ES_V_FGT_SCR_CHR_NBA | (ES_V_FGT_PAN_CHR_NBA << 4))
-    sta a:$210B                         ; BG12NBA
+    sta a:$2108                         ; BG2SC: the panel map, the title's sky in it
+    lda #(ES_V_FGT_SCR_CHR_NBA | (EV_BG2_NBA << 4))
+    sta a:$210B                         ; BG12NBA (BG2: the title's sky, fgt_evening.asm)
     stz a:$210F
     stz a:$210F                         ; BG2HOFS = 0
     lda #255

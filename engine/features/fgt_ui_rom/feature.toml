@@ -20,7 +20,8 @@ dma_source = false
 
 [[claims.rom]]
 name = "fgt_ui_title_chr"
-bytes = 28672            # 896 tiles x 32 B
+bytes = 28672            # 896 tiles x 32 B: 640 of the foreground (BG1),
+                         # 256 of the sky (BG2), tools/fgt/title_night.py
 
 [[claims.rom]]
 name = "fgt_ui_title_map"
@@ -124,8 +125,22 @@ dma_source = false
 
 [[claims.rom]]
 name = "fgt_title_band"
-bytes = 2816             # the title sweep's OBJ window, every line at every
-                         # band position (2,756 B), read by indirect HDMA
+bytes = 2816             # the title sweep's two OBJ windows, every line at
+                         # every band position (2,762 B), read by indirect HDMA
+
+# --- the title's evening (tools/fgt/title_night.py; fgt_evening.asm) ------------
+# Two whole windows the audio export gave back (fgt_tad_rom), pinned there so
+# that no other blob moves.
+[[claims.rom]]
+name = "fgt_evening"
+bytes = 32768            # the sun and moon, the stars' tiles, the movers, the
+window = 126             # train's runs, and the script: every colour and sky
+                         # cell that changes in a loop of the title's song
+
+[[claims.rom]]
+name = "fgt_title_film"
+bytes = 32768            # the train's tiles, up to 1,024: the film's runs name
+window = 188             # them by their address, which starts at $0000
 
 # --- the power-on intro (tools/fgt/intro_fx.py) --------------------------------
 [[claims.rom]]

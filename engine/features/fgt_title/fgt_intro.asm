@@ -204,6 +204,8 @@ fgin_tick:
     beq :+
     sta z:IN_IL
     jsr fgsc_fade_image
+    lda z:IN_IL
+    jsr fgev_sun_level                  ; the sun, a sprite, with it
 :   .a16
     .i16
     ldx z:IN_X
@@ -250,6 +252,8 @@ fgin_skip:
     lda #16
     sta z:IN_IL
     jsr fgsc_fade_image
+    lda #16
+    jsr fgev_sun_level
     jsr fgsc_card_off
     lda #FGIN_FRAMES
     sta z:IN_F

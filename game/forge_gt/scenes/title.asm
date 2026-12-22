@@ -15,6 +15,7 @@
 .segment "CODE"
     .include "fgt_text_bg.asm"
 .segment "FARCODE"
+    .include "fgt_evening.asm"
     .include "fgt_title.asm"
     .include "fgt_screen_fade.asm"
     .include "fgt_intro.asm"
@@ -30,6 +31,7 @@ enter_far:
     jsr fgsc_load
     jsr fgsc_card_arm                   ; the intro's card on BG2, CGRAM black
     jsl fgtb_arm_l
+    jsr fgev_arm                        ; the evening's art, its clock waiting
     jsr fgti_arm
     jsr fgin_arm                        ; the intro from its first frame
     ; (nt6u) back from the menu's exit window (scenes/menu.asm mx_*): the
@@ -69,6 +71,7 @@ exit_far:
     .a16
     .i16
     jsr fgin_park
+    jsr fgev_park
     jsr fgti_disarm
     rtl
 
@@ -81,11 +84,14 @@ title_settle:
     .i16
     stz z:US_BLINK
     stz z:US_CODEI
+    jsr fgev_settle
     jmp fgti_restart
 
 tick_far:
     .a16
     .i16
+    jsr fgev_clock                      ; the evening goes by the song, not by
+                                        ; when the intro ends or is skipped
     lda z:IN_F                          ; the power-on intro first (fgt_intro)
     cmp #FGIN_FRAMES
     bcs @title
@@ -98,6 +104,7 @@ tick_far:
 @title:
     .a16
     .i16
+    jsr fgev_tick
     lda z:US_BLINK                      ; the effects, with the prompt's state
     cmp #40                             ; this frame (on for blink 0..39)
     lda #0
@@ -262,6 +269,11 @@ tad_load_song_l:
     .a8
     .i16
     jsr ::Tad_LoadSongIfChanged
+    rtl
+tad_playing_l:
+    .a8
+    .i16
+    jsr ::Tad_IsSongPlaying
     rtl
 tad_sfx_l:
     .a8

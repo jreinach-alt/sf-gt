@@ -61,6 +61,7 @@ import play  # noqa: E402
 sys.path.insert(0, str(SUPERFORGE / "tools" / "fgt"))
 import intro_fx as I  # noqa: E402  (the timeline's constants; the SVG's geometry)
 import title_fx as TF  # noqa: E402
+import title_night as TN  # noqa: E402  (nt8: the title's evening)
 import ui_convert as U  # noqa: E402
 import numpy as np  # noqa: E402  (after the emulator core: see fgt_drive)
 
@@ -104,7 +105,30 @@ def card_pal():
 
 
 def picture():
+    """The settled title's foreground (BG1), for measuring the wheel."""
     return TF.picture_from(D.ASSETS)
+
+
+_EVENING = []
+
+
+def evening(u):
+    """(nt8) the settled title as it is at unit u of its evening, both layers
+    and the sun: tools/fgt/title_night.py's reference picture."""
+    if not _EVENING:
+        _EVENING.append(TN.build(D.ASSETS))
+    return TN.screen(_EVENING[0], u)
+
+
+def unit(s):
+    """(nt8) the evening's unit: 0 until the song reaches its loop."""
+    return s.u16("ES_FGT_TIE", "title", 2)
+
+
+def effects(s):
+    """(nt8) the prompt's glow and the glints, as the PPU holds them (the
+    sweep waits for the evening's train: test_forge_gt_title_night.py)."""
+    return s.oam()[:10]
 
 
 def wrap(a):
@@ -184,12 +208,13 @@ def intro(tmp_path_factory):
             s.m.advance(1)
             after.append(emblem(s))
         wait_t(s, CLEAN_T)
+        shots["settled_u"] = unit(s)
         shots["settled"] = five(s.screenshot(tmp / "settled.png"))
         shots["scene_after"] = s.g.scene()
         shots["settled_ts"] = {}
         for t in (200, 260, 330, 400):
             wait_t(s, t)
-            shots["settled_ts"][t] = five(s.screenshot(tmp / f"t{t}.png"))
+            shots["settled_ts"][t] = effects(s)
     return dict(rec=rec, shots=shots, after=after)
 
 
@@ -491,8 +516,11 @@ def test_the_title_appears_and_the_emblem_becomes_the_wheel_from_the_frame_it_ar
     in VRAM fewer at each step, at least five steps, inside the fade — until
     it is gone (OAM parked) and stays gone (100 frames). The settled title,
     at an effect frame with nothing over the picture, is the converted
-    picture to the pixel — the wheel is the art's own; and its later frames
-    are pixel for pixel those of a title whose intro was skipped."""
+    picture to the pixel (nt8: the evening's at that moment: its sky layer
+    and the sun too) — the wheel is the art's own; and its glow and glints
+    are, frame for frame, those of a title whose intro was skipped. (nt8: the
+    whole picture is not compared between the two: the evening goes by the
+    song, not by when the intro ended. test_forge_gt_title_night.py has it.)"""
     words = title_pal()
     a = arrival(intro)
     rec = intro["rec"]
@@ -533,15 +561,14 @@ def test_the_title_appears_and_the_emblem_becomes_the_wheel_from_the_frame_it_ar
     # parking reaches it in the next VBlank)
     assert all(e is None for e in intro["after"]), "the emblem is still in OAM"
     assert intro["shots"]["scene_after"] == D.SCENE_TITLE
-    pic = picture()
+    pic = evening(intro["shots"]["settled_u"])
     bad = np.any(intro["shots"]["settled"] != pic, axis=2)
     assert not bad.any(), f"{bad.sum()} pixels of the settled title differ from the picture"
     with Session() as s:
         s.g.pass_intro(at=150)
-        for t, img in intro["shots"]["settled_ts"].items():
+        for t, oam in intro["shots"]["settled_ts"].items():
             wait_t(s, t)
-            got = five(s.screenshot(tmp_path / f"t{t}.png"))
-            assert np.array_equal(got, img), f"effect frame {t}: the whole intro and a skipped one differ"
+            assert effects(s) == oam, f"effect frame {t}: the whole intro and a skipped one differ"
 
 
 # =============================================================================
@@ -569,7 +596,8 @@ def test_start_skips_the_intro_from_any_point_to_the_settled_title(button, at, t
         s.m.advance(60)
         assert s.g.scene() == D.SCENE_TITLE, "the skip also left the title"
         wait_t(s, CLEAN_T)
-        bad = np.any(five(s.screenshot(tmp_path / "t.png")) != picture(), axis=2)
+        want = evening(unit(s))
+        bad = np.any(five(s.screenshot(tmp_path / "t.png")) != want, axis=2)
         assert not bad.any(), f"{button} at {at}: {bad.sum()} pixels differ from the title picture"
         s.g.tap("start")
         s.g.wait_scene(D.SCENE_MENU)

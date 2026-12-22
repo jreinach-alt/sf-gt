@@ -30,6 +30,7 @@ SF_HDR_MAP_MODE = SF_LD_MAP_MODE
 .include "fgt_parts.inc"                ; GENERATED (tools/fgt/ui_convert.py)
 .include "fgt_title_fx.inc"             ; GENERATED (tools/fgt/title_fx.py)
 .include "fgt_intro.inc"                ; GENERATED (tools/fgt/intro_fx.py)
+.include "fgt_title_night.inc"          ; GENERATED (tools/fgt/title_night.py)
 .include "tad-audio.inc"                ; vendor/tad — the TAD API imports
 .include "tad_audio_enums.inc"          ; GENERATED — Song:: / SFX:: ids
 .import Tad_SongBank: far               ; the audio banks' export: each song's bank
@@ -191,7 +192,7 @@ FGT_BLOB fgt_lines_cell_bin, "fgt/fgt_lines_cell.bin", ES_R_FGT_LINES_CELL_WIN, 
 FGT_BLOB fgt_sky_chr2_bin, "fgt/fgt_sky_chr2.bin", ES_R_FGT_SKY_CHR2_WIN, ES_R_FGT_SKY_CHR2_BANK, ES_R_FGT_SKY_CHR2_ADDR, ES_R_FGT_SKY_CHR2_SIZE
 FGT_BLOB fgt_paths_bin, "fgt/fgt_paths.bin", ES_R_FGT_PATHS_WIN, ES_R_FGT_PATHS_BANK, ES_R_FGT_PATHS_ADDR, ES_R_FGT_PATHS_SIZE
 FGT_BLOB fgt_sin_bin, "fgt/fgt_sin.bin", ES_R_FGT_SIN_WIN, ES_R_FGT_SIN_BANK, ES_R_FGT_SIN_ADDR, ES_R_FGT_SIN_SIZE
-FGT_BLOB fgt_ui_title_chr_bin, "fgt/fgt_ui_title_chr.bin", ES_R_FGT_UI_TITLE_CHR_WIN, ES_R_FGT_UI_TITLE_CHR_BANK, ES_R_FGT_UI_TITLE_CHR_ADDR, ES_R_FGT_UI_TITLE_CHR_SIZE
+FGT_BLOB fgt_ui_title_chr_bin, "fgt/fgt_title_chr.bin", ES_R_FGT_UI_TITLE_CHR_WIN, ES_R_FGT_UI_TITLE_CHR_BANK, ES_R_FGT_UI_TITLE_CHR_ADDR, ES_R_FGT_UI_TITLE_CHR_SIZE
 FGT_BLOB fgt_badges_bin, "fgt/fgt_badges.bin", ES_R_FGT_BADGES_WIN, ES_R_FGT_BADGES_BANK, ES_R_FGT_BADGES_ADDR, ES_R_FGT_BADGES_SIZE
 FGT_BLOB fgt_ui_event_chr_bin, "fgt/fgt_ui_event_chr.bin", ES_R_FGT_UI_EVENT_CHR_WIN, ES_R_FGT_UI_EVENT_CHR_BANK, ES_R_FGT_UI_EVENT_CHR_ADDR, ES_R_FGT_UI_EVENT_CHR_SIZE
 FGT_BLOB fgt_parts_bin, "fgt/fgt_parts.bin", ES_R_FGT_PARTS_WIN, ES_R_FGT_PARTS_BANK, ES_R_FGT_PARTS_ADDR, ES_R_FGT_PARTS_SIZE
@@ -220,6 +221,8 @@ FGT_BLOB fgt_sky_map_bin, "fgt/fgt_sky_map.bin", ES_R_FGT_SKY_MAP_WIN, ES_R_FGT_
 FGT_BLOB fgt_race_obj_bin, "fgt/fgt_race_obj.bin", ES_R_FGT_RACE_OBJ_WIN, ES_R_FGT_RACE_OBJ_BANK, ES_R_FGT_RACE_OBJ_ADDR, ES_R_FGT_RACE_OBJ_SIZE
 FGT_BLOB fgt_minis_bin, "fgt/fgt_minis.bin", ES_R_FGT_MINIS_WIN, ES_R_FGT_MINIS_BANK, ES_R_FGT_MINIS_ADDR, ES_R_FGT_MINIS_SIZE
 FGT_BLOB fgt_ui_event_map_bin, "fgt/fgt_ui_event_map.bin", ES_R_FGT_UI_EVENT_MAP_WIN, ES_R_FGT_UI_EVENT_MAP_BANK, ES_R_FGT_UI_EVENT_MAP_ADDR, ES_R_FGT_UI_EVENT_MAP_SIZE
+FGT_BLOB fgt_evening_bin, "fgt/fgt_evening.bin", ES_R_FGT_EVENING_WIN, ES_R_FGT_EVENING_BANK, ES_R_FGT_EVENING_ADDR, ES_R_FGT_EVENING_SIZE
+FGT_BLOB fgt_title_film_bin, "fgt/fgt_title_film.bin", ES_R_FGT_TITLE_FILM_WIN, ES_R_FGT_TITLE_FILM_BANK, ES_R_FGT_TITLE_FILM_ADDR, ES_R_FGT_TITLE_FILM_SIZE
 FGT_BLOB fgt_intro_card_map_bin, "fgt/fgt_intro_card_map.bin", ES_R_FGT_INTRO_CARD_MAP_WIN, ES_R_FGT_INTRO_CARD_MAP_BANK, ES_R_FGT_INTRO_CARD_MAP_ADDR, ES_R_FGT_INTRO_CARD_MAP_SIZE
 FGT_BLOB fgt_surfaces_bin, "fgt/fgt_surfaces.bin", ES_R_FGT_SURFACES_WIN, ES_R_FGT_SURFACES_BANK, ES_R_FGT_SURFACES_ADDR, ES_R_FGT_SURFACES_SIZE
 FGT_BLOB fgt_title_band_bin, "fgt/fgt_title_band.bin", ES_R_FGT_TITLE_BAND_WIN, ES_R_FGT_TITLE_BAND_BANK, ES_R_FGT_TITLE_BAND_ADDR, ES_R_FGT_TITLE_BAND_SIZE
@@ -365,6 +368,7 @@ sm_nmi_hook:
     bne :+
     jsr title::fgsc_fade_nmi            ; the intro's palette and card layers
     jsr title::fgin_nmi                 ; ...and its emblem frames
+    jsl title::fgev_nmi_far             ; the evening: colours, stars, the train
     jmp title::fgti_nmi
 :   .a8
     .i16

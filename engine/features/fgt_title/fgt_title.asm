@@ -22,7 +22,10 @@ TI_I     = ES_FGT_TI + 14               ; scratch: frames from one glint to the 
 TI_T0    = ES_FGT_TI + 16               ; scratch
 TI_T1    = ES_FGT_TI + 18
 TI_HI    = ES_FGT_TI + 20               ; the glints' size bits (OAM hi bytes 1..2)
-.assert TI_HI + 2 - ES_FGT_TI = ES_FGT_TI_SIZE, error, "fgt_title: the state layout does not fill its DP claim"
+TI_HOLD  = ES_FGT_TI + 22               ; non-zero: no sweep this cycle (the train)
+TI_WANT  = ES_FGT_TI + 24               ; non-zero: the code's sweep is owed
+TI_LIT   = ES_FGT_TI + 26               ; non-zero: a glint's sprite may be out
+.assert TI_LIT + 2 - ES_FGT_TI = ES_FGT_TI_SIZE, error, "fgt_title: the state layout does not fill its DP claim"
 .assert ES_O_FGT_TI_OAM = 0 && ES_O_FGT_TI_OAM_SPRITES = FGTI_GLOW_N + FGTI_GLINTS + FGTI_SHINE_N, error, "fgt_title: the OAM block is not glow + glints + sweep from slot 0"
 
 FGTI_OAM     = ES_OAM_SHADOW
@@ -35,18 +38,28 @@ FGTI_ATTR_SHINE = $30                   ; priority 3 (over BG1, under the
 FGTI_ATTR_STAR  = $32                   ; priority text), OBJ palettes 0 / 1 / 2
 FGTI_ATTR_GLOW  = $34
 FGTI_REGS    = $4300 + ES_D_FGT_TI_UP_CH * 16
-; the window tables (indirect HDMA: each entry a count and a pointer into
-; fgt_title_band.bin, title_fx.py's): [top, -> outside] [$80 | lines, -> the
-; band run for this frame's position] [1, -> outside] [0]. The run for top
-; position p starts at record FGTI_QMAX - p (8 bytes: two lines), after the
-; 4-byte outside record. A frame of the sweep costs one pointer.
-FGTI_TAB     = 16                       ; bytes a table (11 used)
+; the window tables (two indirect HDMA channels, one a window; each entry a
+; count and a pointer into fgt_title_band.bin, title_fx.py's):
+;   window 1, the wide band   [top, -> all of the line] [$80 | lines, -> its run
+;                             for this frame's position] [1, -> all] [0]
+;   window 2, the thin band   [top, -> none] [$80 | lines, -> its run] [1, ->
+;                             none] [0]; while the moon is up its run stops
+;                             above the moon's first line and three entries hold
+;                             a box over the moon to the bands' last line
+; The run for top position p starts at record FGTI_QMAX - p (4 bytes: two
+; lines). A frame of the sweep costs two pointers. Two buffers of both.
+FGTI_TAB2    = 16                       ; window 2's table in a buffer
+FGTI_TAB     = 40                       ; bytes a buffer
 FGTI_T_RUN   = 4                        ; the run entry's pointer in a table
 FGTI_REPEAT  = 1 << 7                   ; an HDMA entry's repeat bit
-FGTI_OUTSIDE = .loword(fgt_title_band_bin)
-FGTI_RUN0    = .loword(fgt_title_band_bin) + 4
+FGTI_ALL     = .loword(fgt_title_band_bin) + 0
+FGTI_NONE    = .loword(fgt_title_band_bin) + 2
+FGTI_BOX     = .loword(fgt_title_band_bin) + 4
+FGTI_RUN0    = .loword(fgt_title_band_bin) + 10
+FGTI_RUN2    = FGTI_RUN0 + FGTI_BAND_POS * 4
 .assert FGTI_TAB * 2 <= ES_FGT_TI_TABS_SIZE, error, "fgt_title: the window tables do not fit their claim"
-.assert ES_R_FGT_TITLE_BAND_SIZE >= FGTI_BAND_BYTES && .loword(fgt_title_band_bin) + FGTI_BAND_BYTES <= $10000, error, "fgt_title: the band blob is not whole in one bank"
+.assert ES_R_FGT_TITLE_BAND_SIZE >= FGTI_BAND_BYTES && .loword(fgt_title_band_bin) + FGTI_BAND_BYTES <= $10000 && FGTI_BAND_BYTES = 10 + FGTI_BAND_POS * 8, error, "fgt_title: the band blob is not whole in one bank"
+.assert FGTI_MOON_L0 + FGTI_MOON_L1 + FGTI_MOON_L2 + FGTI_MOON_L3 = FGTI_BAND_LINES, error, "fgt_title: the moon's boxes do not end with the bands"
 ; the sweep: a cycle of FGTI_CYCLE frames, the bands crossing in the first
 ; FGTI_SWEEP of them (title_fx.py: FGTI_FROM, FGTI_STEP); the glow turns every
 ; FGTI_GLOW_TURN frames
@@ -74,7 +87,7 @@ FGTI_GLINT_LEN = 18
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      the effect tiles in OBJ VRAM, OBJ palettes 0..2, OBSEL, the OBJ
-;             window registers; both window tables built empty and the channel
+;             window registers; the window tables built empty and the channels
 ;             staged in the scene_mgr shadow with its HDMAEN bit set; the
 ;             effects' sprites parked; the state zeroed
 ;   clobbers: A, X, Y, N, Z, C, V
@@ -121,6 +134,7 @@ fgti_arm:
     rep #$20
     .a16
     jsr fgti_tabs
+    jsr fgti_chans
     jsr fgti_restart
     jmp fgti_park
 
@@ -133,7 +147,7 @@ fgti_arm:
 ;   exit:     A16 I16
 ;   out:      the frame count, glow turn and burst zeroed, the glow palette
 ;             due, the first sweep FGTI_INTRO frames on, table 0 on screen
-;             first; TMW back to the OBJ window on the main screen
+;             first; TMW staged off (a sweep turns it on)
 ;   clobbers: A, N, Z, C
 ;   assumes:  the window tables as fgti_tabs built them (nothing moves them
 ;             until fgti_tick runs)
@@ -145,24 +159,32 @@ fgti_restart:
     stz z:TI_T
     stz z:TI_ROT
     stz z:TI_BURST
+    stz z:TI_LIT
     lda #1
     sta z:TI_PALP
     lda #FGTI_INTRO                     ; the first sweep begins on frame FGTI_INTRO
     sta z:TI_S0
     lda #FGTI_TAB
     sta z:TI_BUF                        ; table 0 is on screen first
-    sep #$20
-    .a8
-    lda #(1 << 4)
-    sta a:$212E                         ; TMW: the window masks OBJ on the main screen
-    rep #$20
-    .a16
-    rts
+    stz z:TI_WANT
+    lda #1
+    sta z:TI_HOLD                       ; (until a sweep's first frame says)
+    stz z:EV_TMW                        ; no window but while a sweep runs: the
+    rts                                 ; evening's sprites cross these lines
 
-; fgti_tabs: both window tables, their run on the band blob's first record
-; (position QMAX: both bands past the right edge on every line); the channel
-; staged on table 0. In/out A16 I16. Clobbers A, X.
+; fgti_tabs: both buffers of the window tables, their runs on the band blob's
+; first record (position QMAX: both bands past the right edge on every line),
+; window 2's in the form for the moon as it is now; the channels staged on
+; buffer 0. In/out A16 I16. Clobbers A, X.
 .assert FGTI_BAND_LINES <= 127, error, "fgt_title: the bands are one repeat run"
+; one table entry: a count and a pointer (the count's store is a word: the
+; pointer's then covers its high byte)
+.macro FGTI_ENT at, count, ptr
+    lda #(count)
+    sta f:ES_FGT_TI_TABS_LONG + (at) + 0, x
+    lda #(ptr)
+    sta f:ES_FGT_TI_TABS_LONG + (at) + 1, x
+.endmacro
 fgti_tabs:
     .a16
     .i16
@@ -170,32 +192,71 @@ fgti_tabs:
 @tab:
     .a16
     .i16
-    lda #FGTI_BAND_TOP                  ; [top lines, non-repeat] -> outside
-    sta f:ES_FGT_TI_TABS_LONG + 0, x
-    lda #FGTI_OUTSIDE
-    sta f:ES_FGT_TI_TABS_LONG + 1, x
-    lda #(FGTI_REPEAT | FGTI_BAND_LINES) ; [the logo's lines, repeat] -> the run
-    sta f:ES_FGT_TI_TABS_LONG + 3, x
-    lda #FGTI_RUN0
-    sta f:ES_FGT_TI_TABS_LONG + FGTI_T_RUN, x
-    lda #1                              ; [1 line, non-repeat] -> outside, and
-    sta f:ES_FGT_TI_TABS_LONG + 6, x    ; it holds to the frame's end
-    lda #FGTI_OUTSIDE
-    sta f:ES_FGT_TI_TABS_LONG + 7, x
+    FGTI_ENT 0, FGTI_BAND_TOP, FGTI_ALL
+    FGTI_ENT 3, (FGTI_REPEAT | FGTI_BAND_LINES), FGTI_RUN0
+    FGTI_ENT 6, 1, FGTI_ALL             ; (1 line, non-repeat: it holds to the
+    lda #0                              ; frame's end)
+    sta f:ES_FGT_TI_TABS_LONG + 9, x    ; the terminator, and the pointer an
+    sta f:ES_FGT_TI_TABS_LONG + 10, x   ; indirect channel fetches after it
+    FGTI_ENT FGTI_TAB2 + 0, FGTI_BAND_TOP, FGTI_NONE
+    lda z:EV_MOON
+    cmp #EV_PARK
+    bcc @moon
+    FGTI_ENT FGTI_TAB2 + 3, (FGTI_REPEAT | FGTI_BAND_LINES), FGTI_RUN2
+    FGTI_ENT FGTI_TAB2 + 6, 1, FGTI_NONE
     lda #0
-    sta f:ES_FGT_TI_TABS_LONG + 9, x    ; the terminator (and the byte past it)
+    sta f:ES_FGT_TI_TABS_LONG + FGTI_TAB2 + 9, x
+    sta f:ES_FGT_TI_TABS_LONG + FGTI_TAB2 + 10, x
+    bra @next
+@moon:
+    .a16
+    .i16
+    FGTI_ENT FGTI_TAB2 + 3, (FGTI_REPEAT | FGTI_MOON_L0), FGTI_RUN2
+    FGTI_ENT FGTI_TAB2 + 6, FGTI_MOON_L1, FGTI_BOX + 0
+    FGTI_ENT FGTI_TAB2 + 9, FGTI_MOON_L2, FGTI_BOX + 2
+    FGTI_ENT FGTI_TAB2 + 12, FGTI_MOON_L3, FGTI_BOX + 4
+    FGTI_ENT FGTI_TAB2 + 15, 1, FGTI_NONE
+    lda #0
+    sta f:ES_FGT_TI_TABS_LONG + FGTI_TAB2 + 18, x
+    sta f:ES_FGT_TI_TABS_LONG + FGTI_TAB2 + 19, x
+@next:
+    .a16
+    .i16
     txa
     clc
     adc #FGTI_TAB
     tax
     cpx #(FGTI_TAB * 2)
-    bcc @tab
-    ; ---- the channel, in the scene_mgr shadow -------------------------------
+    bcs :+
+    jmp @tab
+:   .a16
+    .i16
+    lda #0
+    ; (falls through: the channels on buffer 0)
+
+; fgti_point: both channels on the buffer at offset A (0 or FGTI_TAB), from
+; the next VBlank (the scene_mgr shadow's copy of each table's address goes to
+; the PPU in the NMI). In/out A16 I16. Clobbers A, X.
+fgti_point:
+    .a16
+    .i16
+    clc
+    adc #ES_FGT_TI_TABS
     ldx #(ES_H_FGT_TI_WIN_CH * 16)
-    lda #ES_FGT_TI_TABS
     sta f:ES_SM_HDMA_LONG + 2, x
+    adc #FGTI_TAB2                      ; (C clear)
+    ldx #(ES_H_FGT_TI_WI2_CH * 16)
+    sta f:ES_SM_HDMA_LONG + 2, x
+    rts
+
+; fgti_chans: the two channels' fixed bytes in the scene_mgr shadow, and their
+; HDMAEN bits (scene enter). In/out A16 I16. Clobbers A, X.
+fgti_chans:
+    .a16
+    .i16
     sep #$20
     .a8
+    ldx #(ES_H_FGT_TI_WIN_CH * 16)
     ; CHANNEL-LINT: ok — the claim's own emitted DMAP / BBAD symbols
     lda #ES_H_FGT_TI_WIN_DMAP
     sta f:ES_SM_HDMA_LONG + 0, x
@@ -205,8 +266,18 @@ fgti_tabs:
     sta f:ES_SM_HDMA_LONG + 4, x
     lda #^fgt_title_band_bin            ; the indirect data's bank
     sta f:ES_SM_HDMA_LONG + 7, x
+    ldx #(ES_H_FGT_TI_WI2_CH * 16)
+    ; CHANNEL-LINT: ok — the claim's own emitted DMAP / BBAD symbols
+    lda #ES_H_FGT_TI_WI2_DMAP
+    sta f:ES_SM_HDMA_LONG + 0, x
+    lda #ES_H_FGT_TI_WI2_BBAD
+    sta f:ES_SM_HDMA_LONG + 1, x
+    lda #ES_FGT_TI_TABS_BANK
+    sta f:ES_SM_HDMA_LONG + 4, x
+    lda #^fgt_title_band_bin
+    sta f:ES_SM_HDMA_LONG + 7, x
     lda z:ES_SM_NMI + 2
-    ora #(1 << ES_H_FGT_TI_WIN_CH)
+    ora #((1 << ES_H_FGT_TI_WIN_CH) | (1 << ES_H_FGT_TI_WI2_CH))
     sta z:ES_SM_NMI + 2                 ; HDMAEN shadow
     rep #$20
     .a16
@@ -287,28 +358,30 @@ fgti_nmi:
     stz z:TI_PALP
     lda #(ES_C_FGT_TI_PAL + 32 + 1)
     sta a:$2121
-    ldy #0
+    rep #$20
+    .a16
+    lda z:TI_ROT
+    asl
+    tax                                 ; the turn, as an offset into the eight
+    sep #$20
+    .a8
+    ldy #FGTI_GLOW_COLOURS
 @c:
     .a8
     .i16
-    tya
-    clc
-    adc z:TI_ROT
-    and #(FGTI_GLOW_COLOURS - 1)
-    asl
-    rep #$20
-    .a16
-    and #255
-    tax
-    sep #$20
-    .a8
     lda f:fgt_title_fx_pal_bin + (32 + 1) * 2, x
     sta a:$2122
     lda f:fgt_title_fx_pal_bin + (32 + 1) * 2 + 1, x
     sta a:$2122
-    iny
-    cpy #FGTI_GLOW_COLOURS
-    bcc @c
+    inx
+    inx
+    cpx #(FGTI_GLOW_COLOURS * 2)
+    bcc :+
+    ldx #0
+:   .a8
+    .i16
+    dey
+    bne @c
 @out:
     .a8
     .i16
@@ -335,6 +408,7 @@ fgti_tick:
     inc z:TI_T
     lda z:TI_T
     and #(FGTI_GLOW_TURN - 1)
+    cmp #(FGTI_GLOW_TURN / 2)           ; (not on a frame the prompt's text goes)
     bne :+
     lda z:TI_ROT
     inc a
@@ -347,34 +421,13 @@ fgti_tick:
     ; ---- the glow: with the prompt, or not at all ---------------------------
     pla
     beq @noglow
-    ldx #0
-    ldy #0
-@glow:
-    .a16
-    .i16
-    tya
-    asl
-    asl
-    asl
-    asl                                 ; i * 16
-    clc
-    adc #(FGTI_GLOW_X | (FGTI_GLOW_Y << 8))
-    sta a:FGTI_OAM + FGTI_O_GLOW + 0, x
-    phx
-    tya
-    asl
-    tax
-    lda f:fgti_glow_tiles, x
-    plx
-    ora #(FGTI_ATTR_GLOW << 8)
-    sta a:FGTI_OAM + FGTI_O_GLOW + 2, x
-    inx
-    inx
-    inx
-    inx
-    iny
-    cpy #FGTI_GLOW_N
-    bcc @glow
+    .repeat ::FGTI_GLOW_N, GI
+        lda #((::FGTI_GLOW_X + GI * 16) | (::FGTI_GLOW_Y << 8))
+        sta a:FGTI_OAM + FGTI_O_GLOW + GI * 4
+        lda f:fgti_glow_tiles + GI * 2
+        ora #(FGTI_ATTR_GLOW << 8)
+        sta a:FGTI_OAM + FGTI_O_GLOW + GI * 4 + 2
+    .endrepeat
     bra @glints
 @noglow:
     .a16
@@ -431,6 +484,25 @@ fgti_glints:
     .a16
     .i16
     sta z:TI_P                          ; spot 0's frame of its glint
+    ldx z:TI_BURST
+    bne @lit
+    cmp #((FGTI_GLINTS - 1) * FGTI_GLINT_GAP + FGTI_GLINT_LEN)
+    bcc @lit
+    lda z:TI_LIT                        ; no spot is due: park them, once
+    bne :+
+    rts
+:   .a16
+    .i16
+    stz z:TI_LIT
+    bra @go
+@lit:
+    .a16
+    .i16
+    sta z:TI_LIT                        ; (0 on the first spot's first frame:
+    inc z:TI_LIT                        ; one more)
+@go:
+    .a16
+    .i16
     ldy #0
 @spot:
     .a16
@@ -496,17 +568,49 @@ fgti_glints:
 fgti_sweep:
     .a16
     .i16
+    lda z:TI_WANT                       ; the code's, held back by a train
+    beq :+
+    jsr fgev_clear
+    bcc :+
+    lda z:TI_T
+    sta z:TI_S0
+:   .a16
+    .i16
     lda z:TI_T
     sec
     sbc z:TI_S0
     and #(FGTI_CYCLE - 1)
+    bne @running
+    ; ---- a cycle's first frame: a sweep, if no train is on or due -----------
+    ; (the logo's lit sprites and the train's on one line are more than the
+    ; PPU draws; and the sweep's windows would hide the train)
+    jsr fgev_clear
+    lda #0
+    rol                                 ; C: clear
+    eor #1
+    sta z:TI_HOLD
+    bne @idle
+    stz z:TI_WANT
+    jsr fgti_tabs                       ; the tables, for the moon as it is
+    lda #FGTI_TAB
+    sta z:TI_BUF
+    lda #(1 << 4)
+    sta z:EV_TMW                        ; the window masks OBJ on the main screen
+    lda #0
+    bra @on
+@running:
+    .a16
+    .i16
+    ldx z:TI_HOLD
+    bne @idle
     cmp #FGTI_SWEEP
     bcc @on
     bne @idle                           ; between sweeps nothing changes: the
-    ldx #((FGTI_SHINE_N - 1) * 4)       ; sprites were parked on the frame the
-:   lda #FGTI_PARK                      ; sweep ended (this one), and the table
-    sta a:FGTI_OAM + FGTI_O_SHINE, x    ; on screen is the last one built, its
-    dex                                 ; bands past the right edge
+    stz z:EV_TMW                        ; windows went off and the sprites were
+    ldx #((FGTI_SHINE_N - 1) * 4)       ; parked on the frame the sweep ended
+:   lda #FGTI_PARK                      ; (this one)
+    sta a:FGTI_OAM + FGTI_O_SHINE, x
+    dex
     dex
     dex
     dex
@@ -560,17 +664,15 @@ fgti_sweep:
     sec
     sbc z:TI_P                          ; the record for this position
     asl
-    asl
-    asl                                 ; * 8 bytes
+    asl                                 ; * 4 bytes
     clc
     adc #FGTI_RUN0
     ldx z:TI_BUF
     sta f:ES_FGT_TI_TABS_LONG + FGTI_T_RUN, x
-    txa                                 ; on screen next frame: the scene_mgr
-    clc                                 ; shadow's copy of the channel's table
-    adc #ES_FGT_TI_TABS                 ; address goes to the PPU in the NMI
-    ldx #(ES_H_FGT_TI_WIN_CH * 16)
-    sta f:ES_SM_HDMA_LONG + 2, x
+    adc #(FGTI_RUN2 - FGTI_RUN0)        ; (C clear)
+    sta f:ES_FGT_TI_TABS_LONG + FGTI_TAB2 + FGTI_T_RUN, x
+    txa
+    jsr fgti_point                      ; on screen next frame
     lda z:TI_BUF
     eor #FGTI_TAB
     sta z:TI_BUF
@@ -581,6 +683,7 @@ fgti_sweep:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      the sweep's cycle restarted (its first frame is the next tick's),
+;             or, with a train on screen or due, as soon as the logo is clear;
 ;             the glints all popping together over the next FGTI_GLINT_LEN ticks
 ;   clobbers: A, N, Z, C
 ;   assumes:  nothing
@@ -593,5 +696,6 @@ fgti_burst:
     inc a
     sta z:TI_S0
     lda #FGTI_GLINT_LEN
+    sta z:TI_WANT                       ; (with a train by: when it has gone)
     sta z:TI_BURST
     rts

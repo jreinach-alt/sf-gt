@@ -42,11 +42,12 @@ def untile(t):
 
 
 def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None, pin_cols=(), flat=None,
-          dither_span=0.085, edge_limit=0.05, rounds=30, log=print):
+          dither_span=0.085, edge_limit=0.05, rounds=30, keep=0, log=print):
     """times: the picture at each time; solid: bool mask, the pixels this
     layer draws (the rest is colour 0 where the layer is a foreground, or
     don't-care where something in front hides it). slots: palette numbers.
     fixed: {slot: [rgb]} entries at positions 1.. that never change with time.
+    keep: entries left black at the end of every palette, for the caller.
     Returns idx (224,256) and pal (T,128,3)."""
     fixed = fixed or {}
     T = len(times)
@@ -78,7 +79,7 @@ def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None,
     assign = ((mean[:, None] - seeds[None]) ** 2).sum(-1).argmin(1)
     best = None
     for _ in range(rounds):
-        subs = [Q.choose_subset(hist[assign == j].sum(0), D, start[s], 15) for j, s in enumerate(slots)]
+        subs = [Q.choose_subset(hist[assign == j].sum(0), D, start[s], 15 - keep) for j, s in enumerate(slots)]
         c = hist @ np.stack([D[:, S].min(1) if S else np.full(M, 9.0) for S in subs], 1)
         tot = c[np.arange(nt), assign].sum()
         if best is None or tot < best[0] - 1e-9:

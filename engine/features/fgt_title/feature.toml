@@ -63,8 +63,12 @@ phase = "vblank"
 channels = 1
 
 [claims.dma]
-vblank_bytes_per_frame = 640         # a ring frame (4 rows x 128 B) and a
-vblank_transfers_per_frame = 6       # disc frame (2 x 64 B)
+vblank_bytes_per_frame = 1696        # the larger of the intro's (a ring frame, 4
+vblank_transfers_per_frame = 20      # rows x 128 B, and a disc frame, 2 x 64 B)
+                                     # and the evening's (half a film frame of
+                                     # the train's: at most 53 tiles in 20
+                                     # runs) — never both: the train runs only
+                                     # when the intro is over
 
 [[claims.dp]]
 name = "fgt_tin"
@@ -80,23 +84,33 @@ mode = 1
 
 [[claims.hdma]]
 name = "fgt_ti_win"
-registers = ["WH0", "WH1", "WH2", "WH3"]
-mode = 4                 # four ports, one byte each, per line
+registers = ["WH0", "WH1"]
+mode = 1                 # the sweep's wide band: window 1, per line
 indirect = true          # the data is fgt_title_band.bin, in ROM
+band = "scene"
+phase = "active"
+channels = 1
+
+[[claims.hdma]]
+name = "fgt_ti_wi2"
+registers = ["WH2", "WH3"]
+mode = 1                 # its thin band: window 2 — and, while the moon is up,
+indirect = true          # a box over the moon instead, below the first letters
 band = "scene"
 phase = "active"
 channels = 1
 
 [[claims.wram]]
 name = "fgt_ti_tabs"
-bytes = 32               # two 16-B indirect tables: [top, ->] [repeat 64,
-                         # ->] [1, ->] [0] — the tick points one while the
-                         # other is on screen
+bytes = 80               # two buffers of two indirect tables, one a window:
+                         # [top, ->] [repeat 64, ->] [1, ->] [0] in 16 B, and
+                         # window 2's with the moon's three boxes in 24 — the
+                         # tick points one buffer while the other is on screen
 dma_source = true
 
 [[claims.dp]]
 name = "fgt_ti"
-bytes = 22               # the frame count, the back table, the glow's turn,
+bytes = 28               # the frame count, the back table, the glow's turn,
                          # a pending palette, the burst, the glints' size
                          # bits and scratch; the state is written by fgti_arm,
                          # the scratch by the tick, before anything reads them
@@ -104,3 +118,19 @@ bytes = 22               # the frame count, the back table, the glow's turn,
 [[claims.reg]]
 name = "fgt_ti_regs"
 registers = ["OBSEL", "WOBJSEL", "WOBJLOG", "TMW"]
+
+# --- the evening (fgt_evening.asm; tools/fgt/title_night.py) ----------------------
+# Its train's tiles are the second OBJ name table (fgt_ti_chr) and its colours
+# OBJ palette 3 (fgt_ti_ipal): both the intro's, and the train runs only when
+# the intro is over. The sun's and the moon's colours are the glints' palette's
+# spare four; the sky is fgt_screen's BG2.
+[[claims.oam]]
+name = "fgt_ti_eoam"
+sprites = 34             # the train's 26, then (behind it) the sun's four and
+at = 68                  # the moon's: 16x16 each
+
+[[claims.dp]]
+name = "fgt_tie"
+bytes = 52               # the evening's clock, the script's cursor and what it
+                         # staged, the sun, the moon, the train's film; written
+                         # by fgev_arm before anything reads them

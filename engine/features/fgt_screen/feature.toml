@@ -27,9 +27,12 @@ words = 0x400
 name = "fgt_pan_chr"
 kind = "chr"
 layers = ["bg2", "bg1"]
-tiles = 160              # 64 panel tiles, then the title's intro card's
+tiles = 192              # 64 panel tiles, then the title's intro card's
                          # (tools/fgt/intro_fx.py: 92 today; BG1 fetches
-                         # them too while the card's words are on it)
+                         # them too while the card's words are on it). On the
+                         # title, which has no panels, the stars' tiles take
+                         # the panels' places and the last 32
+                         # (fgt_title's fgt_evening.asm)
 tile_bytes = 32
 
 [[claims.vram]]

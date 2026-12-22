@@ -28,7 +28,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "art" / "fgt" / "ui" / "src"
 TOOL = ROOT / "tools" / "fgt" / "ui_convert.py"
-SCREENS = {"title": 896, "home": 640, "shop": 640, "event": 640}
+SCREENS = {"title": 640, "home": 640, "shop": 640, "event": 640}
 
 pytestmark = pytest.mark.skipif(not (SRC / "font.png").exists(), reason="interface art sources not present")
 
@@ -96,7 +96,10 @@ def test_screen_decodes_to_its_source_within_budget(built, name):
     assert len(chr_) % 32 == 0 and 0 < len(chr_) // 32 <= SCREENS[name]
     tiles = planar_decode(chr_, 4)
     assert int((mp & 0x3FF).max()) < len(tiles)
-    assert not (mp & 0x2000).any(), "priority bit must be clear"
+    if name == "title":         # (nt8) its foreground, in front of the evening's sun and moon
+        assert (mp & 0x2000).all(), "the title's tiles must have priority"
+    else:
+        assert not (mp & 0x2000).any(), "priority bit must be clear"
     shown = rgb555(pal)
     out = np.zeros((224, 256, 3), dtype=np.uint8)
     for t, w in enumerate(mp):

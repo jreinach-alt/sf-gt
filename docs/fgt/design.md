@@ -1694,9 +1694,11 @@ drops are worked out by its rule, their rows read from the tiles in VRAM).
 
 ### 2.5 The title and its power-on intro
 
-The title is one 4bpp BG1 picture (896 tiles, eight palettes) with BG3 text
-and sprites over it (§3, "The title's effects"); BG2 is the menus' panel
-layer and is empty on the settled title. The power-on intro (§3, "The
+The title is a picture in two 4bpp layers, with BG3 text and sprites (§3,
+"The title's effects" and "The title's evening"): the car, the road, the line
+and the logo on BG1 (640 tiles, five palettes, every tile with priority), the
+sky on BG2 (256 tiles, three palettes, no priority) — so a sprite of priority
+2 is behind the first and in front of the second. The power-on intro (§3, "The
 power-on intro") borrows BG1 and BG2 for the SuperForge card — its scrolling
 lines on BG2, its words on BG1 (BG1's map and tiles pointed at the card's
 until the card has gone dark) — and puts the emblem on sprites in the second
@@ -1710,7 +1712,7 @@ OBJ name table. Its VRAM (words), as allocated:
 | `$6000` 2,560 | panel tiles (64) and the card's (92: a blank, the words', the lines'; BG1's tiles too during the card) |
 | `$6C00` 1,024 | the card's words' map (BG1 during the card) |
 | `$7000` | text tiles (BG3) |
-| `$7400` 1,024 | the panel map (BG2: empty on the title) |
+| `$7400` 1,024 | the panel map (BG2: the title has no panels, and the sky's map is in it) |
 | `$7800` 1,024 | the picture's map |
 | `$7C00` 1,024 | the text map (BG3) |
 
@@ -2271,13 +2273,17 @@ sprites sit on the pixels the PPU draws). All sprites, opaque, OBJ palettes
 - *The sweep.* 48 16x16 sprites hold every coloured pixel of the logo's
   letters lit within its own colour. The OBJ window hides them except inside
   two slanted bands (12 px, a 4-px gap, 4 px; a pixel left every two lines).
-  The window comes from one indirect HDMA channel (WH0..WH3, mode 4) that
-  reads a ROM blob holding the window words of every line at every band
-  position, so moving the bands is one pointer a frame, written into the
-  back one of two 16-byte tables and swapped in through the scene manager's
-  channel shadow. The bands cross in 105 frames of every 256, the first as
-  the fade-in ends — counted in frames, so every 4.3 s for 1.75 s on NTSC
-  and every 5.1 s for 2.1 s on PAL. (Measured: the HDMA's first entry count is the picture
+  The windows come from two indirect HDMA channels, one a window (WH0/WH1
+  the wide band, WH2/WH3 the thin one: nt8, one channel of mode 4 before),
+  that read a ROM blob holding each window's words for every line at every
+  band position, so moving the bands is two pointers a frame, written into
+  the back one of two sets of tables and swapped in through the scene
+  manager's channel shadow. The bands cross in 105 frames of every 256, the
+  first as the fade-in ends — counted in frames, so every 4.3 s for 1.75 s on
+  NTSC and every 5.1 s for 2.1 s on PAL. (nt8) The windows are on (TMW) only
+  while a sweep runs, a sweep waits for a cycle with no train in it, and
+  while the moon is up window 2 is a box over the moon below line 31 instead
+  of the thin band ("The title's evening"). (Measured: the HDMA's first entry count is the picture
   row the run starts on.)
 - *The glints.* A four-point star in three sizes (16x16, 16x16, 32x32) pops
   for 18 frames on the left headlight, the right headlight, the rear rim and
@@ -2289,9 +2295,73 @@ sprites sit on the pixels the PPU draws). All sprites, opaque, OBJ palettes
 Cost, measured with the frame-cost stamp (US_LOAD_V; audit-1's figures over
 900 title frames, NTSC and PAL alike): the title's settled work ends 13–28
 lines into the frame (10–16 before), the song-loading frames 171–174 lines
-(167–168 before), the frame a code press lands on 34; no frame missed. The scene leaves the OBJ window off and
+(167–168 before), the frame a code press lands on 34; no frame missed. (nt8,
+with the evening: 39 at most, while a train passes.) The scene leaves the OBJ window off and
 its sprites parked for the menu. Other ideas, built and not:
 [`title_ideas.md`](title_ideas.md).
+
+**The title's evening** (nt8; `engine/features/fgt_title/fgt_evening.asm`,
+data `tools/fgt/title_night.py`, art `art/fgt/ui/compose_night.py` and
+`art/fgt/ui/blender/scene_title_night.py`). The owner: *"Sunset to night. I
+also want to consider adding stars, a moon rise, and then how we get the
+screen back to the sunset starting condition when the song repeats"*; and of
+the lit line behind the car, *"Is that a train? I'd like to make it into a
+Japanese high speed rail and have it zoom by, left to right, then right to
+left. Alternate directions every 10 seconds."* (It was a grandstand's roof.)
+
+One loop of the title's song, 61.25 s, is one evening:
+
+| s into the loop | |
+|---|---|
+| 0–12 | the sun sinks behind the line; from 5 s the sunset turns to dusk |
+| 12–25 | night falls (20 s); 44 stars come out, each at its own moment, two in three of them twinkling |
+| 18–46 | the moon rises behind the line on the left, orange, then pale |
+| 46–53 | stars and moon fade into dawn |
+| 51–61 | the sun comes back up where it set, and the picture is the sunset it began as |
+| 3.4, then every 10.2 | a train, 3.3 s: out (left to right) and in by turns, six a loop |
+
+- *Time is colour.* The scene is rendered at four times of day and quantised
+  **jointly** (`art/fgt/ui/quantize_joint.py`): a pixel is the list of its
+  four colours, a palette entry is such a list, and distance runs over the
+  list. So one set of tiles is right at all four, and only CGRAM changes. The
+  way between two times is taken in Oklab keeping its chroma (night's blue to
+  dawn's pink is grey half way otherwise), worked out offline, and written as a
+  **script**: every CGRAM word and star cell that changes, 6,061 entries of
+  three bytes, due by eighths of a second. No channel of the picture moves by
+  more than one step of 31 at a time. At most 16 entries a VBlank, 4 while a
+  train's tiles go too. Its last entries bring every colour home.
+- *The clock* is the song's: units of an NTSC frame, 3,681 a loop, in 3,063
+  frames on PAL by an exact remainder; it starts when the driver reports the
+  song playing plus the song's two-bar lead-in, whenever the intro ends or is
+  skipped. Coming back from the menu's exit window loads the song again, and
+  the evening starts again with it.
+- *Sun and moon* are four 16x16 sprites each, priority 2: they set and rise
+  behind the line, the trees and the logo by the layers' own order. Their
+  colours are the spare end of the glints' palette, so the sun can fade in
+  with the picture while the intro still has OBJ palettes 3..7. *A star* is
+  another tile in its sky cell (84 tiles, where the panels' would be).
+- *The train* is 26 16x16 sprites that never move, priority 3, and a film of
+  98 frames, one every two frames of picture (300 km/h at the scene's scale: a
+  car length every nine film frames). It is cut out in the art where the car,
+  the line and the logo are in front. A film frame is at most 83 tiles, stored
+  as runs out of one bank of 1,016 tiles, and is written half in each VBlank
+  into the buffer that is not on screen; then every sprite's tile number turns
+  bit 7 over. Odd passes run the film backwards, and the script gives the near
+  lamp its colour: red going, white coming.
+
+Cost: the two whole ROM windows 126 and 188 (given back by the audio export,
+with the owner's leave), 1,016 B less than full between them; 3.2 KB of
+FARCODE with the sky's map; 8 B of ROM0. The settled title ends 39 lines into
+the frame at most, on either console, and its busiest line holds 30 of the 34
+slivers the PPU draws. `tests/test_forge_gt_title_night.py` holds all of this
+to the PPU's own memory, every frame of a loop, on both consoles.
+
+To change the evening: the picture is `scene_title_night.py` (renders in
+`art/fgt/ui/renders/night/`, `fg:` and `sky:` jobs at 768 672 64), then
+`compose_night.py`. The train's frames are not checked in: render
+`train:sunset:0:99` and `train:night:0:99` at 512 448 12 into a folder and run
+`compose_night.py --train DIR`. Times, colours of the sun, moon and lamps, and
+the passes are constants in `title_night.py`.
 
 **The power-on intro** (`engine/features/fgt_title/fgt_intro.asm`, the
 card's layers `engine/features/fgt_screen/fgt_screen_fade.asm`, data

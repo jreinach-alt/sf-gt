@@ -71,6 +71,9 @@ def main() -> int:
     # front end drawn from stand-in panels would not be worth building)
     run(TOOLS / "ui_convert.py", "--out", out)
     report.append("interface: art")
+    # the title's evening: the sky, the script, the stars, the train's film
+    run(TOOLS / "title_night.py", "--out", out, "--report")
+    report.append("title evening")
     # the title's effect sprites, made from the converted title picture
     run(TOOLS / "title_fx.py", "--out", out)
     report.append("title effects")

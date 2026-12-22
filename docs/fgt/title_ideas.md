@@ -38,6 +38,24 @@ pixel). A first plan for the original brief (a "PRESENTS" card, then the
 title's logo flying in on its own layer) was replaced by the storyboard
 before it was built.
 
+## Built (nt8): the evening, and the train
+
+The owner, on a film strip of stills along the title's foot (nt7s, never
+merged: `claude/fgt-title-filmstrip`): *"It fell flat for me because the
+images shown are static."* Of nine options they chose "sunset to night", with
+stars, a moonrise and a way back to sunset, and asked for a high-speed train
+where the grandstand's lit roof was. Design.md §3 "The title's evening".
+
+| what | how | cost |
+|---|---|---|
+| **Sunset, dusk, night, dawn, sunset** in one loop of the song | two layers quantised at once against four renders; a script of palette words | 18 KB of script, CGRAM writes only |
+| **Sun, moon, 44 stars** | sprites between the layers; stars as tiles of the sky | 8 OAM, 116 tiles |
+| **A train every ten seconds**, out and back by turns | 26 still sprites, a 98-frame film in runs of shared tiles | 32 KB of tiles, 7 KB of runs, 1.7 KB of each VBlank while it passes |
+
+It settles two ideas below: *sky colour cycling* (the sky has its own layer
+and palettes now) and, half, *parallax clouds* (BG2 is the sky, so it could
+drift only if the stars' cells moved with it).
+
 ## Considered, not built
 
 | idea | cost | why not (yet) |

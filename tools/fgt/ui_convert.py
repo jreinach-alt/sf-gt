@@ -25,7 +25,9 @@ SOURCES (art/fgt/ui/src/)
 OUTPUTS (build/assets/fgt/)
   fgt_ui_<screen>_chr.bin   4bpp tiles, 32 B each (H/V-flip duplicates removed)
   fgt_ui_<screen>_map.bin   32x28 words `vhopppcc cccccccc`, tile numbers
-                            relative to the screen's own CHR start
+                            relative to the screen's own CHR start; the title's
+                            tiles have priority (its sky is another layer:
+                            tools/fgt/title_night.py)
   fgt_ui_<screen>_pal.bin   8 x 16 BGR555 words (256 B) — load at CGRAM 0
   fgt_ui_screens.inc        tile counts / byte sizes per screen
   fgt_font.bin              96 x 16 B, 2bpp
@@ -192,7 +194,7 @@ def convert_screen(name: str, spec: dict, shared: dict):
             index[c.tobytes()] = len(chr_list)
             chr_list.append(c)
             key = (len(chr_list) - 1, 0)
-        map_words[t] = key[0] | (pn << 10) | key[1]
+        map_words[t] = key[0] | (pn << 10) | key[1] | (0x2000 if spec.get("priority") else 0)
     n = len(chr_list)
     budget = int(spec["max_tiles"])
     if n > budget:

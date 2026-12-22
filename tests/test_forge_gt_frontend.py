@@ -1730,8 +1730,10 @@ import numpy as np  # noqa: E402
 
 
 def title_picture():
-    """The title as the converted art says the PPU draws it, 5-bit RGB."""
-    return TF.picture_from(D.ASSETS)
+    """The title as the art says the PPU draws it, 5-bit RGB: (nt8) the first
+    moment of its evening, sky layer and sun included."""
+    import title_night as TN
+    return TN.screen(TN.build(D.ASSETS), 0)
 
 
 def letters(pic5):
@@ -1780,7 +1782,7 @@ def test_the_title_sweep_lights_the_letters_in_a_moving_slanted_band(tmp_path):
         for k in range(14):
             img = np.array(s.screenshot(tmp_path / f"sw{k}.png")).astype(int) >> 3
             lit = np.zeros((224, 256), dtype=bool)
-            lit[:90] = np.any(img[:90] != pic[:90], axis=2)
+            lit[:85] = np.any(img[:85] != pic[:85], axis=2)   # (nt8: the sun moves, from line 86 down)
             if k == 13:
                 assert not lit.any(), "the logo is not its own after the sweep"
                 break

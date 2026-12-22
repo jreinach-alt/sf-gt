@@ -21,10 +21,11 @@ consecutive words never carry the same spinlock value.
 
 ROM: the regions are whole windows the allocator gives to this export
 (engine/features/tad_rom + fgt_tad_rom): windows 1-2 ($01:8000-$02:FFFF, the
-export's old home), 121-124 ($BA:8000-$BD:FFFF), 190 + 126 ($FF:0000-$FFFF,
-the last 256 bytes left empty) and 188 ($FD:0000). (Window 189, $FE:0000,
-was the last region until the new tracks took it — never filled — for the
-third sky CHR window: engine/features/fgt_tracks fgt_sky_chr2.)
+export's old home), 121-124 ($BA:8000-$BD:FFFF) and 190 ($FF:0000-$7FFF).
+(Windows 189, 126 and 188 were regions too, never filled: the new tracks took
+189 for the third sky CHR window, engine/features/fgt_tracks fgt_sky_chr2, and
+the owner gave 126 and 188 to the title's evening, engine/features/fgt_ui_rom
+fgt_evening / fgt_title_film. They are not this export's to hand out.)
 """
 from __future__ import annotations
 
@@ -69,11 +70,7 @@ def regions():
                0x01, 0x8000 + CODE_AREA, 0x10000 - CODE_AREA, LOROM),
         Region("b", [("BANK121", 0x8000), ("BANK122", 0x8000), ("BANK123", 0x8000), ("BANK124", 0x8000)],
                0xBA, 0x8000, 0x20000, LOROM),
-        # window 126 is linked at $BF:8000 and read here as $FF:8000 (the same
-        # bytes: ExHiROM's $FF upper half), so bank $FF is one 64 KB run
-        Region("c", [("BANK190", 0x8000), ("BANK126", 0x8000 - 0x100, 0xBF8000)],
-               0xFF, 0x0000, 0x10000 - 0x100, FLAT),
-        Region("d", [("BANK188", 0x8000)], 0xFD, 0x0000, 0x8000, FLAT),
+        Region("c", [("BANK190", 0x8000)], 0xFF, 0x0000, 0x8000, FLAT),
     ]
 
 

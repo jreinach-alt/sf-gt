@@ -2097,6 +2097,7 @@ $(FGT_TRACKS) &: $(FGT_PY) tools/fgt/pack.py tools/fgt/placeholder_track.py \
 		tools/fgt/stage_assets.py tools/gen_font.py \
 		$(wildcard tools/fgt/*_convert.py) tools/fgt/title_fx.py \
 		tools/fgt/intro_fx.py art/fgt/ui/src/superforge-logo.svg \
+		tools/fgt/title_night.py art/fgt/ui/quantize.py \
 		art/fgt/ui/logo.py \
 		$(wildcard art/fgt/sky/*.png art/fgt/sky/*.json) \
 		$(wildcard art/fgt/tracks/*.png art/fgt/tracks/*.py art/fgt/tracks/*.json) \
