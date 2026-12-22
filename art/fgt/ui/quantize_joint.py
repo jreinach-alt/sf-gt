@@ -42,11 +42,13 @@ def untile(t):
 
 
 def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None, pin_cols=(), flat=None,
-          dither_span=0.085, edge_limit=0.05, rounds=30, keep=0, log=print):
+          dither_span=0.085, edge_limit=0.05, rounds=30, keep=0, grain=None, log=print):
     """times: the picture at each time; solid: bool mask, the pixels this
     layer draws (the rest is colour 0 where the layer is a foreground, or
     don't-care where something in front hides it). slots: palette numbers.
     fixed: {slot: [rgb]} entries at positions 1.. that never change with time.
+    grain: how far apart two entries of a palette may be and still be dithered
+    (wider hides a step, and leaves lone specks of a far colour).
     keep: entries left black at the end of every palette, for the caller.
     Returns idx (224,256) and pal (T,128,3)."""
     fixed = fixed or {}
@@ -112,7 +114,7 @@ def layer(times, weights, solid, slots, master, max_tiles, fixed=None, pin=None,
     for j, s in enumerate(slots):
         sel = np.nonzero(assign == j)[0]
         out[sel] = s * 16 + 1 + mix_into(lt[sel].reshape(-1, 3 * T), m_lab[subs[j]], thr[sel].ravel(), hard[sel].ravel(),
-                                         dither_span * 2.2).reshape(-1, 64)
+                                         grain or dither_span * 2.2).reshape(-1, 64)
     for i, c in enumerate(fx):                                      # pinned pixels, exact
         for j, s in enumerate(slots):
             if i in subs[j]:

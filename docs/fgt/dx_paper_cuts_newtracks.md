@@ -1169,3 +1169,48 @@ PAL; the rival-fade test red with the same assertion as on the base.
   channel. The look-ahead is now used only when the next frame sends no
   PLAY_SFX of its own. Since nt6r hears rivals out to 256 texels, rival
   starts are frequent enough for the coincidence to show.
+
+## The title's evening (nt8) (2026-12-21)
+
+- **surprise / MEDIUM — the logo sweep's OBJ window hid every sprite on the
+  logo's lines, always.** Between sweeps its bands sit past the right edge, so
+  with TMW on nothing of any sprite shows on lines 6..69. Nobody could see it
+  while the sweep was the only thing there; a train, a moon and half a sun
+  would have vanished on those lines. The windows are on only while a sweep
+  runs now, and the second one makes a box for the moon. Before putting a new
+  sprite on a screen, read who owns TMW / WOBJSEL.
+- **surprise / MEDIUM — transfers, not bytes, are what a VBlank runs out of.**
+  The allocator charges 128 B a transfer. The first encoding of the train's
+  film (best sharing, 8x8 tiles) was 69 transfers a frame; the bytes were
+  never the problem. Encoding it as runs with a price on each run (and new
+  tiles bought only for the frames that need them) brought it to 40, 20 a
+  VBlank, in the same 32 KB.
+- **surprise / LOW — a tile the art never fills still shows what was there.**
+  The first build drew blocks of noise beside the train: 21 of its 104 tile
+  places are never written by any film frame, and held the intro's emblem or
+  power-on VRAM. A streamed sprite needs every tile of its sprites written
+  once, not every tile of its art.
+- **surprise / LOW — the glow, the prompt's text and the train's dearer half
+  could land on one frame** and pass the 40-line guard by one line, on one
+  frame of 3,681. Only a probe of the whole loop found it; 300 frames of
+  settled title (the older guard) were all green. A screen with a long cycle
+  needs its cost measured over the whole cycle.
+- **clunky / LOW — quantising tiles in a strip made every tile border an
+  edge.** The joint quantiser re-dithered each palette's tiles laid side by
+  side, and its edge test then switched dither off on every tile's border
+  columns: visible vertical steps in the road. Edges come from the whole
+  picture now.
+- **clunky / LOW — `width_lint` reads same-named cheap labels (`@out`) of two
+  routines in one file as one label** when a plain label between them is a
+  data label or an anonymous one, and reports a width contradiction that is
+  not there. Renaming one is the way round.
+- **clunky / LOW — `make bare-check` is not usable at a lane's end**: it runs
+  the whole suite in a clone. `publish.py`'s clean-archive build covers "no
+  stale tree"; the rest of what bare-check buys was not run for this change.
+- **clunky / LOW — `~/bin/heavyrun`'s lock is one queue for every project.** A
+  1 GB Blender render waited behind eight FPGA jobs. It is not one of the jobs
+  the lock is for; it ran under its own `systemd-run` cap at `nice 10` instead.
+- **easy / LOW — two priorities and a colour 0 did the occlusion.** With the
+  sky on BG2 and everything else on BG1 with priority, sprites of priority 2
+  rise and set behind the line, the trees and the logo pixel for pixel, with
+  no masks at all.

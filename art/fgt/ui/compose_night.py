@@ -100,7 +100,7 @@ def do_picture():
     fgs, skys, solid, touched = picture()
     car = np.asarray(Image.open(HERE / "renders" / "title_render_carmask.png").convert("L")) > 127
     fg, pf, _ = J.layer(fgs, WEIGHTS, solid, list(FG_SLOTS), 60, FG_TILES, fixed={0: PAL0}, pin=touched,
-                        pin_cols=PAL0, flat=car, edge_limit=0.045, dither_span=0.17)
+                        pin_cols=PAL0, flat=car, edge_limit=0.045, dither_span=0.17, grain=0.16)
     sky, ps, _ = J.layer(skys, WEIGHTS, ~solid, list(SKY_SLOTS), 33, SKY_TILES, edge_limit=1, dither_span=0.12,
                          keep=len(STARS))
     pal = np.concatenate([pf[:, :80], ps[:, 80:]], 1)
