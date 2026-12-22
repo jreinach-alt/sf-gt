@@ -707,11 +707,6 @@
   {
    "region": "c",
    "bytes": 0,
-   "size": 65280
-  },
-  {
-   "region": "d",
-   "bytes": 0,
    "size": 32768
   }
  ]

@@ -1214,3 +1214,8 @@ PAL; the rival-fade test red with the same assertion as on the base.
   sky on BG2 and everything else on BG1 with priority, sprites of priority 2
   rise and set behind the line, the trees and the logo pixel for pixel, with
   no masks at all.
+- **clunky / LOW — giving an audio window back changes the committed export
+  report.** `audio_banks_export.py regions()` is in `report.json`, and the
+  silent build stops when the report differs, though every audio byte is the
+  same. Re-export with the patched compiler (`~/toolchains/tad-sf`; its path
+  has to be given as `FGT_TAD_COMPILER`) after any change to the regions.

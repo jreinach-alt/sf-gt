@@ -178,10 +178,11 @@ driver reloads the common audio data when a song needs another bank.
     compares it with the compiler's bytes. It also checks the loader's seam
     rules: every chunk except an item's last is even-sized, and two
     consecutive words never carry the same spinlock value.
-  - **The ROM windows.** It fills windows 1-2 first, then 121-124, 190 + 126
-    and 188 (claims of `engine/features/fgt_tad_rom`). (Window 189 was
-    claimed too and never filled; the new tracks' third sky window took its
-    room.)
+  - **The ROM windows.** It fills windows 1-2 first, then 121-124 and
+    190 (claims of `engine/features/fgt_tad_rom`). (189, 126 and 188 were
+    claimed too and never filled: the new tracks' third sky window took the
+    first, and in nt8 the title's evening the other two, with the owner's
+    leave.)
 - **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
   bank loads at `FGT_BOOT_SLICE` 304 bytes a frame, and the title's first
   note follows the load: `ceil(common / slice) + ceil(song / slice)` frames
@@ -311,8 +312,8 @@ banks in all): 560,225 B compiled, 146,887 B in ROM. With the five extended
 songs folded after it (`race_g` .. `race_k`; `race_i`'s bank also gives its
 song a `rim` instrument on the resident rim sample, +8 B common): 569,714 B
 compiled, 156,376 B in ROM. Windows 1-2 hold 65,272 of 65,280 B, 121-124
-91,104 of 131,072 B, and 190 + 126 and 188 (65,280 and 32,768 B) are still
-empty: 138,024 B of the audio windows left. The ROM's size and mapping are
+91,104 of 131,072 B, and 190 (32,768 B) is still empty: 72,744 B of the audio
+windows left (138,024 B until nt8 gave 126 and 188 to the title's evening). The ROM's size and mapping are
 unchanged.
 
 
