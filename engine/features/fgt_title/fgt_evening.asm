@@ -76,6 +76,7 @@ EV_BG2     = EV_SKY & $F000             ; the sky's tile base: BG2 counts from i
 EV_BG2_NBA = EV_BG2 >> 12
 .assert (EV_SKY - EV_BG2) / 16 = FGEV_SKY_BASE && (ES_V_FGT_PAN_CHR - EV_BG2) / 16 = FGEV_STAR_BASE, error, "fgt_evening: title_night.py's BG2 tile numbers are not where the allocator put the tiles"
 .assert (FGEV_STAR_AT1 + FGEV_STARS - FGEV_STAR_N0) * 16 <= ES_V_FGT_PAN_CHR_WORDS && FGIN_PANEL_TILES = FGEV_STAR_N0 && FGIN_PANEL_TILES + FGIN_CARD_TILES <= FGEV_STAR_AT1, error, "fgt_evening: the stars' tiles do not fit round the intro card's"
+.assert FGSC_TITLE = 0, error, "fgt_screen: fgsc_load tells the title by its id"
 .assert ES_O_FGT_TI_EOAM_SPRITES = FGEV_BLOCKS + 8 && (ES_O_FGT_TI_EOAM & 3) = 0, error, "fgt_evening: the OAM block is not the train, the sun and the moon"
 .assert .loword(fgt_title_film_bin) = 0, error, "fgt_evening: a run's tile is its address: the film must start its bank"
 .assert .loword(fgt_evening_bin) + FGEV_O_END <= $10000 && FGEV_O_END <= ES_R_FGT_EVENING_SIZE, error, "fgt_evening: the blob is not whole in one bank and its claim"

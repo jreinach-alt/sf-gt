@@ -68,7 +68,8 @@ FGSC_MAP_BYTES  = 32 * 28 * 2
 ;   exit:     A16 I16
 ;   in:       A = the image id (FGSC_TITLE / _HOME / _SHOP / _EVENT)
 ;   out:      the image's tiles, map and all eight BG palettes loaded; the
-;             panel tiles loaded and the panel map cleared; BGMODE, TM and
+;             panel tiles loaded and the panel map cleared (not for the
+;             title, whose own code fills them); BGMODE, TM and
 ;             the BG1 / BG2 registers written
 ;   clobbers: A, X, Y, N, Z, C, V, the fgt_scr scratch
 ;   assumes:  forced blank and the NMI masked
@@ -105,6 +106,10 @@ fgsc_load:
     ldy #ES_V_FGT_SCR_MAP
     lda #FGSC_MAP_BYTES
     FGSC_DMA z:SC_X
+    ; ---- (the title has no panels: its sky's map and the stars' tiles take
+    ; their places, fgt_title's fgt_evening.asm fgev_arm) --------------------
+    lda z:SC_T
+    beq @pal
     ; ---- panel tiles -------------------------------------------------------
     ldx #.loword(fgt_ui_panels_bin)
     ldy #ES_V_FGT_PAN_CHR
@@ -118,6 +123,9 @@ fgsc_load:
 :   sta a:$2118
     dex
     bne :-
+@pal:
+    .a16
+    .i16
     ; ---- palettes: CGRAM 0..127 through a long pointer ---------------------
     ldx z:SC_T
     lda a:fgsc_tab + FGSC_PAL, x
