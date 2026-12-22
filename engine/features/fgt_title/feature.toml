@@ -131,6 +131,6 @@ at = 68                  # the moon's: 16x16 each
 
 [[claims.dp]]
 name = "fgt_tie"
-bytes = 52               # the evening's clock, the script's cursor and what it
+bytes = 54               # the evening's clock, the script's cursor and what it
                          # staged, the sun, the moon, the train's film; written
                          # by fgev_arm before anything reads them

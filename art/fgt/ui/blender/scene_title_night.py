@@ -265,7 +265,7 @@ for job in JOBS:
         scene.render.image_settings.color_mode = "RGBA"
         scene.render.use_border = True; scene.render.use_crop_to_border = False
         scene.render.border_min_x, scene.render.border_max_x = 0.0, 1.0
-        scene.render.border_min_y, scene.render.border_max_y = 0.50, 0.78
+        scene.render.border_min_y, scene.render.border_max_y = 0.50, 1.0     # (0.78 cut the near roof off flat)
         # frame f: the leading nose at y = Y0 - f * STEP (left to right = away, -y)
         Y0, STEP = -10.0, 25.0 / 9.0          # 300 km/h: a car length every nine film frames
         for f in range(int(j[2]), int(j[3]) + 1):

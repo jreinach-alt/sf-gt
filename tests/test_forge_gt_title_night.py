@@ -6,18 +6,24 @@ the evening and more, every frame; a few title sessions).
 THE PLAYER'S INVARIANTS (what each test holds, in plain words):
   the picture goes through the evening the art says, at the pace of the song;
   when the song comes round, the picture is exactly the one it began with;
-  a train crosses six times a loop, one way and then the other, its lamps
-  white when it comes at us and red when it goes; it passes in front of the
+  a train crosses six times a loop, one way and then the other, white lamps
+  on the end in front and red on the end behind; its roof runs on to the edge
+  of the picture; it passes in front of the
   sky, the sun and the moon and behind the car, and never covers the logo;
-  nothing on screen flickers, tears or drops out, and no frame is missed.
+  nothing on screen flickers, tears or drops out, and no frame is missed;
+  START leaves a moving picture, not a stopped one, and nothing of the title
+  behind it; the code may land at any moment of a sweep.
 
 What each test READS: CGRAM, the maps, tiles and OAM as the PPU holds them,
 every frame (tests/fgt_evening_probe.py), the S-DSP for the song, and real
 screenshots. The reference is tools/fgt/title_night.py's picture of the
 evening, made from the art and the script, not from the ROM; and for the
-occlusion tests the logo's own drawing and the car's rendered matte.
+occlusion tests the logo's own drawing and the car's rendered matte. What the
+generator itself could have wrong (the roof's edge, the lamps' ends, the
+moon's last frame) is tested on the screen without it.
 """
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -224,8 +230,11 @@ def test_the_train_crosses_six_times_a_loop_one_way_and_then_the_other(loops, ar
     loop's first; each is the whole film, every film frame on screen for
     exactly two frames and whole (its tiles in VRAM are that film frame's, so
     no half-written buffer was ever shown); even passes run it forward (left
-    to right, away), odd ones backward; each starts when its unit comes; and
-    the near lamp's colour in CGRAM is red on the way out, white coming in."""
+    to right, away), odd ones backward; each starts when its unit comes. The
+    lamps' colour in CGRAM: only the leading end is on screen in a pass's
+    first half and only the trailing end in its second, whichever way it
+    runs, and wherever a lamp shows it is white in the first, red in the
+    second; and a lamp does show at both ends."""
     d = loops[region]
     first = int(d["settled"][0])
     seen = film_seen(d, art)
@@ -242,6 +251,8 @@ def test_the_train_crosses_six_times_a_loop_one_way_and_then_the_other(loops, ar
             runs.append([(f, v)])
     assert len(runs) > TN.PASSES, [r[0][0] for r in runs]
     n = len(art["runs"])
+    lit = {v for v in range(n) if (TN.train_picture(art, v) == 15).any()}
+    assert set(range(2, 35)) <= lit and set(range(56, 88)) <= lit and not lit & set(range(46, 50)), sorted(lit)
     for k, r in enumerate(runs):
         order = list(range(n)) if k % TN.PASSES % 2 == 0 else list(range(n))[::-1]
         want = [v for v in order for _ in range(2)]
@@ -249,8 +260,43 @@ def test_the_train_crosses_six_times_a_loop_one_way_and_then_the_other(loops, ar
         assert got == want[:len(got)] and (len(got) == len(want) or k == len(runs) - 1), f"pass {k}: {got[:8]}..."
         u = int(d["unit"][r[0][0]])
         assert 0 <= u - TN.passes()[k % TN.PASSES] <= 6, f"pass {k} came on screen at unit {u}"
-        lamp = {int(cg[f][TN.C_TRAIN + 15]) for f, _v in r}
-        assert lamp == {int(TN.w555((248, 56, 48) if k % TN.PASSES % 2 == 0 else (248, 248, 216)))}, (k, lamp)
+        for i, (f, v) in enumerate(r):
+            if v in lit:
+                w = int(cg[f][TN.C_TRAIN + 15])
+                red, green, blue = w & 31, (w >> 5) & 31, w >> 10
+                assert red >= 28 and (min(green, blue) >= 24 if i < n else max(green, blue) <= 10), (k, i, v, hex(w))
+
+
+def go_to(s, unit):
+    """advance to a unit of the evening (the settled title)."""
+    tie = s.at("ES_FGT_TIE", "title")
+    for _ in range(4000):
+        if s.m.read_u16(D.W, tie) == 0 and s.m.read_u16(D.W, tie + 2) == unit:
+            return
+        s.m.advance(1)
+    raise AssertionError(f"unit {unit} never came")
+
+
+def test_the_roof_runs_on_to_the_edge_of_the_picture(tmp_path):
+    """Screenshots alone, nothing of the generator's: the picture with a train
+    that fills the line against the same place with none, both ways round. In
+    columns 0..60 the highest line that changed is the roof, and it only ever
+    falls from the left edge: never a flat run (a film cut off at the top was
+    one 40 columns long, and nobody's test saw it)."""
+    with Session() as s:
+        s.g.pass_intro()
+        for k in (0, 1):                        # one way, then the other
+            at = TN.passes()[k]
+            go_to(s, at - 6)
+            bare = picture(tmp_path / f"bare{k}.png", s.m)
+            go_to(s, at + 96 + 12 * k)          # (the middle of a pass: the body, end to end)
+            full = picture(tmp_path / f"full{k}.png", s.m)
+            new = np.abs(full - bare).sum(-1) > 7   # (in that time the sky moves by 4 at most, the train by 11 at least)
+            top = [int(np.nonzero(new[30:112, x])[0][0]) + 30 for x in range(61)]
+            assert all(b >= a for a, b in zip(top, top[1:])), f"pass {k}: {top}"
+            flat = max(sum(t == v for t in top) for v in set(top))
+            assert flat <= 9, f"pass {k}: the roof is flat for {flat} columns: {top}"
+            assert top[0] <= top[20] - 3 and top[20] <= top[40] - 3 and top[40] <= top[60] - 3, (k, top)
 
 
 def test_the_film_is_the_rendered_train_and_leaves_the_car_and_the_logo_alone(art):
@@ -372,6 +418,88 @@ def test_a_sweep_leaves_the_moon_whole(art, tmp_path):
         assert seen > 40, "no sweep came with the moon up"
 
 
+@pytest.mark.parametrize("region", REGIONS)
+def test_the_moon_leaves_nothing_behind_when_it_goes(loops, region):
+    """Real screenshots of the moon's last frame and of one without it: the
+    disc had the colour of the sky it covers before it was taken away. (The
+    sky there is dithered and the disc is not, so it is their colour that is
+    compared, seen as a whole and in patches of 6x6, and not the pixels. It
+    once ended as a blank disc of another shade, and stayed a second.)"""
+    d = loops[region]
+    up = d["oam"][:, O_MOON * 4 + 1] < 224
+    shot = {int(f): im.astype(int) for f, im in zip(d["shot_at"], d["shot"])}
+    last = [f for f in shot if f + 1 in shot and up[f] and not up[f + 1]]
+    assert len(last) == 1, "the moon did not go while the probe watched"
+    f = last[0]
+    x, y = int(d["oam"][f, O_MOON * 4]), int(d["oam"][f, O_MOON * 4 + 1])
+    a, b = shot[f][y:y + 32, x:x + 32], shot[f + 1][y:y + 32, x:x + 32]
+    disc = TN.discs()[0] > 0
+    assert (a != b).any(-1)[disc].mean() > 0.2 and not (a != b).any(-1)[~disc].any(), "that is not the moon going"
+    whole = np.abs(a[disc].mean(0) - b[disc].mean(0)).max()
+    patch = max(np.abs(a[j:j + 6, i:i + 6].mean((0, 1)) - b[j:j + 6, i:i + 6].mean((0, 1))).max()
+                for j in range(4, 23, 6) for i in range(3, 20, 6) if disc[j:j + 6, i:i + 6].all())
+    print(f"{region}: the moon goes {whole:.1f} of 255 off the sky, {patch:.1f} in its worst patch")
+    assert whole <= 5 and patch <= 16, f"a disc {whole:.1f} of 255 off the sky was still there"
+
+
+def test_the_code_at_any_moment_of_a_sweep_with_a_train_due(art, tmp_path):
+    """The code landing in a running sweep, a train due: the sweep starts
+    again later, and this one must END, or its light stands on the letters and
+    its windows cut the train off. First once for real: the code by the pad
+    in the middle of a sweep, and the train that follows whole on the screen.
+    Then in every one of a sweep's frames: the sweep set to that frame, the
+    code landed, and its sprites and windows gone (OAM; TMW as VBlank writes
+    it) two frames later."""
+    with Session() as s:
+        tie, ti, codei = s.at("ES_FGT_TIE", "title"), s.at("ES_FGT_TI", "title"), s.at("US_CODEI", "title")
+        put = lambda at, v: s.m.write_bytes(D.W, at, int(v).to_bytes(2, "little"))  # noqa: E731
+        shine = lambda: any(o["y"] < 224 for o in s.oam()[10:58])                   # noqa: E731
+        s.g.pass_intro()
+        at = TN.passes()[0]
+        go_to(s, at - 112)                      # (a sweep may start: no train for 108)
+        put(ti + 8, s.m.read_u16(D.W, ti) + 1)
+        s.m.advance(12)
+        presses = ["left", "up", "down", "right", "up", "down", "right", "up", "l", "r"]
+        assert shine() and s.m.read_u16(D.W, tie + 40)
+        for p in presses:
+            s.m.advance(1, pad1={p: True})
+            s.m.advance(3)
+        assert s.u8("US_CODE") == 1, "the code did not land"
+        assert not shine() and not s.m.read_u16(D.W, tie + 40)
+        for u in (at + 30, at + 96, at + 150):
+            go_to(s, u)
+            oam = bytes(s.m.read_bytes(D.O, 0, 544))
+            fr = bytes(s.m.read_bytes(D.V, (s.at("ES_V_FGT_TI_CHR", "title") + 256 * 16) * 2, 8192))
+            film = film_seen(dict(oam=np.frombuffer(oam, np.uint8)[None], obj=np.frombuffer(fr, np.uint8)[None]), art)[0]
+            img = picture(tmp_path / f"code{u}.png", s.m)
+            where = (TN.train_picture(art, film) > 0) & ~effects_mask(oam)
+            assert where.sum() > 300
+            bad = off_by(art, img, u, film, where)
+            assert bad == 0, f"unit {u}: {bad} of the train's pixels are cut off"
+        # the owed sweep comes once the train has gone
+        for _ in range(150):
+            if shine():
+                break
+            s.m.advance(1)
+        assert shine(), "the code's sweep never came"
+        # every frame of a sweep, a train due in 40 units
+        n = int(re.search(r"^FGTI_SWEEP = (\d+)", (D.ASSETS / "fgt_title_fx.inc").read_text(), re.M)[1])
+        for k in range(1, n + 2):               # (frame 0 is where a sweep is refused anyway)
+            put(tie + 2, TN.passes()[1] - 40)
+            put(ti + 22, 0)                     # TI_HOLD: this cycle's sweep is on...
+            put(ti + 24, 0)
+            put(ti + 8, s.m.read_u16(D.W, ti) + 1 - k)          # ...and at its frame k
+            if k < n:
+                put(tie + 40, 16)
+                s.m.advance(1)
+                assert s.m.read_u16(D.W, tie + 40), k
+            put(codei, len(presses) - 1)
+            s.m.advance(1, pad1={"r": True})
+            s.m.advance(3)
+            assert s.m.read_u16(D.W, ti + 24), f"frame {k}: the code did not land"
+            assert not shine() and not s.m.read_u16(D.W, tie + 40), f"frame {k} of a sweep: it stands still"
+
+
 # --- time -------------------------------------------------------------------------------------
 @pytest.mark.parametrize("region", REGIONS)
 def test_the_evening_keeps_the_songs_time(loops, region):
@@ -473,3 +601,56 @@ def test_back_from_the_menu_the_evening_starts_with_the_song(art, tmp_path):
                 break
             s.m.advance(1)
         assert s.m.read_u16(D.W, tie + 2) > 0, "the evening never started"
+
+
+# --- the way out ----------------------------------------------------------------------------------
+def test_start_while_a_train_passes_leaves_it_moving_and_nothing_behind(art, tmp_path):
+    """START with a train in the middle of the picture. Every frame until the
+    screen is black the film goes on, a film frame every two frames, whole,
+    and no frame is missed or dear. Then DRIVERS: not one sprite of the
+    evening's, and the page's picture is, pixel for pixel, the one START
+    brings up with no train about."""
+    pages = []
+    with Session() as s:
+        tie, load = s.at("ES_FGT_TIE", "title"), s.at("US_LOAD_V")
+        ctl = s.at("ES_SM_CTL")
+        s.g.pass_intro()
+        for train in (True, False):
+            if train:
+                go_to(s, TN.passes()[0] + 40)
+            seen, dear, w0 = [], [], s.m.writes(D.W, load)
+            s.m.advance(1, pad1={"start": True})
+            for f in range(200):
+                if s.g.scene() != D.SCENE_TITLE or s.m.read_byte(D.W, ctl + 2) != 1:
+                    break
+                if train:
+                    oam = np.frombuffer(bytes(s.m.read_bytes(D.O, 0, 544)), np.uint8)[None]
+                    obj = np.frombuffer(bytes(s.m.read_bytes(D.V, (s.at("ES_V_FGT_TI_CHR", "title") + 256 * 16) * 2, 8192)), np.uint8)[None]
+                    seen.append(film_seen(dict(oam=oam, obj=obj), art)[0])
+                s.m.advance(1)
+                dear.append((s.m.read_u16(D.W, load) - 225) % 262)
+            assert len(dear) > 45, "the title went at once"
+            assert s.m.writes(D.W, load) - w0 >= len(dear) and max(dear) <= 60, (max(dear), len(dear))
+            print(f"{'train' if train else 'no train'}: {len(dear)} frames, at most {max(dear)} lines")
+            if train:
+                on = [v for v in seen if v is not None]
+                assert len(on) > 45 and -1 not in on and None not in seen[:len(on)], seen
+                assert all(b - a in (0, 1) for a, b in zip(on, on[1:])) and on[-1] - on[0] >= (len(on) - 2) // 2, on
+            for _ in range(600):
+                if s.g.scene() == D.SCENE_MENU:
+                    break
+                s.m.advance(1)
+            s.m.advance(120)
+            o = s.oam()
+            assert not [i for i in range(O_TRAIN, O_MOON + 4) if o[i]["y"] < 224], "a sprite of the evening's is on the page"
+            pages.append(picture(tmp_path / f"page{train}.png", s.m))
+            if train:
+                s.g.tap("b", settle=40)
+                s.g.tap("a", settle=1)
+                for _ in range(900):
+                    if s.g.scene() == D.SCENE_TITLE and s.m.read_byte(D.W, ctl + 2) == 0:
+                        break
+                    s.m.advance(1)
+                s.m.advance(20)
+                assert s.m.read_u16(D.W, tie + 2) < 100
+    assert (pages[0] == pages[1]).all(), f"{(pages[0] != pages[1]).any(-1).sum()} pixels of the page are not its own"

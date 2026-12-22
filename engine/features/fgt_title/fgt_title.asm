@@ -589,7 +589,12 @@ fgti_sweep:
     rol                                 ; C: clear
     eor #1
     sta z:TI_HOLD
-    bne @idle
+    beq :+
+    lda z:EV_TMW                        ; refused: the code may have restarted
+    bne @stop                           ; the cycle in the middle of a sweep,
+    rts                                 ; and that sweep ends here (tested, so
+:   .a16                                ; that a refusal costs a train's frame
+    .i16                                ; nothing)
     stz z:TI_WANT
     jsr fgti_tabs                       ; the tables, for the moon as it is
     lda #FGTI_TAB
@@ -606,6 +611,9 @@ fgti_sweep:
     cmp #FGTI_SWEEP
     bcc @on
     bne @idle                           ; between sweeps nothing changes: the
+@stop:
+    .a16
+    .i16
     stz z:EV_TMW                        ; windows went off and the sprites were
     ldx #((FGTI_SHINE_N - 1) * 4)       ; parked on the frame the sweep ended
 :   lda #FGTI_PARK                      ; (this one)

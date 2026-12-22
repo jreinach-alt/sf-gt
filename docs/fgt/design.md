@@ -2326,7 +2326,7 @@ One loop of the title's song, 61.25 s, is one evening:
   list. So one set of tiles is right at all four, and only CGRAM changes. The
   way between two times is taken in Oklab keeping its chroma (night's blue to
   dawn's pink is grey half way otherwise), worked out offline, and written as a
-  **script**: every CGRAM word and star cell that changes, 6,028 entries of
+  **script**: every CGRAM word and star cell that changes, 5,993 entries of
   three bytes, due by eighths of a second. No channel of the picture moves by
   more than one step of 31 at a time. At most 16 entries a VBlank, 4 while a
   train's tiles go too. Its last entries bring every colour home.
@@ -2343,14 +2343,22 @@ One loop of the title's song, 61.25 s, is one evening:
 - *The train* is 26 16x16 sprites that never move, priority 3, and a film of
   98 frames, one every two frames of picture (300 km/h at the scene's scale: a
   car length every nine film frames). It is cut out in the art where the car,
-  the line and the logo are in front. A film frame is at most 83 tiles, stored
-  as runs out of one bank of 1,016 tiles, and is written half in each VBlank
+  the line and the logo are in front. A film frame is at most 87 tiles, stored
+  as runs out of one bank of 1,020 tiles, and is written half in each VBlank
   into the buffer that is not on screen; then every sprite's tile number turns
-  bit 7 over. Odd passes run the film backwards, and the script gives the near
-  lamp its colour: red going, white coming.
+  bit 7 over. Odd passes run the film backwards. The lamps of both ends are
+  one colour, for the two are never on screen together: white from a pass's
+  first frame (the end that leads), red from the middle of the film on (the
+  end that trails), whichever way it runs.
+- *A sweep of the logo* is refused while a train is on or due within a
+  sweep's length; the secret code's sweep then waits for the train to have
+  gone, and one that is running when the code lands ends on that frame.
+- *START* does not stop it: the evening, the train and the effects run on
+  under START's sound and the music's fall until the screen is black
+  (`leaving_far`, `scenes/title.asm`; 56 frames, 39 lines at the dearest).
 
 Cost: the two whole ROM windows 126 and 188 (given back by the audio export,
-with the owner's leave; 990 B of them left between them); 3.5 KB of FARCODE,
+with the owner's leave; 1,662 B of them left between them); 3.5 KB of FARCODE,
 the sky's map in it; 8 B of ROM0. The settled title ends 39 lines into
 the frame at most, on either console, and its busiest line holds 30 of the 34
 slivers the PPU draws. `tests/test_forge_gt_title_night.py` holds all of this
@@ -2360,7 +2368,8 @@ To change the evening: the picture is `scene_title_night.py` (renders in
 `art/fgt/ui/renders/night/`, `fg:` and `sky:` jobs at 768 672 64), then
 `compose_night.py`. The train's frames are not checked in: render
 `train:sunset:0:99` and `train:night:0:99` at 512 448 12 into a folder and run
-`compose_night.py --train DIR`. Times, colours of the sun, moon and lamps, and
+`compose_night.py --train DIR` (it stops if the train touches the border the
+frames were rendered in). Times, colours of the sun, moon and lamps, and
 the passes are constants in `title_night.py`.
 
 **The power-on intro** (`engine/features/fgt_title/fgt_intro.asm`, the
@@ -3452,6 +3461,12 @@ melody is taken from an existing game.
 - **No way to reset the course records.** They go only with a blank or
   older-format battery. One could be a held combination on DRIVERS, asked
   twice like an erase; not built (the brief: say, don't build).
+- **The title's evening counts frames of picture, not the song.** It starts
+  with the song and is as long as its loop, but never looks at it again. In
+  the emulator the audio clock is exactly 32,000 Hz and the two stay together
+  to the frame; at 32,040 Hz the song gains four to five frames a loop, about
+  a second after 13 minutes on the title. Not corrected: nobody will see it
+  (the audit's finding 4; the place to do it would be the loop's wrap).
 - **No slipstream.** A rival as fast as the player down the straights cannot
   be passed there; the fields avoid the case rather than the game solving it.
 - **Manual gears are bare**: no clutch, no penalty for a missed gear beyond

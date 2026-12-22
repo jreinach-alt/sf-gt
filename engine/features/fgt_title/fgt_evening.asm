@@ -24,7 +24,9 @@
 ;                every two frames of picture. A frame's tiles are written into
 ;                the buffer that is not on screen, half in each VBlank; then
 ;                the sprites are pointed at it. Every other pass runs the film
-;                backwards
+;                backwards. One colour is both ends' lamps, which are never on
+;                screen together: white while the leading end crosses, red from
+;                the middle of the film on, whichever way it runs
 ; TICK: ok — frames of a title-screen look, paced per region to the song's own clock; drives nothing
 EV_WAIT = ES_FGT_TIE + 0                ; frames to unit 0 ($FFFF: the song is
                                         ; not playing yet; 0: the clock runs)
@@ -52,11 +54,13 @@ EV_RV   = ES_FGT_TIE + 38               ; ...into the buffer at this VRAM word
 EV_TMW  = ES_FGT_TIE + 40               ; TMW, written every VBlank (fgt_title.asm:
                                         ; the sweep's windows, only while it sweeps)
 EV_PALN = ES_FGT_TIE + 42               ; for VBlank: 1 the sun's two colours,
-                                        ; 2 the train's palette (bits)
+                                        ; 2 the train's palette, 4 its lamps'
+                                        ; colour (bits)
 EV_SC   = ES_FGT_TIE + 44               ; the sun's two colours
 EV_T    = ES_FGT_TIE + 48               ; scratch
 EV_CLR  = ES_FGT_TIE + 50               ; the train's buffers still to be cleared
-.assert EV_CLR + 2 - ES_FGT_TIE = ES_FGT_TIE_SIZE, error, "fgt_evening: the state layout does not fill its DP claim"
+EV_LAMP = ES_FGT_TIE + 52               ; the lamps' colour
+.assert EV_LAMP + 2 - ES_FGT_TIE = ES_FGT_TIE_SIZE, error, "fgt_evening: the state layout does not fill its DP claim"
 
 EV_BLOB    = fgt_evening_bin
 EV_REGS    = $4300 + ES_H_FGT_TIQ_CH * 16
@@ -521,6 +525,8 @@ fgev_train:
     inc z:EV_ON
     stz z:EV_HALF
     stz z:EV_FULL
+    lda #FGEV_LAMP_LEAD
+    jsr fgev_lamp
 @on:
     .a16
     .i16
@@ -546,6 +552,13 @@ fgev_train:
     .a16
     .i16
     inc z:EV_HALF
+    cmp #FGEV_LAMP_TURN                 ; the body fills the line: no lamp on
+    bne :+                              ; screen, and the next is the tail's
+    lda #FGEV_LAMP_TAIL
+    jsr fgev_lamp
+    lda #FGEV_LAMP_TURN
+:   .a16
+    .i16
     asl
     asl
     tax                                 ; frame * 2 halves * 2 bytes
@@ -592,6 +605,15 @@ fgev_train:
 @out:
     .a16
     .i16
+    rts
+
+; fgev_lamp: the lamps' colour, A, in the next VBlank. In/out A16 I16; X, Y kept.
+fgev_lamp:
+    .a16
+    .i16
+    sta z:EV_LAMP
+    lda #4
+    tsb z:EV_PALN
     rts
 
 ; fgev_show: the train's sprites on EV_BUF; the other buffer is the one to
@@ -684,7 +706,7 @@ fgev_clear:
 ; CONTRACT fgev_nmi_far
 ;   entry:    A8 I16 DB=0
 ;   exit:     A8 I16
-;   out:      TMW; the sun's colours and the train's palette if staged; the
+;   out:      TMW; the sun's, the train's and the lamps' colours if staged; the
 ;             staged script entries written (CGRAM words, sky cells); the
 ;             staged runs copied into the train's buffer; all cleared
 ;   clobbers: A, X, Y, N, Z, C, V
@@ -726,6 +748,17 @@ fgev_nmi_far:
     bcc :-
 @pal_done:
     .a8
+    .i16
+    lda z:EV_PALN
+    and #4
+    beq :+
+    lda #(FGEV_C_TRAIN + 15)
+    sta a:$2121
+    lda z:EV_LAMP
+    sta a:$2122
+    lda z:EV_LAMP + 1
+    sta a:$2122
+:   .a8
     .i16
     stz z:EV_PALN
 @script:

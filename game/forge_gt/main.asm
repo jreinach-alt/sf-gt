@@ -635,7 +635,15 @@ fgt_music_far:
 :   .a8
     .i16
     lda a:US_MST
-    bne @going
+    beq :+
+    rep #$20
+    .a16
+    jsl title::leaving_far              ; the title goes on while it leaves
+    sep #$20
+    .a8
+    bra @going
+:   .a8
+    .i16
     lda #1
     sta a:US_MST
     jsl fgt_song_playing_l              ; no song sounding (the pause holds

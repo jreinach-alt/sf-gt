@@ -104,6 +104,73 @@ tick_far:
 @title:
     .a16
     .i16
+    jsr title_play
+    jsr title_code_tick
+    lda z:ES_INP_PRESS
+    and #(JOY_START | JOY_A | JOY_B)
+    beq @stay
+    sep #$20
+    .a8
+    lda #SFX::menu_select
+    jsl tad_sfx_l
+    lda f:US_CODE_LONG                  ; a DEBUG session: straight to HOME,
+    beq @file                           ; on a career the menu makes for it
+    lda #FGT_PAGE_HOME                  ; (menu.asm mn_debug_enter): DRIVERS
+    bra @page                           ; and NEW DRIVER are never shown
+@file:
+    .a8
+    .i16
+    lda #FGT_PAGE_FILE                  ; whose career? (the menu's FILE page)
+@page:
+    .a8
+    .i16
+    sta f:US_PAGE_LONG
+    lda #FGT_CONFIRM                    ; the confirm plays out before the
+    sta f:US_MDLY_LONG                  ; music's fade starts (main.asm)
+    jsl title_switch_l                  ; SM_SWITCH "TITLE", "MENU"
+    rep #$20
+    .a16
+@stay:
+    .a16
+    .i16
+    rtl
+
+; leaving_far: the settled title while START's sound and the music's fall play
+; out and the screen fades (scene_mgr's phase 1: the scene's tick has stopped).
+; The evening, the prompt and the effects go on: a train that stood still at
+; full brightness for most of a second is seen. No key is read.
+; CONTRACT leaving_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      if the title is fading out, a frame of it, but for its keys
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  once a frame from the music's tick, on a transition already going
+;   tail:     rtl
+leaving_far:
+    .a16
+    .i16
+    lda z:ES_SM_CTL                     ; scene now, and (high byte) next
+    and #$00FF
+    cmp #::FGT_SCENE_TITLE
+    bne :+
+    lda z:ES_SM_CTL + 2
+    and #$00FF
+    cmp #1                              ; fading out
+    bne :+
+    lda f:US_MDLY_LONG                  ; START's own frame, with the music
+    and #$00FF                          ; still coming up: the tick has run
+    cmp #FGT_CONFIRM
+    beq :+
+    jsr fgev_clock
+    jsr title_play
+:   .a16
+    .i16
+    rtl
+
+; title_play: a frame of the settled title, but for its keys. In/out A16 I16.
+title_play:
+    .a16
+    .i16
     jsr fgev_tick
     lda z:US_BLINK                      ; the effects, with the prompt's state
     cmp #40                             ; this frame (on for blink 0..39)
@@ -137,35 +204,7 @@ tick_far:
 :   .a16
     .i16
     sta z:US_BLINK
-    jsr title_code_tick
-    lda z:ES_INP_PRESS
-    and #(JOY_START | JOY_A | JOY_B)
-    beq @stay
-    sep #$20
-    .a8
-    lda #SFX::menu_select
-    jsl tad_sfx_l
-    lda f:US_CODE_LONG                  ; a DEBUG session: straight to HOME,
-    beq @file                           ; on a career the menu makes for it
-    lda #FGT_PAGE_HOME                  ; (menu.asm mn_debug_enter): DRIVERS
-    bra @page                           ; and NEW DRIVER are never shown
-@file:
-    .a8
-    .i16
-    lda #FGT_PAGE_FILE                  ; whose career? (the menu's FILE page)
-@page:
-    .a8
-    .i16
-    sta f:US_PAGE_LONG
-    lda #FGT_CONFIRM                    ; the confirm plays out before the
-    sta f:US_MDLY_LONG                  ; music's fade starts (main.asm)
-    jsl title_switch_l                  ; SM_SWITCH "TITLE", "MENU"
-    rep #$20
-    .a16
-@stay:
-    .a16
-    .i16
-    rtl
+    rts
 
 ; --- the code ---------------------------------------------------------------
 ; Ten presses on the title, each alone in its frame: the five gears of an H

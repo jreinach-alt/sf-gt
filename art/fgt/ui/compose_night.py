@@ -21,7 +21,7 @@ too many to check in; docs/fgt/design.md section 3, "The title's evening", has
 the command) it also makes
 
   title_train.png   the train's film: one 256 x TRAIN_H strip a frame, one
-                    under the other, indexed 0..15 (15: the lamp at the near
+                    under the other, indexed 0..15 (15: the lamp at either
                     end). Where the car, the line or the LOGO is in front there
                     is no pixel: the train is drawn over everything.
 
@@ -55,7 +55,8 @@ FG_TILES, SKY_TILES = 640, 256
 # dim, and the glow round the brightest
 STARS = [(248, 248, 248), (168, 192, 248), (120, 136, 200), (72, 96, 168)]
 N_STARS = 44
-TRAIN_Y, TRAIN_H = 48, 56
+TRAIN_Y, TRAIN_H = 40, 64
+BORDER = 0.50               # the render's lower border (scene_title_night.py): the train must clear it
 LAMP = 15
 # palette 0: the text's three, then the logo's; colours 5..7 are also the
 # text's GOLD set (the secret code's line): gold, dark, orange
@@ -115,6 +116,41 @@ def do_picture():
                 stars=pick_stars(solid))
 
 
+MID = 49                    # the render in the middle of a pass: the body fills the line, no lamp shows
+
+
+def near_lamp(a):
+    """the lamp at the near end (rendered red): its pixels, core and all."""
+    r, g = a[..., 0].astype(int), a[..., 1].astype(int)
+    return (a[..., 3] > 127) & (r > 200) & (r - g > 28)
+
+
+def far_lamp(a):
+    """the lamp at the far end (rendered white), there while that end crosses:
+    the patch of white nearest the nose's tip. The roof catches the sun as
+    white too, so only the patch counts."""
+    out = np.zeros(a.shape[:2], bool)
+    solid = a[..., 3] > 127
+    if not solid.any():
+        return out
+    white = solid & (a[..., :3].min(-1) > 225)
+    xs = np.nonzero(solid.any(0))[0].max()
+    tip = (int(np.nonzero(solid[:, xs])[0].mean()), int(xs))
+    ys, xw = np.nonzero(white)
+    if not len(ys):
+        return out
+    d = (ys - tip[0]) ** 2 + (xw - tip[1]) ** 2
+    if d.min() > 30 ** 2:
+        return out
+    todo = [(int(ys[d.argmin()]), int(xw[d.argmin()]))]
+    while todo:
+        y, x = todo.pop()
+        if 0 <= y < 224 and 0 <= x < 256 and white[y, x] and not out[y, x]:
+            out[y, x] = True
+            todo += [(y + i, x + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+    return out
+
+
 def do_train(src: Path):
     def load(kind):
         return [np.asarray(Image.open(f).convert("RGBA").resize((256, 224), Image.BOX))
@@ -126,9 +162,9 @@ def do_train(src: Path):
     solid = [(a[..., 3] > 127) & ~touched for a in day]
     keep = [i for i, s in enumerate(solid) if s.any()]
     ys = np.nonzero(np.any(solid, 0).any(1))[0]
+    assert ys.min() > 0 and ys.max() < 224 * (1 - BORDER) - 1, f"the render's border cuts the train: {ys.min()}..{ys.max()}"
     assert ys.min() >= TRAIN_Y and ys.max() < TRAIN_Y + TRAIN_H, (ys.min(), ys.max())
-    lamp = [s & (a[..., 0] > 200) & (a[..., 1] < 200) & (a[..., 0].astype(int) - a[..., 1] > 45)
-            for a, s in zip(day, solid)]
+    lamp = [s & (far_lamp(a) if i < MID - 2 else near_lamp(a) & (i > MID + 2)) for i, (a, s) in enumerate(zip(day, solid))]
     vec = [np.concatenate([Q.to_lab(a[..., :3]), Q.to_lab(b[..., :3])], -1) for a, b in zip(day, night)]
     pts = np.concatenate([v[s & ~l] for v, s, l in zip(vec, solid, lamp)])[::11]
     cen = Q.kmeans(pts, np.ones(len(pts)), 14, iters=30)

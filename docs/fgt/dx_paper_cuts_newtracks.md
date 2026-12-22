@@ -1219,3 +1219,22 @@ PAL; the rival-fade test red with the same assertion as on the base.
   silent build stops when the report differs, though every audio byte is the
   same. Re-export with the patched compiler (`~/toolchains/tad-sf`; its path
   has to be given as `FGT_TAD_COMPILER`) after any change to the regions.
+- **surprise / HIGH — the renderer's own border cut the train's roof off, and
+  every test agreed with it.** `scene_title_night.py` rendered the train
+  inside a border that stopped 8 lines short of the roof at the left edge.
+  The film, the approved preview and the tests' reference picture all came
+  from those renders, so 27 tests and an audit passed; the owner saw it on a
+  console in one look. The new test takes the roof's edge from screenshots
+  alone (it must keep falling from the left edge). After rendering into a
+  border or a crop, check that nothing touches it; `compose_night.py` stops
+  now if something does.
+- **surprise / MEDIUM — a "refuse to start" branch skipped the "stop" branch's
+  clean-up.** The code restarts the sweep's cycle while a sweep runs; with a
+  train due the new cycle was refused, and nothing ended the old sweep: its
+  light stood on the letters and its windows cut the train. When a cycle can
+  be restarted while it runs, test the restart in every phase of it.
+- **clunky / LOW — `Machine` does not expose the emulator's write and execute
+  stamps**, which give the exact line of every PPU write in a VBlank. The
+  audit reached into the library for them; worth a helper.
+- **clunky / LOW — `ab_trace.py record_race` prints nothing until the race is
+  over**, about 18 minutes on a loaded box.

@@ -26,7 +26,7 @@ from the audio CPU's key-ons: tests/fgt_song_probe.py).
   the stars    a sky cell with a star out is another tile: the script writes
                the cell. fgt_title_star.bin: those tiles
   the train    a film. Its sprites stand still (26 16x16 blocks that together
-               cover the line); a film frame is at most 83 tiles for them,
+               cover the line); a film frame is at most 87 tiles for them,
                stored as RUNS out of one bank of tiles: a car length of film
                (nine frames) serves every frame the body fills, and only the
                two noses have tiles of their own. Run backwards it is the same
@@ -80,12 +80,18 @@ PASSES = 6
 TRAIN_AT = 3.4                  # the first pass, seconds into the loop
 FILM_STEP = 2                   # frames of picture a film frame
 BLOCKS = 26
+LAMP = 15                       # the lamps' colour in the train's palette: the end that leads
+LAMP_LEAD, LAMP_TAIL = 0x6FFF, 0x18FF       # shows white, the end that trails red
+LAMP_TURN = 47                  # ...from this film frame on, either way: no lamp is on screen
 MAX_RUN = 32
 RUN_COST, TILE_COST = 128, 32   # what the allocator charges a VBlank for a transfer and a tile, bytes
 SHOW_COST = 640                 # the frame that sends the second half also turns the sprites over
 MAX_TILES = 53                  # a VBlank's (fgt_title's vblank_bytes_per_frame)
-MAX_RUNS = 40                   # a frame's, so that half of it fits a VBlank...
-NEW_TILE = (1.0, 0.98, 0.9, 0.8, 0.6)       # ...by paying in new tiles: their price in runs, lowered until it does
+MAX_RUNS = 20                   # ...and runs: a frame is written in two...
+VB_COST = 4096                  # ...neither of them dearer than this...
+NEW_TILE = (2.5, 1.5, 1.0, 0.98, 0.9, 0.8, 0.6, 0.4)    # ...and fits by paying in new tiles: their price in runs, lowered until it does
+ROUNDS = 1                      # ...a second time over, with every frame's tiles to choose from
+FILM_TILES = 1024               # the bank: a 32 KB window
 FOLD = 0.007                    # paint this close (Oklab, mean square) is the same tile
 
 
@@ -160,10 +166,9 @@ class Evening:
             out.append(int(w555(lerp(lerp(a, b, u), under, (t - MOON_FADE) / (MOON_OFF - MOON_FADE)))))
         return out
 
-    def train(self, t, back):
+    def train(self, t):
         n = float(mix(t, lambda k: np.array([TRAIN_NIGHT[k]]))[0])
-        w = [int(v) for v in w555(Q.from_lab(self.day * (1 - n) + self.night * n))]
-        return w + [int(w555((248, 248, 216) if back else (248, 56, 48)))]
+        return [int(v) for v in w555(Q.from_lab(self.day * (1 - n) + self.night * n))]
 
 
 def moon_first():
@@ -277,7 +282,9 @@ def train_runs(ev, dest, want):
     Frame by frame from the middle of the pass (the body fills the line there)
     outward, the cheapest way to write the frame: runs of tiles the bank
     holds that are close enough to what is wanted (the outline exact, the
-    paint within FOLD: the renders' noise), or runs of new ones."""
+    paint within FOLD: the renders' noise), or runs of new ones. Then ROUNDS
+    times over again, a frame at a time: what only that frame used is given
+    back and the frame written anew out of all the others' tiles."""
     lut = np.concatenate([np.full((1, 6), 5.0), np.concatenate([ev.day, ev.night], 1), np.full((1, 6), 2.0)])
     N, F = len(dest), len(want)
     vec = np.round(lut[want].reshape(F, N, -1) * 1024).astype(np.int64)   # (integers: no BLAS, one answer)
@@ -286,10 +293,15 @@ def train_runs(ev, dest, want):
         end[i] = i + 1 if i == N - 1 or dest[i + 1] != dest[i] + 1 else end[i + 1]
     bank = np.zeros((MAX_RUN, 8, 8), np.uint8)
     bvec = np.round(np.tile(lut[0], 64) * 1024).astype(np.int64)[None].repeat(MAX_RUN, 0)
+    users = np.zeros(MAX_RUN, int) + 1                      # (the blanks are the clearing's)
     runs = {}
-    for f in sorted(range(F), key=lambda f: (abs(f - 49), f)):
+    order = sorted(range(F), key=lambda f: (abs(f - F // 2), f))
+    for f in order * (1 + ROUNDS):
+        for _d, s, n in runs.get(f, ()):
+            users[s:s + n] -= 1
         v = vec[f]
         ok = ((v ** 2).sum(1)[:, None] + (bvec ** 2).sum(1)[None] - 2 * v @ bvec.T) < FOLD * 64 * 1024 * 1024
+        ok &= users > 0
         reach = np.zeros((N + 1, len(bank) + 1), int)
         for p in range(N - 1, -1, -1):
             reach[p, :-1] = np.where(ok[p], 1 + (reach[p + 1, 1:] if p + 1 < end[p] else 0), 0)
@@ -307,7 +319,7 @@ def train_runs(ev, dest, want):
             while p < N:
                 plan.append((p,) + how[p])
                 p += how[p][1]
-            if len(plan) <= MAX_RUNS:
+            if fits(halves([(dest[p], 0, n) for p, _s, n in plan])):
                 break
         else:
             raise SystemExit(f"title_night: film frame {f} needs {len(plan)} runs")
@@ -317,18 +329,32 @@ def train_runs(ev, dest, want):
                 s = len(bank)
                 bank = np.concatenate([bank, want[f, p:p + n]])
                 bvec = np.concatenate([bvec, v[p:p + n]])
+                users = np.concatenate([users, np.zeros(n, int)])
+            users[s:s + n] += 1
             out.append((dest[p], s, n))
         runs[f] = out
-    assert len(bank) * 32 <= 32768, f"the train's bank is {len(bank)} tiles"
-    return bank, [runs[f] for f in range(F)]
+    at = np.cumsum(users > 0) - 1                           # close the gaps: no run spans one
+    bank = bank[users > 0]
+    if len(bank) > FILM_TILES:
+        raise SystemExit(f"title_night: the train's bank is {len(bank)} tiles, {len(bank) - FILM_TILES} too many")
+    return bank, [[(d, int(at[s]), n) for d, s, n in runs[f]] for f in range(F)]
 
 
-def split(runs):
-    """how many of a frame's runs go in its first VBlank: the even split."""
-    c = [RUN_COST + TILE_COST * n for _d, _s, n in runs]
-    n = [r[2] for r in runs]
-    return min(range(len(runs) + 1), key=lambda k: (
-        max(sum(n[:k]), sum(n[k:])) > MAX_TILES or max(k, len(n) - k) > MAX_RUNS // 2, max(sum(c[:k]), sum(c[k:]) + SHOW_COST)))
+def halves(runs):
+    """a frame's runs in two VBlanks, as even as they come: some runs in a row,
+    and the rest."""
+    cuts = [(runs[i:j], runs[:i] + runs[j:]) for i in range(len(runs)) for j in range(i, len(runs) + 1)
+            if i == 0 or abs(2 * (j - i) - len(runs)) <= 12]
+    return min(cuts, key=lambda c: (not fits(c), dearer(c)))
+
+
+def dearer(hs):
+    a, b = (RUN_COST * len(h) + TILE_COST * sum(n for *_x, n in h) for h in hs)
+    return max(a, b + SHOW_COST)
+
+
+def fits(hs):
+    return dearer(hs) <= VB_COST and all(len(h) <= MAX_RUNS and sum(n for *_x, n in h) <= MAX_TILES for h in hs)
 
 
 def blanks(at):
@@ -384,15 +410,12 @@ def movers():
 # --- the script ------------------------------------------------------------------------
 def script(ev, cells, star_events, sky_map):
     """([(step, where, what)], the words the evening starts with)."""
-    ps = passes()
-
     def look(u):
         t = seconds(u)
         bg = ev.bg(t)
-        k = sum(u >= p - 40 for p in ps) - 1        # the pass whose lamp is due: set before it comes
         out = {i: int(w) for i, w in enumerate(bg)}
         out.update({C_MOON + i: w for i, w in enumerate(ev.moon(t, bg))})
-        out.update({C_TRAIN + 1 + i: w for i, w in enumerate(ev.train(t, k % 2 == 1))})
+        out.update({C_TRAIN + 1 + i: w for i, w in enumerate(ev.train(t))})
         return out
     steps = range(-(-UNITS // DUE))
     start = state = look(0)
@@ -477,7 +500,7 @@ def build(adir: Path):
         obj[16:32, k * 16:k * 16 + 16] = sun[y:y + 16, x:x + 16]
     part("FGEV_O_DISC", U.encode_tiles(U.cut_tiles(obj), 4))
     part("FGEV_O_STAR", U.encode_tiles(stars, 4))
-    part("FGEV_O_PAL", w16([start[C_TRAIN + 1 + i] for i in range(15)]))
+    part("FGEV_O_PAL", w16([start[C_TRAIN + 1 + i] for i in range(14)] + [LAMP_LEAD]))
     part("FGEV_O_CELL", w16(cells))
     part("FGEV_O_BLOCK", b"".join(w16([x | (y << 8), block_tile(b)]) for b, (x, y) in enumerate(blocks)))
     part("FGEV_O_PASS", w16(passes()))
@@ -497,8 +520,8 @@ def build(adir: Path):
             body.extend(w16([t * 32 | (n - 1)]))
             at = d + n
     for r in runs:
-        half(r[:split(r)])
-        half(r[split(r):])
+        for h in halves(r):
+            half(h)
     half(blanks([d for d in sorted(places(blocks).values()) if d not in dest]))
     offs.append(len(body))
     at = len(blob) + len(offs) * 2
@@ -508,12 +531,13 @@ def build(adir: Path):
     part("FGEV_O_SCRIPT", b"".join(bytes([w]) + w16([v]) for _b, w, v in events))
     eq["FGEV_O_END"] = len(blob)
     files["fgt_evening.bin"] = bytes(blob)
-    hv = [h for r in runs for h in (r[:split(r)], r[split(r):])]
+    hv = [h for r in runs for h in halves(r)]
     eq.update(FGEV_UNITS=UNITS, FGEV_PAL_FRAMES=PAL_FRAMES, FGEV_DUE=DUE, FGEV_FG_TILES=FG_TILES,
               FGEV_SKY_BASE=SKY_BASE, FGEV_STAR_BASE=STAR_BASE, FGEV_STAR_N0=STAR_AT[1], FGEV_STAR_AT1=STAR_AT[2],
               FGEV_STARS=len(stars), FGEV_CELL0=CELL0, FGEV_C_SUN=C_SUN, FGEV_C_MOON=C_MOON, FGEV_C_TRAIN=C_TRAIN,
               FGEV_BUF_B=BUF_B, FGEV_T_MOON=T_MOON, FGEV_T_SUN=T_SUN, FGEV_BLOCKS=BLOCKS, FGEV_FRAMES=len(runs),
               FGEV_VB_RUNS=max(len(h) for h in hv), FGEV_VB_TILES=max(sum(n for *_x, n in h) for h in hv),
+              FGEV_LAMP_LEAD=LAMP_LEAD, FGEV_LAMP_TAIL=LAMP_TAIL, FGEV_LAMP_TURN=LAMP_TURN,
               FGEV_PASSES=PASSES, FGEV_STEPS=steps, FGEV_SUN0=int(w555(SUN[0])), FGEV_SUN1=int(w555(SUN[1])),
               FGEV_SUN_X=mv[0][2], FGEV_SUN_Y=mv[0][3])
     return dict(files=files, eq=eq, ev=ev, sky_map=sky_map, sky_tiles=sky_tiles, stars=stars, cells=cells, events=events,
@@ -542,7 +566,7 @@ def mover_at(b, u, which):
 def screen(b, u, film=None, step=None):
     """the settled title at unit u as 5-bit RGB (224, 256, 3): the sky, the
     sun and the moon, the foreground, and film frame `film` of the train over
-    it (its lamps as the script has them). Not the prompt, nor fgt_title's
+    it, its lamp the pass's that is due. Not the prompt, nor fgt_title's
     effects. From the art and this tool's own data, not from the ROM."""
     cg, cells = state(b, u // DUE if step is None else step)
 
@@ -571,6 +595,9 @@ def screen(b, u, film=None, step=None):
     pic = np.where((fg % 16 == 0)[..., None], sky, lut[fg])
     if film is not None:
         over = train_picture(b, film)
+        back = (sum(u >= p for p in passes()) - 1) % 2 == 1
+        w = LAMP_LEAD if (film > LAMP_TURN if back else film < LAMP_TURN) else LAMP_TAIL
+        lut[C_TRAIN + LAMP] = (w & 31, (w >> 5) & 31, w >> 10)
         pic = np.where((over > 0)[..., None], lut[C_TRAIN + over.astype(int)], pic)
     return pic
 
@@ -590,12 +617,12 @@ def report(b):
     for k, v in b["files"].items():
         print(f"  {k:26s} {len(v):6d}")
     r = b["runs"]
-    halves = [h for x in r for h in (x[:split(x)], x[split(x):])]
-    cost = [RUN_COST * len(h) + TILE_COST * sum(n for *_x, n in h) for h in halves]
+    hv = [h for x in r for h in halves(x)]
+    cost = [RUN_COST * len(h) + TILE_COST * sum(n for *_x, n in h) for h in hv]
     print(f"  sky {len(b['sky_tiles'])} tiles, stars {len(b['stars'])} in {len(b['cells'])} cells, "
           f"{len(b['events'])} entries, at most {int(np.diff(b['due'], prepend=0).max())} a step, {len(b['movers'])} moves")
     print(f"  train {len(r)} frames, {len(b['bank'])} tiles, {sum(map(len, r))} runs; a VBlank: at most "
-          f"{max(map(len, halves))} runs, {max(sum(n for *_x, n in h) for h in halves)} tiles, {max(cost)} B charged")
+          f"{max(map(len, hv))} runs, {max(sum(n for *_x, n in h) for h in hv)} tiles, {max(cost)} B charged")
 
 
 def main():

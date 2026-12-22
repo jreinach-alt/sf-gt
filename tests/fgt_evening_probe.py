@@ -10,7 +10,8 @@ loop of the evening and 600 frames of the next. Every frame, as the console
 holds them: OAM, CGRAM, the sky's map and the second OBJ name table in VRAM,
 the S-DSP's envelope levels; and the evening's unit, the frame-cost stamp
 (US_LOAD_V, and whether the main loop wrote it in this frame), the effects'
-count and the intro's frame. Written as arrays (the emulator owns stdout).
+count and the intro's frame. And real screenshots of the frames round the
+moon's going ("shot", with their index "shot_at"). Written as arrays (the emulator owns stdout).
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ sys.path.insert(0, str(SUPERFORGE / "tests"))
 
 from fgt_drive import C, MemoryType, O, Session, V, W  # noqa: E402
 import numpy as np  # noqa: E402  (after the machine module)
+from PIL import Image  # noqa: E402
+import frame_geometry as FG  # noqa: E402
 import title_night as TN  # noqa: E402
 
 
@@ -35,8 +38,16 @@ def main() -> int:
         load, m_map = s.at("US_LOAD_V"), s.at("ES_V_FGT_PAN_MAP", "title") * 2
         m_obj = (s.at("ES_V_FGT_TI_CHR", "title") + 256 * 16) * 2
         w0 = s.m.writes(W, load)
-        for _ in range(n):
-            s.m.advance(1)
+        gone = round(TN.MOON_OFF * TN.UNITS / TN.LOOP_S)
+        shots, shot_at, png = [], [], sys.argv[1] + ".png"
+        for f in range(n):
+            u = keep["unit"][-1] if f else 0
+            if gone - 6 <= u <= gone + 6:       # (the capture is the frame's one advance: it holds the frame before)
+                s.m.screenshot(png)
+                shots.append(np.array(Image.open(png).convert("RGB"))[FG.PICTURE_TOP:FG.PICTURE_TOP + 224, :256])
+                shot_at.append(f - 1)
+            else:
+                s.m.advance(1)
             r = s.m.read_bytes
             w = s.m.writes(W, load)
             row = dict(unit=s.m.read_u16(W, tie + 2), wait=s.m.read_u16(W, tie), load=s.m.read_u16(W, load), stamped=w - w0,
@@ -50,7 +61,7 @@ def main() -> int:
     out = {}
     for k, v in keep.items():
         out[k] = np.frombuffer(b"".join(v), np.uint8).reshape(len(v), -1) if isinstance(v[0], bytes) else np.array(v)
-    np.savez_compressed(sys.argv[1], pal=flag, **out)
+    np.savez_compressed(sys.argv[1], pal=flag, shot=np.array(shots), shot_at=np.array(shot_at), **out)
     return 0
 
 
