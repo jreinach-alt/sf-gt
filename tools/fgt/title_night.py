@@ -67,7 +67,7 @@ CELL0 = 192                     # the script's first star cell
 C_SUN, C_MOON = 128 + 16 + 10, 128 + 16 + 12        # OBJ palette 1 (the glints'), its spare end
 C_TRAIN = 128 + 3 * 16          # OBJ palette 3: the intro's until it is over
 SUN = [(248, 232, 176), (248, 248, 232)]
-MOON_ON, MOON_OFF = 18.0, 53.0
+MOON_ON, MOON_FADE, MOON_OFF = 18.0, 46.0, 52.0   # it goes the moment it has faded into the sky
 MOON_CX = 13                    # the moon's centre in its 32x32 (left of the middle: it ends at x 13)
 # the second OBJ name table: a buffer of the train's in each half (128 tiles),
 # and in each half's last two rows, past the train's, four 16x16 of a disc
@@ -153,10 +153,11 @@ class Evening:
         u = (t - 18) / 10
         out = []
         x, y = moon_at(t)
-        i = int(self.sky[int(min(max(y, 0), 223)), int(x)])
-        under = U.bgr555_to_rgb(np.array([bg[i]], "<u2"))[0]
+        yy, xx = np.mgrid[0:224, 0:256]             # the sky it covers, on the whole: one pixel's
+        behind = self.sky[(xx - x) ** 2 + (yy - y) ** 2 <= 121]         # colour left a blank disc there
+        under = U.bgr555_to_rgb(np.array([bg[i] for i in behind.ravel()], "<u2")).mean(axis=0)
         for a, b in (((248, 152, 72), (248, 240, 208)), ((200, 104, 64), (200, 200, 184))):
-            out.append(int(w555(lerp(lerp(a, b, u), under, (t - 46) / 6))))
+            out.append(int(w555(lerp(lerp(a, b, u), under, (t - MOON_FADE) / (MOON_OFF - MOON_FADE)))))
         return out
 
     def train(self, t, back):
