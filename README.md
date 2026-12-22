@@ -45,8 +45,12 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 <td width="50%" align="center"><img src="docs/readme/tune_shop.png" alt="The tune shop previewing a TURBO KIT on the PICO 13" width="100%"><br><sub>The tune shop previews a part before you buy it</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/readme/dirt.png" alt="The PINE RIDGE revisit: a dirt logging road" width="100%"><br><sub>Revisits change the track: here, PINE RIDGE's dirt logging road</sub></td>
+<td width="50%" align="center"><img src="docs/readme/greywall_dam.png" alt="GREYWALL DAM: a concrete road over open water" width="100%"><br><sub>GREYWALL DAM: miss the road and you're in the water</sub></td>
 <td width="50%" align="center"><img src="docs/readme/orbit.gif" alt="After the flag the camera circles the player's car" width="100%"><br><sub>After the flag the camera circles your car</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/readme/seven_arches.png" alt="SEVEN ARCHES: cobbled streets through an old town" width="100%"><br><sub>SEVEN ARCHES, on cobbles</sub></td>
+<td width="50%" align="center"><img src="docs/readme/maple_knot.png" alt="MAPLE KNOT: an autumn road" width="100%"><br><sub>MAPLE KNOT in autumn</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/readme/neon_harbor.png" alt="NEON HARBOR at night, the far road fading into a magenta haze" width="100%"><br><sub>NEON HARBOR at night, with distance fog</sub></td>
@@ -60,10 +64,13 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 
 ## Features
 
-- **Six circuits, each visited twice.** SUNSET BAY, PINE RIDGE, SAKURA RING,
-  NEON HARBOR, RED MESA and GRAND CIRCUIT. Later in the career each one comes
-  back as a harder layout: new chicanes, dirt sections, narrower straights,
-  and GRAND CIRCUIT run the other way round for the Grand Final.
+- **Eleven circuits over twelve events.** SUNSET BAY, PINE RIDGE, SAKURA RING,
+  NEON HARBOR, RED MESA and GRAND CIRCUIT, then RUNWAY 27 (an airport course
+  marked out with cones), ICE MIRROR (a frozen lake), MAPLE KNOT (an autumn
+  road), GREYWALL DAM (a road over open water) and SEVEN ARCHES (cobbled
+  streets). GRAND CIRCUIT comes back the other way round for the Grand Final.
+- **A title screen that lives through an evening.** The sun sets, the moon
+  rises and a high-speed train goes by, in step with the title song.
 - **Eight cars and 23 parts.** Parts raise the stats they promise, up to the
   car's limit, and the difference is something you feel on the track: harder
   pull, shorter stops, more grip.
@@ -84,8 +91,8 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
   OPTIONS.
 - **Three careers** saved on the cartridge's battery, each under the
   driver's initials.
-- **Eleven original songs** and 44 sound effects, including an engine voice
-  for every car.
+- **Seventeen original songs** and more than 40 sound effects, including an
+  engine voice for every car. You can hear rivals as they come near.
 
 ## Controls
 
@@ -136,6 +143,9 @@ Other limits worth knowing:
 - Each career is kept as a single copy on the battery, so a power cut in the
   middle of a save can lose that career.
 
+- With a save from 0.13, the EVENTS page still shows your best finishing place
+  from the old circuit for the five events that have a new one.
+
 The full list is in the [design record](docs/fgt/design.md#8-known-limits).
 
 ## Technical details
@@ -157,8 +167,8 @@ A few things that make it tick:
   vertical blank, your car first, then the nearest one that's out of date.
 - **The race runs at 60 ticks a second on NTSC and PAL alike**, and the two
   give the same race tick for tick.
-- **It's a 6 MB ExHiROM cartridge** so that each revisit track can be its own
-  full world.
+- **It's a 6 MB ExHiROM cartridge** so that each of the twelve track layouts can
+  be its own full world.
 
 Where to read more:
 
