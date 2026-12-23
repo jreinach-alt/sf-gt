@@ -117,6 +117,11 @@ def mark_picture(path, i):
     im = Image.open(path).convert("RGB")
     k = im.width // (V.WIDTH + 2 * MARGIN)
     a = title_grade(im.resize((im.width // k, im.height // k), Image.BOX))[MARGIN:-MARGIN, MARGIN:-MARGIN].astype(float)
+    d = 1 - float(ease(i / 55))                        # it cuts from s15_stop's deep sky: the title's light comes up as the camera turns
+    if d:
+        q = a / 255
+        w = d * ease((q @ [.299, .587, .114] - .16) / .22)[..., None]      # the sky and the glare, not the car or the road
+        a = 255 * (q * (1 - w) + q ** np.array([1.75, 1.45, 1.2]) * w)
     u = float(ease((i - SOFT + 1) / (STILL - SOFT + 1)))
     return np.clip(a * (1 - u) + still * u + .5, 0, 255).astype(np.uint8), np.full(a.shape[:2], u)
 

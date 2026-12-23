@@ -129,7 +129,7 @@ def mark(scale, spp, out):
 
     def pose(t):
         """-> x, y, yaw, pitch, roll, steer. The spin s15_stop cuts on goes on round, nose right to nose left."""
-        u = max(0, min(1, t / end))
+        u = min(1, t / end)                # (before the cut too: its smoke is already in the air)
         w = (1 - u) ** 1.7
         y, x = -15.0 * w, 1.5 * (1 - u) ** 1.6
         yaw = -2 * pi * 2 / 3 * (1 - u) ** 1.45
@@ -150,7 +150,7 @@ def mark(scale, spp, out):
         return x + 1.3 * sin(yaw), y - 1.3 * cos(yaw), .12
     # off the back wheels, away to the right of the picture (the far side would be behind the car)
     for seed, vel, up in ((4, (-.7, -.9, 1.0), 1.5), (5, (-1.7, -1.5, .5), 1.3), (6, (.2, -.5, 1.7), 1.2)):     # three drifts: one alone piles up like a hill
-        F.smoke(n, rear, 60, seed=seed, rgb=(.72, .43, .39), grow=up, vel=vel, alpha=.055, life=1.0, until=2.35)
+        F.smoke(n, rear, 84, seed=seed, rgb=(.72, .43, .39), grow=up, vel=vel, alpha=.055, life=1.0, until=2.35, since=-.95)
     # the camera follows it round onto the title's framing
     cam = sc.camera
     home, q1 = cam.location.copy(), cam.rotation_euler.to_quaternion()
