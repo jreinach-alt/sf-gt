@@ -111,6 +111,31 @@ class Substrate:
                                         # sram_bank ($0000 LoROM; a finite rom
                                         # map overrides: ExHiROM $6000)
     vblank_arm_cost_bytes: int | None = None # None until measured (the multi-queue probe)
+    # scene_mgr's own NMI time (measured.vblank sm_*): the core before the
+    # hook, and the re-arm block's fixed / per-word / per-byte cost, plus the
+    # DRAM refresh once a scanline. 0 = not measured (nothing charged).
+    sm_core_mc: int = 0
+    sm_rearm_fixed_mc: int = 0
+    sm_rearm_word_mc: int = 0
+    sm_rearm_byte_mc: int = 0
+    refresh_mc_per_line: int = 0
+    # The MSU-1 cartridge port window (docs/104). CART I/O, not silicon: the
+    # ports exist only on a cart that carries the chip. The window is literal
+    # in EVERY map's io_allowed (each rail lints every feature file against
+    # its own map); what limits it is OWNERSHIP — writes, $2000/$2001 reads
+    # and $2001 DMA sources need the `MSU1` register name, which in turn
+    # needs the program-wide [[claims.msu1]] occupant (no_literals,
+    # load_feature, check_msu1_exclusivity).
+    msu1_ports: tuple[int, int] = (0x2000, 0x2007)
+    msu1_data_port: int = 0x2001        # the sequential data-read port
+    # The measured band-window DMA rate (docs/105), bytes a line: read from
+    # the frame table HERE, once, so callers do not name a region's table
+    # (tick-lint's tick-substrate rule). None where the substrate lacks it.
+    band_bytes_per_line: int | None = None
+    # GP-DMA errata by channel, {channel: why} (channels.gp_dma_errata):
+    # refused = no GP-DMA claim may use it, unproven = placed there last.
+    gp_dma_refused: dict[int, str] = field(default_factory=dict)
+    gp_dma_unproven: dict[int, str] = field(default_factory=dict)
 
     @property
     def vblank_budget(self) -> int:
@@ -134,6 +159,26 @@ def _measure_or_int(v, where: str) -> int | None:
     if isinstance(v, int):
         return v
     raise SchemaError(f"{where}: expected an integer or 'MEASURE', got {v!r}")
+
+
+GP_DMA_VERDICTS = ("refuse", "unproven")
+
+
+def _gp_dma_errata(channels: dict, verdict: str, where: str) -> dict[int, str]:
+    """{channel: why} for the `channels.gp_dma_errata` rows of one verdict."""
+    out = {}
+    for i, t in enumerate(channels.get("gp_dma_errata", [])):
+        w = f"{where} [[channels.gp_dma_errata]] #{i}"
+        _table(t, w, {"channel": int, "verdict": str, "why": str}, {})
+        if t["verdict"] not in GP_DMA_VERDICTS:
+            raise SchemaError(f"{w}: verdict '{t['verdict']}' not in "
+                              f"{GP_DMA_VERDICTS}")
+        if not 0 <= t["channel"] < channels["count"]:
+            raise SchemaError(f"{w}: channel {t['channel']} out of range "
+                              f"0..{channels['count'] - 1}")
+        if t["verdict"] == verdict:
+            out[t["channel"]] = t["why"]
+    return out
 
 
 def load_substrate(path: str | Path) -> Substrate:
@@ -175,10 +220,19 @@ def load_substrate(path: str | Path) -> Substrate:
             sram_bytes=d["sram"]["bytes"],
             sram_bank=d["sram"]["bank"],
             rom_code_windows=d["rom"].get("code_windows", 1),
+            msu1_ports=tuple(d["msu1"]["ports"]),
+            msu1_data_port=d["msu1"]["data_port"],
+            band_bytes_per_line=frame.get("band_bytes_per_line"),
             vblank_arm_cost_bytes=_measure_or_int(
                 d.get("measured", {}).get("vblank", {})
                  .get("arm_cost_bytes", "MEASURE"),
                 f"{path}: measured.vblank.arm_cost_bytes"),
+            **{k: d.get("measured", {}).get("vblank", {}).get(k, 0)
+               for k in ("sm_core_mc", "sm_rearm_fixed_mc", "sm_rearm_word_mc",
+                         "sm_rearm_byte_mc", "refresh_mc_per_line")},
+            gp_dma_refused=_gp_dma_errata(d["channels"], "refuse", str(path)),
+            gp_dma_unproven=_gp_dma_errata(d["channels"], "unproven",
+                                           str(path)),
         )
     except KeyError as e:
         raise SchemaError(f"{path}: missing substrate key {e}") from None
@@ -322,6 +376,19 @@ REGISTER_FOOTPRINT: dict[str, tuple[int, int]] = {
     # path); the expected user today is [[claims.reg]] on the audio feature —
     # tad-audio.s must be the only $2140-43 writer.
     "APUIO":     (0x2140, WHOLE),
+    # THE B-BUS NULL PORT. $21FF decodes to no PPU/APU/WRAM register; a write
+    # there goes nowhere. It is in this table for ONE published shape: the
+    # 5A22-02 (S-CPU-A) erratum workaround for HDMA onto INIDISP (SNESdev
+    # wiki "Errata": an HDMA to INIDISP with BBAD = $00 can make a later
+    # GP-DMA silently do nothing, DAS left unchanged; "Set BBADn to $ff
+    # instead, and set the transfer pattern to 1. This will cause HDMA to
+    # write to $21ff (nothing) and then $2100 (INIDISP)"). A mode-1 claim
+    # names ["BBUS_NULL", "INIDISP"]; the B-bus address is 8 bits, so BBAD
+    # $FF + 1 wraps to $2100 (bbad_span, _parse_mode). Nobody owns it and
+    # nothing reads it: a gate's owner is never asked to consent to it
+    # (check_reg_ownership skips NULL_PORTS), and no [[claims.reg]] may name
+    # it (load_feature).
+    "BBUS_NULL": (0x21FF, WHOLE),
 
     # ---- CPU-bus registers: claims.reg ONLY (see the B-BUS INVARIANT above) --
     "NMITIMEN":  (0x4200, WHOLE),   # NMI enable + IRQ mode + auto-joypad, all
@@ -363,6 +430,29 @@ REGISTER_FOOTPRINT: dict[str, tuple[int, int]] = {
     # one). One name has nothing to alias. Covers $4202-$4206 (write:
     # WRMPYA/B, WRDIVL/H/B) and $4214-$4217 (read: RDDIV, RDMPY).
     "ALU":       (0x4202, WHOLE),
+    # THE SERIAL JOYPAD PORTS AND THE PORT-2 SELECT LINE (docs/102). $4016
+    # WRITE bit 0 is the strobe that latches EVERY pad on both ports; reading
+    # $4016/$4017 clocks a port's shift registers. A second writer of the
+    # strobe, or a reader that clocks a port mid-protocol, corrupts the
+    # other's bits, so the pair is one resource under one name — the HVIRQ /
+    # ALU precedent. CPU-bus I/O OUTSIDE the $42xx window (substrate
+    # `io_allowed` names $4016-$4017 for exactly this).
+    "JOYSER":    (0x4016, WHOLE),
+    # WRIO: the programmable I/O port. Bit 7 is port 2 pin 6 — the four-pad
+    # adapter's slot-select line AND the PPU H/V-counter latch enable
+    # (a 1->0 edge latches the counters; $2137 latches only while it is 1).
+    # Bit 6 is port 1 pin 6. Write-only, so one owner.
+    "WRIO":      (0x4201, WHOLE),
+    # THE MSU-1 PORT BLOCK (docs/104). Cartridge I/O on the A bus, $2000-$2007
+    # in banks $00-$3F/$80-$BF. Writes: $2000-$2003 the 32-bit data seek
+    # pointer (the $2003 write commits it), $2004-$2005 the audio track (the
+    # $2005 write loads it), $2006 volume, $2007 play/repeat control. Reads:
+    # $2000 status, $2001 the sequential data port, $2002-$2007 the ID
+    # string. ONE name for the block, the JOYSER/APUIO precedent: the seek
+    # pointer and the track number are multi-write latches, so a second
+    # writer anywhere in the block corrupts the first's half-written value,
+    # and the chip has ONE seek pointer and ONE playing track.
+    "MSU1":      (0x2000, WHOLE),
 }
 
 PPU_REGISTERS = frozenset(REGISTER_FOOTPRINT)
@@ -409,6 +499,10 @@ REGISTER_SPANS: dict[str, tuple[tuple[int, int], ...]] = {
     "ALU":   ((0x4202, 0x4206), (0x4214, 0x4217)),
     # HTIMEL/H + VTIMEL/H: one timer, one IRQ line (see HVIRQ above)
     "HVIRQ": ((0x4207, 0x420A),),
+    # the strobe-write port and the port-2 data port (see JOYSER above)
+    "JOYSER": ((0x4016, 0x4017),),
+    # the whole MSU-1 block, one chip (see MSU1 above)
+    "MSU1": ((0x2000, 0x2007),),
 }
 
 
@@ -431,6 +525,9 @@ def register_covering_names(port: int) -> tuple[str, ...]:
 
 # Names a DMA transfer may target: the B bus only. claims.reg accepts every
 # name in the footprint; claims.hdma / claims.dma_init accept this subset.
+# Register names that drive no hardware (see BBUS_NULL above).
+NULL_PORTS = frozenset({"BBUS_NULL"})
+
 B_BUS_REGISTERS = frozenset(
     n for n, (port, _) in REGISTER_FOOTPRINT.items()
     if B_BUS_LO <= port <= B_BUS_HI)
@@ -448,11 +545,26 @@ B_BUS_REGISTERS = frozenset(
 DMAP_MODE_SPAN = {0: 1, 1: 2, 2: 1, 3: 2, 4: 4, 5: 2, 6: 1, 7: 2}
 
 DMAP_INDIRECT = 0x40
+DMAP_FIXED = 0x08       # bit 3: A-bus address does not step (a port source)
+
+# claims.hdma `source` values -> the occupant class that supplies the port.
+# Only the GP-DMA phases (vblank, blank) may name one: an HDMA table walk
+# steps its A-bus address by construction, so it cannot read a port
+# (docs/104, docs/105).
+DMA_SOURCES = {"msu1_data": "msu1"}
 
 # active  — HDMA drives the port every scanline of the band: EXCLUSIVE.
 # vblank  — serialised NMI-hook queue entries: shared by construction.
-# (claims.dma_init declares the third phase, forced_blank; see DmaInitClaim.)
-HDMA_PHASES = ("active", "vblank")
+# blank   — GP-DMA fired from a scanline IRQ inside the FORCED-BLANK BANDS of
+#           the active display (docs/105: a letterbox whose bands carry VRAM
+#           traffic). Serialised like vblank (one IRQ handler fires them one
+#           after another), so the registers are shared — but it runs WHILE
+#           the scene's HDMA channels run, so its channel number may not be
+#           any active-phase claim's (fullsnes: "Do not use channels for
+#           GP-DMA which are activated as H-DMA in HDMAEN"); see
+#           _phases_collide in allocate.py.
+# (claims.dma_init declares the fourth phase, forced_blank; see DmaInitClaim.)
+HDMA_PHASES = ("active", "vblank", "blank")
 
 
 def register_ports(names) -> dict[int, int]:
@@ -466,8 +578,10 @@ def register_ports(names) -> dict[int, int]:
 
 def bbad_span(bbad: int, mode: int) -> tuple[int, ...]:
     """The consecutive B-bus ports a (BBAD, DMAP mode) pair actually drives."""
-    base = 0x2100 | (bbad & 0xFF)
-    return tuple(base + i for i in range(DMAP_MODE_SPAN[mode & 0x07]))
+    # The B-bus address is 8 bits: BBAD + i wraps from $21FF to $2100
+    # (the S-CPU-A INIDISP workaround's span, BBUS_NULL above).
+    return tuple(0x2100 | ((bbad + i) & 0xFF)
+                 for i in range(DMAP_MODE_SPAN[mode & 0x07]))
 
 
 def _parse_registers(t: dict, w: str, key: str = "registers") -> tuple[str, ...]:
@@ -545,7 +659,10 @@ def _parse_mode(t: dict, w: str, regs: tuple[str, ...]) -> int:
             f"the register list must agree — they are two halves of one claim "
             f"about which ports the transfer touches.")
     ports = [REGISTER_FOOTPRINT[r][0] for r in regs]
-    want = [ports[0] + i for i in range(span)]
+    # B-bus ports wrap at 8 bits ($21FF + 1 = $2100, BBUS_NULL above)
+    want = [0x2100 | ((ports[0] + i) & 0xFF)
+            if B_BUS_LO <= ports[0] <= B_BUS_HI else ports[0] + i
+            for i in range(span)]
     if ports != want:
         raise SchemaError(
             f"{w}: registers {list(regs)} are at ports "
@@ -646,6 +763,49 @@ class HdmaClaim:
     mode: int = 0             # DMAP transfer mode (bits 0-2); span must match
                               # len(registers) — see DMAP_MODE_SPAN
     indirect: bool = False    # DMAP bit 6: table holds pointers, data in DASB
+    # The A-bus SOURCE class (docs/104). "" = ordinary memory (ROM/WRAM), the
+    # address the code supplies. "msu1_data" = the MSU-1 data port $2001: a
+    # VBlank GP-DMA that STREAMS from the cartridge. That source is a PORT,
+    # so the transfer must hold the A-bus address FIXED (DMAP bit 3) — the
+    # bit is derived here rather than narrated at the write site — and it is
+    # legal only in a composition that declares the MSU-1 occupant.
+    source: str = ""
+    # gate_of: the name of the [[claims.reg]] that OWNS this claim's
+    # registers, when that owner has consented (RegClaim.gates) to a
+    # per-scanline GATE over its value (docs/105). The one live shape is the
+    # forced-blank letterbox: scene_mgr owns INIDISP (brightness + forced
+    # blank, committed every NMI) and `blank_bands` drives INIDISP per line
+    # with an INDIRECT table whose picture band points AT scene_mgr's own
+    # INIDISP shadow — so the owner's value (its fades) still reaches every
+    # shown line, and the bands above and below read forced blank. Without
+    # this the transfer meets the owner in check_reg_ownership as an
+    # ordinary overwriter and refuses, which is right for every transfer
+    # that does NOT carry the owner's value through. Active phase and
+    # indirect only: the pointers are what let a band carry the owner's
+    # live shadow instead of a copy that goes stale.
+    gate_of: str = ""
+    own_channel: bool = False  # vblank only: never time-share a channel an
+                               # ACTIVE claim (HDMA) uses in this scene, so
+                               # the GP-DMA clobbers no HDMA register and the
+                               # NMI core's re-arm can stop at the last HDMA
+                               # channel (ES_SM_HDMA_REARM_BYTES)
+    # prearmed_gpdma: an ACTIVE-phase claim whose channel is NOT run by HDMA
+    # but pre-armed in the sm_hdma register shadow as a GP-DMA (A1T -> a
+    # staged block, DAS = its byte count) and fired by an MDMAEN write during
+    # the picture (a seam IRQ: sit_cam, shg_cam). Each fire leaves DAS at 0;
+    # scene_mgr's per-frame re-arm writes DAS back from the shadow, which it
+    # does on every channel EXCEPT an indirect HDMA channel (whose DAS is
+    # HDMA's live data address). Declaring it is what lets the allocator
+    # refuse a channel number that is indirect HDMA in one scene and a
+    # pre-armed GP-DMA in another: the re-arm is one code path for every
+    # scene and cannot both write and spare that channel's DAS.
+    prearmed_gpdma: bool = False
+
+    @property
+    def gp_dma(self) -> bool:
+        """Is this claim's channel fired by MDMAEN ($420B), not run by HDMA?
+        Any phase but `active`, so a phase added later counts by default."""
+        return self.phase != "active" or self.prearmed_gpdma
 
     @property
     def bbad(self) -> int:
@@ -659,8 +819,10 @@ class HdmaClaim:
 
     @property
     def dmap(self) -> int:
-        """The full DMAP byte: transfer mode + indirect flag (A->B)."""
-        return (self.mode & 0x07) | (DMAP_INDIRECT if self.indirect else 0)
+        """The full DMAP byte: transfer mode + indirect flag (A->B), and the
+        fixed-A-bus bit for a port source (docs/104)."""
+        return ((self.mode & 0x07) | (DMAP_INDIRECT if self.indirect else 0)
+                | (DMAP_FIXED if self.source else 0))
 
 
 @dataclass(frozen=True)
@@ -779,6 +941,14 @@ class RegClaim:
     # must write it. Hence a declared escape rather than a rule with one
     # permanent exception.
     scene_writes_shared: tuple[str, ...] = ()
+    # gates: the subset of `registers` the owner lets ONE declared active-
+    # phase hdma claim per scene GATE per scanline (HdmaClaim.gate_of names
+    # this claim back). The owner's CONSENT, the scene_writes shape: absent
+    # by default, so every existing transfer on an owned port still refuses.
+    # The live instance is sm_display's INIDISP (docs/105) — the forced-blank
+    # letterbox gate reads the owner's shadow through an indirect pointer,
+    # so ownership of brightness stays where it is.
+    gates: tuple[str, ...] = ()
 
 
 # --------------------------------------------------------------------------
@@ -1130,6 +1300,37 @@ class SpcClaim:
 
 
 @dataclass(frozen=True)
+class MsuClaim:
+    """Exclusive occupancy of the MSU-1 cartridge chip (docs/104).
+
+    PRESENCE-ONLY and PROGRAM-WIDE — SpcClaim's shape, for the same reason.
+    The chip holds ONE data seek pointer and ONE playing audio track, and
+    both persist across scene transitions (a song keeps streaming through a
+    scene switch; the seek pointer is wherever the last reader left it). Two
+    features holding the chip in DIFFERENT scenes therefore still corrupt
+    each other — a per-scene reg intersection would pass exactly that
+    composition. check_msu1_exclusivity refuses >1 holder across the game.
+
+    What the claim also buys: the right to hold the `MSU1` register name
+    (load_feature refuses a claims.reg naming `MSU1` without this claim on
+    the same feature, so the register name is program-wide like the
+    occupant), and through it the right to write the port window, read the
+    data port and name it as a DMA source (no_literals polices all three by
+    that ownership; the window itself is in every map's io_allowed). A
+    claims.hdma `source = "msu1_data"` transfer is refused in a game without
+    an occupant. The data file's interior (its layout, its size) is the
+    occupant's own format, the TAD precedent: not modelled here.
+
+    `sound = true` says the occupant plays tracks. The console mutes
+    cartridge sound until something clears the S-DSP's MUTE bit, so
+    check_msu1_sound_path refuses it in a game where nobody holds the sound
+    CPU ([[claims.spc]]).
+    """
+    name: str
+    sound: bool = False
+
+
+@dataclass(frozen=True)
 class RomClaim:
     name: str
     bytes: int
@@ -1275,6 +1476,16 @@ class FeatureDecl:
     video: tuple[VideoClaim, ...] = ()
     offset: tuple[OffsetClaim, ...] = ()
     offset_bands: tuple[OffsetBandsClaim, ...] = ()
+    # ...and the MSU-1 occupant (docs/104), defaulted for the same reason.
+    msu1: tuple[MsuClaim, ...] = ()
+    # docs/105 (audit-1 F5): the bytes this feature's `phase = "blank"`
+    # transfers move a display frame, and the forced-blank band lines its
+    # windows may use. The allocator holds bytes <= lines x the substrate's
+    # measured band rate (frame.ntsc.band_bytes_per_line), per scene.
+    blank_bytes_per_frame: int = 0
+    blank_lines_per_frame: int = 0
+    # NMI CPU time besides the DMA, master clocks (charged at the DMA rate)
+    vblank_cpu_mc: int = 0
 
     def claim_names(self) -> set[str]:
         return {c.name for group in (self.vram, self.dp, self.wram, self.sram,
@@ -1282,7 +1493,7 @@ class FeatureDecl:
                                      self.dma_init, self.rom, self.reg,
                                      self.spc, self.screen, self.blend,
                                      self.video, self.offset,
-                                     self.offset_bands)
+                                     self.offset_bands, self.msu1)
                 for c in group}
 
 
@@ -1383,7 +1594,7 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
             "reg": (list, dict), "spc": (list, dict), "sram": (list, dict),
             "screen": (list, dict), "blend": (list, dict),
             "video": (list, dict), "offset": (list, dict),
-            "offset_bands": (list, dict)})
+            "offset_bands": (list, dict), "msu1": (list, dict)})
 
     vram = []
     for i, t in enumerate(_as_list_of_tables(claims.get("vram", []), where)):
@@ -1528,23 +1739,60 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
         w = f"{where} [[claims.hdma]] #{i}"
         _table(t, w, {"registers": list},
                {"name": str, "channels": int, "band": (str, list), "phase": str,
-                "channel": int, "mode": int, "indirect": bool})
+                "channel": int, "mode": int, "indirect": bool, "source": str,
+                "gate_of": str,
+                "own_channel": bool, "prearmed_gpdma": bool})
         regs = _parse_registers(t, w)
         _reject_non_b_bus(regs, w)
         mode = _parse_mode(t, w, regs)
         phase = t.get("phase", "active")
         if phase not in HDMA_PHASES:
             raise SchemaError(f"{w}: phase '{phase}' not in {HDMA_PHASES}")
+        source = t.get("source", "")
+        if source and source not in DMA_SOURCES:
+            raise SchemaError(f"{w}: source '{source}' is not a known A-bus "
+                              f"port source {sorted(DMA_SOURCES)}; omit the "
+                              f"key for an ordinary memory source")
+        if source and (phase not in ("vblank", "blank")
+                       or t.get("indirect", False)):
+            raise SchemaError(
+                f"{w}: source '{source}' needs phase = \"vblank\" or "
+                f"\"blank\" and a direct transfer. The source is a PORT the "
+                f"transfer reads with its A-bus address held fixed; an HDMA "
+                f"table walk steps that address every line, so it cannot read "
+                f"one (docs/104)")
+        gate_of = t.get("gate_of", "")
+        if gate_of and (phase != "active" or not t.get("indirect", False)):
+            raise SchemaError(
+                f"{w}: gate_of = '{gate_of}' needs phase = \"active\" and "
+                f"indirect = true. A gate drives its port per scanline, and "
+                f"its table's POINTERS are what let the shown band carry the "
+                f"owner's live shadow rather than a stale copy (docs/105)")
         chan = t.get("channel")
         if chan is not None and not (0 <= chan < substrate.channel_count):
             raise SchemaError(f"{w}: pinned channel {chan} out of range "
                               f"0..{substrate.channel_count - 1}")
+        own = bool(t.get("own_channel", False))
+        if own and phase != "vblank":
+            raise SchemaError(f"{w}: own_channel is a vblank-phase GP-DMA's "
+                              f"request (keep off the HDMA channels); phase "
+                              f"'{phase}' owns its channel anyway")
+        prearmed = bool(t.get("prearmed_gpdma", False))
+        if prearmed and (phase != "active" or t.get("indirect", False)):
+            raise SchemaError(
+                f"{w}: prearmed_gpdma needs phase = \"active\" and a direct "
+                f"transfer. It declares a GP-DMA pre-armed from the register "
+                f"shadow (DAS = its byte count) and fired by MDMAEN during the "
+                f"picture (a seam IRQ), never enabled in HDMAEN: the band is "
+                f"where its values own the ports, and GP-DMA has no indirect "
+                f"mode")
         hdma.append(HdmaClaim(
             name=t.get("name", f"{name}_hdma{i if i else ''}"),
             channels=t.get("channels", 1), registers=regs,
             band=_parse_band(t.get("band", "scene"), substrate.visible_lines, w),
             phase=phase, channel=chan, mode=mode,
-            indirect=bool(t.get("indirect", False))))
+            indirect=bool(t.get("indirect", False)), source=source,
+            gate_of=gate_of, own_channel=own, prearmed_gpdma=prearmed))
 
     dma_init = []
     for i, t in enumerate(_as_list_of_tables(claims.get("dma_init", []), where)):
@@ -1568,11 +1816,18 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
         w = f"{where} [[claims.reg]] #{i}"
         _table(t, w, {"registers": list},
                {"name": str, "seed": bool,
-                "scene_writes": list, "scene_writes_shared": list})
+                "scene_writes": list, "scene_writes_shared": list,
+                "gates": list})
         # NO _reject_non_b_bus here on purpose: claims.reg is the one class
         # that may name a CPU-bus register, because it declares a CPU WRITE
         # rather than a transfer target.
         regs = _parse_registers(t, w)
+        null = sorted(set(regs) & NULL_PORTS)
+        if null:
+            raise SchemaError(
+                f"{w}: {null} is the B-bus null port ($21FF): it drives no "
+                f"hardware, so there is nothing to own. It is only a transfer "
+                f"span's first port (the S-CPU-A INIDISP workaround, docs/105)")
         sw = (_parse_registers(t, w, "scene_writes")
               if "scene_writes" in t else ())
         sws = (_parse_registers(t, w, "scene_writes_shared")
@@ -1590,9 +1845,14 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
                            "the shared list says 'and I write it too', which "
                            "is only meaningful about a register scene code "
                            "was permitted to write in the first place")
+        gt = (_parse_registers(t, w, "gates") if "gates" in t else ())
+        _reject_not_subset(gt, regs, w, "gates", "registers",
+                           "a claim can only consent to a gate over a "
+                           "register it holds (docs/105)")
         reg.append(RegClaim(name=t.get("name", f"{name}_reg{i if i else ''}"),
                             registers=regs, seed=bool(t.get("seed", False)),
-                            scene_writes=sw, scene_writes_shared=sws))
+                            scene_writes=sw, scene_writes_shared=sws,
+                            gates=gt))
 
     screen = []
     for i, t in enumerate(_as_list_of_tables(claims.get("screen", []), where)):
@@ -1799,6 +2059,36 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
             f"cannot add anything and reads like a region claim, which this "
             f"deliberately is not.")
 
+    msu1 = []
+    for i, t in enumerate(_as_list_of_tables(claims.get("msu1", []), where)):
+        w = f"{where} [[claims.msu1]] #{i}"
+        # Presence-only, the spc shape (docs/104): the data file and the
+        # tracks are the occupant's own format and are not modelled here.
+        _table(t, w, {}, {"name": str, "sound": bool})
+        msu1.append(MsuClaim(name=t.get("name", f"{name}_msu1{i if i else ''}"),
+                             sound=t.get("sound", False)))
+    if len(msu1) > 1:
+        raise SchemaError(
+            f"{where}: {len(msu1)} [[claims.msu1]] entries — a feature "
+            f"declares the MSU-1 occupancy ONCE; it is presence-only "
+            f"exclusive ownership of the whole chip.")
+    # The `MSU1` register name is the chip's PORTS; [[claims.msu1]] is the
+    # chip. A per-scene reg claim on the ports without the program-wide
+    # occupant would let two features in different scenes both write the
+    # window (each scene's reg intersection passes), and let a game with no
+    # occupant at all write it — the cross-scene corruption
+    # check_msu1_exclusivity exists to stop. So owning the name requires
+    # owning the chip, on the same feature (docs/104 §3).
+    msu_regs = [c.name for c in reg if "MSU1" in c.registers]
+    if msu_regs and not msu1:
+        raise SchemaError(
+            f"{where}: [[claims.reg]] '{msu_regs[0]}' names the `MSU1` "
+            f"register block but this feature does not declare the MSU-1 "
+            f"occupant ([[claims.msu1]]). The ports belong to the chip's one "
+            f"program-wide occupant (one seek pointer, one playing track, "
+            f"both persist across scenes); compose the `msu1` feature and "
+            f"call it rather than writing the window (docs/104 §3).")
+
     rom = []
     for i, t in enumerate(_as_list_of_tables(claims.get("rom", []), where)):
         w = f"{where} [[claims.rom]] #{i}"
@@ -1842,7 +2132,9 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
 
     dma_t = claims.get("dma", {})
     _table(dma_t, f"{where} [claims.dma]", {},
-           {"vblank_bytes_per_frame": int, "vblank_transfers_per_frame": int})
+           {"vblank_bytes_per_frame": int, "vblank_transfers_per_frame": int,
+            "blank_bytes_per_frame": int, "blank_lines_per_frame": int,
+            "vblank_cpu_mc": int})
     vblank_bpf = dma_t.get("vblank_bytes_per_frame", 0)
     # F9 multi-queue model: each queued transfer pays an arm cost. Default is
     # one transfer when the feature moves VBlank bytes at all.
@@ -1853,6 +2145,22 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
     if vblank_tpf and not vblank_bpf:
         raise SchemaError(f"{where} [claims.dma]: vblank_transfers_per_frame "
                           f"without vblank_bytes_per_frame makes no claim")
+    # The CPU time this feature spends in the NMI (its VBlank hook) BESIDES
+    # its DMA, in master clocks: the VBlank budget charges it at the DMA rate
+    # (`[dma] cost_mc_per_byte`), so a composition whose NMI would overrun
+    # VBlank in CPU time, not bytes, is refused too (msu1_fmv2 audit-3 R2,
+    # gsu_v2 audit-3 R4). Measured, not estimated; 0 = not declared.
+    vblank_cpu_mc = dma_t.get("vblank_cpu_mc", 0)
+    if vblank_cpu_mc < 0:
+        raise SchemaError(f"{where} [claims.dma]: vblank_cpu_mc must be >= 0")
+    # docs/105 F5: the band windows' budget. Both or neither: bytes with no
+    # lines cannot be checked, lines with no bytes claim nothing.
+    blank_bpf = dma_t.get("blank_bytes_per_frame", 0)
+    blank_lpf = dma_t.get("blank_lines_per_frame", 0)
+    if bool(blank_bpf) != bool(blank_lpf) or blank_bpf < 0 or blank_lpf < 0:
+        raise SchemaError(f"{where} [claims.dma]: blank_bytes_per_frame and "
+                          f"blank_lines_per_frame are declared together "
+                          f"(both positive) or not at all (docs/105)")
 
     init_t = d.get("init", {})
     _table(init_t, f"{where} [init]", {}, {"zero": list})
@@ -1869,13 +2177,16 @@ def load_feature(path: str | Path, substrate: Substrate) -> FeatureDecl:
                        init_zero=init_zero,
                        screen=tuple(screen), blend=tuple(blend),
                        video=tuple(video), offset=tuple(offset),
-                       offset_bands=tuple(offset_bands))
+                       offset_bands=tuple(offset_bands), msu1=tuple(msu1),
+                       blank_bytes_per_frame=blank_bpf,
+                       blank_lines_per_frame=blank_lpf,
+                       vblank_cpu_mc=vblank_cpu_mc)
 
     names = [c.name for group in (decl.vram, decl.dp, decl.wram, decl.sram,
                                   decl.cgram, decl.oam, decl.hdma,
                                   decl.dma_init, decl.rom, decl.reg,
                                   decl.spc, decl.screen, decl.blend,
-                                  decl.video, decl.offset)
+                                  decl.video, decl.offset, decl.msu1)
              for c in group]
     dupes = {n for n in names if names.count(n) > 1}
     if dupes:
@@ -1978,6 +2289,12 @@ def load_state(path: str | Path) -> StateDecl:
 class SceneDecl:
     id: str
     features: tuple[str, ...]
+    # `vblank_alone`: features whose VBlank work never shares a frame with any
+    # other's in this scene (the scene's NMI hook runs the one OR the other:
+    # GT's opening, whose stream starts only when its emblem's uploads are
+    # over). The VBlank budget is then the dearer of the two groups, not
+    # their sum. The game's hook has to honour it; its tests read the picture.
+    vblank_alone: tuple[str, ...] = ()
 
 
 # The transition styles a `[[edge]]` may declare. THE FIELD IS LOAD-BEARING FOR
@@ -2045,6 +2362,11 @@ class GameManifest:
     # offset each window index is. None = "lorom", window n at bank n,
     # $8000. A finite map (forge_gt's "exhirom_6m") bounds the windows itself.
     rom_map: str | None = None
+    # `[gp_dma_fault_test]`: claim name -> reason, for a ROM whose PURPOSE is
+    # to fire a GP-DMA on a channel the substrate's errata refuse (a console
+    # diagnostic). It lets that claim's own PIN stand; the allocator still
+    # never places one there (allocate.check_gp_dma_pins).
+    gp_dma_fault_test: tuple[tuple[str, str], ...] = ()
 
 
 def load_manifest(path: str | Path) -> GameManifest:
@@ -2053,7 +2375,13 @@ def load_manifest(path: str | Path) -> GameManifest:
         d = tomllib.load(f)
     where = str(path)
     _table(d, where, {"scene": list}, {"globals": list, "edge": list, "rom_windows": int,
-                                       "rom_map": str})
+                                       "rom_map": str, "gp_dma_fault_test": dict})
+    fault_test = d.get("gp_dma_fault_test", {})
+    for k, v in fault_test.items():
+        if not isinstance(v, str) or not v.strip():
+            raise SchemaError(f"{where} [gp_dma_fault_test]: {k} needs the "
+                              f"reason, in words, this ROM fires a GP-DMA on "
+                              f"a channel the hardware errata refuse")
     rom_windows = d.get("rom_windows")
     if rom_windows is not None and rom_windows < 1:
         raise SchemaError(f"{where}: rom_windows must be a positive window count")
@@ -2074,11 +2402,16 @@ def load_manifest(path: str | Path) -> GameManifest:
     scenes = []
     for i, t in enumerate(d["scene"]):
         w = f"{where} [[scene]] #{i}"
-        _table(t, w, {"id": str, "features": list}, {})
+        _table(t, w, {"id": str, "features": list}, {"vblank_alone": list})
         _name_ok(t["id"], w)
         if not all(isinstance(x, str) for x in t["features"]):
             raise SchemaError(f"{w}: features must be a list of feature names")
-        scenes.append(SceneDecl(id=t["id"], features=tuple(t["features"])))
+        alone = t.get("vblank_alone", [])
+        if any(x not in t["features"] for x in alone):
+            raise SchemaError(f"{w}: vblank_alone must name features of this "
+                              f"scene")
+        scenes.append(SceneDecl(id=t["id"], features=tuple(t["features"]),
+                                vblank_alone=tuple(alone)))
     ids = [s.id for s in scenes]
     dupes = {i for i in ids if ids.count(i) > 1}
     if dupes:
@@ -2098,4 +2431,5 @@ def load_manifest(path: str | Path) -> GameManifest:
         edges.append(EdgeDecl(src=t["from"], dst=t["to"], style=t["style"],
                               budget_bytes=t.get("budget_bytes")))
     return GameManifest(globals_=globals_, scenes=tuple(scenes), edges=tuple(edges),
-                        rom_windows=rom_windows, rom_map=rom_map)
+                        rom_windows=rom_windows, rom_map=rom_map,
+                        gp_dma_fault_test=tuple(fault_test.items()))

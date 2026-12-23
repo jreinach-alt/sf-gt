@@ -1270,3 +1270,31 @@ PAL; the rival-fade test red with the same assertion as on the base.
   not the same circuits. Go through `fgt_event_tab`.
 - **clunky / LOW: `docs/dx_paper_cuts.md` is not on this lineage.** Briefs
   name it; the GT entries live in this file.
+
+## The opening: player lane (2026-12-23)
+
+- **surprise / HIGH — a loaded song is not a running driver.** TAD's loader
+  holds the DSP in reset and mute, and after the last byte the driver clears
+  its echo buffer (~15 frames) before it unmutes. The emulator plays the
+  cartridge's sound through a muted DSP, so the first build started its track
+  into silence and sounded right. Read FLG off `SpcDspRegisters`; wait for an
+  acknowledged command, not for `Tad_IsSongLoaded`
+  (`game/forge_gt/msu1/tad_ready.inc`).
+- **surprise / MEDIUM — a capture spends a frame.** `Machine.take_screenshot`
+  advances one frame. `advance(1)` + screenshot in a loop samples every other
+  frame, which would have let a one-frame blink of the emblem through. For
+  "every display frame", capture back to back and advance nothing.
+- **surprise / MEDIUM — sound started in a tick is heard a frame before what
+  the same tick draws.** The tick runs before the display frame its sound is
+  heard with; its picture waits for the next NMI. The hook test found it.
+- **clunky / MEDIUM — `fgtt_put_dec` with no width in Y hangs the scene.** Y
+  is an input the short name does not suggest, and a wild one loops for
+  minutes. A readout "that only prints" still has to be run before a cart.
+- **clunky / MEDIUM — two `make`s in one `build/` corrupt each other's
+  objects** ("Invalid string index in module"). Side-by-side test modules
+  need one build first and a switch that skips the fixture's `make`
+  (`FGT_OPENING_BUILT`).
+- **surprise / LOW — import numpy after the emulator core**, or the core
+  segfaults with no traceback (known; met again in a scratch script).
+- **easy — the allocator found the real shortage.** The race has 1 B of direct
+  page left; the refusal listed every holder, and the fix took minutes.

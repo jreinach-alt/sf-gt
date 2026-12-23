@@ -29,7 +29,28 @@ enter_far:
     .i16
     lda #FGSC_TITLE
     jsr fgsc_load
+.ifdef FGT_MSU1
+    ; settled from its first frame (from the opening, or from the menu): the
+    ; intro's card would be loaded and never seen, and the black between the
+    ; film and the title is as long as this routine
+    sep #$20
+    .a8
+    lda f:US_TBACK_LONG
+    rep #$20
+    .a16
+    beq :+
+    stz z:FS_DIRTY
+    stz z:FS_CARD
+    stz z:FS_S
+    bra :++
+:   .a16
+    .i16
+.endif
     jsr fgsc_card_arm                   ; the intro's card on BG2, CGRAM black
+.ifdef FGT_MSU1
+:   .a16
+    .i16
+.endif
     jsl fgtb_arm_l
     jsr fgev_arm                        ; the evening's art, its clock waiting
     jsr fgti_arm
@@ -47,6 +68,9 @@ enter_far:
     .a16
     jsr fgin_skip
     jsr title_settle
+.ifdef FGT_MSU1
+    jsr title_play                      ; its first frame whole: the prompt too
+.endif
     sep #$20
 @boot:
     .a8
@@ -56,7 +80,9 @@ enter_far:
     .endrepeat
     rep #$20
     .a16
-    stz z:US_BLINK
+.ifndef FGT_MSU1
+    stz z:US_BLINK                      ; (the enhanced build's title_settle has,
+.endif                                  ; and its first frame has counted one)
     stz z:US_CODEI
     sep #$20
     .a8
@@ -106,6 +132,9 @@ tick_far:
     .i16
     jsr title_play
     jsr title_code_tick
+.ifdef FGT_FILMCHECK
+    jsr fc_tick                         ; (the console test build only)
+.endif
     lda z:ES_INP_PRESS
     and #(JOY_START | JOY_A | JOY_B)
     beq @stay
@@ -275,6 +304,10 @@ title_code_tick:
     .a16
     .i16
     rts
+
+.ifdef FGT_FILMCHECK
+.include "film_check.inc"
+.endif
 
 ; --- the near side (bank $80) -------------------------------------------------
 .segment "CODE"

@@ -89,6 +89,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 FAR_SEG = "FARCODE"
+# the enhanced build's third code bank ($FF:0000, engine/features/fgt_msu1_rom):
+# far like FARCODE — DB is 0 there too — and a region of its own (a jsr from
+# one far bank to the other is as wrong as one to $80). Absent from the
+# standard build.
+OPEN_SEG = "BANK190"
 NEAR_SEGS = ("CODE", "RODATA")
 OVERRIDE = re.compile(r";\s*FAR-LINT:\s*ok\s*(?:—|--|:|\s-\s)\s*\S")
 OVERRIDE_BARE = re.compile(r";\s*FAR-LINT:\s*ok\b")
@@ -210,7 +215,7 @@ class Dbg:
         self.allsyms = {d["id"]: d for d in recs["sym"]}
         self.syms = [d for d in recs["sym"] if d.get("type") == "lab" and "seg" in d]
         self._src: dict[str, list[str]] = {}
-        self.far_ids = {sid for sid, s in self.segs.items() if s["name"] == FAR_SEG}
+        self.far_ids = {sid for sid, s in self.segs.items() if s["name"] in (FAR_SEG, OPEN_SEG)}
         self.near_ids = {sid for sid, s in self.segs.items() if s["name"] in NEAR_SEGS}
         self.code_ids = self.far_ids | self.near_ids
         # every segment written to the image is decoded: code also lives in
@@ -395,6 +400,8 @@ class Dbg:
 
     def region(self, sid) -> str:
         """The code a jsr / jmp may reach: one program bank's segments."""
+        if self.segs[sid]["name"] == OPEN_SEG:
+            return OPEN_SEG
         return "far" if sid in self.far_ids else "near" if sid in self.near_ids else str(sid)
 
     def insns_in_line(self, lid):
@@ -429,6 +436,8 @@ class Checker:
         self.far_lo = self.far_hi = 0
         for sid in d.far_ids:
             s = d.segs[sid]
+            if s["name"] != FAR_SEG:
+                continue
             self.far_lo = int(s["start"], 0)
             self.far_hi = self.far_lo + int(s["size"], 0)
         self.calls: dict[tuple[int, str], int] = {}      # (callee, kind) -> a call site
@@ -443,7 +452,7 @@ class Checker:
         return sid is not None and self.d.region(sid) == self.d.region(i.seg)
 
     def region_name(self, i: Insn) -> str:
-        return "FARCODE" if i.far else "ROM0" if i.seg in self.d.near_ids else \
+        return self.d.seg_name(i.seg) if i.far else "ROM0" if i.seg in self.d.near_ids else \
             self.d.seg_name(i.seg)
 
     def flag(self, at, problem, lids=None, weak=False):
@@ -753,6 +762,8 @@ def main(argv=None) -> int:
     detail = ", ".join(f"{s} {sizes.get(s, 0)}" for s in in_rom0)
     print(f"{tag}: ROM0 {used} of {size} B used ({detail}); {free} B free, margin {a.margin}")
     far_used = sizes.get(FAR_SEG, 0)
+    if OPEN_SEG in sizes:
+        print(f"{tag}: {OPEN_SEG} {sizes[OPEN_SEG]} of 32768 B used; {32768 - sizes[OPEN_SEG]} B free")
     if far_size:
         print(f"{tag}: {FAR_SEG} {far_used} of {far_size} B used; {far_size - far_used} B free")
     rc = 0

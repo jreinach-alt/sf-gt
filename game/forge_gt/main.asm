@@ -34,6 +34,13 @@ SF_HDR_MAP_MODE = SF_LD_MAP_MODE
 .include "tad-audio.inc"                ; vendor/tad — the TAD API imports
 .include "tad_audio_enums.inc"          ; GENERATED — Song:: / SFX:: ids
 .import Tad_SongBank: far               ; the audio banks' export: each song's bank
+.ifdef FGT_MSU1
+; THE ENHANCED BUILD (make forge_gt_msu1; docs/fgt/opening_spec.md): the same
+; game with one scene more, the opening, its code in a bank of its own
+; (window 190). Every line of it in this file is under this symbol.
+.include "fgt_open.inc"                 ; GENERATED (tools/fgt/open_fx.py)
+SF_IRQ_VECTOR = fgt_irq
+.endif
 .include "header.inc"
 .include "init.inc"
 .include "sf_asm.inc"
@@ -46,6 +53,10 @@ NMI_STUB:
 ; too; one long jump takes the handler to the FastROM code bank, $80.
 NMI:
     jml fgt_nmi
+.ifdef FGT_MSU1
+fgt_irq:
+    jml opening::mfv2_irq               ; the letterbox bands' windows
+.endif
 
 ; --- fgt_nmi: the NMI, with the direct page it needs -------------------------
 ; The kit's core (sm_nmi_core) reaches its flags through the direct page and
@@ -350,6 +361,10 @@ fgsc_len:
 .include "scenes/title.asm"
 .include "scenes/menu.asm"
 .include "scenes/race.asm"
+.ifdef FGT_MSU1
+.include "tad_ready.inc"
+.include "scenes/opening.asm"
+.endif
 
 ; CONTRACT forge_gt::sm_nmi_hook
 ;   entry:    A8 I16 DB=0
@@ -361,6 +376,21 @@ fgsc_len:
 sm_nmi_hook:
     .a8
     .i16
+.ifdef FGT_MSU1
+    lda z:ES_SM_CTL
+    cmp #FGT_SCENE_OPENING
+    bne @game
+    lda z:opening::US_OLIVE             ; the emblem moves: its OAM. (Never with
+    beq :+                              ; the film's window: game_add.toml)
+    jsr oam_nmi_dma
+:   .a8
+    .i16
+    jsl opening::nmi_far
+    rts
+@game:
+    .a8
+    .i16
+.endif
     jsr oam_nmi_dma
     jsr fgtt_nmi
     lda z:ES_SM_CTL                     ; the running scene
@@ -416,6 +446,21 @@ sm_nmi_hook:
     rts
 
 str_loading:     .asciiz "LOADING"     ; the LOADING card (scenes/menu.asm)
+.ifdef FGT_FILMCHECK
+; (the console test build only: game/forge_gt/msu1/film_check.inc)
+fc_dec_l:
+    .a16
+    .i16
+    jsr fgtt_put_dec
+    rtl
+fc_s_none:  .asciiz "THE FILM DID NOT PLAY"
+fc_s_ok:    .asciiz "FILM CHECK: NO FAULTS"
+fc_s_bad:   .asciiz "FILM CHECK: PROBLEM"
+fc_s_l1:    .asciiz "PICTURES SHOWN"
+fc_s_l2:    .asciiz "SHORT       OUT OF ORDER"
+fc_s_l3:    .asciiz "LATE       SEEK     OVER"
+fc_s_blank: .asciiz "                            "
+.endif
 fgth_s_of6:      .asciiz "/6"
 fgth_s_lap:      .asciiz "LAP  /"
 fgth_s_kmh:      .asciiz "KM/H"
@@ -510,9 +555,16 @@ str_unlocked:  .asciiz "NEXT EVENT UNLOCKED"
 FGT_SCENE_TITLE = 0
 FGT_SCENE_MENU  = 1
 FGT_SCENE_RACE  = 2
+.ifdef FGT_MSU1
+FGT_SCENE_OPENING = 3
+sm_enter_tab: .word .loword(title::enter), .loword(menu::enter), .loword(race::enter), .loword(opening::enter)
+sm_tick_tab:  .word .loword(title::tick),  .loword(menu::tick),  .loword(race::tick), .loword(opening::tick)
+sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::exit), .loword(opening::exit)
+.else
 sm_enter_tab: .word .loword(title::enter), .loword(menu::enter), .loword(race::enter)
 sm_tick_tab:  .word .loword(title::tick),  .loword(menu::tick),  .loword(race::tick)
 sm_exit_tab:  .word .loword(title::exit),  .loword(menu::exit),  .loword(race::exit)
+.endif
 
 .assert US_MSTING < $2000 && US_MST < $2000 && US_MDLY < $2000 && US_MLIN < $2000 && US_MGO < $2000 && US_MCARD < $2000, error, "fgt_music_tick: its state is not in the low work RAM DB 0 reaches"
 .assert US_MLEV < $2000 && US_MVOL < $2000 && US_MWAIT < $2000 && US_SONG_NEXT < $2000 && US_FFAST < $2000, error, "fgt_music_tick: its state is not in the low work RAM DB 0 reaches"
@@ -1858,7 +1910,41 @@ MAIN:
     .a16
     jsl fgsv_rec_boot_far               ; the course records, or their seeds
     ldx #0
+.ifdef FGT_MSU1
+    lda #0
+    sta f:US_OPENT_LONG
+.ifdef FGT_FILMCHECK
+    sta f:US_FCHK_LONG + 14             ; not played; not on screen
+    sta f:US_FCHK_LONG + 16
+.endif
+    jsl opening::ready_far              ; the chip, the film and the track?
+    ldx #0
+    bcs @scene                          ; no: the title and its own intro
+    sep #$20
+    .a8
+    lda #FGT_SCENE_OPENING
+    sta z:ES_SM_CTL
+    lda #Song::title
+    jsr tad_ready                       ; the title's bank, whole, now
+    rep #$20
+    .a16
+    ldx #(FGT_SCENE_OPENING * 2)
     jsr (sm_enter_tab, x)
+    sep #$20
+    .a8
+    jsr tad_up                          ; the DSP is off mute: the cartridge's
+    rep #$20                            ; sound will be heard
+    .a16
+    cli                                 ; (the scene arms its IRQ itself)
+    bra @entered
+@scene:
+    .a16
+    .i16
+.endif
+    jsr (sm_enter_tab, x)
+@entered:
+    .a16
+    .i16
     sep #$20
     .a8
     lda #$81

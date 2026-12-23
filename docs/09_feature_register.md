@@ -669,7 +669,7 @@ with — a timing contract is not a resource claim.
 > are outside it. See `tools/gen_register.py`'s KNOWN LIMIT.
 
 <!-- BEGIN GENERATED: census -->
-**All 209 dirs under `engine/features/` accounted for.** 107 feature &middot; 55 blob &middot; 5 companion &middot; 31 consumer &middot; 11 game_logic.
+**All 214 dirs under `engine/features/` accounted for.** 110 feature &middot; 56 blob &middot; 5 companion &middot; 31 consumer &middot; 12 game_logic.
 
 Generated from the tree by `tools/gen_register.py`; `make register` fails when this block and the tree disagree. Every column here is a fact a `feature.toml` states -- including `role`, which is declared rather than inferred because nothing in the claims distinguishes a blob from a feature. The judgement columns live in §3.1, which is hand-owned.
 
@@ -686,6 +686,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `backdrop` | **feature** | scene | `cgram`, `reg` | &mdash; |
 | `barrel_rom` | **blob** | unused | `rom`&times;2 | &mdash; |
 | `bg_text` | **feature** | scene | `vram`, `cgram`, `reg` | `text_dp`, `font_rom`, `text_chr` |
+| `blank_bands` | **feature** | unused | `wram`, `hdma` | &mdash; |
 | `blend_off` | **feature** | unused | `blend` | &mdash; |
 | `brawler_bg` | **feature** | unused | `vram`&times;2, `cgram`, `dma_init`, `reg` | `brawler_rom` |
 | `brawler_obj` | **consumer** | unused | `vram`&times;2, `cgram`&times;2, `oam`, `dp`, `dma_init`, `reg` | `oam_sprites`, `brawler_rom` |
@@ -713,6 +714,8 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_fx` | **consumer** | unused | `oam`, `wram`&times;2 | `fgt_race`, `fgt_snd`, `fgt_cars`, `fgt_hud`, `oam_sprites` |
 | `fgt_game_rom` | **blob** | unused | `rom` | &mdash; |
 | `fgt_hud` | **consumer** | unused | `cgram`&times;2, `oam`&times;2, `dp`, `wram`, `dma_init` | `fgt_text`, `fgt_text_bg`, `fgt_race`, `fgt_cars`, `oam_sprites`, `fgt_ui_rom`, `fgt_tracks` |
+| `fgt_msu1_rom` | **blob** | unused | `rom` | &mdash; |
+| `fgt_open` | **game_logic** | unused | `vram`, `oam`, `dma_init`, `reg` | `msu1_fmv2`, `fgt_ui_rom` |
 | `fgt_persp` | **feature** | unused | `dp`&times;2, `wram`, `hdma`&times;2, `reg` | `fgt_rom` |
 | `fgt_race` | **game_logic** | unused | `dp`, `reg` | `fgt_persp`, `fgt_stream`, `fgt_floor`, `fgt_rom`, `fgt_game_rom` |
 | `fgt_rom` | **blob** | unused | `rom`&times;6 | &mdash; |
@@ -722,7 +725,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_sky` | **feature** | unused | `vram`&times;2, `cgram`&times;2, `dp`, `wram`, `hdma`&times;4, `dma_init`, `reg`&times;3 | `fgt_tracks`, `fgt_floor` |
 | `fgt_snd` | **consumer** | unused | `dp` | `audio`, `fgt_race`, `region` |
 | `fgt_stream` | **feature** | unused | `dp`&times;2, `wram`&times;3, `hdma`, `dma` | `fgt_tracks`, `fgt_floor`, `fgt_persp` |
-| `fgt_tad_rom` | **blob** | unused | `wram`, `rom`&times;6 | `tad_rom` |
+| `fgt_tad_rom` | **blob** | unused | `wram`, `rom`&times;5 | `tad_rom` |
 | `fgt_text` | **feature** | unused | `dp`, `wram`&times;2, `hdma`, `dma_init`, `dma` | `fgt_ui_rom` |
 | `fgt_text_bg` | **companion** | unused | `vram`&times;2, `reg` | `fgt_text` |
 | `fgt_text_pal` | **companion** | unused | `cgram` | `fgt_ui_rom` |
@@ -789,6 +792,8 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `mode7_persp` | **feature** | scene | `dp`, `wram`, `hdma`&times;2, `reg` | `pose_rom` |
 | `mode7_stream` | **feature** | scene | `dp`&times;2, `wram`&times;3, `hdma`, `dma` | &mdash; |
 | `mosaic` | **feature** | unused | `dp`, `reg` | &mdash; |
+| `msu1` | **feature** | unused | `dp`&times;9, `reg` | &mdash; |
+| `msu1_fmv2` | **feature** | unused | `vram`&times;5, `cgram`, `dp`&times;9, `wram`&times;2, `hdma`&times;3, `reg`&times;2, `dma` | `msu1`, `blank_bands`, `irq` |
 | `oam_sprites` | **feature** | global | `wram`, `hdma`, `dma` | &mdash; |
 | `patrol_bg` | **feature** | unused | `vram`&times;2, `cgram`, `dma_init`, `reg` | `patrol_rom` |
 | `patrol_obj` | **consumer** | unused | `vram`, `cgram`, `oam`&times;3, `dma_init`, `reg` | `oam_sprites`, `patrol_rom` |
@@ -959,6 +964,11 @@ machine-written.
 | `fgt_snd` | **The race's sound scheduler** — the driver takes one queued effect a frame and plays two at once, so the engine note is a ladder of 24 one-grain effects re-queued on a cadence (a tenth of a second on either console), surface loops behind it, cues ahead of it; the flag loads a sting, pause holds the driver. The protocol is the sound designer's (`assets/fgt_audio/README.md`) |
 | `fgt_stream` | **Tile streaming for a torus world into the 128&times;128 Mode 7 map** — as the camera origin moves, the rows and columns entering the window are read from the ROM world (bank-tiled, six worlds) into WRAM and written at their wrapped map position in VBlank, two per axis a frame. The `mode7_stream` idea with a multi-bank, runtime-selected source |
 | `fgt_tad_rom` | `audio` — the second ROM window of `forge_gt`'s audio export (the driver, 28 samples, nine songs and 40 effects run 3.5 KB past one bank; the exporter's loader requires the two banks adjacent) |
+| `blank_bands` | **A forced-blank letterbox: the scene owns black bands above and below its picture** (docs/105 §3). One active-phase INDIRECT HDMA gate on INIDISP whose table writes forced blank ($80) for the top band, then points at scene_mgr's own INIDISP shadow for the picture lines (so the owner's brightness and fades still reach every shown line), then forced blank to the frame's end; it never terminates inside a frame. Declared `gate_of = "sm_display"`, which scene_mgr's `sm_display` consents to (`gates = ["INIDISP"]`) — the one way a scene drives INIDISP per line without writing behind the owner. The bands are VRAM/CGRAM-writable time inside the active display: `msu1_fmv2` streams through them |
+| `msu1` | **The MSU-1 chip: streamed CD-quality audio and a data stream from files beside the ROM** (docs/104). Detects the chip once at boot (the "S-MSU1" ID at `$2002-$2007`); plays track N looping or once with the audio-busy wait before the play bit and the track-missing bit read after it, so a game falls back to its SPC song when the track is absent (`msu1_play` returns C=1); volume (`msu1_volume`) and a per-frame fade (`msu1_fade` + `msu1_tick`); stop; a playing query; and the data seek, blocking (`msu1_seek`) or split into a start and a non-blocking ready check for use inside VBlank (`msu1_seek_start` / `msu1_data_ready`). Every wait is bounded and counts its polls in `ES_MSU_POLLS`; the `MSU1_BUSY_SIM` build reports both busy bits for the first N polls, which is how the waits are proven on an emulator whose busy bits never assert. Holds the program-wide `[[claims.msu1]]` occupant and the port window as the `MSU1` register name |
+| `msu1_fmv2` | **8bpp full-motion video in a forced-blank letterbox, in sync with its soundtrack** (docs/105). 224x144 (16:9 through 8:7 pixels), 256 colours sent with every frame, 30 fps NTSC / 25 fps PAL from two streams in one data file. 32 KB a frame streamed off the MSU-1 data port through three windows a display frame — the bottom band (scanline IRQ, `phase = "blank"`), VBlank (NMI hook) and the top band (scanline IRQ) — double-buffered in 64 KB of VRAM by splitting each frame into a part written while the other buffer shows and a shared part written in the two windows after the old picture's last line, then the palette and the flip before the new picture's first line. The soundtrack starts on frame 0's flip; every later frame goes up on a fixed VBlank count. Needs `blank_bands` + `irq` + the MSU-1 occupant |
+| `fgt_msu1_rom` | `opening` — the code bank of `forge_gt`'s enhanced (MSU-1) build: ROM window 190 ($FF:0000, FastROM), where the MSU-1 driver, the film player and the opening scene are linked (docs/fgt/opening_spec.md) |
+| `fgt_open` | `opening` (game logic, `forge_gt`'s enhanced build) — what the logo needs beside the film player: the emblem's sprite tiles in the VRAM the film leaves free, its eight OAM entries, the enter-time upload, OBSEL and BG2's registers; the scene is `game/forge_gt/msu1/scenes/opening.asm` |
 | `fgt_text` | **A whole text surface** — a 32&times;32 WRAM shadow of BG3 every scene writes with plain stores, uploaded by dirty row, round-robin, eight rows a VBlank, so a full menu repaint lands over four frames and a HUD row rewritten every frame cannot starve the rows behind it. `bg_text`'s one-cell queue is the right tool for a counter; a front end that repaints lists and prices on every cursor move wants this. Global code; the scene hands it its own map base |
 | `fgt_text_bg` | `fgt_text` — the scene-scoped half: the BG3 CHR and map regions and the BG3 registers (global code cannot name a scene-scoped claim) |
 | `fgt_text_pal` | `fgt_text` — the text colours (CGRAM 1..15) for a scene with no front-end image to bring them: the race |

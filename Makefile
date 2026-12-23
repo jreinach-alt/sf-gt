@@ -2232,12 +2232,15 @@ $(FGT_CPROFD)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
 
 forge_gt_coneprof: $(FGT_CPROFD)/forge_gt.sfc
 
-rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
+rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc $(BUILD)/forge_gt_msu1.sfc
 	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
 		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(FGT_CFG) \
 		--margin $(FGT_ROM0_MARGIN) $(foreach r,$(FGT_ROM0_ALSO),--also $(r))
 	@$(PY) tools/fgt/rom0_check.py --label FGT_PROFILE --map $(FGT_PROF)/forge_gt.map \
 		--dbg $(FGT_PROF)/forge_gt.dbg --cfg $(FGT_CFG) \
+		--margin $(FGT_ROM0_MARGIN)
+	@$(PY) tools/fgt/rom0_check.py --label FGT_MSU1 --map $(FGT_MSU)/forge_gt.map \
+		--dbg $(FGT_MSU)/forge_gt.dbg --cfg $(FGT_CFG) --rom $(BUILD)/forge_gt_msu1.sfc \
 		--margin $(FGT_ROM0_MARGIN)
 
 # ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---
@@ -2275,6 +2278,121 @@ $(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data
 
 .PHONY: forge_gt_silent
 forge_gt_silent: $(BUILD)/forge_gt_silent.sfc
+
+# ---- forge_gt_msu1: the ENHANCED build, for cartridges with MSU-1 -----------
+# The same game with the opening scene (docs/fgt/opening_spec.md): the same
+# sources with FGT_MSU1 defined, a manifest that is the game's plus
+# game/forge_gt/msu1/*_add.toml, its own build/ directory. The film and the
+# track (forge_gt_msu1.msu, forge_gt_msu1-1.pcm) go beside the ROM; they are
+# made by art/fgt/film and never committed. Without them, or without the chip,
+# the ROM plays the standard build's intro.
+FGT_MSU      := $(BUILD)/fgt_msu1
+FGT_MSU_ASM  := $(FGT_ASM) $(FGT)/msu1/scenes/opening.asm \
+                $(foreach f,msu1 msu1_fmv2 blank_bands irq,$(wildcard engine/features/$(f)/*.asm))
+FGT_MSU_INC  := $(subst -I $(FGT_MAP) ,-I $(FGT_MSU) -I $(FGT)/msu1 \
+                $(foreach f,msu1 msu1_fmv2 blank_bands irq,-I engine/features/$(f)) ,$(FGT_INC)) -I $(FGT_MAP)
+FGT_MSU_DEFS ?=
+
+$(FGT_MSU)/engine_state_globals.inc $(FGT_MSU)/symbol_map.json &: \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
+		$(wildcard engine/features/*/feature.toml) $(FGT)/game.toml $(FGT)/state.toml \
+		$(FGT)/msu1/game_add.toml $(FGT)/msu1/state_add.toml tools/fgt/msu1_game.py | $(BUILD)
+	$(PY) tools/fgt/msu1_game.py $(FGT) $(FGT_MSU)/game
+	$(PY) allocator/allocate.py --game $(FGT_MSU)/game --features-dir engine/features \
+		--out $(FGT_MSU)
+
+$(FGT_MSU)/fgt_open.inc: tools/fgt/open_fx.py tools/fgt/opening_pack.py tools/fgt/intro_fx.py \
+		tools/msu1_video8.py art/fgt/ui/src/superforge-logo.svg | $(BUILD)
+	mkdir -p $(FGT_MSU)
+	$(PY) tools/fgt/open_fx.py $(FGT_A) $@
+
+$(BUILD)/forge_gt_msu1.sfc: $(BUILD)/forge_gt.sfc $(FGT_MSU_ASM) $(wildcard $(FGT)/msu1/*.inc) \
+		$(FGT_MSU)/engine_state_globals.inc $(FGT_MSU)/fgt_open.inc tools/mdmaen_census.py
+	$(PY) allocator/no_literals.py --map $(FGT_MSU)/symbol_map.json $(FGT_MSU_ASM)
+	$(CA65) $(FGT_MSU_INC) $(FGT_TAD_DEFS) -D FGT_MSU1 $(FGT_MSU_DEFS) --bin-include-dir $(BUILD)/assets \
+		-o $(FGT_MSU)/forge_gt.o $(FGT)/main.asm
+	$(CA65) -g -I $(FGT_MSU) -I vendor/tad $(FGT_TAD_DEFS) \
+		-o $(FGT_MSU)/tad_wrapper.o engine/features/audio/tad_wrapper.asm
+	$(CA65) -g -I $(FGT_MSU) --bin-include-dir $(FGT_BANKX) \
+		-o $(FGT_MSU)/tad_data.o $(FGT_BANKX)/tad_audio_banks.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(FGT_MSU)/forge_gt.map \
+		--dbgfile $(FGT_MSU)/forge_gt.dbg $(FGT_MSU)/forge_gt.o \
+		$(FGT_MSU)/tad_wrapper.o $(FGT_MSU)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	$(PY) tools/mdmaen_census.py $@.part
+	mv -f $@.part $@
+
+# forge_gt_msu1_check: THE CONSOLE TEST BUILD: the enhanced build, and the
+# player's fault totals on the settled title while X + Y + L + R are held
+# (game/forge_gt/msu1/film_check.inc). Never published.
+$(BUILD)/forge_gt_msu1_check.sfc: $(BUILD)/forge_gt_msu1.sfc $(FGT)/msu1/film_check.inc
+	mkdir -p $(BUILD)/fgt_msu1_check
+	$(CA65) $(FGT_MSU_INC) $(FGT_TAD_DEFS) -D FGT_MSU1 -D FGT_FILMCHECK --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/fgt_msu1_check/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(BUILD)/fgt_msu1_check/forge_gt.map \
+		--dbgfile $(BUILD)/fgt_msu1_check/forge_gt.dbg $(BUILD)/fgt_msu1_check/forge_gt.o \
+		$(FGT_MSU)/tad_wrapper.o $(FGT_MSU)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	$(PY) tools/mdmaen_census.py $@.part
+	mv -f $@.part $@
+
+.PHONY: forge_gt_msu1 forge_gt_msu1_check
+forge_gt_msu1_check: $(BUILD)/forge_gt_msu1_check.sfc
+forge_gt_msu1: $(BUILD)/forge_gt_msu1.sfc
+
+# ---- fgt_msu1_proof: MSU-1 from GT's cartridge image, for the console -------
+# The smallest ROM that answers it (game/forge_gt/msu1/proof): the game's map,
+# header, speed and size, its sound driver and title song, the film player in
+# the game's bank for it, and a result screen. It is built FOR a film: the ROM
+# holds sums of that .msu's pictures and compares them with what it reads back
+# out of VRAM and CGRAM. FGT_PROOF_PACK=<base> names the film's files
+# (<base>.msu, <base>-1.pcm); without it a synthetic pack is made.
+FGT_PROOF      := game/forge_gt/msu1/proof
+FGT_PROOF_MAP  := $(BUILD)/fgt_proof
+FGT_PROOF_PACK ?= $(BUILD)/fgt_msu1_proof
+FGT_MSU_FEATS  := msu1 msu1_fmv2 blank_bands irq
+FGT_PROOF_FEATS := scene_mgr input fade bg_text $(FGT_MSU_FEATS)
+FGT_PROOF_ASM  := $(FGT_PROOF)/main.asm $(wildcard $(FGT_PROOF)/scenes/*.asm) \
+                  $(foreach f,$(FGT_PROOF_FEATS),$(wildcard engine/features/$(f)/*.asm))
+FGT_PROOF_INC  := -I $(FGT_PROOF_MAP) -I $(VROM) -I $(FGT_PROOF) -I $(FGT)/msu1 \
+                  $(foreach f,$(FGT_PROOF_FEATS),-I engine/features/$(f)) \
+                  -I vendor/tad -I assets/fgt_audio/export -g
+
+$(BUILD)/fgt_msu1_proof.msu: tools/fgt/opening_pack.py tools/fgt/intro_fx.py tools/msu1_video8.py | $(BUILD)
+	$(PY) tools/fgt/opening_pack.py synthetic $(BUILD)/fgt_msu1_proof.sfc
+
+$(FGT_PROOF_MAP)/engine_state_globals.inc $(FGT_PROOF_MAP)/symbol_map.json &: \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
+		$(wildcard engine/features/*/feature.toml) $(FGT_PROOF)/game.toml \
+		$(FGT_PROOF)/state.toml | $(BUILD)
+	$(PY) allocator/allocate.py --game $(FGT_PROOF) --features-dir engine/features \
+		--out $(FGT_PROOF_MAP)
+
+$(BUILD)/fgt_msu1_proof.sfc: $(FGT_PROOF_ASM) $(wildcard $(FGT)/msu1/*.inc $(FGT_PROOF)/*.inc) \
+		$(FGT_PROOF_MAP)/engine_state_globals.inc $(FGT_PROOF_PACK).msu \
+		$(BUILD)/assets/font_2bpp.bin $(FGT_BANKX)/tad_audio_banks.asm \
+		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc tools/fgt/opening_pack.py \
+		tools/mdmaen_census.py $(FGT_CFG) tools/fgt/exhirom_post.py | $(BUILD)
+	$(PY) allocator/no_literals.py --map $(FGT_PROOF_MAP)/symbol_map.json $(FGT_PROOF_ASM)
+	$(PY) tools/fgt/opening_pack.py sums $(FGT_PROOF_PACK).msu $(FGT_PROOF_MAP)/proof_sums.inc
+	$(CA65) $(FGT_PROOF_INC) $(FGT_TAD_DEFS) --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/fgt_msu1_proof.o $(FGT_PROOF)/main.asm
+	$(CA65) -g -I $(FGT_PROOF_MAP) -I vendor/tad $(FGT_TAD_DEFS) \
+		-o $(FGT_PROOF_MAP)/tad_wrapper.o engine/features/audio/tad_wrapper.asm
+	$(CA65) -g -I $(FGT_PROOF_MAP) --bin-include-dir $(FGT_BANKX) \
+		-o $(FGT_PROOF_MAP)/tad_data.o $(FGT_BANKX)/tad_audio_banks.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(FGT_PROOF_MAP)/proof.map \
+		--dbgfile $(FGT_PROOF_MAP)/proof.dbg $(BUILD)/fgt_msu1_proof.o \
+		$(FGT_PROOF_MAP)/tad_wrapper.o $(FGT_PROOF_MAP)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	$(PY) tools/mdmaen_census.py $@.part
+	mv -f $@.part $@
+
+.PHONY: fgt_msu1_proof
+fgt_msu1_proof: $(BUILD)/fgt_msu1_proof.sfc
 
 # ---- mode7_chamber assets: the four-effect rail ----------------------------
 # The rail's art and its two matrix columns. The floor is AUTHORED from the

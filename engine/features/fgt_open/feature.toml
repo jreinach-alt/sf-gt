@@ -1,0 +1,42 @@
+# fgt_open — SUPERFORGE GT's opening, beside the film player (scene-scoped, the
+# enhanced build's `opening` scene; docs/fgt/opening_spec.md). The scene is
+# game/forge_gt/msu1/scenes/opening.asm; this declares what the logo needs
+# that msu1_fmv2 does not already hold.
+#
+# THE LOGO AND THE FILM SHARE THE SCREEN'S MEMORY IN TIME, not in space. The
+# film claims all of CGRAM and 58,432 B of VRAM, and touches neither the
+# palette nor buffer A before its first picture goes up: picture 0 streams
+# into buffer B and the shared tiles. So until then
+#   the card (its tiles, its two maps) stands in buffer A's tiles
+#                                      (fv2_chr_x), gone before picture 1,
+#   the emblem's and the card's colours stand in the film's CGRAM, replaced by
+#                                      picture 0's in the write that shows it,
+#   the emblem's tiles stand in a claim of their own, below, which nothing of
+#                                      the film's is ever written over.
+# opening.asm derives the first two from the player's emitted symbols and
+# asserts they fit.
+name = "fgt_open"
+role = "game_logic"
+depends = ["msu1_fmv2", "fgt_ui_rom"]
+
+[[claims.vram]]
+name = "fgt_op_obj"
+kind = "raw"             # sprite tiles, rows 5..8 of the second name table of
+words = 0x400            # an OBSEL base of $6000: an obj chr claim is placed on
+at = 0x7500              # an 8K boundary, and the film has them all
+
+[[claims.oam]]
+name = "fgt_op_oam"
+sprites = 8              # the emblem: four discs, the ring's four quadrants
+at = 60                  # where the title's intro has them
+
+[[claims.dma_init]]
+name = "fgt_op_up"
+channel = 0
+registers = ["VMDATAL", "VMDATAH"]
+mode = 1                 # the logo's tiles and maps, at the scene's enter
+
+[[claims.reg]]
+name = "fgt_op_regs"
+registers = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS"]
+scene_writes = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS"]

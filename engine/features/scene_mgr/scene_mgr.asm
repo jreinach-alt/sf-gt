@@ -94,6 +94,27 @@
 SF_SM_DARK = 0
 .endif
 
+; --- SM_INIDISP_SHADOW: the brightness this feature commits, as an ADDRESS ---
+; The one scene_mgr value that a per-scanline gate may read (sm_display's
+; `gates = ["INIDISP"]`, docs/105): a forced-blank letterbox's indirect HDMA
+; table points its picture band HERE, so every shown line carries the fade's
+; live level and only the bands are forced blank. Bank $00 (DP = $0000
+; template-wide, init.inc), so an indirect HDMA's DASB of $00 reaches it.
+; An equate only — no byte of any ROM moves.
+SM_INIDISP_SHADOW = ES_SM_NMI + 1
+; ...and, for a gate that writes two bytes a transfer ($21FF, then INIDISP —
+; the S-CPU-A erratum workaround, docs/105 §3), a PAIR of bytes BOTH equal to
+; the committed value: the workaround asks for equal bytes because the PPU's
+; early read of an INIDISP write latches the bus's previous byte (the $21FF
+; one) for about a dot. The allocator places ES_SM_GATE_PAIR (2 B of DP,
+; bank $00) only when a composition gates INIDISP; sm_nmi_core writes it
+; [v, v] in the same breath as the commit to $2100, so the gate's picture
+; lines carry exactly what this feature committed and it stays the one
+; writer of brightness. Without a gate: neither equate nor write exists.
+.ifdef ES_SM_GATE_PAIR
+SM_INIDISP_PAIR = ES_SM_GATE_PAIR
+.endif
+
 .ifndef SF_SM_CUT
 ; No edge in this composition declares "cut" — the cut path is not assembled.
 ; The allocator emits `SF_SM_CUT = 1` into engine_state_globals.inc (included
@@ -101,10 +122,10 @@ SF_SM_DARK = 0
 SF_SM_CUT = 0
 .endif
 
-; --- sm_hdma_shadow_clear: unprogram every channel in the register shadow ----
-; sm_nmi_core MVNs this whole 128-byte block to $4300 on every armed frame, so
-; a slot NOBODY programmed still reaches the real register file. Two ways a
-; slot ends up unprogrammed, and both are hostile:
+; --- sm_hdma_shadow_clear: unprogram every channel, shadow AND registers ----
+; sm_nmi_core re-arms, every armed frame, the configuration of each channel
+; that carries an active claim in some scene, from this block to $4300 (see
+; the rule there). Two ways a slot ends up unprogrammed, and both are hostile:
 ;
 ;  * At power-on it holds random DRAM garbage (CLAUDE.md rule 5 — RAM is not
 ;  zero at boot on real hardware). An arbitrary DMAP/BBAD/A1T is HDMA
@@ -112,6 +133,17 @@ SF_SM_CUT = 0
 ;  * After a scene it holds the PREVIOUS scene's live HDMA configuration. Any
 ;  later scene that arms a channel number the old scene used inherits that
 ;  scene's registers for it.
+;
+; WITH AN INIDISP GATE COMPOSED (ES_SM_GATED_SCENE) the REGISTERS are cleared
+; too, all eight channels, bytes 0-15: that scene's per-frame re-arm does not
+; copy the whole block (it never touches a channel no active claim uses, and
+; never A2A/NLTR), so this is the one place
+; a channel nothing claims is put back to zero — at power-on ($FF on the
+; emulator, anything on hardware) and after a scene whose GP-DMAs programmed
+; it. Writing working state here is safe: HDMAEN is 0 on both call sites
+; (boot, and the forced-blank switch after `stz $420C`), and line 0's init
+; reloads A2A/NLTR before any channel runs again. The register file then
+; agrees with the declarations, which tests/test_decl_impl_channels.py reads.
 ;
 ; Either way the only thing standing between the stale slot and the PPU is one
 ; HDMAEN bit. Clearing the block at boot AND at every transition makes a stray
@@ -131,14 +163,24 @@ SF_SM_CUT = 0
 ; frame it lands on is a forced-blank switch frame with no other work, and
 ; `make measure` confirms the steady-state per-frame pins are untouched. See
 ; tests/test_scene_mgr_shadow.py::test_measured_cost_of_the_transition_clear.
-; WIDTH-RISK: entry AND exit A16/I16, DB=0 (the MVN destination bank is $00,
-; the block itself lives in $7E and is reached long). Clobbers A and X.
+; (With an INIDISP gate composed the loop clears the registers too: ~146 mc an
+; iteration, ~9,300 mc for the block, 2.6% of a frame.)
+; WIDTH-RISK: entry AND exit A16/I16, DB=0 (the block lives in $7E and is
+; reached long). Clobbers A and X.
+.ifdef ES_SM_GATED_SCENE
+SM_DMA_FILE = $4300 + ES_H_SM_REARM_CH * 16  ; the channel register file
+.endif
 sm_hdma_shadow_clear:
     .a16
     .i16
+    .assert ES_SM_HDMA_SIZE = 128, error, "the clear covers all 8 channels"
     lda #0
     ldx #(ES_SM_HDMA_SIZE - 2)
 :   sta f:ES_SM_HDMA_LONG, x
+.ifdef ES_SM_GATED_SCENE
+    sta a:SM_DMA_FILE, x        ; and the registers themselves (DB=0)
+    ; CHANNEL-LINT: ok — zero UNPROGRAMS every channel (no claim's encoding: HDMAEN is 0 here)
+.endif
     dex
     dex
     bpl :-
@@ -149,7 +191,8 @@ sm_hdma_shadow_clear:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      exactly the declared claims zeroed — the scene id, the
-;             phase, the frame counter and the NMI shadow block. Nothing
+;             phase, the frame counter and the NMI shadow block (and the
+;             INIDISP gate's pair, when the allocator placed one). Nothing
 ;             wider: a zero-fill past the claim would hide a missing
 ;             establishment rather than expose it
 ;   clobbers: A, N, Z
@@ -162,6 +205,9 @@ sm_init:
     stz z:ES_SM_CTL
     stz z:ES_SM_CTL+2
     stz z:ES_SM_NMI
+.ifdef ES_SM_GATE_PAIR
+    stz a:ES_SM_GATE_PAIR       ; the gate's pair = the shadow just zeroed
+.endif
     sep #$20
     .a8
     stz z:ES_SM_NMI+2           ; HDMAEN shadow (claim is 3 B)
@@ -223,8 +269,14 @@ sm_request_cut:
     ; and phase 0 is where the BOOT scene's own fade-in is still ramping. The
     ; mirror of @cut_done's cancel, on the way in.
     stz z:ES_FADE_CTL+1         ; dir = idle
+.ifdef ES_SM_GATED_SCENE
+    ; (GT's opening) no blank armed a frame ahead: @switch asserts it itself,
+    ; in the VBlank its tick starts in, so the last picture stays up one frame
+    ; more and the cut is one black frame shorter
+.else
     lda #$80
     sta z:ES_SM_NMI+1           ; INIDISP shadow = forced blank (NMI commits)
+.endif
     lda #4
     sta z:ES_SM_CTL+2           ; phase = CUT switch (after one more VBlank)
 :   rts
@@ -294,6 +346,11 @@ sm_tick:
     ; ---- phase 2 (and phase 4, the cut): forced blank is on screen; swap
     ;  scenes safely. ONE body, two styles — only the tail differs ------
     ; Long uploads under NMI corrupt VRAM (VMADD clobber) — mask NMI first.
+.ifdef ES_SM_GATED_SCENE
+    lda #$80
+    sta a:$2100                 ; INIDISP: forced blank, NOW (a cut's; a fade's
+                                ;   NMI has committed the same already)
+.endif
     stz a:$4200                 ; NMITIMEN: mask NMI + auto-joypad
     stz a:$420C                 ; HDMAEN off NOW (HDMA runs in forced blank)
     stz z:ES_SM_NMI+2           ; and the shadow (scenes re-arm in enter)
@@ -391,6 +448,14 @@ sm_frame_sync:
     .a16
     rts
 
+
+; the re-arm span's first channel (the allocator's: always channel 0) and its
+; place in the register file and in the shadow
+.ifdef ES_SM_GATED_SCENE
+SM_REARM_REGS = $4300 + ES_H_SM_REARM_CH * 16
+SM_REARM_OFS  = ES_H_SM_REARM_CH * 16
+.endif
+
 ; --- sm_nmi_core: the NMI handler body (game ROM: NMI: jmp sm_nmi_core) -----
 ; WIDTH-RISK: interrupt entry — full push, explicit widths, full restore.
 sm_nmi_core:
@@ -408,13 +473,80 @@ sm_nmi_core:
     pha
     plb                         ; DB = 0 for I/O
     lda z:ES_SM_NMI             ; armed this frame?
+.ifdef ES_SM_GATED_SCENE
+    bne :+                      ; the unrolled re-arm is out of beq's reach
+    jmp @skip
+:   .a8
+.else
     beq @skip
+.endif
     lda z:ES_SM_NMI+1
     sta a:$2100                 ; commit INIDISP shadow (fade / forced blank)
+.ifdef ES_SM_GATE_PAIR
+    sta a:ES_SM_GATE_PAIR       ; the INIDISP gate's picture pair, [v, v]:
+    sta a:ES_SM_GATE_PAIR+1     ;   the committed value, twice (docs/105 §3)
+.endif
     jsr sm_nmi_hook             ; game VBlank work (A8/I16, DB=0)
     .a8
-    ; re-arm the HDMA channel registers from the shadow (a GP-DMA above may
-    ; have time-shared a channel's regs; HDMA re-inits from these at line 0)
+    ; ---- the per-frame HDMA re-arm: the shadow -> $4300 ------------------
+    ; (a GP-DMA above may have time-shared a channel's regs; HDMA re-inits from
+    ; these at line 0.) Two paths:
+    ;
+    ;   every scene without an INIDISP gate: the whole 128-B block, by MVN.
+    ;   The only path of a composition without a gate.
+    ;
+    ;   the scene that holds a gate (ES_SM_GATED_SCENE: blank_bands, docs/105
+    ;   §4): the MVN's ~4.5 lines would run past line 0 and hold the top
+    ;   band's IRQ off, so only that scene's own HDMA channels
+    ;   (ES_SM_REARM_MASK) are written, unrolled: their CONFIGURATION (DMAP,
+    ;   BBAD, A1T, A1B: bytes 0-4, and DASB: 7), DAS too unless the channel is
+    ;   indirect (ES_SM_REARM_DAS_MASK: there DAS is HDMA's live data
+    ;   address), and never A2A / NLTR (8-10), the channel's working state,
+    ;   which line 0's init loads. Never a store that touches byte 8.
+    ;
+    ; (On the lineage msu1_fmv2 comes from, the second path is every scene's
+    ; and the MVN is gone. Here it is the gated scene's alone, so the other
+    ; scenes' NMI costs what it did in the build without the film.)
+.ifdef ES_SM_GATED_SCENE
+    lda z:ES_SM_CTL             ; the running scene
+    cmp #ES_SM_GATED_SCENE
+    bne @whole_block
+    .assert ES_SM_HDMA_REARM_BYTES >= 0 && ES_SM_HDMA_REARM_BYTES <= ES_SM_HDMA_SIZE && (ES_SM_HDMA_REARM_BYTES .mod 16) = 0, error, "re-arm span outside the HDMA shadow"
+    .assert ES_H_SM_REARM_CH = 0, error, "re-arm span must start at channel 0"
+.if ES_SM_HDMA_REARM_BYTES > 0
+    rep #$20
+    .a16
+    .assert (ES_SM_REARM_DAS_MASK & ~ES_SM_REARM_MASK) = 0, error, "a DAS re-arm on a channel that is not re-armed"
+    .repeat ES_SM_HDMA_REARM_BYTES / 16, SMC
+    .if ((ES_SM_REARM_MASK >> SMC) & 1) = 0
+        ; (channel SMC: GP-DMA only in every scene — not re-armed)
+    .elseif (ES_SM_REARM_DAS_MASK >> SMC) & 1
+        .repeat 4, SMW
+            lda f:ES_SM_HDMA_LONG + SM_REARM_OFS + SMC * 16 + SMW * 2
+            sta a:SM_REARM_REGS + SMC * 16 + SMW * 2
+        .endrepeat
+    .else
+        .repeat 3, SMW
+            lda f:ES_SM_HDMA_LONG + SM_REARM_OFS + SMC * 16 + SMW * 2 - SMW / 2
+            sta a:SM_REARM_REGS + SMC * 16 + SMW * 2 - SMW / 2
+        .endrepeat
+    .endif
+    .endrepeat
+    sep #$20
+    .a8
+    .repeat ES_SM_HDMA_REARM_BYTES / 16, SMC
+    .if ((ES_SM_REARM_MASK >> SMC) & 1) && (((ES_SM_REARM_DAS_MASK >> SMC) & 1) = 0)
+        lda f:ES_SM_HDMA_LONG + SM_REARM_OFS + SMC * 16 + 7
+        sta a:SM_REARM_REGS + SMC * 16 + 7
+    .endif
+    .endrepeat
+.endif
+    ; (a span of 0: no scene has an HDMA channel — nothing to re-arm)
+    ; <<< sm_rearm_span
+    bra @rearmed
+@whole_block:
+    .a8
+.endif
     rep #$30
     .a16
     .i16
@@ -426,9 +558,16 @@ sm_nmi_core:
     plb
     sep #$20
     .a8
+.ifdef ES_SM_GATED_SCENE
+@rearmed:
+    .a8
+.endif
     lda z:ES_SM_NMI+2
     sta a:$420C                 ; HDMAEN from shadow
     stz z:ES_SM_NMI             ; frame consumed
+.ifdef ES_SM_GATED_SCENE
+    .assert ES_SM_PREARM_MASK = 0, error, "scene_mgr: a pre-armed GP-DMA in the gated scene needs the unarmed re-arm (not ported)"
+.endif
 @skip:
     .a8
     rep #$20

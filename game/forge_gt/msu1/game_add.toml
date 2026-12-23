@@ -1,0 +1,16 @@
+# What the enhanced (MSU-1) build adds to game/forge_gt/game.toml
+# (tools/fgt/msu1_game.py puts the two together at build time: one game, one
+# manifest, and this).
+globals = ["fgt_msu1_rom", "irq"]
+
+[[scene]]
+id = "opening"
+features = ["msu1", "msu1_fmv2", "fgt_open"]
+# its NMI hook sends the emblem's OAM only while the logo moves, and the
+# stream starts only after that: never both in one VBlank
+vblank_alone = ["msu1_fmv2"]
+
+[[edge]]
+from = "opening"
+to = "title"
+style = "cut"

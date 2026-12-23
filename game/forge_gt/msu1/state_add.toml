@@ -1,0 +1,22 @@
+# What the enhanced (MSU-1) build adds to game/forge_gt/state.toml.
+
+[global]
+opent = "u16"            # ES_SM_FRAME when the opening started the title's song
+                         # (odd: 0 says it did not): the title's evening is on
+                         # the song's clock (fgt_evening.asm)
+                         # TICK: ok — a VBlank count, the song's clock on either console
+fchk = "u16[9]"          # the console test build's copy of the player's checks
+                         # (film_check.inc); nothing else writes or reads it
+                         # TICK: ok — counts of faults and pictures
+
+[scene.opening]
+ost = "u16@dp"           # what the scene is doing: OP_S_*
+oi = "u16@dp"            # the display frame being staged, after beat 0
+                         # TICK: ok — display frames; every time in it is a beat's, per console
+ot0 = "u16@dp"           # ES_SM_FRAME of beat 0's display frame
+onmi = "u16@dp"          # for VBlank: OP_N_*
+os = "u16@dp"            # the card's lines' step
+olv = "u16@dp"           # the card's level * 32
+osong = "u16@dp"         # non-zero: the title's song has started
+olive = "u16@dp"         # non-zero: the emblem's OAM is still being sent
+ot = "u16@dp"            # scratch

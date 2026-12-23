@@ -1,0 +1,379 @@
+"""runtime: ~8 min a console - lockstep; the PAL half runs in child processes.
+
+SUPERFORGE GT's opening, the enhanced (MSU-1) build: logo -> film -> title
+(docs/fgt/opening_spec.md; O1-O8 are its acceptance items).
+
+The film here is a short synthetic pack (tools/fgt/opening_pack.py: picture 0
+the emblem, then lossless pictures; its last one holds until the title), so
+the sequence and its clock are the shipped ones and only the film's length is
+not. FGT_OPENING_PACK=<base> runs the same tests on <base>.msu / -1.pcm.
+
+What is read: the screen (PNG), VRAM, CGRAM, OAM, the S-DSP's registers, and
+the write counts of the PPU's and the MSU-1's ports. A capture spends the
+frame it shows, so captures back to back see every display frame.
+"""
+import hashlib
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SUPERFORGE = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(SUPERFORGE / p) for p in ("vendor", "tools", "tools/fgt")]
+
+from machine import Machine, MemoryType as M  # noqa: E402
+import numpy as np  # noqa: E402  (after the emulator core)
+from PIL import Image  # noqa: E402
+import msu1_video8 as V  # noqa: E402
+import opening_pack as K  # noqa: E402
+import title_night as TN  # noqa: E402
+
+STANDARD_MD5 = "cbd9b6edc0dac20b5f5507b5ed09081f"       # opening_spec.md section 4
+ROM = SUPERFORGE / "build" / "forge_gt_msu1.sfc"
+STD = SUPERFORGE / "build" / "forge_gt.sfc"
+ASSETS = SUPERFORGE / "build" / "assets" / "fgt"
+REGION = os.environ.get("SF_REGION") or "ntsc"
+TITLE, OPENING = 0, 3
+CLEAN_T = 125           # a settled-title frame with no sweep, glint or prompt
+PICTURES = 90
+BLACK_MAX = 2           # display frames of black between the film and the title
+W, REG = M.SnesWorkRam, M.SnesRegister
+# the machine's ports, which no build places: the DSP's FLG, the PPU's OAMADD
+# and VMADD, the MSU-1's play control
+DSP_FLG, OAMADD, VMADD, MSU_PLAY = 0x6C, 0x2102, 0x2116, 0x2007
+
+
+def frame(beat):
+    return K.frame_of(beat, REGION)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def built():
+    os.environ["SF_REGION"] = REGION
+    if os.environ.get("FGT_OPENING_BUILT"):     # several of these side by side:
+        return                                  # one build, made before them
+    r = subprocess.run(["make", "forge_gt_msu1"], cwd=SUPERFORGE, text=True, capture_output=True)
+    assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
+
+
+@pytest.fixture(scope="session")
+def pack(tmp_path_factory, built):
+    d = tmp_path_factory.mktemp("opening")
+    shutil.copy(ROM, d / "gt.sfc")
+    base = os.environ.get("FGT_OPENING_PACK")
+    if base:
+        os.symlink(base + ".msu", d / "gt.msu")
+        os.symlink(base + "-1.pcm", d / "gt-1.pcm")
+    else:
+        K.synthetic(d / "gt.sfc", PICTURES)
+    return d / "gt.sfc"
+
+
+class Run:
+    """a ROM from power-on, read through its own build's symbol map."""
+
+    def __init__(self, rom, tmp, build="fgt_msu1"):
+        self.m, self.tmp = Machine(str(rom)), tmp
+        j = json.loads((SUPERFORGE / "build" / build / "symbol_map.json").read_text())
+        self.sym = {None: {p["sym"]: p["start"] for p in j["globals"]}}
+        for s, v in j["scenes"].items():
+            self.sym[s] = {p["sym"]: p["start"] for p in v["placements"]}
+        self.t0 = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.m.close()
+
+    def at(self, name, scene=None):
+        return self.sym[scene][name]
+
+    def u16(self, name, scene=None, off=0):
+        return self.m.read_u16(W, (self.at(name, scene) & 0x1FFFF) + off)
+
+    def scene(self):
+        return self.m.read_byte(W, self.at("ES_SM_CTL"))
+
+    def phase(self):
+        return self.m.read_byte(W, self.at("ES_SM_CTL") + 2)
+
+    def muted(self):
+        """the DSP's FLG: reset or mute set."""
+        return self.m.read_byte(M.SpcDspRegisters, DSP_FLG) & 0xC0 != 0
+
+    def voices(self):
+        """any of the eight voices with a non-zero envelope (ENVX)."""
+        d = self.m.read_bytes(M.SpcDspRegisters, 0, 128)
+        return any(d[v * 16 + 8] for v in range(8))
+
+    def play_writes(self):
+        return self.m.writes(REG, MSU_PLAY)
+
+    def shot(self):
+        p = self.tmp / "f.png"
+        self.m.take_screenshot(str(p))
+        return np.asarray(Image.open(p).convert("RGB"))[7:231]
+
+    def beat0(self):
+        """to the first frames after the track's start; t0 = the PPU frame
+        count that display frame 0 has."""
+        for _ in range(200):
+            if self.scene() == OPENING and self.u16("US_OST", "opening") == 1:
+                break
+            self.m.advance(1)
+        else:
+            raise AssertionError("the opening never started")
+        now = self.u16("ES_SM_FRAME") - self.u16("US_OT0", "opening")
+        now = now - 65536 if now > 32767 else now
+        self.t0 = self.m.ppu_frame_count() - now
+        return self
+
+    def now(self):
+        return self.m.ppu_frame_count() - self.t0
+
+    def to(self, f):
+        assert self.now() <= f, (self.now(), f)
+        if f > self.now():
+            self.m.advance(f - self.now())
+        return self
+
+
+def lit(a):
+    return a.sum(2) > 0
+
+
+# --- O7, and what the two builds share -------------------------------------------
+def test_the_standard_rom_is_the_one_before_this_work():
+    assert hashlib.md5(STD.read_bytes()).hexdigest() == STANDARD_MD5
+
+
+def test_both_builds_keep_the_battery_the_same():
+    """every battery claim at the same place and size, and the same header:
+    a save made by either build is the other's."""
+    def sram(b):
+        j = json.loads((SUPERFORGE / "build" / b / "symbol_map.json").read_text())
+        return sorted((p["sym"], p["start"], p["size"]) for p in j["globals"] if p["class"] == "sram")
+    assert sram("fgt") and sram("fgt") == sram("fgt_msu1")
+    a, b = STD.read_bytes(), ROM.read_bytes()
+    assert len(a) == len(b)
+    for at in (0xFFC0, 0x40FFC0):
+        assert a[at:at + 0x1C] == b[at:at + 0x1C], "the headers differ"
+
+
+def test_no_general_dma_on_channel_5():
+    r = subprocess.run([sys.executable, "tools/mdmaen_census.py", str(ROM)], cwd=SUPERFORGE,
+                       text=True, capture_output=True)
+    assert r.returncode == 0 and "UNRESOLVED" not in r.stdout, r.stdout
+
+
+# --- O1: the emblem, on every display frame --------------------------------------------
+def test_the_emblem_stands_from_its_stop_through_picture_0(pack, tmp_path):
+    """Every display frame from beat 4 to the second frame of film picture 0,
+    captured: the emblem's own pixels are the emblem's; once the card has gone
+    nothing else is lit; the card did come up between; and the frame picture 1
+    replaces it is the one it is due on. The DSP is off mute when the MSU-1
+    track starts and on every one of those frames."""
+    em = K.emblem_picture()
+    mask = lit(em)
+    stop, film = frame(4), frame(K.LOGO_BEATS)
+    with Run(pack, tmp_path) as r:
+        r.beat0()
+        assert not r.muted(), "the DSP is muted when the track starts"
+        assert r.play_writes() >= 3, "nothing started the track"
+        r.to(stop)
+        card = 0
+        for f in range(stop, film + 2):
+            assert r.now() == f and not r.muted()
+            a = r.shot()
+            win = a[40:184, 16:240]
+            assert (win[mask] == em[mask]).all(), f"display frame {f}: the emblem's pixels changed"
+            extra = int(lit(a).sum() - mask.sum())
+            card = max(card, extra)
+            if f >= film - 6:
+                assert extra == 0, f"display frame {f}: {extra} other pixels lit"
+        assert card > 3000, "the card never came up"
+        assert not (r.shot()[40:184, 16:240] == em).all(), "picture 1 is late"
+
+
+# --- O2: the pictures ---------------------------------------------------------------------
+def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
+    """At every display frame of the film: the buffer on screen and CGRAM hold
+    picture (f - beat 10) / 2 of this console's stream, byte for byte; two
+    captures equal the file's picture in its letterbox; the player's fault
+    totals are zero at the end.
+
+    And what the allocator's `vblank_alone` rests on, on every one of those
+    frames: the top band's IRQ enters on line 1 (nothing held it off), VMADD is
+    written three times (the film's three windows, no other upload), and the
+    OAM address never (the emblem's DMA is over)."""
+    recs = V.read_file(pack.with_suffix(".msu"))[REGION]
+    film, end = frame(K.LOGO_BEATS), frame(K.TITLE_BEAT) - BLACK_MAX - 2
+    with Run(pack, tmp_path) as r:
+        r.beat0().to(film)
+        chr_ = [r.at("ES_V_FV2_CHR_" + c, "opening") * 2 for c in "XYZ"]
+        diag = r.at("ES_FV2_DIAG", "opening") & 0x1FFFF
+        n = min(len(recs), (end - film) // 2)
+        vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
+        for f in range(film, film + 2 * n):
+            k = (f - film) // 2
+            rec = recs[k]
+            buf = chr_[1 - k % 2]               # picture 0 is in buffer B
+            assert r.m.read_bytes(M.SnesVideoRam, buf, V.P1_BYTES) == rec[:V.P1_BYTES], (f, k)
+            assert r.m.read_bytes(M.SnesVideoRam, chr_[2], V.P2_BYTES) == rec[V.P1_BYTES:-512], (f, k)
+            assert r.m.read_bytes(M.SnesCgRam, 0, 512) == V.cgram_of(rec), (f, k)
+            assert not r.muted(), f
+            assert r.m.read_u16(W, diag + 14) == 1, f"display frame {f}: the top band's IRQ was held off"
+            if film < f < film + 2 * n - 4 and f - film not in (42, 43):
+                got = r.m.writes(REG, VMADD) - vm, r.m.writes(REG, OAMADD) - oa
+                assert got == (3, 0), f"display frame {f}: VMADD, OAMADD written {got} times"
+            vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
+            if f - film in (41, 2 * n - 3):
+                a = r.shot()                    # (spends the frame: f + 1 is next)
+                want = np.zeros_like(a)
+                want[40:184, 16:240] = V.render(rec)
+                assert (a == want).all(), f"display frame {f}: the screen is not picture {k}"
+            else:
+                r.m.advance(1)
+        d = struct.unpack("<18H", r.m.read_bytes(W, diag, 36))
+        assert (d[3], d[8], d[12], d[13], d[14], d[16]) == (0,) * 6, d
+        assert d[0] < 224 and 225 <= d[1] < 262 and d[2] <= 40, d
+
+
+# --- O3: the title on beat 126 ---------------------------------------------------------------
+def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
+    """Every display frame round beat 126, captured: the film's last picture,
+    at most BLACK_MAX black frames, then the title, whole on its first frame
+    (the next frame changes nothing but the prompt's glow), on beat 126's
+    display frame +-1. The song's first note (a voice's envelope) comes its
+    lead-in before that, so the hook is on it; the evening's clock starts with
+    the hook."""
+    due = frame(K.TITLE_BEAT)
+    with Run(pack, tmp_path) as r:
+        r.beat0().to(K.song_frame(REGION) - 3)
+        assert not r.voices(), "the title's song sounds before its time"
+        while not r.voices():
+            r.m.advance(1)
+        note = r.now()
+        hook = note + K.SONG_LEAD_S * K.HZ[REGION]
+        assert abs(hook - due) <= 1.5, (note, hook, due)
+        r.to(due - 12)
+        seq = [(r.now(), r.shot()) for _ in range(24)]
+        black = [f for f, a in seq if not lit(a).any()]
+        first = black[-1] + 1
+        assert black == list(range(black[0], first)) and len(black) <= BLACK_MAX, black
+        assert abs(first - due) <= 1, (first, due)
+        t = {f: a for f, a in seq}
+        ys, _ = np.nonzero((t[first] != t[first + 1]).any(2))
+        assert len(ys) < 600 and (not len(ys) or (ys.min() >= 160 and ys.max() <= 182)), \
+            "the title's first frame is not the whole title"
+        # the evening's clock, read back to its unit 0 (a unit a frame on NTSC,
+        # 3681 in 3063 frames on PAL: fgt_evening.asm)
+        u = r.u16("ES_FGT_TIE", "title", 2)
+        assert u > 0, "the evening's clock does not run"
+        start = r.now() - u * (1 if REGION == "ntsc" else 3063 / 3681)
+        print("measured: note", note, "hook", round(hook, 1), "title", first, "due", due,
+              "black", len(black), "evening", round(start, 1))
+        assert abs(start - hook) <= 3, ("the evening's clock", start, hook)
+        assert not r.muted()
+
+
+# --- O5: a press at any moment -------------------------------------------------------------------
+SKIPS = [0.3, 2, 4.6, 6, 8.5, 9.75, 9.96, 10.03, 14, 30, 70, 110, 118.2, 125]
+
+
+@pytest.mark.parametrize("beat", SKIPS, ids=lambda b: f"beat{b:.2f}")
+def test_a_press_goes_straight_to_the_settled_title(pack, tmp_path, beat):
+    """The title is up within 12 frames of the press, the track stopped ($2007
+    written, never again), the song sounding, the DSP never muted; the press
+    does not also leave the title; no frame is missed after; and at a clean
+    frame the screen is the title picture to the pixel."""
+    button = ("start", "a", "b")[SKIPS.index(beat) % 3]
+    with Run(pack, tmp_path) as r:
+        r.beat0().to(frame(beat))
+        w = r.play_writes()
+        r.m.advance(1, pad1={button: True})
+        for _ in range(12):
+            if r.scene() == TITLE and r.phase() == 0:
+                break
+            r.m.advance(1)
+            assert not r.muted()
+        else:
+            raise AssertionError("no title 12 frames after the press")
+        assert r.play_writes() > w, "the track was not stopped"
+        w = r.play_writes()
+        r.m.advance(2)
+        t, f = r.u16("ES_FGT_TI", "title"), r.m.ppu_frame_count()
+        heard = 0
+        while r.u16("ES_FGT_TI", "title") != CLEAN_T:
+            r.m.advance(1)
+            heard += r.voices()
+            assert r.m.ppu_frame_count() - f < 200
+        assert r.m.ppu_frame_count() - f == CLEAN_T - t, "frames were missed on the title"
+        assert heard > 60, "the title's song does not sound"
+        assert r.scene() == TITLE and r.phase() == 0 and r.play_writes() == w and not r.muted()
+        want = TN.screen(TN.build(ASSETS), r.u16("ES_FGT_TIE", "title", 2))
+        bad = np.any((r.shot().astype(int) >> 3) != want, axis=2)
+        assert not bad.any(), f"{bad.sum()} pixels differ from the title picture"
+
+
+# --- O6: nothing to play ----------------------------------------------------------------------------
+@pytest.mark.parametrize("case", ["no-files", "bad-header", "no-track", "empty-region"])
+def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path, case):
+    """VRAM, CGRAM and OAM of the enhanced ROM and of the standard one, equal on
+    every frame from the title scene's first to well past the intro's end, and
+    the screens at a few; no track is started."""
+    d = tmp_path / "e"
+    d.mkdir()
+    shutil.copy(ROM, d / "gt.sfc")
+    if case != "no-files":
+        b = bytearray(pack.with_suffix(".msu").read_bytes()[:V.HDR_BYTES + 65536])
+        if case == "bad-header":
+            b[4] ^= 1
+        if case == "empty-region":
+            struct.pack_into("<H", b, 12 if REGION == "ntsc" else 18, 0)
+        (d / "gt.msu").write_bytes(b)
+        if case != "no-track":
+            shutil.copy(pack.with_name("gt-1.pcm"), d / "gt-1.pcm")
+
+    def trace(rom, build):
+        out, shots = [], []
+        with Run(rom, tmp_path, build) as r:
+            while not (r.scene() == TITLE and r.u16("ES_SM_FRAME") == 1):
+                r.m.advance(1)
+                assert r.m.ppu_frame_count() < 400
+            for k in range(330):
+                if k % 55 == 50:
+                    shots.append(r.shot())
+                    continue
+                out.append(tuple(hashlib.md5(r.m.read_region(x)).hexdigest()
+                                 for x in (M.SnesVideoRam, M.SnesCgRam, M.SnesSpriteRam)))
+                r.m.advance(1)
+            return out, shots, r.play_writes()
+    a, sa, _ = trace(STD, "fgt")
+    b, sb, starts = trace(d / "gt.sfc", "fgt_msu1")
+    diff = [k for k, (x, y) in enumerate(zip(a, b)) if x != y]
+    assert not diff, f"{len(diff)} frames differ, first {diff[:5]}: {a[diff[0]]} / {b[diff[0]]}"
+    assert all((x == y).all() for x, y in zip(sa, sb))
+    assert starts <= 2, "a track was started"
+
+
+# --- O8: PAL ---------------------------------------------------------------------------------------
+@pytest.mark.skipif(REGION == "pal", reason="this is the PAL half")
+@pytest.mark.parametrize("test", [
+    "test_the_emblem_stands_from_its_stop_through_picture_0",
+    "test_every_picture_goes_up_whole_in_order_on_its_frame",
+    "test_the_title_and_its_hook_land_on_beat_126",
+    "test_a_press_goes_straight_to_the_settled_title",
+    "test_without_a_film_it_is_the_standard_intro_frame_for_frame"])
+def test_pal(test):
+    r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
+                        f"{__file__}::{test}"], cwd=SUPERFORGE, text=True, capture_output=True,
+                       env={**os.environ, "SF_REGION": "pal", "FGT_OPENING_BUILT": "1",
+                            "SF_MESEN_HOME": os.environ.get("SF_MESEN_HOME", "/tmp/mesen") + "_pal"})
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]
