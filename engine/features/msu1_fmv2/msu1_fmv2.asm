@@ -415,6 +415,14 @@ fv2_vcount:
     rts
 
 ; --- fv2_show: point BG1 at buffer X (0 = A, 2 = B) ----------------------------
+; CONTRACT fv2_show
+;   entry:    A8 I16 DB=0
+;   exit:     A8 I16
+;   in:       X = the buffer, 0 or 2
+;   out:      BG1SC and BG12NBA name its map and its tiles
+;   clobbers: A, N, Z
+;   assumes:  VBlank or a forced-blank band
+;   tail:     rts
 fv2_show:
     .a8
     .i16

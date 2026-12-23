@@ -29,7 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "vendor"))
 from machine import Machine, MemoryType  # noqa: E402
 
-ROM = ROOT / "build" / "forge_gt.sfc"
+BUILD_NAME = os.environ.get("FGT_BUILD", "forge_gt")     # or forge_gt_msu1 (tests/fgt_drive.py)
+ROM = ROOT / "build" / f"{BUILD_NAME}.sfc"
 ASSETS = ROOT / "build" / "assets" / "fgt"
 W = MemoryType.SnesWorkRam
 N_CARS = 6
@@ -54,7 +55,7 @@ HOME_OPTIONS, HOME_SAVE = 4, 5          # rows of the HOME list
 
 
 def load_map():
-    return json.loads((ROOT / "build/fgt/symbol_map.json").read_text())
+    return json.loads((ROOT / "build" / BUILD_NAME.replace("forge_gt", "fgt") / "symbol_map.json").read_text())
 
 
 def branch_b(rec) -> int:

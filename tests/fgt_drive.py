@@ -28,7 +28,10 @@ from machine import Machine, MemoryType  # noqa: E402
 import geometry as G  # noqa: E402
 import play  # noqa: E402
 
-ROM = SUPERFORGE / "build" / "forge_gt.sfc"
+# FGT_BUILD=forge_gt_msu1 runs a module on the enhanced build (no .msu beside it:
+# the standard intro), read through its own symbol map (play.load_map)
+BUILD_NAME = os.environ.get("FGT_BUILD", "forge_gt")
+ROM = SUPERFORGE / "build" / f"{BUILD_NAME}.sfc"
 ASSETS = SUPERFORGE / "build" / "assets" / "fgt"
 GEN = SUPERFORGE / "build" / "fgt"
 W = MemoryType.SnesWorkRam
@@ -51,7 +54,7 @@ def build() -> None:
     the wrong ROM; the Makefile renames a finished image into place, so a
     load never sees a half-written one."""
     global BUILT_MD5
-    r = subprocess.run(["make", "forge_gt"], cwd=SUPERFORGE,
+    r = subprocess.run(["make", BUILD_NAME], cwd=SUPERFORGE,
                        capture_output=True, text=True)
     assert r.returncode == 0, f"make forge_gt failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
     import hashlib

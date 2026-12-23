@@ -61,6 +61,7 @@ OP_UP_REGS = $4300 + ES_D_FGT_OP_UP_CH * 16
 OP_TRACK  = 1                           ; <rom>-1.pcm
 ; TICK: ok — ticks for the boot's first joypad reads to settle: hardware frames
 OP_SETTLE = 3
+; TICK: ok — display frames of head start for a disc seek, not a rate
 OP_SLACK  = 8                           ; display frames between the card's first
                                         ; and the seek for the film: any will do
 ; the switch to the title, display frames from the tick that asks for it to
@@ -491,9 +492,9 @@ nmi_far:
     .a8
     .i16
     lda z:US_ONMI
-    beq @film
+    beq @n_film
     and #OP_N_CARD
-    beq @dark
+    beq @n_dark
     ; ---- the card: its palette at its level, its lines' scroll --------------------
     lda #OP_CPAL
     sta a:$2121
@@ -515,8 +516,8 @@ nmi_far:
     sbc z:US_OS
     sta a:$2110
     stz a:$2110                         ; ...and s down
-    bra @done
-@dark:
+    bra @n_done
+@n_dark:
     .a8
     .i16
     lda #OP_TM_EMB
@@ -526,11 +527,11 @@ nmi_far:
     ldx #0
     jsr fv2_show
     stz z:US_OLIVE                      ; OAM is right and stays
-@done:
+@n_done:
     .a8
     .i16
     stz z:US_ONMI
-@film:
+@n_film:
     .a8
     .i16
     jsr mfv2_nmi

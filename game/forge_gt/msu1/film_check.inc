@@ -24,6 +24,7 @@ FC_PLAYED = US_FCHK_LONG + 14
     jsl ::fc_dec_l
 .endmacro
 
+; TICK: ok — reads the pad and prints; counts nothing
 ; fc_tick: once a frame on the settled title. In/out A16 I16.
 fc_tick:
     .a16

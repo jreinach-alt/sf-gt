@@ -43,6 +43,9 @@ CLEAN_T = 125           # a settled-title frame with no sweep, glint or prompt
 PICTURES = 90
 BLACK_MAX = 2           # display frames of black between the film and the title
 W, REG = M.SnesWorkRam, M.SnesRegister
+# the machine's ports, which no build places: the DSP's FLG, the PPU's OAMADD
+# and VMADD, the MSU-1's play control
+DSP_FLG, OAMADD, VMADD, MSU_PLAY = 0x6C, 0x2102, 0x2116, 0x2007
 
 
 def frame(beat):
@@ -102,7 +105,7 @@ class Run:
 
     def muted(self):
         """the DSP's FLG: reset or mute set."""
-        return self.m.read_byte(M.SpcDspRegisters, 0x6C) & 0xC0 != 0
+        return self.m.read_byte(M.SpcDspRegisters, DSP_FLG) & 0xC0 != 0
 
     def voices(self):
         """any of the eight voices with a non-zero envelope (ENVX)."""
@@ -110,7 +113,7 @@ class Run:
         return any(d[v * 16 + 8] for v in range(8))
 
     def play_writes(self):
-        return self.m.writes(REG, 0x2007)
+        return self.m.writes(REG, MSU_PLAY)
 
     def shot(self):
         p = self.tmp / "f.png"
@@ -216,7 +219,7 @@ def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
         chr_ = [r.at("ES_V_FV2_CHR_" + c, "opening") * 2 for c in "XYZ"]
         diag = r.at("ES_FV2_DIAG", "opening") & 0x1FFFF
         n = min(len(recs), (end - film) // 2)
-        vm, oa = r.m.writes(REG, 0x2116), r.m.writes(REG, 0x2102)
+        vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
         for f in range(film, film + 2 * n):
             k = (f - film) // 2
             rec = recs[k]
@@ -227,9 +230,9 @@ def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
             assert not r.muted(), f
             assert r.m.read_u16(W, diag + 14) == 1, f"display frame {f}: the top band's IRQ was held off"
             if film < f < film + 2 * n - 4 and f - film not in (42, 43):
-                got = r.m.writes(REG, 0x2116) - vm, r.m.writes(REG, 0x2102) - oa
+                got = r.m.writes(REG, VMADD) - vm, r.m.writes(REG, OAMADD) - oa
                 assert got == (3, 0), f"display frame {f}: VMADD, OAMADD written {got} times"
-            vm, oa = r.m.writes(REG, 0x2116), r.m.writes(REG, 0x2102)
+            vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
             if f - film in (41, 2 * n - 3):
                 a = r.shot()                    # (spends the frame: f + 1 is next)
                 want = np.zeros_like(a)
