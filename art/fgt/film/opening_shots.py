@@ -36,21 +36,45 @@ def mix(a, b, u):
 
 
 def rim(width, spp):
-    """the rear left wheel flat on, its rim exactly the emblem's ring; then back along the flank."""
+    """the rear left wheel flat on, its rim exactly the emblem's ring; then back along the flank. s01_ignite's dark: its
+    floor, its two edge lights. The wheel has a light of its own, which sinks to nothing by the cut."""
     sys.path.insert(0, str(HERE))
     import film_shots as F
     S, B, ui = F.S, F.B, F.S.ui_car
     n = 84
-    sc = S.setup(width, width * 144 // 224, spp)
-    S.neon_bridge(-60, 260)
-    for o in bpy.data.objects:             # square on, the nearest towers fill the picture: back, to the size s02_wheel sees them
-        if o.name.startswith("bldg") and o.location.x > 0:
-            o.location.x *= 1.9
-    X = 1.6                                # the car, over to the right: room for the camera inside the rail
+    sc = S.setup(width, width * 144 // 224, spp, exposure=.4)
+    B.world_flat(sc, (.004, .005, .010), 1)
+    B.plane("floor", (0, 0, 0), (60, 60), S.wet("fl", (.02, .02, .024), dry=.3, pool=.05, scale=.5))
+    X = 0
     car = S.Car("hero", lamps=False)
-    [m for m in bpy.data.materials if m.name.startswith("lamp")][0].node_tree.nodes["Emission"].inputs["Strength"].default_value = .12
+    next(m for m in bpy.data.materials if m.name.startswith("lamp")).node_tree.nodes["Emission"].inputs["Strength"].default_value = 0
     wing(B, ui, car.root)
     car.drive(n, lambda t: (X, 0, 0, 0, 0), bump=0)
+
+    def only(name, objs):
+        c = bpy.data.collections.new(name)
+        for q in objs:
+            c.objects.link(q)
+        return c
+    meshes = [q for q in bpy.data.objects if q.type == "MESH"]
+    floor, body = only("floor_lit", [bpy.data.objects["floor"]]), only("car_lit", [q for q in meshes if q.name != "floor"])
+    wheel = only("wheel_lit", [bpy.data.objects[q] for q in ["rimlip3", "disc3", "hub3"] + [f"spoke3_{k}" for k in range(5)]])
+
+    def strip(name, at, to, rgb, watts, size, size_y, on, first=1.0, last=1.0):      # its share of watts while held, and at the cut
+        l = B.area(sc, name, at, to, rgb, watts, size=size, size_y=size_y)
+        l.visible_camera = False
+        l.light_linking.receiver_collection = on
+        for f in range(-1, n + 2):
+            l.data.energy = watts * mix(first, last, ease((f - HOLD) / (n - 4 - HOLD)))
+            l.data.keyframe_insert("energy", frame=f)
+    blue, pink = (.35, .5, 1), (1, .16, .35)
+    # s01_ignite's two lights, where they stand there and as strong at the cut (on the floor less: here it mirrors them at the lens)
+    strip("sweep", (-6, 4, 2.6), (0, 0, .6), blue, 260, 6, .4, body, first=.25)
+    strip("rim", (4, -5, 3), (0, 0, .6), pink, 700, 5, .5, body)
+    strip("rimfloor", (4, -5, 3), (0, 0, .6), pink, 700, 5, .5, floor, first=.02, last=.022)
+    strip("roofline", (2.6, 0, 2.7), (.2, 0, .8), pink, 260, .3, 7, body)            # the shoulder and the roof, from behind
+    strip("graze", (-1.22, -4.0, .42), (-1.0, 0, .40), pink, 30, .12, .5, body, last=.3)  # along the flank from behind: the arch and the sill
+    strip("wheelkey", (-3.4, -2.6, 1.1), (-.96, ui.AXLE_R, ui.WHEEL_R), (1, .42, .72), 52, 1.6, 1.6, wheel, last=.012)
     xo = X - (ui.W_(ui.AXLE_R) - .035) - .015 + .012      # the rim lip's outer face
     k = RING / .240                        # film pixels a metre there: mid-lip on mid-stroke
     D = 3.0
@@ -65,12 +89,7 @@ def rim(width, spp):
     e = lambda t: eye0.lerp(eye1, u_(t * FPS))                              # noqa: E731
     g = lambda t: at0.lerp(at1, u_(t * FPS))                                # noqa: E731
     sc.render.use_persistent_data = False
-    S.camera(n, e, g, lens=lambda t: mix(lens, lens1, u_(t * FPS)), light=F.NEON)
-    # a long lamp's reflection runs down the flank as the picture comes up, and again on the way out
-    b = B.area(sc, "sweep", (X - 3.2, 3, 2.3), (X - .9, 3, .5), (.75, .85, 1), 190, size=.5, size_y=2.6)
-    for f, y in ((-1, 4.5), (HOLD, -3.0), (n + 1, 2.6)):
-        S.key(b, f, (X - 3.2, y, 2.3))
-    b.visible_camera = False
+    S.camera(n, e, g, lens=lambda t: mix(lens, lens1, u_(t * FPS)))
 
     def before(f):
         a = 1 + ease((f - HOLD) / 34) / 7                 # the emblem's square pixels, then the film's 8:7
