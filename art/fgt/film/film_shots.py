@@ -489,7 +489,7 @@ def hop(y0, v, x, ph=0.0):
     return path
 
 
-@shot("s26_jump", 42, 21)
+@shot("s26_jump", 54, 21)
 def s26(n):
     S.arches(-60, 420)
     B.mesh_obj("hump", [(s * 5.5, HUMP + 9 * u / 12, .45 * (1 + cos(pi * u / 12)) + .004) for u in range(-12, 13) for s in (-1, 1)],
@@ -658,4 +658,5 @@ def main():
             print(f"TIME {name} {f} {time.time() - t0:.1f}s wall {time.process_time() - c0:.0f}s cpu", flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
