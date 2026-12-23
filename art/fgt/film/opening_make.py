@@ -140,7 +140,7 @@ def check(recs):
         bad.append("sequence words are not 0, 1, 2, ...")
     for shot, first, n, k, _ in fr:
         still = len(recs) - 21 if shot == "o25_mark" else 10 ** 9
-        same = [j for j in range(k + 1, k + n) if pix[j] == pix[j - 1] and j <= still]
+        same = [j for j in range(k + 1, k + n) if pix[j] == pix[j - 1] and j <= still and not (shot == "o01_rim" and j < 4)]   # (the emblem alone, till its light starts)
         if same:
             bad.append(f"{shot}: picture repeated at film {same}")
         up = C.FADE.get(shot, (0,))[0]

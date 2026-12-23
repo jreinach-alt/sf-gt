@@ -174,6 +174,7 @@ def main():
     q = [int(v) for v in a[4].split(":")]
     out.mkdir(parents=True, exist_ok=True)
     sc, before = rim(size, spp) if name == "o01_rim" else mark(size, spp, out)
+    sc.cycles.denoising_use_gpu = True
     for f in range(q[0], (q[1] if len(q) > 1 else q[0]) + 1, q[2] if len(q) > 2 else 1):
         p = out / f"{name}_{f:04d}.png"
         if p.exists():
