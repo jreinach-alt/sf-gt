@@ -20,7 +20,7 @@ from mathutils import Euler, Vector
 HERE = Path(__file__).resolve().parent
 FPS = 30.0494
 MARGIN = 4                                 # screen pixels round the film's window (16..239, 40..183)
-HUB, RING = (190.0, 72.0), 25.8            # the emblem in the film: its centre, its ring mid-stroke
+HUB, RING = (190.0, 72.0), 26.05           # the emblem in the film: its centre; the lip's middle for a stroke the game draws at 26.0
 HOLD = 42                                  # o01_rim: the camera's first move
 STOP, STILL = 92, 105                      # o25_mark: the car stands; the picture is the title's
 sin, cos, pi = math.sin, math.cos, math.pi
@@ -61,6 +61,7 @@ def rim(width, spp):
         return 1.12 * q ** 2.0 / (q ** 2.0 + .12 + (1 - q) * .55) if q else 0
     e = lambda t: eye0.lerp(eye1, u_(t * FPS))                              # noqa: E731
     g = lambda t: at0.lerp(at1, u_(t * FPS))                                # noqa: E731
+    sc.render.use_persistent_data = False
     S.camera(n, e, g, lens=lambda t: mix(lens, lens1, u_(t * FPS)), light=F.NEON)
     # a long lamp's reflection runs down the flank as the picture comes up, and again on the way out
     b = B.area(sc, "sweep", (X - 3.2, 3, 2.3), (X - .9, 3, .5), (.75, .85, 1), 190, size=.5, size_y=2.6)
@@ -141,7 +142,12 @@ def mark(scale, spp, out):
             S.key(hub, f, rot=(-(max(0, STOP - f) / STOP) ** 2 * 3.0, 0, steer if i < 2 else 0))
     for o in [root] + hubs:
         S.linear(o)
-    F.smoke(n, lambda t: (pose(t)[0] + .3, pose(t)[1] - .8, .1), 90, rgb=(.80, .40, .36), grow=.95, vel=(1.5, -.9, .55), alpha=.06, life=.95, until=2.05)
+    def rear(t):
+        x, y, yaw = pose(t)[:3]
+        return x + 1.3 * sin(yaw), y - 1.3 * cos(yaw), .12
+    # off the back wheels, away to the right of the picture (the far side would be behind the car)
+    for seed, vel, up in ((4, (-.7, -.9, 1.0), 1.5), (5, (-1.7, -1.5, .5), 1.3), (6, (.2, -.5, 1.7), 1.2)):     # three drifts: one alone piles up like a hill
+        F.smoke(n, rear, 60, seed=seed, rgb=(.60, .37, .37), grow=up, vel=vel, alpha=.055, life=1.0, until=2.35)
     # the camera follows it round onto the title's framing
     cam = sc.camera
     home, q1 = cam.location.copy(), cam.rotation_euler.to_quaternion()
