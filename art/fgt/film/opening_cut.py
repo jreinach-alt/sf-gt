@@ -8,7 +8,7 @@ from film_cut import BEAT, BPM, FPS  # noqa: F401
 CUT = [                                   # shot, first frame, beats
     ("o01_rim", 0, 8), ("s01_ignite", 18, 4), ("s02_wheel", 0, 4), ("s03_grid", 0, 6), ("s20_rivals", 0, 2),
     ("s04_launch", 3, 4), ("s21_side", 0, 4), ("s05a_fight", 0, 8), ("s05c_fight", 30, 4), ("s06_crane", 4, 4),
-    ("s24_tunnel", 0, 4), ("s07_arches", 0, 4), ("s25_market", 10, 4), ("s26_jump", 10, 4),
+    ("s24_tunnel", 0, 4), ("s07_arches", 0, 4), ("s25_market", 10, 4), ("s26_jump", 0, 4),
     ("s27_moon", 0, 4), ("s09_ice", 20, 4), ("s28_fan", 0, 4), ("s10_dam", 10, 4), ("s29_edge", 10, 4),
     ("s14_sun", 0, 4), ("s12_train", 30, 4), ("s31_duel", 10, 4), ("s30_nose", 0, 4), ("s15_stop", 0, 4),
     ("o25_mark", 0, 12),
