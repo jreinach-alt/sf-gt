@@ -1325,3 +1325,12 @@ PAL; the rival-fade test red with the same assertion as on the base.
 - **clunky, LOW** `film_shots.py` ran its `main()` on import; it is guarded now. `opening_cut.py` has no `BRIGHT`: `film_cut.py`'s is used.
 - **surprise, LOW** `s15_stop`'s first 42 pictures already end with the car side-on and nearly stopped: read the last
   picture of a cut before planning the shot that follows it.
+- **surprise / HIGH — y 240 does not park a 32x32 sprite.** It comes round to
+  the top 16 lines. The logo's parked ring quadrants kept their "large" bit
+  and showed a scrap of ring at the top left for 12 frames; my own "first lit
+  pixel" measurement then took the scrap for the logo and reported a wrong
+  start-up time. The tests looked at the emblem's own pixels from beat 4 on.
+  What was missing is the opposite question, on every frame: is anything lit
+  that should not be? (`test_only_the_emblem_is_lit_from_power_on_to_its_stop`)
+- **surprise / MEDIUM — a verdict needs a count, not only the absence of
+  faults.** "NO FAULTS" was printed for a film that never showed a picture.
