@@ -1334,3 +1334,13 @@ PAL; the rival-fade test red with the same assertion as on the base.
   that should not be? (`test_only_the_emblem_is_lit_from_power_on_to_its_stop`)
 - **surprise / MEDIUM — a verdict needs a count, not only the absence of
   faults.** "NO FAULTS" was printed for a film that never showed a picture.
+- **surprise / MEDIUM — `test_forge_gt_rom0.py` rebuilds the tree's ROM with
+  planted defects.** Run beside other modules it broke nine of their tests
+  ("another process rebuilt the tree's ROM") and left a modified `title.asm`
+  in `git status` until it ended. It belongs in a tree copy of its own.
+- **clunky / LOW — three standard-side tests were red before this work**
+  (checked on `29b32e4a`): `test_fgt_exhirom.py::test_a_bank_tiled_run_...` and
+  `test_forge_gt_rom0.py::test_the_asset_windows_...` ask the allocator for
+  eight free windows the full map no longer has;
+  `test_fgt_tools.py::test_every_generated_blob_...` finds the title picture's
+  padding not zero. Left as they are.
