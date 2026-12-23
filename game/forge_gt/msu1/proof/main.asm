@@ -151,6 +151,11 @@ MAIN:
     stz z:US_WHY
     ldx #(SCENE_FILM * 2)
     jsr (sm_enter_tab, x)
+    sep #$20
+    .a8
+    jsr tad_up                          ; the DSP is off mute from here on
+    rep #$20
+    .a16
     bra @on
 @fallback:
     .a16
