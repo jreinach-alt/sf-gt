@@ -269,8 +269,14 @@ sm_request_cut:
     ; and phase 0 is where the BOOT scene's own fade-in is still ramping. The
     ; mirror of @cut_done's cancel, on the way in.
     stz z:ES_FADE_CTL+1         ; dir = idle
+.ifdef ES_SM_GATED_SCENE
+    ; (GT's opening) no blank armed a frame ahead: @switch asserts it itself,
+    ; in the VBlank its tick starts in, so the last picture stays up one frame
+    ; more and the cut is one black frame shorter
+.else
     lda #$80
     sta z:ES_SM_NMI+1           ; INIDISP shadow = forced blank (NMI commits)
+.endif
     lda #4
     sta z:ES_SM_CTL+2           ; phase = CUT switch (after one more VBlank)
 :   rts
@@ -340,6 +346,11 @@ sm_tick:
     ; ---- phase 2 (and phase 4, the cut): forced blank is on screen; swap
     ;  scenes safely. ONE body, two styles — only the tail differs ------
     ; Long uploads under NMI corrupt VRAM (VMADD clobber) — mask NMI first.
+.ifdef ES_SM_GATED_SCENE
+    lda #$80
+    sta a:$2100                 ; INIDISP: forced blank, NOW (a cut's; a fade's
+                                ;   NMI has committed the same already)
+.endif
     stz a:$4200                 ; NMITIMEN: mask NMI + auto-joypad
     stz a:$420C                 ; HDMAEN off NOW (HDMA runs in forced blank)
     stz z:ES_SM_NMI+2           ; and the shadow (scenes re-arm in enter)

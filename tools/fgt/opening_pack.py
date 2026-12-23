@@ -34,6 +34,9 @@ LEAD_BEATS = 8                          # the title song's intro, before beat 12
 TITLE_BEAT = LOGO_BEATS + FILM_BEATS
 PICTURES = 1216                         # the locked cut's, NTSC
 HZ = {"ntsc": V.NTSC_HZ, "pal": V.PAL_HZ}
+# the song's lead-in is 192 of its driver's ticks, a little under 8 beats (the
+# driver runs at ~172.4 BPM): it starts so that its HOOK falls on beat 126
+SONG_LEAD_S = 2.784
 SPOTS = 11                              # the proof's read-backs after the last picture's
 RUN = 6                                 # proof.inc PF_RUN
 
@@ -41,6 +44,11 @@ RUN = 6                                 # proof.inc PF_RUN
 def frame_of(beat: float, region: str) -> int:
     """the display frame (0 = beat 0's) a beat falls on."""
     return round(beat * BEAT * HZ[region])
+
+
+def song_frame(region: str) -> int:
+    """the display frame the title's song starts on: its hook on the title's."""
+    return round((TITLE_BEAT * BEAT - SONG_LEAD_S) * HZ[region])
 
 
 def emblem_picture() -> np.ndarray:

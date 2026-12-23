@@ -164,8 +164,8 @@ fgev_arm:
 ; The frames the switch to the title costs that scene_mgr's count does not see:
 ; its NMI is masked while the scenes change (measured, per console:
 ; tests/test_fgt_opening.py)
-FGEV_BLIND_NTSC = 0
-FGEV_BLIND_PAL  = 0
+FGEV_BLIND_NTSC = 1
+FGEV_BLIND_PAL  = 1
 ; fgev_on_song: the opening started the song, US_OPENT its frame: what is left
 ; of the song's lead-in, for the clock to wait. In/out A16 I16. Clobbers A.
 fgev_on_song:

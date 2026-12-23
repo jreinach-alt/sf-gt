@@ -106,7 +106,7 @@ def main() -> int:
                 f"FGO_{r}_STOP = {t['stop']}      ; beat 4: the emblem at rest",
                 f"FGO_{r}_CARD = {t['card']}",
                 f"FGO_{r}_FILM = {t['film']}      ; beat 10: film picture 0",
-                f"FGO_{r}_SONG = {K.frame_of(K.TITLE_BEAT - K.LEAD_BEATS, region)}     ; beat 118: the title's song starts",
+                f"FGO_{r}_SONG = {K.song_frame(region)}     ; ~beat 118: the title's song starts, its hook on beat 126",
                 f"FGO_{r}_TITLE = {K.frame_of(K.TITLE_BEAT, region)}    ; beat 126: the title at full brightness"]
         tl += b"".join(record(f, t) for f in range(n))
     pal = np.frombuffer(F.card()[2].tobytes(), "<u2").astype(int)

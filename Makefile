@@ -2232,12 +2232,15 @@ $(FGT_CPROFD)/forge_gt.sfc: $(BUILD)/forge_gt.sfc
 
 forge_gt_coneprof: $(FGT_CPROFD)/forge_gt.sfc
 
-rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc
+rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc $(BUILD)/forge_gt_msu1.sfc
 	@$(PY) tools/fgt/rom0_check.py --map $(FGT_MAP)/forge_gt.map \
 		--dbg $(FGT_MAP)/forge_gt.dbg --cfg $(FGT_CFG) \
 		--margin $(FGT_ROM0_MARGIN) $(foreach r,$(FGT_ROM0_ALSO),--also $(r))
 	@$(PY) tools/fgt/rom0_check.py --label FGT_PROFILE --map $(FGT_PROF)/forge_gt.map \
 		--dbg $(FGT_PROF)/forge_gt.dbg --cfg $(FGT_CFG) \
+		--margin $(FGT_ROM0_MARGIN)
+	@$(PY) tools/fgt/rom0_check.py --label FGT_MSU1 --map $(FGT_MSU)/forge_gt.map \
+		--dbg $(FGT_MSU)/forge_gt.dbg --cfg $(FGT_CFG) --rom $(BUILD)/forge_gt_msu1.sfc \
 		--margin $(FGT_ROM0_MARGIN)
 
 # ---- forge_gt_silent: CAPTURE-ONLY build (trailer footage), NEVER shipped ---

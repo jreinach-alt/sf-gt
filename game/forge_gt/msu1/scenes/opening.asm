@@ -66,8 +66,8 @@ OP_SLACK  = 8                           ; display frames between the card's firs
 ; the switch to the title, display frames from the tick that asks for it to
 ; the first frame the title is on screen at full brightness (measured:
 ; tests/test_fgt_opening.py holds it): asked for that long before beat 126
-OP_ENTER_NTSC = 7
-OP_ENTER_PAL  = 6
+OP_ENTER_NTSC = 2
+OP_ENTER_PAL  = 2
 
 ; US_OST, what the scene is doing
 OP_S_SETTLE = 0
