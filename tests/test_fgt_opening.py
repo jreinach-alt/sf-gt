@@ -269,12 +269,14 @@ def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
         ys, _ = np.nonzero((t[first] != t[first + 1]).any(2))
         assert len(ys) < 600 and (not len(ys) or (ys.min() >= 160 and ys.max() <= 182)), \
             "the title's first frame is not the whole title"
-        while r.u16("ES_FGT_TIE", "title", 2) == 0:
-            r.m.advance(1)
-            assert r.now() < due + 20
+        # the evening's clock, read back to its unit 0 (a unit a frame on NTSC,
+        # 3681 in 3063 frames on PAL: fgt_evening.asm)
+        u = r.u16("ES_FGT_TIE", "title", 2)
+        assert u > 0, "the evening's clock does not run"
+        start = r.now() - u * (1 if REGION == "ntsc" else 3063 / 3681)
         print("measured: note", note, "hook", round(hook, 1), "title", first, "due", due,
-              "black", len(black), "evening", r.now())
-        assert abs(r.now() - hook) <= 3, ("the evening's clock", r.now(), hook)
+              "black", len(black), "evening", round(start, 1))
+        assert abs(start - hook) <= 3, ("the evening's clock", start, hook)
         assert not r.muted()
 
 
