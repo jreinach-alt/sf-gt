@@ -1344,3 +1344,15 @@ PAL; the rival-fade test red with the same assertion as on the base.
   eight free windows the full map no longer has;
   `test_fgt_tools.py::test_every_generated_blob_...` finds the title picture's
   padding not zero. Left as they are.
+
+## The opening: audit-2 (2026-12-23)
+
+- **clunky / LOW: the check ROM cannot be built slow.** `forge_gt_msu1_busysim`
+  has no readout and `forge_gt_msu1_check` has no busy switch, so testing the
+  readout's verdicts on a slow port meant rewriting the make recipe by hand
+  (`-D FGT_FILMCHECK -D MSU1_BUSY_SIM=115`). A dead port needs a ROM patch: the
+  poll count wraps at 256, so no value of the switch is "for ever".
+- **surprise / LOW: planting a wrong picture in the film file does not test the
+  picture test**, which reads its answer from the same file. Break the player in
+  a tree copy instead; three small ROMs took a few minutes
+  (`docs/audit/fgt-opening-audit-2.md`, F3).
