@@ -43,6 +43,9 @@ def rim(width, spp):
     n = 84
     sc = S.setup(width, width * 144 // 224, spp)
     S.neon_bridge(-60, 260)
+    for o in bpy.data.objects:             # square on, the nearest towers fill the picture: back, to the size s02_wheel sees them
+        if o.name.startswith("bldg") and o.location.x > 0:
+            o.location.x *= 1.9
     X = 1.6                                # the car, over to the right: room for the camera inside the rail
     car = S.Car("hero", lamps=False)
     [m for m in bpy.data.materials if m.name.startswith("lamp")][0].node_tree.nodes["Emission"].inputs["Strength"].default_value = .12
