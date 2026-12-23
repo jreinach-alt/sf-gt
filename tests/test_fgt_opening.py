@@ -31,9 +31,12 @@ import numpy as np  # noqa: E402  (after the emulator core)
 from PIL import Image  # noqa: E402
 import msu1_video8 as V  # noqa: E402
 import opening_pack as K  # noqa: E402
+import open_fx  # noqa: E402
 import title_night as TN  # noqa: E402
 
-STANDARD_MD5 = "cbd9b6edc0dac20b5f5507b5ed09081f"       # opening_spec.md section 4
+# opening_spec.md section 4's standard ROM, with the save fix merged beside this
+# work (claude/fgt-best-places): cbd9b6ed... before it
+STANDARD_MD5 = "30301c3ffba10d28f17b32e79c002153"
 ROM = SUPERFORGE / "build" / "forge_gt_msu1.sfc"
 STD = SUPERFORGE / "build" / "forge_gt.sfc"
 ASSETS = SUPERFORGE / "build" / "assets" / "fgt"
@@ -170,6 +173,112 @@ def test_no_general_dma_on_channel_5():
     r = subprocess.run([sys.executable, "tools/mdmaen_census.py", str(ROM)], cwd=SUPERFORGE,
                        text=True, capture_output=True)
     assert r.returncode == 0 and "UNRESOLVED" not in r.stdout, r.stdout
+
+
+# --- nothing on the screen that should not be ------------------------------------------------
+def test_only_the_emblem_is_lit_from_power_on_to_its_stop(pack, tmp_path):
+    """EVERY display frame from power-on to beat 4, captured: black until beat
+    0; from there the screen is, pixel for pixel, the emblem where it has
+    rolled to (drawn from its shapes, not from the ROM's sprite records) and
+    nothing else. Prints when it first shows."""
+    t = open_fx.times(REGION)
+    with Run(pack, tmp_path) as r:
+        r.m.advance(1)
+        shots, first = [], None
+        while r.t0 is None or r.now() <= t["stop"]:
+            if r.t0 is None and r.scene() == OPENING and r.u16("US_OST", "opening") == 1:
+                r.beat0()
+            at = r.m.ppu_frame_count()
+            shots.append((at, r.shot()))
+            assert len(shots) < 400
+        for at, a in shots:
+            f = at - r.t0
+            want = K.emblem_at(*open_fx.pose(f, t)) if f >= 1 else np.zeros_like(a)
+            bad = (a != want).any(2)
+            ys, xs = np.nonzero(bad)
+            assert not len(ys), (f"power-on frame {at} (beat 0 + {f}): {len(ys)} wrong pixels, "
+                                 f"x {xs.min()}..{xs.max()} y {ys.min()}..{ys.max()}")
+            if first is None and lit(a).any():
+                first = at
+        print("measured: the emblem's first pixel on power-on frame", first, "beat 0 on", r.t0)
+        assert len(shots) == shots[-1][0] - shots[0][0] + 1, "a display frame was not captured"
+
+
+def _title_frames(r, k0=3, n=60):
+    """captures of the title on its effect frames k0.. -> {effect frame:
+    (screen in 5-bit colour, the evening's unit)}"""
+    out = {}
+    while len(out) < n:
+        t, u = r.u16("ES_FGT_TI", "title"), r.u16("ES_FGT_TIE", "title", 2)
+        a = r.shot().astype(int) >> 3
+        if t >= k0:
+            out[t] = (a, u)
+    return out
+
+
+@pytest.fixture(scope="session")
+def title_effects(built, tmp_path_factory):
+    """the standard ROM's settled title, its first frames: where its own
+    effects (the prompt and its glow, the glints, the sweep) light it beyond
+    the title picture. -> (the picture's data, {effect frame: mask})"""
+    data = TN.build(ASSETS)
+    with Run(STD, tmp_path_factory.mktemp("std"), "fgt") as r:
+        r.m.advance(120)
+        r.m.advance(1, pad1={"start": True})
+        r.m.advance(3)
+        fr = _title_frames(r, n=70)
+    return data, {t: (a != TN.screen(data, u)).any(2) for t, (a, u) in fr.items()}
+
+
+@pytest.mark.parametrize("how", ["the film's end", "skip in the roll", "skip in the card",
+                                 "skip in the film", "no film, skipped", "from the menu"])
+def test_nothing_but_the_title_is_lit_when_it_arrives(pack, tmp_path, title_effects, how):
+    """60 display frames after each way of arriving at the title: every pixel
+    is the title picture's at its moment of the evening, but where the
+    standard title's own effects are on the same effect frame."""
+    data, effects = title_effects
+    rom = pack
+    if how == "no film, skipped":
+        rom = tmp_path / "alone.sfc"
+        shutil.copy(ROM, rom)
+    with Run(rom, tmp_path) as r:
+        if how == "no film, skipped":
+            r.m.advance(120)
+        else:
+            r.beat0().to(frame({"the film's end": K.TITLE_BEAT, "skip in the roll": 1.5,
+                                "skip in the card": 7, "skip in the film": 12,
+                                "from the menu": 12}[how]))
+        if how != "the film's end":
+            r.m.advance(1, pad1={"start": True})
+        if how == "from the menu":
+            r.m.advance(60)
+
+            def to(scene):
+                for _ in range(900):
+                    if r.scene() == scene and r.phase() == 0:
+                        return
+                    r.m.advance(1)
+                raise AssertionError(f"scene {scene} never came")
+            r.m.advance(2, pad1={"start": True})
+            to(1)
+            r.m.advance(50)
+            r.m.advance(2, pad1={"b": True})
+            r.m.advance(60)
+            r.m.advance(2, pad1={"a": True})
+            to(TITLE)
+        else:
+            while not (r.scene() == TITLE and r.phase() == 0):
+                r.m.advance(1)
+        got = _title_frames(r)
+    seen = 0
+    for t, (a, u) in sorted(got.items()):
+        if t not in effects:
+            continue
+        seen += 1
+        bad = (a != TN.screen(data, u)).any(2) & ~effects[t]
+        ys, xs = np.nonzero(bad)
+        assert not len(ys), f"title frame {t}: {len(ys)} pixels, x {xs.min()}..{xs.max()} y {ys.min()}..{ys.max()}"
+    assert seen >= 55, seen
 
 
 # --- O1: the emblem, on every display frame --------------------------------------------
@@ -397,6 +506,8 @@ def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path,
 # --- O8: PAL ---------------------------------------------------------------------------------------
 @pytest.mark.skipif(REGION == "pal", reason="this is the PAL half")
 @pytest.mark.parametrize("test", [
+    "test_only_the_emblem_is_lit_from_power_on_to_its_stop",
+    "test_nothing_but_the_title_is_lit_when_it_arrives",
     "test_the_emblem_stands_from_its_stop_through_picture_0",
     "test_every_picture_goes_up_whole_in_order_on_its_frame",
     "test_the_title_and_its_hook_land_on_beat_126",

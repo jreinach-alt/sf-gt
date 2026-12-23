@@ -202,6 +202,14 @@ exit_far:
     OP_KEEP 4, FV2_D_LATE
     OP_KEEP 5, FV2_D_GUARD
     OP_KEEP 6, FV2_D_FLIPS
+    lda z:ES_FV2_COUNT
+    sta f:US_FCHK_LONG + 22             ; the pictures the file says it has
+    lda z:ES_MSU_FAIL
+    and #$00FF
+    sta f:US_FCHK_LONG + 18             ; the driver's own flag: a seek timed out
+    lda z:ES_FV2_SHOWN
+    inc a
+    sta f:US_FCHK_LONG + 24             ; the picture on screen, from 1 (0: none)
     lda #1
     sta f:US_FCHK_LONG + 14
 .endif
@@ -297,6 +305,10 @@ tick_far:
 op_go:
     .a16
     .i16
+.ifdef FGT_FILMCHECK
+    lda #1
+    sta f:US_FCHK_LONG + 20             ; the film was skipped
+.endif
     lda #OP_S_LEAVE
     sta z:US_OST
 op_leave:

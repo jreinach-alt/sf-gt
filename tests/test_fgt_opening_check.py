@@ -40,50 +40,97 @@ def files(tmp_path_factory):
 
 
 def rows(r):
-    """the text layer as VRAM holds it, rows 23..26."""
-    b = r.m.read_bytes(M.SnesVideoRam, r.at("ES_V_FGT_TXT_MAP", "title") * 2 + 23 * 64, 4 * 64)
-    w = np.frombuffer(b, "<u2").reshape(4, 32) & 0x3FF
-    return ["".join(chr(t + 32) if t < 96 else "#" for t in x).strip() for x in w]
+    """the text layer as VRAM holds it, rows 22..26."""
+    b = r.m.read_bytes(M.SnesVideoRam, r.at("ES_V_FGT_TXT_MAP", "title") * 2 + 22 * 64, 5 * 64)
+    w = np.frombuffer(b, "<u2").reshape(5, 32) & 0x3FF
+    return [" ".join("".join(chr(t + 32) if t < 96 else "#" for t in x).split()) for x in w]
+
+
+def hold(r):
+    """the four buttons held -> the readout; let go: it is gone."""
+    r.m.advance(6, pad1=HOLD)
+    got = rows(r)
+    r.m.advance(8)
+    assert rows(r) == [""] * 5, "the readout stayed up"
+    return got
+
+
+def poke(r, name, value):
+    r.m.write_bytes(W, r.at(name, "opening") & 0x1FFFF, bytes([value & 255, value >> 8]))
+
+
+CLEAN = ["SHORT 0 OUT OF ORDER 0", "LATE 0 SEEK 0 OVER 0"]
+DONE = 4                                    # msu1_fmv2.asm FV2_ST_DONE
+IDLE = 1
 
 
 def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
+    """NO FAULTS after every picture but the last, which the title replaces.
+    Three of the keys do nothing; held twice it says the same twice, and
+    again after START, the menu and DRIVERS' way back to the title; the
+    title's code and START work after it."""
     n = len(V.read_file(files.with_suffix(".msu"))[REGION])
     with Run(files, tmp_path) as r:
         r.beat0().to(frame(K.TITLE_BEAT) + 30)
-        assert r.scene() == TITLE and rows(r) == [""] * 4
+        assert r.scene() == TITLE and rows(r) == [""] * 5
         r.m.advance(6, pad1={"x": True, "y": True, "l": True})
-        assert rows(r) == [""] * 4, "three of the keys were enough"
+        assert rows(r) == [""] * 5, "three of the keys were enough"
         r.m.advance(4)
-        r.m.advance(6, pad1=HOLD)
-        got = rows(r)
+        got = hold(r)
         print("readout:", got)
-        # the switch to the title comes over the film's last pictures
-        shown = int(got[1].split()[-1])
-        assert got[0] == "FILM CHECK: NO FAULTS", got
-        assert n - 3 <= shown <= n and got[1].startswith("PICTURES SHOWN"), got
-        assert got[2].split() == ["SHORT", "0", "OUT", "OF", "ORDER", "0"], got
-        assert got[3].split() == ["LATE", "0", "SEEK", "0", "OVER", "0"], got
-        r.m.advance(1, pad1=HOLD)
+        shown = int(got[2].split()[2])
+        assert got[:2] == ["FILM CHECK: NO FAULTS", ""] and got[3:] == CLEAN, got
+        assert n - 1 <= shown <= n and got[2] == f"PICTURES SHOWN {shown} FLAG 0", got
+        assert hold(r) == got, "held a second time it says something else"
+
+        def to(scene, limit=900):
+            for _ in range(limit):
+                if r.scene() == scene and r.phase() == 0:
+                    return r.m.advance(50)
+                r.m.advance(1)
+            raise AssertionError(f"scene {scene} never came")
+        r.m.advance(2, pad1={"start": True})
+        to(MENU)
+        r.m.advance(2, pad1={"b": True})
+        r.m.advance(60)
+        r.m.advance(2, pad1={"a": True})
+        to(TITLE)
+        assert hold(r) == got, "after the menu it says something else"
+        r.m.advance(4, pad1=HOLD)
         r.m.take_screenshot(str(SUPERFORGE / "build" / f"check_readout_{REGION}.png"))
         r.m.advance(8)
-        assert rows(r) == [""] * 4, "the readout stayed up"
         for k in CODE:
             r.m.advance(2, pad1={k: True})
             r.m.advance(3)
         assert r.m.read_byte(W, r.at("US_CODE") & 0x1FFFF) == 1, "the title's code no longer works"
         r.m.advance(2, pad1={"start": True})
-        for _ in range(200):
-            if r.scene() == MENU and r.phase() == 0:
-                break
-            r.m.advance(1)
-        else:
-            raise AssertionError("START no longer leaves the title")
+        to(MENU)
 
 
-def test_a_fault_is_a_problem(files, tmp_path):
+def test_a_skip_says_skipped_and_where(files, tmp_path):
+    with Run(files, tmp_path) as r:
+        r.beat0().to(frame(14))
+        at = r.u16("ES_FV2_SHOWN", "opening") + 1
+        r.m.advance(1, pad1={"start": True})
+        r.m.advance(30)
+        got = hold(r)
+        assert got[0] == "FILM CHECK: SKIPPED" and got[3:] == CLEAN, got
+        said = got[1].split()
+        assert said[:2] == ["AT", "PICTURE"] and len(said) == 3 and at <= int(said[2]) <= at + 1, got
+
+
+def test_a_skip_in_the_logo_is_at_picture_0(files, tmp_path):
+    with Run(files, tmp_path) as r:
+        r.beat0().to(frame(3))
+        r.m.advance(1, pad1={"a": True})
+        r.m.advance(30)
+        assert hold(r)[:2] == ["FILM CHECK: SKIPPED", "AT PICTURE 0"]
+
+
+@pytest.fixture(scope="module")
+def bad(files, tmp_path_factory):
     """picture 20's sequence word planted wrong."""
-    d = tmp_path / "bad"
-    d.mkdir()
+    d = tmp_path_factory.mktemp("bad")
     shutil.copy(files, d / "gt.sfc")
     shutil.copy(files.with_name("gt-1.pcm"), d / "gt-1.pcm")
     p = V.read_file(files.with_suffix(".msu"))
@@ -92,13 +139,44 @@ def test_a_fault_is_a_problem(files, tmp_path):
     for x in recs.values():
         x[20] = x[20][:at] + b"\x63\x00" + x[20][at + 2:]
     V.write_file(d / "gt.msu", recs["ntsc"], recs["pal"])
-    with Run(d / "gt.sfc", tmp_path) as r:
-        r.beat0().to(frame(20))
+    return d / "gt.sfc"
+
+
+def test_a_skip_after_a_fault_says_both(bad, tmp_path):
+    with Run(bad, tmp_path) as r:
+        r.beat0().to(frame(14))
         r.m.advance(1, pad1={"start": True})
         r.m.advance(30)
-        r.m.advance(6, pad1=HOLD)
-        got = rows(r)
-        assert got[0] == "FILM CHECK: PROBLEM" and got[2].split()[-1] == "1", got
+        got = hold(r)
+        assert got[0] == "FILM CHECK: SKIPPED" and got[1].endswith("PROBLEM"), got
+        assert got[3] == "SHORT 0 OUT OF ORDER 1", got
+
+
+@pytest.mark.parametrize("case", ["a fault", "no picture", "the flag", "pictures missing"])
+def test_a_whole_run_that_went_wrong_is_a_problem(files, bad, tmp_path, case):
+    """a wrong picture in the file; the stream never let run (as a data port
+    busy for ever leaves it) with the driver's seek-timeout flag set; the flag
+    alone; the stream stopped half way with nothing counted."""
+    with Run(bad if case == "a fault" else files, tmp_path) as r:
+        r.beat0()
+        if case == "no picture":
+            r.to(frame(9))
+            poke(r, "ES_FV2_STATE", IDLE)
+            poke(r, "ES_MSU_FAIL", 1)
+        elif case == "the flag":
+            r.to(frame(12))
+            poke(r, "ES_MSU_FAIL", 1)
+        elif case == "pictures missing":
+            r.to(frame(11))
+            poke(r, "ES_FV2_STATE", DONE)
+        r.to(frame(K.TITLE_BEAT) + 30)
+        got = hold(r)
+        print(case, got)
+        assert got[0] == "FILM CHECK: PROBLEM", got
+        assert got[1] == {"a fault": "A TOTAL IS NOT 0", "no picture": "NO PICTURE SHOWN",
+                          "the flag": "A TOTAL IS NOT 0", "pictures missing": "PICTURES MISSING"}[case], got
+        flag = "FLAG 1" if case in ("no picture", "the flag") else "FLAG 0"
+        assert got[2].endswith(flag) and (case != "no picture" or got[2] == "PICTURES SHOWN 0 FLAG 1"), got
 
 
 def test_without_a_film_it_says_so(files, tmp_path):
@@ -109,8 +187,7 @@ def test_without_a_film_it_says_so(files, tmp_path):
         r.m.advance(100)
         r.m.advance(1, pad1={"start": True})
         r.m.advance(30)
-        r.m.advance(6, pad1=HOLD)
-        assert rows(r)[0] == "THE FILM DID NOT PLAY"
+        assert hold(r)[0] == "THE FILM DID NOT PLAY"
 
 
 def test_the_released_roms_hold_none_of_it():

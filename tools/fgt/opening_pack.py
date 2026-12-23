@@ -55,14 +55,21 @@ def emblem_picture() -> np.ndarray:
     """film picture 0: the emblem at rest on black, from the game's own sprite
     tiles, palettes and places (tools/fgt/intro_fx.py) -> (144, 224, 3)."""
     import intro_fx as F
+    return emblem_at(F.REST_X, F.REST_Y, [(round(ox), round(oy)) for (ox, oy), _, _ in F.E["dots"]])[40:184, 16:240]
+
+
+def emblem_at(cx: int, cy: int, offs: list) -> np.ndarray:
+    """the whole screen (224, 256, 3) with the emblem centred on (cx, cy), its
+    discs at offs from there, and nothing else."""
+    import intro_fx as F
     words = F.palettes().reshape(5, 16)
     scr = np.zeros((224, 256), dtype=np.int32)
 
     def put(px, x, y, pal):
         for yy, xx in zip(*np.nonzero(px)):
-            scr[y + yy, x + xx] = words[pal][px[yy, xx]]
+            if 0 <= x + xx < 256:
+                scr[y + yy, x + xx] = words[pal][px[yy, xx]]
     q = F.ring_quadrant(*F.q_ring(F.R0, F.R0))
-    cx, cy = F.REST_X, F.REST_Y
     for fx, fy in ((0, 0), (1, 0), (0, 1), (1, 1)):
         p = q[::-1] if fy else q
         p = p[:, ::-1] if fx else p
@@ -70,9 +77,8 @@ def emblem_picture() -> np.ndarray:
     r = F.E["dots"][0][1]
     d = F.disc(*F.q_dot(r, r))
     for k in reversed(range(4)):                # disc 0 is in front (lowest OAM)
-        ox, oy = F.E["dots"][k][0]
-        put(d, cx + round(ox) - 8, cy + round(oy) - 8, k)
-    return V.expand555(scr[40:184, 16:240]).astype(np.uint8)
+        put(d, cx + offs[k][0] - 8, cy + offs[k][1] - 8, k)
+    return V.expand555(scr).astype(np.uint8)
 
 
 def clicks(region_free_seconds: float = TITLE_BEAT * BEAT + 0.5):

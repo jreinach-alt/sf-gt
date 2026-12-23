@@ -456,7 +456,13 @@ fc_dec_l:
 fc_s_none:  .asciiz "THE FILM DID NOT PLAY"
 fc_s_ok:    .asciiz "FILM CHECK: NO FAULTS"
 fc_s_bad:   .asciiz "FILM CHECK: PROBLEM"
-fc_s_l1:    .asciiz "PICTURES SHOWN"
+fc_s_skip:  .asciiz "FILM CHECK: SKIPPED"
+fc_s_at:    .asciiz "AT PICTURE"
+fc_s_also:  .asciiz "PROBLEM"
+fc_s_zero:  .asciiz "NO PICTURE SHOWN"
+fc_s_miss:  .asciiz "PICTURES MISSING"
+fc_s_tot:   .asciiz "A TOTAL IS NOT 0"
+fc_s_l1:    .asciiz "PICTURES SHOWN        FLAG"
 fc_s_l2:    .asciiz "SHORT       OUT OF ORDER"
 fc_s_l3:    .asciiz "LATE       SEEK     OVER"
 fc_s_blank: .asciiz "                            "
@@ -1914,8 +1920,9 @@ MAIN:
     lda #0
     sta f:US_OPENT_LONG
 .ifdef FGT_FILMCHECK
-    sta f:US_FCHK_LONG + 14             ; not played; not on screen
-    sta f:US_FCHK_LONG + 16
+    sta f:US_FCHK_LONG + 14             ; not played; not on screen; not
+    sta f:US_FCHK_LONG + 16             ; skipped
+    sta f:US_FCHK_LONG + 20
 .endif
     jsl opening::ready_far              ; the chip, the film and the track?
     ldx #0

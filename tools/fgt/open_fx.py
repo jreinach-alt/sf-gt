@@ -48,22 +48,29 @@ def times(region: str) -> dict:
                 film=film)
 
 
-def record(f: int, t: dict) -> bytes:
+def pose(f: int, t: dict) -> tuple[int, int, list]:
+    """the emblem on display frame f: its centre, and the four discs' places
+    round it."""
     u = min(1.0, f / t["stop"])
     x = F.START_X + (F.REST_X - F.START_X) * (1 - (1 - u) ** 2)
     th = (x - F.REST_X) / F.R0              # rolling without slipping
-    cx, cy = round(x), F.REST_Y
     c, s = math.cos(th), math.sin(th)
+    return round(x), F.REST_Y, [(round(ox * c - oy * s), round(ox * s + oy * c))
+                                for (ox, oy), _, _ in F.E["dots"]]
+
+
+def record(f: int, t: dict) -> bytes:
+    cx, cy, offs = pose(f, t)
     out, hi = bytearray(), 0
     spr = []
-    for k, ((ox, oy), _, _) in enumerate(F.E["dots"]):
-        dx, dy = round(ox * c - oy * s), round(ox * s + oy * c)
+    for k, (dx, dy) in enumerate(offs):
         spr.append((cx + dx - 8, cy + dy - 8, T_DISC, 3 + k, 0, 0))
     for fx, fy in ((0, 0), (1, 0), (0, 1), (1, 1)):
         spr.append((cx - 32 + 32 * fx, cy - 32 + 32 * fy, T_RING, 3, fx | fy << 1, 1))
     for i, (px, py, tile, pal, flip, large) in enumerate(spr):
-        if px <= -32 or px >= 256:          # wholly off: parked
-            px, py = 0, 240
+        if px <= -32 or px >= 256:          # wholly off: parked, and SMALL: 16
+            px, py, large = 0, 240, 0       # lines from 240 end at 255; a 32x32
+                                            # there comes round to the top 16
         out += bytes([px & 0xFF, py, tile, (flip << 6) | (3 << 4) | (pal << 1) | 1])
         hi |= (((px >> 8) & 1) | (large << 1)) << (2 * i)
     if t["card"] <= f < t["hold"]:

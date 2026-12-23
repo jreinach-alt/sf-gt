@@ -5,7 +5,7 @@ opent = "u16"            # ES_SM_FRAME when the opening started the title's song
                          # (odd: 0 says it did not): the title's evening is on
                          # the song's clock (fgt_evening.asm)
                          # TICK: ok — a VBlank count, the song's clock on either console
-fchk = "u16[9]"          # the console test build's copy of the player's checks
+fchk = "u16[13]"         # the console test build's copy of the player's checks
                          # (film_check.inc); nothing else writes or reads it
                          # TICK: ok — counts of faults and pictures
 
