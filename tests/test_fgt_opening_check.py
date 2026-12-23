@@ -161,7 +161,7 @@ def test_a_whole_run_that_went_wrong_is_a_problem(files, bad, tmp_path, case):
     with Run(bad if case == "a fault" else files, tmp_path) as r:
         r.beat0()
         if case == "no picture":
-            r.to(frame(9))
+            r.to(frame(K.LOGO_BEATS) - 5)   # (after the logo's last try at a start)
             poke(r, "ES_FV2_STATE", IDLE)
             poke(r, "ES_MSU_FAIL", 1)
         elif case == "the flag":
