@@ -283,6 +283,37 @@ def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
         assert not r.muted()
 
 
+# --- O4: the last picture and the title line up ------------------------------------------------
+@pytest.mark.skipif(not os.environ.get("FGT_OPENING_PACK"), reason="needs the film (FGT_OPENING_PACK)")
+def test_the_films_last_picture_is_the_titles_own_framing(pack, tmp_path):
+    """Two captures of one run: the film's last picture, and the title's first
+    frame. Under the logo (screen lines 92..183, columns 16..239: the car, its
+    wheels, the lit line, the road) the title fits the film best with no shift
+    at all, over every shift of up to 4 px each way, and round the front wheel
+    alone too."""
+    due = frame(K.TITLE_BEAT)
+    with Run(pack, tmp_path) as r:
+        r.beat0().to(due - BLACK_MAX - 3)
+        film = r.shot().astype(float).mean(2)
+        r.to(due)
+        title = r.shot().astype(float).mean(2)
+    assert film[92:184, 16:240].max() > 40 and not film[184:].any(), "no film picture"
+
+    def best(y0, y1, x0, x1):
+        t = title[y0:y1, x0:x1]
+        t = t - t.mean()
+        cost = {}
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                f = film[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
+                f = f - f.mean()
+                cost[dy, dx] = 1 - (f * t).sum() / ((f * f).sum() * (t * t).sum()) ** .5
+        return min(cost, key=cost.get), cost[0, 0]
+    whole, wheel = best(96, 180, 20, 236), best(112, 152, 128, 164)
+    print("measured: the join: whole", whole, "wheel", wheel)
+    assert whole[0] == (0, 0) and wheel[0] == (0, 0), (whole, wheel)
+
+
 # --- O5: a press at any moment -------------------------------------------------------------------
 SKIPS = [0.3, 2, 4.6, 6, 8.5, 9.75, 9.96, 10.03, 14, 30, 70, 110, 118.2, 125]
 

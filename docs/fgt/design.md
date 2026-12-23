@@ -1748,6 +1748,39 @@ the NMI masked, never streamed (audit-1 A1-11: measured, the transition's
 frame count is the same with it or without it); ROM: `fgt_badges` 4,096 B,
 `fgt_parts` 10,240 B, `fgt_tags_pal` 128 B.
 
+**The enhanced build's opening** (`make forge_gt_msu1`; `opening_spec.md` is
+what the player sees). One scene more, `opening`
+(`game/forge_gt/msu1/scenes/opening.asm`), which only that build composes
+(`tools/fgt/msu1_game.py` adds `game/forge_gt/msu1/*_add.toml` to the game's own
+manifest), holds the logo AND the film player, so the emblem is never without a
+picture:
+
+- the emblem is eight sprites whose tiles ($7500, 1,024 words) are outside
+  everything the film writes; the card stands in the film's buffer A tiles,
+  which are not written before picture 1; the logo's colours are in the
+  film's CGRAM;
+- picture 0 streams into buffer B and the shared tiles during the three frames
+  before beat 10, and the first flip, in the top band above the emblem,
+  writes the film's 256 colours and shows BG1 instead of the sprites;
+- everything is counted in display frames from the MSU-1 track's start
+  (beat 0), off scene_mgr's VBlank count: `tools/fgt/opening_pack.py` turns a
+  beat into a frame for each console, `tools/fgt/open_fx.py` draws the logo's
+  two timelines with it;
+- the title's sound bank is loaded whole before beat 0, paused, and MAIN waits
+  for the driver to acknowledge a command: the S-DSP is in reset and mute
+  while TAD's loader runs and until the driver has cleared its echo buffer,
+  and the console plays the cartridge's sound through it. The song is
+  unpaused 2.784 s (its lead-in) before beat 126;
+- the title is cut to, settled: two black frames, its first whole one on beat
+  126's display frame. The evening's clock is set from the frame the song
+  started on (`fgev_on_song`).
+
+With no chip, no usable `.msu` or no track, MAIN goes to the title scene and the
+intro above plays, frame for frame. `make forge_gt_msu1_check` is the console
+test build: the player's fault totals on the settled title while X, Y, L and R
+are held. What differs from the lineage the player came from is in
+`opening_port_notes.md`.
+
 ---
 
 ## 3. The program
@@ -1785,6 +1818,12 @@ leave a bank and ld65 truncates a 24-bit label to 16 bits without a word:
 - **VBlank work stays in `$80`**: the routines `sm_nmi_hook` jsr's are kept in
   `CODE` by their own files (`.pushseg` / `.segment "CODE"` / `.popseg`), so
   the NMI pays no long calls.
+
+**A third code bank, in the enhanced build only**: window 190 (`$FF:0000`, FastROM;
+`engine/features/fgt_msu1_rom`) holds the MSU-1 driver, the film player and the
+opening scene, under FARCODE's rules (jsl in and out, DB 0, far tables by long
+addresses). Its VBlank and IRQ work is called by `jsl` / `jml` from the stubs
+in `$80` and `$00`: only the opening runs it.
 
 `make rom0-check` (`tools/fgt/rom0_check.py`, in `make gates`; tests in
 `tests/test_forge_gt_rom0.py`) fails when ROM0 has fewer than
