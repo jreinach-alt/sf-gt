@@ -1257,3 +1257,16 @@ PAL; the rival-fade test red with the same assertion as on the base.
   `~/toolchains/src/cc65/bin`), not on PATH, and the project venv is
   `~/SuperForge/.venv/bin`. A fresh shell's `make forge_gt` fails
   with Error 127 until both are on PATH.
+
+## SUPERFORGE GT: best places of the replaced circuits (2026-12-23)
+
+- **surprise / LOW: a red run can be red for the wrong reason.** The new
+  v0.13-save test failed on the unfixed ROM as it should, but at the wrong
+  line: the fixture's career has no car, and HOME does not open EVENTS
+  without one. It showed only when the same line failed on the fixed ROM.
+  Read the failing assertion of a RED run, not just its count.
+- **surprise / LOW: a place is stored by EVENT, a best lap by LAYOUT.** Events
+  7..10 race layouts 10, 8, 9, 7, so the "same numbers" of the two tables are
+  not the same circuits. Go through `fgt_event_tab`.
+- **clunky / LOW: `docs/dx_paper_cuts.md` is not on this lineage.** Briefs
+  name it; the GT entries live in this file.

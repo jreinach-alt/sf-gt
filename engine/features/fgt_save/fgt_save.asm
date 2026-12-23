@@ -922,7 +922,8 @@ fgsv_rv_sum:
 ;             FGT_RV_NEW | a mask without its bit) has that layout's best
 ;             CLEARED — it was the revisit's — and carries this build's
 ;             magic from here on: once, since the next save stamps it.
-;             Layout 11's (word 5) is never touched. Nothing written to
+;             Layout 11's (word 5) is never touched. Then the career's
+;             stale best PLACES go too (fgsv_best_new). Nothing written to
 ;             the battery
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  called with jsl from fgsv_read, once the career itself held
@@ -1016,7 +1017,71 @@ fgsv_rv_read_far:
 @out:
     .a16
     .i16
+    jsr fgsv_best_new                   ; ...and the best places that went with them
     rtl
+
+; --- fgsv_best_new: no best place from the circuits the new ones replaced ----
+; SV_BEST is a place an EVENT, and an event on a new circuit's layout (6..10)
+; was another track until the new circuits. Its place is certainly that
+; track's when the career has no best lap on the layout: a race that banks a
+; place has timed a lap, and RESULTS puts both in the career before one save
+; (menu.asm res_apply, fgsv_laps_far). That covers a career being migrated now
+; (fgsv_rv_read_far has just cleared those laps) and one a build without this
+; routine already migrated. A place WITH a lap is kept: it may be the old
+; track's still (the better of the two is what is stored), but nothing in the
+; save says so.
+; WIDTH-RISK: the phx / pla pair is I16 / A16 (two bytes each), every arm
+; meeting at @keep in A16; one A8 window, for the byte store.
+; CONTRACT fgsv_best_new
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   in:       US_SAV, a career that held; US_RVPB as migrated
+;   out:      SV_BEST is 0 (not yet run) for each event on a new circuit
+;             that has no best lap in US_RVPB; every other byte as it was.
+;             In work RAM: the next save stamps and writes it
+;   clobbers: A, X, Y, N, Z, C
+;   assumes:  called with jsr from fgsv_rv_read_far (FARCODE)
+;   tail:     rts
+fgsv_best_new:
+    .a16
+    .i16
+    ldx #0                              ; the event's record
+    ldy #0                              ; the event
+@ev:
+    .a16
+    .i16
+    phx
+    lda f:::fgt_event_tab, x            ; its layout
+    and #255
+    tax
+    lda f:fgsv_newbit, x
+    and #FGT_NEW_MASK
+    beq @keep                           ; not a new circuit
+    txa
+    sec
+    sbc #FGT_N_FIRST
+    asl
+    tax
+    lda f:US_RVPB_LONG + RV_PB, x
+    bne @keep                           ; a lap there: a place of its own
+    tyx
+    sep #$20
+    .a8
+    lda #0
+    sta f:US_SAV_LONG + SV_BEST, x
+    rep #$20
+    .a16
+@keep:
+    .a16
+    .i16
+    pla
+    clc
+    adc #FGT_EVENT_REC
+    tax
+    iny
+    cpy #FGT_N_EVENTS
+    bcc @ev
+    rts
 
 ; --- fgsv_rv_save_far: US_RVPB -> the slot's block ---------------------------
 ; CONTRACT fgsv_rv_save_far
