@@ -1,0 +1,25 @@
+# The console proof of MSU-1 from SUPERFORGE GT's own cartridge image
+# (docs/fgt/opening_spec.md): the 6 MB ExHiROM FastROM map, GT's sound driver
+# and title song, and the film player in the code bank the game keeps it in
+# (window 190). Not a game: `make fgt_msu1_proof` builds it, nothing ships it.
+rom_map = "exhirom_6m"
+globals = ["scene_mgr", "input", "fade", "text_dp", "font_rom", "enter_scr",
+           "audio", "fgt_tad_rom", "fgt_msu1_rom", "msu1", "irq"]
+
+[[scene]]
+id = "film"
+features = ["msu1_fmv2"]
+
+[[scene]]
+id = "notes"
+features = ["bg_text", "backdrop"]
+
+[[edge]]
+from = "film"
+to = "notes"
+style = "fade"
+
+[[edge]]
+from = "notes"
+to = "film"
+style = "fade"

@@ -2276,6 +2276,58 @@ $(BUILD)/forge_gt_silent.sfc: $(BUILD)/forge_gt.sfc $(BUILD)/fgt_silent_tad_data
 .PHONY: forge_gt_silent
 forge_gt_silent: $(BUILD)/forge_gt_silent.sfc
 
+# ---- fgt_msu1_proof: MSU-1 from GT's cartridge image, for the console -------
+# The smallest ROM that answers it (game/forge_gt/msu1/proof): the game's map,
+# header, speed and size, its sound driver and title song, the film player in
+# the game's bank for it, and a result screen. It is built FOR a film: the ROM
+# holds sums of that .msu's pictures and compares them with what it reads back
+# out of VRAM and CGRAM. FGT_PROOF_PACK=<base> names the film's files
+# (<base>.msu, <base>-1.pcm); without it a synthetic pack is made.
+FGT_PROOF      := game/forge_gt/msu1/proof
+FGT_PROOF_MAP  := $(BUILD)/fgt_proof
+FGT_PROOF_PACK ?= $(BUILD)/fgt_msu1_proof
+FGT_MSU_FEATS  := msu1 msu1_fmv2 blank_bands irq
+FGT_PROOF_FEATS := scene_mgr input fade bg_text $(FGT_MSU_FEATS)
+FGT_PROOF_ASM  := $(FGT_PROOF)/main.asm $(wildcard $(FGT_PROOF)/scenes/*.asm) \
+                  $(foreach f,$(FGT_PROOF_FEATS),$(wildcard engine/features/$(f)/*.asm))
+FGT_PROOF_INC  := -I $(FGT_PROOF_MAP) -I $(VROM) -I $(FGT_PROOF) -I $(FGT)/msu1 \
+                  $(foreach f,$(FGT_PROOF_FEATS),-I engine/features/$(f)) \
+                  -I vendor/tad -I assets/fgt_audio/export -g
+
+$(BUILD)/fgt_msu1_proof.msu: tools/fgt/opening_pack.py tools/fgt/intro_fx.py tools/msu1_video8.py | $(BUILD)
+	$(PY) tools/fgt/opening_pack.py synthetic $(BUILD)/fgt_msu1_proof.sfc
+
+$(FGT_PROOF_MAP)/engine_state_globals.inc $(FGT_PROOF_MAP)/symbol_map.json &: \
+		allocator/substrate.toml allocator/allocate.py allocator/schemas.py allocator/rom_maps.py \
+		$(wildcard engine/features/*/feature.toml) $(FGT_PROOF)/game.toml \
+		$(FGT_PROOF)/state.toml | $(BUILD)
+	$(PY) allocator/allocate.py --game $(FGT_PROOF) --features-dir engine/features \
+		--out $(FGT_PROOF_MAP)
+
+$(BUILD)/fgt_msu1_proof.sfc: $(FGT_PROOF_ASM) $(wildcard $(FGT)/msu1/*.inc $(FGT_PROOF)/*.inc) \
+		$(FGT_PROOF_MAP)/engine_state_globals.inc $(FGT_PROOF_PACK).msu \
+		$(BUILD)/assets/font_2bpp.bin $(FGT_BANKX)/tad_audio_banks.asm \
+		vendor/tad/tad-audio.s vendor/tad/tad-audio.inc tools/fgt/opening_pack.py \
+		tools/mdmaen_census.py $(FGT_CFG) tools/fgt/exhirom_post.py | $(BUILD)
+	$(PY) allocator/no_literals.py --map $(FGT_PROOF_MAP)/symbol_map.json $(FGT_PROOF_ASM)
+	$(PY) tools/fgt/opening_pack.py sums $(FGT_PROOF_PACK).msu $(FGT_PROOF_MAP)/proof_sums.inc
+	$(CA65) $(FGT_PROOF_INC) $(FGT_TAD_DEFS) --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/fgt_msu1_proof.o $(FGT_PROOF)/main.asm
+	$(CA65) -g -I $(FGT_PROOF_MAP) -I vendor/tad $(FGT_TAD_DEFS) \
+		-o $(FGT_PROOF_MAP)/tad_wrapper.o engine/features/audio/tad_wrapper.asm
+	$(CA65) -g -I $(FGT_PROOF_MAP) --bin-include-dir $(FGT_BANKX) \
+		-o $(FGT_PROOF_MAP)/tad_data.o $(FGT_BANKX)/tad_audio_banks.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(FGT_PROOF_MAP)/proof.map \
+		--dbgfile $(FGT_PROOF_MAP)/proof.dbg $(BUILD)/fgt_msu1_proof.o \
+		$(FGT_PROOF_MAP)/tad_wrapper.o $(FGT_PROOF_MAP)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	$(PY) tools/mdmaen_census.py $@.part
+	mv -f $@.part $@
+
+.PHONY: fgt_msu1_proof
+fgt_msu1_proof: $(BUILD)/fgt_msu1_proof.sfc
+
 # ---- mode7_chamber assets: the four-effect rail ----------------------------
 # The rail's art and its two matrix columns. The floor is AUTHORED from the
 # design rule (a two-tone ashlar checker with mortar relief and full-width

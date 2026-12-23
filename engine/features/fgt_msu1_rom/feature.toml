@@ -1,0 +1,24 @@
+# fgt_msu1_rom — the code bank of SUPERFORGE GT's opening (the enhanced, MSU-1
+# build and the console proof only; global blob feature).
+#
+# Window 190 ($FF:0000, FastROM) is a third code bank: the MSU-1 driver, the
+# film player and the opening scene are linked there whole, so none of them is
+# in ROM0 or FARCODE, which have no room for them (docs/fgt/design.md section
+# 3), and inside the bank they call each other with jsr as they were written.
+# Calls between the banks are jsl, through the entries beside each. The bank
+# is a lower-half window: its $0000-$7FFF is ROM, so its code runs with DB = 0
+# and reads its own tables with long addresses.
+name = "fgt_msu1_rom"
+role = "blob"
+
+[[claims.rom]]
+name = "fgt_msu1_code"
+bytes = 32768
+dma_source = false
+window = 190
+backed_by = """\
+code, not a blob: game/forge_gt/msu1/ (the opening scene, the console proof) \
+and the features they include are assembled into segment BANK190, which \
+vendor/rom/exhirom_6m.cfg maps to this window. ld65 refuses a segment longer \
+than the window, and make rom0-check decodes the bank's code.\
+"""

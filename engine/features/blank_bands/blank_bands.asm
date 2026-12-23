@@ -155,6 +155,12 @@ bb_arm:
     .a16
     rts
 
-.assert ^bb_blank = 0, error, "blank_bands: bb_blank must be in bank $00 (DASB is shared with the DP pair)"
+; (GT) in CODE whatever segment the including file is in, and bank $80 is as
+; good as $00: both see work RAM's first 8 KB, so the pair, at the same
+; offsets
+.assert (^bb_blank & $7F) = 0, error, "blank_bands: bb_blank must be in bank $00 or $80 (DASB is shared with the DP pair)"
+.pushseg
+.segment "CODE"
 bb_blank:                               ; $21FF's byte, then INIDISP's: EQUAL
     .byte BB_FORCED_BLANK, BB_FORCED_BLANK
+.popseg

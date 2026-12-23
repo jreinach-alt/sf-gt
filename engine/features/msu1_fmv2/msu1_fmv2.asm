@@ -194,6 +194,12 @@ FV2_F_SEQBAD   = $40                           ; (scratch, inside one flip)
 
 MFV2_PLAY_AUDIO = 1                            ; mfv2_play's A bits
 MFV2_PLAY_SLOW  = 2
+MFV2_PLAY_AT    = 4                            ; (GT) the clock is PRESET: the
+                                               ;   caller has put the VBlank
+                                               ;   (ES_SM_FRAME) picture 0 is due
+                                               ;   on in fv2_ctl FV2_C_CLOCK0 and
+                                               ;   the first picture to play in
+                                               ;   FV2_C_FROM
 
 ; ES_FV2_DIAG layout (words)
 FV2_D_END      = 0                             ; +0/+2/+4: latest end line per
@@ -233,7 +239,8 @@ FV2_C_PHN      = 16                            ; ...and its end
 ; frames a picture, per region's own stream by design.
 FV2_C_PF       = 18                            ; display frames a video frame
 FV2_C_SLACK    = 20                            ; VBlanks a re-seek is allowed
-FV2_CTL_BYTES  = 22
+FV2_C_FROM     = 22                            ; (GT) MFV2_PLAY_AT's first picture
+FV2_CTL_BYTES  = 24
 
 .assert FV2_P1 = FV2_X_TILES * FV2_TILE_BYTES, error, "msu1_fmv2: exclusive part not whole tiles"
 .assert FV2_X_TILES + FV2_Z_TILES = FV2_TILES, error, "msu1_fmv2: the two parts must make one frame"
@@ -1407,6 +1414,18 @@ mfv2_play:
     lda z:ES_FV2_FLAGS
     ora #FV2_F_AUDIO
     sta z:ES_FV2_FLAGS
+:   ; (GT) ---- the clock preset: it runs from here, so the NMI holds the
+    ; stream until the VBlank that puts its first picture up on time
+    ; (fv2_lead), exactly as after a re-seek ----------------------------------
+    stz z:ES_FV2_FRAME
+    txa
+    and #MFV2_PLAY_AT
+    beq :+
+    lda z:ES_FV2_FLAGS
+    ora #FV2_F_CLOCK
+    sta z:ES_FV2_FLAGS
+    lda f:ES_FV2_CTL_LONG + FV2_C_FROM
+    sta z:ES_FV2_FRAME
     ; ---- which stream: the normal run (phases 0-5) or the slow one (6-14) -
 :   lda #FV2_PH_N0
     sta f:ES_FV2_CTL_LONG + FV2_C_PH0
@@ -1443,7 +1462,6 @@ mfv2_play:
     sta f:ES_FV2_CTL_LONG + FV2_C_SLACK
     lda f:ES_FV2_CTL_LONG + FV2_C_PH0
     sta z:ES_FV2_PHASE
-    stz z:ES_FV2_FRAME
     jsr fv2_seek_frame              ; non-blocking: the NMI waits it out
     lda #FV2_ST_SEEK
     sta z:ES_FV2_STATE

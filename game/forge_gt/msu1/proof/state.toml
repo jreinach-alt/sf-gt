@@ -1,0 +1,19 @@
+# the console proof's state
+
+[global]
+why = "u16@dp"           # what stopped the film at boot: PF_WHY_* (0 = nothing)
+rpt = "u16[8]"           # this showing's checks: PF_R_*
+txt = "u16[18]"          # the notes scene's line buffer: 32 B of ASCII, then
+                         # ln_dec's number and its "a digit is out" flag
+
+[scene.film]
+step = "u16@dp"          # what the film scene is doing: PF_S_*
+wait = "u16@dp"          # frames to the next step
+                         # TICK: ok -- a hold in frames, cosmetic
+spot = "u16@dp"          # the spot check running, 0..PF_SPOTS (0: the film)
+t0 = "u16@dp"            # ES_SM_FRAME when the track started (beat 0)
+s1 = "u16@dp"            # the two running sums of a read-back
+s2 = "u16@dp"
+
+[scene.notes]
+cur = "u16@dp"           # the line builder's cursor

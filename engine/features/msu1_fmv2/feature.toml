@@ -192,4 +192,4 @@ bytes = 36
 # (first, end), display frames a video frame, the re-seek slack.
 [[claims.wram]]
 name = "fv2_ctl"
-bytes = 22
+bytes = 24               # (GT: +22, a preset start's first picture)
