@@ -1344,3 +1344,19 @@ PAL; the rival-fade test red with the same assertion as on the base.
   eight free windows the full map no longer has;
   `test_fgt_tools.py::test_every_generated_blob_...` finds the title picture's
   padding not zero. Left as they are.
+
+## The opening, audit-1 (2026-12-23)
+
+- **surprise / HIGH: a `.ifdef` on a `-D` symbol inside a macro can turn itself
+  off in a scope.** `MSU1_STATUS` tests `.ifdef MSU1_BUSY_SIM` and then uses the
+  name. Included in `.scope opening`, the first expansion has the busy code and
+  the later ones do not, so the slow-cart build polled the seek with no
+  simulated delay and looked perfect. Write `::NAME` in both places, and check
+  a test build's bytes before trusting what it shows.
+- **surprise / MEDIUM: a 32 px sprite parked at y 240 is on screen.** Its last
+  16 lines wrap to the top. y 240 parks 8 and 16 px sprites only.
+- **easy / MEDIUM: capturing every display frame is cheap.** The whole opening,
+  2,639 frames, was compared with the file and the logo's timeline in about 3
+  minutes. Sampling two frames hid two planted faults.
+- **clunky / LOW: `Machine` has no reset**, so a reset in mid-film can only be
+  approached by loading a mid-film dump of RAM at the reset vector.
