@@ -2323,7 +2323,23 @@ $(BUILD)/forge_gt_msu1.sfc: $(BUILD)/forge_gt.sfc $(FGT_MSU_ASM) $(wildcard $(FG
 	$(PY) tools/mdmaen_census.py $@.part
 	mv -f $@.part $@
 
-.PHONY: forge_gt_msu1
+# forge_gt_msu1_check: THE CONSOLE TEST BUILD: the enhanced build, and the
+# player's fault totals on the settled title while X + Y + L + R are held
+# (game/forge_gt/msu1/film_check.inc). Never published.
+$(BUILD)/forge_gt_msu1_check.sfc: $(BUILD)/forge_gt_msu1.sfc $(FGT)/msu1/film_check.inc
+	mkdir -p $(BUILD)/fgt_msu1_check
+	$(CA65) $(FGT_MSU_INC) $(FGT_TAD_DEFS) -D FGT_MSU1 -D FGT_FILMCHECK --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/fgt_msu1_check/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part -m $(BUILD)/fgt_msu1_check/forge_gt.map \
+		--dbgfile $(BUILD)/fgt_msu1_check/forge_gt.dbg $(BUILD)/fgt_msu1_check/forge_gt.o \
+		$(FGT_MSU)/tad_wrapper.o $(FGT_MSU)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	$(PY) tools/mdmaen_census.py $@.part
+	mv -f $@.part $@
+
+.PHONY: forge_gt_msu1 forge_gt_msu1_check
+forge_gt_msu1_check: $(BUILD)/forge_gt_msu1_check.sfc
 forge_gt_msu1: $(BUILD)/forge_gt_msu1.sfc
 
 # ---- fgt_msu1_proof: MSU-1 from GT's cartridge image, for the console -------

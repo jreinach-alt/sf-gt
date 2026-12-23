@@ -2620,7 +2620,7 @@ def _avoid_time_shares(sub, ghdma, global_channels, scenes, scene_hdma):
     return global_channels, "; ".join(why)
 
 
-def _gate_needs_short_rearm(global_channels, scenes) -> None:
+def _gate_needs_short_rearm(global_channels, scenes, alone=()) -> None:
     """docs/105 §4 (msu1_fmv2 audit-3 R3): an INIDISP GATE (blank_bands)
     composed with a vblank GP-DMA claim that is NOT own_channel is refused.
 
@@ -2636,11 +2636,14 @@ def _gate_needs_short_rearm(global_channels, scenes) -> None:
     chans = [*global_channels, *(c for sm in scenes.values()
                                  for c in sm.channels)]
     gates = [c for c in chans if c.gate_of and "INIDISP" in c.registers]
-    # GT: refused where a claim DOES share the gate's channel (GT's globals are
-    # not own_channel; the unshared pass keeps them off it)
+    # GT: refused, as above, unless the scene declares `vblank_alone` — its
+    # hook never runs that VBlank work in a frame of the film's, so it can
+    # neither lengthen the NMI the top band waits on nor be in the gate's way
+    # while it streams (tests/test_fgt_opening.py reads both off the running
+    # ROM) — and even then never on the gate's own channel.
     gate_chs = {c.channel for c in gates}
     shared = [c for c in chans if c.phase == "vblank" and not c.own
-              and c.channel in gate_chs]
+              and (c.channel in gate_chs or not set(scenes) <= set(alone))]
     if gates and shared:
         raise AllocationError(
             "an INIDISP gate (" + ", ".join(sorted({
@@ -3194,7 +3197,8 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
     gated = _gated_scenes(scenes)
     if gated:
         _own_above_rearm(sub, global_channels, gated, scene_hdma)
-        _gate_needs_short_rearm(global_channels, gated)
+        _gate_needs_short_rearm(global_channels, gated,
+                                {sc.id for sc in manifest.scenes if sc.vblank_alone})
         _prearmed_vs_indirect(global_channels, gated)
         _charge_scene_mgr(sub, global_feats, scene_feats, global_channels, gated)
 

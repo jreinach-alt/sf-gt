@@ -446,6 +446,21 @@ sm_nmi_hook:
     rts
 
 str_loading:     .asciiz "LOADING"     ; the LOADING card (scenes/menu.asm)
+.ifdef FGT_FILMCHECK
+; (the console test build only: game/forge_gt/msu1/film_check.inc)
+fc_dec_l:
+    .a16
+    .i16
+    jsr fgtt_put_dec
+    rtl
+fc_s_none:  .asciiz "THE FILM DID NOT PLAY"
+fc_s_ok:    .asciiz "FILM CHECK: NO FAULTS"
+fc_s_bad:   .asciiz "FILM CHECK: PROBLEM"
+fc_s_l1:    .asciiz "PICTURES SHOWN"
+fc_s_l2:    .asciiz "SHORT     OUT OF ORDER"
+fc_s_l3:    .asciiz "LATE       SEEK   OVER"
+fc_s_blank: .asciiz "                         "
+.endif
 fgth_s_of6:      .asciiz "/6"
 fgth_s_lap:      .asciiz "LAP  /"
 fgth_s_kmh:      .asciiz "KM/H"
@@ -1898,6 +1913,10 @@ MAIN:
 .ifdef FGT_MSU1
     lda #0
     sta f:US_OPENT_LONG
+.ifdef FGT_FILMCHECK
+    sta f:US_FCHK_LONG + 14             ; not played; not on screen
+    sta f:US_FCHK_LONG + 16
+.endif
     jsl opening::ready_far              ; the chip, the film and the track?
     ldx #0
     bcs @scene                          ; no: the title and its own intro

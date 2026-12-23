@@ -315,7 +315,7 @@ def _globals_inc(tmp_path, alloc):
 
 def test_an_inidisp_gate_gets_the_owners_equal_pair(tmp_path):
     """The workaround asks for both bytes of every gate transfer equal, so a
-    composition with an INIDISP gate gets ES_SM_GATE_PAIR — two bytes of DP
+    composition with an INIDISP gate gets ES_SM_GATE_PAIR — two bytes
     (bank $00, which DASB $00 reaches) that scene_mgr writes [v, v] at its
     INIDISP commit — zeroed at boot like the shadow it mirrors."""
     q = feature(tmp_path, "q", BAND_Q + BUDGET)
@@ -323,7 +323,9 @@ def test_an_inidisp_gate_gets_the_owners_equal_pair(tmp_path):
     out, ginc = _globals_inc(tmp_path, alloc)
     j = json.loads((out / "symbol_map.json").read_text())
     pair = [p for p in j["globals"] if p["sym"] == "ES_SM_GATE_PAIR"]
-    assert len(pair) == 1 and pair[0]["class"] == "dp" and pair[0]["size"] == 2
+    # (GT) low work RAM, which bank $00 and $80 both show below $2000
+    assert len(pair) == 1 and pair[0]["class"] == "wram" and pair[0]["size"] == 2
+    assert pair[0]["start"] & 0x1FFFF < 0x2000 - 1
     assert "ES_SM_GATE_PAIR = " in ginc
     assert ";   ES_SM_GATE_PAIR (+_SIZE)" in ginc        # the init contract
     sinc = (out / "engine_state_s.inc").read_text()
@@ -347,7 +349,8 @@ def test_a_gate_beside_a_shared_vblank_claim_is_refused(tmp_path):
     (It also used to put scene_mgr on the whole-block MVN re-arm; the engine
     has one re-arm rule now.) With an INIDISP gate in the composition that
     is a refusal — in ANY scope: channel assignment sees every scene —
-    naming the claim, not a build warning."""
+    naming the claim, not a build warning. (GT: unless the scene declares
+    `vblank_alone`: the tests below.)"""
     q = feature(tmp_path, "q", BAND_Q + BUDGET)
     oam = feature(tmp_path, "oam", '[[claims.hdma]]\nname = "oamq"\n'
                   'registers = ["OAMDATA"]\nphase = "vblank"\n')
@@ -355,15 +358,81 @@ def test_a_gate_beside_a_shared_vblank_claim_is_refused(tmp_path):
         compose_kit(tmp_path, [q, oam], ["q", "oam"])
     msg = str(e.value)
     assert "INIDISP gate" in msg and "oamq" in msg and "own_channel" in msg, msg
-    # another scene's shared vblank claim is refused too (the span is global)
+    # a GLOBAL one is in the gated scene too
     k, names = kit(tmp_path)
     with pytest.raises(AllocationError, match="oamq"):
-        compose(tmp_path, [*k, q, oam], [("s", [*names, "q"]), ("t", ["oam"])],
-                globals_=["msu", "own"])
+        compose(tmp_path, [*k, q, oam], [("s", [*names, "q"])],
+                globals_=["msu", "own", "oam"])
+    # (GT) another scene's is that scene's: the gate, the short re-arm and the
+    # band IRQ are the gated scene's alone here (ES_SM_GATED_SCENE)
+    compose(tmp_path, [*k, q, oam], [("s", [*names, "q"]), ("t", ["oam"])],
+            globals_=["msu", "own"])
     # ...and own_channel composes
     ok = feature(tmp_path, "oam2", '[[claims.hdma]]\nname = "oamq"\n'
                  'registers = ["OAMDATA"]\nphase = "vblank"\nown_channel = true\n')
     compose_kit(tmp_path, [q, ok], ["q", "oam2"])
+
+
+OAMQ = '[[claims.hdma]]\nname = "oamq"\nregisters = ["OAMDATA"]\nphase = "vblank"\n'
+
+
+def alone_kit(tmp_path, feats, scene, alone, **kw):
+    """compose_kit with the scene's `vblank_alone`."""
+    k, names = kit(tmp_path, **kw)
+    p = tmp_path / "game.toml"
+    p.write_text('globals = ["msu", "own"]\n[[scene]]\nid = "s"\nfeatures = ['
+                 + ", ".join(f'"{n}"' for n in [*names, *scene]) + "]\n"
+                 + "vblank_alone = [" + ", ".join(f'"{n}"' for n in alone) + "]\n")
+    return allocate(SUB, {f.name: f for f in [*k, *feats]}, NO_STATE, load_manifest(p))
+
+
+def test_vblank_alone_admits_a_shared_claim_off_the_gates_channel_only(tmp_path):
+    """The scene's word that the claim's work never runs in a frame of the
+    stream's admits it — on another channel than the gate's; pinned onto the
+    gate's it is still refused."""
+    q = feature(tmp_path, "q", BAND_Q + BUDGET)
+    oam = feature(tmp_path, "oam", OAMQ)
+    chans = alone_kit(tmp_path, [q, oam], ["q", "oam"], ["q"]).scenes["s"].channels
+    gate = {c.channel for c in chans if c.gate_of}
+    assert gate and not gate & {c.channel for c in chans if c.phase == "vblank"}
+    pin = feature(tmp_path, "oam3", OAMQ + "channel = 0\n")
+    with pytest.raises(AllocationError) as e:
+        alone_kit(tmp_path, [q, pin], ["q", "oam3"], ["q"], gate=SAFE_GATE + "channel = 0\n")
+    assert "INIDISP gate" in str(e.value) and "oamq" in str(e.value)
+
+
+def test_gts_opening_is_refused_without_its_vblank_alone(tmp_path):
+    """The dangerous composition itself: GT's opening with the game's global
+    queues (OAM, the text layer) in the film's own VBlanks. Without the
+    scene's declaration the allocator refuses it; with it, it composes."""
+    import subprocess
+    subprocess.run([sys.executable, "tools/fgt/msu1_game.py", "game/forge_gt", str(tmp_path / "g")],
+                   cwd=SUPERFORGE, check=True)
+    toml = tmp_path / "g" / "game.toml"
+    cmd = [sys.executable, "allocator/allocate.py", "--game", str(tmp_path / "g"),
+           "--features-dir", "engine/features", "--out", str(tmp_path / "o")]
+    ok = subprocess.run(cmd, cwd=SUPERFORGE, text=True, capture_output=True)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    text = toml.read_text()
+    assert text.count('vblank_alone = ["msu1_fmv2"]') == 1
+    toml.write_text(text.replace('vblank_alone = ["msu1_fmv2"]', ""))
+    r = subprocess.run(cmd, cwd=SUPERFORGE, text=True, capture_output=True)
+    assert r.returncode != 0 and "opening" in r.stdout + r.stderr, r.stdout + r.stderr
+
+
+def test_only_the_gated_scene_takes_the_short_rearm(tmp_path):
+    """The symbols scene_mgr's short re-arm is assembled from name the scene
+    that holds the gate; a composition without one emits none of them."""
+    k, names = kit(tmp_path)
+    q = feature(tmp_path, "q", BAND_Q + BUDGET)
+    a = feature(tmp_path, "a", active("top", band=(0, 40)) + VBL_Q)
+    alloc = compose(tmp_path, [*k, q, a], [("t", ["a"]), ("s", [*names, "q"])],
+                    globals_=["msu", "own"])
+    _, ginc = _globals_inc(tmp_path, alloc)
+    assert "ES_SM_GATED_SCENE = 1 " in ginc
+    plain = compose(tmp_path, [a], [("t", ["a"])])
+    _, ginc = _globals_inc(tmp_path, plain)
+    assert "ES_SM_GATED_SCENE" not in ginc and "ES_SM_REARM" not in ginc
 
 
 def test_the_shipped_film_owns_its_vblank_channel():

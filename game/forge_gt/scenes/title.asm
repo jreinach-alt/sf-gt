@@ -132,6 +132,9 @@ tick_far:
     .i16
     jsr title_play
     jsr title_code_tick
+.ifdef FGT_FILMCHECK
+    jsr fc_tick                         ; (the console test build only)
+.endif
     lda z:ES_INP_PRESS
     and #(JOY_START | JOY_A | JOY_B)
     beq @stay
@@ -301,6 +304,10 @@ title_code_tick:
     .a16
     .i16
     rts
+
+.ifdef FGT_FILMCHECK
+.include "film_check.inc"
+.endif
 
 ; --- the near side (bank $80) -------------------------------------------------
 .segment "CODE"

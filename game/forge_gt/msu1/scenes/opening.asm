@@ -189,6 +189,21 @@ op_song_none:
 exit_far:
     .a16
     .i16
+.ifdef FGT_FILMCHECK
+.macro OP_KEEP word, check
+    lda f:ES_FV2_DIAG_LONG + check
+    sta f:US_FCHK_LONG + (word) * 2
+.endmacro
+    OP_KEEP 0, FV2_D_FAILS
+    OP_KEEP 1, FV2_D_SEQBAD
+    OP_KEEP 2, FV2_D_LATEFL
+    OP_KEEP 3, FV2_D_RESYNC
+    OP_KEEP 4, FV2_D_LATE
+    OP_KEEP 5, FV2_D_GUARD
+    OP_KEEP 6, FV2_D_FLIPS
+    lda #1
+    sta f:US_FCHK_LONG + 14
+.endif
     jsr mfv2_disarm
     ldx #(7 * 4)                        ; the emblem's sprites are the title's
 :   lda #(240 << 8)                     ; intro's: off screen
@@ -228,9 +243,9 @@ tick_far:
     rtl
 :   .a16
     .i16
-    lda f:ES_SM_FRAME_LONG              ; beat 0 is the next display frame's
-    inc a
-    sta z:US_OT0
+    lda f:ES_SM_FRAME_LONG              ; beat 0 is the display frame this tick
+    sta z:US_OT0                        ; runs before: what it starts is heard
+                                        ; with it
     lda #MSU1_CTL_ONCE                  ; the track (cued at power-on)
     sep #$20
     .a8
@@ -342,8 +357,10 @@ op_when:
     .i16
     lda f:op_when_ntsc, x
     rts
-op_when_ntsc: .word FGO_NTSC_SONG, FGO_NTSC_TITLE - OP_ENTER_NTSC, FGO_NTSC_FILM
-op_when_pal:  .word FGO_PAL_SONG, FGO_PAL_TITLE - OP_ENTER_PAL, FGO_PAL_FILM
+; (a sound started by the tick that stages display frame n is heard with frame
+; n - 1, the one that tick runs before)
+op_when_ntsc: .word FGO_NTSC_SONG + 1, FGO_NTSC_TITLE - OP_ENTER_NTSC, FGO_NTSC_FILM
+op_when_pal:  .word FGO_PAL_SONG + 1, FGO_PAL_TITLE - OP_ENTER_PAL, FGO_PAL_FILM
 
 ; --- op_logo: the logo's record for display frame US_OI --------------------------
 ; In/out A16 I16. Clobbers A, X, Y.
