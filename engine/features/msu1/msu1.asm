@@ -72,12 +72,14 @@ MSU1_FAIL_SEEK     = 1              ; a VBlank seek stayed busy MSU1_READY_MAX p
     SF_ASSERT_A 8, "MSU1_STATUS"
     inc z:ES_MSU_POLLS
     lda a:$2000
-.ifdef MSU1_BUSY_SIM
+; (GT) `::`: the driver is included in a scene's scope there, where the bare
+; name is a new, undefined symbol from its second use on (audit-1 F5)
+.ifdef ::MSU1_BUSY_SIM
     ; TEST VARIANT ONLY (make msu1-busysim): report BOTH busy bits for the
     ; first MSU1_BUSY_SIM polls of every wait, the shape a cart produces.
     pha
     lda z:ES_MSU_POLLS
-    cmp #(MSU1_BUSY_SIM + 1)
+    cmp #(::MSU1_BUSY_SIM + 1)
     pla
     bcs :+
     ora #(MSU1_ST_DATA_BUSY | MSU1_ST_AUDIO_BUSY)

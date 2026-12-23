@@ -2338,7 +2338,22 @@ $(BUILD)/forge_gt_msu1_check.sfc: $(BUILD)/forge_gt_msu1.sfc $(FGT)/msu1/film_ch
 	$(PY) tools/mdmaen_census.py $@.part
 	mv -f $@.part $@
 
-.PHONY: forge_gt_msu1 forge_gt_msu1_check
+# forge_gt_msu1_busysim: a TEST build that behaves as a slow cartridge does: both
+# of the chip's busy bits read set for the first 40 polls of every wait (the
+# emulator never sets them). The opening's tests run on it with
+# FGT_OPENING_ROM=forge_gt_msu1_busysim. Never published.
+$(BUILD)/forge_gt_msu1_busysim.sfc: $(BUILD)/forge_gt_msu1.sfc
+	mkdir -p $(BUILD)/fgt_msu1_busysim
+	$(CA65) $(FGT_MSU_INC) $(FGT_TAD_DEFS) -D FGT_MSU1 -D MSU1_BUSY_SIM=40 --bin-include-dir $(BUILD)/assets \
+		-o $(BUILD)/fgt_msu1_busysim/forge_gt.o $(FGT)/main.asm
+	$(LD65) -C $(FGT_CFG) -o $@.part $(BUILD)/fgt_msu1_busysim/forge_gt.o \
+		$(FGT_MSU)/tad_wrapper.o $(FGT_MSU)/tad_data.o
+	$(PY) tools/fgt/exhirom_post.py $@.part
+	$(PY) tools/fix_checksum.py $@.part
+	mv -f $@.part $@
+
+.PHONY: forge_gt_msu1 forge_gt_msu1_check forge_gt_msu1_busysim
+forge_gt_msu1_busysim: $(BUILD)/forge_gt_msu1_busysim.sfc
 forge_gt_msu1_check: $(BUILD)/forge_gt_msu1_check.sfc
 forge_gt_msu1: $(BUILD)/forge_gt_msu1.sfc
 

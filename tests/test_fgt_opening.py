@@ -37,7 +37,8 @@ import title_night as TN  # noqa: E402
 # opening_spec.md section 4's standard ROM, with the save fix merged beside this
 # work (claude/fgt-best-places): cbd9b6ed... before it
 STANDARD_MD5 = "30301c3ffba10d28f17b32e79c002153"
-ROM = SUPERFORGE / "build" / "forge_gt_msu1.sfc"
+# FGT_OPENING_ROM=forge_gt_msu1_busysim: the slow-cartridge test build
+ROM = SUPERFORGE / "build" / (os.environ.get("FGT_OPENING_ROM", "forge_gt_msu1") + ".sfc")
 STD = SUPERFORGE / "build" / "forge_gt.sfc"
 ASSETS = SUPERFORGE / "build" / "assets" / "fgt"
 REGION = os.environ.get("SF_REGION") or "ntsc"
@@ -60,7 +61,7 @@ def built():
     os.environ["SF_REGION"] = REGION
     if os.environ.get("FGT_OPENING_BUILT"):     # several of these side by side:
         return                                  # one build, made before them
-    r = subprocess.run(["make", "forge_gt_msu1"], cwd=SUPERFORGE, text=True, capture_output=True)
+    r = subprocess.run(["make", ROM.stem], cwd=SUPERFORGE, text=True, capture_output=True)
     assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
 
 
@@ -311,16 +312,25 @@ def test_the_emblem_stands_from_its_stop_through_picture_0(pack, tmp_path):
 
 
 # --- O2: the pictures ---------------------------------------------------------------------
-def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
-    """At every display frame of the film: the buffer on screen and CGRAM hold
-    picture (f - beat 10) / 2 of this console's stream, byte for byte; two
-    captures equal the file's picture in its letterbox; the player's fault
-    totals are zero at the end.
+def letterboxed(rec):
+    a = np.zeros((224, 256, 3), np.uint8)
+    a[40:184, 16:240] = V.render(rec)
+    return a
 
-    And what the allocator's `vblank_alone` rests on, on every one of those
-    frames: the top band's IRQ enters on line 1 (nothing held it off), VMADD is
-    written three times (the film's three windows, no other upload), and the
-    OAM address never (the emblem's DMA is over)."""
+
+def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
+    """On EVERY display frame of the film the screen, captured, is picture
+    (f - beat 10) / 2 of this console's stream in its letterbox, pixel for
+    pixel; the buffer it is shown from and CGRAM hold it byte for byte; and the
+    player's fault totals are zero at the end.
+
+    The two write counts are not decoration. The allocator lets the game's OAM
+    and text queues into the film's scene on the scene's word that they never
+    run in a VBlank of the film's (`vblank_alone`, game/forge_gt/msu1/
+    game_add.toml), and nothing at build time can check that word: THIS IS THE
+    ONLY GUARD BEHIND IT (audit-1). On every frame VMADD is written three times
+    (the film's three windows, no other upload), OAMADD never, and the top
+    band's IRQ enters on line 1 (nothing held it off)."""
     recs = V.read_file(pack.with_suffix(".msu"))[REGION]
     film, end = frame(K.LOGO_BEATS), frame(K.TITLE_BEAT) - BLACK_MAX - 2
     with Run(pack, tmp_path) as r:
@@ -328,30 +338,55 @@ def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
         chr_ = [r.at("ES_V_FV2_CHR_" + c, "opening") * 2 for c in "XYZ"]
         diag = r.at("ES_FV2_DIAG", "opening") & 0x1FFFF
         n = min(len(recs), (end - film) // 2)
-        vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
+        vm = oa = want = None
         for f in range(film, film + 2 * n):
             k = (f - film) // 2
             rec = recs[k]
             buf = chr_[1 - k % 2]               # picture 0 is in buffer B
+            assert r.now() == f
             assert r.m.read_bytes(M.SnesVideoRam, buf, V.P1_BYTES) == rec[:V.P1_BYTES], (f, k)
             assert r.m.read_bytes(M.SnesVideoRam, chr_[2], V.P2_BYTES) == rec[V.P1_BYTES:-512], (f, k)
             assert r.m.read_bytes(M.SnesCgRam, 0, 512) == V.cgram_of(rec), (f, k)
             assert not r.muted(), f
             assert r.m.read_u16(W, diag + 14) == 1, f"display frame {f}: the top band's IRQ was held off"
-            if film < f < film + 2 * n - 4 and f - film not in (42, 43):
-                got = r.m.writes(REG, VMADD) - vm, r.m.writes(REG, OAMADD) - oa
+            now = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
+            if vm is not None and f < film + 2 * n - 4:
+                got = now[0] - vm, now[1] - oa
                 assert got == (3, 0), f"display frame {f}: VMADD, OAMADD written {got} times"
-            vm, oa = r.m.writes(REG, VMADD), r.m.writes(REG, OAMADD)
-            if f - film in (41, 2 * n - 3):
-                a = r.shot()                    # (spends the frame: f + 1 is next)
-                want = np.zeros_like(a)
-                want[40:184, 16:240] = V.render(rec)
-                assert (a == want).all(), f"display frame {f}: the screen is not picture {k}"
-            else:
-                r.m.advance(1)
+            vm, oa = now
+            if (f - film) % 2 == 0:
+                want = letterboxed(rec)
+            a = r.shot()                        # (it spends the frame: f + 1 is next)
+            assert (a == want).all(), f"display frame {f}: the screen is not picture {k}"
         d = struct.unpack("<18H", r.m.read_bytes(W, diag, 36))
         assert (d[3], d[8], d[12], d[13], d[14], d[16]) == (0,) * 6, d
         assert d[0] < 224 and 225 <= d[1] < 262 and d[2] <= 40, d
+
+
+@pytest.mark.parametrize("plant", ["stale", "black"])
+def test_one_wrong_picture_on_the_screen_is_seen(pack, tmp_path, plant):
+    """The control for the test above: a film whose picture 9 is picture 8's
+    again, or black, under picture 9's own sequence word (so the player counts
+    nothing), against the right film: exactly its two display frames differ."""
+    recs = V.read_file(pack.with_suffix(".msu"))
+    at = V.P1_BYTES + V.P2_BYTES
+    out = {}
+    for g in ("ntsc", "pal"):
+        x = list(recs[g][:20])
+        seq = x[9][at:at + 2]
+        x[9] = x[8][:at] + seq + x[8][at + 2:] if plant == "stale" else bytes(at) + seq + bytes(510)
+        out[g] = x
+    d = tmp_path / "planted"
+    d.mkdir()
+    shutil.copy(pack, d / "gt.sfc")
+    shutil.copy(pack.with_name("gt-1.pcm"), d / "gt-1.pcm")
+    V.write_file(d / "gt.msu", out["ntsc"], out["pal"])
+    film = frame(K.LOGO_BEATS)
+    with Run(d / "gt.sfc", tmp_path) as r:
+        r.beat0().to(film)
+        wrong = [f - film for f in range(film, film + 28)
+                 if (r.shot() != letterboxed(recs[REGION][(f - film) // 2])).any()]
+    assert wrong == [18, 19], wrong
 
 
 # --- O3: the title on beat 126 ---------------------------------------------------------------
@@ -510,6 +545,7 @@ def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path,
     "test_nothing_but_the_title_is_lit_when_it_arrives",
     "test_the_emblem_stands_from_its_stop_through_picture_0",
     "test_every_picture_goes_up_whole_in_order_on_its_frame",
+    "test_one_wrong_picture_on_the_screen_is_seen",
     "test_the_title_and_its_hook_land_on_beat_126",
     "test_a_press_goes_straight_to_the_settled_title",
     "test_without_a_film_it_is_the_standard_intro_frame_for_frame"])
