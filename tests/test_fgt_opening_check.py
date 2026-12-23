@@ -117,3 +117,60 @@ def test_the_released_roms_hold_none_of_it():
     for rom in (ROM, STD):
         assert b"FILM CHECK" not in rom.read_bytes(), rom.name
     assert b"FILM CHECK" in CHECK.read_bytes()
+
+
+def _career(rom, tmp_path, build, played):
+    """From the settled title: a new career, a car bought, the first event
+    raced for ten seconds on the throttle. -> what the game holds on the way.
+    `played`: 30 beats of the opening are watched first; else the standard
+    ROM's intro, skipped."""
+    import play
+    play.BUILD_NAME = build
+    out = {}
+    with Run(rom, tmp_path, build.replace("forge_gt", "fgt")) as r:
+        n = r.m.get_memory_size(M.SnesSaveRam)
+        r.m.write_bytes(M.SnesSaveRam, 0, bytes((i * 167 + 13) & 255 for i in range(n)))
+        if played:
+            r.beat0().to(frame(30))
+        else:
+            r.m.advance(120)
+        r.m.advance(2, pad1={"start": True})
+        r.m.advance(60)
+        g = play.Career(r.m)
+        g.tap("start")
+        g.wait_scene(MENU)
+        g.pick_driver(0, "ABC")
+        out["home"] = (r.m.read_region(M.SnesCgRam), r.m.read_region(M.SnesSpriteRam), r.shot())
+        g.poke_career(credits=900000)
+        g.buy_car(1)
+        out["career"] = g.sav()
+        out["battery"] = r.m.read_region(M.SnesSaveRam)
+        g.enter_event(0)
+        # the grid, the lights, ten seconds of it
+        f = 0
+        while f < 800:
+            r.m.advance(1, pad1={"b": True})
+            f += 1
+        out["race"] = (r.scene(), [(c["X"], c["Y"], c["SPD"], c["LAP"]) for c in g.cars()])
+        out["muted"] = r.muted()
+    # the power off and on again, the battery as it was left
+    with Run(rom, tmp_path, build.replace("forge_gt", "fgt")) as r:
+        out["kept"] = r.m.read_region(M.SnesSaveRam)
+    return out
+
+
+def test_after_the_film_it_is_the_same_game_and_it_saves(files, tmp_path):
+    """The career, HOME's picture, the battery and a race's first ten seconds
+    after 30 beats of the opening equal the standard ROM's under the same
+    presses; the battery outlives a power cycle."""
+    if REGION == "pal":
+        pytest.skip("the save is the same code; NTSC covers it")
+    a = _career(STD, tmp_path, "forge_gt", False)
+    b = _career(files, tmp_path, "forge_gt_msu1", True)
+    assert b["career"] == a["career"] and b["battery"] == a["battery"]
+    # (the screen, not all of VRAM: the title skips its intro card's tiles after
+    # the film, and nothing at HOME shows the cells they would have left)
+    assert b["home"][:2] == a["home"][:2] and (b["home"][2] == a["home"][2]).all(), "HOME's picture differs"
+    assert b["kept"] == b["battery"], "the battery did not outlive the power cycle"
+    assert not b["muted"] and b["race"][0] == a["race"][0] == 2
+    assert b["race"] == a["race"], "the race runs differently"
