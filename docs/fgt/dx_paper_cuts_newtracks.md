@@ -1360,3 +1360,15 @@ PAL; the rival-fade test red with the same assertion as on the base.
   minutes. Sampling two frames hid two planted faults.
 - **clunky / LOW: `Machine` has no reset**, so a reset in mid-film can only be
   approached by loading a mid-film dump of RAM at the reset vector.
+
+## The opening: audit-2 (2026-12-23)
+
+- **clunky / LOW: the check ROM cannot be built slow.** `forge_gt_msu1_busysim`
+  has no readout and `forge_gt_msu1_check` has no busy switch, so testing the
+  readout's verdicts on a slow port meant rewriting the make recipe by hand
+  (`-D FGT_FILMCHECK -D MSU1_BUSY_SIM=115`). A dead port needs a ROM patch: the
+  poll count wraps at 256, so no value of the switch is "for ever".
+- **surprise / LOW: planting a wrong picture in the film file does not test the
+  picture test**, which reads its answer from the same file. Break the player in
+  a tree copy instead; three small ROMs took a few minutes
+  (`docs/audit/fgt-opening-audit-2.md`, F3).
