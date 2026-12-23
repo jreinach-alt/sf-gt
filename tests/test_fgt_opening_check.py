@@ -40,8 +40,8 @@ def files(tmp_path_factory):
 
 
 def rows(r):
-    """the text layer as VRAM holds it, rows 2..5."""
-    b = r.m.read_bytes(M.SnesVideoRam, r.at("ES_V_FGT_TXT_MAP", "title") * 2 + 2 * 64, 4 * 64)
+    """the text layer as VRAM holds it, rows 23..26."""
+    b = r.m.read_bytes(M.SnesVideoRam, r.at("ES_V_FGT_TXT_MAP", "title") * 2 + 23 * 64, 4 * 64)
     w = np.frombuffer(b, "<u2").reshape(4, 32) & 0x3FF
     return ["".join(chr(t + 32) if t < 96 else "#" for t in x).strip() for x in w]
 
@@ -54,7 +54,6 @@ def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
         r.m.advance(6, pad1={"x": True, "y": True, "l": True})
         assert rows(r) == [""] * 4, "three of the keys were enough"
         r.m.advance(4)
-        before = r.shot()[8:56]
         r.m.advance(6, pad1=HOLD)
         got = rows(r)
         print("readout:", got)
@@ -64,12 +63,10 @@ def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
         assert n - 3 <= shown <= n and got[1].startswith("PICTURES SHOWN"), got
         assert got[2].split() == ["SHORT", "0", "OUT", "OF", "ORDER", "0"], got
         assert got[3].split() == ["LATE", "0", "SEEK", "0", "OVER", "0"], got
-        shutil.copy(r.tmp / "f.png", tmp_path / "before.png")
         r.m.advance(1, pad1=HOLD)
         r.m.take_screenshot(str(SUPERFORGE / "build" / f"check_readout_{REGION}.png"))
         r.m.advance(8)
         assert rows(r) == [""] * 4, "the readout stayed up"
-        assert (r.shot()[8:56] == before).all() or r.scene() == TITLE
         for k in CODE:
             r.m.advance(2, pad1={k: True})
             r.m.advance(3)

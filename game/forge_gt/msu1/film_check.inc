@@ -8,7 +8,7 @@
 ; and tests/test_fgt_opening.py holds the released ROM free of its strings.
 ; Included in the title's scope, after its routines.
 FC_KEYS  = JOY_X | JOY_Y | JOY_L | JOY_R
-FC_CELL  = 2 * 32 + 3                   ; its first cell
+FC_CELL  = 23 * 32 + 2                  ; its first cell
 FC_SHOWN = US_FCHK_LONG + 16            ; non-zero: it is up
 FC_PLAYED = US_FCHK_LONG + 14
 
@@ -17,9 +17,10 @@ FC_PLAYED = US_FCHK_LONG + 14
     ldy #.loword(::str)
     jsl ::fgtt_puts_l
 .endmacro
-.macro FC_DEC word, cell
+.macro FC_DEC word, cell, width         ; cell: the last digit's
     lda f:US_FCHK_LONG + (word) * 2
     ldx #(cell)
+    ldy #width
     jsl ::fc_dec_l
 .endmacro
 
@@ -73,10 +74,10 @@ fc_tick:
     FC_PUTS fc_s_l1, FC_CELL + 32
     FC_PUTS fc_s_l2, FC_CELL + 64
     FC_PUTS fc_s_l3, FC_CELL + 96
-    FC_DEC 6, FC_CELL + 32 + 20
-    FC_DEC 0, FC_CELL + 64 + 9
-    FC_DEC 1, FC_CELL + 64 + 23
-    FC_DEC 2, FC_CELL + 96 + 9
-    FC_DEC 3, FC_CELL + 96 + 16
-    FC_DEC 4, FC_CELL + 96 + 23
+    FC_DEC 6, FC_CELL + 32 + 20, 5
+    FC_DEC 0, FC_CELL + 64 + 9, 3
+    FC_DEC 1, FC_CELL + 64 + 27, 3
+    FC_DEC 2, FC_CELL + 96 + 9, 3
+    FC_DEC 3, FC_CELL + 96 + 18, 3
+    FC_DEC 4, FC_CELL + 96 + 27, 3
     rts
