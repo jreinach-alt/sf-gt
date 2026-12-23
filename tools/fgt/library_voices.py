@@ -63,6 +63,7 @@ PEAK = 0.72 * 32767          # gen_audio_samples.py's ceiling (the Gaussian inte
 DRIVE = 2.2                  # the organ's overdrive: tanh(DRIVE * x), x at +-1 full scale
 TOP = 4000.0                 # ...and the limit of what it adds, at the stored pitch
 SAX_TOP = 6600.0             # the saxophone's last partial at the stored pitch (D6 is 2.35x)
+CLARINET_SOFT = (1200.0, 2)  # the soft clarinet: 1/sqrt(1 + (f/1200)^4) at the stored pitch
 
 # name -> the library sample it is made from, and how.
 #   pitched: base_hz and cycles are the library manifest's (loop_samples *
@@ -74,6 +75,12 @@ SAX_TOP = 6600.0             # the saxophone's last partial at the stored pitch 
 VOICES = {
     "lib_organ": dict(src="rock_organ", base_hz=262.295, cycles=8, period=128, keep=2, drive=DRIVE, top=TOP),
     "lib_sax": dict(src="saxophone", base_hz=220.690, cycles=16, period=64, keep=1, formant=True),
+    # the garage's lead and arpeggio: the clarinet PLAYED SOFTLY (`soft`).
+    # The same straight re-pitch 233.577 -> 500 Hz as the swap's clarinet.brr
+    # (keeping its formant would make it reedier: the library's clarinet is
+    # strongest at 2-3 kHz), then a gentle low-pass at the stored pitch.
+    "lib_clarinet": dict(src="clarinet", base_hz=233.577, cycles=16, period=64, keep=1,
+                         soft=CLARINET_SOFT),
     "lib_slap": dict(src="slap_bass", base_hz=82.192, cycles=3, period=256, keep=1),
     "lib_gtr": dict(src="distortion_guitar", base_hz=196.319, cycles=16, period=128, keep=1),
     "lib_kick": dict(src="kick", rate=12000, keep_ms=None, fade_ms=0),
@@ -199,6 +206,15 @@ def pitched(v: dict, src_dir: Path) -> tuple[np.ndarray, int]:
         env = envelope(x, pre, loop, v["cycles"], v["base_hz"])
         y = unrolled_filter(y, pre2, loop2,
                             lambda f: np.minimum(1.0, env(f) / env(f / ratio)) * (f <= SAX_TOP))
+    if v.get("soft"):
+        # A reed played softly: the fundamental as it was, the overtones
+        # lower the higher they are. The garage plays with no sound effects
+        # over it, so its lead sits back (2-5 kHz: 2 % of the tone at C5,
+        # 12 % at G5, where the swap's clarinet had 32 %). A single cycle
+        # carries its spectrum up with the note, so the corner is at the
+        # stored pitch: 1.2 kHz there is 2.4x the fundamental at every note.
+        fc, order = v["soft"]
+        y = unrolled_filter(y, pre2, loop2, lambda f: 1.0 / np.sqrt(1.0 + (f / fc) ** (2 * order)))
     if v.get("drive"):
         # A rock organ is played through an overdriven valve amplifier. A
         # memoryless tanh keeps the loop periodic; what it adds is cut at

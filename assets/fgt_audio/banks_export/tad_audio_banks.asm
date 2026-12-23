@@ -116,5 +116,5 @@ TADSF_LAST_SONG = 17
 
 .segment "BANK123"
   .assert * = $BC8000, lderror, "BANK123 is not at $BC:8000"
-  .incbin "tad_audio_banks_b.bin", 65536, 25568
+  .incbin "tad_audio_banks_b.bin", 65536, 25051
 

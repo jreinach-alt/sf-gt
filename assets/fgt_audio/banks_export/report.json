@@ -26,17 +26,17 @@
    "rows": [
     {
      "song": "garage",
-     "common": 39758,
+     "common": 38696,
      "song_data": 2394,
      "echo": 14336,
-     "free": 4720
+     "free": 5782
     },
     {
      "song": "results",
-     "common": 39758,
+     "common": 38696,
      "song_data": 640,
      "echo": 12288,
-     "free": 8522
+     "free": 9584
     }
    ]
   },
@@ -425,7 +425,7 @@
    ]
   }
  ],
- "rom_bytes": 156376,
+ "rom_bytes": 155859,
  "items": [
   {
    "item": "bank title common",
@@ -434,13 +434,13 @@
   },
   {
    "item": "bank menu common",
-   "bytes": 39758,
-   "chunks": 15
+   "bytes": 38696,
+   "chunks": 17
   },
   {
    "item": "bank race_a common",
    "bytes": 43886,
-   "chunks": 23
+   "chunks": 21
   },
   {
    "item": "bank race_b common",
@@ -450,42 +450,42 @@
   {
    "item": "bank race_c common",
    "bytes": 43143,
-   "chunks": 36
+   "chunks": 39
   },
   {
    "item": "bank race_d common",
    "bytes": 43792,
-   "chunks": 25
+   "chunks": 24
   },
   {
    "item": "bank race_e common",
    "bytes": 41831,
-   "chunks": 29
+   "chunks": 33
   },
   {
    "item": "bank race_f common",
    "bytes": 43333,
-   "chunks": 32
+   "chunks": 34
   },
   {
    "item": "bank race_g common",
    "bytes": 38188,
-   "chunks": 26
+   "chunks": 28
   },
   {
    "item": "bank race_h common",
    "bytes": 35817,
-   "chunks": 26
+   "chunks": 28
   },
   {
    "item": "bank race_i common",
    "bytes": 27419,
-   "chunks": 21
+   "chunks": 22
   },
   {
    "item": "bank race_j common",
    "bytes": 34436,
-   "chunks": 23
+   "chunks": 22
   },
   {
    "item": "bank race_k common",
@@ -701,7 +701,7 @@
   },
   {
    "region": "b",
-   "bytes": 91104,
+   "bytes": 90587,
    "size": 131072
   },
   {

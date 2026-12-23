@@ -191,3 +191,37 @@ script's header says why each step.
 
 `tests/test_fgt_audio_banks.py` holds every file in the four tables to its
 checksum.
+
+## The front end's softer leads (2026-12-23): `lib_sax.wav` and `lib_clarinet.wav` in `garage` and `results`
+
+Before the game went public, the owner asked whether any music was too
+shrill for a typical listener.
+The measurements are in `docs/fgt/soft_leads.md`. The bright songs owed it
+to two of the swap's voices, `saxophone.brr` and `clarinet.brr`. Each is
+the library's instrument re-pitched straight up to 500 Hz (2.27x and
+2.14x), so its formant went up with it: at G5 the swap's saxophone puts
+47 % of its tone between 2 and 5 kHz, and its clarinet 32 %. The menus
+play with no sound effects over them, and the owner wants them closer to
+elevator music than to a lead that has to cut through engines. So `garage`
+and `results` now play:
+
+- the title's saxophone, `lib_sax.wav` (above: the formant kept; 13 % at
+  G5), in place of `saxophone.brr` (`lead_saw_round`);
+- a clarinet PLAYED SOFTLY, `lib_clarinet.wav`, in place of `clarinet.brr`
+  (`lead_pulse_round`, `lead_pulse`). It is the same straight re-pitch as
+  the swap's, then a gentle low-pass at the stored pitch
+  (1 / sqrt(1 + (f / 1200 Hz)^4): the fundamental kept, the second partial
+  at 0.82, the third at 0.54; 12 % at G5). Keeping its formant was tried
+  first: the library's clarinet is strongest at 2-3 kHz, and the formant-kept
+  voice was brighter (83 % at G5), not softer.
+
+`tools/fgt/library_voices.py` writes `lib_clarinet.wav` with the title's
+voices (the six above re-run byte for byte). Its source is a byte copy of
+the library's clarinet, `src/clarinet.brr` (the provenance above: computed
+from numbers, nothing sampled). The race songs keep the swap's voices:
+they play under the engines.
+
+| file | bytes | md5 | from | what was done | library confidence |
+|---|---|---|---|---|---|
+| `src/clarinet.brr` | 2,477 | `7881eb5b8dd509382b92bfd6c2e63570` | clarinet | copy | medium |
+| `lib_clarinet.wav` | 2,252 | `7acffb83ab7c01d8afe587c766264cea` | `src/clarinet.brr` | re-pitched 233.577 to 500 Hz, one-cycle loop, low-passed at 1.2 kHz stored (621 B of BRR) | |

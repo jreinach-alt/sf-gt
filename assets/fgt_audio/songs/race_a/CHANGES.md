@@ -88,3 +88,22 @@ The lose lead rendered alone (A + D, the layered lead) against the swap's horn a
 |---|---|---|---|
 | lose lead | -23.1 / -23.0 (-0.1) | -44.6 / -45.6 (+1.0) | -66.0 / -65.8 (-0.3) |
 | whole lose sting | -21.1 / -21.1 (-0.0) | -42.6 / -41.5 (-1.1) | -65.3 / -65.2 (-0.2) |
+
+## The win sting, a notch softer (2026-12-23)
+
+The owner asked, before the game went public, whether any music was too
+shrill for a typical listener (`docs/fgt/soft_leads.md`). This bank's win
+sting was among the brightest audio in the game. Its saxophone lead sat
+3 dB over everything else in it, and the long last chord ended with the
+saxophone and the brass held at full level after the bass and the chords had
+died away. Two changes; the notes are as they were:
+
+- the lead `V118` -> `V80`, and trumpet `V100` -> `V75`;
+- the held notes now fade (sustain rate 16 on the lead and the brass, as
+  the bass already does) where they used to hold flat.
+
+The race song is unchanged (it plays under the engines, and the owner
+approved it by ear). Measured by `tools/fgt/audio_brightness.py`: the
+sting's 2-5 kHz share 25.8 % -> 11.8 %, sharpness (median / brightest 2 s, acum)
+1.68 / 1.94 -> 1.45 / 1.55. The sting now plays at about the race song's level and is no
+brighter than it.

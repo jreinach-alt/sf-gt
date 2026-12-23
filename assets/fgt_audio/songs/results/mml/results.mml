@@ -49,7 +49,7 @@
 !hc l8 @cr s1,4 @h s0 @g s0 @h s0 @g s0 @h s0 @oh s0
 
 ; ================= A: lead =================
-A @saw V62 p58 E1 l8 MP16,8,27
+A @saw V82 p58 E1 l8 MP16,8,27
 A L
 A o5 e4 e d e g4. | r g a g e d c r | d4 d c d f4. | r f g f c4 r4
 A e4 e d e g4. | r g a >c ^4 <a g | f4 f d f b-4. | a2 r2

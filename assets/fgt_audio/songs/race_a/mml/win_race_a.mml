@@ -12,8 +12,8 @@
 #EchoFeedback 48
 #FirFilter 80 32 12 4 0 0 0 0
 
-@saw lead_saw_round adsr 15 7 7 0
-@brs brass adsr 14 7 7 0
+@saw lead_saw_round adsr 15 7 7 16
+@brs brass adsr 14 7 7 16
 @bass bass_slap adsr 15 7 7 14
 @m chord_m7
 @o chord_m7b5
@@ -22,10 +22,10 @@
 @t tom
 @cr cymbal adsr 15 7 7 12
 
-A @saw V118 p58 E1 l16 MP18,2,6
+A @saw V80 p58 E1 l16 MP18,2,6
 A o4 e8 e e a4 >c+8 <a8 >e4 | d8 d d f+4 e8 f+8 g+4 | a1 ^2 r2
 
-B @brs V100 p74 E1 l16
+B @brs V75 p74 E1 l16
 B o4 c+8 c+ c+ e4 a8 e8 >c+4 | <a8 a a >d4 <b8 >d8 e4 | e1 ^2 r2
 
 C @bass V150 p64 l8

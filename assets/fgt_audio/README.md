@@ -19,7 +19,7 @@ from SAMPLE BANKS** ("Sample banks" below), every song on the instrument
 library (`library/`):
 
 - `songs/<song>/` holds the songs: `garage` and `results` as the owner's
-  swap left them; `title` as the recomposed title the owner chose (int24:
+  swap left them, but for their softer leads (2026-12-23, `library/README.md`); `title` as the recomposed title the owner chose (int24:
   six voices derived from the library, `library/README.md`); and the six
   race songs as the composer recomposed them to fit, each with its own `win`
   and `lose` (`race_f`: SAKURA RING's J-pop song, int24; `race_e`: PINE
@@ -286,8 +286,8 @@ ROM.
 | bank | effects | song | common | song data | echo | free |
 |---|---|---|---|---|---|---|
 | `title` | front | `title` | 19,347 (459 B of it `boot_pad`) | 2,398 | 10,240 | 29,223 |
-| `menu` | front | `garage` | 39,758 | 2,394 | 14,336 | 4,720 |
-| `menu` | front | `results` | 39,758 | 640 | 12,288 | 8,522 |
+| `menu` | front | `garage` | 38,696 | 2,394 | 14,336 | 5,782 |
+| `menu` | front | `results` | 38,696 | 640 | 12,288 | 9,584 |
 | `race_a` | race | `race_a` / `win` / `lose` | 43,886 | 1,614 / 276 / 164 | 10,240 / 12,288 / 16,384 | 5,468 / 4,758 / 774 |
 | `race_b` | race | `race_b` / `win` / `lose` | 37,674 | 1,934 / 248 / 106 | 14,336 / 14,336 / 14,336 | 7,264 / 8,950 / 9,092 |
 | `race_c` | race | `race_c` / `win` / `lose` | 43,143 | 1,384 / 276 / 130 | 10,240 / 12,288 / 16,384 | 6,441 / 5,501 / 1,551 |
@@ -311,8 +311,11 @@ With the music fold's six banks (`race_g` .. `race_k`, `race_m`; fourteen
 banks in all): 560,225 B compiled, 146,887 B in ROM. With the five extended
 songs folded after it (`race_g` .. `race_k`; `race_i`'s bank also gives its
 song a `rim` instrument on the resident rim sample, +8 B common): 569,714 B
-compiled, 156,376 B in ROM. Windows 1-2 hold 65,272 of 65,280 B, 121-124
-91,104 of 131,072 B, and 190 (32,768 B) is still empty: 72,744 B of the audio
+compiled, 156,376 B in ROM. With the front end's softer leads (2026-12-23,
+`docs/fgt/soft_leads.md`: `garage` and `results` on the title's saxophone
+and a softly played clarinet, 1,062 B less of menu common data): 568,652 B
+compiled, 155,859 B in ROM. Windows 1-2 hold 65,272 of 65,280 B, 121-124
+90,587 of 131,072 B, and 190 (32,768 B) is still empty: 73,261 B of the audio
 windows left (138,024 B until nt8 gave 126 and 188 to the title's evening). The ROM's size and mapping are
 unchanged.
 

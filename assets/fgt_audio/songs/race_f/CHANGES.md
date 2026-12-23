@@ -76,3 +76,22 @@ snare of the four-on-the-floor sections, cymbals, the noise riser; E chords; F t
 figure, the strings. G (a second trumpet 14 cents sharp on the riff, a harmony line under the
 chorus) and H (claps) are ducked by sound effects, so nothing structural is on them: with G and H
 removed the loop's level falls 0.1 dB.
+
+## The win sting, a notch softer (2026-12-23)
+
+The owner asked, before the game went public, whether any music was too
+shrill for a typical listener (`docs/fgt/soft_leads.md`). This bank's win
+sting was among the brightest audio in the game. Its saxophone lead sat
+3 dB over everything else in it, and the long last chord ended with the
+saxophone and the brass held at full level after the bass and the chords had
+died away. Two changes; the notes are as they were:
+
+- the lead `V118` -> `V80`, and trumpet `V100` -> `V75`;
+- the held notes now fade (sustain rate 16 on the lead and the brass, as
+  the bass already does) where they used to hold flat.
+
+The race song is unchanged (it plays under the engines, and the owner
+approved it by ear). Measured by `tools/fgt/audio_brightness.py`: the
+sting's 2-5 kHz share 25.8 % -> 11.7 %, sharpness (median / brightest 2 s, acum)
+1.68 / 1.94 -> 1.45 / 1.55. The sting now plays at about the race song's level and is no
+brighter than it.

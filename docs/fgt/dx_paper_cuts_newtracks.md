@@ -1238,3 +1238,22 @@ PAL; the rival-fade test red with the same assertion as on the base.
   audit reached into the library for them; worth a helper.
 - **clunky / LOW — `ab_trace.py record_race` prints nothing until the race is
   over**, about 18 minutes on a loaded box.
+
+## Softer leads (2026-12-23)
+
+- **surprise / MEDIUM — a lead's name is not its voice.** The front-end and
+  old race songs' `lead_saw_round` / `lead_pulse_round` are the swap's
+  saxophone and clarinet (`songs/<song>/fgt.terrificaudio`), not the
+  generated saw and pulse of `gen_audio_samples.py` that the names suggest.
+  A brightness check that reads `@` names alone blames the wrong file. Read
+  the song project's `source`.
+- **clunky / LOW — the brightness review needs a venv.** `audio_brightness.py`
+  wants scipy and mosqito, which the project venv does not carry. A
+  scratch venv (`pip install numpy scipy matplotlib mosqito`) works.
+- **easy / LOW — the cleanroom gate caught my write-up.** I first named the
+  reference games in `docs/fgt/soft_leads.md`, and `make cleanroom` failed
+  on it. Describe references by kind and year, and keep them outside the tree.
+- **clunky / LOW — ca65 lives in `~/toolchains/cc65/bin`** (or
+  `~/toolchains/src/cc65/bin`), not on PATH, and the project venv is
+  `~/SuperForge/.venv/bin`. A fresh shell's `make forge_gt` fails
+  with Error 127 until both are on PATH.

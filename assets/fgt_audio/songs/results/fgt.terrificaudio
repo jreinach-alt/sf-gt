@@ -42,9 +42,10 @@
   },
   {
    "name": "lead_saw_round",
-   "source": "../../library/saxophone.brr",
+   "source": "../../library/lib_sax.wav",
    "freq": 500.0,
-   "loop": "none",
+   "loop": "loop_reset_filter",
+   "loop_setting": 1568,
    "evaluator": "default",
    "ignore_gaussian_overflow": false,
    "first_octave": 2,
