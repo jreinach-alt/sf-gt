@@ -199,10 +199,19 @@ def effects():
         y = np.sin(2 * np.pi * 330 * np.arange(2600) / SR) * np.exp(-np.arange(2600) / 420)
         fx.add(y, x * 4 * BEAT, .18 + .02 * i, -.7 + 1.2 * i / 8, .3)
     fx.add(thump(), 4 * BEAT, .34, .45, .3)
-    # --- the rim, the lamps
-    fx.add(whoosh(8 * BEAT, 4.6 * BEAT, 15), 10 * BEAT, .13, .3, .2)
-    eng("o01_rim", 3.4 * BEAT, (650, 900, 950, 1000), (0, .28, .3), .3, 0, 4.6 * BEAT, (.2, .3))
-    eng("s01_ignite", D["s01_ignite"], (1000, 2700, 1500, 1200, 3300), (.5, .9, .6, .8), 0, 0, 0, (.3, .8, .4, .3, .8))
+    # --- the rim: a light goes once round it (10.4-12.1), the camera draws back (14.1), the light dies (17-18)
+    n = int(2.1 * BEAT * SR)
+    u = np.arange(n) / n
+    y = bp(np.random.RandomState(15).normal(size=n), 350, 1700, 1) * np.sin(np.pi * u ** 1.3) ** 2
+    th = 2 * np.pi * u                                      # clockwise from the top; the rim is right of centre
+    fx.add(np.stack([y * (.75 - .35 * np.sin(th)), y * (.95 + .35 * np.sin(th))], 1), 10.3 * BEAT, .13, 0, .3)
+    lights(fx, 12.1 * BEAT, 220, .35, .3)
+    fx.add(whoosh(3.6 * BEAT, 1.7 * BEAT, 16), 14 * BEAT, .11, 0, .2)
+    n = int(1.1 * BEAT * SR)
+    u = np.arange(n) / n
+    fx.add(np.sin(2 * np.pi * np.cumsum(110 * (1 - .45 * u)) / SR) * np.sin(np.pi * u) ** 1.5, 17 * BEAT, .10, 0, .2)
+    # --- in the dark the engine catches, then the lamps
+    eng("s01_ignite", D["s01_ignite"], (300, 1500, 1100, 1050, 2700, 1400, 3300), (.4, .9, .6, .6, .9, .6, .8), 0, 0, 0, (.4, .7, .3, .3, .8, .3, .8))
     for f, v in ((22, .5), (30, .8)):
         fx.add(hiss(.05, 1500, 5000), T("s01_ignite", f / C.FPS), .35 * v, 0, .3)
         fx.add(thump(), T("s01_ignite", f / C.FPS), .35 * v)
@@ -242,11 +251,13 @@ def effects():
         eng(sh, D[sh], tuple(q * .97 for q in r), .5, .3, 2)
         k = int(D[sh] * SR)
         fx.add(hiss(D[sh], 90, 420)[:k] * (.7 + .3 * np.sign(np.sin(2 * np.pi * 27 * np.arange(k) / SR))), B0[sh] * BEAT, .22)
-    land = .88 - A0["s26_jump"]
-    eng("s26_jump", land, (8300, 8700, 8500), .55, 0, 0, 0, (.4, .4))
-    for t, v, side in ((.88, .8, -.2), (1.23, .55, .3)):
-        fx.add(thump(), T("s26_jump", t), v)
-        fx.add(scrape(.30, 6), T("s26_jump", t + .01), .15 * v, side, .2)
+    up, land = .18, .98                                     # the red car leaves the ground, passes over us, lands behind us
+    eng("s26_jump", up, (6200, 6600), .9, 0, 0)
+    eng("s26_jump", land - up, (8300, 8700, 8500), (.5, .65, .6), 0, 0, up, (.4, .4))
+    for t, v, side in ((.90, .75, -.2), (1.20, .55, .3)):
+        fx.add(whoosh(.6, .3, 17), T("s26_jump", t - .3), .24 * v, side)
+        fx.add(thump(), T("s26_jump", t + .08), v)
+        fx.add(scrape(.30, 6), T("s26_jump", t + .09), .15 * v, side, .2)
     eng("s26_jump", D["s26_jump"] - land, (5800, 6700), (1.0, .8), 0, 0, land)
     # --- the ice
     for sh in ("s27_moon", "s09_ice", "s28_fan"):
@@ -271,12 +282,22 @@ def effects():
     eng("s31_duel", D["s31_duel"], (6700, 7600), .7, .1, 0)
     eng("s31_duel", D["s31_duel"], (5400, 5800, 5200), (.9, .85, .6), -.4, 1)
     eng("s30_nose", D["s30_nose"], (7100, 7700), .8, -.2, 0)
-    # --- the slide, the stop, the engine left ticking over, then off
+    # --- the slide: the tyres go at 110.7; the car comes round, back-on to us at 116.4; it stops at 122.8, settles at 123.8.
+    #     The tyres' note is over before the title's first hit (119); then only a scrub, as thin as the car is slow.
     eng("s15_stop", D["s15_stop"], (7000, 5600, 4600), (.55, .7), .1, 0, 0, (.6, .4))
-    eng("o25_mark", 1.35, (4600, 2600, 1300, 1050), (.8, .5, .35), 0, 0, 0, (.4, .2))
-    fx.add(squeal(2.0, 760, 9), 113 * BEAT, .15, .1, .35)
-    fx.add(lp(scrape(.35, 9), 2500), 118.6 * BEAT, .05, 0, .3)
-    eng("o25_mark", 2.0, (1050, 1000, 980, 900, 420, 60), (.35, .28, .24, .18, 0), 0, 0, 1.35, (.2, .15))
+    eng("o25_mark", 4.6 * BEAT, (4600, 3400, 2600, 1700, 1150), (.8, .6, .45, .16), 0, 0, 0, (.4, .2))
+    eng("o25_mark", 6.2 * BEAT, (1150, 1000, 950, 900), (.15, .12, .10, .06, 0), 0, 0, 4.6 * BEAT, (.15, .1))
+
+    def shaped(y, at, pts, vol, pan, rev):
+        """pts: (beat, level) pairs."""
+        b = at + np.arange(len(y)) / SR / BEAT
+        fx.add(y * np.interp(b, [q for q, _ in pts], [v for _, v in pts]), at * BEAT, vol, pan, rev)
+    shaped(squeal(4.0 * BEAT, 740, 9), 110.7, ((110.7, .5), (112.5, 1), (114.7, .7)), .13, .15, .35)
+    shaped(squeal(4.8 * BEAT, 784, 10), 114, ((114, .3), (115, .9), (116.4, 1), (118, .35), (118.8, 0)), .15, -.05, .35)
+    scrub = lp(bp(np.random.RandomState(18).normal(size=int(5.2 * BEAT * SR)), 350, 1600, 1), 1700)
+    shaped(scrub, 117.8, ((117.8, 0), (118.4, .7), (119, .35), (121, .28), (122.5, .22), (122.8, .5), (122.95, 0)), .16, .05, .15)
+    fx.add(lp(thump(), 500), 122.8 * BEAT, .12, 0, .1)
+    fx.add(lp(thump(), 260), 123.8 * BEAT, .11, 0, .1)
     for b, p in ((54, .4), (62, -.4), (74, .4), (86, -.4), (94, .4), (106, -.4)):       # air on the cuts that jump
         fx.add(whoosh(.7, .10), b * BEAT - .07, .20, p)
     return fx
