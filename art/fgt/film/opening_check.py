@@ -57,14 +57,16 @@ def loud(x):
     return float(re.findall(r"I:\s+(\S+) LUFS", r)[-1]), float(re.findall(r"Peak:\s+(\S+) dBFS", r)[-1])
 
 
-def chroma(x, lo=60, hi=1100):
+def chroma(x, lo=120, hi=1100):
+    """power by pitch class, spectral peaks only; lo is above the kick's sweep."""
     x = x.mean(1) * np.hanning(len(x))
     p = np.abs(np.fft.rfft(x, max(len(x), SR * 2))) ** 2
     f = np.fft.rfftfreq(max(len(x), SR * 2), 1 / SR)
-    m = (f > lo) & (f < hi)
+    w = np.convolve(p, np.ones(41) / 41, 'same')
+    m = (f > lo) & (f < hi) & (p > 3 * w)
     k = np.round(12 * np.log2(f[m] / 261.626)).astype(int) % 12
     c = np.bincount(k, p[m] / f[m], 12)
-    return c / c.sum()
+    return c / max(c.sum(), 1e-20)
 
 
 def b(x, a, z):
@@ -96,7 +98,7 @@ def measure(op, ti, stems):
                     (110, 112, "Ab"), (112, 114, "Bb"), (114, 118, "G"), (118, 119, "tail"), (119, 122, "tail"), (122, 126, "tail")):
         x, t = b(op, a, z), ""
         if stems:
-            t = "/".join(f"{10 * np.log10(np.mean(q(b(stems[0], a, z)) ** 2) / np.mean(q(b(stems[1], a, z)) ** 2)):5.1f}" for q in (lambda v: v, lambda v: A_bp(v)))
+            t = "/".join(f"{10 * np.log10(np.mean(q(b(stems[0], a, z)) ** 2) / np.mean(q(b(stems[1], a, z)) ** 2) + 1e-9):5.1f}" for q in (lambda v: v, lambda v: A_bp(v)))
         c = chroma(b(stems[0], a, z) if stems else x)
         L = loud(np.tile(x, (4, 1)))[0]
         L2 = f"  with title {loud(np.tile(b(ho, a, z), (4, 1)))[0]}" if z > 118 else ""
@@ -104,17 +106,15 @@ def measure(op, ti, stems):
     for a in range(126, 134, 4):
         c = chroma(b(ho, a, a + 4))
         print(f" {a}-{a + 4} title alone {loud(b(np.tile(b(ho, a, a + 4), (4, 1)), 0, 16))[0]}", " ".join(f"{NAMES[i]}{100 * c[i]:.0f}" for i in np.argsort(-c)[:5]))
-    # onsets: how far the strongest attacks fall from the sixteenth grid
+    # onsets: how far the attacks fall from the sixteenth grid
     q = stems[0] if stems else op
-    e = np.abs(q).max(1)
-    h = 44
-    e = np.sqrt(np.convolve(e ** 2, np.ones(h) / h, "same"))[::h]
-    d = np.maximum(0, np.diff(np.log(e + 1e-3), prepend=0, n=1))
-    d = np.convolve(d, np.ones(5), "same")
-    pk = [i for i in range(5, len(d) - 5) if d[i] == d[i - 5:i + 6].max() and d[i] > .8]
-    g = np.array([i * h / SR / BEAT * 4 for i in pk])
+    h = 88                                                                        # 2 ms
+    e = 10 * np.log10(np.add.reduceat((q ** 2).sum(1), np.arange(0, len(q), h)) / h + 1e-7)
+    d = e[4:] - e[:-4]
+    pk = [i for i in range(25, len(d) - 25) if d[i] == d[i - 25:i + 26].max() and d[i] > 9]
+    g = np.array([(i + 2) * h / SR / BEAT * 4 for i in pk])
     o = (g - np.round(g)) * BEAT / 4 * 1000
-    print(f"onsets: {len(o)}, off the sixteenth grid: median {np.median(o):.1f} ms, 90 % within {np.percentile(np.abs(o - np.median(o)), 90):.1f} ms of it")
+    print(f"attacks: {len(o)}; from the sixteenth grid: median {np.median(o):.1f} ms, 90 % within {np.percentile(np.abs(o - np.median(o)), 90):.1f} ms of it")
 
 
 def A_bp(v):

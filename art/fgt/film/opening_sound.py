@@ -16,7 +16,7 @@ frame, beat 10 the film's picture 0, beat 126 the title. Bars start on 2, 6, 10 
     62-74   the old town  C G D, major, the lead singing
     74-86   the ice       half time: Em C D
     86-94   the dam       the riff; the shove stops the band dead; D7
-    94-110  the sunset    the hook, up to G minor: Gm Eb Bb F (every chord but the first is the title song's own)
+    94-110  the sunset    the hook, up to G minor: Gm Eb Bb F (all chords of the title song)
     110-118 the stop      Ab Bb, then G: the title's own way home
     118-126 the title song's intro, on the console's sound chip; here a low C and G, going out
 """
@@ -32,7 +32,9 @@ from film_sound import (BEAT, HOOK, RX, SR, Mix, bass, bell, bp, chorus, crash, 
 BEATS = C.LOGO_BEATS + C.TOTAL                  # 126
 SEC = BEATS * BEAT
 MUSIC = .92                                     # the band against the effects, as in LAST LIGHT
-SCALE = .30                                     # the track's level: the loudness the title song has on the console
+SCALE = .445                                    # the track's level: the loudness the title song has on the console
+DRIVE = .85                                     # into the soft ceiling (LAST LIGHT: 1.12): there is headroom, so more punch
+SOFTEN = .38
 
 
 def music():
@@ -143,9 +145,9 @@ def music():
     kick(m, 114 * BEAT)
     guitar(m, "g2", 114 * BEAT, 3.4 * BEAT, .95)
     bass(m, "g1", 114 * BEAT, 3.2 * BEAT, 1.0)
-    pad(m, ["g2", "d3", "g3", "b3"], 114 * BEAT, 2.6 * BEAT, 1.0, 1500, .1)
+    pad(m, ["g2", "d3", "g3", "b3"], 114 * BEAT, 3.5 * BEAT, 1.0, 1500, .1)         # gone by 119, the title's first C
     # --- under the title song's own intro: home, and out
-    pad(m, ["c3", "g3"], 117.6 * BEAT, 4.6 * BEAT, .55, 700, .5)
+    pad(m, ["c3", "g3"], 118.4 * BEAT, 4 * BEAT, .6, 700, .4)
     return m
 
 
@@ -191,12 +193,12 @@ def effects():
     roll = lp(np.random.RandomState(21).normal(size=n), 260) * 3 * np.minimum(1, u / .1) * (1 - u) ** .8
     for lo, p in ((0, -.8), (.33, -.1), (.66, .4)):          # it crosses the picture
         w = np.clip(1 - np.abs(u - lo - .16) / .33, 0, 1)
-        fx.add(roll * w, 0, .16, p)
+        fx.add(roll * w, 0, .42, p)
     for i in range(1, 8):
         x = 1 - np.sqrt(1 - i / 8)                          # an even slowing: eight quarter turns
         y = np.sin(2 * np.pi * 330 * np.arange(2600) / SR) * np.exp(-np.arange(2600) / 420)
-        fx.add(y, x * 4 * BEAT, .075 + .008 * i, -.7 + 1.2 * i / 8, .3)
-    fx.add(thump(), 4 * BEAT, .22, .45, .3)
+        fx.add(y, x * 4 * BEAT, .18 + .02 * i, -.7 + 1.2 * i / 8, .3)
+    fx.add(thump(), 4 * BEAT, .34, .45, .3)
     # --- the rim, the lamps
     fx.add(whoosh(8 * BEAT, 4.6 * BEAT, 15), 10 * BEAT, .13, .3, .2)
     eng("o01_rim", 3.4 * BEAT, (650, 900, 950, 1000), (0, .28, .3), .3, 0, 4.6 * BEAT, (.2, .3))
@@ -295,7 +297,8 @@ def finish(x, send):
         out[:, c] += F.hp(w, 220)
     out = out[:n]
     e = np.sqrt(lfilter([.0006], [1, -.9994], (out ** 2).sum(1) / 2))
-    out = np.tanh(out / (1 + np.maximum(0, e - .14) * 1.9)[:, None] * 1.12)
+    out = np.tanh(out / (1 + np.maximum(0, e - .14) * 1.9)[:, None] * DRIVE)
+    out = out - SOFTEN * F.hp(out.T, 2300, 1).T             # a gentle shelf: the brightness targets are met here, once, for all
     t = np.arange(n) / SR / BEAT
     return out * np.interp(t, [0, 121, 125.6, 126], [1, 1, 0, 0])[:, None] * SCALE
 
