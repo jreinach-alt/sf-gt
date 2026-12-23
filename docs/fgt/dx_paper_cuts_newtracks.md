@@ -1258,6 +1258,19 @@ PAL; the rival-fade test red with the same assertion as on the base.
   `~/SuperForge/.venv/bin`. A fresh shell's `make forge_gt` fails
   with Error 127 until both are on PATH.
 
+## SUPERFORGE GT: best places of the replaced circuits (2026-12-23)
+
+- **surprise / LOW: a red run can be red for the wrong reason.** The new
+  v0.13-save test failed on the unfixed ROM as it should, but at the wrong
+  line: the fixture's career has no car, and HOME does not open EVENTS
+  without one. It showed only when the same line failed on the fixed ROM.
+  Read the failing assertion of a RED run, not just its count.
+- **surprise / LOW: a place is stored by EVENT, a best lap by LAYOUT.** Events
+  7..10 race layouts 10, 8, 9, 7, so the "same numbers" of the two tables are
+  not the same circuits. Go through `fgt_event_tab`.
+- **clunky / LOW: `docs/dx_paper_cuts.md` is not on this lineage.** Briefs
+  name it; the GT entries live in this file.
+
 ## The opening: player lane (2026-12-23)
 
 - **surprise / HIGH — a loaded song is not a running driver.** TAD's loader
@@ -1285,3 +1298,30 @@ PAL; the rival-fade test red with the same assertion as on the base.
   segfaults with no traceback (known; met again in a scratch script).
 - **easy — the allocator found the real shortage.** The race has 1 B of direct
   page left; the refusal listed every holder, and the fix took minutes.
+
+## The opening's score (2026-12-23)
+
+- **surprise / MEDIUM: `tools/fgt/audio_brightness.py` reads a 44.1 kHz WAV as
+  32 kHz without a word.** `load()` resamples 48 kHz only, so every band is
+  measured in the wrong place. `art/fgt/film/opening_check.py` resamples to
+  32 kHz first and calls its functions. It should refuse a rate it does not know.
+- **surprise / LOW: the title song runs a little fast on the driver.** `#Tempo
+  86` renders at about 172.4 BPM, not 172: its hook lands about 6-10 ms before
+  8 beats of 172 are up. Harmless over 8 beats; a longer overlap would drift.
+- **clunky / LOW: the synth is slow on a loaded machine** (over 2 minutes a
+  render; the plucked strings are long recursive filters). Keep the unmixed
+  buses and tune level, shelf and drive from those.
+
+## The opening film (2026-12-23)
+
+- **surprise, MEDIUM** Blender with `use_persistent_data` lost most of the title car's parts on one picture in eighteen
+  (the lamps, wheels and trim gone, the shell left). Off in `opening_shots.py`; no error is printed, so look at every picture.
+- **surprise, MEDIUM** Smoke that "did not render" was exactly behind the car as the camera saw it. Six test renders of
+  materials and lights before a look at the line from camera to car: check the geometry first.
+- **surprise, LOW** A fit that starts at (0, 0) in scipy's Nelder-Mead takes a first step of 0.00025, so it reported
+  "0.00 pixels off" without looking. `opening_joins.py` gives its own first step and was checked with planted shifts.
+- **clunky, LOW** Stopping the shell round a capped Blender leaves the Blender running (flock, systemd-run, blender):
+  it went on writing old pictures into the final folder. Stop the Blender's own PID.
+- **clunky, LOW** `film_shots.py` ran its `main()` on import; it is guarded now. `opening_cut.py` has no `BRIGHT`: `film_cut.py`'s is used.
+- **surprise, LOW** `s15_stop`'s first 42 pictures already end with the car side-on and nearly stopped: read the last
+  picture of a cut before planning the shot that follows it.

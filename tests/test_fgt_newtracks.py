@@ -41,6 +41,8 @@ What each test READS (CLAUDE.md "a test name is a contract"):
         powered on under this ROM: work RAM's record tables and the careers'
         blocks as loaded, cartridge RAM's write counters (nothing written
         until a save), and all of cartridge RAM after the next save;
+      * the best places EVENTS shows (the BG3 text map) for that battery, one
+        v0.14.0 had already migrated (battery_nt8.srm), and a new one;
       * the owner's two batteries (outside the repo; skipped if absent).
 """
 from __future__ import annotations
@@ -81,7 +83,7 @@ FIXTURE = SUPERFORGE / "tests" / "fixtures" / "fgt" / "battery_int29.srm"
 OWNER_BATTERIES = Path.home() / "gt_resume" / "newtracks" / "batteries"
 
 INC = D.equates(SUPERFORGE / "game" / "forge_gt" / "forge_gt.inc")
-SV_SIZE, SV_PB = INC["SV_SIZE"], INC["SV_PB"]
+SV_SIZE, SV_PB, SV_BEST = INC["SV_SIZE"], INC["SV_PB"], INC["SV_BEST"]
 SAVE_VERSION = INC["FGT_SAVE_VERSION"]
 LR_TAB, LR_SUM, CR_REC, CR_TAB = INC["LR_TAB"], INC["LR_SUM"], INC["CR_REC"], INC["CR_TAB"]
 RV_PB, RV_SUM = INC["RV_PB"], INC["RV_SUM"]
@@ -170,6 +172,25 @@ def lmagic(version: int) -> int:
 
 def wsum(seed: int, block: bytes, start: int) -> int:
     return (seed + sum(words(block[start:]))) & 0xFFFF
+
+
+def places_kept(block: bytes, laps) -> bytes:
+    """The career block as this build must load it from a battery's: the best
+    place (SV_BEST, one an EVENT) of each event on a new circuit's layout is 0
+    unless the career has a best lap there (`laps`: its six words for layouts
+    6..11, as migrated); every other byte from the credits on as it was."""
+    out = bytearray(block)
+    for e, ev in enumerate(CAT.EVENTS):
+        if ev[1] in NEW and not laps[ev[1] - CAT.N_FIRST]:
+            out[SV_BEST + e] = 0
+    return bytes(out)
+
+
+def restamped(block: bytes) -> bytes:
+    """A career block with the checksum its bytes need (fgsv_sum's rule)."""
+    out = bytearray(block)
+    struct.pack_into("<H", out, 2, wsum(words(block[:2])[0], bytes(out), 4))
+    return bytes(out)
 
 
 def lrec_tables(block: bytes) -> list:
@@ -278,9 +299,10 @@ def check_migrated(old: Battery, label: str, expect_rv=None, was_new=(), version
                 s.g.tap("down")
             s.g.tap("a", settle=20)
             assert s.u8("US_PAGE") == play.MP_HOME, f"{label}: slot {k} did not open on HOME"
-            assert bytes(s.g.sav()) == old.career(k), f"{label}: career {k} is not the battery's bytes in work RAM"
             p = sym("US_RVPB")
             rv = words(s.m.read_bytes(W, p["start"] + RV_PB, CAT.N_FIRST * 2))
+            assert bytes(s.g.sav()) == places_kept(old.career(k), rv), \
+                f"{label}: career {k} in work RAM is not the battery's bytes less the replaced circuits' places"
             ob = old.rv_bests(k)
             want = tuple(0 if (6 + i) in fresh else v for i, v in enumerate(ob[1])) if ob else (0,) * 6
             assert rv == want, f"{label}: career {k}'s revisit bests are {rv}, expected {want}"
@@ -295,7 +317,8 @@ def check_migrated(old: Battery, label: str, expect_rv=None, was_new=(), version
             new = Battery(s.battery_bytes())
     last = slots[-1]
     for k in range(N_SLOTS):
-        assert new.career(k) == old.career(k), f"{label}: the save changed career {k}'s block"
+        want = restamped(places_kept(old.career(k), rv)) if k == last else old.career(k)
+        assert new.career(k) == want, f"{label}: the save changed career {k}'s block"
     assert lrec_believed(new.lblock(), CAT.LREC_VERSION), f"{label}: the saved record block is not this build's"
     assert lrec_tables(new.lblock()) == got, f"{label}: the saved records are not the migrated ones"
     lo, _bests = new.rv_bests(last)
@@ -405,6 +428,124 @@ def test_a_phase_1_battery_keeps_runway_27s_records_and_gives_up_the_other_fours
     assert got[0][6] == (1506, "NTK") and got[1][6] == (1606, "QQQ"), "RUNWAY 27's records were not kept"
     assert got[0][8] != (1508, "NTK") and got[3][10] != (1710, "NTK"), "an old revisit's record survived"
     assert got[0][2] == (1502, "NTK") and got[0][11] == (1511, "NTK")
+
+
+OLD_PLACES = (1, 2, 3, 1, 2, 3, 6, 1, 1, 2, 3, 4)   # a best place on every event, none 0
+
+
+def with_places(data: bytes, slot: int, places) -> bytes:
+    """A battery with a career's twelve best places set, and a car in its
+    garage (HOME opens EVENTS only with one), its checksum good."""
+    out, at = bytearray(data), Battery(data).sav + slot * SV_SIZE
+    out[at + INC["SV_CAR"]] = 0
+    out[at + INC["SV_CARS"]:at + INC["SV_CARS"] + 6] = bytes((0, 255, 0, 0, 0, 0))
+    out[at + SV_BEST:at + SV_BEST + 12] = bytes(places)
+    out[at:at + SV_SIZE] = restamped(bytes(out[at:at + SV_SIZE]))
+    return bytes(out)
+
+
+def shown_places(s: Session, shot: str | None = None) -> tuple:
+    """From HOME: EVENTS, the cursor walked down all twelve events; the
+    figure beside BEST in each one's detail strip, read from the BG3 text map
+    in VRAM (0: nothing there). `shot`: a picture on PRO TROPHY 2."""
+    s.g.home_pick(0)
+    assert s.u8("US_PAGE") == 4                         # menu.asm MP_EVENTS
+    out = []
+    for e in range(len(CAT.EVENTS)):
+        rows = [r for r in s.text_rows() if "BEST" in r]
+        assert len(rows) == 1, rows
+        fig = rows[0].split("BEST", 1)[1].split()
+        out.append(int(fig[0]) if fig and fig[0].isdigit() else 0)
+        if shot and e == 7:
+            s.screenshot(SHOTS / shot)
+        s.g.tap("down")
+    s.g.tap("b", settle=70)
+    assert s.u8("US_PAGE") == play.MP_HOME
+    return tuple(out)
+
+
+def save_from_home(s: Session) -> Battery:
+    s.g.home_pick(5)
+    s.m.advance(60)
+    return Battery(s.battery_bytes())
+
+
+def test_a_v013_careers_best_places_on_the_replaced_circuits_are_gone():
+    """The int29 (v0.13.0) fixture with a best place on all twelve events of
+    career 0: EVENTS shows none for PRO TROPHY 1..WORLD GP 2 (events 6..10,
+    the new circuits) and every other as it was; the rest of the career, the
+    records and the other career's bytes as check_migrated holds them; the
+    saved career's checksum is good; and a power cycle shows the same."""
+    old = Battery(with_places(FIXTURE.read_bytes(), 0, OLD_PLACES))
+    assert old.career_valid(0) and [e for e, ev in enumerate(CAT.EVENTS) if ev[1] in NEW] == [6, 7, 8, 9, 10]
+    want = OLD_PLACES[:6] + (0,) * 5 + OLD_PLACES[11:]
+    with Session(battery=old.data) as s:
+        s.g.boot_to_home(slot=0)
+        assert shown_places(s, "best_places_v013.png") == want
+        new = save_from_home(s)
+    assert new.career_valid(0), "the saved career's checksum does not hold"
+    c, o = new.career(0), old.career(0)
+    assert tuple(c[SV_BEST:SV_BEST + 12]) == want
+    assert c[4:SV_BEST] == o[4:SV_BEST] and c[SV_BEST + 12:] == o[SV_BEST + 12:], "the save changed more than the places"
+    assert new.career(2) == old.career(2) and new.rvblock(2) == old.rvblock(2)
+    with Session(battery=new.data) as s:
+        s.g.boot_to_home(slot=0)
+        assert shown_places(s) == want
+    check_migrated(old, "int29 fixture with places")
+
+
+def test_a_career_v0140_already_migrated_loses_only_the_places_it_cannot_have_earned():
+    """tests/fixtures/fgt/battery_nt8.srm, written by the released v0.14.0
+    from that v0.13 career (make_battery_nt8.py): RUNWAY 27 raced to the flag
+    there (a real place and lap on event 6), a lap on MAPLE KNOT (event 8:
+    the place beside it may be real), none on the other three. Here events 7,
+    9 and 10, places with no lap, show none; events 6 and 8 and the seven
+    others keep theirs, and every best lap and record is as it was."""
+    f = FIXTURE.with_name("battery_nt8.srm")
+    spec = json.loads(f.with_suffix(".json").read_text())
+    old = Battery(f.read_bytes())
+    lo, laps = old.rv_bests(0)
+    assert old.career_valid(0) and lo == CAT.RV_MAGIC_LO and list(laps) == spec["laps"]
+    was = tuple(old.career(0)[SV_BEST:SV_BEST + 12])
+    assert list(was) == spec["best"] and was[6] == spec["raced"]["place"] != OLD_PLACES[6] and all(was)
+    want = tuple(0 if e in (7, 9, 10) else p for e, p in enumerate(was))
+    with Session(battery=old.data) as s:
+        s.g.boot_to_home(slot=0)
+        assert shown_places(s, "best_places_v0140.png") == want
+        new = save_from_home(s)
+    assert new.career_valid(0)
+    c, o = new.career(0), old.career(0)
+    assert tuple(c[SV_BEST:SV_BEST + 12]) == want
+    assert c[4:SV_BEST] == o[4:SV_BEST] and c[SV_BEST + 12:] == o[SV_BEST + 12:]
+    assert new.rvblock(0) == old.rvblock(0), "a best lap changed"
+    assert new.lblock() == old.lblock(), "a record changed"
+    assert new.career(2) == old.career(2) and new.rvblock(2) == old.rvblock(2)
+
+
+def test_a_fresh_career_and_a_played_one_round_trip_unchanged():
+    """A new career on a virgin battery shows no place anywhere and its
+    battery is the same after a power cycle and a save. The same career with
+    a place and a lap on every event (as races leave them) shows all twelve,
+    and all of cartridge RAM is the same after another cycle and save."""
+    with Session() as s:
+        s.g.boot_to_home(name="NTK")
+        s.g.poke_career(model=0)                        # (RACE wants a car)
+        assert shown_places(s) == (0,) * 12
+        fresh = save_from_home(s)
+    with Session(battery=fresh.data) as s:
+        s.g.boot_to_home(slot=0)
+        assert save_from_home(s).data == fresh.data, "a fresh career did not round-trip"
+        sav, rv = sym("US_SAV")["start"], sym("US_RVPB")["start"]
+        s.m.write_bytes(W, sav + SV_BEST, bytes(OLD_PLACES))
+        s.m.write_bytes(W, sav + SV_PB, struct.pack("<6H", *range(3001, 3007)))
+        s.m.write_bytes(W, rv + RV_PB, struct.pack("<6H", *range(2101, 2107)))
+        s.g.tap("b", settle=90)                         # HOME -> DRIVERS: saved
+        played = Battery(s.battery_bytes())
+    assert tuple(played.career(0)[SV_BEST:SV_BEST + 12]) == OLD_PLACES
+    with Session(battery=played.data) as s:
+        s.g.boot_to_home(slot=0)
+        assert shown_places(s) == OLD_PLACES
+        assert save_from_home(s).data == played.data, "a played v0.14 career did not round-trip"
 
 
 @pytest.mark.parametrize("name", ["superforge_gt_int26_1dd7094b.srm", "superforge_gt_libswap3_4b48ef53.srm"])
