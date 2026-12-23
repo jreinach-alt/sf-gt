@@ -71,6 +71,33 @@ bytes = 0x10000                 # occupancy is EXCLUSIVE and PROGRAM-wide: the
                                 # §3c). The own-driver region form is pre-scoped
                                 # in
 
+[msu1]                          # MSU-1 cartridge chip — docs/104. CART I/O, not
+                                # silicon: present only on a cart (or an FXPak
+                                # Pro / emulator) that carries it. The window is
+                                # literal in EVERY map (io_allowed); OWNERSHIP
+                                # limits it: writes, $2000/$2001 reads and a
+                                # $2001 DMA source need the `MSU1` register
+                                # name, which needs the occupant
+                                # ([[claims.msu1]]) on the same feature.
+                                # Occupancy is EXCLUSIVE and PROGRAM-wide (one
+                                # seek pointer, one playing track — both
+                                # persist across scenes), the [spc] shape.
+ports = [0x2000, 0x2007]        # A bus, banks $00-$3F/$80-$BF. W: $2000-3 seek
+                                # (the $2003 write commits), $2004-5 track (the
+                                # $2005 write loads), $2006 volume, $2007
+                                # control (b0 play, b1 repeat). R: $2000
+                                # status, $2001 data, $2002-7 "S-MSU1".
+data_port = 0x2001              # sequential read; a VBlank GP-DMA streams it
+                                # with the A-bus address FIXED (DMAP bit 3) —
+                                # claims.hdma `source = "msu1_data"`. Its bytes
+                                # count against the same vblank budget below:
+                                # the transfer is 8 mc/byte like any other
+                                # (the worst VBlank proven whole by
+                                # tests/test_msu1_demo.py::test_every_shown_
+                                # frame_is_whole_in_vram_in_order_at_20fps).
+audio_rate_hz = 44100           # .pcm: 16-bit LE stereo; 8-byte header
+pcm_header_bytes = 8            # "MSU1" + u32 loop point (in SAMPLES)
+
 [channels]                      # DMA/HDMA — shared pool of 8
 count = 8
 # Collision unit is (register, scanline-band, frame-phase, channel):
@@ -81,6 +108,23 @@ hdma_over_dma_priority = true
 hdma_runs_in_forced_blank = true
 hdma_units_per_scanline_per_channel = 1   # one unit (<=4 B) per channel per line
 no_gpdma_on_armed_hdma_channel_same_line = true
+
+# HARDWARE ERRATA for GP-DMA (MDMAEN, $420B), by channel. HDMA on the same
+# channel is not affected. docs/01 "Erratum: GP-DMA on channel 5" has the
+# measurement and what it does not settle. The one statement of the rule:
+# allocate.py (placement, pins, verify), no_literals.py (the emitted map and
+# hand-written MDMAEN masks) and tools/mdmaen_census.py (built ROMs) read it.
+#   refuse   — no claim that fires a GP-DMA may use the channel
+#   unproven — allowed, but the allocator's last choice
+[[channels.gp_dma_errata]]
+channel = 5
+verdict = "refuse"
+why = "on a real console (NTSC, CPU rev 2, flash cart) the first GP-DMA on channel 5 never returned and the machine hung; the same copy on channel 4 ran 30 times, and no emulator shows it (gsu_copytest test 5, 2026-12-21; docs/01)"
+
+[[channels.gp_dma_errata]]
+channel = 6
+verdict = "unproven"
+why = "no ROM has fired a GP-DMA on channel 6 on the console where channel 5 hangs"
 
 [dma]
 cost_mc_per_byte = 8            # fixed, cart/WRAM -> PPU
@@ -94,6 +138,14 @@ vblank_lines = 38
 # --- ⟨measure⟩ pins (deliverable 6 writes these; see [measured]) ---
 vblank_usable_bytes = 5952        # MEASURED (deliverable 6.1)
 vblank_usable_start_pin = 5500      # fallback until measured: the old engine's shipped
+# MEASURED (docs/105, msu1_fmv_demo's ES_FV2_DIAG): a band window fired from
+# a scanline IRQ moved 5,632 B mode-1 port->VRAM from its entry line 185 to
+# the V counter latched after the DMA, line 221 = 36 lines, 156.4 B/line
+# with the IRQ entry, the handler's dispatch and the DMA setup included
+# (the bare DMA rate is (1364 - 40 refresh) / 8 = 165.5). Rounded DOWN.
+# The allocator's band budget (check_blank_bands, audit-1 F5) is
+# blank_lines_per_frame x this.
+band_bytes_per_line = 156
                                     # constant (engine_state.inc:1574; 03 §6 says start here)
 # MASTER CLOCK, and the name says so (renamed 2026-07-30 from the misnamed
 # `cpu_cycles_per_frame`, which read as CPU cycles and suppressed the sanity
@@ -137,6 +189,26 @@ usable_bytes_per_frame = 5952   # largest fully-delivered NMI GP-DMA, 64-B steps
 # measured by the probe's K-transfer command; the allocator budgets
 #   sum(bytes) + arm_cost_bytes * (transfers - 1) <= usable_bytes_per_frame.
 arm_cost_bytes = 128 # MEASURED (multi-queue probe)
+# scene_mgr's OWN NMI time, charged to every composition that carries it
+# (the 5,952 B above is one GP-DMA from NMI entry, so it never saw it). Two
+# parts, both MEASURED with master-clock breakpoints on built rails
+# (tools/sm_nmi_cost.py; tests/test_hdma_rearm.py re-measures them):
+#   sm_core_mc        sm_nmi_core entry -> the game hook's entry (pushes,
+#                     the armed test, the INIDISP commit): 398 mc on every rail
+#   the re-arm block  after the hook -> the HDMAEN write: a fixed part (the
+#                     rep/sep pair, the HDMAEN load and store) + one word copy
+#                     (lda f: + sta a:, A16) per word + one byte copy per
+#                     byte, as the allocator's masks shape it. Measured:
+#                     4 words, 0 bytes = 434 mc (mill); 22 words, 6 bytes =
+#                     2,446 mc (microzero, racer) -> 84 / 70 / 92 mc, plus
+#                     the 40-mc DRAM refresh once per scanline it spans.
+# Only time BEFORE the HDMAEN write is charged: what follows it (the frame
+# counter, RDNMI, the pulls) may run past line 0 harmlessly.
+sm_core_mc = 398            # MEASURED
+sm_rearm_fixed_mc = 92      # MEASURED
+sm_rearm_word_mc = 84       # MEASURED
+sm_rearm_byte_mc = 70       # MEASURED
+refresh_mc_per_line = 40    # the DRAM refresh stall, once per scanline
 completion_v = 261              # last VBlank line — an honest ceiling
 completion_h_dots = 248
 old_engine_start_pin = 5500     # the shipped constant was 92% of measured

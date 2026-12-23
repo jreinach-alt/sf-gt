@@ -41,7 +41,8 @@ from schemas import (BLEND_REGS, MATH_LAYERS, MODE_BPP, MODE_LAYERS,  # noqa: E4
                      OFFSET_H_VALUE_MASK, OFFSET_LAYER_BITS, OFFSET_MODES,
                      OFFSET_REGS, OFFSET_ROW_VOFS, OFFSET_ROWSEL_MODE,
                      OFFSET_ROWSEL_REG, OFFSET_VALUE_MASK, OFFSET_VSEL_BIT,
-                     REGISTER_FOOTPRINT, TILEMAP_SHAPES, VIDEO_REGS,
+                     DMAP_INDIRECT, NULL_PORTS, REGISTER_FOOTPRINT, TILEMAP_SHAPES,
+                     VIDEO_REGS,
                      SCREEN_LAYERS, SCREEN_REGS, WINDOW_MODES,
                      BytesClaim, DmaInitClaim,
                      FeatureDecl, GameManifest, HdmaClaim, RegClaim,
@@ -92,6 +93,15 @@ class ChannelAssign:
     consumer: str
     bbad: int = 0       # B-bus low byte, derived from registers[0]
     dmap: int = 0       # transfer mode + indirect flag
+    source: str = ""    # A-bus port source class ("" = memory) — docs/104
+    gate_of: str = ""   # the consenting owner's reg claim — docs/105
+    own: bool = False   # an own_channel claim (never on an HDMA channel)
+    prearmed: bool = False  # a prearmed_gpdma claim (seam GP-DMA, DAS re-armed)
+
+    @property
+    def gp_dma(self) -> bool:
+        """Fired by MDMAEN ($420B), not run by HDMA (HdmaClaim.gp_dma)."""
+        return self.phase != "active" or self.prearmed
 
 
 @dataclass
@@ -101,6 +111,8 @@ class SceneMap:
     channels: list[ChannelAssign] = field(default_factory=list)
     vblank_bytes: int = 0
     vblank_transfers: int = 0       # queued GP-DMAs/frame, each paying arm cost
+    vblank_cpu_mc: int = 0          # declared NMI CPU time besides DMA (mc)
+    vblank_sm_mc: int = 0           # scene_mgr's own NMI time before HDMAEN (mc)
     init_zero: list[str] = field(default_factory=list)   # claim names to zero
     dma_inits: list[tuple] = field(default_factory=list)  # (claim, scope, who)
     regs: list[tuple] = field(default_factory=list)       # (RegClaim, who) — C4
@@ -127,6 +139,10 @@ class Allocation:
     # C1: the single program-wide SPC RAM occupant, or None. (feature, claim,
     # sorted scopes it was declared in) — check_spc_exclusivity guarantees <= 1.
     spc_owner: tuple[str, str, list[str]] | None = None
+    # docs/104: the single program-wide MSU-1 occupant, or None — the
+    # spc_owner shape. It is the only feature that may hold the `MSU1`
+    # register name, i.e. write the window or read its data port.
+    msu1_owner: tuple[str, str, list[str]] | None = None
     #: the declared transition style per edge, (src, dst, style,
     # dst_scene_index). Carried separately from edge_reloads because it is
     # SYMBOL input rather than budget bookkeeping — emit() turns it into the
@@ -143,6 +159,15 @@ class Allocation:
     #: where each ROM window lives (allocator/rom_maps.py); lorom unless the
     # game.toml names another map
     rom_map: RomMap = rom_maps.LOROM
+
+    # Why a channel still carries an ACTIVE claim and a VBLANK GP-DMA in one
+    # scene after _avoid_time_shares (empty when none does): emitted beside
+    # ES_SM_REARM_MASK and printed in the report, so "the pool was full" is
+    # said only when it is true (engine re-arm audit-1 F2).
+    share_why: str = ""
+    # The game's `[gp_dma_fault_test]`, {claim: reason}: the claims whose pin
+    # on an errata-refused GP-DMA channel stands (a console diagnostic).
+    gp_dma_fault_test: dict[str, str] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------------
@@ -319,12 +344,49 @@ def check_reg_ownership(reg: list[tuple], hdma: list[tuple],
 
     xfer = [(c, who, "hdma") for c, who in hdma] + \
            [(c, who, "dma_init") for c, _, who in dma_init]
+    # docs/105 — a GATE names its owner (HdmaClaim.gate_of) and the owner
+    # consents per register (RegClaim.gates). Both halves are checked here,
+    # before the overwriter test, so a gate that names nobody, or an owner
+    # that never consented, refuses with its own sentence.
+    owners = {a.name: (a, wa) for a, wa in reg}
+    gated: dict[str, list[str]] = {}
+    for c, wc in hdma:
+        if not c.gate_of:
+            continue
+        if c.gate_of not in owners:
+            raise AllocationError(
+                f"claims.hdma '{c.name}' ({wc}) in scene '{scope}' declares "
+                f"gate_of = '{c.gate_of}', but no [[claims.reg]] of that name "
+                f"is composed into this scene (globals included) — a gate "
+                f"with no owner is an unowned writer (docs/105)")
+        a, wa = owners[c.gate_of]
+        # The B-bus null port ($21FF, the S-CPU-A INIDISP workaround's first
+        # byte) drives nothing, so there is nothing for an owner to consent to.
+        stray = [r for r in c.registers
+                 if r not in a.gates and r not in NULL_PORTS]
+        if stray:
+            raise AllocationError(
+                f"claims.hdma '{c.name}' ({wc}) in scene '{scope}' gates "
+                f"{stray} under '{a.name}' ({wa}), which does not consent to a "
+                f"gate on them (its `gates` = {list(a.gates)}). The owner "
+                f"opens a port to a gate, never the gate itself (docs/105)")
+        for r in c.registers:
+            if r not in NULL_PORTS:
+                gated.setdefault(r, []).append(f"{c.name} ({wc})")
+    for r, who in gated.items():
+        if len(who) > 1:
+            raise AllocationError(
+                f"two gates on {r} in scene '{scope}': {' and '.join(who)} — "
+                f"an owner consents to ONE per-scanline gate per scene "
+                f"(docs/105)")
     for a, wa in reg:
         overriders = []
         for c, wc, kind in xfer:
             shared = _register_conflicts(a.registers, c.registers)
             if not shared:
                 continue
+            if kind == "hdma" and c.gate_of == a.name:
+                continue            # the consented gate (checked above)
             if a.seed and kind == "hdma":
                 overriders.append(f"{c.name} ({wc})")
                 continue
@@ -1471,6 +1533,97 @@ def check_spc_exclusivity(global_feats, scene_feats) -> tuple[str, str, list[str
     return None
 
 
+def check_msu1_exclusivity(global_feats, scene_feats
+                           ) -> tuple[str, str, list[str]] | None:
+    """docs/104: the MSU-1 chip has ONE occupant per PROGRAM.
+
+    check_spc_exclusivity's shape and its reason: the chip's seek pointer and
+    its playing track persist across scene transitions, so two holders in
+    different scenes corrupt each other at runtime and scene separation
+    cannot compose them. Then, per scene: a claims.hdma transfer whose
+    `source` is the MSU-1 data port is refused unless the program declares
+    the occupant — a DMA that streams from a port the cart may not carry,
+    with nobody owning the seek that positions it, is the composition this
+    exists to stop at build time.
+    """
+    holders: dict[str, tuple[str, set[str]]] = {}
+    scoped = [("globals", f) for f in global_feats] + [
+        (f"scene '{sid}'", f) for sid, feats in scene_feats.items()
+        for f in feats]
+    for scope, f in scoped:
+        # The `MSU1` register name is the chip's ports, and owning them is
+        # owning the chip (docs/104 §3): load_feature refuses the name
+        # without the occupant, and this repeats it at the PROGRAM level
+        # for a decl that did not come through load_feature. A reg-only
+        # holder is the audit's cross-scene bypass: per-scene reg
+        # intersection passes two of them in different scenes.
+        reg = [c.name for c in f.reg if "MSU1" in c.registers]
+        if reg and not f.msu1:
+            raise AllocationError(
+                f"{f.name} ({scope}) holds the `MSU1` register block "
+                f"(claims.reg '{reg[0]}') without the MSU-1 occupant "
+                f"([[claims.msu1]]) — the ports belong to the chip's one "
+                f"PROGRAM-wide occupant, so the register name is program-"
+                f"wide too (docs/104 §3).")
+        for c in f.msu1:
+            holders.setdefault(f.name, (c.name, set()))[1].add(scope)
+    if len(holders) > 1:
+        detail = "; ".join(
+            f"{feat} (claim '{cn}', declared in {', '.join(sorted(scopes))})"
+            for feat, (cn, scopes) in sorted(holders.items()))
+        raise AllocationError(
+            f"MSU-1 occupancy contention: {detail} — the chip is owner-"
+            f"exclusive and PROGRAM-wide: one occupant per game across ALL "
+            f"scenes, because its one seek pointer and one playing track "
+            f"persist across scene transitions (docs/104).")
+    owner = None
+    for feat, (cn, scopes) in holders.items():
+        owner = (feat, cn, sorted(scopes))
+    if owner is None:
+        streams = [(f.name, c.name, scope)
+                   for scope, feats in [("globals", global_feats),
+                                        *scene_feats.items()]
+                   for f in feats for c in f.hdma if c.source]
+        if streams:
+            feat, cn, scope = streams[0]
+            raise AllocationError(
+                f"claims.hdma '{cn}' ({feat}, {scope}) streams from the MSU-1 "
+                f"data port (source = \"msu1_data\"), but no feature in this "
+                f"game declares the MSU-1 occupant ([[claims.msu1]]). Compose "
+                f"the `msu1` feature — it owns the seek that positions the "
+                f"stream, and it is the only holder of the `MSU1` port name "
+                f"(docs/104 §3).")
+    return owner
+
+
+def check_msu1_sound_path(global_feats, scene_feats, spc_owner) -> None:
+    """docs/104 §9: MSU-1 sound needs somebody to take the console off mute.
+
+    The S-DSP resets with its MUTE bit set, and that line silences the
+    cartridge's sound input as well as the console's own. Whoever holds the
+    sound CPU ([[claims.spc]]) clears it: a sound driver does so as it
+    starts, `apu_unmute` does only that. With no holder the game plays its
+    tracks into a muted amplifier - silent on a console, perfect in every
+    emulator, so nothing downstream of the build can be trusted to notice.
+
+    STATED LIMIT: it proves the holder is COMPOSED, not that the boot calls
+    it. That is read from the DSP itself (tests/test_apu_unmute.py).
+    """
+    if spc_owner is not None:
+        return
+    for scope, feats in [("globals", global_feats), *scene_feats.items()]:
+        for f in feats:
+            if any(c.sound for c in f.msu1):
+                raise AllocationError(
+                    f"{f.name} ({scope}) plays MSU-1 sound, but nothing in "
+                    f"this game takes the console's sound output off mute: on "
+                    f"a console it would play in SILENCE (an emulator plays it "
+                    f"anyway). Add one of these to the game's globals: `audio` "
+                    f"(the sound driver, if the game also has its own music or "
+                    f"effects) or `apu_unmute` (if all its sound is MSU-1). "
+                    f"docs/104 §9.")
+
+
 def place_sram(global_feats, scene_feats, sub: Substrate) -> list[Placement]:
     """C2: battery-backed cart RAM — the first PROGRAM-wide region PACKER.
 
@@ -1554,6 +1707,111 @@ def _xfer_of(assigns) -> list[tuple]:
             seen.add(k)
             out.append((ca, ca.consumer))
     return out
+
+
+# The synthesized DP pair an INIDISP gate's picture entries point at (see
+# allocate(), step 2): emitted as ES_SM_GATE_PAIR in the globals inc.
+SM_GATE_PAIR_CLAIM = "sm_gate_pair"
+
+
+def check_blank_bands(hdma: list[tuple], reg: list[tuple], feats,
+                      scope: str, sub: Substrate) -> None:
+    """docs/105 (audit-1 F4, F5): a `phase = "blank"` transfer is a GP-DMA
+    into VRAM/CGRAM fired WHILE THE DISPLAY IS ACTIVE. It is safe only inside
+    forced-blank bands, and only when something fires it there. So a scene
+    holding one must also hold:
+
+      * the band GATE: exactly one active-phase claim gating INIDISP
+        (`gate_of`, blank_bands) — without it the "band" is a drawn line and
+        the DMA writes VRAM mid-picture;
+      * the gate in the ERRATUM-SAFE shape: BBAD $FF, transfer pattern 1
+        (`registers = ["BBUS_NULL", "INIDISP"]`, writes $21FF then $2100).
+        On the 5A22 version 2 (S-CPU-A) "a recent HDMA transfer to/from
+        INIDISP (Meaning that BBADn is set to zero $00) can make a DMA
+        transfer fail" — nothing moves, DAS unchanged (SNESdev wiki,
+        Errata); the band transfers are exactly those DMAs (audit-1 F1);
+      * the scanline TIMER's owner (the `HVIRQ` register name, the `irq`
+        feature) — without it nothing can fire a band window at a line;
+      * a BUDGET: the bytes its features declare for the bands
+        (`[claims.dma] blank_bytes_per_frame`) fit the band lines they
+        declare (`blank_lines_per_frame`) at the substrate's measured rate
+        (`frame.ntsc.band_bytes_per_line`). The VBlank budget's twin.
+
+    Every rule refuses with its own sentence. A scene with no blank-phase
+    claim and no blank bytes is untouched.
+    """
+    blank = [(c, w) for c, w in hdma if c.phase == "blank"]
+    nbytes = sum(f.blank_bytes_per_frame for f in feats)
+    nlines = sum(f.blank_lines_per_frame for f in feats)
+    if not blank and not nbytes:
+        return
+    names = ", ".join(f"{c.name} ({w})" for c, w in blank) or "none"
+    if not blank:
+        raise AllocationError(
+            f"scene '{scope}' declares {nbytes} B/frame of band transfers "
+            f"([claims.dma] blank_bytes_per_frame) but no `phase = \"blank\"` "
+            f"claim carries them (docs/105)")
+    gates = [(c, w) for c, w in hdma
+             if c.gate_of and c.phase == "active" and "INIDISP" in c.registers]
+    if len(gates) != 1:
+        raise AllocationError(
+            f"scene '{scope}' fires blank-phase transfers ({names}) but "
+            f"composes {len(gates)} INIDISP gate(s); it needs exactly one — "
+            f"an active-phase claim with gate_of on INIDISP (blank_bands). "
+            f"Without the gate the band is a DRAWN line and the transfer "
+            f"writes VRAM/CGRAM during active display (docs/105)")
+    gate, gw = gates[0]
+    if gate.registers[:1] != ("BBUS_NULL",):
+        raise AllocationError(
+            f"scene '{scope}' fires blank-phase transfers ({names}) behind "
+            f"the INIDISP gate {gate.name} ({gw}) with BBAD $00"
+            f": on the 5A22 version 2 (S-CPU-A) an HDMA to INIDISP with "
+            f"BBAD $00 can make a later GP-DMA silently not happen (SNESdev "
+            f"wiki, Errata). Gate as registers = [\"BBUS_NULL\", \"INIDISP\"], "
+            f"mode = 1 (BBAD $FF: $21FF then $2100, both bytes equal) "
+            f"(docs/105 §3)")
+    if not any("HVIRQ" in c.registers for c, _ in reg):
+        raise AllocationError(
+            f"scene '{scope}' fires blank-phase transfers ({names}) but no "
+            f"feature in it owns the scanline timer (the `HVIRQ` register, "
+            f"the `irq` feature). Band windows are fired from a scanline "
+            f"IRQ; compose `irq` (docs/105)")
+    if not nbytes:
+        raise AllocationError(
+            f"scene '{scope}' fires blank-phase transfers ({names}) but "
+            f"declares no band budget: put blank_bytes_per_frame and "
+            f"blank_lines_per_frame in the owning feature's [claims.dma] "
+            f"(docs/105)")
+    rate = sub.band_bytes_per_line
+    if not rate:
+        raise AllocationError(
+            "substrate.toml has no frame.ntsc.band_bytes_per_line: a band "
+            "budget cannot be checked (docs/105)")
+    cap = nlines * rate
+    if nbytes > cap:
+        contributors = [(f.name, f.blank_bytes_per_frame) for f in feats
+                        if f.blank_bytes_per_frame]
+        _fail_over_budget("band-dma", scope, contributors, cap,
+                          f"B/frame ({nlines} band lines x {rate} B/line)")
+
+
+def _phases_collide(p1: str, p2: str) -> bool:
+    """Do two claims in these phases contend for ONE CHANNEL NUMBER (bands
+    permitting)?
+
+    Same phase: yes — the rule every existing claim was placed under.
+    `blank` against `active`: yes, WHATEVER the bands (docs/105). A blank-
+    phase transfer is a GP-DMA fired from a scanline IRQ while the display
+    is active (inside the scene's forced-blank bands), and an active-phase
+    HDMA channel is live on every line of that frame — its A2A/NLTR state
+    carries from line to line — so a GP-DMA programmed onto that channel
+    number tramples it mid-frame. The claim's `band` says where an HDMA
+    WRITES, not where its channel state is live, so the band test does not
+    apply. Every other cross-phase pair is time-disjoint (vblank vs active:
+    the NMI core re-arms every channel from the scene_mgr shadow after the
+    hook; vblank vs blank: both are serialised GP-DMA).
+    """
+    return p1 == p2 or {p1, p2} == {"active", "blank"}
 
 
 def _register_exclusive(phase: str) -> bool:
@@ -2043,9 +2301,60 @@ def place_rom(claims, scope, windows: list[FreeList], sub: Substrate,
     return out
 
 
+def gp_dma_refusal(sub: Substrate, name: str, ch: int, scope: str) -> str:
+    """Why no GP-DMA may use `ch`: the substrate's erratum, in its words."""
+    return (f"{scope}: {name} is a GP-DMA (fired by MDMAEN, $420B) on ch{ch}, "
+            f"which the hardware errata refuse: {sub.gp_dma_refused[ch]}. "
+            f"HDMA may still use ch{ch}. Pin the GP-DMA elsewhere, or leave "
+            f"the pin off")
+
+
+def check_gp_dma_pins(sub: Substrate, feats, fault_test: dict) -> None:
+    """Refuse every GP-DMA claim PINNED to a channel the errata refuse:
+    vblank claims (own_channel or not), pre-armed seam GP-DMAs and
+    forced-blank dma_init. assign_channels never places one there itself, so
+    the pins are the whole remaining way in; verify() re-checks the finished
+    map, and no_literals the emitted one. `fault_test` (game.toml) names the
+    claims of a ROM that exists to fire the bad channel; an entry that excuses
+    nothing is refused, because it would read as a rule being switched off."""
+    used = set()
+    for f, scope in feats:
+        pins = [(c.name, range(c.channel, c.channel + c.channels))
+                for c in f.hdma if c.gp_dma and c.channel is not None]
+        pins += [(c.name, (c.channel,)) for c in f.dma_init]
+        for name, chs in pins:
+            for ch in chs:
+                if ch not in sub.gp_dma_refused:
+                    continue
+                if name not in fault_test:
+                    raise AllocationError(gp_dma_refusal(
+                        sub, f"{name} ({f.name})", ch, scope))
+                used.add(name)
+    if idle := sorted(set(fault_test) - used):
+        raise AllocationError(
+            f"game.toml [gp_dma_fault_test]: {idle} is not a composed GP-DMA "
+            f"claim PINNED to a refused channel "
+            f"({sorted(sub.gp_dma_refused)}), so the entry excuses nothing. "
+            f"Pin the claim (`[channels]`) or drop the entry")
+
+
+def _gp_dma_uses(chans, dma_inits):
+    """(claim name, channel, consumer) of everything MDMAEN fires."""
+    return [*((c.name, c.channel, c.consumer) for c in chans if c.gp_dma),
+            *((d.name, d.channel, who) for d, _, who in dma_inits)]
+
+
+def _time_shares(occ, phase: str) -> bool:
+    """Would a claim in `phase` time-share a channel with these occupants —
+    an ACTIVE (HDMA) claim and a VBLANK GP-DMA on one channel number?"""
+    return any({p, phase} == {"active", "vblank"} for _, p, _ in occ)
+
+
 def assign_channels(claims: list[tuple[HdmaClaim, str]], scope: str,
                     sub: Substrate,
-                    reserved: list[ChannelAssign]) -> list[ChannelAssign]:
+                    reserved: list[ChannelAssign],
+                    own_floor: int = 0,
+                    vblank_high: bool = False) -> list[ChannelAssign]:
     """Assign HDMA/DMA channel claims to the 8 shared channels.
 
     Conflict model (the axis split-mode died on):
@@ -2057,11 +2366,21 @@ def assign_channels(claims: list[tuple[HdmaClaim, str]], scope: str,
         VBlank-phase claims are serialised queue entries, not concurrent
         owners, so they may share a register — see _register_exclusive.
     `reserved` carries global-scope assignments into every scene.
+    `vblank_high` searches an unpinned VBLANK claim's channel from the top of
+    the pool down (HDMA claims still fill from the bottom), so GP-DMA and
+    HDMA meet only when the pool really is full — _avoid_time_shares' retry.
+
+    GP-DMA ERRATA (substrate `channels.gp_dma_errata`): an unpinned GP-DMA is
+    never placed on a refused channel, and on an unproven one only when no
+    proven channel is left, time-shared or not. HDMA ignores both.
     """
     # register-level conflicts first — a channel shuffle cannot fix these
+    # own_channel claims go LAST: they must see every active claim's channel
+    # before they pick one (the rest keep their historical order, so no
+    # existing composition's channel numbers move)
     flat: list[tuple[HdmaClaim, str]] = sorted(
-        claims, key=lambda t: (t[0].channel is None, -(t[0].band[1] - t[0].band[0]),
-                               t[0].name))
+        claims, key=lambda t: (t[0].own_channel, t[0].channel is None,
+                               -(t[0].band[1] - t[0].band[0]), t[0].name))
     everything = [(c, who) for c, who in flat]
     for i, (a, wa) in enumerate(everything):
         for b, wb in everything[i + 1:]:
@@ -2103,8 +2422,14 @@ def assign_channels(claims: list[tuple[HdmaClaim, str]], scope: str,
     for r in reserved:
         occupancy[r.channel].append((r.band, r.phase, r.name))
 
-    def channel_free(ch: int, band, phase) -> bool:
-        return all(not (p == phase and _overlaps(band, b))
+    def channel_free(ch: int, band, phase, own: bool = False) -> bool:
+        if own and ch < own_floor:
+            return False                # inside the GLOBAL re-arm span
+        if own and any(p == "active" for _, p, _ in occupancy[ch]):
+            return False                # an HDMA channel: own_channel refuses
+        return all(not (_phases_collide(p, phase)
+                        and (p == phase and _overlaps(band, b)
+                             or p != phase))
                    for b, p, _ in occupancy[ch])
 
     out: list[ChannelAssign] = []
@@ -2113,21 +2438,69 @@ def assign_channels(claims: list[tuple[HdmaClaim, str]], scope: str,
         got: list[int] = []
         if c.channel is not None:
             for ch in range(c.channel, c.channel + need):
-                if ch >= sub.channel_count or not channel_free(ch, c.band, c.phase):
-                    holders = [n for b, p, n in occupancy.get(ch, [])
-                               if p == c.phase and _overlaps(c.band, b)]
+                if ch >= sub.channel_count or not channel_free(
+                        ch, c.band, c.phase, c.own_channel):
+                    occ = occupancy.get(ch, [])
+                    hdma = [n for _, p, n in occ if p == "active"]
+                    if ch >= sub.channel_count:
+                        why = (f"the pool has only {sub.channel_count} "
+                               f"channels")
+                    elif c.own_channel and ch < own_floor:
+                        why = (f"ch{ch} is inside the NMI re-arm span "
+                               f"(channels 0-{own_floor - 1})")
+                    elif c.own_channel and hdma:
+                        # an own_channel claim refuses ANY channel an HDMA
+                        # claim uses, whatever its phase: name that holder
+                        # and its phase, not this claim's
+                        why = (f"{' and '.join(hdma)} hold it as an HDMA "
+                               f"channel (phase 'active'), and an own_channel "
+                               f"claim takes no HDMA channel")
+                    else:
+                        holders = [n for b, p, n in occ
+                                   if _phases_collide(p, c.phase)
+                                   and (p != c.phase or _overlaps(c.band, b))]
+                        why = (f"{' and '.join(holders) or 'the pool'} "
+                               f"already holds it in phase '{c.phase}'")
                     raise AllocationError(
                         f"HDMA channel contention in scene '{scope}', band "
                         f"{c.band[0]}-{c.band[1]}: {c.name} ({who}) pinned to ch{ch} "
-                        f"but {' and '.join(holders) or 'the pool'} already holds it "
-                        f"in phase '{c.phase}'")
+                        f"but {why}")
                 got.append(ch)
         else:
-            for ch in range(sub.channel_count):
+            # Two passes. The first refuses a channel that would be TIME-
+            # SHARED (an active HDMA claim and a vblank GP-DMA on one number):
+            # the GP-DMA rewrites the HDMA channel's configuration every
+            # VBlank and only scene_mgr's re-arm, after the NMI hook, puts it
+            # back — so if that NMI ever ends past line 0 the channel's line-0
+            # init reads the GP-DMA's registers and the frame runs garbage
+            # (measured: the mill hall, whose NMI ends on line 6). Sharing is
+            # the fallback when the pool has no other channel.
+            order = (range(sub.channel_count - 1, -1, -1)
+                     if vblank_high and c.phase == "vblank"
+                     else range(sub.channel_count))
+            tiers = [order]
+            if c.gp_dma:
+                order = [ch for ch in order if ch not in sub.gp_dma_refused]
+                proven = [ch for ch in order if ch not in sub.gp_dma_unproven]
+                # each tier: unshared first, then shared
+                tiers = [proven, proven + [ch for ch in order
+                                           if ch not in proven]]
+            # (GT: the unshared pass is for a scene that holds an INIDISP
+            # gate. Everywhere else the first fit stands, as before, so no
+            # existing composition's channel numbers move.)
+            passes = ((True, False) if any(x.gate_of for x, _ in claims)
+                      else (False,))
+            for order, strict in [(t, s) for t in tiers for s in passes]:
+                got = []
+                for ch in order:
+                    if len(got) == need:
+                        break
+                    if channel_free(ch, c.band, c.phase, c.own_channel) and (
+                            not strict or not _time_shares(occupancy[ch],
+                                                           c.phase)):
+                        got.append(ch)
                 if len(got) == need:
                     break
-                if channel_free(ch, c.band, c.phase):
-                    got.append(ch)
             if len(got) < need:
                 usage = "; ".join(
                     f"ch{ch}: {', '.join(n for _, _, n in occ)}"
@@ -2136,12 +2509,309 @@ def assign_channels(claims: list[tuple[HdmaClaim, str]], scope: str,
                     f"HDMA channels over capacity in scene '{scope}': {c.name} "
                     f"({who}) needs {need} channel(s) in band {c.band[0]}-"
                     f"{c.band[1]} phase '{c.phase}' but the pool of "
-                    f"{sub.channel_count} is exhausted ({usage})")
+                    f"{sub.channel_count} is exhausted ({usage})"
+                    + (f"; a GP-DMA may not use "
+                       f"{', '.join(f'ch{ch}' for ch in sub.gp_dma_refused)} "
+                       f"(hardware errata, substrate "
+                       f"channels.gp_dma_errata; HDMA may, so pinning an "
+                       f"HDMA claim there frees a channel)"
+                       if c.gp_dma and sub.gp_dma_refused else ""))
+        got.sort()
         for ch in got:
             occupancy[ch].append((c.band, c.phase, c.name))
             out.append(ChannelAssign(c.name, ch, c.registers, c.band, c.phase,
-                                     scope, who, c.bbad, c.dmap))
+                                     scope, who, c.bbad, c.dmap, c.source,
+                                     c.gate_of, c.own_channel,
+                                     c.prearmed_gpdma))
     return out
+
+
+def _scene_shares(global_channels, scenes) -> dict[str, list[int]]:
+    """Per scene, the channels that carry an ACTIVE (HDMA) claim and a VBLANK
+    GP-DMA claim at once — TIME-SHARED: the GP-DMA rewrites the HDMA
+    channel's configuration every VBlank and only scene_mgr's re-arm puts it
+    back before line 0."""
+    out = {}
+    for sid, sm in scenes.items():
+        cs = [*global_channels, *sm.channels]
+        sh = sorted({c.channel for c in cs if c.phase == "active"
+                     and any(o.channel == c.channel and o.phase == "vblank"
+                             for o in cs)})
+        if sh:
+            out[sid] = sh
+    return out
+
+
+def _gated_scenes(scenes) -> dict:
+    """The scenes holding an INIDISP gate (blank_bands): the ones whose NMI
+    takes scene_mgr's short re-arm (ES_SM_GATED_SCENE)."""
+    return {sid: sm for sid, sm in scenes.items()
+            if any(c.gate_of for c in sm.channels)}
+
+
+def _avoid_time_shares(sub, ghdma, global_channels, scenes, scene_hdma):
+    """Re-place a composition that time-shares a channel, if another
+    placement shares fewer (engine re-arm audit-1 F2).
+
+    Global claims are placed before any scene's, lowest channel first, so a
+    global vblank GP-DMA (OAMQ) takes ch0 — and then a scene's HDMA claim
+    PINNED to ch0 (split_h_2p_demo's sh2_cam) or a scene with seven HDMA
+    claims (microzero, racer) lands on it, while a channel that a GP-DMA
+    could have had stays free or goes to another GP-DMA. The retry places
+    every unpinned vblank claim from the TOP of the pool down (HDMA claims
+    still fill from the bottom), so the two meet only when one scene's HDMA
+    claims plus one GP-DMA channel exceed the pool. It is adopted only when
+    it shares strictly fewer (scene, channel) pairs; every composition that
+    already places without a share keeps its historical channel numbers.
+
+    Returns (global_channels, share_why): the reason printed for whatever is
+    still shared ("" when nothing is)."""
+    shares = _scene_shares(global_channels, scenes)
+    if shares:
+        try:
+            g2 = assign_channels(ghdma, GLOBAL, sub, [], vblank_high=True)
+            s2 = {sid: assign_channels(scene_hdma[sid], sid, sub, g2,
+                                       vblank_high=True)
+                  for sid in scenes}
+        except AllocationError:
+            g2 = None
+        if g2 is not None:
+            trial = {sid: SceneMap(scene=sid, channels=s2[sid])
+                     for sid in scenes}
+            new = _scene_shares(g2, trial)
+            if (sum(map(len, new.values()))
+                    < sum(map(len, shares.values()))):
+                global_channels = g2
+                for sid, sm in scenes.items():
+                    sm.channels = s2[sid]
+                shares = new
+    why = []
+    for sid, chs in sorted(shares.items()):
+        cs = [*global_channels, *scenes[sid].channels]
+        hdma = len({c.channel for c in cs if c.phase == "active"})
+        # vblank claims are exclusive per channel among themselves
+        # (_phases_collide: same phase, overlapping bands), so each needs its
+        # own channel number unless it rides an HDMA one
+        gp = len([c for c in cs if c.phase == "vblank"])
+        pinned = sorted({c.name for c, _ in scene_hdma[sid]
+                         if c.channel is not None and c.phase == "active"
+                         and set(range(c.channel, c.channel + c.channels))
+                         & set(chs)})
+        # channels the errata keep this scene's GP-DMAs off, and that no HDMA
+        # claim fills: idle by rule, not by a poor placement
+        idle = sorted((set(sub.gp_dma_refused) | set(sub.gp_dma_unproven))
+                      - {c.channel for c in cs})
+        if idle and hdma + gp - len(chs) + len(idle) >= sub.channel_count:
+            why.append(f"scene '{sid}': {hdma} HDMA channels + {gp} vblank "
+                       f"GP-DMA claims fill every channel a GP-DMA may use; "
+                       f"{', '.join(f'ch{ch}' for ch in idle)} is idle "
+                       f"because of the GP-DMA errata (substrate "
+                       f"channels.gp_dma_errata)")
+        elif hdma + gp - len(chs) >= sub.channel_count:
+            why.append(f"scene '{sid}': the pool is full — {hdma} HDMA "
+                       f"channels + {gp} vblank GP-DMA claims, one channel "
+                       f"each, in {sub.channel_count}")
+        else:
+            why.append(f"scene '{sid}': {hdma} HDMA channels + {gp} vblank "
+                       f"GP-DMA claims fit {sub.channel_count} with fewer "
+                       f"shares, but no placement found it"
+                       + (f" (pinned: {', '.join(pinned)})" if pinned else ""))
+    return global_channels, "; ".join(why)
+
+
+def _gate_needs_short_rearm(global_channels, scenes) -> None:
+    """docs/105 §4 (msu1_fmv2 audit-3 R3): an INIDISP GATE (blank_bands)
+    composed with a vblank GP-DMA claim that is NOT own_channel is refused.
+
+    Such a claim may time-share an HDMA channel — the allocator's fallback
+    when the pool is full — and the gate's is one: the GP-DMA overwrites the
+    gate's configuration every frame until scene_mgr's re-arm puts it back,
+    so an NMI that runs past line 0 starts the gate from the GP-DMA's
+    registers (a lost band loses that band's DMA). A gate is the one HDMA
+    consumer whose every line matters, so the composition must say
+    `own_channel` on every vblank claim instead. (Until the engine's re-arm
+    rule this refusal also kept gated compositions off the 128-B MVN re-arm,
+    whose ~4 lines of NMI time made the film stay black — audit-3.)"""
+    chans = [*global_channels, *(c for sm in scenes.values()
+                                 for c in sm.channels)]
+    gates = [c for c in chans if c.gate_of and "INIDISP" in c.registers]
+    # GT: refused where a claim DOES share the gate's channel (GT's globals are
+    # not own_channel; the unshared pass keeps them off it)
+    gate_chs = {c.channel for c in gates}
+    shared = [c for c in chans if c.phase == "vblank" and not c.own
+              and c.channel in gate_chs]
+    if gates and shared:
+        raise AllocationError(
+            "an INIDISP gate (" + ", ".join(sorted({
+                f"{c.name} ({c.consumer})" for c in gates})) + ") is composed "
+            "with vblank GP-DMA claims that are not own_channel: " + ", ".join(
+                sorted({f"{c.name} ({c.consumer}, scope {c.scope})"
+                        for c in shared})) + ". One may time-share an HDMA "
+            "channel when the pool is full; on the gate's channel its GP-DMA "
+            "overwrites the gate's configuration until the re-arm restores it, "
+            "and an NMI that overruns line 0 starts the gate from the "
+            "GP-DMA's registers. Declare `own_channel = true` on each "
+            "(docs/105 §4)")
+
+
+def _vblank_cpu_bytes(sm, sub) -> int:
+    """A scene's declared NMI CPU time (`[claims.dma] vblank_cpu_mc`, global
+    + scene features) in DMA-byte equivalents, rounded up: the VBlank budget
+    is a TIME budget kept in bytes, and an NMI also spends time not moving
+    any. Without it the budget admits a composition whose NMI overruns line
+    0 on CPU time (msu1_fmv2 audit-3 R2 / gsu_v2 audit-3 R4). 0 for every
+    feature that declares nothing, so no existing map changes."""
+    return -(-sm.vblank_cpu_mc // sub.dma_mc_per_byte)
+
+
+def _rearm_shape(global_channels, scenes) -> tuple[int, list[int], list[int]]:
+    """(top, active, indirect): the re-arm span's last channel (-1 = none),
+    the channels carrying an ACTIVE claim in some scene, and of those the
+    ones an INDIRECT HDMA claim uses in some scene. _rearm_lines emits the
+    masks from this; _sm_nmi_mc prices the block it shapes."""
+    chans = [*global_channels, *(c for sm in scenes.values()
+                                 for c in sm.channels)]
+    top = max((c.channel for c in chans if c.phase == "active"), default=-1)
+    active = sorted({c.channel for c in chans if c.phase == "active"})
+    indirect = sorted({c.channel for c in chans if c.phase == "active"
+                       and c.dmap & DMAP_INDIRECT})
+    return top, active, indirect
+
+
+def _sm_nmi_mc(sub, global_channels, scenes) -> int:
+    """scene_mgr's own NMI time up to its HDMAEN write, in master clocks: the
+    core before the game hook plus the re-arm block as the masks shape it (a
+    DAS channel = 4 word copies; an indirect one = 3 words + DASB's byte),
+    plus the DRAM refresh once per scanline it spans. All terms MEASURED
+    (substrate [measured.vblank] sm_*). The 5,952-B VBlank budget is one
+    GP-DMA timed from NMI entry, so without this the allocator admitted
+    compositions whose re-arm landed after line 0 (msu1_fmv2 audit-4 N3)."""
+    _, active, indirect = _rearm_shape(global_channels, scenes)
+    words = sum(3 if ch in indirect else 4 for ch in active)
+    nbytes = sum(1 for ch in active if ch in indirect)
+    mc = (sub.sm_core_mc + sub.sm_rearm_fixed_mc
+          + words * sub.sm_rearm_word_mc + nbytes * sub.sm_rearm_byte_mc)
+    if sub.refresh_mc_per_line:
+        line = 1364 - sub.refresh_mc_per_line
+        mc += sub.refresh_mc_per_line * -(-mc // line)
+    return mc
+
+
+def _charge_scene_mgr(sub, global_feats, scene_feats, global_channels,
+                      scenes) -> None:
+    """Charge scene_mgr's own NMI time to every scene's VBlank budget, once
+    the channels of EVERY scene are known (the re-arm block is one code path
+    shaped by all of them). Only compositions that carry scene_mgr pay it."""
+    names = {f.name for f in global_feats} | {
+        f.name for fs in scene_feats.values() for f in fs}
+    if "scene_mgr" not in names:
+        return
+    mc = _sm_nmi_mc(sub, global_channels, scenes)
+    sm_b = -(-mc // sub.dma_mc_per_byte)
+    for sid, sm in scenes.items():
+        sm.vblank_sm_mc = mc
+        arm_total = sub.vblank_arm_cost * max(sm.vblank_transfers - 1, 0)
+        cpu_total = _vblank_cpu_bytes(sm, sub)
+        if sm.vblank_bytes + arm_total + cpu_total + sm_b > sub.vblank_budget:
+            feats = [*global_feats, *scene_feats[sid]]
+            contributors = [(f.name, f.vblank_bytes_per_frame)
+                            for f in feats if f.vblank_bytes_per_frame]
+            if arm_total:
+                contributors.append(
+                    (f"arm_overhead({sm.vblank_transfers} transfers x "
+                     f"{sub.vblank_arm_cost} B)", arm_total))
+            contributors += [
+                (f"{f.name} NMI CPU ({f.vblank_cpu_mc} mc at "
+                 f"{sub.dma_mc_per_byte} mc/B)",
+                 -(-f.vblank_cpu_mc // sub.dma_mc_per_byte))
+                for f in feats if f.vblank_cpu_mc]
+            contributors.append(
+                (f"scene_mgr NMI core + HDMA re-arm ({mc} mc at "
+                 f"{sub.dma_mc_per_byte} mc/B)", sm_b))
+            _fail_over_budget("vblank-dma", sid, contributors,
+                              sub.vblank_budget, "B/frame")
+
+
+def _prearmed_vs_indirect(global_channels, scenes) -> None:
+    """A pre-armed GP-DMA channel (`prearmed_gpdma`) needs scene_mgr's
+    per-frame re-arm to write its DAS (the byte count each fire consumes); an
+    INDIRECT HDMA channel needs the re-arm to leave its DAS alone (HDMA's live
+    data address once line 0 has passed). The re-arm is one code path for
+    every scene, so one channel number cannot be both, in any two scenes."""
+    chans = [*global_channels, *(c for sm in scenes.values()
+                                 for c in sm.channels)]
+    ind = {}
+    pre = {}
+    for c in chans:
+        if c.phase == "active" and c.dmap & DMAP_INDIRECT:
+            ind.setdefault(c.channel, []).append(c)
+        if c.prearmed:
+            pre.setdefault(c.channel, []).append(c)
+    both = sorted(set(ind) & set(pre))
+    if both:
+        ch = both[0]
+        raise AllocationError(
+            f"ch{ch} is an INDIRECT HDMA channel ("
+            + ", ".join(f"{c.name} ({c.consumer}, {c.scope})" for c in ind[ch])
+            + ") and a pre-armed GP-DMA ("
+            + ", ".join(f"{c.name} ({c.consumer}, {c.scope})" for c in pre[ch])
+            + "). scene_mgr's per-frame re-arm is one code path for every "
+            "scene: it must write a pre-armed channel's DAS (each fire "
+            "consumes the byte count) and must not write an indirect "
+            "channel's (HDMA's live data address after line 0). Pin one of "
+            "them to another channel")
+
+
+def _own_above_rearm(sub, global_channels, scenes, scene_hdma) -> None:
+    """own_channel vs the GLOBAL re-arm span (gsu_v2 audit-2 N1).
+
+    The NMI core re-arms channels 0..top every frame, top being the last
+    ACTIVE (HDMA) channel of ANY scene (`_rearm_lines`). assign_channels
+    keeps an own_channel claim off its own scene's HDMA channels only, so a
+    second scene with more HDMA channels, or an HDMA claim pinned above a
+    gap, could leave it inside the span, where the re-arm zeroes its
+    registers each NMI. Such a scene is re-placed with its own_channel
+    claims floored above the span (active claims sort first and ignore the
+    floor, so no HDMA channel moves and the span does not change); what
+    still lands inside (a pinned or global own_channel claim, or no channel
+    left above) is refused.
+    """
+    chans = [*global_channels, *(c for sm in scenes.values()
+                                 for c in sm.channels)]
+    top = max((c.channel for c in chans if c.phase == "active"), default=-1)
+    for sid, sm in scenes.items():
+        if any(c.own and c.channel <= top for c in sm.channels):
+            try:
+                sm.channels = assign_channels(scene_hdma[sid], sid, sub,
+                                              global_channels,
+                                              own_floor=top + 1)
+            except AllocationError as e:
+                pinned = [c.name for c, _ in scene_hdma[sid]
+                          if c.own_channel and c.channel is not None
+                          and c.channel <= top]
+                hint = (f". {', '.join(pinned)} is pinned inside it: pin it "
+                        f"above ch{top}, or leave the pin off so the "
+                        f"allocator places it there" if pinned else "")
+                raise AllocationError(
+                    f"scene '{sid}': an own_channel claim must sit above the "
+                    f"NMI re-arm span (channels 0-{top}, the last HDMA "
+                    f"channel of any scene) and cannot: {e}{hint}") from e
+    for scope, cs in [("global", global_channels),
+                      *((f"scene '{sid}'", sm.channels)
+                        for sid, sm in scenes.items())]:
+        for c in cs:
+            if c.own and c.channel <= top:
+                raise AllocationError(
+                    f"{scope}: {c.name} ({c.consumer}) is own_channel on "
+                    f"ch{c.channel}, inside the NMI re-arm span (channels "
+                    f"0-{top}, the last HDMA channel of any scene): the "
+                    f"re-arm would overwrite its registers every frame. "
+                    + (f"Pin it above ch{top} (a global claim is placed "
+                       f"before any scene's HDMA, so the allocator cannot "
+                       f"move it out of the span itself)"
+                       if scope == "global" else
+                       f"Pin it above ch{top}, or leave the pin off so the "
+                       f"allocator places it there"))
 
 
 # --------------------------------------------------------------------------
@@ -2164,6 +2834,12 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         scene_feats[sc.id] = [f for f in expanded
                               if f.name not in {g.name for g in global_feats}]
 
+    fault_test = dict(manifest.gp_dma_fault_test)
+    check_gp_dma_pins(sub, [
+        *((f, "global") for f in global_feats),
+        *((f, f"scene '{sid}'") for sid, fs in scene_feats.items()
+          for f in fs)], fault_test)
+
     # scene-var scope check
     for sid in state.scene_vars:
         if sid and sid not in scene_feats:
@@ -2178,6 +2854,10 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
     # C1 SPC RAM occupancy — PROGRAM-wide, so it runs over the resolved
     # closures before any per-scene work, and fails fast.
     spc_owner = check_spc_exclusivity(global_feats, scene_feats)
+    # docs/104 MSU-1 occupancy — program-wide, the same early position.
+    msu1_owner = check_msu1_exclusivity(global_feats, scene_feats)
+    # ...and its sound needs a holder of the sound CPU to unmute the console.
+    check_msu1_sound_path(global_feats, scene_feats, spc_owner)
 
     # C2 SRAM — the program-wide packer, same early position for the same
     # reason: it runs over the resolved closures (globals + every scene,
@@ -2219,6 +2899,7 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
     globals_map: list[Placement] = [*sram_map]
     gvblank = 0
     gxfers = 0
+    gcpu = 0
     ghdma: list[tuple[HdmaClaim, str]] = []
     gdma_init: list[tuple[DmaInitClaim, str, str]] = []
     greg: list[tuple] = []
@@ -2247,7 +2928,23 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         gbands += [(c, who) for c in f.offset_bands]
         gvblank += f.vblank_bytes_per_frame
         gxfers += f.vblank_transfers_per_frame
+        gcpu += f.vblank_cpu_mc
         g_init_zero += list(f.init_zero)
+    # docs/105 §3 (msu1_fmv2 rem-2, the F1 residual): an INIDISP GATE's
+    # picture entries write two bytes a line ($21FF, then INIDISP — the
+    # S-CPU-A workaround) and the workaround asks for BOTH BYTES EQUAL, or the
+    # PPU's early read of INIDISP latches the first one for about a dot. So a
+    # composition that gates INIDISP anywhere gets one program-wide DP pair
+    # the owner (scene_mgr) writes [v, v] at the instant it commits INIDISP;
+    # the gate points its picture entries at it. Synthesized here, not
+    # declared in scene_mgr's feature.toml, so every ROM without a gate keeps
+    # its DP layout byte-for-byte.
+    if any(c.gate_of and "INIDISP" in c.registers
+           for f in [*global_feats, *(f for fs in scene_feats.values()
+                                      for f in fs)]
+           for c in f.hdma):
+        g_dp.append((BytesClaim(SM_GATE_PAIR_CLAIM, 2), "engine:scene_mgr"))
+        g_init_zero.append(SM_GATE_PAIR_CLAIM)     # sm_init zeroes it
     wram_usable = sub.wram_bytes - sub.wram_reserved_low
     globals_map += place_vram(g_vram, sub, GLOBAL, vram_g)
     globals_map += place_bytes("dp", g_dp, GLOBAL, dp_g, sub.dp_bytes)
@@ -2265,6 +2962,7 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
     # -- 3. per scene ------------------------------------------------------
     import copy
     scenes: dict[str, SceneMap] = {}
+    scene_hdma: dict[str, list[tuple[HdmaClaim, str]]] = {}
     for sc in manifest.scenes:
         sm = SceneMap(scene=sc.id)
         dp_fl = copy.deepcopy(dp_g)
@@ -2285,6 +2983,7 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         s_bands: list[tuple] = []
         sm.vblank_bytes = gvblank
         sm.vblank_transfers = gxfers
+        sm.vblank_cpu_mc = gcpu
         for f in feats:
             who = f"engine:{f.name}"
             s_vram += [(c, who) for c in f.vram]
@@ -2303,7 +3002,21 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
             s_bands += [(c, who) for c in f.offset_bands]
             sm.vblank_bytes += f.vblank_bytes_per_frame
             sm.vblank_transfers += f.vblank_transfers_per_frame
+            sm.vblank_cpu_mc += f.vblank_cpu_mc
             sm.init_zero += list(f.init_zero)
+        if sc.vblank_alone:
+            # the hook runs these features' VBlank work or the others', never
+            # both in one frame: budget the dearer of the two
+            def _tot(fs):
+                b = sum(f.vblank_bytes_per_frame for f in fs)
+                x = sum(f.vblank_transfers_per_frame for f in fs)
+                m = sum(f.vblank_cpu_mc for f in fs)
+                return (b + sub.vblank_arm_cost * max(x - 1, 0)
+                        + -(-m // sub.dma_mc_per_byte), b, x, m)
+            everyone = [*global_feats, *feats]
+            _, sm.vblank_bytes, sm.vblank_transfers, sm.vblank_cpu_mc = max(
+                _tot([f for f in everyone if f.name in sc.vblank_alone]),
+                _tot([f for f in everyone if f.name not in sc.vblank_alone]))
 
         # C5: compose the screen/blend vocabulary over the global+scene
         # union (R1-R5 refuse here), then SYNTHESIZE its per-scene ownership
@@ -2394,6 +3107,7 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
             [(p.name, p.size) for p in [*globals_map, *sm.placements]
              if p.cls == "wram"])
         sm.channels = assign_channels(hdma_claims, sc.id, sub, global_channels)
+        scene_hdma[sc.id] = hdma_claims
 
         # C4 register ownership over the global+scene UNION (F2): scene_mgr
         # owns INIDISP/NMITIMEN globally, so a scene-scoped second writer has
@@ -2401,6 +3115,9 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         check_reg_ownership([*greg, *sm.regs],
                             [*ghdma, *hdma_claims],
                             [*gdma_init, *sm.dma_inits], sc.id)
+
+        check_blank_bands([*ghdma, *hdma_claims], [*greg, *sm.regs],
+                          [*global_feats, *feats], sc.id, sub)
 
         # O9 — the CHR depth join. Separate from compose_video_offset because
         # it reads a different claim class and holds in one arm (OBJ) with no
@@ -2438,7 +3155,8 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         # F9 multi-queue model: every queued transfer beyond the first pays
         # the measured arm cost in byte-equivalents (0 until pinned).
         arm_total = sub.vblank_arm_cost * max(sm.vblank_transfers - 1, 0)
-        if sm.vblank_bytes + arm_total > sub.vblank_budget:
+        cpu_total = _vblank_cpu_bytes(sm, sub)
+        if sm.vblank_bytes + arm_total + cpu_total > sub.vblank_budget:
             contributors = [(f.name, f.vblank_bytes_per_frame)
                             for f in [*global_feats, *feats]
                             if f.vblank_bytes_per_frame]
@@ -2446,6 +3164,11 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
                 contributors.append(
                     (f"arm_overhead({sm.vblank_transfers} transfers x "
                      f"{sub.vblank_arm_cost} B)", arm_total))
+            contributors += [
+                (f"{f.name} NMI CPU ({f.vblank_cpu_mc} mc at "
+                 f"{sub.dma_mc_per_byte} mc/B)",
+                 -(-f.vblank_cpu_mc // sub.dma_mc_per_byte))
+                for f in [*global_feats, *feats] if f.vblank_cpu_mc]
             _fail_over_budget("vblank-dma", sc.id, contributors,
                               sub.vblank_budget, "B/frame")
         scenes[sc.id] = sm
@@ -2455,6 +3178,19 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
         check_rom_ceiling([*globals_map, *(p for sm in scenes.values()
                                             for p in sm.placements)],
                           manifest.rom_windows, sub)
+
+
+    # The short re-arm and the rules that rest on it hold for the scenes with
+    # an INIDISP gate ONLY (_gated_scenes); every other scene keeps the whole
+    # block copy, its channel numbers and its budget, so a composition without
+    # a gate emits exactly what it did.
+    share_why = ""
+    gated = _gated_scenes(scenes)
+    if gated:
+        _own_above_rearm(sub, global_channels, gated, scene_hdma)
+        _gate_needs_short_rearm(global_channels, gated)
+        _prearmed_vs_indirect(global_channels, gated)
+        _charge_scene_mgr(sub, global_feats, scene_feats, global_channels, gated)
 
     # -- 4. per edge -------------------------------------------------------
     edge_reloads: list[tuple[str, str, int, int | None]] = []
@@ -2488,10 +3224,13 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
                        global_dma_inits=gdma_init,
                        global_regs=greg,
                        spc_owner=spc_owner,
+                       msu1_owner=msu1_owner,
                        edge_styles=edge_styles,
                        blend_edge_warnings=blend_warns,
                        blend_edges_checked=blend_edges,
-                       rom_map=rmap)
+                       rom_map=rmap,
+                       share_why=share_why,
+                       gp_dma_fault_test=fault_test)
     verify(alloc)
     return alloc
 
@@ -2552,6 +3291,14 @@ def verify(alloc: Allocation):
         occ: dict[tuple[int, str], list[tuple[tuple[int, int], str]]] = {}
         for ca in [*alloc.global_channels, *sm.channels]:
             occ.setdefault((ca.channel, ca.phase), []).append((ca.band, ca.name))
+        # docs/105: a blank-phase GP-DMA may not share a channel NUMBER with
+        # any active-phase HDMA claim, whatever the bands (_phases_collide).
+        for (ch, phase), entries in occ.items():
+            if phase == "blank" and (ch, "active") in occ:
+                raise AssertionError(
+                    f"VERIFY: channel {ch} in '{sid}' carries blank-phase "
+                    f"{[n for _, n in entries]} and active-phase "
+                    f"{[n for _, n in occ[(ch, 'active')]]}")
         for (ch, phase), entries in occ.items():
             entries.sort()
             for (b1, n1), (b2, n2) in zip(entries, entries[1:]):
@@ -2559,6 +3306,14 @@ def verify(alloc: Allocation):
                     raise AssertionError(
                         f"VERIFY: channel {ch} double-booked in '{sid}' phase "
                         f"{phase}: {n1} {b1} vs {n2} {b2}")
+        # GP-DMA errata, on the finished map: whatever placed or pinned it,
+        # no MDMAEN channel is one the substrate refuses.
+        for name, ch, who in _gp_dma_uses(
+                [*alloc.global_channels, *sm.channels],
+                [*alloc.global_dma_inits, *sm.dma_inits]):
+            if ch in sub.gp_dma_refused and name not in alloc.gp_dma_fault_test:
+                raise AssertionError("VERIFY: " + gp_dma_refusal(
+                    sub, f"{name} ({who})", ch, f"scene '{sid}'"))
         # register-level, across the global+scene UNION: two claims driving
         # the same register in overlapping bands of the same ACTIVE band
         # conflict regardless of channel numbering (F2 — the class split-mode
@@ -2579,7 +3334,10 @@ def verify(alloc: Allocation):
                             f"(ch{b.channel}) both drive {shared} in "
                             f"overlapping band {max(a.band[0], b.band[0])}-"
                             f"{min(a.band[1], b.band[1])}")
-        if sm.vblank_bytes > sub.vblank_budget:
+        if sm.vblank_bytes + _vblank_cpu_bytes(sm, alloc.substrate) + \
+                sub.vblank_arm_cost * max(sm.vblank_transfers - 1, 0) + \
+                -(-sm.vblank_sm_mc // sub.dma_mc_per_byte) > \
+                sub.vblank_budget:
             raise AssertionError(f"VERIFY: vblank budget exceeded in '{sid}'")
         # C4 register ownership, re-run over the same global+scene union the
         # solver used. Same reason the register pre-pass is mirrored above: if
@@ -2796,7 +3554,83 @@ def _placement_lines(placements, sub: Substrate,
     return lines
 
 
-def _channel_lines(chans, dma_inits=()) -> list[str]:
+def _rearm_lines(alloc) -> list[str]:
+    """scene_mgr's per-frame HDMA re-arm (sm_nmi_core), emitted for EVERY
+    composition:
+
+      ES_SM_HDMA_REARM_BYTES  the span: channels 0 .. the last ACTIVE claim's
+                              channel of any scene, 16 bytes each (0 = none);
+      ES_SM_REARM_MASK        bit n set: channel n is re-armed — it carries an
+                              ACTIVE claim (HDMA, or a pre-armed GP-DMA) in
+                              some scene. A channel only GP-DMAs ever use
+                              programs its own registers before each fire and
+                              is skipped;
+      ES_SM_REARM_DAS_MASK    bit n set: the re-arm also writes channel n's DAS
+                              (bytes 5-6). Clear for a channel that is an
+                              INDIRECT HDMA channel in some scene.
+      ES_SM_PREARM_MASK       bit n set: channel n is a PRE-ARMED GP-DMA
+                              (`prearmed_gpdma`) in some scene. sm_nmi_core's
+                              UNARMED path (a lag frame: the main thread did
+                              not arm the NMI) re-arms exactly these, from the
+                              same shadow: their mid-frame IRQ fires MDMAEN
+                              every frame whether or not the NMI was armed,
+                              and a fire with the DAS the last fire consumed
+                              (0 = 65,536 B) runs two 64 KB GP-DMAs through
+                              active display (engine re-arm audit-1 N1).
+
+    The rule (scene_mgr.asm sm_nmi_core; docs/01_substrate_reference.md):
+    every re-armed channel gets its configuration (bytes 0-4, 7); DAS too
+    unless indirect (a direct HDMA channel never reads DAS, and a pre-armed
+    GP-DMA needs its byte count back every frame); A2A/NLTR never."""
+    # GT: only for the scene that holds an INIDISP gate. scene_mgr's NMI takes
+    # the short re-arm while that scene runs and copies the whole block in
+    # every other, so the other scenes' NMI is the ungated build's, cycle for
+    # cycle; without a gate nothing is emitted.
+    gated = _gated_scenes(alloc.scenes)
+    if not gated:
+        return []
+    if len(gated) > 1:
+        raise AllocationError(
+            f"scenes {sorted(gated)} each hold an INIDISP gate: scene_mgr's "
+            f"NMI tests for one (ES_SM_GATED_SCENE)")
+    sid = next(iter(gated))
+    chans = [*alloc.global_channels, *gated[sid].channels]
+    top, active, indirect = _rearm_shape(alloc.global_channels, gated)
+    mask = sum(1 << ch for ch in active)
+    das = sum(1 << ch for ch in active if ch not in indirect)
+    prearmed = sorted({c.channel for c in chans if c.prearmed})
+    shared = sorted({c.channel
+                     for cs in [[*alloc.global_channels, *sm.channels]
+                                for sm in gated.values()]
+                     or [list(alloc.global_channels)]
+                     for c in cs if c.phase == "active"
+                     and any(o.channel == c.channel and o.phase == "vblank"
+                             for o in cs)})
+    span = f"channels 0-{top}" if top >= 0 else "no HDMA channel"
+
+    def names(chs):
+        return ", ".join(f"ch{c}" for c in chs) or "none"
+    return ["; ---- the NMI core's HDMA re-arm (scene_mgr sm_nmi_core) ----",
+            f"ES_SM_GATED_SCENE = {list(alloc.scenes).index(sid)}"
+            f"    ; '{sid}' holds the INIDISP gate: the short re-arm's scene",
+            "ES_H_SM_REARM_CH = 0    ; the span's first channel",
+            f"ES_SM_HDMA_REARM_BYTES = {16 * (top + 1)}    ; {span}",
+            f"ES_SM_REARM_MASK = ${mask:02X}    ; re-armed (an active claim "
+            f"in some scene): {names(active)}",
+            f"ES_SM_REARM_DAS_MASK = ${das:02X}    ; DAS re-armed: "
+            f"{names([c for c in active if c not in indirect])}"
+            + (f"; indirect HDMA, DAS spared: {names(indirect)}"
+               if indirect else "")
+            + (f"; pre-armed GP-DMA: {names(prearmed)}" if prearmed else "")
+            + (f"; TIME-SHARED with a vblank GP-DMA ({alloc.share_why}): "
+               f"{names(shared)}" if shared else ""),
+            f"ES_SM_PREARM_MASK = ${sum(1 << ch for ch in prearmed):02X}"
+            f"    ; pre-armed GP-DMA channels, re-armed on an UNARMED NMI "
+            f"too: {names(prearmed)}",
+            ""]
+
+
+def _channel_lines(chans, dma_inits=(), msu1_data_port: int = 0x2001) -> list[str]:
     """Channel number AND the register encoding, both from the declaration.
 
     The BBAD/DMAP bytes are emitted rather than hand-written in ASM for the
@@ -2815,7 +3649,15 @@ def _channel_lines(chans, dma_inits=()) -> list[str]:
                   f"    ; -> ${0x2100 | ca.bbad:04X}",
                   f"{s}_DMAP = ${ca.dmap:02X}"
                   f"    ; mode {ca.dmap & 0x07}"
-                  f"{', indirect' if ca.dmap & 0x40 else ', direct'}"]
+                  f"{', indirect' if ca.dmap & 0x40 else ', direct'}"
+                  f"{', fixed A-bus' if ca.dmap & 0x08 else ''}"]
+        if ca.source == "msu1_data":
+            # The A-bus source of a port-streaming transfer, emitted like the
+            # BBAD byte so the write site cannot narrate it (docs/104).
+            lines += [f"{s}_SRC = ${msu1_data_port:04X}"
+                      f"    ; A-bus source: the MSU-1 data port",
+                      f"{s}_SRC_BANK = $00"
+                      f"    ; any of banks $00-$3F/$80-$BF; $00 by convention"]
     for di, scope, who in sorted(dma_inits, key=lambda t: (t[0].channel, t[0].name)):
         s = f"ES_D_{di.name.upper()}"
         lines += [f"{s}_CH = {di.channel}"
@@ -3090,7 +3932,9 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
             "",
         ]
     if alloc.global_channels or alloc.global_dma_inits:
-        glines += _channel_lines(alloc.global_channels, alloc.global_dma_inits)
+        glines += _channel_lines(alloc.global_channels, alloc.global_dma_inits,
+                             alloc.substrate.msu1_data_port)
+    glines += _rearm_lines(alloc)
     glines += _edge_lines(alloc.edge_styles)
     glines += _init_contract_lines(alloc.globals_init_zero, alloc.globals_map,
                                    "once at boot")
@@ -3115,7 +3959,15 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
             lines += _placement_lines(sm.placements, sub, alloc.rom_map)
             lines.append("")
         if sm.channels or sm.dma_inits:
-            lines += _channel_lines(sm.channels, sm.dma_inits)
+            lines += _channel_lines(sm.channels, sm.dma_inits,
+                                    alloc.substrate.msu1_data_port)
+        if any(c.phase == "blank" for c in sm.channels):
+            # the rate check_blank_bands budgeted this scene's band windows
+            # at, for a runtime late-start guard to reckon in (docs/105 §4)
+            rate = sub.band_bytes_per_line
+            lines += ["; ---- the band rate (the substrate's measured "
+                      "band_bytes_per_line) ----",
+                      f"ES_BAND_BYTES_PER_LINE = {rate}", ""]
         lines += _screen_blend_lines(sid, sm.screen_blend)
         lines += _video_offset_lines(sid, sm.video_offset)
         lines += _init_contract_lines(sm.init_zero, sm.placements,
@@ -3170,6 +4022,14 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
                 rep.append(f"    ch{ca.channel} {ca.name:24} "
                            f"{','.join(ca.registers):18} band {ca.band[0]:3}-"
                            f"{ca.band[1]:3} {ca.phase}")
+        for name, ch, who in _gp_dma_uses(
+                chans, [*alloc.global_dma_inits, *sm.dma_inits]):
+            if ch in sub.gp_dma_refused:
+                rep.append(f"  GP-DMA FAULT TEST: {name} ({who}) fires ch{ch} "
+                           f"— {alloc.gp_dma_fault_test[name]}")
+            elif ch in sub.gp_dma_unproven:
+                rep.append(f"  GP-DMA NOT PROVEN: {name} ({who}) fires ch{ch} "
+                           f"— {sub.gp_dma_unproven[ch]}")
         # C4: CPU-written register ownership. Emits no symbol (the VALUE comes
         # from elsewhere — an emitted _OBSEL_BASE, a game constant), so the
         # report IS the deliverable: who owns which port, visible at a glance.
@@ -3223,10 +4083,24 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
             for w in vo["warnings"]:
                 rep.append(f"    WARNING: {w}")
         arm_total = sub.vblank_arm_cost * max(sm.vblank_transfers - 1, 0)
+        cpu_b = _vblank_cpu_bytes(sm, sub)
         rep.append(f"  VBLANK-DMA {sm.vblank_bytes}"
                    f"{f' + {arm_total} arm' if arm_total else ''}"
+                   f"{f' + {cpu_b} NMI CPU' if cpu_b else ''}"
+                   f"{f' + {-(-sm.vblank_sm_mc // sub.dma_mc_per_byte)} scene_mgr' if sm.vblank_sm_mc else ''}"
                    f"/{sub.vblank_budget} B/frame"
                    f" ({sm.vblank_transfers} transfers)")
+        for ch in _scene_shares(alloc.global_channels,
+                                {sm.scene: sm}).get(sm.scene, []):
+            on = [c for c in [*alloc.global_channels, *sm.channels]
+                  if c.channel == ch]
+            rep.append(
+                f"  TIME-SHARED ch{ch}: HDMA "
+                f"{', '.join(c.name for c in on if c.phase == 'active')} + "
+                f"vblank GP-DMA "
+                f"{', '.join(c.name for c in on if c.phase == 'vblank')} — "
+                f"the re-arm must land before line 0 every frame "
+                f"({alloc.share_why})")
     for src, dst, bytes_, budget in alloc.edge_reloads:
         b = f" (budget {budget})" if budget else ""
         rep.append(f"\ntransition {src}->{dst}: reload {bytes_} B{b}")
@@ -3271,7 +4145,26 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
             "wram_base_addr": 0x7E0000,
             "dp_bytes": sub.dp_bytes,
             "vram_words": sub.vram_words,
-            "io_allowed": [[0x2100, 0x21FF], [0x4200, 0x43FF]],
+            # Silicon, not allocation: the B-bus PPU/APU window, the two
+            # serial joypad ports ($4016 strobe-write/port-1 read, $4017
+            # port-2 read — the only CPU-bus I/O in $4000-$41FF; docs/102),
+            # and the CPU's own register window.
+            "io_allowed": [[0x2100, 0x21FF], [0x4016, 0x4017],
+                           [0x4200, 0x43FF]]
+                          # ...and the MSU-1 block (docs/104). Cart I/O, but
+                          # fixed at one address on every cart that carries
+                          # it, so it is literal like the joypad ports. In
+                          # every map, not just a chip-holding one: each rail
+                          # lints EVERY feature file against its own map, so
+                          # gating it here would refuse msu1.asm in rails that
+                          # do not even include it. What stops a feature
+                          # from WRITING the window, READING its data port
+                          # ($2000/$2001 reads, a $2001 DMA source literal)
+                          # is ownership of the `MSU1` register name, which
+                          # needs the program-wide occupant (no_literals,
+                          # load_feature); and from streaming it by a
+                          # declared transfer, check_msu1_exclusivity.
+                          + [list(sub.msu1_ports)],
             "spc_bytes": sub.spc_bytes,
             "sram_bytes": sub.sram_bytes,
             "sram_base_addr": (sub.sram_bank << 16) | sub.sram_addr,
@@ -3283,11 +4176,19 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
                       {"feature": alloc.spc_owner[0],
                        "claim": alloc.spc_owner[1],
                        "declared_in": alloc.spc_owner[2]}),
+        # docs/104: the program-wide MSU-1 occupant (or null).
+        "msu1_owner": (None if alloc.msu1_owner is None else
+                       {"feature": alloc.msu1_owner[0],
+                        "claim": alloc.msu1_owner[1],
+                        "declared_in": alloc.msu1_owner[2]}),
         "globals": [pj(p) for p in alloc.globals_map],
         #: the declared transition style per edge. The `.inc` block is
         # what the ASM resolves against; this is the machine-readable copy, so
         # a test can assert the ROM's rendered transition against the DECLARED
         # style rather than against a constant it re-types.
+        # claims whose pin on an errata-refused GP-DMA channel stands, with
+        # the game's reason (a console diagnostic); no_literals reads it
+        "gp_dma_fault_test": dict(alloc.gp_dma_fault_test),
         "edges": [{"src": src, "dst": dst, "style": style,
                    "dst_scene_index": idx}
                   for src, dst, style, idx in alloc.edge_styles],
@@ -3304,7 +4205,12 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
                                        "registers": list(c.registers),
                                        "band": list(c.band), "phase": c.phase,
                                        "bbad": c.bbad, "dmap": c.dmap,
-                                       "consumer": c.consumer}
+                                       "consumer": c.consumer,
+                                       # docs/105: present only on a gate,
+                                       # so every other map is unchanged
+                                       **({"gate_of": c.gate_of}
+                                          if c.gate_of else {}),
+                                       "gp_dma": c.gp_dma}
                                       for c in [*alloc.global_channels,
                                                 *sm.channels]],
                          # forced_blank phase: enter-time GP-DMA, declared so
@@ -3335,6 +4241,10 @@ def emit(alloc: Allocation, out_dir: str | Path) -> list[Path]:
                                  for c, who in [*alloc.global_regs, *sm.regs]],
                          "vblank_bytes": sm.vblank_bytes,
                          "vblank_transfers": sm.vblank_transfers,
+                         # declared NMI CPU time (mc), only where declared:
+                         # an absent key keeps every other map identical
+                         **({"vblank_cpu_mc": sm.vblank_cpu_mc}
+                            if sm.vblank_cpu_mc else {}),
                          # C5: the composed screen/blend state, present only
                          # where the scene composes it (an absent key keeps
                          # every pre-vocabulary map byte-identical). The .inc
