@@ -261,9 +261,9 @@ def test_nothing_but_the_title_is_lit_when_it_arrives(pack, tmp_path, title_effe
                 raise AssertionError(f"scene {scene} never came")
             r.m.advance(2, pad1={"start": True})
             to(1)
-            r.m.advance(50)
+            r.m.advance(240)                # (the LOADING card first)
             r.m.advance(2, pad1={"b": True})
-            r.m.advance(60)
+            r.m.advance(90)
             r.m.advance(2, pad1={"a": True})
             to(TITLE)
         else:

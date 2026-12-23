@@ -91,8 +91,9 @@ def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
             raise AssertionError(f"scene {scene} never came")
         r.m.advance(2, pad1={"start": True})
         to(MENU)
+        r.m.advance(200)                    # (the LOADING card first)
         r.m.advance(2, pad1={"b": True})
-        r.m.advance(60)
+        r.m.advance(90)
         r.m.advance(2, pad1={"a": True})
         to(TITLE)
         assert hold(r) == got, "after the menu it says something else"
