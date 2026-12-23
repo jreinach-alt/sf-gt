@@ -1311,3 +1311,17 @@ PAL; the rival-fade test red with the same assertion as on the base.
 - **clunky / LOW: the synth is slow on a loaded machine** (over 2 minutes a
   render; the plucked strings are long recursive filters). Keep the unmixed
   buses and tune level, shelf and drive from those.
+
+## The opening film (2026-12-23)
+
+- **surprise, MEDIUM** Blender with `use_persistent_data` lost most of the title car's parts on one picture in eighteen
+  (the lamps, wheels and trim gone, the shell left). Off in `opening_shots.py`; no error is printed, so look at every picture.
+- **surprise, MEDIUM** Smoke that "did not render" was exactly behind the car as the camera saw it. Six test renders of
+  materials and lights before a look at the line from camera to car: check the geometry first.
+- **surprise, LOW** A fit that starts at (0, 0) in scipy's Nelder-Mead takes a first step of 0.00025, so it reported
+  "0.00 pixels off" without looking. `opening_joins.py` gives its own first step and was checked with planted shifts.
+- **clunky, LOW** Stopping the shell round a capped Blender leaves the Blender running (flock, systemd-run, blender):
+  it went on writing old pictures into the final folder. Stop the Blender's own PID.
+- **clunky, LOW** `film_shots.py` ran its `main()` on import; it is guarded now. `opening_cut.py` has no `BRIGHT`: `film_cut.py`'s is used.
+- **surprise, LOW** `s15_stop`'s first 42 pictures already end with the car side-on and nearly stopped: read the last
+  picture of a cut before planning the shot that follows it.

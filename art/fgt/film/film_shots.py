@@ -79,7 +79,7 @@ def s02(n):
     S.camera(n, lambda t: (-3.5 + .55 * t, -4.1 + 1.5 * t, .30 + .10 * t), lambda t: (-.8, -1.2 + .75 * go(t), .50), lens=36, shake=.012, light=NEON)
 
 
-def smoke(n, at, count, seed=4, rgb=(.42, .38, .50), grow=1.3, vel=(-.2, -3.2, .7), alpha=.07, life=1.1, until=None):
+def smoke(n, at, count, seed=4, rgb=(.42, .38, .50), grow=1.3, vel=(-.2, -3.2, .7), alpha=.07, life=1.1, until=None, since=0):
     """tyre smoke: puffs with soft edges, their own even glow (no dark undersides), each gone after `life` seconds."""
     import random
     r = random.Random(seed)
@@ -104,7 +104,7 @@ def smoke(n, at, count, seed=4, rgb=(.42, .38, .50), grow=1.3, vel=(-.2, -3.2, .
     link(mx.outputs[0], o.inputs[0])
     end = n / S.FPS if until is None else until
     for i in range(count):
-        t0 = r.uniform(-.5 if until is None else 0, end)
+        t0 = r.uniform(-.5 if until is None else since, end)
         b = B.ball("puff", (0, 0, 0), (1, 1, 1), m)
         b.visible_shadow = False
         jx, jy, gz = r.uniform(-.5, .5), r.uniform(-.6, .6), r.uniform(.6, 1.3)
@@ -489,7 +489,7 @@ def hop(y0, v, x, ph=0.0):
     return path
 
 
-@shot("s26_jump", 42, 21)
+@shot("s26_jump", 54, 21)
 def s26(n):
     S.arches(-60, 420)
     B.mesh_obj("hump", [(s * 5.5, HUMP + 9 * u / 12, .45 * (1 + cos(pi * u / 12)) + .004) for u in range(-12, 13) for s in (-1, 1)],
@@ -658,4 +658,5 @@ def main():
             print(f"TIME {name} {f} {time.time() - t0:.1f}s wall {time.process_time() - c0:.0f}s cpu", flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
