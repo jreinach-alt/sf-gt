@@ -1257,3 +1257,19 @@ PAL; the rival-fade test red with the same assertion as on the base.
   `~/toolchains/src/cc65/bin`), not on PATH, and the project venv is
   `~/SuperForge/.venv/bin`. A fresh shell's `make forge_gt` fails
   with Error 127 until both are on PATH.
+
+## The opening, audit-1 (2026-12-23)
+
+- **surprise / HIGH: a `.ifdef` on a `-D` symbol inside a macro can turn itself
+  off in a scope.** `MSU1_STATUS` tests `.ifdef MSU1_BUSY_SIM` and then uses the
+  name. Included in `.scope opening`, the first expansion has the busy code and
+  the later ones do not, so the slow-cart build polled the seek with no
+  simulated delay and looked perfect. Write `::NAME` in both places, and check
+  a test build's bytes before trusting what it shows.
+- **surprise / MEDIUM: a 32 px sprite parked at y 240 is on screen.** Its last
+  16 lines wrap to the top. y 240 parks 8 and 16 px sprites only.
+- **easy / MEDIUM: capturing every display frame is cheap.** The whole opening,
+  2,639 frames, was compared with the file and the logo's timeline in about 3
+  minutes. Sampling two frames hid two planted faults.
+- **clunky / LOW: `Machine` has no reset**, so a reset in mid-film can only be
+  approached by loading a mid-film dump of RAM at the reset vector.
