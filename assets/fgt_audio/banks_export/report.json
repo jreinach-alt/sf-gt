@@ -703,11 +703,6 @@
    "region": "b",
    "bytes": 90587,
    "size": 131072
-  },
-  {
-   "region": "c",
-   "bytes": 0,
-   "size": 32768
   }
  ]
 }

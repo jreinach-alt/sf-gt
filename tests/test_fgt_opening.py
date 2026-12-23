@@ -283,11 +283,31 @@ def test_nothing_but_the_title_is_lit_when_it_arrives(pack, tmp_path, title_effe
 
 
 # --- O1: the emblem, on every display frame --------------------------------------------
+def new_picture(recs):
+    """the first picture of a stream that is not picture 0 again (a film may
+    hold the emblem for a few pictures)."""
+    first = V.render(recs[0])
+    return next(k for k in range(1, len(recs)) if (V.render(recs[k]) != first).any())
+
+
+def emblem_gives_way(r, f, last):
+    """captures from display frame f on -> the frame the screen is first
+    anything but the emblem on black (None: not by `last`)."""
+    em = np.zeros((224, 256, 3), np.uint8)
+    em[40:184, 16:240] = K.emblem_picture()
+    for g in range(f, last + 1):
+        assert r.now() == g
+        if (r.shot() != em).any():
+            return g
+    return None
+
+
 def test_the_emblem_stands_from_its_stop_through_picture_0(pack, tmp_path):
     """Every display frame from beat 4 to the second frame of film picture 0,
     captured: the emblem's own pixels are the emblem's; once the card has gone
-    nothing else is lit; the card did come up between; and the frame picture 1
-    replaces it is the one it is due on. The DSP is off mute when the MSU-1
+    nothing else is lit; the card did come up between; and the first picture of
+    the pack that is not the emblem again is on screen on exactly the frame it
+    is due on, the emblem alone on every frame before it. The DSP is off mute when the MSU-1
     track starts and on every one of those frames."""
     em = K.emblem_picture()
     mask = lit(em)
@@ -308,7 +328,32 @@ def test_the_emblem_stands_from_its_stop_through_picture_0(pack, tmp_path):
             if f >= film - 6:
                 assert extra == 0, f"display frame {f}: {extra} other pixels lit"
         assert card > 3000, "the card never came up"
-        assert not (r.shot()[40:184, 16:240] == em).all(), "picture 1 is late"
+        k = new_picture(V.read_file(pack.with_suffix(".msu"))[REGION])
+        got = emblem_gives_way(r, film + 2, film + 2 * k + 6)
+        assert got == film + 2 * k, f"picture {k}, the first new one, is due on {film + 2 * k}: {got}"
+
+
+def test_a_late_first_picture_is_seen(pack, tmp_path):
+    """The control for the last line above: a film that shows its first new
+    picture one picture too late (the emblem once more in its place, every
+    sequence word right) is caught at two display frames late."""
+    recs = V.read_file(pack.with_suffix(".msu"))
+    at = V.P1_BYTES + V.P2_BYTES
+    out = {}
+    for g in ("ntsc", "pal"):
+        x = list(recs[g][:20])
+        n = new_picture(x)
+        x[n:] = [x[0], *x[n:-1]]
+        out[g] = [y[:at] + i.to_bytes(2, "little") + y[at + 2:] for i, y in enumerate(x)]
+    d = tmp_path / "late"
+    d.mkdir()
+    shutil.copy(pack, d / "gt.sfc")
+    shutil.copy(pack.with_name("gt-1.pcm"), d / "gt-1.pcm")
+    V.write_file(d / "gt.msu", out["ntsc"], out["pal"])
+    film, due = frame(K.LOGO_BEATS), 2 * new_picture(recs[REGION])
+    with Run(d / "gt.sfc", tmp_path) as r:
+        r.beat0().to(film)
+        assert emblem_gives_way(r, film, film + due + 6) == film + due + 2
 
 
 # --- O2: the pictures ---------------------------------------------------------------------
@@ -544,6 +589,7 @@ def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path,
     "test_only_the_emblem_is_lit_from_power_on_to_its_stop",
     "test_nothing_but_the_title_is_lit_when_it_arrives",
     "test_the_emblem_stands_from_its_stop_through_picture_0",
+    "test_a_late_first_picture_is_seen",
     "test_every_picture_goes_up_whole_in_order_on_its_frame",
     "test_one_wrong_picture_on_the_screen_is_seen",
     "test_the_title_and_its_hook_land_on_beat_126",

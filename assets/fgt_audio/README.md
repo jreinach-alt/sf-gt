@@ -178,11 +178,12 @@ driver reloads the common audio data when a song needs another bank.
     compares it with the compiler's bytes. It also checks the loader's seam
     rules: every chunk except an item's last is even-sized, and two
     consecutive words never carry the same spinlock value.
-  - **The ROM windows.** It fills windows 1-2 first, then 121-124 and
-    190 (claims of `engine/features/fgt_tad_rom`). (189, 126 and 188 were
+  - **The ROM windows.** It fills windows 1-2 first, then 121-124
+    (claims of `engine/features/fgt_tad_rom`). (189, 126, 188 and 190 were
     claimed too and never filled: the new tracks' third sky window took the
-    first, and in nt8 the title's evening the other two, with the owner's
-    leave.)
+    first, in nt8 the title's evening the next two, with the owner's leave,
+    and the opening the last: 190 is the code bank of the enhanced, MSU-1
+    build, `engine/features/fgt_msu1_rom`, and empty in the standard one.)
 - **Load paces** (`game/forge_gt/forge_gt.inc`). From power-on the title's
   bank loads at `FGT_BOOT_SLICE` 304 bytes a frame, and the title's first
   note follows the load: `ceil(common / slice) + ceil(song / slice)` frames
@@ -315,8 +316,9 @@ compiled, 156,376 B in ROM. With the front end's softer leads (2026-12-23,
 `docs/fgt/soft_leads.md`: `garage` and `results` on the title's saxophone
 and a softly played clarinet, 1,062 B less of menu common data): 568,652 B
 compiled, 155,859 B in ROM. Windows 1-2 hold 65,272 of 65,280 B, 121-124
-90,587 of 131,072 B, and 190 (32,768 B) is still empty: 73,261 B of the audio
-windows left (138,024 B until nt8 gave 126 and 188 to the title's evening). The ROM's size and mapping are
+90,587 of 131,072 B: 40,493 B of the audio windows left (138,024 B until nt8
+gave 126 and 188 to the title's evening, then 73,261 B until the opening took
+190, empty until then, for the enhanced build's code). The ROM's size and mapping are
 unchanged.
 
 
