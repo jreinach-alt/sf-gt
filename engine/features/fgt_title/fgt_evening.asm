@@ -141,6 +141,9 @@ fgev_arm:
     dex
     bpl :-
     dec z:EV_WAIT                       ; $FFFF: wait for the song
+.ifdef FGT_MSU1
+    jsr fgev_on_song                    ; (or it plays already: the opening's)
+.endif
     lda #FGEV_O_SCRIPT
     sta z:EV_DONE
     lda #FGEV_O_MOVE
@@ -156,6 +159,45 @@ fgev_arm:
     bpl :-
     stz a:EV_OAM_HI
     jmp fgev_park
+
+.ifdef FGT_MSU1
+; The frames the switch to the title costs that scene_mgr's count does not see:
+; its NMI is masked while the scenes change (measured, per console:
+; tests/test_fgt_opening.py)
+FGEV_BLIND_NTSC = 0
+FGEV_BLIND_PAL  = 0
+; fgev_on_song: the opening started the song, US_OPENT its frame: what is left
+; of the song's lead-in, for the clock to wait. In/out A16 I16. Clobbers A.
+fgev_on_song:
+    .a16
+    .i16
+    lda f:US_OPENT_LONG
+    beq @out                            ; it did not: wait for the song
+    lda f:ES_SM_FRAME_LONG
+    sec
+    sbc f:US_OPENT_LONG
+    pha                                 ; WIDTH-RISK: pushed A16 (2 B)
+    lda #(FGEV_LEAD_NTSC - FGEV_BLIND_NTSC)
+    ldx z:ES_RGN_PAL
+    beq :+
+    lda #(FGEV_LEAD_PAL - FGEV_BLIND_PAL)
+:   .a16
+    .i16
+    sec
+    sbc 1, s
+    bpl :+
+    lda #0
+:   .a16
+    .i16
+    sta z:EV_WAIT
+    pla                                 ; WIDTH-RISK: pulled A16
+    lda #0
+    sta f:US_OPENT_LONG                 ; (the title again, from the menu: as ever)
+@out:
+    .a16
+    .i16
+    rts
+.endif
 
 ; fgev_disc: a disc's 16 tiles, X the source in the blob, Y the VRAM word: two
 ; rows of eight. In/out A16 I16; X on to the next disc. Clobbers A, Y.

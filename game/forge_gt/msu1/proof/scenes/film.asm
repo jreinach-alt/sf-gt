@@ -17,6 +17,7 @@
 .scope film
 .include "engine_state_film.inc"        ; GENERATED
 .segment "BANK190"
+.include "film_bank.inc"
 .include "blank_bands.asm"
 .include "msu1_fmv2.asm"
 .include "proof_sums.inc"               ; GENERATED (tools/fgt/opening_pack.py sums)

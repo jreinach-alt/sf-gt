@@ -1712,6 +1712,7 @@ def _xfer_of(assigns) -> list[tuple]:
 # The synthesized DP pair an INIDISP gate's picture entries point at (see
 # allocate(), step 2): emitted as ES_SM_GATE_PAIR in the globals inc.
 SM_GATE_PAIR_CLAIM = "sm_gate_pair"
+SM_GATE_PAIR_AT = 0x1EF8
 
 
 def check_blank_bands(hdma: list[tuple], reg: list[tuple], feats,
@@ -2943,7 +2944,12 @@ def allocate(sub: Substrate, features: dict[str, FeatureDecl],
            for f in [*global_feats, *(f for fs in scene_feats.values()
                                       for f in fs)]
            for c in f.hdma):
-        g_dp.append((BytesClaim(SM_GATE_PAIR_CLAIM, 2), "engine:scene_mgr"))
+        # (GT) in the low 8 KB of work RAM, not direct page: the race has one
+        # byte of direct page left. Bank $00 and $80 both show it, so the
+        # gate's DASB reaches it as it did; pinned beside the audio pins at
+        # the top of low RAM, so no other claim moves.
+        g_wram.append((BytesClaim(SM_GATE_PAIR_CLAIM, 2, at=SM_GATE_PAIR_AT),
+                       "engine:scene_mgr"))
         g_init_zero.append(SM_GATE_PAIR_CLAIM)     # sm_init zeroes it
     wram_usable = sub.wram_bytes - sub.wram_reserved_low
     globals_map += place_vram(g_vram, sub, GLOBAL, vram_g)

@@ -1,7 +1,9 @@
 ; =============================================================================
 ; film_bank.inc — the MSU-1 driver in the opening's code bank (window 190)
 ; =============================================================================
-; Included ONCE, at global scope, by the enhanced build and the console proof.
+; Included ONCE, in the scope of the scene that plays the film (the opening;
+; the console proof): the driver's state is that scene's, because the race has
+; no direct page to spare for it and nothing else in the game uses the chip.
 ; The driver (msu1.asm, msu1_av.asm) and the scanline timer (irq.asm) are used
 ; by the film player alone, so they live in its bank and are called by jsr
 ; there; bank $80 reaches them through the _l entries (jsl). DB stays 0: the

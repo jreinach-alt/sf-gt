@@ -52,7 +52,6 @@ SF_SM_DARK = 1                          ; sm_dark_on_far / _off_far, for the rea
 .include "input.asm"
 .include "fade.asm"
 .include "bg_text.asm"
-.include "film_bank.inc"
 .include "tad_ready.inc"
 
 text_dp_init:
@@ -134,10 +133,10 @@ MAIN:
     rep #$20
     .a16
     ; ---- the chip, the film, the track ---------------------------------------
-    jsl msu1_init_l
+    jsl film::msu1_init_l
     lda #PF_WHY_NO_CHIP
     sta z:US_WHY
-    lda z:ES_MSU_ON
+    lda z:film::ES_MSU_ON
     beq @fallback
     lda #PF_WHY_NO_FILM
     sta z:US_WHY
@@ -146,7 +145,7 @@ MAIN:
     lda #PF_WHY_NO_TRACK
     sta z:US_WHY
     lda #PF_TRACK
-    jsl msu1_cue_l
+    jsl film::msu1_cue_l
     bcs @fallback
     stz z:US_WHY
     ldx #(SCENE_FILM * 2)

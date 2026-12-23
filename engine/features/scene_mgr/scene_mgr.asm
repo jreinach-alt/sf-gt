@@ -206,7 +206,7 @@ sm_init:
     stz z:ES_SM_CTL+2
     stz z:ES_SM_NMI
 .ifdef ES_SM_GATE_PAIR
-    stz z:ES_SM_GATE_PAIR       ; the gate's pair = the shadow just zeroed
+    stz a:ES_SM_GATE_PAIR       ; the gate's pair = the shadow just zeroed
 .endif
     sep #$20
     .a8
@@ -472,8 +472,8 @@ sm_nmi_core:
     lda z:ES_SM_NMI+1
     sta a:$2100                 ; commit INIDISP shadow (fade / forced blank)
 .ifdef ES_SM_GATE_PAIR
-    sta z:ES_SM_GATE_PAIR       ; the INIDISP gate's picture pair, [v, v]:
-    sta z:ES_SM_GATE_PAIR+1     ;   the committed value, twice (docs/105 §3)
+    sta a:ES_SM_GATE_PAIR       ; the INIDISP gate's picture pair, [v, v]:
+    sta a:ES_SM_GATE_PAIR+1     ;   the committed value, twice (docs/105 §3)
 .endif
     jsr sm_nmi_hook             ; game VBlank work (A8/I16, DB=0)
     .a8

@@ -129,6 +129,9 @@ at = 0
 [[claims.reg]]
 name = "fv2_layer"
 registers = ["BGMODE", "TM", "BG1SC", "BG12NBA", "BG1HOFS", "BG1VOFS"]
+# (GT) the opening scene shows its logo on these until the first picture is up
+scene_writes = ["BGMODE", "TM", "BG1SC", "BG12NBA"]
+scene_writes_shared = ["BGMODE", "TM", "BG1SC", "BG12NBA"]
 
 # WRIO, for its bit 7 alone (audit-3 R7). The late-start guard and every
 # window's end line read the V counter through $2137, which latches only

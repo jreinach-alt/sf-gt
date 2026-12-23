@@ -508,11 +508,17 @@ fv2_window:
     ; so a flip on time shows nothing of this; a flip that never comes
     ; (a short transfer, the late guard, a lost window, a re-seek) leaves
     ; the screen black instead of a picture with new tiles in its last rows.
+    ; (GT) ...but only over a picture of the film's: until the first one is up
+    ; the screen is the scene's (the opening's emblem, which may not blink),
+    ; and none of it is in the shared region
+    lda z:ES_FV2_SHOWN
+    bmi :+
     sep #$20
     .a8
     stz a:$212C                     ; TM: nothing (the flip restores BG1)
     rep #$20
     .a16
+:   .a16                            ; (reached by bmi, A16)
     lda #ES_V_FV2_CHR_Z
 @based:
     .a16
