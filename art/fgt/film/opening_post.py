@@ -66,9 +66,11 @@ def rim_picture(path, i):
     em, on = emblem()
     if i == 0:
         return em.copy(), np.ones(on.shape)
-    out = np.clip((83 - i) / 13, 0, 1)                   # the street's light goes before the headlights come
-    up = ease((i - 3) / 24) * (.16 + .84 * ease(out))
+    up = ease((i - 3) / 24)
     car = P.grade(path, up).astype(float)
+    floor = 1 - .5 * (1 - ease((i - 44) / 24)) * ease((YY - 106) / 10)[..., None]      # the wheel's own mirror image, only a hint
+    top = 1 - (1 - ease((i - 45) / 9)) * ease((15 - YY) / 8)[..., None]                 # the roof's glint, on the very edge till the camera moves
+    car = car * floor * top
     if i >= 30:
         return np.clip(car + .5, 0, 255).astype(np.uint8), np.zeros(on.shape)
     lit = P.grade(path, 1.0).astype(float)
