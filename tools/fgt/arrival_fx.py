@@ -25,8 +25,8 @@ final places at the change:
 The settled title uses none of T1 and T2.
 
 THE LOGO, as at most 60 16x16 sprites holding exactly its pixels, uncovered
-along a slanted window's edge; four palettes are the logo white-hot to nearly
-cool, a fifth the logo's own colours. THE BEAM, 2bpp, on BG3 (16x16 tiles, so
+along a slanted window's edge; six palettes are the logo white-hot to nearly
+cool, a seventh the logo's own colours. THE BEAM, 2bpp, on BG3 (16x16 tiles, so
 its map is 512 pixels wide), three brightnesses added as light: CGRAM 1..3.
 
 Everything is checked here against the pictures before it is written: the
@@ -57,11 +57,11 @@ T2_BG2 = (608, 704)                         # T2: BG2's tiles 608..671 and 704..
 T2_N = (64, 64)
 SUN_BLOCK = {(7, 2), (7, 3), (7, 4), (7, 5)}        # title_night.T_SUN's, of the 8x8 blocks
 SLOTS = [b for b in ((r, c) for r in range(8) for c in range(8)) if b not in SUN_BLOCK]
-HEAT = [.92, .66, .42, .20]                 # OBJ palettes 4..7; palette 3 is cool
+HEAT = {4: .95, 5: .78, 6: .60, 7: .43, 2: .27, 0: .13, 3: 0.0}      # OBJ palettes, in the order a letter cools
 HOT = np.array([31, 30, 28])
 BEAM_X0 = 288                               # the beam's core on line 0, layer pixels
 BEAM_RGB = [(5, 4, 5), (14, 12, 11), (31, 29, 26)]   # colours 1..3: glow, light, core
-FLASH = [13, 12, 11, 9, 8, 7, 5, 4, 3, 2, 1]        # from beat 126, a level a frame
+FLASH = [8, 8, 7, 6, 6, 5, 4, 3, 2, 2, 1]            # from beat 126, a level a frame
 
 
 def words(rgb):
@@ -291,13 +291,14 @@ def main():
     cg[128:176] = np.frombuffer((a.out / "fgt_title_fx_pal.bin").read_bytes(), "<u2")[:48]
     base = unword(np.array(cols))
     suns = [int(TN.w555(c)) for c in TN.SUN]
-    for p, h in [(3, 0.0), *zip(range(4, 8), HEAT)]:
+    for p, h in HEAT.items():
         o = 128 + p * 16
         cg[o + 1:o + 1 + len(cols)] = reword(base + (HOT - base) * h)
-        cg[o + 10:o + 12] = suns
+        if p not in (0, 2):
+            cg[o + 10:o + 12] = suns
     # after the hit: BG palette 0's logo entries, cooling (a row a frame)
     li = [i for i in range(1, 16) if int(pal[0, i]) in cols and i > 3]
-    flash = [reword(unword(pal[0, li]) + (HOT - unword(pal[0, li])) * .62 * (v / FLASH[0]) ** 1.3) for v in FLASH] + [pal[0, li]]
+    flash = [reword(unword(pal[0, li]) + (HOT - unword(pal[0, li])) * .5 * (v / FLASH[0]) ** 1.3) for v in FLASH] + [pal[0, li]]
 
     # ---- the beam ---------------------------------------------------------------------------
     yy, xx = np.mgrid[0:256, 0:512]
@@ -332,7 +333,8 @@ def main():
            f"FGA_ROW0 = {ROW0}", f"FGA_ROWS = {ROWS}", f"FGA_R1 = {R1}", f"FGA_R2 = {R2}", f"FGA_SPR = {len(spr)}",
            f"FGA_SUN_X = {b['eq']['FGEV_SUN_X']}", f"FGA_SUN_Y = {b['eq']['FGEV_SUN_Y']}",
            f"FGA_BEAM_X0 = {BEAM_X0}", f"FGA_BEAM_BYTES = {len(beam)}", f"FGA_FLASH = {len(FLASH) + 1}",
-           f"FGA_HOT_N = {len(li)}", f"FGA_HOT_AT = {li[0]}", "FGA_RAMP_C = 400"]
+           f"FGA_HOT_N = {len(li)}", f"FGA_HOT_AT = {li[0]}", "FGA_RAMP_C = 400",
+           "FGA_HEAT_PALS = $" + "".join("%X" % p for p in reversed(HEAT))]
     assert li == list(range(li[0], li[0] + len(li))), li
     inc += [".macro FGA_PIECE_LIST each"] + [f"    each {t}, {k}, {q}" for t, k, q in pieces] + [".endmacro"]
     sch = b""
@@ -347,6 +349,7 @@ def main():
                 f"FGA_{R}_REC = {len(sch)}"]
         for y, x, c in rec:
             sch += bytes([y, x]) + (c & 0xFFFF).to_bytes(2, "little")
+    inc += [f"FGA_SCH = {len(sch)}"]
     files = {
         "fgt_arrive_t.bin": U.encode_tiles(np.array(t1.tiles + t2.tiles), 4),
         "fgt_arrive_m.bin": w16(first[ROW0:ROW0 + ROWS].ravel()) + w16(m1[:R1].ravel()) + w16(m2[:R2].ravel()),

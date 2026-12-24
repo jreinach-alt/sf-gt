@@ -93,6 +93,67 @@ enter_far:
     .a16
     rtl
 
+.ifdef FGT_MSU1
+; live_far: the title takes over from the opening on a screen that stays lit
+; (game/forge_gt/msu1/arrival.inc): enter_far as a skip leaves it, without its
+; tiles, maps and registers. The arrival has put the tiles there; the
+; registers and the maps are the next VBlank's (US_ALIVE, live_nmi_far).
+; CONTRACT live_far
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      every state word of the settled title, its first frame staged
+;   clobbers: A, X, Y, N, Z, C, V
+;   assumes:  the main thread, inside one frame; the text's surface is blank in
+;             the shadow and in VRAM; scene_mgr's HDMA shadow cleared
+;   tail:     rtl
+live_far:
+    .a16
+    .i16
+    lda #ES_V_FGT_TXT_MAP
+    sta z:FGTT_VBASE
+    lda #FGTT_PRIO
+    sta z:FGTT_ATTR
+    lda #0                              ; (the surface is up: no row is due)
+    ldx #(FGTT_ROWS - 2)
+:   sta f:ES_FGT_TXT_DIRTY_LONG, x
+    dex
+    dex
+    bpl :-
+    stz z:FGTT_PEND
+    stz z:FGTT_CUR
+    stz z:FS_DIRTY
+    stz z:FS_CARD
+    stz z:FS_S
+    stz z:IN_PR
+    stz z:IN_PD
+    stz z:IN_CL
+    lda #$FFFF
+    sta z:IN_LR
+    sta z:IN_LD
+    jsr fgev_state
+    lda z:EV_WAIT                       ; (no frame of this switch is missed)
+    beq :+
+    clc
+    adc #FGEV_BLIND_NTSC
+    sta z:EV_WAIT
+:   .a16
+    .i16
+    jsr fgti_tabs
+    jsr fgti_chans
+    jsr fgti_restart
+    jsr fgti_park
+    jsr fgin_skip
+    jsr title_settle
+    stz z:EV_CLR                        ; (live_nmi_far asks for it, later)
+    jsr title_play
+    lda #15
+    sta z:ES_FADE_CTL                   ; full, idle: as a cut leaves it
+    lda #1
+    sta f:US_ALIVE_LONG
+    rtl
+.assert FGEV_BLIND_NTSC = FGEV_BLIND_PAL, error, "title: live_far counts one console's blind frame"
+.endif
+
 exit_far:
     .a16
     .i16

@@ -30,6 +30,11 @@ name = "fgt_op_oam"
 sprites = 8              # the emblem: four discs, the ring's four quadrants
 at = 60                  # where the title's intro has them
 
+[[claims.oam]]
+name = "fgt_op_logo"
+sprites = 60             # the arrival: the title's logo, uncovered by its beam
+at = 0
+
 [[claims.dma_init]]
 name = "fgt_op_up"
 channel = 0

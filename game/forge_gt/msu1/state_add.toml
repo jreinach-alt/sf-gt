@@ -8,6 +8,10 @@ opent = "u16"            # ES_SM_FRAME when the opening started the title's song
 fchk = "u16[13]"         # the console test build's copy of the player's checks
                          # (film_check.inc); nothing else writes or reads it
                          # TICK: ok — counts of faults and pictures
+alive = "u16[2]"         # the arrival's flash: its frame, from 1; 0: none
+                         # TICK: ok — frames of a title-screen look
+awin = "u16[4]"          # ...the table of its beam's edge, HDMA's while the
+                         # title's own state is being made
 
 [scene.opening]
 ost = "u16@dp"           # what the scene is doing: OP_S_*
@@ -22,3 +26,5 @@ olive = "u16@dp"         # non-zero: the emblem's OAM is still being sent
 ot = "u16@dp"            # scratch
 oar = "u16@dp"           # the arrival: its list's next record (arrival.inc)
 oarm = "u16@dp"          # ...and how far it is: AR_M_*
+obar = "u16@dp"          # ...its bars, for VBlank: lines | pixels << 8
+ocore = "u16@dp"         # ...and its beam: the core on line 0

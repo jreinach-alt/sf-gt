@@ -80,6 +80,8 @@ OP_S_LEAVE  = 3
 OP_S_ARRIVE = 4                         ; (arrival.inc)
 ; US_ONMI, for VBlank (bits; written as a word, read by the NMI's A8)
 OP_N_CARD   = 1                         ; a record's card palette and scroll
+OP_N_BARS   = 4                         ; the arrival's bars (arrival.inc ar_nmi)
+OP_N_BEAM   = 8                         ; ...and its beam
 OP_N_DARK   = 2                         ; the card has gone: sprites alone, the
                                         ; film's layer behind them
 
@@ -194,6 +196,11 @@ exit_far:
     .a16
     .i16
 .ifdef FGT_FILMCHECK
+    jsr op_keep
+    bra @kept
+op_keep:
+    .a16
+    .i16
 .macro OP_KEEP word, check
     lda f:ES_FV2_DIAG_LONG + check
     sta f:US_FCHK_LONG + (word) * 2
@@ -215,12 +222,18 @@ exit_far:
     sta f:US_FCHK_LONG + 24             ; the picture on screen, from 1 (0: none)
     lda #1
     sta f:US_FCHK_LONG + 14
+    rts
+@kept:
+    .a16
+    .i16
 .endif
     jsr mfv2_disarm
-    ldx #(7 * 4)                        ; the emblem's sprites are the title's
+    jsr ar_off
+    ldx #(67 * 4)                       ; the emblem's sprites (and the logo's)
+                                        ; are the title's
 :   lda #(240 << 8)                     ; intro's: off screen
-    sta a:OP_OAM, x
-    stz a:OP_OAM + 2, x
+    sta a:AR_OAM, x
+    stz a:AR_OAM + 2, x
     dex
     dex
     dex
@@ -297,6 +310,13 @@ tick_far:
     .a16
     .i16
     lda z:US_OST
+    cmp #OP_S_ARRIVE
+    bne @wait
+    jsr ar_tick
+    rtl
+@wait:
+    .a16
+    .i16
     cmp #OP_S_FILM
     bne :+
     jsr ar_begin                        ; beat 124: the film stands: the title's
@@ -342,6 +362,18 @@ op_leave:
     .a16
     jsl to_title_l
     rtl
+
+; op_leave_near: op_leave, from a jsr. In/out A16 I16.
+op_leave_near:
+    .a16
+    .i16
+    phk                                 ; (it ends in an rtl)
+    jsr op_leave_far
+    rts
+op_leave_far:
+    .a16
+    .i16
+    jmp op_leave
 
 ; op_song: the title's song starts, if the driver has room for the command
 ; (then US_OSONG = 1, and US_OPENT the VBlank count of it). In/out A16 I16.
@@ -521,6 +553,13 @@ nmi_far:
     .i16
     lda z:US_ONMI
     beq @n_film
+    and #OP_N_BARS
+    beq :+
+    jsr ar_nmi
+    bra @n_done
+:   .a8
+    .i16
+    lda z:US_ONMI
     and #OP_N_CARD
     beq @n_dark
     ; ---- the card: its palette at its level, its lines' scroll --------------------
@@ -620,6 +659,34 @@ exit:
     .i16
     jsl exit_far
     rts
+fgtt_clear_l:
+    .a16
+    .i16
+    lda #::FGTT_PRIO
+    sta z:::FGTT_ATTR
+    jsr ::fgtt_clear
+    rtl
+; live_l: the title is the running scene from the next VBlank on, and the screen
+; never goes dark (scenes/title.asm live_far). No band IRQ is armed any more;
+; every HDMA shadow is the title's from here.
+live_l:
+    .a16
+    .i16
+    ldx #(ES_SM_HDMA_SIZE - 2)          ; (the shadow alone: scene_mgr's own clear
+    lda #0                              ; zeroes the channels too, and the beam's
+:   sta f:ES_SM_HDMA_LONG, x            ; last frame is still to be drawn)
+    dex
+    dex
+    bpl :-
+    sep #$20
+    .a8
+    stz z:ES_SM_NMI + 2
+    rep #$20
+    .a16
+    jsl ::title::live_far
+    lda #::FGT_SCENE_TITLE              ; scene, and next: no transition on
+    sta z:ES_SM_CTL
+    rtl
 to_title_l:
     .a16
     .i16

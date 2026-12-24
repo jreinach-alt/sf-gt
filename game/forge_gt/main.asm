@@ -399,6 +399,14 @@ sm_nmi_hook:
     jsr title::fgsc_fade_nmi            ; the intro's palette and card layers
     jsr title::fgin_nmi                 ; ...and its emblem frames
     jsl title::fgev_nmi_far             ; the evening: colours, stars, the train
+.ifdef FGT_MSU1
+    lda a:US_ALIVE                      ; the opening's flash, over the title's
+    beq @no_flash                       ; first frames
+    jsl opening::live_nmi_far
+@no_flash:
+    .a8
+    .i16
+.endif
     jmp title::fgti_nmi
 :   .a8
     .i16
@@ -1919,6 +1927,7 @@ MAIN:
 .ifdef FGT_MSU1
     lda #0
     sta f:US_OPENT_LONG
+    sta f:US_ALIVE_LONG
 .ifdef FGT_FILMCHECK
     sta f:US_FCHK_LONG + 14             ; not played; not on screen; not
     sta f:US_FCHK_LONG + 16             ; skipped

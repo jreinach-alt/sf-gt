@@ -135,6 +135,9 @@ fgev_arm:
     ldy #(EV_TOBJ + FGEV_T_SUN * 16)
     jsr fgev_disc
     ; ---- the state ----------------------------------------------------------
+fgev_state:                             ; (the opening's hand-over: this half alone)
+    .a16
+    .i16
     ldx #(ES_FGT_TIE_SIZE - 2)
 :   stz z:ES_FGT_TIE, x
     dex
