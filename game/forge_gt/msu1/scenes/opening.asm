@@ -33,6 +33,8 @@
 .segment "BANK190"
 .include "film_bank.inc"
 .include "blank_bands.asm"
+FV2_GUEST = 1                           ; the film's windows, once it is over, are
+                                        ; ar_window's (arrival.inc)
 .include "msu1_fmv2.asm"
 
 ; --- where the logo stands in the film's memory (feature.toml's header) ----------
@@ -75,6 +77,7 @@ OP_S_SETTLE = 0
 OP_S_LOGO   = 1
 OP_S_FILM   = 2
 OP_S_LEAVE  = 3
+OP_S_ARRIVE = 4                         ; (arrival.inc)
 ; US_ONMI, for VBlank (bits; written as a word, read by the NMI's A8)
 OP_N_CARD   = 1                         ; a record's card palette and scroll
 OP_N_DARK   = 2                         ; the card has gone: sprites alone, the
@@ -293,6 +296,12 @@ tick_far:
 @title:
     .a16
     .i16
+    lda z:US_OST
+    cmp #OP_S_FILM
+    bne :+
+    jsr ar_begin                        ; beat 124: the film stands: the title's
+:   .a16                                ; tiles behind it
+    .i16
     ; ---- the title, OP_ENTER frames before beat 126 ------------------------------
     ldx #2
     jsr op_when
@@ -356,7 +365,8 @@ op_song:
     rts
 
 ; op_when: A = the display frame X names, for this console: 0 beat 118, 2 the
-; switch to the title, 4 beat 10. In/out A16 I16; X clobbered.
+; switch to the title, 4 beat 10, 6 the film's picture that stays, 8 the bars'
+; first frame. In/out A16 I16; X clobbered.
 op_when:
     .a16
     .i16
@@ -372,8 +382,8 @@ op_when:
     rts
 ; (a sound started by the tick that stages display frame n is heard with frame
 ; n - 1, the one that tick runs before)
-op_when_ntsc: .word FGO_NTSC_SONG + 1, FGO_NTSC_TITLE - OP_ENTER_NTSC, FGO_NTSC_FILM
-op_when_pal:  .word FGO_PAL_SONG + 1, FGO_PAL_TITLE - OP_ENTER_PAL, FGO_PAL_FILM
+op_when_ntsc: .word FGO_NTSC_SONG + 1, FGO_NTSC_TITLE - OP_ENTER_NTSC, FGO_NTSC_FILM, FGA_NTSC_LAST, FGA_NTSC_OPEN
+op_when_pal:  .word FGO_PAL_SONG + 1, FGO_PAL_TITLE - OP_ENTER_PAL, FGO_PAL_FILM, FGA_PAL_LAST, FGA_PAL_OPEN
 
 ; --- op_logo: the logo's record for display frame US_OI --------------------------
 ; In/out A16 I16. Clobbers A, X, Y.
@@ -403,20 +413,18 @@ op_logo:
 :   .a16
     .i16
     sty z:US_OT
-    ; ---- record * 36 = * 4 * 9 ------------------------------------------------
+    ; ---- a record is four bytes: its pose, the card's level, the flags -------
     lda z:US_OI
     asl
     asl
-    pha                                 ; WIDTH-RISK: pushed A16 (2 B)
-    asl
-    asl
-    asl
-    adc 1, s                            ; (C clear: 203 * 36 fits)
-    adc z:US_OT
+    adc z:US_OT                         ; (C clear)
     tax
-    pla                                 ; WIDTH-RISK: pulled A16
+    lda f:op_tl_bin + 2, x              ; the level, and (high byte) the flags
+    pha                                 ; WIDTH-RISK: pushed A16 (2 B)
+    lda f:op_tl_bin, x
+    tax
     ldy #0
-:   lda f:op_tl_bin, x
+:   lda f:op_pose_bin, x
     sta a:OP_OAM, y
     inx
     inx
@@ -424,10 +432,9 @@ op_logo:
     iny
     cpy #32
     bcc :-
-    lda f:op_tl_bin, x
+    lda f:op_pose_bin, x
     sta a:OP_OAM_HI
-    lda f:op_tl_bin + 2, x              ; the level, and (high byte) the flags
-    pha                                 ; WIDTH-RISK: pushed A16 (2 B)
+    lda 1, s
     and #$00FF
     asl
     asl
@@ -493,6 +500,15 @@ op_seek:
     sta f:ES_FV2_CTL_LONG + FV2_C_FROM
     lda #MFV2_PLAY_AT
     jsr mfv2_play
+    ldx #6                              ; the film stops on the picture that stays
+    jsr op_when
+    inc a
+    cmp z:ES_FV2_COUNT
+    bcs @whole
+    sta z:ES_FV2_COUNT
+@whole:
+    .a16
+    .i16
     ply
 :   .a16
     .i16
@@ -576,8 +592,11 @@ ready_far:
     sec
     rtl
 
+.include "arrival.inc"
 op_tl_bin:
     .incbin "fgt/fgt_open_tl.bin"
+op_pose_bin:
+    .incbin "fgt/fgt_open_pose.bin"
 op_cpal_bin:
     .incbin "fgt/fgt_open_cpal.bin"
 op_obj_bin:

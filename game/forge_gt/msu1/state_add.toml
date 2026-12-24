@@ -20,3 +20,5 @@ olv = "u16@dp"           # the card's level * 32
 osong = "u16@dp"         # non-zero: the title's song has started
 olive = "u16@dp"         # non-zero: the emblem's OAM is still being sent
 ot = "u16@dp"            # scratch
+oar = "u16@dp"           # the arrival: its list's next record (arrival.inc)
+oarm = "u16@dp"          # ...and how far it is: AR_M_*

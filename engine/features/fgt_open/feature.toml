@@ -38,5 +38,9 @@ mode = 1                 # the logo's tiles and maps, at the scene's enter
 
 [[claims.reg]]
 name = "fgt_op_regs"
-registers = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS"]
-scene_writes = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS"]
+registers = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS",
+             "BG3SC", "BG34NBA", "BG3HOFS", "BG3VOFS", "TS", "TMW", "W12SEL",
+             "WOBJSEL", "WOBJLOG", "WH0", "WH1", "CGWSEL", "CGADSUB", "COLDATA"]
+scene_writes = ["OBSEL", "BG2SC", "BG2HOFS", "BG2VOFS",
+                "BG3SC", "BG34NBA", "BG3HOFS", "BG3VOFS", "TS", "TMW", "W12SEL",
+                "WOBJSEL", "WOBJLOG", "WH0", "WH1", "CGWSEL", "CGADSUB", "COLDATA"]

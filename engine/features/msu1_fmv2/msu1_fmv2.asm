@@ -185,6 +185,12 @@ FV2_ST_RUN     = 3                             ; streaming
 FV2_ST_DONE    = 4                             ; the last frame is up, held
 FV2_ST_RESYNC  = 5                             ; a check failed: the next NMI
                                                ;   re-seeks (docs/105 §9)
+FV2_ST_GUEST   = 6                             ; (GT) the stream is over and the
+                                               ;   windows are the scene's:
+                                               ;   FV2_GUEST, defined before
+                                               ;   the include, names its
+                                               ;   routine (as fv2_window,
+                                               ;   the type in ES_FV2_WIN)
 
 FV2_F_PAL      = 1                             ; ES_FV2_FLAGS bits
 FV2_F_AUDIO    = 2
@@ -473,6 +479,13 @@ fv2_window:
     lda z:ES_FV2_STATE
     cmp #FV2_ST_RUN
     beq :+
+.ifdef FV2_GUEST
+    cmp #FV2_ST_GUEST
+    bne @not_guest
+    jmp ar_window
+@not_guest:
+    .a8
+.endif
     rts
 :   rep #$20
     .a16

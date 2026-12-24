@@ -2306,8 +2306,14 @@ $(FGT_MSU)/fgt_open.inc: tools/fgt/open_fx.py tools/fgt/opening_pack.py tools/fg
 	mkdir -p $(FGT_MSU)
 	$(PY) tools/fgt/open_fx.py $(FGT_A) $@
 
+# (after the standard ROM: it reads the title's converted picture)
+$(FGT_MSU)/fgt_arrive.inc: tools/fgt/arrival_fx.py tools/fgt/title_night.py tools/fgt/opening_pack.py \
+		art/fgt/ui/src/title_bare.png art/fgt/ui/src/title_bare.json art/fgt/ui/src/title.png \
+		$(BUILD)/forge_gt.sfc $(FGT_MSU)/fgt_open.inc
+	$(PY) tools/fgt/arrival_fx.py $(FGT_A) $@
+
 $(BUILD)/forge_gt_msu1.sfc: $(BUILD)/forge_gt.sfc $(FGT_MSU_ASM) $(wildcard $(FGT)/msu1/*.inc) \
-		$(FGT_MSU)/engine_state_globals.inc $(FGT_MSU)/fgt_open.inc tools/mdmaen_census.py
+		$(FGT_MSU)/engine_state_globals.inc $(FGT_MSU)/fgt_open.inc $(FGT_MSU)/fgt_arrive.inc tools/mdmaen_census.py
 	$(PY) allocator/no_literals.py --map $(FGT_MSU)/symbol_map.json $(FGT_MSU_ASM)
 	$(CA65) $(FGT_MSU_INC) $(FGT_TAD_DEFS) -D FGT_MSU1 $(FGT_MSU_DEFS) --bin-include-dir $(BUILD)/assets \
 		-o $(FGT_MSU)/forge_gt.o $(FGT)/main.asm
