@@ -3,19 +3,21 @@
 Download any version from the
 [releases page](https://github.com/jreinach-alt/sf-gt/releases).
 
-## v0.15.0 (2026-12-25)
+Versions up to v14 were first released as 0.3 to 0.14.
+
+## v15 (2026-12-25)
 
 - **An intro film.** The new enhanced version opens with a 40-second film that
   runs straight into the title screen. It needs a flashcart or emulator with
   MSU-1. The game itself is the same in both versions.
 - Softer music in the garage, on the results screen and when you win.
-- The EVENTS page no longer shows old results for circuits that 0.14 replaced.
+- The EVENTS page no longer shows old results for circuits that v14 replaced.
 - Building from source works on a fresh machine again.
 
-**Saves** from 0.14 carry over. For the enhanced version, copy `forge_gt.srm` and
+**Saves** from v14 carry over. For the enhanced version, copy `forge_gt.srm` and
 name the copy `forge_gt_msu1.srm`.
 
-## v0.14.0 (2026-12-22)
+## v14 (2026-12-22)
 
 - Five new circuits, each with its own song:
   - RUNWAY 27, an airport course with cones to knock over
@@ -31,11 +33,11 @@ name the copy `forge_gt_msu1.srm`.
 - Rivals pushed into walls or water now recover.
 - B on the first menu takes you back to the title.
 
-**Saves** from 0.13 carry over. Rename the save file to match the new ROM. The
-five new circuits start with fresh records. Going back to 0.13 resets some
+**Saves** from v13 carry over. Rename the save file to match the new ROM. The
+five new circuits start with fresh records. Going back to v13 resets some
 records, so keep a copy.
 
-## v0.13.0 (2026-12-07)
+## v13 (2026-12-07)
 
 - New race songs for SAKURA RING (J-pop), PINE RIDGE (1960s guitar pop) and NEON
   HARBOR (dark synth-pop), and a new title song.
@@ -44,18 +46,18 @@ records, so keep a copy.
   yours carry over if they're faster.
 - A MUSIC TEST in the debug menu plays every song.
 
-## v0.12.0 (2026-12-03)
+## v12 (2026-12-03)
 
 - New instruments for every song, and new arrangements of the six race songs.
 - Menu sounds no longer lag when the music changes.
 - RESTART RACE brings the race music back properly.
 
-## v0.11.1 (2026-11-28)
+## v11.1 (2026-11-28)
 
 - Rivals find a way round a stopped car instead of queueing behind it.
 - Smoother racing in busy moments.
 
-## v0.11.0 (2026-11-27)
+## v11 (2026-11-27)
 
 - A new race camera: higher, with a wider view and the horizon farther
   away, so you see corners sooner.
@@ -65,7 +67,7 @@ records, so keep a copy.
   results.
 - A balance pass over the later events.
 
-## v0.10.0 (2026-11-23)
+## v10 (2026-11-23)
 
 - Every circuit now comes back later in the career as a harder layout:
   narrower straights at SUNSET BAY, a dirt logging road at PINE RIDGE, a
@@ -75,7 +77,7 @@ records, so keep a copy.
 - Each revisit keeps its own records. Existing careers carry over.
 - The SPARRA RS driver has arms and a steering wheel again.
 
-## v0.9.0 (2026-11-23)
+## v9 (2026-11-23)
 
 - The cartridge grows to 6 MB to make room for what comes next.
 - Rubber-banding: a rival far ahead of you eases off, so one mistake no
@@ -85,7 +87,7 @@ records, so keep a copy.
 - The title car's hood reads cleanly on a TV.
 - Rivals steer round your car if you stop or crawl on the track.
 
-## v0.8.0 (2026-11-21)
+## v8 (2026-11-21)
 
 - The ending: win the Grand Final and you get a title card, your car on a
   podium under fireworks, and a credits roll. The career is marked CHAMPION.
@@ -96,13 +98,13 @@ records, so keep a copy.
 - The pause menu sits in the same glass panel as the other menus.
 - The tune shop's before-and-after numbers no longer run into each other.
 
-## v0.7.0 (2026-11-20)
+## v7 (2026-11-20)
 
 - Corners where cutting across the grass was faster than the road are now
   walled, especially around GRAND CIRCUIT.
 - Rival fields re-balanced on NORMAL and HARD, including the Grand Final.
 
-## v0.6.0 (2026-11-19)
+## v6 (2026-11-19)
 
 - A pause menu: RESUME, RESTART RACE or EXIT TO MENU.
 - Real gearing: each car has its own gear ratios, gearbox parts change them,
@@ -113,7 +115,7 @@ records, so keep a copy.
 - Rival fields are more varied: different cars and tunes, not just
   different drivers.
 
-## v0.5.0 (2026-11-16)
+## v5 (2026-11-16)
 
 - Lap times: the results show every lap, your personal best on the circuit
   and the course record, with banners when you beat them.
@@ -126,7 +128,7 @@ records, so keep a copy.
 - New tuning: cars sit in classes, each class has its own parts list, and
   every part pushes a stat up to the car's limit.
 
-## v0.4.0 (2026-11-15)
+## v4 (2026-11-15)
 
 - A power-on intro: the SuperForge emblem rolls in and becomes the front
   wheel of the car on the title screen.
@@ -140,7 +142,7 @@ records, so keep a copy.
 - A debug code on the title screen opens a test session with every event
   unlocked. It never saves.
 
-## v0.3.0 (2026-11-13)
+## v3 (2026-11-13)
 
 - The first public build: six circuits, eight cars, twelve events, twenty
   parts, eleven songs and three careers on battery RAM.
