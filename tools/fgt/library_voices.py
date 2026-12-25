@@ -7,7 +7,7 @@ library's BRR samples onto SUPERFORGE GT's sample grid.
 Provenance.  The inputs are `assets/fgt_audio/library/src/*.brr`: byte copies
 of samples from the project's synthesised instrument library (every one
 computed from numbers by that library's recipes; nothing is sampled, recorded,
-downloaded or ripped -- `assets/fgt_audio/library/README.md` has the list and
+downloaded or ripped -- `assets/fgt_audio/library/NOTES.md` has the list and
 the md5s).  This script decodes them and writes 16-bit mono wavs that
 tad-compiler encodes like every other sample in the project.  numpy + the
 standard library, no random source: re-running reproduces the wavs byte for

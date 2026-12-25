@@ -4,7 +4,7 @@
     python3 tools/fgt/audio_review_sfx.py <fgt-render binary>
 
 Drives the real driver (tools/fgt/audio_render) with frame-timed queue
-scripts that follow the protocol in assets/fgt_audio/README.md:
+scripts that follow the protocol in assets/fgt_audio/NOTES.md:
 
   * the engine: its one effect (the BISON V8's voice, tools/fgt/engine_voices.py)
     queued at frame 0, then, on every frame no effect is queued, its pitch

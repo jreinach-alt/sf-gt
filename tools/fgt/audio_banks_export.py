@@ -598,7 +598,7 @@ def main(a):
         bad = verify_committed()
         if bad:
             raise SystemExit("audio_banks: the compiler does not reproduce the committed %s (%s): "
-                             "the patched tad-compiler of assets/fgt_audio/README.md, and a "
+                             "the patched tad-compiler of assets/fgt_audio/NOTES.md, and a "
                              "re-export after any change to the songs or the layout"
                              % (os.path.relpath(OUT, AB.ROOT), ", ".join(bad)))
     build(silent=a.silent, out=a.out)

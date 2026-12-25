@@ -27,7 +27,7 @@
 ; circuit's name, then any race song no circuit plays under its own name
 ; (FGT_MT_EXTRA_NAME): the generated FGT_MT_RACE<i>_SONG / _LAYOUT rows
 ; (tools/fgt/gen_game_data.py MT_RACE). A race bank holds its own `win` and
-; `lose` under the ids the game queues (assets/fgt_audio/README.md "Sample
+; `lose` under the ids the game queues (assets/fgt_audio/NOTES.md "Sample
 ; banks"), so a sting is played by loading its race song's bank and then the
 ; id.
 ;

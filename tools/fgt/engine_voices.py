@@ -42,7 +42,7 @@ its pitch every frame it may, through the forked driver's SET_SFX_PITCH
 `samples` writes the wavs, `audio` rewrites the engine section of
 sound-effects.txt and the engine entries of fgt.terrificaudio (samples list
 and export order) -- both checked in, then exported with the patched
-tad-compiler (assets/fgt_audio/README.md). `inc` writes `fgt_engine.inc` for
+tad-compiler (assets/fgt_audio/NOTES.md). `inc` writes `fgt_engine.inc` for
 the ROM build: each car's pitch curve, its four effect ids, and the part
 masks of the TURBO and EXHAUST kinds -- derived at build time from
 gen_game_data.PARTS, so a change to the catalogue moves them with it.

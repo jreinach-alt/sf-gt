@@ -176,7 +176,7 @@ def test_the_library_files_are_the_readmes():
     title's library copies (src/) and the voices derived from them (lib_*.wav,
     int24) -- has its README row, and is held to its checksum."""
     lib = AUDIO / "library"
-    readme = (lib / "README.md").read_text()
+    readme = (lib / "NOTES.md").read_text()
     rows = dict(re.findall(r"^\| `([a-z_0-9/]+\.(?:brr|wav))` \| [\d,]+ \| `([0-9a-f]{32})` \|", readme, re.M))
     files = sorted(str(p.relative_to(lib)) for p in lib.rglob("*") if p.suffix in (".brr", ".wav"))
     assert files and sorted(rows) == files

@@ -2079,7 +2079,7 @@ $(FGT_ENGINE): tools/fgt/engine_voices.py tools/fgt/gen_game_data.py $(FGT_PY) |
 # files, byte for byte.
 # TAD_SUPERFORGE_CHUNKS: the sample banks (libswap) — a song in another bank
 # reloads the common audio data, which the export stores as chunk lists
-# (vendor/tad/README.md "Sample banks", tools/fgt/audio_banks.py).
+# (vendor/tad/NOTES.md "Sample banks", tools/fgt/audio_banks.py).
 FGT_TAD_DEFS := -D TAD_SUPERFORGE_FORK -D TAD_SUPERFORGE_CHUNKS
 # (On the ExHiROM image the export keeps its LoROM form: windows 1 and 2 are
 # $01:8000 and $02:8000 there too, allocator/rom_maps.py; the banks spill into
@@ -2248,7 +2248,7 @@ rom0-check: $(BUILD)/forge_gt.sfc $(FGT_PROF)/forge_gt.sfc $(BUILD)/forge_gt_msu
 # --silent` builds every bank of assets/fgt_audio/banks.json with the songs'
 # instruments on one silent sample and the effects' on their own (a name both
 # use split: the effects' copy `<name>_sfx`), with the PATCHED tad-compiler
-# (assets/fgt_audio/README.md; FGT_TAD_COMPILER=<path> if it is not
+# (assets/fgt_audio/NOTES.md; FGT_TAD_COMPILER=<path> if it is not
 # ~/toolchains/tad-sf/tad-compiler or on PATH). It first re-exports the
 # committed banks and stops unless that reproduces assets/fgt_audio/banks_export
 # byte for byte. The song / effect ids are the shipping ones, so the code

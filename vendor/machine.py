@@ -16,7 +16,7 @@ and is never patched in place). ``LoadRomParked`` brings a fresh console up
 parked at the planted power-on break with access counters live from the
 reset vector; ``RunFramesSync`` emulates exactly N frames and returns parked
 at the canonical scanline. Neither round-trips through the async
-break/resume machinery unguarded — see ``vendor/mesen_patches/README.md``
+break/resume machinery unguarded — see ``vendor/mesen_patches/NOTES.md``
 for the mechanism and ``_CANONICAL_PARK_SCANLINE``'s block comment in
 ``mesen_runner.py`` for the park-point semantics (they are REUSED here, not
 re-derived: WRAM coherent, OAM/VRAM one committed frame behind, input

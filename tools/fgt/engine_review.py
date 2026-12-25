@@ -4,7 +4,7 @@
     python3 tools/fgt/engine_review.py <fgt-render binary> <out dir> [--mp3]
 
 `fgt-render` must be built against a TAD clone carrying vendor/tad/patches/0001
-and 0002 (assets/fgt_audio/README.md "Regenerating"): the renders run the
+and 0002 (assets/fgt_audio/NOTES.md "Regenerating"): the renders run the
 forked SPC700 driver on TAD's own S-SMP/S-DSP emulator, so the pitch bends are
 the real SET_SFX_PITCH commands, sent the way the game sends them:
 

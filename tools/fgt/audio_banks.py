@@ -33,7 +33,7 @@ A bank is a TAD project this script writes under build/:
 `check` exits 0 when the song fits with at least MARGIN (512) bytes free.
 
 The compiler is FGT_TAD_COMPILER (default ~/toolchains/tad-sf/tad-compiler, then
-`tad-compiler` on PATH): the PATCHED one of assets/fgt_audio/README.md.
+`tad-compiler` on PATH): the PATCHED one of assets/fgt_audio/NOTES.md.
 """
 from __future__ import annotations
 

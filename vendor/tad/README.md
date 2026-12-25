@@ -54,3 +54,5 @@ Based on commit `822164b` (just after v0.3.0).
 |---|---|---|
 | `tad-audio.inc` | `63782062d67c735ca2baa2c75c06413f222e6b8dd420b73a59ba6225befff088` | `2d483ea2ec5ed3bab3d594766b98a1dd4120e96f7559265d873c6548cc0b8321` |
 | `tad-audio.s` | `3ee69484c61f831201031721982ac91dacbbca3d72b634b63cea1a1844a1c822` | `0cbd0c93bf452f55db4edbad98b4b62aeb1350ffd1fa632eda78086a9eb126f0` |
+
+Our own detailed notes are in [NOTES.md](NOTES.md).

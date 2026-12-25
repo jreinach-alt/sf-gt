@@ -2,7 +2,7 @@
 # surface loops, the player's engine voice (one looped note bent by the revs:
 # its pitch for the frame) and the rivals' voice (who is near, which effect,
 # how loud, what pitch) — main.asm fgt_engine_send / fgt_rival_send send what
-# this asks for with the IO the music leaves (assets/fgt_audio/README.md,
+# this asks for with the IO the music leaves (assets/fgt_audio/NOTES.md,
 # "The engine voice" and "The rivals").
 #
 # The driver plays two effects at once and takes ONE IO transaction a frame

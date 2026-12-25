@@ -107,9 +107,9 @@ def circuit_songs() -> list:
     """[(circuit name, its race song)] in the game's circuit order, each race
     song once (a circuit whose song an earlier circuit plays adds none), then
     the race songs no circuit plays under their own names (the rows numbered
-    "—"), from the README's table (assets/fgt_audio/README.md "One song per
+    "—"), from the README's table (assets/fgt_audio/NOTES.md "One song per
     circuit")."""
-    txt = (SUPERFORGE / "assets" / "fgt_audio" / "README.md").read_text()
+    txt = (SUPERFORGE / "assets" / "fgt_audio" / "NOTES.md").read_text()
     rows = re.findall(r"^\s*\|\s*(\d+|—)\s*\|\s*([A-Z0-9 ]+?)\s+—[^|]*\|\s*`(race_\w)`\s*\|", txt, re.M)
     circ = sorted((r for r in rows if r[0] != "—"), key=lambda r: int(r[0]))
     assert [name for _i, name, _s in circ] == CAT.CIRCUIT_NAMES, circ

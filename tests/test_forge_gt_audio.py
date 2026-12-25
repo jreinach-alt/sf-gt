@@ -17,7 +17,7 @@ signal, lap chime, impacts) — 39 of the 40 effects are heard only as "the
 effect voices are sounding".
 
 The driver plays effects on the voices of song channels G and H (voices 6
-and 7): that is the audio driver's rule (assets/fgt_audio/README.md), and it
+and 7): that is the audio driver's rule (assets/fgt_audio/NOTES.md), and it
 is what makes "the engine's voice" readable here.
 """
 import statistics
@@ -282,7 +282,7 @@ def test_the_music_fades_out_with_the_screen_and_is_never_cut():
 
 # --- which song is playing ---------------------------------------------------
 AUDIO = SUPERFORGE / "assets" / "fgt_audio" / "export"
-# the design's assignment (assets/fgt_audio/README.md, docs/fgt/art_bible.md):
+# the design's assignment (assets/fgt_audio/NOTES.md, docs/fgt/art_bible.md):
 # every circuit has its own song
 # every circuit has its own song (the music fold: the five new circuits' own
 # songs, written for them; NEON HARBOR's acid song race_m — race_b, its song

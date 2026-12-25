@@ -83,7 +83,7 @@ SUPERFORGE = Path(__file__).resolve().parent.parent
 # imports mesen_runner, which is exactly here. When the patched core exists
 # and nothing bound one explicitly, bind the whole run to it: it is a
 # SUPERSET of the stock core (every stock export unchanged; see
-# vendor/mesen_patches/README.md), so legacy modules see the core they
+# vendor/mesen_patches/NOTES.md), so legacy modules see the core they
 # always saw, and the Machine modules can run at all. An explicit
 # SF_MESEN_CORE always wins; a missing patched core changes nothing (the
 # Machine modules then fail with the message naming the build command,

@@ -8,7 +8,7 @@ the instrument library's samples.
 Provenance.  The inputs are `assets/fgt_audio/library/synth_bass.brr` and
 `kick.brr`: samples of the project's synthesised instrument library (every one
 computed from numbers by that library's recipes; nothing is sampled, recorded,
-downloaded or ripped -- `assets/fgt_audio/library/README.md` has the list and
+downloaded or ripped -- `assets/fgt_audio/library/NOTES.md` has the list and
 the md5s).  This script decodes them (tools/fgt/library_voices.py's decoder)
 and writes 16-bit mono wavs that tad-compiler encodes like every other sample
 in the project.  numpy + the standard library, no random source: re-running

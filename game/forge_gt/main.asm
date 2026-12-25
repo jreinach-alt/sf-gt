@@ -1053,8 +1053,8 @@ fgt_fade_far:
 
 ; --- fgt_engine_send: the engine voice takes what the music leaves ---------------
 ; The race's engine is ONE sound effect, a sustained note on a looped sample,
-; bent by the revs with the forked driver's SET_SFX_PITCH (vendor/tad/README.md;
-; assets/fgt_audio/README.md "The engine voice"). The race says what it wants
+; bent by the revs with the forked driver's SET_SFX_PITCH (vendor/tad/NOTES.md;
+; assets/fgt_audio/NOTES.md "The engine voice"). The race says what it wants
 ; (fgt_snd.asm: US_ENG_MODE, US_ENG_SFX, US_ENG_WANT); this keeps the effect
 ; playing and its pitch current. It runs after every other queue call of the
 ; frame, immediately before Tad_Process, and it sends a command only through
@@ -1810,7 +1810,7 @@ fgt_riv_other:
     .i16
     clc
     rts
-; each circuit's own song (assets/fgt_audio/README.md has the reasons): the
+; each circuit's own song (assets/fgt_audio/NOTES.md has the reasons): the
 ; coast, the mountain road, the city at night, the desert, the short ring,
 ; and the big circuit that hosts the final. Read by the menu (which asks for
 ; the song before the race) and by the race (which makes sure of it).

@@ -39,7 +39,7 @@ SILENT_SRC = "src/%s.wav" % AB.SILENT
 @pytest.fixture(scope="module")
 def banks():
     if not HAVE_COMPILER:
-        pytest.skip("no patched tad-compiler (assets/fgt_audio/README.md); set FGT_TAD_COMPILER")
+        pytest.skip("no patched tad-compiler (assets/fgt_audio/NOTES.md); set FGT_TAD_COMPILER")
     return AB.build_layout(silent=True)
 
 
@@ -87,7 +87,7 @@ def test_the_songs_and_the_effects_are_the_layouts_and_the_committed_projects(ba
 @pytest.fixture(scope="module")
 def built():
     if not HAVE_COMPILER:
-        pytest.skip("no patched tad-compiler (assets/fgt_audio/README.md); set FGT_TAD_COMPILER")
+        pytest.skip("no patched tad-compiler (assets/fgt_audio/NOTES.md); set FGT_TAD_COMPILER")
     r = subprocess.run(["make", "forge_gt_silent", "FGT_TAD_COMPILER=" + COMPILER],
                        cwd=SUPERFORGE, capture_output=True, text=True)
     assert r.returncode == 0, f"make forge_gt_silent failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}"
