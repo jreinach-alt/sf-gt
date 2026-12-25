@@ -1,8 +1,30 @@
 # Changelog
 
-Each release has its ROM attached on the
+Each release has its ROMs attached on the
 [releases page](https://github.com/jreinach-alt/sf-gt/releases). Dates are
 when that build was made.
+
+## v0.15.0 (2026-12-25)
+
+- **Two builds from now on.** The standard build is the game as before, for
+  any SNES. The new enhanced build is the same game with an intro film, for
+  cartridges and emulators with MSU-1.
+- **The intro film** (enhanced build): the SuperForge emblem becomes the wheel
+  of a car, a 40-second race follows with its own soundtrack, and the last
+  shot opens up into the title screen as the title song starts. START, A or B
+  skips it. The earliest SNES consoles (CPU version 1) get the standard intro
+  instead, because the film's data transfers could freeze them.
+- Softer music in the garage and on the results screen, and four softer
+  victory tunes. The notes are the same; the lead instruments are rounder and
+  quieter.
+- The EVENTS page no longer shows a best finishing place from a circuit that
+  0.14 replaced.
+- `tools/setup.sh` now installs numpy, which the build needs. On a new machine
+  `make forge_gt` failed without it.
+
+**Saves.** Careers from 0.14 carry over to both builds. A save file must have
+the same name as its ROM: to use yours with the enhanced build, copy
+`forge_gt.srm` to `forge_gt_msu1.srm`.
 
 ## v0.14.0 (2026-12-22)
 

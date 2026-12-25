@@ -11,14 +11,28 @@ race Mode 7 circuits against five rivals, win prize money, and spend it on
 cars and parts that change how the car drives. It is written in 65816
 assembly and builds to a 6 MB cartridge image with battery saves.
 
-**Try it:** download `forge_gt.sfc` from the
-[latest release (v0.14.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)
-and open it in an accurate SNES emulator such as Mesen2, or copy it to a
-flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
+**[Download the latest release (v0.15.0)](https://github.com/jreinach-alt/sf-gt/releases/latest)**,
+in two builds. It is the same game in both:
+
+| | Standard | Enhanced (MSU-1) |
+|---|---|---|
+| Download | `forge_gt.sfc` | `forge_gt_msu1.zip` |
+| Plays on | A plain SNES: no extra chips | A cartridge or emulator with MSU-1 |
+| Starts with | The logo and the title screen | A 40-second intro film with its own soundtrack |
+
+**Not sure? Take the standard one.** Open it in an accurate SNES emulator
+such as Mesen2, or copy it to a flash cartridge. For the enhanced build, see
+[how to install it](#the-enhanced-build). The [changelog](CHANGELOG.md) lists
+what each release added.
+
+<p align="center">
+  <img src="docs/readme/intro_film.gif" alt="The intro film: the SuperForge emblem becomes a car's wheel, then a race through a neon city and over ice" width="448"><br>
+  <sub>A few seconds of the enhanced build's intro film, without its sound. The SNES plays it at 30 pictures a second.</sub>
+</p>
 
 <p align="center">
   <img src="docs/readme/race.gif" alt="A race start at SUNSET BAY: the pack pulls away through the first bends" width="512"><br>
-  <sub>The start of a race at SUNSET BAY, from the v0.12.0 ROM. The car is driven through the pad by the project's test autopilot.</sub>
+  <sub>The start of a race at SUNSET BAY, from the v0.15.0 ROM. The car is driven through the pad by the project's test autopilot.</sub>
 </p>
 
 ## How a career goes
@@ -53,7 +67,7 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 <td width="50%" align="center"><img src="docs/readme/maple_knot.png" alt="MAPLE KNOT: an autumn road" width="100%"><br><sub>MAPLE KNOT in autumn</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/readme/neon_harbor.png" alt="NEON HARBOR at night, the far road fading into a magenta haze" width="100%"><br><sub>NEON HARBOR at night, with distance fog</sub></td>
+<td width="50%" align="center"><img src="docs/readme/neon_harbor.png" alt="NEON HARBOR at night: four cars brake for the first corner, the bridge behind them" width="100%"><br><sub>NEON HARBOR at night, four into the first corner</sub></td>
 <td width="50%" align="center"><img src="docs/readme/podium.png" alt="The ending: the car on the podium under fireworks" width="100%"><br><sub>Win the Grand Final and your car takes the podium</sub></td>
 </tr>
 <tr>
@@ -61,6 +75,28 @@ flash cartridge. The [changelog](CHANGELOG.md) lists what each release added.
 <td width="50%" align="center"><img src="docs/readme/garage.png" alt="The garage with the AEGIR LM" width="100%"><br><sub>The garage holds up to four cars</sub></td>
 </tr>
 </table>
+
+## The enhanced build
+
+MSU-1 lets a SNES cartridge stream data and CD-quality sound from a memory
+card. The enhanced build uses it for one thing: the game opens with a
+40-second film, and the film's last shot becomes the title screen. Everything
+after that is the same as the standard build.
+
+1. Unzip `forge_gt_msu1.zip`. It holds one folder with three files:
+   `forge_gt_msu1.sfc`, `forge_gt_msu1.msu` and `forge_gt_msu1-1.pcm`.
+2. Copy the whole folder to your flash cartridge's card, or anywhere on your
+   PC for an emulator with MSU-1 support, such as Mesen2.
+3. Start `forge_gt_msu1.sfc`.
+
+Keep the three files together, and if you rename one, rename all three the
+same way. START, A or B skips the film. If the cartridge has no MSU-1 or a
+file is missing, the game starts with the standard build's intro instead.
+It does the same on the earliest SNES consoles (CPU version 1), where the
+film's data transfers could freeze the console.
+
+**Bringing a career over.** Both builds use the same save format. Copy your
+save and give it the ROM's name: `forge_gt.srm` becomes `forge_gt_msu1.srm`.
 
 ## Features
 
@@ -118,10 +154,15 @@ The build runs on Linux. From the repository root:
 git clone https://github.com/jreinach-alt/sf-gt.git && cd sf-gt
 bash tools/setup.sh      # installs cc65, SDL2, Pillow and pytest, builds the Mesen2 core
 make forge_gt            # writes build/forge_gt.sfc (6,291,456 bytes)
+make forge_gt_msu1       # writes build/forge_gt_msu1.sfc, the enhanced build
 ```
 
-The build is deterministic. `make forge_gt` on the `v0.14.0` tag produces
-the release ROM byte for byte (md5 `5dd1abb51cd078ca8510eac52fef1b66`).
+The film and its soundtrack are too big for the repository. Take the `.msu`
+and `.pcm` files from the release and put them beside `forge_gt_msu1.sfc`.
+
+The build is deterministic. On the `v0.15.0` tag it produces the release ROMs
+byte for byte: `forge_gt.sfc` has md5 `30301c3ffba10d28f17b32e79c002153` and
+`forge_gt_msu1.sfc` has md5 `f4432e43a8e4392485e13f6528e53c02`.
 
 The game's tests (`tests/test_forge_gt_*.py`, `tests/test_fgt_*.py`) drive
 the ROM on a patched Mesen2 core; `vendor/mesen_patches/apply.sh` builds it.
@@ -130,7 +171,8 @@ the ROM on a patched Mesen2 core; `vendor/mesen_patches/apply.sh` builds it.
 
 The game is complete from the first race to the ending. It runs and saves on
 a real console: it has been played on a 1992 US (NTSC) Super NES through an
-FXPak Pro. PAL consoles and other flash carts have not been tested.
+FXPak Pro, intro film included. PAL consoles and other flash carts have not
+been tested.
 
 Other limits worth knowing:
 
@@ -142,9 +184,6 @@ Other limits worth knowing:
   frame or two.
 - Each career is kept as a single copy on the battery, so a power cut in the
   middle of a save can lose that career.
-
-- With a save from 0.13, the EVENTS page still shows your best finishing place
-  from the old circuit for the five events that have a new one.
 
 The full list is in the [design record](docs/fgt/design.md#8-known-limits).
 
@@ -169,13 +208,17 @@ A few things that make it tick:
   give the same race tick for tick.
 - **It's a 6 MB ExHiROM cartridge** so that each of the twelve track layouts can
   be its own full world.
+- **The intro film is 224 × 144 pixels in up to 256 colours at 30 pictures a
+  second**, streamed from the card through MSU-1. The film's last picture and
+  the title screen share the same pixels, so one turns into the other without
+  a cut. The standard ROM contains no film code.
 
 Where to read more:
 
 - [Design and engineering record](docs/fgt/design.md): what was built, why,
   and every measured number.
-- [Handoff notes](docs/fgt/HANDOFF.md): the state of the code and what each
-  build changed.
+- [The opening](docs/fgt/opening_spec.md): how the logo, the film and the title
+  screen are joined, to the pixel and to the beat.
 - [Audits](docs/audit/): independent reviews of each round of work.
 - [Art bible](docs/fgt/art_bible.md) and
   [sound design](assets/fgt_audio/README.md).
@@ -185,8 +228,8 @@ Code lives in `game/forge_gt/` and `engine/features/fgt_*`, tools in
 
 ## Credits and licence
 
-SUPERFORGE GT is an original game. Its cars, circuits and backdrops were
-modelled and rendered in Blender for it, and its music and sound effects
+SUPERFORGE GT is an original game. Its cars, circuits, backdrops and intro
+film were modelled and rendered in Blender for it, and its music and sound effects
 were written for it. Every instrument is synthesised from code; there is no
 recorded or ripped audio. No art, sample or melody comes from an existing
 game.
@@ -199,4 +242,6 @@ game.
   `tools/setup.sh` fetches and builds it; it is not part of the ROM.
 - Everything else vendored here is listed with its terms in [`NOTICE`](NOTICE).
 
-Built with the SuperForge kit. See [KIT.md](KIT.md).
+Built with [SuperForge](https://github.com/jreinach-alt/SuperForge), the kit
+and the chip demos. [KIT.md](KIT.md) describes the copy of the kit in this
+repository.
