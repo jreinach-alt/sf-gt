@@ -1408,3 +1408,16 @@ PAL; the rival-fade test red with the same assertion as on the base.
   its port without a name, one on channel 5, the list of CPU-bus names). A change
   to `allocator/schemas.py` or `no_literals.py` has to run `test_reg_gate.py`,
   `test_reg_ownership.py` and `test_no_literals.py`: 2 minutes, no emulator.
+
+
+## The opening: the arrival, audit-1 (2026-12-25)
+
+- **easy / MEDIUM: the film need not be sat through.** Every run of the arrival
+  played 40 s of film first: four minutes a run on a busy machine. Moving
+  `US_OT0` and `FV2_C_CLOCK0` back by the same frames at beat 11 and setting the
+  stream to RESYNC lands at beat 116 in seconds (try a second jump two frames
+  longer if the last picture comes up in buffer B). That made a press at every
+  frame of the arrival affordable, on both consoles.
+- **clunky / LOW: a `TICK: ok` note is for the next line that names something.**
+  An equate between the note and its label makes `tick-check` red
+  (`docs/audit/fgt-opening-arrival-audit-1.md`, F2).
