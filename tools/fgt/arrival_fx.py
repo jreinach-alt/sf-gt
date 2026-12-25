@@ -59,6 +59,7 @@ SUN_BLOCK = {(7, 2), (7, 3), (7, 4), (7, 5)}        # title_night.T_SUN's, of th
 SLOTS = [b for b in ((r, c) for r in range(8) for c in range(8)) if b not in SUN_BLOCK]
 HEAT = {4: .95, 5: .78, 6: .60, 7: .43, 2: .27, 0: .13, 3: 0.0}      # OBJ palettes, in the order a letter cools
 HOT = np.array([31, 30, 28])
+REACH = 32                                  # pixels from the beam's core that it lights, at most
 BEAM_X0 = 288                               # the beam's core on line 0, layer pixels
 BEAM_RGB = [(5, 4, 5), (14, 12, 11), (31, 29, 26)]   # colours 1..3: glow, light, core
 FLASH = [8, 8, 7, 6, 6, 5, 4, 3, 2, 2, 1]            # from beat 126, a level a frame
@@ -79,6 +80,11 @@ def reword(c):
     return c[..., 0] | c[..., 1] << 5 | c[..., 2] << 10
 
 
+def hot_of(v):
+    """how far to white-hot the logo is at flash level v."""
+    return .5 * (v / FLASH[0]) ** 1.3
+
+
 class Bank:
     """tiles, a flipped one shared."""
 
@@ -94,12 +100,20 @@ class Bank:
         return len(self.tiles) - 1, 0
 
 
+def last_of(region):
+    """the film picture the player stops on: the first that stands still and is in buffer A (an odd one)."""
+    k = (K.frame_of(K.TITLE_BEAT - 2, region) - K.frame_of(K.LOGO_BEATS, region) + 1) // 2
+    return k + 1 - k % 2
+
+
 def schedule(region):
     """a record a display frame from FIRST to beat 126: the bars' top and side
     left (lines, pixels), the beam's core on line 0 (signed)."""
     hz, end = K.HZ[region], K.frame_of(K.TITLE_BEAT, region)
     still = K.frame_of(K.TITLE_BEAT - 2, region)
-    shut, wide = still + 7, still + round(1.25 * K.BEAT * hz)
+    # the title's tiles are behind the picture six frames after the film's last one goes up
+    shut = K.frame_of(K.LOGO_BEATS, region) + 2 * last_of(region) + 7
+    wide = still + round(1.25 * K.BEAT * hz)
     run = end - wide                                    # the beam's frames
     out = []
     for f in range(shut, end):
@@ -298,7 +312,7 @@ def main():
             cg[o + 10:o + 12] = suns
     # after the hit: BG palette 0's logo entries, cooling (a row a frame)
     li = [i for i in range(1, 16) if int(pal[0, i]) in cols and i > 3]
-    flash = [reword(unword(pal[0, li]) + (HOT - unword(pal[0, li])) * .5 * (v / FLASH[0]) ** 1.3) for v in FLASH] + [pal[0, li]]
+    flash = [reword(unword(pal[0, li]) + (HOT - unword(pal[0, li])) * hot_of(v)) for v in FLASH] + [pal[0, li]]
 
     # ---- the beam ---------------------------------------------------------------------------
     yy, xx = np.mgrid[0:256, 0:512]
@@ -340,9 +354,7 @@ def main():
     sch = b""
     for g in ("ntsc", "pal"):
         shut, wide, end, rec = schedule(g)
-        still = K.frame_of(K.TITLE_BEAT - 2, g)
-        last = (still - K.frame_of(K.LOGO_BEATS, g) + 1) // 2
-        last += 1 - last % 2                            # buffer A's: an odd picture
+        last = last_of(g)
         R = g.upper()
         inc += [f"FGA_{R}_LAST = {last}       ; the film picture that stays",
                 f"FGA_{R}_OPEN = {shut}       ; the bars' first frame", f"FGA_{R}_BEAM = {wide}      ; the beam's",

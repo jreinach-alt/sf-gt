@@ -13,7 +13,7 @@ import subprocess
 
 import pytest
 
-from test_fgt_opening import (M, REG, REGION, ROM, STD, SUPERFORGE, TITLE, W, K, Run, V,  # noqa: F401
+from test_fgt_opening import (LAST, M, REG, REGION, ROM, STD, SUPERFORGE, TITLE, W, K, Run, V,  # noqa: F401
                               frame, np)
 
 CHECK = SUPERFORGE / "build" / "forge_gt_msu1_check.sfc"
@@ -65,7 +65,8 @@ IDLE = 1
 
 
 def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
-    """NO FAULTS after every picture but the last, which the title replaces.
+    """NO FAULTS after every picture but the last, which the title replaces (a whole
+    film: up to the one that stays, 1196 NTSC / 996 PAL).
     Three of the keys do nothing; held twice it says the same twice, and
     again after START, the menu and DRIVERS' way back to the title; the
     title's code and START work after it."""
@@ -80,6 +81,7 @@ def test_the_readout_after_a_whole_film_and_the_title_after_it(files, tmp_path):
         print("readout:", got)
         shown = int(got[2].split()[2])
         assert got[:2] == ["FILM CHECK: NO FAULTS", ""] and got[3:] == CLEAN, got
+        n = min(n, LAST + 1)                # (a whole film stops on the picture that stays)
         assert n - 1 <= shown <= n and got[2] == f"PICTURES SHOWN {shown} FLAG 0", got
         assert hold(r) == got, "held a second time it says something else"
 

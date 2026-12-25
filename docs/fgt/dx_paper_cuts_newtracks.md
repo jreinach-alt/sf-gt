@@ -1372,3 +1372,22 @@ PAL; the rival-fade test red with the same assertion as on the base.
   picture test**, which reads its answer from the same file. Break the player in
   a tree copy instead; three small ROMs took a few minutes
   (`docs/audit/fgt-opening-audit-2.md`, F3).
+
+## The opening: the arrival (2026-12-24)
+
+- **surprise / MEDIUM: `sm_hdma_shadow_clear` clears the channels too** in a
+  build with an INIDISP gate. That is right in a scene switch (forced blank,
+  HDMA off) and wrong on a lit screen: called while the last frame of the beam
+  was still to be drawn, it stopped the frame's window and clipped the logo at
+  x 200. Whole-screen captures of every frame showed it at once; nothing else
+  would have.
+- **surprise / MEDIUM: an overrun VBlank looks like a dim frame, not like
+  garbage.** Beat 126's VBlank ended on line 261; the frame came out grey with a
+  dark first line. Stamping the V counter at the start and the end of the hook
+  found it in one run.
+- **clunky / LOW: BG palette 0 of the title is not the logo's alone.** 48 cells
+  of the car use entries 10..15. A tool that recolours a "logo palette" has to
+  ask the picture, not the comment.
+- **clunky / LOW: a scene's DP is garbage until its enter has run**, and
+  `ES_SM_CTL` names the scene before that: a script that waits for the scene
+  alone reads noise as its state.

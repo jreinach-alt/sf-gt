@@ -1771,9 +1771,34 @@ picture:
   while TAD's loader runs and until the driver has cleared its echo buffer,
   and the console plays the cartridge's sound through it. The song is
   unpaused 2.784 s (its lead-in) before beat 126;
-- the title is cut to, settled: two black frames, its first whole one on beat
-  126's display frame. The evening's clock is set from the frame the song
-  started on (`fgev_on_song`).
+- the evening's clock is set from the frame the song started on
+  (`fgev_on_song`);
+- a press, and a film that is not standing on its last picture in time, cut to
+  the settled title: two black frames.
+
+**The arrival** (`game/forge_gt/msu1/arrival.inc`; data and its proof
+`tools/fgt/arrival_fx.py`). The film ends in the title's own picture without
+its logo, so the title takes over under it and the screen never goes dark:
+
+- the stream stops on the first still picture in buffer A (`op_seek` cuts the
+  count). Buffer B is free: a list of copies (`ar_list`) puts the title's tiles
+  there from ROM through the player's own three windows a frame (state
+  `FV2_ST_GUEST`), never more than VBlank's 5,120 B in one;
+- one VBlank changes BGMODE, maps, tile bases and all of CGRAM. The cells where
+  the logo will be have tiles without it, coloured from what is off the screen
+  (six entries of BG palette 0, the stars' in the sky palettes); the title's
+  tiles 0..255, still under buffer A, stand a second time over tiles the bars
+  hide;
+- the bars are the INIDISP gate's counts and window 1; when they are gone the
+  gate's HDMA channel carries WH1, the beam's edge, a line at a time;
+- the beam is BG3 (2bpp, 16x16 tiles) on the subscreen, added by colour math;
+  the logo is 58 sprites holding exactly its pixels, masked by window 1, each in
+  one of seven palettes by its distance behind the beam;
+- the tick that stages beat 126 runs the title's enter without its uploads and
+  registers (`title.asm live_far`) and makes it the running scene; that VBlank
+  (`live_nmi_far`) writes the picture's map with the logo, points BG2 at a second
+  copy of the sky's map, and sets the title's registers. The next four frames of
+  the flash send what the sprites and the beam stood on.
 
 With no chip, no usable `.msu` or no track, MAIN goes to the title scene and the
 intro above plays, frame for frame. `make forge_gt_msu1_check` is the console

@@ -6,7 +6,9 @@ SUPERFORGE GT's opening, the enhanced (MSU-1) build: logo -> film -> title
 The film here is a short synthetic pack (tools/fgt/opening_pack.py: picture 0
 the emblem, then lossless pictures; its last one holds until the title), so
 the sequence and its clock are the shipped ones and only the film's length is
-not. FGT_OPENING_PACK=<base> runs the same tests on <base>.msu / -1.pcm.
+not. It never stands on the title's picture, so the title is cut to; the
+arrival, which a whole film has, is test_fgt_opening_arrival.py's.
+FGT_OPENING_PACK=<base> runs the same tests on <base>.msu / -1.pcm.
 
 What is read: the screen (PNG), VRAM, CGRAM, OAM, the S-DSP's registers, and
 the write counts of the PPU's and the MSU-1's ports. A capture spends the
@@ -32,6 +34,7 @@ from PIL import Image  # noqa: E402
 import msu1_video8 as V  # noqa: E402
 import opening_pack as K  # noqa: E402
 import open_fx  # noqa: E402
+import arrival_fx  # noqa: E402
 import title_night as TN  # noqa: E402
 
 # opening_spec.md section 4's standard ROM, with the save fix merged beside this
@@ -46,6 +49,7 @@ TITLE, OPENING = 0, 3
 CLEAN_T = 125           # a settled-title frame with no sweep, glint or prompt
 PICTURES = 90
 BLACK_MAX = 2           # display frames of black between the film and the title
+LAST = arrival_fx.last_of(REGION)       # the film picture that stays: later ones are the same
 W, REG = M.SnesWorkRam, M.SnesRegister
 # the machine's ports, which no build places: the DSP's FLG, the PPU's OAMADD
 # and VMADD, the MSU-1's play control
@@ -146,6 +150,11 @@ class Run:
         if f > self.now():
             self.m.advance(f - self.now())
         return self
+
+
+def arrives(pack):
+    """does this film stand on the title's picture (the arrival), or is the title cut to?"""
+    return len(V.read_file(pack.with_suffix(".msu"))[REGION]) > LAST
 
 
 def lit(a):
@@ -270,7 +279,8 @@ def test_nothing_but_the_title_is_lit_when_it_arrives(pack, tmp_path, title_effe
         else:
             while not (r.scene() == TITLE and r.phase() == 0):
                 r.m.advance(1)
-        got = _title_frames(r)
+        # (after the arrival, from the end of its flash)
+        got = _title_frames(r, k0=14 if how == "the film's end" and arrives(pack) else 3)
     seen = 0
     for t, (a, u) in sorted(got.items()):
         if t not in effects:
@@ -382,7 +392,7 @@ def test_every_picture_goes_up_whole_in_order_on_its_frame(pack, tmp_path):
         r.beat0().to(film)
         chr_ = [r.at("ES_V_FV2_CHR_" + c, "opening") * 2 for c in "XYZ"]
         diag = r.at("ES_FV2_DIAG", "opening") & 0x1FFFF
-        n = min(len(recs), (end - film) // 2)
+        n = min(len(recs), (end - film) // 2, LAST + 1)
         vm = oa = want = None
         for f in range(film, film + 2 * n):
             k = (f - film) // 2
@@ -436,7 +446,8 @@ def test_one_wrong_picture_on_the_screen_is_seen(pack, tmp_path, plant):
 
 # --- O3: the title on beat 126 ---------------------------------------------------------------
 def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
-    """Every display frame round beat 126, captured: the film's last picture,
+    """Every display frame round beat 126, captured: (after the arrival never a
+    black one; its frames are test_fgt_opening_arrival.py's) the film's last picture,
     at most BLACK_MAX black frames, then the title, whole on its first frame
     (the next frame changes nothing but the prompt's glow), on beat 126's
     display frame +-1. The song's first note (a voice's envelope) comes its
@@ -454,12 +465,16 @@ def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
         r.to(due - 12)
         seq = [(r.now(), r.shot()) for _ in range(24)]
         black = [f for f, a in seq if not lit(a).any()]
-        first = black[-1] + 1
-        assert black == list(range(black[0], first)) and len(black) <= BLACK_MAX, black
+        if arrives(pack):
+            assert not black, black
+            first = due
+        else:
+            first = black[-1] + 1
+            assert black == list(range(black[0], first)) and len(black) <= BLACK_MAX, black
         assert abs(first - due) <= 1, (first, due)
         t = {f: a for f, a in seq}
         ys, _ = np.nonzero((t[first] != t[first + 1]).any(2))
-        assert len(ys) < 600 and (not len(ys) or (ys.min() >= 160 and ys.max() <= 182)), \
+        assert arrives(pack) or len(ys) < 600 and (not len(ys) or (ys.min() >= 160 and ys.max() <= 182)), \
             "the title's first frame is not the whole title"
         # the evening's clock, read back to its unit 0 (a unit a frame on NTSC,
         # 3681 in 3063 frames on PAL: fgt_evening.asm)
@@ -475,16 +490,16 @@ def test_the_title_and_its_hook_land_on_beat_126(pack, tmp_path):
 # --- O4: the last picture and the title line up ------------------------------------------------
 @pytest.mark.skipif(not os.environ.get("FGT_OPENING_PACK"), reason="needs the film (FGT_OPENING_PACK)")
 def test_the_films_last_picture_is_the_titles_own_framing(pack, tmp_path):
-    """Two captures of one run: the film's last picture, and the title's first
-    frame. Under the logo (screen lines 92..183, columns 16..239: the car, its
+    """Two captures of one run: the film's last picture, and the title after
+    its flash. Under the logo (screen lines 92..183, columns 16..239: the car, its
     wheels, the lit line, the road) the title fits the film best with no shift
     at all, over every shift of up to 4 px each way, and round the front wheel
     alone too."""
     due = frame(K.TITLE_BEAT)
     with Run(pack, tmp_path) as r:
-        r.beat0().to(due - BLACK_MAX - 3)
+        r.beat0().to(frame(K.TITLE_BEAT - 2) + 1)
         film = r.shot().astype(float).mean(2)
-        r.to(due)
+        r.to(due + 14)                      # (the flash is over)
         title = r.shot().astype(float).mean(2)
     assert film[92:184, 16:240].max() > 40 and not film[184:].any(), "no film picture"
 
