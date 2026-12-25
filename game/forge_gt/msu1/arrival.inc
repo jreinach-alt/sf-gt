@@ -317,10 +317,11 @@ ar_change:
     sta a:$212C                         ; TM: BG1, BG2
     rts
 
+AR_FULL  = 400                          ; a core this far left: no beam yet
+
 ; --- ar_tick: the arrival's frame US_OI ----------------------------------------------
 ; TICK: ok — display frames, each region's own list (tools/fgt/arrival_fx.py schedule)
 ; In/out A16 I16. C set: the title is on (the scene has changed): the tick ends.
-AR_FULL  = 400                          ; a core this far left: no beam yet
 ar_tick:
     .a16
     .i16

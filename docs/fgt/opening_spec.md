@@ -69,6 +69,10 @@ The arrival comes out of the film's last pictures, never after beat 126.
 - A film that is not standing there in time (a cartridge that lost it, a film
   that is too short) has no arrival: the title is cut to on beat 126, after at
   most two black frames.
+- The same cut follows if the player had to skip an odd number of pictures
+  anywhere in the film (a cartridge that fell behind): the last picture then
+  stands in the other buffer, which the arrival does not start from. Known and
+  accepted for v0.15.0 (`docs/audit/fgt-opening-arrival-audit-1.md`, F1).
 - The evening's sun is not in the crop; the beam brings it.
 
 ## 4. The two builds
