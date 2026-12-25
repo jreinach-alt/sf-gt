@@ -91,7 +91,7 @@ AR_WINDOW
 .macro AR_SEND src, ofs, vram, bytes
     ldx #(vram)
     stx a:$2116
-    ldx #.loword(src + ofs)
+    ldx #.loword(src + ofs)             ; FAR-LINT: ok — a DMA source; its bank goes to A1B below
     stx a:AL_REGS + 2
     lda #^src
     sta a:AL_REGS + 4
@@ -159,7 +159,7 @@ ar_begin:
     cmp z:US_OI                         ; the bars' first frame: too late?
     beq @b_out
     bcc @b_out
-    lda #.loword(ar_list)
+    lda #.loword(ar_list)               ; FAR-LINT: ok — ar_window reads it long, from AR_REC
     sta z:US_OAR
     stz z:US_OARM
     jsl fgtt_clear_l                    ; (the list sends the text's surface, blank)
@@ -281,7 +281,7 @@ ar_change:
     .a8
     .i16
     stz a:$2121
-    ldx #.loword(ar_cg_bin)
+    ldx #.loword(ar_cg_bin)             ; FAR-LINT: ok — a DMA source; its bank goes to A1B below
     stx a:FV2_BC_REGS + 2
     lda #^ar_cg_bin
     sta a:FV2_BC_REGS + 4
@@ -387,7 +387,7 @@ ar_tick:
 @cut:
     .a16
     .i16
-    jsr op_leave_near                   ; (never seen: a cartridge that lost whole
+    jsl op_leave                        ; (never seen: a cartridge that lost whole
     sec                                 ; frames of the arrival)
     rts
 
@@ -674,12 +674,9 @@ live_nmi_far:
     .i16
     asl
     tax
-    lda f:@steps - 2, x
-    dec a
-    pha                                 ; WIDTH-RISK: a jump, pushed A16 (2 B)
-    sep #$20                            ; and taken by the rts
+    sep #$20                            ; (every step is entered A8)
     .a8
-    rts
+    jmp (@steps - 2, x)                 ; (the table is read from this bank)
 @steps:
     .word .loword(@first), .loword(@moon), .loword(@stars), .loword(@more), .loword(@pal), .loword(@light)
 @steps_end:

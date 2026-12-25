@@ -363,18 +363,6 @@ op_leave:
     jsl to_title_l
     rtl
 
-; op_leave_near: op_leave, from a jsr. In/out A16 I16.
-op_leave_near:
-    .a16
-    .i16
-    phk                                 ; (it ends in an rtl)
-    jsr op_leave_far
-    rts
-op_leave_far:
-    .a16
-    .i16
-    jmp op_leave
-
 ; op_song: the title's song starts, if the driver has room for the command
 ; (then US_OSONG = 1, and US_OPENT the VBlank count of it). In/out A16 I16.
 op_song:

@@ -283,13 +283,34 @@ def test_a_film_that_does_not_stand_is_cut_to_the_title(film, tmp_path):
         assert r.scene() == TITLE and lit(r.shot())[:40].any()
 
 
+def test_an_arrival_that_loses_its_copies_is_cut_to_the_title(film, tmp_path):
+    """The copying stopped just after the bars began to open: the picture stays,
+    no beam and no half-made logo, and the settled title is up within three
+    frames of beat 126."""
+    with Run(film, tmp_path) as r:
+        r.beat0().to(SHUT + 2)
+        r.m.write_bytes(W, r.at("ES_FV2_STATE", "opening") & 0x1FFFF, (1).to_bytes(2, "little"))
+        r.to(WIDE + 1)
+        a = r.shot()
+        assert lit(a)[:8].any() and lit(a)[216:].any(), "the bars did not open"
+        r.to(END - 1)
+        assert (r.shot() == a).all(), "the picture changed"
+        r.to(END + 3)
+        assert r.scene() == TITLE and lit(r.shot())[:40].any()
+        _, _, u, b = settled(r)
+        data = TN.build(ASSETS)
+        bad = min(int(((b.astype(int) >> 3) != TN.screen(data, v)).any(2).sum()) for v in (u, u - 1))
+        assert not bad, f"{bad} pixels differ from the title picture"
+
+
 @pytest.mark.skipif(REGION == "pal", reason="this is the PAL half")
 @pytest.mark.parametrize("test", [
     "test_every_frame_from_the_film_to_the_title", "test_a_black_frame_is_seen",
     "test_a_logo_a_frame_early_is_seen", "test_the_title_it_leaves_is_a_skips",
     "test_the_evening_after_it_is_a_skips",
     "test_a_press_in_the_arrival_goes_to_the_settled_title",
-    "test_a_film_that_does_not_stand_is_cut_to_the_title"])
+    "test_a_film_that_does_not_stand_is_cut_to_the_title",
+    "test_an_arrival_that_loses_its_copies_is_cut_to_the_title"])
 def test_pal(test):
     r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
                         f"{__file__}::{test}"], cwd=SUPERFORGE, text=True, capture_output=True,
