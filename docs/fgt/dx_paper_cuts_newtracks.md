@@ -1391,3 +1391,14 @@ PAL; the rival-fade test red with the same assertion as on the base.
 - **clunky / LOW: a scene's DP is garbage until its enter has run**, and
   `ES_SM_CTL` names the scene before that: a script that waits for the scene
   alone reads noise as its state.
+- **surprise / MEDIUM: a failed `cd` ran a patch in the wrong tree.** A script
+  meant for a scratch worktree that no longer existed carried on in the real one,
+  detached its HEAD and patched two sources. Nothing was lost. Scripts that patch
+  start with `cd X || exit 1` and check `$PWD`.
+- **clunky / LOW: the front-end modules run `make` themselves**, so editing a
+  source while one runs changes its ROM under it. Its guard says so plainly; edit
+  and measure in a plain copy of the tree instead.
+- **surprise / LOW: how late is late?** Builds with a delay put in on purpose
+  showed that an overrun on the hit costs one frame, and an overrun while tiles
+  are copied costs a broken strip for as long as they are shown. The copying after
+  the change now ends 15 lines early; it had ended 4 early for no reason.

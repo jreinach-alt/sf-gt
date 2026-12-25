@@ -35,10 +35,11 @@ def still_record(seq):
     """title_bare.png's window, exact, as a film record."""
     w = A.words(np.asarray(Image.open(SRC / "title_bare.png").convert("RGB")))[40:184, 16:240]
     cols = np.unique(w[w != 0])
-    assert len(cols) <= 255 and (w != 0).all()
+    assert len(cols) <= 255
     pal = np.zeros(256, "<u2")
     pal[0], pal[1:1 + len(cols)] = seq, cols
-    return V.pack_tiles((np.searchsorted(cols, w) + 1).astype(np.uint8)) + pal.tobytes()
+    idx = np.where(w == 0, 0, np.searchsorted(cols, w) + 1)     # (index 0 is black on the screen, whatever its word)
+    return V.pack_tiles(idx.astype(np.uint8)) + pal.tobytes()
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +55,7 @@ def film(built, tmp_path_factory):
     few, at, out = V.read_file(d / "gt.msu"), V.P1_BYTES + V.P2_BYTES, {}
     for g in ("ntsc", "pal"):
         n = V.frames_for(K.PICTURES * 2 / K.HZ["ntsc"], K.HZ[g]) if g == "pal" else K.PICTURES
-        x = [few[g][0]] + [few[g][1 + k % 9] for k in range(n - 1 - STILL[g])]
+        x = [few[g][0]] + [few[g][1 + k % (len(few[g]) - 1)] for k in range(n - 1 - STILL[g])]
         out[g] = [r[:at] + k.to_bytes(2, "little") + r[at + 2:] for k, r in enumerate(x)]
         out[g] += [still_record(k) for k in range(len(x), n)]
     V.write_file(d / "gt.msu", out["ntsc"], out["pal"])
