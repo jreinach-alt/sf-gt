@@ -1,90 +1,59 @@
 # Changelog
 
-Each release has its ROMs attached on the
-[releases page](https://github.com/jreinach-alt/sf-gt/releases). Dates are
-when that build was made.
+Download any version from the
+[releases page](https://github.com/jreinach-alt/sf-gt/releases).
 
 ## v0.15.0 (2026-12-25)
 
-- **Two builds from now on.** The standard build is the game as before, for
-  any SNES. The new enhanced build is the same game with an intro film, for
-  cartridges and emulators with MSU-1.
-- **The intro film** (enhanced build): the SuperForge emblem becomes the wheel
-  of a car, a 40-second race follows with its own soundtrack, and the last
-  shot opens up into the title screen as the title song starts. START, A or B
-  skips it. The earliest SNES consoles (CPU version 1) get the standard intro
-  instead, because the film's data transfers could freeze them.
-- Softer music in the garage and on the results screen, and four softer
-  victory tunes. The notes are the same; the lead instruments are rounder and
-  quieter.
-- The EVENTS page no longer shows a best finishing place from a circuit that
-  0.14 replaced.
-- `tools/setup.sh` now installs numpy, which the build needs. On a new machine
-  `make forge_gt` failed without it.
+- **An intro film.** The new enhanced version opens with a 40-second film that
+  runs straight into the title screen. It needs a flashcart or emulator with
+  MSU-1. The game itself is the same in both versions.
+- Softer music in the garage, on the results screen and when you win.
+- The EVENTS page no longer shows old results for circuits that 0.14 replaced.
+- Building from source works on a fresh machine again.
 
-**Saves.** Careers from 0.14 carry over to both builds. A save file must have
-the same name as its ROM: to use yours with the enhanced build, copy
-`forge_gt.srm` to `forge_gt_msu1.srm`.
+**Saves** from 0.14 carry over. For the enhanced version, copy `forge_gt.srm` and
+name the copy `forge_gt_msu1.srm`.
 
 ## v0.14.0 (2026-12-22)
 
-- Five new circuits replace the second visits to five of the old ones, each
-  with its own song:
-  - RUNWAY 27, an airport course with cones you can knock over
+- Five new circuits, each with its own song:
+  - RUNWAY 27, an airport course with cones to knock over
   - ICE MIRROR, a frozen lake with very little grip
   - MAPLE KNOT, a twisting autumn road
   - GREYWALL DAM, a road over open water that you can fall into
   - SEVEN ARCHES, cobbled streets through an old town
-- GRAND CIRCUIT's second visit is still the circuit run backwards.
-- A new song for NEON HARBOR. The old one stays in the MUSIC TEST.
-- The title screen now goes through an evening in step with its song: the
-  sun sets, stars come out, the moon rises, and dawn comes round to sunset
-  again, while a high-speed train passes behind the car.
-- You can hear rival cars as they come near and go by.
-- The track and sky now meet in haze instead of a hard band.
-- After the flag, your car follows the road instead of drifting into walls.
-  Rivals pushed into walls or water recover.
-- B on the first menu asks whether you want to go back to the title.
+- A new song for NEON HARBOR. The old one is still in the MUSIC TEST.
+- A livelier title screen. Leave it running for a while.
+- You can hear rivals as they go by.
+- Haze where the track meets the sky, instead of a hard line.
+- Your car follows the road after the flag instead of drifting into walls.
+- Rivals pushed into walls or water now recover.
+- B on the first menu takes you back to the title.
 
-**Saves from 0.13.** Your whole career carries over: money, cars, parts and
-events. Rename the save file to match the new ROM, or the game starts empty.
-Records and best laps start fresh on the five new circuits and are kept on
-the others. The EVENTS page still shows your best finishing place from the
-old circuit for those five events. Keep a copy of your save if you may go
-back to 0.13: it resets some records when it loads a newer save.
+**Saves** from 0.13 carry over. Rename the save file to match the new ROM. The
+five new circuits start with fresh records. Going back to 0.13 resets some
+records, so keep a copy.
 
 ## v0.13.0 (2026-12-07)
 
-- Three new race songs, each with its own win and lose sting: a J-pop song
-  for SAKURA RING, 1960s-style guitar pop for PINE RIDGE, and dark
-  synth-pop for NEON HARBOR.
-- A new title song.
-- Smoother music between screens: the music now fades out over about
-  three-quarters of a second before the screen fades, and a LOADING card
-  with the intro's purple lines covers the wait while new instruments load.
-  START on the title plays its sound first, then the music fades.
-- Course records are now kept for every difficulty level, from NORMAL to
-  MAX 9X. The preset records are set just under the leading rival's real
-  lap time at that level, so beating a rival no longer sets a record by
-  accident. Records you set in earlier versions carry over wherever they
-  beat the new preset for their level.
-- A MUSIC TEST in the debug menu plays every song and sting.
+- New race songs for SAKURA RING (J-pop), PINE RIDGE (1960s guitar pop) and NEON
+  HARBOR (dark synth-pop), and a new title song.
+- Music fades out between screens, with a LOADING card while the next song loads.
+- Course records for every difficulty level. The records to beat are tougher, and
+  yours carry over if they're faster.
+- A MUSIC TEST in the debug menu plays every song.
 
 ## v0.12.0 (2026-12-03)
 
-- Every song now plays on a new set of instruments, synthesised for the
-  game, and the six race songs were re-arranged around them, each with its
-  own win and lose sting.
-- The screen stays dark for a moment longer when the menus change music, so
-  menu sounds play straight away.
-- RESTART RACE brings the race music back the way it did before.
+- New instruments for every song, and new arrangements of the six race songs.
+- Menu sounds no longer lag when the music changes.
+- RESTART RACE brings the race music back properly.
 
 ## v0.11.1 (2026-11-28)
 
-- Rivals no longer get stuck queueing behind a car that has stopped on the
-  track; they find a way round.
-- Cheaper decision-making for the rivals, so busy moments in a race leave
-  more of each frame to spare.
+- Rivals find a way round a stopped car instead of queueing behind it.
+- Smoother racing in busy moments.
 
 ## v0.11.0 (2026-11-27)
 
@@ -103,9 +72,8 @@ back to 0.13: it resets some records when it loads a newer save.
   walled chicane on NEON HARBOR's waterfront, a second dirt run at RED MESA,
   a second bus-stop at SAKURA RING, and GRAND CIRCUIT run in reverse for the
   Grand Final.
-- Each revisit keeps its own course record and personal best. Existing
-  careers carry over.
-- The SPARRA RS driver has his arms and steering wheel back.
+- Each revisit keeps its own records. Existing careers carry over.
+- The SPARRA RS driver has arms and a steering wheel again.
 
 ## v0.9.0 (2026-11-23)
 
@@ -113,8 +81,7 @@ back to 0.13: it resets some records when it loads a newer save.
 - Rubber-banding: a rival far ahead of you eases off, so one mistake no
   longer costs the whole race. It is milder on HARD and off on MAX.
 - New careers use MPH on NTSC consoles and KM/H on PAL. The SPARRA RS
-  driver sits on the left in MPH and on the right in KM/H (for now without
-  his arms).
+  driver sits on the left in MPH and on the right in KM/H.
 - The title car's bonnet reads cleanly on a TV.
 - Rivals steer round your car if you stop or crawl on the track.
 
@@ -167,7 +134,7 @@ back to 0.13: it resets some records when it loads a newer save.
   light for a boost.
 - NORMAL and HARD difficulty.
 - The grid order follows your last finish.
-- A rival held up behind a slower one now asks to be let by.
+- Rivals stuck behind a slower one now ask to be let by.
 - NEON HARBOR's rivals go all out, and its Dog-Leg is longer.
 - Weights in pounds when the speed is in MPH.
 - A debug code on the title screen opens a test session with every event
