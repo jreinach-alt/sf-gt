@@ -127,10 +127,11 @@ fi
 echo "2. Checking Python dependencies..."
 PYTHON_PKGS_NEEDED=""
 python3 -c "from PIL import Image" >/dev/null 2>&1 || PYTHON_PKGS_NEEDED="Pillow"
+python3 -c "import numpy" >/dev/null 2>&1 || PYTHON_PKGS_NEEDED="$PYTHON_PKGS_NEEDED numpy"
 python3 -c "import pytest" >/dev/null 2>&1 || PYTHON_PKGS_NEEDED="$PYTHON_PKGS_NEEDED pytest"
 python3 -c "import xdist" >/dev/null 2>&1 || PYTHON_PKGS_NEEDED="$PYTHON_PKGS_NEEDED pytest-xdist"
 if [ -z "$PYTHON_PKGS_NEEDED" ]; then
-    pass "Pillow + pytest + pytest-xdist already installed"
+    pass "Pillow + numpy + pytest + pytest-xdist already installed"
 else
     echo "  Installing: $PYTHON_PKGS_NEEDED..."
     if retry_cmd "pip install" pip install --quiet $PYTHON_PKGS_NEEDED; then

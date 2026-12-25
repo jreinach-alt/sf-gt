@@ -1,5 +1,10 @@
 # SUPERFORGE GT — handoff (updated 2026-12-07, int29 = v0.13.0: NEON HARBOR's dark synth-pop race song)
 
+> **Working notes, kept as history.** These were written for whoever worked on the
+> game next, while it was in private branches: the branch names, paths and "nothing
+> is pushed" below describe that time. For what the game is now, read the README and
+> [`design.md`](design.md).
+
 For whoever picks this up next: the state, what is verified and what is not,
 and the open items in the order I would take them. Round 2 (the gameplay
 round) closed with this file; round 3 (the owner's second requests: the
@@ -23,7 +28,7 @@ bests and course records (§2 "Lap times", §3, §4, §5).
 ## 2. What the game is now
 
 **Tested on real hardware** (2026-11-22). The owner has played the game on
-his own 1992 US (NTSC) Super NES and reports that it "performs great". It is
+their own 1992 US (NTSC) Super NES and reports that it "performs great". It is
 the first report from a real console. Everything in §3 was measured on the
 emulator.
 

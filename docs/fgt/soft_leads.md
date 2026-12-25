@@ -1,7 +1,7 @@
 # Softer leads: is any of GT's music too shrill? (2026-12-23)
 
-The owner was getting close to making SUPERFORGE GT public and asked whether
-any of its music would sound shrill to a typical listener. The title and the garage/menu themes mattered most. This page holds what was
+Before SUPERFORGE GT goes out more widely: would any of its music sound shrill
+to a typical listener? The title and the garage/menu themes mattered most. This page holds what was
 measured, what changed and what was left alone.
 
 ## How it was measured

@@ -1,5 +1,9 @@
 # Jam standing
 
+> About the kit's small library games, not about SUPERFORGE GT. GT is a 6 MB
+> cartridge with battery saves, and it has been played on a real console; the
+> library games are 512 KB and have not been.
+
 Where this kit stands against the SNES DEV Game Jam 2026's technical
 restrictions, rule by rule, with the in-tree evidence for each.
 

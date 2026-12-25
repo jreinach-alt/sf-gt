@@ -899,7 +899,7 @@ built. It was used for technique only; no note of any analysed piece is used.
   in `lose`.
 - **The front of the note** (what the reference taught us). The owner's note
   on the round leads was that the front of the note still wanted softening,
-  and he pointed at the lead of a reference racing soundtrack of the period:
+  and they pointed at the lead of a reference racing soundtrack of the period:
   reference track A (its title theme) and reference track B. Both use ONE
   lead sample, and it was measured — the sample statically, single notes of
   it on the S-DSP emulator, and both tracks played from their snapshots with

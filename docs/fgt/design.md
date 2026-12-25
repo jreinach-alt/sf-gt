@@ -13,7 +13,7 @@ This file says what was built, why it is shaped the way it is, and what was
 measured. The art contracts are in [`art_bible.md`](art_bible.md); the sound
 design is in [`assets/fgt_audio/README.md`](../../assets/fgt_audio/README.md).
 
-**Tested on real hardware.** The owner has played the game on his own 1992
+**Tested on real hardware.** The owner has played the game on their own 1992
 US (NTSC) Super NES console and reports that it "performs great" (2026-11-22).
 Everything else in this record was measured on the emulator.
 
@@ -1482,7 +1482,7 @@ are outside colour math, so a far car is not fogged.
 
 **The seam haze** (playtest 1, the owner: "a flat single background color
 here when this should be a using color math to create a fog towards white";
-branch `claude/fgt-nt-horizon`). The band he saw was the panorama's own
+branch `claude/fgt-nt-horizon`). The band they saw was the panorama's own
 far-ground strip: 2–9 lines of one paint colour (the floor's far edge
 colour) under the scenery, outside colour math. The floor (Mode 7, lines
 72+) and the sky (Mode 1, BG2) never share a scanline, so they cannot be
