@@ -1402,3 +1402,9 @@ PAL; the rival-fade test red with the same assertion as on the base.
   showed that an overrun on the hit costs one frame, and an overrun while tiles
   are copied costs a broken strip for as long as they are shown. The copying after
   the change now ends 15 lines early; it had ended 4 early for no reason.
+- **clunky / MEDIUM: six register-gate tests had been red since the film player
+  came in**, and that lane did not report them. Naming WRIO, JOYSER and MSU1 and
+  refusing GP-DMA on channel 5 made exact pins stale (a fixture that used WRIO as
+  its port without a name, one on channel 5, the list of CPU-bus names). A change
+  to `allocator/schemas.py` or `no_literals.py` has to run `test_reg_gate.py`,
+  `test_reg_ownership.py` and `test_no_literals.py`: 2 minutes, no emulator.

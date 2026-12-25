@@ -304,15 +304,16 @@ def test_every_transfer_target_in_the_tree_is_b_bus_addressable():
             assert not off, f"{f.name}/{c.name} targets {off} off the B bus"
 
 
-def test_cpu_bus_names_are_exactly_the_three_we_intend():
+def test_cpu_bus_names_are_exactly_the_ones_we_intend():
     """A new CPU-bus name is a design decision (it needs the ALU-style
     aliasing analysis), so it should not arrive unnoticed.
 
     The tripwire fired at the 2026-08-14 sweep-tail landing, exactly as
     designed: HVIRQ arrived WITH the spanned-name analysis in schemas.py's
-    comment block, and this pin is the acknowledgment."""
+    comment block, and this pin is the acknowledgment. JOYSER, MSU1 and WRIO
+    came with the film player (msu1, msu1_fmv2), each with its own there."""
     cpu_bus = sorted(set(REGISTER_FOOTPRINT) - set(B_BUS_REGISTERS))
-    assert cpu_bus == ["ALU", "HVIRQ", "NMITIMEN"]
+    assert cpu_bus == ["ALU", "HVIRQ", "JOYSER", "MSU1", "NMITIMEN", "WRIO"]
 
 
 def test_alu_is_one_name_not_a_multiplier_and_a_divider():

@@ -2938,7 +2938,7 @@ def _reg_verdict(path: Path, port: int, kind: str, info,
         # Note the settlement's own worked example ($4016/$4017, serial
         # joypad) can never reach this branch: it is outside `io_allowed`, so
         # the ADDRESS rule refuses it first. 568 unnamed ports do live inside
-        # the window — $4201 WRIO, the $4207-$420A timers, the $213x/$421x
+        # the window — $420D MEMSEL, the $4207-$420A timers, the $213x/$421x
         # read ports.
         return (f"CPU write to ${port:04X}, which has no REGISTER_FOOTPRINT "
                 f"name — so no claim can describe it and this write is "
@@ -2946,7 +2946,7 @@ def _reg_verdict(path: Path, port: int, kind: str, info,
                 f"{ctx.label} cannot declare it as things stand. Add the name "
                 f"to `REGISTER_FOOTPRINT` first, then declare it — or "
                 f"suppress with `; REG-LINT: ok — <reason>` if the port is "
-                f"deliberately unowned (e.g. $4201 WRIO, or the $4207-$420A "
+                f"deliberately unowned (e.g. $420D MEMSEL, or the $4207-$420A "
                 f"timer ports, which no claim class describes yet) "
                 "")
     names = "/".join(sorted(port_names[port]))
