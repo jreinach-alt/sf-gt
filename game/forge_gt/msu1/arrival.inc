@@ -88,6 +88,26 @@ AR_WINDOW
     AR_COPY ::fgt_ui_title_chr_bin, (tile) * 32, AR_VBG + (at) * 16, (n) * 32
 .endmacro
 
+.macro AR_SEND src, ofs, vram, bytes
+    ldx #(vram)
+    stx a:$2116
+    ldx #.loword(src + ofs)
+    stx a:AL_REGS + 2
+    lda #^src
+    sta a:AL_REGS + 4
+    ldx #(bytes)
+    stx a:AL_REGS + 5
+    lda #(1 << ::title::ES_H_FGT_TIQ_CH)
+    sta a:$420B
+.endmacro
+.macro AR_WHEN what                     ; A = FGA_<region>_<what>
+    lda #.ident(.concat("FGA_NTSC_", what))
+    ldx z:ES_RGN_PAL
+    beq :+
+    lda #.ident(.concat("FGA_PAL_", what))
+:   .a16
+    .i16
+.endmacro
 ar_list:
     ; ---- while the film's picture is up: all its buffer A does not hold -------
     AR_COPY ::fgt_ui_title_chr_bin, 256 * 32, AR_VBG + 256 * 16, (896 - 256) * 32
@@ -127,18 +147,18 @@ ar_begin:
     .i16
     lda z:ES_FV2_STATE
     cmp #FV2_ST_DONE
-    bne @out
+    bne @b_out
     ldx #6
     jsr op_when                         ; the picture to stand on
     cmp z:ES_FV2_SHOWN
-    bne @out
+    bne @b_out
     lda z:ES_FV2_FRONT
-    bne @out
+    bne @b_out
     ldx #8
     jsr op_when
     cmp z:US_OI                         ; the bars' first frame: too late?
-    beq @out
-    bcc @out
+    beq @b_out
+    bcc @b_out
     lda #.loword(ar_list)
     sta z:US_OAR
     stz z:US_OARM
@@ -147,7 +167,7 @@ ar_begin:
     sta z:ES_FV2_STATE                  ; its windows are ar_window's
     lda #OP_S_ARRIVE
     sta z:US_OST
-@out:
+@b_out:
     .a16
     .i16
     rts
@@ -165,7 +185,7 @@ ar_window:
     .i16
     lda z:US_OARM
     and #AR_M_END
-    bne @out
+    bne @w_out
     lda z:ES_FV2_WIN
     cmp #1
     beq @go
@@ -173,12 +193,12 @@ ar_window:
     bne :+
     FV2_VLINE                           ; the top band: time for a whole window?
     cmp #FV2_VLATE(AR_ROOM)
-    bcs @out                            ; (no: the next one takes it)
+    bcs @w_out                            ; (no: the next one takes it)
 :   .a8
     .i16
     lda z:US_OARM
     and #AR_M_VBL
-    bne @out
+    bne @w_out
 @go:
     .a8
     .i16
@@ -190,7 +210,7 @@ ar_window:
     beq @mode
     lda z:ES_FV2_WIN
     cmp #1
-    bne @out                            ; the change is VBlank's
+    bne @w_out                            ; the change is VBlank's
     jsr ar_change
     lda #AR_M_CHG
     bra @mark
@@ -216,7 +236,7 @@ ar_window:
     sta z:US_OAR
     sep #$20
     .a8
-@out:
+@w_out:
     .a8
     .i16
     rts
@@ -300,14 +320,6 @@ ar_change:
 ; --- ar_tick: the arrival's frame US_OI ----------------------------------------------
 ; TICK: ok — display frames, each region's own list (tools/fgt/arrival_fx.py schedule)
 ; In/out A16 I16. C set: the title is on (the scene has changed): the tick ends.
-.macro AR_WHEN what                     ; A = FGA_<region>_<what>
-    lda #.ident(.concat("FGA_NTSC_", what))
-    ldx z:ES_RGN_PAL
-    beq :+
-    lda #.ident(.concat("FGA_PAL_", what))
-:   .a16
-    .i16
-.endmacro
 AR_FULL  = 400                          ; a core this far left: no beam yet
 ar_tick:
     .a16
@@ -318,7 +330,7 @@ ar_tick:
     sec
     sbc 1, s
     plx                                 ; WIDTH-RISK: pulled I16
-    bcc @out
+    bcc @t_out
     cmp #(FGA_PAL_REC / 4)              ; (NTSC's records; PAL has fewer)
     bcs @last
     ldx z:ES_RGN_PAL
@@ -333,7 +345,7 @@ ar_tick:
     tax
     lda z:US_OARM
     and #AR_M_VBL
-    beq @out                            ; (not all there yet: the bars wait)
+    beq @t_out                            ; (not all there yet: the bars wait)
     lda f:ar_sch_bin, x
     sta z:US_OBAR
     lda f:ar_sch_bin + 2, x
@@ -344,14 +356,14 @@ ar_tick:
     beq @stage
     lda z:US_OARM
     and #AR_M_END
-    beq @out
+    beq @t_out
     jsr ar_logo
     lda #(OP_N_BARS | OP_N_BEAM)
 @stage:
     .a16
     .i16
     tsb z:US_ONMI
-@out:
+@t_out:
     .a16
     .i16
     clc
@@ -640,18 +652,6 @@ ar_off:
 ; next four send what the sprites, the beam and the first one's sky map stood
 ; on: the moon's tiles, the stars', two of the effects' palettes; then the
 ; train's places are blanked, as after the intro. WIDTH-RISK: entered and left A8 I16.
-.macro AR_SEND src, ofs, vram, bytes
-    ldx #(vram)
-    stx a:$2116
-    ldx #.loword(src + ofs)
-    stx a:AL_REGS + 2
-    lda #^src
-    sta a:AL_REGS + 4
-    ldx #(bytes)
-    stx a:AL_REGS + 5
-    lda #(1 << ::title::ES_H_FGT_TIQ_CH)
-    sta a:$420B
-.endmacro
 AL_REGS  = $4300 + ::title::ES_H_FGT_TIQ_CH * 16
 AL_MOON  = AR_VOBJ2 + ::FGEV_T_MOON * 16
 live_nmi_far:

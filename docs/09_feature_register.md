@@ -715,7 +715,7 @@ Generated from the tree by `tools/gen_register.py`; `make register` fails when t
 | `fgt_game_rom` | **blob** | unused | `rom` | &mdash; |
 | `fgt_hud` | **consumer** | unused | `cgram`&times;2, `oam`&times;2, `dp`, `wram`, `dma_init` | `fgt_text`, `fgt_text_bg`, `fgt_race`, `fgt_cars`, `oam_sprites`, `fgt_ui_rom`, `fgt_tracks` |
 | `fgt_msu1_rom` | **blob** | unused | `rom` | &mdash; |
-| `fgt_open` | **game_logic** | unused | `vram`, `oam`, `dma_init`, `reg` | `msu1_fmv2`, `fgt_ui_rom` |
+| `fgt_open` | **game_logic** | unused | `vram`, `oam`&times;2, `dma_init`, `reg` | `msu1_fmv2`, `fgt_ui_rom` |
 | `fgt_persp` | **feature** | unused | `dp`&times;2, `wram`, `hdma`&times;2, `reg` | `fgt_rom` |
 | `fgt_race` | **game_logic** | unused | `dp`, `reg` | `fgt_persp`, `fgt_stream`, `fgt_floor`, `fgt_rom`, `fgt_game_rom` |
 | `fgt_rom` | **blob** | unused | `rom`&times;6 | &mdash; |

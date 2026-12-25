@@ -185,6 +185,13 @@ fgti_restart:
     lda #(ptr)
     sta f:ES_FGT_TI_TABS_LONG + (at) + 1, x
 .endmacro
+; CONTRACT fgti_tabs
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      as above
+;   clobbers: A, X, N, Z, C, V
+;   assumes:  EV_MOON is set (fgev_state)
+;   tail:     rts
 fgti_tabs:
     .a16
     .i16
@@ -251,6 +258,13 @@ fgti_point:
 
 ; fgti_chans: the two channels' fixed bytes in the scene_mgr shadow, and their
 ; HDMAEN bits (scene enter). In/out A16 I16. Clobbers A, X.
+; CONTRACT fgti_chans
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      as above; the channels run from the next VBlank
+;   clobbers: A, X, N, Z
+;   assumes:  the tables are built (fgti_tabs)
+;   tail:     rts
 fgti_chans:
     .a16
     .i16

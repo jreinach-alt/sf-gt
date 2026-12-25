@@ -210,6 +210,36 @@ def test_the_title_it_leaves_is_a_skips(film, tmp_path):
     assert ca == cb, "the colours differ"
 
 
+def test_the_evening_after_it_is_a_skips(film, tmp_path):
+    """The song's clock runs the evening on both paths, so at the same display
+    frame the sky's colours and cells, the stars, the sun, the moon and the
+    train (tiles, colours, sprites) are the same after the arrival as after a
+    press on beat 122, all the way round the loop: every 97 frames of it."""
+    got = []
+    for skip in (False, True):
+        with Run(film, tmp_path) as r:
+            r.beat0().to(frame(122) if skip else END)
+            if skip:
+                r.m.advance(1, pad1={"start": True})
+            r.to(END + 60)
+            o = r.at("ES_O_FGT_TI_EOAM", "title")
+            trace = []
+            while r.now() < END + 60 + 97 * 34:
+                r.m.advance(97)
+                v, c = r.m.read_region(M.SnesVideoRam), r.m.read_region(M.SnesCgRam)
+                trace.append((r.u16("ES_FGT_TIE", "title", 2), v[0x2000:0x4000], v[0x4000:0xB000], v[0xC000:0xC800],
+                              v[0xD400:0xD680], v[0xE800:0xF700], c[:256], c[0x120:0x140], c[0x160:0x180],
+                              r.m.read_region(M.SnesSpriteRam)[o * 4:(o + 34) * 4]))
+            assert not r.muted()
+            got.append(trace)
+    assert len({t[0] for t in got[0]}) > 30, "the evening's clock stands still"
+    assert len({t[9] for t in got[0]}) > 5, "nothing crossed the sky"
+    for a, b in zip(*got):
+        assert a[0] == b[0], ("the clocks differ", a[0], b[0])
+        d = [k for k in range(1, len(a)) if a[k] != b[k]]
+        assert not d, f"unit {a[0]}: parts {d} differ"
+
+
 @pytest.mark.parametrize("at", CUT + AFTER, ids=lambda f: f"beat126{f - END:+d}")
 def test_a_press_in_the_arrival_goes_to_the_settled_title(film, tmp_path, at):
     """At once, before beat 126; from it on a press is the title's own START."""
@@ -253,6 +283,7 @@ def test_a_film_that_does_not_stand_is_cut_to_the_title(film, tmp_path):
 @pytest.mark.parametrize("test", [
     "test_every_frame_from_the_film_to_the_title", "test_a_black_frame_is_seen",
     "test_a_logo_a_frame_early_is_seen", "test_the_title_it_leaves_is_a_skips",
+    "test_the_evening_after_it_is_a_skips",
     "test_a_press_in_the_arrival_goes_to_the_settled_title",
     "test_a_film_that_does_not_stand_is_cut_to_the_title"])
 def test_pal(test):

@@ -135,7 +135,16 @@ fgev_arm:
     ldy #(EV_TOBJ + FGEV_T_SUN * 16)
     jsr fgev_disc
     ; ---- the state ----------------------------------------------------------
-fgev_state:                             ; (the opening's hand-over: this half alone)
+; --- fgev_state: fgev_arm's state alone, on a lit screen (the opening's hand-over)
+; CONTRACT fgev_state
+;   entry:    A16 I16 DB=0
+;   exit:     A16 I16
+;   out:      the evening at its first moment, its clock waiting for the song
+;             or, if the opening started it, for its hook; the sprites parked
+;   clobbers: A, X, N, Z, C, V
+;   assumes:  its tiles and maps are, or will be, where fgev_arm puts them
+;   tail:     rts
+fgev_state:
     .a16
     .i16
     ldx #(ES_FGT_TIE_SIZE - 2)
