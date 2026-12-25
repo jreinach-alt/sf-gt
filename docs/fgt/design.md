@@ -1,12 +1,16 @@
 # SUPERFORGE GT — design and engineering record
 
+> **Working notes.** We wrote this for ourselves while building the game. It's long,
+> and parts of it are out of date. For the short version, read
+> [How it works](../how-it-works.md).
+
 `game/forge_gt` · `make forge_gt` → `build/forge_gt.sfc` (6 MB ExHiROM, FastROM,
 battery RAM) · features `engine/features/fgt_*` · tools `tools/fgt/` · art
 `art/fgt/` · audio `assets/fgt_audio/` · tests `tests/test_forge_gt_*.py`,
 `tests/test_fgt_*.py`.
 
 A career racing game for the SNES, written in 65816 assembly on the
-SuperForge kit. Buy a car, race six Mode 7 circuits against five rivals for
+SuperForge kit. Buy a car, race eleven Mode 7 circuits against five rivals for
 prize money, spend it on parts, and feel the parts in the car.
 
 This file says what was built, why it is shaped the way it is, and what was
@@ -24,13 +28,13 @@ Everything else in this record was measured on the emulator.
 | | |
 |---|---|
 | Cars | eight, from a 78 hp city car to a 560 hp prototype; each modelled and rendered in Blender — once for the race (33 angles × 7 sizes, from above) and once for the showroom (33 angles from the backdrop's own low camera) |
-| Circuits | six, each a 4096 × 4096-texel world with its own tile set, palette, sky and racing line |
+| Circuits | eleven, one of them also run backwards, each a 4096 × 4096-texel world with its own tile set, palette, sky and racing line |
 | Events | twelve — three cups of three, a two-race grand prix and a final; a podium opens the next (HARD: the top two; MAX: a win) |
 | Difficulty | eleven levels per career: NORMAL, HARD, MAX, MAX 2X .. MAX 9X (§1.2 "Difficulty") |
 | Parts | twenty-three, in nine kinds (engine, turbo, exhaust, gearbox, tyres, suspension, brakes, weight, aero), bought in any order from the car's class's list (eleven, nine, five or three) |
 | Money | prize money by finishing place; a car sells back for 60 % of what was paid for it; three careers on battery RAM, each under its driver's initials |
 | Rivals | five a race, chosen per event: a car (model, tune step, paint) and one of nine drivers, from an ace to a learner |
-| Music | eleven original songs — title, menu, results, two stings and one for each circuit — and forty-four sound effects, twenty of them the engine voices, six the rivals' and one the ending's fireworks (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
+| Music | seventeen original songs — title, menu, results, two stings and twelve for the circuits — and forty-six sound effects, twenty of them the engine voices, six the rivals' and one the ending's fireworks (Terrific Audio Driver, forked: `vendor/tad/README.md`) |
 
 **Controls.** Race: B throttle, Y brake, A handbrake, d-pad steers, START
 pauses (on the grid too: a small menu — RESUME, RESTART RACE, EXIT TO MENU —

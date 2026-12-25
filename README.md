@@ -22,7 +22,7 @@ You have 12,000 credits and a dream. The dream is the Grand Final. The credits
 will get you a very small car.
 
 Head to the DEALER first. The PICO 13 is cheap, cheerful and leaves you some
-change for tyres. The SPARRA RS is faster, but it takes nearly everything you've
+change for tires. The SPARRA RS is faster, but it takes nearly everything you've
 got. Choose well, because the ROOKIE CUP is waiting and five rivals are already on
 the grid.
 
@@ -47,7 +47,7 @@ horsepower. Then go and find a harder race.
 | | |
 |---|---|
 | **ROOKIE CUP** | Three races. Learn the ropes. |
-| **STREET CUP** | Three races. Bring better tyres. |
+| **STREET CUP** | Three races. Bring better tires. |
 | **PRO TROPHY** | Three races. Bring a better car. |
 | **WORLD GP** | Two races. Bring everything. |
 | **GRAND FINAL** | One race, on a circuit you know, running backwards. |
@@ -56,6 +56,10 @@ A podium finish opens the next race. Too easy? HARD wants you in the top two. Wi
 the Grand Final on HARD and you'll unlock MAX, where only first place will do.
 
 ### The cars
+
+<p align="center">
+  <img src="docs/readme/cars.png" alt="The eight cars" width="640">
+</p>
 
 | Car | Power | Price | |
 |---|---|---|---|
@@ -72,7 +76,7 @@ the Grand Final on HARD and you'll unlock MAX, where only first place will do.
 
 - Press the throttle between the last beep and the green light for a **rocket start**.
 - Tap the handbrake to swing the nose round a tight corner.
-- On a twisty circuit, grip beats horsepower. Buy tyres.
+- On a twisty circuit, grip beats horsepower. Buy tires.
 - Stay off the grass. It's slower than it looks.
 - Never switch off the power while the game is saving!
 
@@ -150,22 +154,18 @@ make forge_gt_msu1       # enhanced: build/forge_gt_msu1.sfc
 For the enhanced version, copy the `.msu` and `.pcm` files from the release and put
 them next to the ROM.
 
-## Under the hood
+## How it was made
 
-It's all 65816 assembly, on a 6 MB cartridge with no enhancement chips.
+All of this runs on a stock SNES, with no enhancement chip in the cartridge.
 
-- The road is Mode 7, with a new scale and angle on every scanline.
-- Each track is 16 times bigger than a Mode 7 map can hold, so it streams in as you
-  drive.
-- Cars are modelled in Blender and drawn from 33 angles at 7 sizes.
-
-There's much more in the [design notes](docs/fgt/design.md), the
-[art bible](docs/fgt/art_bible.md) and the [sound notes](assets/fgt_audio/README.md).
+- [How it works](docs/how-it-works.md): the road, the rivals, and fitting it all in 6 MB
+- [The art](docs/art.md): from Blender to pixels
+- [The sound](docs/sound.md): songs, engines and effects in 64 KB
 
 ## Credits
 
 All the art, music and sound was made for this game. The code is under the
-[zlib licence](LICENSE); the docs and screenshots are CC0.
+[zlib license](LICENSE); the docs and screenshots are CC0.
 
 Sound driver: [Terrific Audio Driver](vendor/tad/) by Marcus Rowe (undisbeliever).
 Testing: Mesen2 by SourMesen and contributors. The rest is in [NOTICE](NOTICE).

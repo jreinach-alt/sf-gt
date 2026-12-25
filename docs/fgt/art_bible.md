@@ -1,5 +1,9 @@
 # SUPERFORGE GT — art bible (asset contracts)
 
+> **Working notes.** We wrote this for ourselves while building the game. It's long,
+> and parts of it are out of date. For the short version, read
+> [How the art was made](../art.md).
+
 > Status: LIVE — the contract between the art roles and the engine. Every
 > number here is either hardware (`docs/01_substrate_reference.md`) or comes
 > from `tools/fgt/geometry.py`, which is the single source of truth for the
@@ -7,8 +11,8 @@
 > wins and this file is the bug.
 
 SUPERFORGE GT is an original career racing game for the SNES: buy a car, win
-prize money on six circuits, spend it on parts that change how the car drives.
-It is a plain 4 MB LoROM cart — no coprocessor — at a hard 60 fps. The race is
+prize money on eleven circuits, spend it on parts that change how the car drives.
+It is a plain 6 MB ExHiROM cart — no coprocessor — at a hard 60 fps. The race is
 a Mode 7 floor under a Mode 1 sky band; cars are pre-rendered sprites streamed
 into VRAM as they turn and recede.
 
@@ -254,7 +258,7 @@ every angle.
 
 ## 3. Tracks (role: track artist)
 
-Six circuits. Each is a 4096 x 4096 texel torus world: design the loop, model
+Eleven circuits. Each is a 4096 x 4096 texel torus world: design the loop, model
 it in Blender (road mesh swept along the centre line, kerbs, run-off, terrain,
 painted-on scenery), render it top-down orthographic, and quantise the render
 to the Mode 7 format. The same centre line emits the driving data.

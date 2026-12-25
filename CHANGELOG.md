@@ -82,7 +82,7 @@ records, so keep a copy.
   longer costs the whole race. It is milder on HARD and off on MAX.
 - New careers use MPH on NTSC consoles and KM/H on PAL. The SPARRA RS
   driver sits on the left in MPH and on the right in KM/H.
-- The title car's bonnet reads cleanly on a TV.
+- The title car's hood reads cleanly on a TV.
 - Rivals steer round your car if you stop or crawl on the track.
 
 ## v0.8.0 (2026-11-21)
@@ -90,7 +90,7 @@ records, so keep a copy.
 - The ending: win the Grand Final and you get a title card, your car on a
   podium under fireworks, and a credits roll. The career is marked CHAMPION.
 - The MAX difficulty ladder, MAX to MAX 9X. Each level opens by winning the
-  Grand Final on the one below and makes cars dearer, prizes smaller and
+  Grand Final on the one below and makes cars cost more, prizes smaller and
   rivals faster.
 - The SPARRA RS, the one open-cockpit car, now has a driver in it.
 - The pause menu sits in the same glass panel as the other menus.

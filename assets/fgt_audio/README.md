@@ -1,5 +1,9 @@
 # `assets/fgt_audio` — SUPERFORGE GT music and sound effects
 
+> **Working notes.** We wrote this for ourselves while building the game. It's long,
+> and parts of it are out of date. For the short version, read
+> [How the sound was made](../../docs/sound.md).
+
 One Terrific Audio Driver (TAD) project, `fgt.terrificaudio`: 52 synthesised
 samples (31 instruments and effect sources, the 20 engine voices and the
 rivals' two-engine pack), seventeen songs (the last six, `race_g` .. `race_k`
