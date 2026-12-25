@@ -558,7 +558,7 @@ def test_a_press_goes_straight_to_the_settled_title(pack, tmp_path, beat):
 
 
 # --- O6: nothing to play ----------------------------------------------------------------------------
-@pytest.mark.parametrize("case", ["no-files", "bad-header", "no-track", "empty-region"])
+@pytest.mark.parametrize("case", ["no-files", "bad-header", "no-track", "empty-region", "old-cpu"])
 def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path, case):
     """VRAM, CGRAM and OAM of the enhanced ROM and of the standard one, equal on
     every frame from the title scene's first to well past the intro's end, and
@@ -566,7 +566,16 @@ def test_without_a_film_it_is_the_standard_intro_frame_for_frame(pack, tmp_path,
     d = tmp_path / "e"
     d.mkdir()
     shutil.copy(ROM, d / "gt.sfc")
-    if case != "no-files":
+    if case == "old-cpu":
+        # the whole film is there, but the processor is one version too old for it.
+        # The emulator's is version 2 (the other tests see the film play on it), so
+        # the ROM's minimum goes up by one: lda $4210 / and #$000F / cmp #2 / bcc
+        rom, gate = (d / "gt.sfc").read_bytes(), bytes.fromhex("AD1042290F00C9020090")
+        assert rom.count(gate) == 1
+        (d / "gt.sfc").write_bytes(rom.replace(gate, gate[:7] + b"\x03" + gate[8:]))
+        os.symlink(pack.with_suffix(".msu"), d / "gt.msu")
+        shutil.copy(pack.with_name("gt-1.pcm"), d / "gt-1.pcm")
+    elif case != "no-files":
         b = bytearray(pack.with_suffix(".msu").read_bytes()[:V.HDR_BYTES + 65536])
         if case == "bad-header":
             b[4] ^= 1

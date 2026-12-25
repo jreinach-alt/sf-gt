@@ -107,7 +107,11 @@ They meet on `claude/fgt-opening`. Nothing is pushed.
 - O3 The logo is whole on beat 126's display frame, against the track and the song; no frame from beat 123 to 128 is black.
 - O4 Nothing in the film's window changes when the title takes over; the bars only open; no logo pixel is ahead of the beam, every one is behind it.
 - O5 A press at any of at least 12 points, logo to last picture, gives the settled title, its song, no stray sound, no missed frame after.
-- O6 No chip / no `.msu` / bad header / no track: today's intro, frame for frame.
+- O6 No chip / no `.msu` / bad header / no track / an S-CPU of version 1: today's
+  intro, frame for frame. The processor is on the list because a general DMA that
+  ends as HDMA starts can stop a version 1 (SNES Development Manual, Book I, 25.1),
+  and the film's transfers run beside the letterbox's HDMA on every line
+  (`ready_far` reads the version from $4210). A film without that HDMA would lift it.
 - O7 The standard ROM's md5 is the one above.
 - O8 NTSC and PAL, O1-O6.
 - O9 On the owner's console: picture, sound, joins, a saved game.

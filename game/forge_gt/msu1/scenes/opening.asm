@@ -61,6 +61,7 @@ OP_TM_EMB  = $10                        ; sprites alone
 OP_UP_REGS = $4300 + ES_D_FGT_OP_UP_CH * 16
 
 OP_TRACK  = 1                           ; <rom>-1.pcm
+OP_CPU_MIN = 2                          ; the oldest S-CPU version the film runs on
 ; TICK: ok — ticks for the boot's first joypad reads to settle: hardware frames
 OP_SETTLE = 3
 ; TICK: ok — display frames of head start for a disc seek, not a rate
@@ -597,7 +598,8 @@ nmi_far:
 ;   entry:    A16 I16 DB=0
 ;   exit:     A16 I16
 ;   out:      C = 0: the chip, a film for this console and the track are there,
-;             the track cued. C = 1: not; nothing plays, nothing is cued
+;             the processor can play it, the track cued. C = 1: not; nothing
+;             plays, nothing is cued
 ;   clobbers: A, X, Y, N, Z, C
 ;   assumes:  the boot block (it blocks on the chip's seek and load, bounded)
 ;   tail:     rtl
@@ -607,6 +609,15 @@ ready_far:
     jsr msu1_init
     lda z:ES_MSU_ON
     beq @no
+    ; ---- the first consoles' processor (S-CPU version 1) has no film: a general
+    ; DMA that ends as HDMA starts can stop it (SNES Development Manual, Book I,
+    ; 25.1), and the film's transfers run beside the letterbox's HDMA on every
+    ; line. Version 2 repaired it. RDNMI's low four bits are the version.
+    ; REG-LINT: ok — the NMI is masked in the boot block: no flag is lost here
+    lda a:$4210
+    and #$000F
+    cmp #OP_CPU_MIN
+    bcc @no
     jsr mfv2_probe
     bcs @no
     lda #OP_TRACK
