@@ -197,7 +197,7 @@ exit_far:
     .i16
 .ifdef FGT_FILMCHECK
     jsr op_keep
-    bra @kept
+    bra op_kept
 op_keep:
     .a16
     .i16
@@ -223,7 +223,7 @@ op_keep:
     lda #1
     sta f:US_FCHK_LONG + 14
     rts
-@kept:
+op_kept:
     .a16
     .i16
 .endif

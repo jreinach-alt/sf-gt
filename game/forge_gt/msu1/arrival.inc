@@ -45,6 +45,10 @@ AR_F_VBL  = 4                           ; no copy: from here in VBlank alone (th
 AR_F_END  = 8                           ; no copy: all is there
 AR_ROOM   = FV2_WV                      ; bytes a window; a record costs its
 AR_OVER   = 128                         ; set-up's time, as bytes
+AR_EASY   = 3200                        ; ...and once the bars are opening: there
+                                        ; are twice the frames it needs before the
+                                        ; beam, so no window ends near line 0
+ar_room  .set AR_ROOM
 ar_left  .set 0
 .macro AR_WINDOW
 ar_left  .set 0
@@ -55,7 +59,7 @@ ar_o     .set 0
     .repeat 8
         .if ar_b > 0
             .if ar_left < 512 .and ar_left < ar_b + AR_OVER
-ar_left  .set AR_ROOM
+ar_left  .set ar_room
 ar_f     .set AR_F_NEW
             .else
 ar_f     .set 0
@@ -106,6 +110,7 @@ ar_list:
 .endmacro
     FGA_PIECE_LIST AR_BACK              ; (the tiles the bars hid, their own again)
     AR_MARK AR_F_VBL
+ar_room  .set AR_EASY
     AR_COPY ar_obj_bin, 0, AR_VOBJ2, 256 * 32
     AR_COPY ar_beam_bin, 0, AR_VBEAM, FGA_BEAM_BYTES
     AR_COPY ar_bmap_bin, 0, AR_VBMAP, 16 * 64
