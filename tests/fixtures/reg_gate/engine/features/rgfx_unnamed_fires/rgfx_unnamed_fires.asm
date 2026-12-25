@@ -1,4 +1,4 @@
-; FIRES (unnamed ports): $4201 is WRIO. It is INSIDE io_allowed but carries
+; FIRES (unnamed ports): $420D is MEMSEL. It is INSIDE io_allowed but carries
 ; no REGISTER_FOOTPRINT name, so no claim can describe it — and the earlier
 ; gate `continue`d exactly that case as "unnamed port: unclaimable, exempt".
 ; That is the census-of-undeclared-writers this allocator exists to abolish,
@@ -16,5 +16,5 @@ rgfx_unnamed_fires_go:
     sep #$20
     .a8
     lda #$FF
-    sta a:$4201
+    sta a:$420D
     rts
