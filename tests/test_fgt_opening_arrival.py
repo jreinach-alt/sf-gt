@@ -227,9 +227,13 @@ def test_the_evening_after_it_is_a_skips(film, tmp_path):
             while r.now() < END + 60 + 97 * 34:
                 r.m.advance(97)
                 v, c = r.m.read_region(M.SnesVideoRam), r.m.read_region(M.SnesCgRam)
-                trace.append((r.u16("ES_FGT_TIE", "title", 2), v[0x2000:0x4000], v[0x4000:0xB000], v[0xC000:0xC800],
+                oam = r.m.read_region(M.SnesSpriteRam)[o * 4:(o + 34) * 4]
+                # (the tiles its sprites on the screen show, 16x16 each: a buffer nobody shows may hold anything)
+                tiles = [oam[i + 2] + t for i in range(0, len(oam), 4) if oam[i + 1] < 224 for t in (0, 1, 16, 17)]
+                shown = b"".join(v[0x2000 + t * 32:0x2020 + t * 32] for t in tiles)
+                trace.append((r.u16("ES_FGT_TIE", "title", 2), shown, v[0x4000:0xB000], v[0xC000:0xC800],
                               v[0xD400:0xD680], v[0xE800:0xF700], c[:256], c[0x120:0x140], c[0x160:0x180],
-                              r.m.read_region(M.SnesSpriteRam)[o * 4:(o + 34) * 4]))
+                              oam))
             assert not r.muted()
             got.append(trace)
     assert len({t[0] for t in got[0]}) > 30, "the evening's clock stands still"

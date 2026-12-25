@@ -130,14 +130,11 @@ live_far:
     lda #$FFFF
     sta z:IN_LR
     sta z:IN_LD
-    jsr fgev_state
-    lda z:EV_WAIT                       ; (no frame of this switch is missed)
-    beq :+
-    clc
+    lda f:US_OPENT_LONG                 ; fgev_on_song counts the frames a cut
+    clc                                 ; misses: this switch misses none
     adc #FGEV_BLIND_NTSC
-    sta z:EV_WAIT
-:   .a16
-    .i16
+    sta f:US_OPENT_LONG
+    jsr fgev_state
     jsr fgti_tabs
     jsr fgti_chans
     jsr fgti_restart
